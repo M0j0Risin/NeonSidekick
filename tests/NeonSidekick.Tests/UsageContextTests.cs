@@ -136,9 +136,8 @@ public class UsageContextTests
         Assert.Contains(UsageText.MeterEmpty, meter);
         Assert.Contains(UsageText.LegendFree, lines[1], StringComparison.Ordinal);
         Assert.Equal(UsageText.ContextReference(facts), lines[2].Trim());
-        Assert.Equal("", lines[3].Trim());   // a blank line, then the column headings (no rule, no label heading since 2026-11-30), then the rows
-        Assert.StartsWith(UsageText.ContextTokensHeading, lines[4].TrimStart(), StringComparison.Ordinal);
-        Assert.StartsWith("  " + UsageText.PromptLabel, lines[5], StringComparison.Ordinal);
+        Assert.Equal("", lines[3].Trim());   // a blank line, then the rows (no headings since 2026-12-07, the user's ask)
+        Assert.StartsWith("  " + UsageText.PromptLabel, lines[4], StringComparison.Ordinal);
         Assert.DoesNotContain(lines, l => l.Trim().Length > 0 && l.Trim().All(c => c == ScreenPane.RuleGlyph));
         Assert.Contains("Databases", output, StringComparison.Ordinal);
         Assert.Contains(UsageText.GroupShare(4), output, StringComparison.Ordinal);
@@ -367,7 +366,7 @@ public class UsageContextTests
         Assert.EndsWith(ContextLengthProbe.MaxModelLenSource + ")", lines[0], StringComparison.Ordinal);
         Assert.Equal(UsageText.PlainLegend(facts), lines[1]);
         Assert.Equal("(" + UsageText.ServerCounted(2_950) + ")", lines[2]);
-        Assert.Equal("system prompt: ~700 (" + Share(700) + " · Rules 400 · Project 200 · Persona 100)", lines[3]);
+        Assert.Equal("prompt: ~700 (" + Share(700) + " · Rules 400 · Project 200 · Persona 100)", lines[3]);
         Assert.Contains("  Databases: ~1.2k (" + UsageText.GroupShare(4) + ")", lines);
         Assert.Contains("thinking: 0 (" + UsageText.ThinkingNotSent + ")", lines);   // one pair, the note's own words since 2026-11-28
         Assert.Equal(3 + UsageText.ContextRows(facts).Count, lines.Count);
@@ -447,8 +446,8 @@ public class UsageContextTests
         console.Write(UsageText.ContextTab(wide, 70));
         var lines = console.Output.TrimEnd('\n').Split('\n');
 
-        Assert.Equal(5 + UsageText.ContextRows(wide).Count, lines.Length);   // the headings' one line (two 2026-11-29 to 11-30, the rule gone with Item #8)
-        Assert.Contains('…', lines[5]);
+        Assert.Equal(4 + UsageText.ContextRows(wide).Count, lines.Length);   // no headings line since 2026-12-07 (the user's ask; one 2026-11-30 to 12-07, two from 2026-11-29)
+        Assert.Contains('…', lines[4]);
         Assert.All(lines, l => Assert.True(NeonSidekick.UI.TextCells.Width(l.TrimEnd()) <= 70, l));
     }
 

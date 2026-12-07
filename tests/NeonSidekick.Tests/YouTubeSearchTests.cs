@@ -572,7 +572,8 @@ public class YouTubeSearchTests
     public void Failure_IsASentencePerReason()
     {
         Assert.Contains("YouTube Data API key", YouTubeText.Failure(YouTubeFailure.NoKey, ""));
-        Assert.Contains("needs no key", YouTubeText.NoKey);
+        Assert.Contains("need no key", YouTubeText.NoKey);   // searching and playing (2026-12-07: only the listing needs one)
+        Assert.StartsWith("Error: listing a playlist's videos needs", YouTubeText.NoKey, StringComparison.Ordinal);
         Assert.Contains("resets at midnight Pacific time", YouTubeText.Failure(YouTubeFailure.Quota, "HTTP 403: quota"));
         Assert.Contains("(HTTP 400: API key not valid", YouTubeText.Failure(YouTubeFailure.KeyInvalid, "HTTP 400: API key not valid"));
         Assert.Contains("APIs & Services › Library", YouTubeText.Failure(YouTubeFailure.NotEnabled, "HTTP 403: disabled"));

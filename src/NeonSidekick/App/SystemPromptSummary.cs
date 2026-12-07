@@ -502,7 +502,7 @@ public static partial class SystemPromptSummary
     /// </summary>
     public const string VideoOffSuffix = "Video tools is off";
 
-    /// <summary>The note on <c>youtube_search</c> while no key is set (2026-10-05): playing still works. Pinned.</summary>
+    /// <summary>The note on <c>youtube_playlist</c> while no key is set (on <c>youtube_search</c> from 2026-10-05 until 2026-12-07): searching and playing still work. Pinned.</summary>
     public const string NoYouTubeKeySuffix = "no YouTube API key is set";
 
     /// <summary>The note on <c>execute_code</c> while none of the languages <c>Shell code languages</c> names is installed (2026-09-21). Pinned.</summary>
@@ -1183,9 +1183,10 @@ public static partial class SystemPromptSummary
 
         if (youTube is not null)
         {
-            // YouTube (2026-10-05): after the screen; offered while YouTube tools is on, the search only with a key set.
+            // YouTube (2026-10-05): after the screen; offered while YouTube tools is on, the playlist listing only with a key set (the
+            // search too until 2026-12-07, when it began reading YouTube's page without one).
             string youTubeNote = !youTubeEnabled ? NotOffered(YouTubeOffSuffix) : standing;
-            var youTubeNotes = !youTubeKey && youTube.Any(t => t is YouTubeSearchTool) ? new Dictionary<string, string>(StringComparer.Ordinal) { [YouTubeSearchTool.ToolName] = NotOffered(NoYouTubeKeySuffix) } : null;
+            var youTubeNotes = !youTubeKey && youTube.Any(t => t is YouTubePlaylistTool) ? new Dictionary<string, string>(StringComparer.Ordinal) { [YouTubePlaylistTool.ToolName] = NotOffered(NoYouTubeKeySuffix) } : null;
             groups.Add(Group(ToolsText.YouTubeTabTitle, youTube, youTubeNote, youTubeEnabled && toolsEnabled, SettingsField.YouTubeTools, disabled, youTubeNotes));
         }
 

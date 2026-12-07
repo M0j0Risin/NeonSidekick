@@ -171,6 +171,42 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Equal("present", (await _files.EnsureRuntimeAsync(LlamaBackend.Cuda, null, CancellationToken.None)).Detail);
     }
 
+    /// <summary>
+    /// The runtime behind the per-file gate (2026-12-07, a gap before: an install job and an LLM start could both write its <c>.parts</c> folder): two
+    /// fetches at once download it once, the second waiting for the first and finding it present, and <c>/downloads</c> shows one row.
+    /// </summary>
+    [Fact]
+    public async Task Runtime_TwoFetchesAtOnce_DownloadItOnce()
+    {
+        using var scope = NeonSidekick.Downloads.DownloadRegistry.Use(new NeonSidekick.Downloads.DownloadRegistry());
+        var held = new TaskCompletionSource();
+        var asked = new TaskCompletionSource();
+        int gets = 0;
+        var http = new StubHttpMessageHandler();   // its own: the fixture's route for the zip would answer first
+        var files = new EmbeddedModels(ModelsDir, LlamaDir, new HttpClient(http), [_model], Runtime);
+        http.Map("https://example.test/cuda.zip", async (request, ct) =>
+        {
+            Interlocked.Increment(ref gets);
+            asked.TrySetResult();
+            await held.Task.WaitAsync(ct);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(_runtimeZip) };
+        });
+
+        var first = files.EnsureRuntimeAsync(LlamaBackend.Cuda, null, CancellationToken.None);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var second = files.EnsureRuntimeAsync(LlamaBackend.Cuda, null, CancellationToken.None);
+        await Task.Delay(50);
+        Assert.False(second.IsCompleted);   // waiting at the gate, not downloading beside it
+        held.SetResult();
+
+        var results = await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.All(results, r => Assert.True(r.Ok, r.Detail));
+        Assert.Equal(1, Volatile.Read(ref gets));
+        Assert.Equal("present", results[1].Detail);
+        Assert.Single(NeonSidekick.Downloads.DownloadRegistry.Current.Snapshot(), e => e.Kind == NeonSidekick.Downloads.DownloadKind.Runtime);
+    }
+
     [Fact]
     public void Remove_DeletesTheFolder_PartialsAndAll()
     {

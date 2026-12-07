@@ -418,7 +418,7 @@ public partial class YouTubeToolsTests
         Assert.Equal(YouTubeText.NotAVolume("140"), await Call(Control(), ("action", "volume"), ("value", "140")));
         Assert.Equal(YouTubeText.NotAVolume("loud"), await Call(Control(), ("action", "volume"), ("value", "loud")));
         Assert.Empty(_player.Commands);
-        Assert.StartsWith("Error: \"action\" must be one of play, pause, seek, forward, back, volume, mute, unmute, next, previous, entry, close, not \"rewind\".", YouTubeText.NotAnAction("rewind", YouTubeControlTool.Actions), StringComparison.Ordinal);
+        Assert.StartsWith("Error: \"action\" must be one of play, pause, seek, forward, back, volume, mute, unmute, next, previous, entry, chapter, close, not \"rewind\".", YouTubeText.NotAnAction("rewind", YouTubeControlTool.Actions), StringComparison.Ordinal);
     }
 
     /// <summary>The page's first report after a command still shows the old state: the tool waits for one that shows the change.</summary>
@@ -491,7 +491,7 @@ public partial class YouTubeToolsTests
     // ── The group ────────────────────────────────────────────────────────────
 
     [Fact]
-    public void TheGroup_IsTheSearchAlone_Headless_AndTheFourWithAWindow_TheSearchCutWithoutAKey()
+    public void TheGroup_IsTheSearchAlone_Headless_AndTheFourWithAWindow_ThePlaylistCutWithoutAKey()
     {
         var headless = ChatScreen.YouTubeTools(_search, player: null, () => _settings);
         var screen = ChatScreen.YouTubeTools(_search, _player, () => _settings);
@@ -500,10 +500,11 @@ public partial class YouTubeToolsTests
         Assert.Equal(["youtube_search", "youtube_playlist", "youtube_play", "youtube_control", "youtube_status"], screen.Select(t => t.Name));
         Assert.Subset(ChatScreen.YouTubeToolNames.ToHashSet(), screen.Select(t => t.Name).ToHashSet());   // the saved videos' two come with a library (YouTubeSavedToolsTests)
 
+        // Without a key only the playlist listing is cut (2026-12-07: the search reads YouTube's page), so headless keeps the search.
         var noKey = new AppSettingsData { YouTubeTools = true };
-        Assert.Equal(["youtube_play", "youtube_control", "youtube_status"], ChatScreen.YouTubeToolsFor(screen, noKey).Select(t => t.Name));
-        Assert.True(ChatScreen.YouTubeOffered(noKey, screen));          // playing needs no key
-        Assert.False(ChatScreen.YouTubeOffered(noKey, headless));       // nothing left headless without one
+        Assert.Equal(["youtube_search", "youtube_play", "youtube_control", "youtube_status"], ChatScreen.YouTubeToolsFor(screen, noKey).Select(t => t.Name));
+        Assert.True(ChatScreen.YouTubeOffered(noKey, screen));
+        Assert.True(ChatScreen.YouTubeOffered(noKey, headless));
         Assert.True(ChatScreen.YouTubeOffered(_settings, headless));
         Assert.False(ChatScreen.YouTubeOffered(new AppSettingsData { YouTubeApiKey = "AIza-k" }, screen));   // the switch off
     }

@@ -13,6 +13,8 @@
 // YouTube player's reports are dropped. A file needs no internet, so YouTube's script failing counts for YouTube loads only. A file that
 // won't play asks its address once (HEAD) for why: gone (410), unreadable on the PC (503), or signed out (401,
 // which reloads the page to sign in). Which player the last load went to is one `active` object (2026-11-13), never a scattered kind test.
+// Chapters (2026-12-07, feature idea #52): a `chapters` event lists the loaded YouTube video's chapters under the player, kept only while
+// that video is the one loaded; each report's position lights the one playing, and a tap seeks this page's own player (which reports it).
 'use strict';
 
 const hintEl = document.getElementById('hint');
@@ -117,6 +119,8 @@ window.addEventListener('pagehide', () => { seen(true); });
 
 function send(message) {
   if (message.ev === 'state') {
+    if (message.id && message.id !== playingId) { playingId = message.id; if (chapters && chapters.videoId !== playingId) dropChapters(); }
+    if (typeof message.position === 'number') lightChapter(message.position);
     // The phone's autoplay rules (2026-10-16): muted for want of a tap, the sound comes with one.
     tapHint = message.gesture && message.muted ? (words && words.tapForSound) || '' : '';
     if (message.state === 1 || message.state === 3) draw();
@@ -194,6 +198,8 @@ function showKind(k) {
 // A load to the page's player of its kind: a file's YouTube load forgotten first, a YouTube load's file emptied first (its stream closed).
 function dispatchLoad(m) {
   if (m.file) {
+    dropChapters();
+    playingId = null;
     core.onMessage({ cmd: 'forget' });
     currentToken = m.file;
     fileSrc = m.src || null;
@@ -207,6 +213,8 @@ function dispatchLoad(m) {
   currentToken = null;
   fileSrc = null;
   showKind('youtube');
+  playingId = m.id || null;   // a playlist's load names its first video in its reports
+  if (chapters && chapters.videoId !== playingId) dropChapters();
   core.onMessage(m);
 }
 
@@ -214,6 +222,64 @@ function dispatchLoad(m) {
 function stopPlayer() {
   if (active.isFile) { filePlayer.empty(); currentToken = null; fileSrc = null; showKind(null); }
   else core.onMessage({ cmd: 'stop' });
+  dropChapters();
+}
+
+// ── Chapters (2026-12-07, feature idea #52) ──
+const chaptersEl = document.getElementById('chapters');
+const chapterListEl = document.getElementById('chapter-list');
+let chapters = null;      // { videoId, chapters: [{ number, start, title }] }
+let playingId = null;     // the YouTube video the last load or report named
+let litChapter = -1;
+
+function timeText(t) {
+  const s = Math.max(0, Math.floor(t));
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
+  const two = n => (n < 10 ? '0' : '') + n;
+  return h > 0 ? h + ':' + two(m) + ':' + two(sec) : m + ':' + two(sec);
+}
+
+function dropChapters() {
+  chapters = null;
+  litChapter = -1;
+  chapterListEl.replaceChildren();
+  chaptersEl.classList.add('hidden');
+}
+
+function drawChapters() {
+  chapterListEl.replaceChildren();
+  litChapter = -1;
+  if (!chapters || !chapters.chapters.length || active.isFile) { chaptersEl.classList.add('hidden'); return; }
+  document.getElementById('chapters-caption').textContent = (words && words.chapters) || '';
+  for (const c of chapters.chapters) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'yt-chapter';
+    const at = document.createElement('span');
+    at.className = 'yt-chapter-at';
+    at.textContent = timeText(c.start);
+    const name = document.createElement('span');
+    name.className = 'yt-chapter-name';
+    name.textContent = c.title;   // the owner's words: text, never markup
+    b.append(at, name);
+    b.addEventListener('click', () => { if (owner && loaded && !active.isFile) core.onMessage({ cmd: 'seek', t: c.start }); });
+    li.appendChild(b);
+    chapterListEl.appendChild(li);
+  }
+  chaptersEl.classList.remove('hidden');
+}
+
+// The chapter the position is in: the last whose start it has reached.
+function lightChapter(position) {
+  if (!chapters) return;
+  let at = -1;
+  chapters.chapters.forEach((c, i) => { if (position + 0.5 >= c.start) at = i; });
+  if (at === litChapter) return;
+  const rows = chapterListEl.querySelectorAll('.yt-chapter');
+  if (litChapter >= 0 && rows[litChapter]) { rows[litChapter].classList.remove('yt-chapter-now'); rows[litChapter].removeAttribute('aria-current'); }
+  if (at >= 0 && rows[at]) { rows[at].classList.add('yt-chapter-now'); rows[at].setAttribute('aria-current', 'true'); }
+  litChapter = at;
 }
 
 // YouTube's loader, after the player's ready hook is set; a player that never loads is a failure with a sentence, not a silence.
@@ -396,6 +462,13 @@ function connect(claim) {
     if (apiFailed && !m.file) report({ ev: 'failed', reason: 'api' });
   });
   source.addEventListener('cmd', ev => { const m = JSON.parse(ev.data); (active.player || core).onMessage(m); });
+  // The loaded video's chapters; a list for another video (a late answer) is dropped.
+  source.addEventListener('chapters', ev => {
+    const c = JSON.parse(ev.data);
+    if (!c || !Array.isArray(c.chapters) || active.isFile || (playingId && c.videoId !== playingId)) return;
+    chapters = c;
+    drawChapters();
+  });
   source.addEventListener('owner', ev => {
     const o = JSON.parse(ev.data);
     owner = !!o.owner;

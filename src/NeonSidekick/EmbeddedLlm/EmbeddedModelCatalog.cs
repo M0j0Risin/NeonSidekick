@@ -1,3 +1,4 @@
+using NeonSidekick.Llm;
 using NeonSidekick.Speech;
 
 namespace NeonSidekick.EmbeddedLlm;
@@ -59,6 +60,14 @@ public sealed record EmbeddedModel(
     /// <c>Mmproj is not null</c>. What the model can do, whatever <c>Embedded vision</c> says.
     /// </summary>
     public bool Vision => true;
+
+    /// <summary>
+    /// The model card's sampling (2026-12-07, the user's asks): both sets, the thinking and the non-thinking, sent by the mode in force
+    /// unless you set your own (<see cref="LlmSampling.Resolve"/>); set by the catalog, never by the name rules
+    /// (<see cref="SamplingCards.For"/>), since Gemma 4 and HauhauCS Balanced share <c>gemma-4-…</c> ids and Gemma 4 and Muse Glimmer
+    /// share a triple. Null only for a model built outside the catalog (a test's).
+    /// </summary>
+    public SamplingCard? Card { get; init; }
 
     /// <summary>
     /// Whether the model is an uncensored build (later on 2026-09-29, for the model lists' <c>uncensored</c> filter): its name
@@ -141,10 +150,12 @@ public sealed record EmbeddedModel(
 /// </summary>
 public static class EmbeddedModelCatalog
 {
-    private static readonly EmbeddedSampling Gemma4 = new(1.0, 0.95, 64);
-    private static readonly EmbeddedSampling HauhauBalanced = new(0.6, 0.9, 64);
-    private static readonly EmbeddedSampling Qwen = new(1.0, 0.95, 20);
-    private static readonly EmbeddedSampling Muse = new(1.0, 0.95, 64);   // Gemma 4's values, from Meta's own card
+    // Each card's launch triple since 2026-12-07 (the user's asks: the cards' values live in one table, SamplingCards), the same
+    // numbers as before. Each is one instance, so CardOf can tell Gemma 4's from Muse Glimmer's (equal values) by reference.
+    private static readonly EmbeddedSampling Gemma4 = SamplingCards.Gemma4.Launch;
+    private static readonly EmbeddedSampling HauhauBalanced = SamplingCards.HauhauBalanced.Launch;
+    private static readonly EmbeddedSampling Qwen = SamplingCards.Qwen38.Launch;   // Qwen3.6's card gives the same thinking line
+    private static readonly EmbeddedSampling Muse = SamplingCards.Muse.Launch;   // Gemma 4's values, from Meta's own card
 
     // The files one repository's builds share, each at the pinned commit.
     private static readonly EmbeddedFile Gemma12bMmproj = new("mmproj-F16.gguf", 175_115_840, "91f086971e56d7a7d8d39e271873fccdb49541bd259d6e02c401a4f1cb7a219e");
@@ -165,7 +176,19 @@ public static class EmbeddedModelCatalog
     private static readonly EmbeddedFile GemmaE4bMmproj = new("mmproj-F16.gguf", 990_372_672, "ddf46c21d7078e95338cfc22306b19b276a29a5ad089023449dd54d4b6170a51");
     private static readonly EmbeddedFile GemmaE4bDrafter = new("mtp-gemma-4-E4B-it.gguf", 98_653_248, "b6a723115efa510d3b3215db1e26790dae84cd08c2134a764f3d194f1f0c3376");
 
-    public static readonly IReadOnlyList<EmbeddedModel> Models =
+    /// <summary>
+    /// The catalog, each model with its <see cref="EmbeddedModel.Card"/> (2026-12-07): the card its launch triple came from, Qwen's by
+    /// its generation (3.6 or 3.8, HauhauCS's Aggressive builds the same as their base).
+    /// </summary>
+    public static readonly IReadOnlyList<EmbeddedModel> Models = Built().Select(m => m with { Card = CardOf(m) }).ToList();
+
+    private static SamplingCard CardOf(EmbeddedModel model) =>
+        ReferenceEquals(model.Sampling, HauhauBalanced) ? SamplingCards.HauhauBalanced
+        : ReferenceEquals(model.Sampling, Muse) ? SamplingCards.Muse
+        : ReferenceEquals(model.Sampling, Qwen) ? (model.Id.StartsWith("qwen3.6", StringComparison.Ordinal) ? SamplingCards.Qwen36 : SamplingCards.Qwen38)
+        : SamplingCards.Gemma4;
+
+    private static IReadOnlyList<EmbeddedModel> Built() =>
     [
         new(
             "gemma-4-12b",

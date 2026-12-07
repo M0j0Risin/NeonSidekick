@@ -917,7 +917,7 @@ public sealed class AppSettings : IDisposable
     /// </summary>
     private static AppSettingsData Load(string filePath)
     {
-        // A missing file is a new profile: the plain defaults, a 30-day Session retention with them. Unless the profile already holds sessions
+        // A missing file is a new profile: the plain defaults, a 365-day Session retention with them. Unless the profile already holds sessions
         // (2026-12-06, review #36: a --url or variable user never saved a profile.json, yet has sessions.db): then every session is kept, as
         // the unreadable file's fallback keeps them.
         if (!File.Exists(filePath))
@@ -978,7 +978,7 @@ public sealed class AppSettings : IDisposable
 
     /// <summary>
     /// The defaults a profile.json that can't be read falls back to (2026-12-05, a review finding): Session retention 0,
-    /// every session kept. The compiled default is 30 days and the start purges at every profile bind; a broken or locked
+    /// every session kept. The compiled default is 365 days (30 from 2026-12-05 to 2026-12-07) and the start purges at every profile bind; a broken or locked
     /// file must never cost sessions, and the fallback's first save writes this whole snapshot, so the 0 has to be here,
     /// not a skip flag. A missing file is a new profile and keeps the plain defaults, unless the profile already holds sessions
     /// (<see cref="HoldsSessions"/>, 2026-12-06, review #36), which takes these.
@@ -1182,6 +1182,7 @@ public sealed class AppSettings : IDisposable
         LlmReasoningEstimate = source.LlmReasoningEstimate,
         LlmSampling = LlmSamplingEntry.CopyAll(source.LlmSampling),
         LlmSamplingFromHuggingFace = source.LlmSamplingFromHuggingFace,
+        LlmSamplingCards = source.LlmSamplingCards,
         TtsHttpUrl = source.TtsHttpUrl,
         TtsOutput = source.TtsOutput,
         TtsSource = source.TtsSource,

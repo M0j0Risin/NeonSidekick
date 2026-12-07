@@ -398,13 +398,13 @@ public class BotChatPicturesTests
     }
 
     [Fact]
-    public void TheBotchatTab_IsFifthUnderClient_ItsRowsDefaultingToSingle_ParentServer_KillOn_NoWorkflows_Autonomous_Latest_Async_AFiveSecondPause_NoTools_NoSkills_MemoryShared_AndVision()
+    public void TheBotchatTab_IsARootTabAfterAgents_ItsRowsDefaultingToSingle_ParentServer_KillOn_NoWorkflows_Autonomous_Latest_Async_AFiveSecondPause_NoTools_NoSkills_MemoryShared_AndVision()
     {
         var data = new AppSettingsData();
 
         Assert.Equal("Botchat", SettingsMenu.TabTitles[(int)SettingsTab.BotChat]);
-        Assert.Equal(4, (int)SettingsTab.BotChat);   // fifth since 2026-12-06 (LLM second under Client); fourth, under Client after Web UI since 2026-11-29 (the user's ask); third, after Chat and Sessions, since later on 2026-10-10 (the user's order); before the Advisors tab from 2026-10-10; last again from later on 2026-09-27 (the Claude tab moved to /tools)
-        Assert.Equal((0, 4), SettingsMenu.PlaceOf(SettingsTab.BotChat));   // (0, 3) until 2026-12-06, when LLM came under Client
+        Assert.Equal(SettingsTab.BotChat, Enum.GetValues<SettingsTab>().Max());   // last, a root tab after Agents, since 2026-12-07 (the user's ask); fifth from 2026-12-06 (LLM second under Client); fourth, under Client after Web UI since 2026-11-29 (the user's ask); third, after Chat and Sessions, since later on 2026-10-10 (the user's order); before the Advisors tab from 2026-10-10; last again from later on 2026-09-27 (the Claude tab moved to /tools)
+        Assert.Equal((4, 0), SettingsMenu.PlaceOf(SettingsTab.BotChat));   // a root tab since 2026-12-07; (0, 4) from 2026-12-06, (0, 3) until then
         Assert.Equal([SettingsField.BotChatLlmMode, SettingsField.BotChatMultiEmbedded, SettingsField.BotChatMultiEmbeddedKill, SettingsField.BotChatLimitedComfyWorkflows, SettingsField.BotChatImageMode, SettingsField.BotChatImg2ImgMode, SettingsField.BotChatImageAsync, SettingsField.BotChatNonTtsDelaySeconds, SettingsField.BotChatMaxTurns, SettingsField.BotChatLimitedTools, SettingsField.BotChatLimitedSkills, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.BotChatVision, SettingsField.BotChatCamera, SettingsField.BotChatRecentContext], SettingsMenu.TabFields[(int)SettingsTab.BotChat]);
         Assert.Equal(["Botchat servers", "Botchat embedded mode", "Botchat stop extra servers", "Botchat limited workflows", "Botchat image mode", "Botchat rework source", "Botchat image async", "Botchat reading pause (s)", "Botchat max turns", "Botchat limited tools", "Botchat limited skills", "Botchat memory enabled", "Botchat memory mode", "Botchat vision enabled", "Botchat camera", "Botchat recent context"], SettingsMenu.TabFields[(int)SettingsTab.BotChat].Select(SettingsMenu.FieldName));
         // Botchat recent context (later still on 2026-10-10): a toggle, off, saying what the bots are told.

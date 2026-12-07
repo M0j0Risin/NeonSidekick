@@ -53,6 +53,15 @@ public enum YouTubeVerb
     /// <summary><c>playlist [&lt;id|link&gt;]</c>: a playlist's entries on the picker (needs the key); alone, the one playing.</summary>
     Playlist,
 
+    /// <summary>
+    /// <c>chapters</c> alone (2026-12-07, feature idea #52): the YouTube video's chapters on a picker, Enter going to one; listed without a
+    /// pane. With words after it, a search.
+    /// </summary>
+    Chapters,
+
+    /// <summary><c>chapter &lt;n|name&gt;</c>: a seek to the chapter, by its number from 1 or its name (exact, then a prefix, then within).</summary>
+    Chapter,
+
     /// <summary>A verb without the argument it needs (the error is the usage).</summary>
     Unknown,
 }
@@ -83,6 +92,11 @@ public static class YouTubeCommand
 
     public const string ListWord = "list";
 
+    /// <summary><c>chapters</c> (a verb only alone) and <c>chapter &lt;n|name&gt;</c> (2026-12-07, feature idea #52).</summary>
+    public const string ChaptersWord = "chapters";
+
+    public const string ChapterWord = "chapter";
+
     /// <summary>The switch after <c>list</c> that empties the list (2026-10-08, the user's word).</summary>
     public const string ClearSwitch = "--clear";
 
@@ -104,6 +118,8 @@ public static class YouTubeCommand
         ("pause", "pause the video"),
         ("resume", "carry on playing"),
         ("seek", "go to a time: /youtube seek <time>"),
+        (ChaptersWord, "the video's chapters: Enter goes to one"),
+        (ChapterWord, "go to a chapter: /youtube chapter <n|name>"),
         ("volume", "set the volume: /youtube volume <0-100>"),
         ("mute", "mute the video"),
         ("unmute", "unmute the video"),
@@ -114,7 +130,7 @@ public static class YouTubeCommand
         ("previous", "the playlist's video before"),
         ("entry", "play the playlist's video n: /youtube entry <n>"),
         ("playlist", "a playlist's videos: /youtube playlist <id|link>; alone, the one playing"),
-        ("search", "search, with switches: /youtube search [--playlists|--channels] [--order date] … <words>"),
+        ("search", "search, with switches: /youtube search [--playlists|--channels] [--order views] … <words>"),
     ];
 
     /// <summary>
@@ -125,14 +141,14 @@ public static class YouTubeCommand
     [
         ("--playlists", "find playlists", []),
         ("--channels", "find channels", []),
-        ("--order", "the order: relevance, date, views, rating, title", YouTubeSearchFilters.Orders),
+        ("--order", "the order: relevance, date, views, rating, title (date, rating and title need the key)", YouTubeSearchFilters.Orders),
         ("--length", "videos short (under 4 min), medium or long (over 20)", YouTubeSearchFilters.Lengths),
         ("--since", "published since today, week, month, year or a date", YouTubeSearchFilters.Recent.Select(r => r.Word).ToList()),
         ("--region", "a two-letter country code (US, GB)", []),
         ("--lang", "a language code to favor (en, es)", []),
         ("--live", "live broadcasts only", []),
         ("--captions", "videos with captions only", []),
-        ("--safe", "safe search: none, moderate, strict", YouTubeSearchFilters.SafeSearches),
+        ("--safe", "safe search: none, moderate, strict (strict needs the key)", YouTubeSearchFilters.SafeSearches),
     ];
 
     private static readonly string[] ValueSwitches = ["--order", "--length", "--since", "--region", "--lang", "--safe"];
@@ -191,6 +207,12 @@ public static class YouTubeCommand
                 break;
             }
 
+            case ChaptersWord when rest.Length == 0:
+                return new YouTubeCommandLine(YouTubeVerb.Chapters);
+            case ChapterWord when rest.Length == 0:
+                return Usage();
+            case ChapterWord:
+                return new YouTubeCommandLine(YouTubeVerb.Chapter, rest);
             case "seek" when rest.Length == 0:
             case "volume" when rest.Length == 0:
                 return Usage();

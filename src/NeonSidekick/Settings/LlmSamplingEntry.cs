@@ -57,15 +57,61 @@ public sealed class LlmSamplingEntry
     public bool Off { get; set; }
 
     /// <summary>
+    /// The set used while <c>/reasoning</c> is low to xhigh (2026-12-07, the user's asks: a card's thinking line), over this entry's own
+    /// fields, which are the Both set (<see cref="Llm.SamplingMode"/>). Its own <see cref="Off"/> and nested sets are unused. Written only
+    /// when it holds something, so an older <c>profile.json</c> reads as Both alone.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LlmSamplingEntry? Thinking { get; set; }
+
+    /// <summary>The set used under <c>/reasoning none</c> (2026-12-07), as <see cref="Thinking"/> is for thinking.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LlmSamplingEntry? NoThinking { get; set; }
+
+    /// <summary>
     /// True when nothing is set: an entry that says nothing is removed rather than saved. An off entry says something with no values
-    /// of its own (2026-11-27): the connected model's tab off drops the <c>*</c> values.
+    /// of its own (2026-11-27): the connected model's tab off drops the <c>*</c> values. A mode set holding something counts (2026-12-07).
     /// </summary>
     [JsonIgnore]
-    public bool IsEmpty =>
-        !Off && Temperature is null && TopP is null && TopK is null && MinP is null && PresencePenalty is null
+    public bool IsEmpty => !Off && OwnEmpty && Thinking is not { OwnEmpty: false } && NoThinking is not { OwnEmpty: false };
+
+    /// <summary>True when this entry's own fields, the Both set, hold nothing (its off switch and mode sets aside).</summary>
+    [JsonIgnore]
+    public bool OwnEmpty =>
+        Temperature is null && TopP is null && TopK is null && MinP is null && PresencePenalty is null
         && FrequencyPenalty is null && RepetitionPenalty is null && Extra is not { Count: > 0 };
 
-    /// <summary>A deep copy: <see cref="JsonElement"/>s are cloned so the copy outlives any document.</summary>
+    /// <summary>The set for <paramref name="mode"/>: this entry for Both, else its mode set, or null when it has none.</summary>
+    public LlmSamplingEntry? Set(Llm.SamplingMode mode) => mode switch
+    {
+        Llm.SamplingMode.Thinking => Thinking,
+        Llm.SamplingMode.NoThinking => NoThinking,
+        _ => this,
+    };
+
+    /// <summary>The set for <paramref name="mode"/>, made when absent (Both is this entry). A save's way in (<c>SamplingMenu.Mutate</c>).</summary>
+    public LlmSamplingEntry SetFor(Llm.SamplingMode mode) => mode switch
+    {
+        Llm.SamplingMode.Thinking => Thinking ??= new LlmSamplingEntry(),
+        Llm.SamplingMode.NoThinking => NoThinking ??= new LlmSamplingEntry(),
+        _ => this,
+    };
+
+    /// <summary>Drops a mode set that holds nothing, so an emptied set is not saved (2026-12-07).</summary>
+    public void TrimSets()
+    {
+        if (Thinking is { OwnEmpty: true })
+        {
+            Thinking = null;
+        }
+
+        if (NoThinking is { OwnEmpty: true })
+        {
+            NoThinking = null;
+        }
+    }
+
+    /// <summary>A deep copy: <see cref="JsonElement"/>s are cloned so the copy outlives any document; the mode sets too (2026-12-07).</summary>
     public LlmSamplingEntry Copy() => new()
     {
         Temperature = Temperature,
@@ -77,6 +123,8 @@ public sealed class LlmSamplingEntry
         RepetitionPenalty = RepetitionPenalty,
         Extra = Extra?.ToDictionary(p => p.Key, p => p.Value.Clone(), StringComparer.Ordinal),
         Off = Off,
+        Thinking = Thinking?.Copy(),
+        NoThinking = NoThinking?.Copy(),
     };
 
     /// <summary>A deep copy of a whole <see cref="AppSettingsData.LlmSampling"/> map, or null.</summary>

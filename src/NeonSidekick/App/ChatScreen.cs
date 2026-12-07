@@ -1656,12 +1656,17 @@ internal sealed partial class ChatScreen
         // (YouTube open links in) every path reads the router over the window and the Web UI's player, never the window itself; the tools
         // route each play where the setting says, and /youtube's own tool instances do too (PlayToolFor, ControlToolFor).
         // The Web UI's Video tab as a player (2026-10-16), only beside a video window: its nudge and flash read the session, made later.
-        _webVideo = videoPlayer is null ? null : new WebUi.WebVideoPlayer(_time, () => _webUi?.WatchNudge() ?? false, text => _webUi?.FlashPc(text));
+        // YouTube's own pages (2026-12-07): the search without a key, and the chapters' book (feature idea #52), built ahead of the Web UI's
+        // player, which sends a loaded video's chapters to its page; the key read at each call.
+        var youTubePage = new YouTube.YouTubePage(_web.Http, () => Web.BrowserIdentity.ForHttp(_web.Browser.Identify(_effective().WebBrowserPath)));
+        var youTubeApi = new YouTube.YouTubeDataApi(_web.Http);
+        _youTubeChapters = new YouTube.YouTubeChapterBook(youTubePage, () => YouTube.YouTubeDataApi.Key(_effective()), youTubeApi.DescriptionAsync, _time);
+        _webVideo = videoPlayer is null ? null : new WebUi.WebVideoPlayer(_time, () => _webUi?.WatchNudge() ?? false, text => _webUi?.FlashPc(text), _youTubeChapters.ReadAsync);
         _routedVideo = videoPlayer is null ? null : new Viewer.RoutedVideoPlayer(videoPlayer, _webVideo);
         _videoPlayer = _routedVideo;
-        _youTubeSearch = new YouTube.YouTubeDataApi(_web.Http);
+        _youTubeSearch = new YouTube.YouTubeSearchRouter(youTubeApi, youTubePage, _time);   // the page without a key (2026-12-07)
         _youTubeTools = YouTubeTools(_youTubeSearch, _videoPlayer, _effective, _time, YouTubeLibraryNow,
-            _routedVideo is null ? null : RouteVideo, YouTubeHandoff, () => PlayTarget().Kind, VideoPointer);
+            _routedVideo is null ? null : RouteVideo, YouTubeHandoff, () => PlayTarget().Kind, VideoPointer, _youTubeChapters);
         // Hugging Face (2026-12-05): one hub over the same client, shared by /hf and the hf_* tools; the key read at each request.
         _hfHub = new HuggingFace.HfHub(_web.Http, () => HuggingFace.HfHub.Key(_effective()));
         _huggingFaceTools = HuggingFaceTools(_hfHub, HfFitNow);
@@ -1838,6 +1843,7 @@ internal sealed partial class ChatScreen
             Placeholder = InputPlaceholder,
         };
         _keys.Mirror = _pane;
+        _keys.TakeRowWork = TakeRowWork;   // a window's attach or ComfyUI input under a reply, onto the live row (2026-12-07)
         // A resize with an overlay open (2026-11-02, review P7-3): the pane's reader lays it out again with no key.
         _pane.OverlayResized = () => _keys.Post(new InputEvent.Resize());
         _pane.ChordInPlace = ChordInPlace;
@@ -2000,7 +2006,7 @@ internal sealed partial class ChatScreen
             Connecting = () => _jobs.Running(BackgroundJobKind.Mcp),
         };
         // The /sampling pane (2026-09-28): the per-model overrides; a save resolves the connected assistant's sampling again.
-        _samplingMenu = new SamplingMenu(settings, _menu, _flow, _menuPane, _input, () => _session.Endpoint, () => overriddenBy(SettingsField.LlmSampling), RefreshSampling, token => _session.ServerSamplingAsync(_effective(), token));
+        _samplingMenu = new SamplingMenu(settings, _menu, _flow, _menuPane, _input, () => _session.Endpoint, () => overriddenBy(SettingsField.LlmSampling), RefreshSampling, token => _session.ServerSamplingAsync(_effective(), token), _effective);
         _menu.SamplingPane = _samplingMenu.ShowAsync;
         // The embedded model's tab (2026-09-29): its catalog and live rows over the session's service, the backend under the effective settings.
         _menu.EmbeddedLlm = _session.Embedded;
@@ -2051,13 +2057,17 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The connected assistant's sampling resolved again from the effective settings (2026-09-28): after a <c>/sampling</c>
-    /// save, so a summary or a title asked before the next turn carries it too; the turn resolves it again anyway.
+    /// save, so a summary or a title asked before the next turn carries it too; the turn resolves it again anyway. Since 2026-12-07 also
+    /// on every settings pass (<see cref="ApplySettingsChangesAsync"/>: <c>LLM sampling cards</c> is no reconnect), cheap and idempotent,
+    /// and the log says the new sampling when it reads differently (<see cref="LlmSession.LogSamplingChange"/>).
     /// </summary>
     private void RefreshSampling()
     {
         if (_session.Assistant is { } assistant)
         {
-            assistant.Sampling = LlmSampling.Resolve(_effective(), _session.Endpoint?.ModelId);
+            var next = LlmSampling.Resolve(_effective(), _session.Endpoint?.ModelId);
+            LlmSession.LogSamplingChange(assistant.Sampling, next);
+            assistant.Sampling = next;
         }
     }
 
@@ -6245,21 +6255,42 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Sampling:
             {
+                // A leading thinking or nothinking (2026-12-07, sampling by /reasoning): the rest completes as with none, less off, on and card,
+                // which act on the whole tab.
+                string lead = "";
+                string rest = argText;
+                int first = argText.IndexOf(' ', StringComparison.Ordinal);
+                if (first > 0 && (string.Equals(argText[..first], SamplingText.ThinkingWord, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(argText[..first], SamplingText.NoThinkingWord, StringComparison.OrdinalIgnoreCase)))
+                {
+                    lead = argText[..(first + 1)];
+                    rest = argText[(first + 1)..];
+                }
+
                 // <field> clear and extra clear (2026-10-27, the completion survey): a field's value is the user's to type, clear the one word.
-                int gap = argText.IndexOf(' ', StringComparison.Ordinal);
+                int gap = rest.IndexOf(' ', StringComparison.Ordinal);
                 if (gap > 0)
                 {
-                    string word = argText[..gap];
+                    string word = rest[..gap];
                     bool takesClear = string.Equals(word, SamplingText.ExtraWord, StringComparison.OrdinalIgnoreCase) || SamplingField.ByWire(word) is not null;
-                    return takesClear ? MentionCompleter.Matches([new(argText[..(gap + 1)] + SamplingText.ClearWord, SamplingText.ClearFieldCompletionNote)], argText) : [];
+                    return takesClear ? MentionCompleter.Matches([new(lead + rest[..(gap + 1)] + SamplingText.ClearWord, SamplingText.ClearFieldCompletionNote)], argText) : [];
                 }
 
                 // The field names, then extra and clear (2026-09-28): the value is the user's to type.
-                return MentionCompleter.Matches(SamplingField.All.Select(f => new CompletionItem(f.Wire, SamplingText.CompletionNote(f)))
+                var samplingItems = SamplingField.All.Select(f => new CompletionItem(f.Wire, SamplingText.CompletionNote(f)))
                     .Append(new CompletionItem(SamplingText.ExtraWord, SamplingText.ExtraCompletionNote))
-                    .Append(new CompletionItem(SamplingText.ClearWord, SamplingText.ClearCompletionNote))
-                    .Append(new CompletionItem(SamplingText.OffWord, SamplingText.OffCompletionNote))
-                    .Append(new CompletionItem(SamplingText.OnWord, SamplingText.OnCompletionNote)).ToList(), argText);
+                    .Append(new CompletionItem(SamplingText.ClearWord, lead.Length > 0 ? SamplingText.ClearSetCompletionNote : SamplingText.ClearCompletionNote));
+                if (lead.Length == 0)
+                {
+                    samplingItems = samplingItems
+                        .Append(new CompletionItem(SamplingText.ThinkingWord, SamplingText.ThinkingCompletionNote))
+                        .Append(new CompletionItem(SamplingText.NoThinkingWord, SamplingText.NoThinkingCompletionNote))
+                        .Append(new CompletionItem(SamplingText.CardWord, SamplingText.CardCompletionNote))
+                        .Append(new CompletionItem(SamplingText.OffWord, SamplingText.OffCompletionNote))
+                        .Append(new CompletionItem(SamplingText.OnWord, SamplingText.OnCompletionNote));
+                }
+
+                return MentionCompleter.Matches(samplingItems.Select(i => i with { Text = lead + i.Text }).ToList(), argText);
             }
 
             case SlashCommand.Comfy:
@@ -6907,6 +6938,10 @@ internal sealed partial class ChatScreen
             case SlashCommand.Update:
                 // Its forms (2026-11-04, self-update); one word, so a space closes the list.
                 return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches([new(Updates.UpdateText.NotesWord, Updates.UpdateText.NotesNote), new(Updates.UpdateText.RollbackWord, Updates.UpdateText.RollbackNote), new(Updates.UpdateText.CancelWord, Updates.UpdateText.CancelNote)], argText);
+
+            case SlashCommand.Downloads:
+                // clear (2026-12-07); one word, so a space closes the list.
+                return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches([new(Downloads.DownloadText.ClearWord, Downloads.DownloadText.ClearNote)], argText);
 
             case SlashCommand.Process:
                 // The background processes' ids, newest first, with their state and command (2026-10-05); one id, so a space closes the list.
@@ -7618,7 +7653,7 @@ internal sealed partial class ChatScreen
             SettingsField.DuckDbTools => !effective.DuckDbTools ? ToolsText.SwitchOffReason(field) : ToolsText.NoDuckDbDatabaseReason,
             SettingsField.ComfyTools => !effective.ComfyTools ? ToolsText.SwitchOffReason(field) : Comfy.ComfyStudio.ServerOf(effective) is null ? ToolsText.NoComfyUrlReason : ToolsText.NoWorkflowReason,
             SettingsField.HomeAssistantTools => !effective.HomeAssistantTools ? ToolsText.SwitchOffReason(field) : ToolsText.NoHomeAssistantReason,
-            SettingsField.YouTubeTools => !effective.YouTubeTools ? ToolsText.SwitchOffReason(field) : ToolsText.NoYouTubeReason,
+            SettingsField.YouTubeTools => !effective.YouTubeTools ? ToolsText.SwitchOffReason(field) : null,   // the search needs no key since 2026-12-07
             SettingsField.HuggingFaceTools => !effective.HuggingFaceTools ? ToolsText.SwitchOffReason(field) : null,   // 2026-12-05: the switch alone, no key needed
             SettingsField.VideoTools => !effective.VideoTools ? ToolsText.SwitchOffReason(field) : null,   // the switch alone: every play has a place (2026-11-12)
             _ => null,
@@ -9113,7 +9148,9 @@ internal sealed partial class ChatScreen
         assistant.PreserveThinking = preserveThinking;
         if (sampling is not null)
         {
-            // Resolved again each turn (2026-09-28), so a /sampling edit or a /model switch lands at the next one.
+            // Resolved again each turn (2026-09-28), so a /sampling edit or a /model switch lands at the next one; logged when it reads
+            // differently (2026-12-07), so the log says the set and card each turn runs on. Headless's turn comes through here too.
+            LlmSession.LogSamplingChange(assistant.Sampling, sampling);
             assistant.Sampling = sampling;
         }
 
@@ -15446,10 +15483,11 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// Downloads <paramref name="model"/> (and the llama.cpp runtime its backend needs) behind the input line (2026-09-29, the
     /// user's ask: it ran under a spinner that held every key but Ctrl+C for minutes). <see cref="BackgroundJobText.DownloadGlyph"/>
-    /// and its percentage sit on the hint row's strip, and a double-click there pauses it — what arrived stays for the next try.
-    /// Its end is said at the loop top: installed, then <paramref name="installed"/> (the switch to it) when no LLM connect
-    /// happened meanwhile — otherwise it only says so; a failure's error; a pause's notice. The same model picked again while
-    /// it downloads says so; another one takes its place, the first paused.
+    /// and its percentage sit on the lower rule, and <c>/downloads</c> pauses or cancels it (2026-12-07; a double-click on 📥 paused it
+    /// before, and opens the pane now). Its end is said at the loop top: installed, then <paramref name="installed"/> (the switch to it)
+    /// when it is still the newest pick and no LLM connect happened meanwhile — otherwise it only says so; a failure's error; a pause's
+    /// notice, or a ✕'s. The same model picked again while it downloads or waits says so; another one queues behind it (2026-12-07, the
+    /// user's pick: it paused the first before), <see cref="PickEmbeddedDownloadAsync"/>.
     /// </summary>
     private async Task StartEmbeddedDownloadAsync(EmbeddedLlm.EmbeddedModel model, Func<Task> installed, CancellationToken cancellationToken)
     {
@@ -15458,59 +15496,50 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (_jobs.Running(BackgroundJobKind.EmbeddedDownload) && string.Equals(_downloading?.Id, model.Id, StringComparison.Ordinal))
+        if (DownloadingOrQueued(model))
         {
             _transcript.Notice(BackgroundJobText.AlreadyDownloading(model));
             return;
         }
 
-        var effective = _effective();
-        long generation = _llmGeneration;
-        Speech.ModelResult result = default;
-        _downloading = model;
-        _embeddedDownloads++;
-        _transcript.Notice(BackgroundJobText.DownloadStarted(model));
-        await _jobs.StartAsync(
-            BackgroundJobKind.EmbeddedDownload,
-            async (phase, token) => result = await embedded.InstallAsync(model, effective, phase, token).ConfigureAwait(false),
-            async outcome =>
-            {
-                _downloading = null;
-                DrainDiagnostics();
-                if (outcome.End == JobEnd.Cancelled)
-                {
-                    _transcript.Notice(EmbeddedLlm.EmbeddedLlmText.PausedNotice);
-                    return;
-                }
-
-                if (outcome.End == JobEnd.Failed || !result.Ok)
-                {
-                    _transcript.Error(outcome.Error?.Message ?? result.Detail);
-                    return;
-                }
-
-                _transcript.Notice(NoticeGlyphs.Llm + EmbeddedLlm.EmbeddedLlmText.Installed(model));
-                if (generation != _llmGeneration)
-                {
-                    _transcript.Notice(BackgroundJobText.InstalledNotSwitched(model));
-                    return;
-                }
-
-                await installed().ConfigureAwait(false);
-            },
-            cancellationToken).ConfigureAwait(false);
+        await PickEmbeddedDownloadAsync(embedded, model, installed, installOnly: false, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// The catalog's removal of <paramref name="model"/> (2026-09-29, the user's ask): a download of it under way is stopped and
-    /// awaited, its end dropped — no paused notice, the files are about to go — so nothing holds them open.
+    /// awaited, its end dropped — no paused notice, the files are about to go — so nothing holds them open, and its row taken off
+    /// <c>/downloads</c>. A queued pick of it leaves the line (2026-12-07), and the next queued download starts once the slot is free.
     /// </summary>
     private async Task StopEmbeddedDownloadOfAsync(EmbeddedLlm.EmbeddedModel model, CancellationToken cancellationToken)
     {
+        int[] queued;
+        lock (_pickGate)
+        {
+            queued = [.. _embeddedQueue.Where(p => string.Equals(p.Model?.Id, model.Id, StringComparison.Ordinal)).Select(p => p.Row.Id)];
+        }
+
+        foreach (int row in queued)
+        {
+            UnqueuePick(row);
+        }
+
         if (_jobs.Running(BackgroundJobKind.EmbeddedDownload) && string.Equals(_downloading?.Id, model.Id, StringComparison.Ordinal))
         {
+            EmbeddedPick? running;
+            lock (_pickGate)
+            {
+                running = _runningPick;
+                _runningPick = null;
+            }
+
             await _jobs.StopAsync(BackgroundJobKind.EmbeddedDownload).ConfigureAwait(false);
             _downloading = null;
+            if (running is not null)
+            {
+                Downloads.DownloadRegistry.Current.Remove(running.Row.Id);
+            }
+
+            await StartNextEmbeddedAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -15713,9 +15742,21 @@ internal sealed partial class ChatScreen
         using var killScope = BeginKillScope(workCts, KillScopeKind.Load);
         _loadCancel = workCts;
         var watcher = StartReplyWatch(workCts, stop.Token, cancellationToken);
+        // A runtime or drafter the start fetches shows in /downloads (2026-12-07) with this load's cancel as its ✕, as Esc's.
+        var outerOwner = Downloads.DownloadRegistry.Owner;
+        Downloads.DownloadRegistry.Owner = () => VoiceSession.SafeCancel(workCts);
         try
         {
-            var loading = load(workCts.Token);
+            Task loading;
+            try
+            {
+                loading = load(workCts.Token);
+            }
+            finally
+            {
+                Downloads.DownloadRegistry.Owner = outerOwner;
+            }
+
             await RunActsUntilAsync(loading).ConfigureAwait(false);
             await loading.ConfigureAwait(false);
         }
@@ -16300,6 +16341,7 @@ internal sealed partial class ChatScreen
         // changes only on a real flip, which the input rules redraw for on the pane's tick.
         Theme.UseRuleGradient(_effective().GradientRules);
         Theme.UseThemedBackground(_effective().ThemedBackground);   // the same for Themed background (2026-11-17, #101)
+        RefreshSampling();   // and the sampling (2026-12-07): LLM sampling cards is no reconnect, and /settings import or /profile reload may change it
 
         if (changes.HasFlag(SettingsChanges.WebUi))
         {
@@ -16361,7 +16403,8 @@ internal sealed partial class ChatScreen
             if (!_effective().EmbeddedLlmServer)
             {
                 // Embedded servers enabled off (2026-09-29): a download under way pauses, and the reconnect below stops a
-                // running server — the saved embedded URL now reads as none.
+                // running server — the saved embedded URL now reads as none. The queue empties first (2026-12-07), so nothing starts after it.
+                EmptyEmbeddedQueue();
                 _jobs.Cancel(BackgroundJobKind.EmbeddedDownload);
             }
 
@@ -16886,6 +16929,10 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Process when args.Trim().Length == 0:
                 await ListProcessesAsync(_transcript, cancellationToken).ConfigureAwait(false);
+                return false;
+
+            case SlashCommand.Downloads:
+                await ShowDownloadsAsync(args, _transcript, cancellationToken).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Process:
@@ -17600,7 +17647,9 @@ internal sealed partial class ChatScreen
         _webUi.Feed.Clear();
         // The pages' listens, speech and held text are the old profile's too (2026-11-13, the webui-voice plan).
         StopWebVoice();
-        // An embedded download is the old profile's (2026-09-29): paused, so its end never saves into the new one.
+        // An embedded download is the old profile's (2026-09-29): paused, so its end never saves into the new one; the queue behind it
+        // empties first (2026-12-07), so none of it starts and switches into the new one.
+        EmptyEmbeddedQueue();
         _jobs.Cancel(BackgroundJobKind.EmbeddedDownload);
         // A private conversation's end on the old profile's store and folders (2026-11-25), before the forgetting and the rebind.
         var privateEnd = await EndPrivateAsync(cancellationToken).ConfigureAwait(false);

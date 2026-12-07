@@ -44,6 +44,12 @@ public sealed record LlmSampling
     /// <summary>The extra body's top-level fields, the model's entry's winning a key over <see cref="AnyModel"/>'s.</summary>
     public IReadOnlyDictionary<string, JsonElement> Extra { get; init; } = NoExtra;
 
+    /// <summary>The mode this was resolved in (2026-12-07, <see cref="SamplingMode"/>); <see cref="SamplingMode.Both"/> on <see cref="None"/>.</summary>
+    public SamplingMode Mode { get; init; }
+
+    /// <summary>The card's name when one of its values is in this sampling (2026-12-07, <see cref="SamplingCards"/>), else null.</summary>
+    public string? Card { get; init; }
+
     /// <summary>True when nothing is set.</summary>
     public bool IsEmpty => SamplingField.All.All(f => Value(f.Key) is null) && Extra.Count == 0;
 
@@ -86,44 +92,60 @@ public sealed record LlmSampling
     }
 
     /// <summary>
-    /// The sampling for <paramref name="modelId"/> under <paramref name="effective"/>: field by field, the model's entry
-    /// (its key compared ignoring case), then <see cref="AnyModel"/>'s; the extra body merged by key, the model's winning.
-    /// A saved value out of its field's range, or an extra key <see cref="ExtraProblem"/> refuses — only a hand-edited
+    /// The sampling for <paramref name="modelId"/> under <paramref name="effective"/>, in the mode in force (2026-12-07,
+    /// <see cref="SamplingModes.For"/>: <c>/reasoning</c> none is No thinking, the rest Thinking): field by field, the first with a value of
+    /// the model's mode set, the model's Both (its entry's own fields; its key compared ignoring case), <see cref="AnyModel"/>'s mode set,
+    /// <see cref="AnyModel"/>'s Both, then the card's set for the mode (<see cref="SamplingCards.For"/>, only while <c>LLM sampling cards</c>
+    /// is on), else nothing (the server's own). The extra body merges <c>*</c> Both, <c>*</c> mode, model Both, model mode, the later
+    /// winning a key. A saved value out of its field's range, or an extra key <see cref="ExtraProblem"/> refuses — only a hand-edited
     /// profile holds one — warns and is skipped (the next layer's value, or none, stands); never clamped. An off model entry is
-    /// <see cref="None"/>, and an off <see cref="AnyModel"/> entry lends nothing (2026-11-27, the off switch).
+    /// <see cref="None"/>, the card's values too, and an off <see cref="AnyModel"/> entry lends nothing (2026-11-27, the off switch) while
+    /// the card still applies. A model with a card and no entries gets the card's (2026-12-07: until then no map was no sampling).
     /// </summary>
     public static LlmSampling Resolve(AppSettingsData effective, string? modelId)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        if (effective.LlmSampling is not { Count: > 0 } map)
-        {
-            return None;
-        }
-
-        string? modelKey = string.IsNullOrWhiteSpace(modelId) ? null : KeyFor(map, modelId);
-        var model = modelKey is null || modelKey == AnyModel ? null : map[modelKey];
+        var map = effective.LlmSampling is { Count: > 0 } saved ? saved : null;
+        string? modelKey = map is null || string.IsNullOrWhiteSpace(modelId) ? null : KeyFor(map, modelId);
+        var model = modelKey is null || modelKey == AnyModel ? null : map![modelKey];
         if (model is { Off: true })
         {
-            return None;   // the server's own defaults, the * values too
+            return None;   // the server's own defaults, the * values and the card's too
         }
 
-        var any = KeyFor(map, AnyModel) is { } anyKey && map[anyKey] is { Off: false } anyEntry ? anyEntry : null;
-        if (model is null && any is null)
+        var any = map is not null && KeyFor(map, AnyModel) is { } anyKey && map[anyKey] is { Off: false } anyEntry ? anyEntry : null;
+        var card = effective.LlmSamplingCards ? SamplingCards.For(modelId) : null;
+        if (model is null && any is null && card is null)
         {
             return None;
         }
 
+        var mode = SamplingModes.For(effective);
+        var cardSet = card?.For(mode);
+        bool fromCard = false;
         var values = new double?[SamplingField.All.Count];
         foreach (var field in SamplingField.All)
         {
-            values[(int)field.Key] = Checked(field, model, modelKey) ?? Checked(field, any, AnyModel);
+            var value = Checked(field, model?.Set(mode), modelKey) ?? Checked(field, model, modelKey)
+                ?? Checked(field, any?.Set(mode), AnyModel) ?? Checked(field, any, AnyModel);
+            if (value is null && field.Get(cardSet) is { } fromTheCard)
+            {
+                value = fromTheCard;
+                fromCard = true;
+            }
+
+            values[(int)field.Key] = value;
         }
 
         var extra = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         Merge(extra, any?.Extra, AnyModel);
+        Merge(extra, any?.Set(mode)?.Extra, AnyModel);
         Merge(extra, model?.Extra, modelKey);
+        Merge(extra, model?.Set(mode)?.Extra, modelKey);
         return new LlmSampling
         {
+            Mode = mode,
+            Card = fromCard ? card!.Name : null,
             Temperature = values[(int)SamplingKey.Temperature],
             TopP = values[(int)SamplingKey.TopP],
             TopK = values[(int)SamplingKey.TopK] is { } k ? (int)k : null,
@@ -208,6 +230,16 @@ public sealed record LlmSampling
     public const string ReservedProblem = "is the app's to set";
 
     /// <summary>
+    /// The variable's per-mode sets (2026-12-07, <c>NEONSIDEKICK_LLM_SAMPLING</c>): objects read into <see cref="LlmSamplingEntry.Thinking"/>
+    /// and <see cref="LlmSamplingEntry.NoThinking"/>, never an extra body's fields. Not <c>thinking</c>: some OpenAI-compatible APIs take a
+    /// top-level <c>thinking</c> object (GLM's, DeepSeek's), so reserving it would block a real field. Pinned.
+    /// </summary>
+    public static IReadOnlyList<string> ModeSetFields { get; } = ["when_thinking", "when_not_thinking"];
+
+    /// <summary>The refusal of a <see cref="ModeSetFields"/> name as an extra body field (2026-12-07). Pinned.</summary>
+    public const string ModeSetProblem = "is the app's per-mode set: use /sampling thinking|nothinking";
+
+    /// <summary>
     /// Why the extra body may not carry <paramref name="name"/>, or null when it may: a reserved field
     /// (<see cref="ReservedFields"/>), a named sampling field (it has its own row), or a
     /// <c>chat_template_kwargs</c> that is not an object (merged with the app's, which win a shared key).
@@ -222,6 +254,11 @@ public sealed record LlmSampling
         if (ReservedFields.Contains(name, StringComparer.OrdinalIgnoreCase))
         {
             return ReservedProblem;
+        }
+
+        if (ModeSetFields.Contains(name, StringComparer.OrdinalIgnoreCase))
+        {
+            return ModeSetProblem;
         }
 
         if (SamplingField.ByWire(name) is { } field)
@@ -296,7 +333,9 @@ public sealed record LlmSampling
     /// <summary>
     /// A whole entry in wire names (<c>NEONSIDEKICK_LLM_SAMPLING</c>): <c>{"temperature":0.6,"top_k":20,"typical_p":0.9}</c>
     /// — a named field (<see cref="SamplingField.ByWire"/>) must be a number in its range or null (unset), any other key
-    /// joins the extra body under <see cref="ExtraProblem"/>'s rule. False with the reason otherwise.
+    /// joins the extra body under <see cref="ExtraProblem"/>'s rule. False with the reason otherwise. Since 2026-12-07
+    /// <c>"when_thinking": {…}</c> and <c>"when_not_thinking": {…}</c> (<see cref="ModeSetFields"/>; an object or null) are read by the same
+    /// rules into the entry's mode sets; one nested inside another is refused, as any extra key named so is.
     /// </summary>
     public static bool TryParseEntry(string text, out LlmSamplingEntry entry, out string problem)
     {
@@ -306,8 +345,38 @@ public sealed record LlmSampling
             return false;
         }
 
+        return TryReadEntry(root, entry, topLevel: true, out problem);
+    }
+
+    private static bool TryReadEntry(JsonElement root, LlmSamplingEntry entry, bool topLevel, out string problem)
+    {
+        problem = "";
         foreach (var property in root.EnumerateObject())
         {
+            int set = topLevel ? IndexOf(ModeSetFields, property.Name) : -1;
+            if (set >= 0)
+            {
+                if (property.Value.ValueKind == JsonValueKind.Null)
+                {
+                    continue;
+                }
+
+                if (property.Value.ValueKind != JsonValueKind.Object)
+                {
+                    problem = $"{property.Name} {NotAnObject}";
+                    return false;
+                }
+
+                var nested = set == 0 ? entry.Thinking ??= new LlmSamplingEntry() : entry.NoThinking ??= new LlmSamplingEntry();
+                if (!TryReadEntry(property.Value, nested, topLevel: false, out problem))
+                {
+                    return false;
+                }
+
+                entry.TrimSets();
+                continue;
+            }
+
             if (SamplingField.ByWire(property.Name) is { } field)
             {
                 if (property.Value.ValueKind == JsonValueKind.Null)
@@ -335,6 +404,19 @@ public sealed record LlmSampling
         }
 
         return true;
+    }
+
+    private static int IndexOf(IReadOnlyList<string> names, string name)
+    {
+        for (int i = 0; i < names.Count; i++)
+        {
+            if (string.Equals(names[i], name, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>

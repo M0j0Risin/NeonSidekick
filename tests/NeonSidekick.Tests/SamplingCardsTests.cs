@@ -1,0 +1,77 @@
+using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.Llm;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// The built-in card table (2026-12-07, the user's asks and picks: sampling by <c>/reasoning</c>, with the cards' values): each family's id
+/// spellings across servers, Qwen3.x never read as Qwen3, an unknown id with none, and every embedded model carded with the launch triple it
+/// had before the table.
+/// </summary>
+public sealed class SamplingCardsTests
+{
+    [Theory]
+    [InlineData("qwen/qwen3-8b", "Qwen3")]                     // LM Studio
+    [InlineData("qwen3:8b", "Qwen3")]                          // Ollama
+    [InlineData("Qwen/Qwen3-8B", "Qwen3")]                     // Hugging Face
+    [InlineData("Qwen3-8B-Q4_K_M.gguf", "Qwen3")]              // a GGUF file name
+    [InlineData(@"C:\models\Qwen3-30B-A3B-UD-Q4_K_XL.gguf", "Qwen3")]
+    [InlineData("Qwen/Qwen3.5-27B", "Qwen3.5")]
+    [InlineData("qwen3.6:35b", "Qwen3.6")]
+    [InlineData("Qwen/Qwen3.6-35B-A3B", "Qwen3.6")]
+    [InlineData("unsloth/Qwen3.8-27B-GGUF", "Qwen3.8")]
+    [InlineData("HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive", "Qwen3.8")]
+    [InlineData("gemma4:e4b", "Gemma 4")]
+    [InlineData("google/gemma-4-31B-it", "Gemma 4")]
+    [InlineData("Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-Q4_K_P.gguf", "Gemma 4")]   // not a QAT build: Gemma 4's own values
+    [InlineData("HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced", "HauhauCS Balanced")]
+    [InlineData("unsloth/Muse-Glimmer-30B-GGUF", "Muse Glimmer")]
+    public void EachFamily_ReadsFromEveryServersSpelling(string id, string card) =>
+        Assert.Equal(card, SamplingCards.For(id)?.Name);
+
+    [Theory]
+    [InlineData("mistral-7b")]
+    [InlineData("qwen2.5-7b-instruct")]
+    [InlineData("qwen3.10-coder")]   // no rule for it, and never Qwen3
+    [InlineData("gemma-3-12b")]
+    [InlineData("gpt-oss-20b")]      // its card names no sampling values, so no card
+    [InlineData("")]
+    [InlineData(null)]
+    public void AnUnknownId_HasNoCard(string? id) => Assert.Null(SamplingCards.For(id));
+
+    [Fact]
+    public void TheCards_AreTheirModelCardsValues()
+    {
+        Assert.Equal((1.0, 0.95, 20, 0.0), Four(SamplingCards.Qwen38.Thinking));
+        Assert.Equal((0.7, 0.8, 20, 0.0), Four(SamplingCards.Qwen38.NoThinking));
+        Assert.Equal((0.6, 0.95, 20, 0.0), Four(SamplingCards.Qwen3.Thinking));
+        Assert.Equal((0.7, 0.8, 20, 0.0), Four(SamplingCards.Qwen3.NoThinking));
+        Assert.Equal((0.6, 0.9, 64, 0.05), Four(SamplingCards.HauhauBalanced.Thinking));
+        Assert.Same(SamplingCards.Gemma4.Thinking, SamplingCards.Gemma4.NoThinking);   // one set, both modes
+        Assert.Null(SamplingCards.Gemma4.Thinking.MinP);
+        Assert.Null(SamplingCards.Qwen36.Thinking.PresencePenalty);                   // optional ranges, not carried
+    }
+
+    [Fact]
+    public void EveryEmbeddedModel_HasACard_WhoseLaunchIsItsOldTriple()
+    {
+        foreach (var model in EmbeddedModelCatalog.Models)
+        {
+            Assert.NotNull(model.Card);
+            Assert.Equal(model.Sampling, model.Card!.Launch);
+            Assert.Same(model.Card, SamplingCards.For(model.Id));   // the catalog's own, never the name rules
+        }
+
+        Assert.Equal(new EmbeddedSampling(1.0, 0.95, 64), Card("gemma-4-12b").Launch);
+        Assert.Equal(new EmbeddedSampling(0.6, 0.9, 64), Card("gemma-4-12b-qat-uncensored").Launch);
+        Assert.Equal(new EmbeddedSampling(1.0, 0.95, 20), Card("qwen3.8-27b").Launch);
+        Assert.Equal(new EmbeddedSampling(1.0, 0.95, 64), Card("muse-glimmer-30b").Launch);
+        Assert.Equal("Muse Glimmer", Card("muse-glimmer-30b").Name);            // Gemma's triple, Muse's card
+        Assert.Equal("Gemma 4", Card("gemma-4-26b-a4b-uncensored").Name);       // a HauhauCS Balanced build with Gemma's values
+        Assert.Equal("Qwen3.6", Card("qwen3.6-35b-a3b-uncensored").Name);
+    }
+
+    private static SamplingCard Card(string id) => EmbeddedModelCatalog.Find(id)!.Card!;
+
+    private static (double?, double?, int?, double?) Four(Settings.LlmSamplingEntry set) => (set.Temperature, set.TopP, set.TopK, set.MinP);
+}

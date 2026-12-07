@@ -177,16 +177,20 @@ public sealed class EmbeddedModels
     /// <summary>The server executable of <paramref name="backend"/>'s runtime.</summary>
     public string Executable(LlamaBackend backend) => Path.Combine(_runtime(backend).Path, LlamaRelease.ServerFile(backend));
 
-    /// <summary>Makes sure <paramref name="backend"/>'s runtime is installed, labelling the spinner through <paramref name="phase"/>.</summary>
+    /// <summary>
+    /// Makes sure <paramref name="backend"/>'s runtime is installed, labelling the spinner through <paramref name="phase"/>. Behind the same per-path
+    /// gate as a shared file since 2026-12-07 (the <c>/downloads</c> plan): an install job and an LLM start both wrote the one <c>.parts</c> folder
+    /// before; now the second waits, then finds it present.
+    /// </summary>
     public async Task<ModelResult> EnsureRuntimeAsync(LlamaBackend backend, Action<string>? phase, CancellationToken cancellationToken)
     {
         var spec = _runtime(backend);
-        var result = await _store.EnsureArchiveSetAsync(
+        var result = await GatedAsync(spec.Path, spec.Display, () => _store.EnsureArchiveSetAsync(
             spec,
             VoiceSession.Progress(phase, spec.Display, spec.Parts.Sum(p => p.Bytes)),
             () => phase?.Invoke(EmbeddedLlmText.VerifyingLabel(spec.Display)),
             () => phase?.Invoke(EmbeddedLlmText.UnpackingLabel(spec.Display)),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken), cancellationToken).ConfigureAwait(false);
         if (result.Ok && result.Detail != "present")
         {
             PruneOldRuntimes();
@@ -243,38 +247,51 @@ public sealed class EmbeddedModels
 
     // A shared file's download, one at a time per file: a second caller waits, then finds it present. The path is marked in
     // flight meanwhile, so a removal or a merge leaves what is being written alone.
-    private async Task<ModelResult> EnsureSharedAsync(ModelSpec spec, Action<string>? phase, CancellationToken cancellationToken)
+    private Task<ModelResult> EnsureSharedAsync(ModelSpec spec, Action<string>? phase, CancellationToken cancellationToken) =>
+        GatedAsync(spec.Path, spec.Display, () =>
+        {
+            Directory.CreateDirectory(EmbeddedModelCatalog.SharedFolder(ModelsDirectory));
+            return EnsureAsync(spec, phase, cancellationToken);
+        }, cancellationToken);
+
+    // One download at a time per path (a shared file, the runtime): a second caller waits, said on the first's row in /downloads (2026-12-07),
+    // then finds it present. The path is marked in flight meanwhile, so a removal or a merge leaves what is being written alone.
+    private async Task<ModelResult> GatedAsync(string path, string display, Func<Task<ModelResult>> work, CancellationToken cancellationToken)
     {
         SemaphoreSlim gate;
         lock (_gate)
         {
-            if (_fileGates.TryGetValue(spec.Path, out var existing))
+            if (_fileGates.TryGetValue(path, out var existing))
             {
                 gate = existing;
             }
             else
             {
                 gate = new SemaphoreSlim(1, 1);
-                _fileGates[spec.Path] = gate;
+                _fileGates[path] = gate;
             }
         }
 
-        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (!gate.Wait(0, CancellationToken.None))
+        {
+            using var waiting = Downloads.DownloadRegistry.Current.Waiting(path, display);
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         try
         {
             lock (_gate)
             {
-                _inFlight.Add(spec.Path);
+                _inFlight.Add(path);
             }
 
-            Directory.CreateDirectory(EmbeddedModelCatalog.SharedFolder(ModelsDirectory));
-            return await EnsureAsync(spec, phase, cancellationToken).ConfigureAwait(false);
+            return await work().ConfigureAwait(false);
         }
         finally
         {
             lock (_gate)
             {
-                _inFlight.Remove(spec.Path);
+                _inFlight.Remove(path);
             }
 
             gate.Release();

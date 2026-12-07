@@ -148,6 +148,16 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
 
     public long RuntimeBytesToDownload(AppSettingsData effective) => RuntimeBytes;
 
+    /// <summary>How many runtime-only installs ran (a runtime partial resumed from /downloads, 2026-12-07).</summary>
+    public int RuntimeInstalls { get; private set; }
+
+    public Task<ModelResult> EnsureRuntimeAsync(AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken)
+    {
+        RuntimeInstalls++;
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(new ModelResult(true, "", "installed"));
+    }
+
     public async Task<ModelResult> InstallAsync(EmbeddedModel model, AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken)
     {
         Installs.Add(model.Id);

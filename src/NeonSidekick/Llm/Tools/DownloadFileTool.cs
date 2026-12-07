@@ -280,7 +280,28 @@ public sealed class DownloadFileTool : AIFunction
 
         using (pending)
         {
-            var saved = await _web.Fetcher.SaveAsync(opened, pending.Stream, maxBytes, cancellationToken, expected?.Algorithm).ConfigureAwait(false);
+            // A row in /downloads (2026-12-07), its ✕ this call's own cancel: the call ends "cancelled by the user" and the turn goes on, the
+            // pending write dropped uncommitted with its temporary sibling, as a failed save's is. ESC still cancels the turn as before.
+            using var mine = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var row = Downloads.DownloadRegistry.Current.Begin(Path.GetFileName(target), Downloads.DownloadKind.File, target, opened.Declared > 0 ? opened.Declared : null,
+                resumable: false, final.Host, owner: () => CancelQuietly(mine));
+            SavedBody saved;
+            try
+            {
+                saved = await _web.Fetcher.SaveAsync(opened, pending.Stream, maxBytes, mine.Token, expected?.Algorithm, row.Wrap((IProgress<(long, long?)>?)null)).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (mine.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                row.End(Downloads.DownloadState.Cancelled);
+                return (Downloads.DownloadText.CancelledByUser, null);
+            }
+            catch (Exception ex)
+            {
+                row.End(cancellationToken.IsCancellationRequested ? Downloads.DownloadState.Cancelled : Downloads.DownloadState.Failed, ex.Message);
+                throw;
+            }
+
+            row.End(saved.Ok && (expected is null || string.Equals(saved.Digest, expected.Hex, StringComparison.Ordinal)), saved.Ok ? WebText.HashMismatchShort : saved.Error);
             // Marked as from the internet, as a browser marks its downloads (2026-10-23, the Mac pass, the user's call): Gatekeeper, SmartScreen
             // and Office's Protected View look at what the model fetched, and unzip carries the mark to what is inside.
             if (!saved.Ok)
@@ -301,6 +322,17 @@ public sealed class DownloadFileTool : AIFunction
             // The file saved, named as the answer names it, for the 📥 under the reply (2026-11-15, the web-tools plan's §2). The address asked,
             // not the one it ended at (2026-11-16, the web-tools review's #43): a redirect's signed URL carries its key, and stays in the mark.
             return (text, written.Outcome == Files.FileOutcome.Ok ? new WebSource(WebSourceKind.Download, opened.Url, Path.GetFileName(written.Relative)) : null);
+        }
+    }
+
+    private static void CancelQuietly(CancellationTokenSource source)
+    {
+        try
+        {
+            source.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 

@@ -206,6 +206,32 @@ public sealed class HfToolsTests
         Assert.DoesNotContain("unsloth/Qwen3-8B-GGUF", answer);
     }
 
+    /// <summary>
+    /// The header read passes a side file's header by (2026-12-07, the user's find: a dspark drafter's header gave the page <c>context 4,096</c>):
+    /// the smallest quant's header says <c>dspark</c>, so the next quant's is read, and its context is the page's.
+    /// </summary>
+    [Fact]
+    public async Task ReadShape_PassesADrafterHeaderBy_ForTheNextQuants()
+    {
+        var drafter = new HfTestData.Gguf().Str("general.architecture", "dspark").U32("dspark.context_length", 4096).Bytes();
+        var model = HfTestData.Qwen35().Bytes();
+        var stub = new StubHttpMessageHandler()
+            .Map("https://huggingface.co/a/b/resolve/main/X-Q2_K.gguf", (_, _) =>
+                Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, drafter, "application/octet-stream")))
+            .Map("https://huggingface.co/a/b/resolve/main/X-Q4_K_M.gguf", (_, _) =>
+                Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, model, "application/octet-stream")));
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+        var repo = HfTestData.Repo("a/b", files: [new HfFile("X-Q2_K.gguf", 1_000), new HfFile("X-Q4_K_M.gguf", 2_000)]);
+
+        var (shape, context, failure) = await HfRepoTool.ReadShapeAsync(hub, repo, CancellationToken.None);
+
+        Assert.NotNull(shape);
+        Assert.Equal(262_144, context);
+        Assert.Null(failure);
+        Assert.Equal(2, stub.Requests.Count);
+        Assert.Contains("dspark", HfParse.SideArchitectures);
+    }
+
     [Fact]
     public void TagMatches_IsLlamaCppsPattern_AndTheCandidatesLeaveSidecarsOut()
     {

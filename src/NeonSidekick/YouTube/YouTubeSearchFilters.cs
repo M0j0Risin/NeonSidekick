@@ -16,6 +16,12 @@ public sealed record YouTubeSearchFilters
     /// <summary>The orders, the default first.</summary>
     public static readonly IReadOnlyList<string> Orders = ["relevance", "date", "views", "rating", "title"];
 
+    /// <summary>
+    /// The orders YouTube's results page sorts by (2026-12-07): since its January 2026 change only Relevance and Popularity ("Sort by"
+    /// became "Prioritize"); <c>views</c> is Popularity. The others need the key.
+    /// </summary>
+    public static readonly IReadOnlyList<string> PageOrders = ["relevance", "views"];
+
     /// <summary>A video's lengths: any, under 4 minutes, 4 to 20, over 20 (the API's own split).</summary>
     public static readonly IReadOnlyList<string> Lengths = ["any", "short", "medium", "long"];
 
@@ -37,6 +43,12 @@ public sealed record YouTubeSearchFilters
     public YouTubeKind Kind { get; init; } = YouTubeKind.Video;
 
     public string Order { get; init; } = "relevance";
+
+    /// <summary>
+    /// Whether <see cref="Order"/> was asked for (the tool's <c>order</c>, <c>/youtube --order</c>) rather than the saved one (2026-12-07):
+    /// without a key an asked-for order the page can't sort by is refused, a saved one falls back to relevance with a note.
+    /// </summary>
+    public bool OrderAsked { get; init; }
 
     public string Length { get; init; } = "any";
 
@@ -69,6 +81,66 @@ public sealed record YouTubeSearchFilters
             Language = NormalizeLanguage(effective.YouTubeLanguage) ?? "",
             SafeSearch = Pick(effective.YouTubeSafeSearch, SafeSearches) ?? "moderate",
         };
+    }
+
+    /// <summary>
+    /// The results page's <c>sp</c> code for <paramref name="filters"/> (2026-12-07, the keyless search; each value checked live that day
+    /// against the page's own filter links): a protobuf, base64. Field 1 the sort (3, Popularity, for <c>views</c>; nothing for
+    /// relevance); field 2 the filters: 1 the upload date (<see cref="DateBucket"/>), 2 the type (video 1, channel 2, playlist 3, always set
+    /// so shorts and shelves stay out), and on a video search 3 the length (short 4, medium 5, long 2: the page's under 3 minutes, 3 to 20
+    /// and over 20), 5 captions and 8 live. An order the page can't sort by, or <c>since</c> past a year, adds nothing. Pure; pinned.
+    /// </summary>
+    public static string PageCode(YouTubeSearchFilters filters, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(filters);
+        var inner = new List<byte>();
+        if (filters.Since is { } since && DateBucket(now - since) is { } bucket)
+        {
+            inner.AddRange([0x08, bucket]);
+        }
+
+        inner.AddRange([0x10, filters.Kind switch { YouTubeKind.Channel => (byte)2, YouTubeKind.Playlist => (byte)3, _ => (byte)1 }]);
+        if (filters.Kind == YouTubeKind.Video)
+        {
+            if (filters.Length switch { "short" => (byte)4, "medium" => (byte)5, "long" => (byte)2, _ => (byte)0 } is > 0 and var length)
+            {
+                inner.AddRange([0x18, length]);
+            }
+
+            if (filters.Captions)
+            {
+                inner.AddRange([0x28, 0x01]);
+            }
+
+            if (filters.Live)
+            {
+                inner.AddRange([0x40, 0x01]);
+            }
+        }
+
+        var code = new List<byte>();
+        if (filters.Order == "views")
+        {
+            code.AddRange([0x08, 0x03]);
+        }
+
+        code.AddRange([0x12, (byte)inner.Count]);
+        code.AddRange(inner);
+        return Convert.ToBase64String(code.ToArray());
+    }
+
+    /// <summary>
+    /// The page's upload-date bucket covering <paramref name="age"/> (2026-12-07): the smallest of Today (2), This week (3), This month (4)
+    /// and This year (5) that reaches it, an hour's slack on each so <c>since: week</c> read a moment ago still fits; null past a year. Pure; pinned.
+    /// </summary>
+    public static byte? DateBucket(TimeSpan age)
+    {
+        var slack = TimeSpan.FromHours(1);
+        return age <= TimeSpan.FromDays(1) + slack ? 2
+            : age <= TimeSpan.FromDays(7) + slack ? 3
+            : age <= TimeSpan.FromDays(31) + slack ? 4
+            : age <= TimeSpan.FromDays(366) + slack ? 5
+            : null;
     }
 
     /// <summary>The API's word for <paramref name="order"/>: <c>views</c> is <c>viewCount</c>; null for none of <see cref="Orders"/>.</summary>
@@ -178,7 +250,7 @@ public sealed record YouTubeSearchChoices(
                 return (null, YouTubeText.NotOneOf("order", Order, YouTubeSearchFilters.Orders));
             }
 
-            filters = filters with { Order = Order.Trim().ToLowerInvariant() };
+            filters = filters with { Order = Order.Trim().ToLowerInvariant(), OrderAsked = true };
         }
 
         if (Length is not null)

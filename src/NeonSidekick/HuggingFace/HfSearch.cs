@@ -90,7 +90,7 @@ public static partial class HfSearch
     public static readonly IReadOnlyList<string> Expand =
         ["downloads", "likes", "lastModified", "createdAt", "pipeline_tag", "tags", "gated", "cardData", "siblings", "gguf"];
 
-    [GeneratedRegex(@"^(?:UD-)?(?:IQ[1-4](?:_[A-Z]+)?|Q[2-8](?:_[A-Z0-9]+)*|BF16|F16|F32|MXFP4(?:_MOE)?|NVFP4)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:UD-)?(?:PQ2_0|IQ[1-4](?:_[A-Z]+)?|Q[2-8](?:_[A-Z0-9]+)*|BF16|F16|F32|MXFP4(?:_MOE)?|NVFP4)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QuantWord();
 
     [GeneratedRegex(@"^(\d+(?:\.\d+)?)([bm])$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

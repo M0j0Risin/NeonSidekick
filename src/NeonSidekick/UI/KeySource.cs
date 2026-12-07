@@ -208,6 +208,31 @@ public sealed class KeySource : IAnsiConsoleInput
     public ScreenPane? Mirror { get; set; }
 
     /// <summary>
+    /// Work for the live row (2026-12-07, the user's asks: the picture menu's <i>Attach to the chat</i> and <i>Use as ComfyUI input</i> while a
+    /// reply runs): <see cref="RowWork.Events"/>, a replay fed to the live row as if typed, one undo step; or <see cref="RowWork.Phase"/>, a pane
+    /// phase run as a tool's question is (the chords suppressed, the keys set aside, the row redrawn after).
+    /// </summary>
+    public abstract record RowWork
+    {
+        private RowWork()
+        {
+        }
+
+        /// <summary>Events for the live row, as if typed (a picture's path pastes).</summary>
+        public sealed record Events(IReadOnlyList<InputEvent> Replay) : RowWork;
+
+        /// <summary>A pane phase over the reply (the ComfyUI input's workflow picker, then its fill of the row).</summary>
+        public sealed record Phase(Func<Task> Run) : RowWork;
+    }
+
+    /// <summary>
+    /// Where the watch under a reply asks for <see cref="RowWork"/> (2026-12-07), once a pass while it has a live row (<c>editor</c>), after the
+    /// line commands and outside any pane phase; set once by the screen, as <see cref="Mirror"/> is. Null (the default, headless, the pane off):
+    /// nothing is asked, and such work waits for the idle line. On the reading task: it must not block.
+    /// </summary>
+    public Func<RowWork?>? TakeRowWork { get; set; }
+
+    /// <summary>
     /// The embedded model's kill switch (2026-10-01, the user's ask: Ctrl+Alt+X, <see cref="Keys.IsKillSwitch"/>): run for the
     /// key wherever it is read — the idle line, a pane, a Spectre prompt, the watch under a reply or a spinner — and the key is
     /// spent there, never type-ahead, never part of a line. On the reading task: it must not block, and never throws. Null
@@ -947,6 +972,12 @@ public sealed class KeySource : IAnsiConsoleInput
                     return accepted ? Interrupt.Accept : Interrupt.None;
                 }
 
+                // Work for the live row (2026-12-07): a picture's attach or a ComfyUI input under the reply, onto the line being typed.
+                if (editor is not null && TakeRowWork?.Invoke() is { } work && !await DoRowWorkAsync(editor, work, onLine, stop).ConfigureAwait(false))
+                {
+                    return accepted ? Interrupt.Accept : Interrupt.None;
+                }
+
                 // The Web UI's ⏭️ (2026-11-12, PressCancel): ESC's own cancel path.
                 if (TakePress())
                 {
@@ -1250,6 +1281,39 @@ public sealed class KeySource : IAnsiConsoleInput
     }
 
     private sealed record PaneRequest(Func<Task> Phase, TaskCompletionSource Done);
+
+    /// <summary>
+    /// <paramref name="work"/> on the live row (2026-12-07): events fed through the watch's own per-event path (<see cref="FeedAsync"/>, a declined
+    /// key type-ahead as if typed) as one undo step; a phase run as a pane request. False when <paramref name="stop"/> fired under it: a phase
+    /// then runs on as <see cref="PendingLine"/>, which the idle line awaits, so its pick still lands once.
+    /// </summary>
+    private async Task<bool> DoRowWorkAsync(InputLine.Editor editor, RowWork work, Func<WatchedLine, Task<bool>>? onLine, CancellationToken stop)
+    {
+        if (work is RowWork.Phase phase)
+        {
+            var request = new PaneRequest(phase.Run, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+            return await ServiceAsync(RequestPhase(request), stop, request.Done).ConfigureAwait(false);
+        }
+
+        var replay = ((RowWork.Events)work).Replay;
+        editor.BeginQuietReplay();
+        try
+        {
+            foreach (var e in replay)
+            {
+                if (!await FeedAsync(editor, e, onLine, stop).ConfigureAwait(false))
+                {
+                    return false;
+                }
+            }
+        }
+        finally
+        {
+            editor.EndQuietReplay();
+        }
+
+        return true;
+    }
 
     /// <summary>The next request, if any; with none the signal is re-armed so the no-keyboard wait sees the next one.</summary>
     private bool TryTakeRequest(out PaneRequest request)

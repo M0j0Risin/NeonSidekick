@@ -1450,9 +1450,16 @@ public enum SettingsField
     /// <see cref="LlmShowThinking"/>; no reconnect (read at each run). Last in the enum, as every newcomer.
     /// </summary>
     TranscriptCommandOutput,
+
+    /// <summary>
+    /// A toggle: whether a model the card table knows gets its card's sampling for the mode in force
+    /// (<see cref="Settings.AppSettingsData.LlmSamplingCards"/>, 2026-12-07, the user's pick). Local › Self-hosted under Sampling, after
+    /// <see cref="LlmSamplingFromHuggingFace"/>; no reconnect (the settings pass resolves the sampling again). Last in the enum, as every newcomer.
+    /// </summary>
+    LlmSamplingCards,
 }
 
-/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
+/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, LLM, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans, Botchat since 2026-12-07 — Botchat a root tab after Agents, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
 public enum SettingsTab
 {
     /// <summary>
@@ -1476,13 +1483,10 @@ public enum SettingsTab
     /// <summary>The session store's rows (2026-09-18): second, under Client after Chat, since 2026-10-10 (the user's order); after STT from 2026-09-29 (the user's order; second from later on 2026-09-18, last that morning).</summary>
     Sessions,
 
-    /// <summary>The Web UI's rows (2026-10-14, the user's ask: a Web UI tab under Client, after Botchat; between Sessions and Botchat since 2026-11-29, the user's ask) in three runs since 2026-10-16 (the user's ask): Server (the switch, the port and the reach), Guardrails (commands, connection details) and Tabs (the theme and each tab's switch).</summary>
+    /// <summary>The Web UI's rows (2026-10-14, the user's ask: a Web UI tab under Client, after Botchat; between Sessions and Botchat since 2026-11-29, the user's ask; before TTS since Botchat left Client, 2026-12-07) in three runs since 2026-10-16 (the user's ask): Server (the switch, the port and the reach), Guardrails (commands, connection details) and Tabs (the theme and each tab's switch).</summary>
     WebUi,
 
-    /// <summary>The <c>/botchat</c> rows (2026-09-25, the user's ask: a Botchat tab on <c>/settings</c>): fourth, under Client after Web UI, since 2026-11-29 (the user's ask; third after Sessions from 2026-10-10, the user's order); after Sessions on the root strip until then (a Claude tab followed it on 2026-09-27 until later that day, when its rows moved to <c>/tools</c>' ClaudeCode tab, the user's call; <c>/claude</c>'s four came back to the Anthropic tab on 2026-10-10).</summary>
-    BotChat,
-
-    /// <summary>The speech-output rows: under Voice with STT from 2026-10-10, under Client after Botchat since 2026-12-05 (the user's ask: the Voice group gone, TTS and STT two tabs).</summary>
+    /// <summary>The speech-output rows: under Voice with STT from 2026-10-10, under Client after Botchat since 2026-12-05 (the user's ask: the Voice group gone, TTS and STT two tabs); after Web UI since Botchat left Client (2026-12-07).</summary>
     Tts,
 
     /// <summary>The voice rows, last since 2026-09-19 (Ask, Files and Web after it until then) until the Sessions and Botchat tabs came after them; before Advisors since Sessions and Botchat moved under Client (2026-10-10); last again since later that day (Advisors before Voice, the user's order), until Toolbars came after it (2026-11-29); under Client after TTS since 2026-12-05 (the user's ask).</summary>
@@ -1545,6 +1549,15 @@ public enum SettingsTab
     /// Under Agents after Advisors since 2026-12-06 (the user's ask).
     /// </summary>
     Plans,
+
+    /// <summary>
+    /// The <c>/botchat</c> rows (2026-09-25, the user's ask: a Botchat tab on <c>/settings</c>): a plain root tab after Agents, last, since 2026-12-07
+    /// (the user's ask: off Client, the enum's end so the arrows reach it after Plans); fifth under Client after Web UI from 2026-11-29 (the user's
+    /// ask; third after Sessions from 2026-10-10, the user's order); after Sessions on the root strip until then (a Claude tab followed it on
+    /// 2026-09-27 until later that day, when its rows moved to <c>/tools</c>' ClaudeCode tab, the user's call; <c>/claude</c>'s four came back to the
+    /// Anthropic tab on 2026-10-10).
+    /// </summary>
+    BotChat,
 }
 
 /// <summary>What <see cref="SettingsMenu.ShowAsync"/> changed, so the screen rebuilds only what depends on it.</summary>
@@ -1918,7 +1931,7 @@ internal sealed partial class SettingsMenu
     private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>().Where(f => !ShownOnly(f)).ToArray();   // the no-pane list: no shown-only row (2026-12-04)
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, "Botchat", "TTS", "STT", LayoutTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, PlansTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks)
+    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, "TTS", "STT", LayoutTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
 
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps (2026-10-10, the user's pick; "General" until then). Pinned.</summary>
     public const string ChatTabTitle = "Chat";
@@ -1989,8 +2002,8 @@ internal sealed partial class SettingsMenu
     /// switch, the echo guard, the confirm time); Sessions' save-thinking switch went from last to under the logging switch, the Saving run
     /// with the retention days; Advisors' confirm switch from last to under the tool iterations, the Each call run.
     /// With <see cref="SkillsTabFields"/> and <see cref="ToolsTabFields"/> they are every <see cref="SettingsField"/> once (pinned).
-    /// Since 2026-12-06 (the user's asks) the order is Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic,
-    /// OpenAI, Advisors, Plans (<see cref="SettingsTab"/>).
+    /// Since 2026-12-06 (the user's asks) the order is Chat, LLM, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic,
+    /// OpenAI, Advisors, Plans, then Botchat since 2026-12-07 (<see cref="SettingsTab"/>).
     /// Since 2026-12-05 (the user's calls) Chat follows a message's way: Input, then Queue, then Transcript; the queue's two rows moved after
     /// MIDI input, and Clear button before Emoji picker (✕ then ☺, as on the input row).
     /// </summary>
@@ -2013,8 +2026,7 @@ internal sealed partial class SettingsMenu
          SettingsField.SessionNamingMode, SettingsField.SessionShowName,
          SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLogText, SettingsField.PrivateLearning],
         [SettingsField.WebUi, SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails, SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls, SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls],
-        [SettingsField.BotChatLlmMode, SettingsField.BotChatMultiEmbedded, SettingsField.BotChatMultiEmbeddedKill, SettingsField.BotChatLimitedComfyWorkflows, SettingsField.BotChatImageMode, SettingsField.BotChatImg2ImgMode, SettingsField.BotChatImageAsync, SettingsField.BotChatNonTtsDelaySeconds, SettingsField.BotChatMaxTurns, SettingsField.BotChatLimitedTools, SettingsField.BotChatLimitedSkills, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.BotChatVision, SettingsField.BotChatCamera, SettingsField.BotChatRecentContext],
-        // TTS, STT and Layout under Client after Botchat (2026-12-05, the user's ask), the Voice group gone.
+        // TTS, STT and Layout under Client after Botchat (2026-12-05, the user's ask), the Voice group gone; after Web UI since Botchat left (2026-12-07).
         [SettingsField.TtsOutput, SettingsField.TtsSource, SettingsField.TtsHttpUrl, SettingsField.TtsVoicePreview, SettingsField.TtsVoicePreset, SettingsField.TtsVoice, SettingsField.TtsVoice2, SettingsField.TtsVoiceMix, SettingsField.TtsSpeed],
         [SettingsField.SttInput, SettingsField.SttDestination, SettingsField.SttPushToTalkKey, SettingsField.SttWhisperModel,
          SettingsField.SttWake, SettingsField.SttWakePhrase, SettingsField.SttVoskModel,
@@ -2033,7 +2045,7 @@ internal sealed partial class SettingsMenu
         // Self-hosted, back ahead of Embedded (later on 2026-12-04, the user's change of mind); after it again since 2026-12-06 (the user's ask: Local's Embedded first).
         [SettingsField.LlmScanMode, SettingsField.LlmApiKey,
          SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
-         SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace],
+         SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace, SettingsField.LlmSamplingCards],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
         [SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
          SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching],
@@ -2045,6 +2057,8 @@ internal sealed partial class SettingsMenu
          SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone,
          SettingsField.ConfirmFocusByChange,
          SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone],
+        // Botchat, a plain root tab last (2026-12-07, the user's ask).
+        [SettingsField.BotChatLlmMode, SettingsField.BotChatMultiEmbedded, SettingsField.BotChatMultiEmbeddedKill, SettingsField.BotChatLimitedComfyWorkflows, SettingsField.BotChatImageMode, SettingsField.BotChatImg2ImgMode, SettingsField.BotChatImageAsync, SettingsField.BotChatNonTtsDelaySeconds, SettingsField.BotChatMaxTurns, SettingsField.BotChatLimitedTools, SettingsField.BotChatLimitedSkills, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.BotChatVision, SettingsField.BotChatCamera, SettingsField.BotChatRecentContext],
     ];
 
     /// <summary>
@@ -2646,7 +2660,7 @@ internal sealed partial class SettingsMenu
 
     public static bool IsToggle(SettingsField field) =>
         field is SettingsField.TtsOutput or SettingsField.SttInput or SettingsField.SttWake or SettingsField.SttInterrupt
-            or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.TranscriptCommandOutput or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingFromHuggingFace
+            or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.TranscriptCommandOutput or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingFromHuggingFace or SettingsField.LlmSamplingCards
             or SettingsField.WebTools or SettingsField.TtsVoicePreview or SettingsField.FileTools or SettingsField.AskUser or SettingsField.AskRepeatGuard
             or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.GlobalCommands or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
             or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor
@@ -2798,6 +2812,7 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmReasoningEstimate => "LLM reasoning estimate",
         SettingsField.LlmSampling => "LLM sampling",
         SettingsField.LlmSamplingFromHuggingFace => "LLM sampling from Hugging Face",
+        SettingsField.LlmSamplingCards => "LLM sampling cards",
         SettingsField.SessionSaveThinking => "Session save thinking",
         SettingsField.ClaudeCodeExecutable => "Claude Code executable",
         SettingsField.ClaudeCodePermissions => "Claude Code command permissions",
@@ -3209,6 +3224,7 @@ internal sealed partial class SettingsMenu
             SettingsField.LlmReasoningEstimate => data.LlmReasoningEstimate,
             SettingsField.LlmSampling => SamplingText.Summary(data.LlmSampling),
             SettingsField.LlmSamplingFromHuggingFace => OnOff(data.LlmSamplingFromHuggingFace),
+            SettingsField.LlmSamplingCards => OnOff(data.LlmSamplingCards),
             SettingsField.SessionSaveThinking => OnOff(data.SessionSaveThinking),
             SettingsField.ClaudeCodeExecutable => string.IsNullOrWhiteSpace(data.ClaudeCodeExecutable) ? ClaudeAutoLabel : data.ClaudeCodeExecutable,
             SettingsField.ClaudeCodePermissions => data.ClaudeCodePermissions,
@@ -5257,7 +5273,8 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The settings list as the pane shows it: the <see cref="TabFields"/> under the <see cref="TabTitles"/> strip, each tab padded to its own column, opened on
     /// <paramref name="tab"/> (a <see cref="SettingsTab"/>). Since 2026-10-10 (the user's pick) the strip is <see cref="StripTitles"/>: since 2026-12-06 four groups,
-    /// Client, Local, Frontier and Agents (the six server tabs under Servers and TTS and STT under Voice until then), their tabs on the second strip
+    /// Client, Local, Frontier and Agents (the six server tabs under Servers and TTS and STT under Voice until then), and Botchat a plain tab after
+    /// them since 2026-12-07 (a one-tab entry, drawn as a <see cref="Leaf"/> with no sub-strip), the groups' tabs on the second strip
     /// (<see cref="MenuTab.SubTabs"/>, <c>/tools</c>' groups' shape), each with its own band, the group's badge counting all of theirs; a group not opened
     /// on shows the sub-tab it was left on (<see cref="_stripSubs"/>).
     /// </summary>
@@ -9492,6 +9509,7 @@ internal sealed partial class SettingsMenu
             SettingsField.TranscriptCommandOutput => data.TranscriptCommandOutput,
             SettingsField.LlmPreserveThinking => data.LlmPreserveThinking,
             SettingsField.LlmSamplingFromHuggingFace => data.LlmSamplingFromHuggingFace,
+            SettingsField.LlmSamplingCards => data.LlmSamplingCards,
             SettingsField.SessionSaveThinking => data.SessionSaveThinking,
             SettingsField.WebTools => data.WebTools,
             SettingsField.GitLibTools => data.GitLibTools,
@@ -9649,6 +9667,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.TranscriptCommandOutput: data.TranscriptCommandOutput = on; break;
             case SettingsField.LlmPreserveThinking: data.LlmPreserveThinking = on; break;
             case SettingsField.LlmSamplingFromHuggingFace: data.LlmSamplingFromHuggingFace = on; break;
+            case SettingsField.LlmSamplingCards: data.LlmSamplingCards = on; break;
             case SettingsField.SessionSaveThinking: data.SessionSaveThinking = on; break;
             case SettingsField.WebTools: data.WebTools = on; break;
             case SettingsField.GitLibTools: data.GitLibTools = on; break;
@@ -9813,6 +9832,7 @@ internal sealed partial class SettingsMenu
         SettingsField.TranscriptCommandOutput => on ? "a running command's output shown in chat" : "a running command's output not shown in chat",
         SettingsField.LlmPreserveThinking => on ? "every turn's thinking goes back to the server" : "only the current turn's thinking goes back to the server",
         SettingsField.LlmSamplingFromHuggingFace => on ? "the model card's defaults when the server names none (huggingface.co)" : "only the server's own defaults, nothing fetched",
+        SettingsField.LlmSamplingCards => on ? "a known model's card values for thinking or no thinking, under your own" : "no card values sent",
         SettingsField.SessionSaveThinking => on ? "thinking is saved with the session" : "thinking is not saved with the session",
         SettingsField.TtsOutput => on ? "replies are read aloud" : "replies are text only",
         SettingsField.TtsVoicePreview => on ? "the voice pickers speak the highlighted voice" : "the voice pickers are silent",
@@ -10230,7 +10250,8 @@ internal sealed partial class SettingsMenu
         }
 
         return (m => Row(m).Mark, true,
-            NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitMarksLegend + "\n" + NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend,
+            // No 🐢 under VRAM only (2026-12-07, as /server and /hf have it): a model too big reads 🚫 there.
+            NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitMarksLegendFor(NeonSidekick.EmbeddedLlm.EmbeddedFit.CanBePartlyCpu(effective)) + "\n" + NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend,
             null,
             Cell);
     }

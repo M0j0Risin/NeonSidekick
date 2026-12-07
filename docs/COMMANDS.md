@@ -100,8 +100,9 @@ Elsewhere:
 | `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
 | `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*LLM reasoning*). |
 | `/sampling` | Edits the per-model sampling in a pane; see [Sampling per model](SETTINGS.md#sampling-per-model). |
-| `/sampling <field> <value>\|clear` | Sets or clears one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty`. |
-| `/sampling extra <json>\|clear`, `/sampling clear` | Sets or clears the extra request body, or clears every override of the connected model. |
+| `/sampling [thinking\|nothinking] <field> <value>\|clear` | Sets or clears one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty`. A mode word sets that set alone, else Both. |
+| `/sampling [thinking\|nothinking] extra <json>\|clear`, `/sampling [thinking\|nothinking] clear` | Sets or clears the extra request body, or clears every override of the connected model (or of that set). |
+| `/sampling card` | Copies the model card's values into the connected model's Thinking and No thinking sets, saying what they replaced. |
 | `/sampling off\|on` | Switches the connected model's tab off, so it gets the server's own defaults with your values kept, or back on. |
 | `/advisor` | Lists the advisors with their roles, server kinds and models. See [Advisor](#advisor). |
 | `/advisor <name> <question>` | Asks one advisor, by profile name or a word of its role; the answer joins the conversation. An advisor switched off is refused. |
@@ -173,6 +174,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/cmd <command>` | Runs a shell line yourself, in the *Shell default shell*, under the model's checks; the model sees it. See [Your own shell line](#your-own-shell-line). |
 | `/cmd --shell <shell> <command>` | The same in another shell: `powershell`, `cmd` or `bash` (on a Mac `zsh`, `bash` or `powershell`). |
 | `/cmd --bg <command>` | The same in the background; its output is shown when it ends. |
+| `/downloads [clear]` | Lists this run's downloads (models, voice, the update, the model's `download_file` and `docker_pull`) and the partials on disk: pause, resume, cancel, start now, the queue's order, delete. A second embedded model queues behind the first. `clear` takes the finished ones off. Keys: [INTERFACE.md](INTERFACE.md#pane-keys). |
 | `/process`, `/process <id>` | Lists the running and kept processes, foreground and background, with live times; the band shows a running one's newest output. `<id>` opens one in the [process window](INTERFACE.md#the-process-window). |
 
 ### Pictures, camera and screen
@@ -245,11 +247,12 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/browser unsave <n>\|<url>` | Removes one link. |
 | `/youtube` | The saved videos in a pane, as `/youtube list`. |
 | `/youtube status` | Says what the video player is playing. |
-| `/youtube <words>`, `/youtube search <words>` | Searches YouTube into a picker (needs a *YouTube API key*; 100 quota units a search); use `search` when the words start with one of `/youtube`'s own (`play`, `list`…). |
+| `/youtube <words>`, `/youtube search <words>` | Searches YouTube into a picker (with a *YouTube API key* 100 quota units a search; without one it reads YouTube's results page); use `search` when the words start with one of `/youtube`'s own (`play`, `list`…). |
 | `/youtube search [--switches] <words>` | Searches with `--playlists`, `--channels`, `--order relevance\|date\|views\|rating\|title`, `--length short\|medium\|long`, `--since today\|week\|month\|year\|<date>`, `--region <cc>`, `--lang <code>`, `--live`, `--captions`, `--safe none\|moderate\|strict`. |
 | `/youtube play <id>\|<link> [<time>]` | Plays a video from the time given (or the link's), where *YouTube open links in* says; no key needed. |
 | `/youtube play <playlist>\|<link> [<n>]` | Plays a public playlist, or a channel's uploads, from entry *n*, the same way. |
 | `/youtube next\|previous`, `/youtube entry <n>` | Plays the playlist's next, previous or *n*th video. |
+| `/youtube chapters`, `/youtube chapter <n>\|<name>` | Lists the YouTube video's chapters (Enter goes to one), or goes to one by its number or name. |
 | `/youtube playlist [<id>\|<link>]` | A playlist's videos in a pane (with a key: 1 unit, plus 1 per 50 videos); alone, the one playing. `l` saves the playlist. |
 | `/youtube play\|resume`, `/youtube pause`, `/youtube seek <time>`, `/youtube volume <level>`, `/youtube mute\|unmute`, `/youtube close` | Resumes, pauses, seeks, sets the volume (0–100), mutes or unmutes, or closes the player. |
 | `/youtube save [<id>\|<link>\|playlist]` | Saves the video playing, or the one named, to this profile's saved videos; a playlist's id or link saves the playlist, `playlist` the one playing. |
@@ -522,7 +525,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 ### Bot conversations
 
-`/botchat` lets profiles talk to each other until you stop them. Settings: `/settings` › Client › [Botchat](SETTINGS.md#botchat).
+`/botchat` lets profiles talk to each other until you stop them. Settings: `/settings` › [Botchat](SETTINGS.md#botchat).
 
 * **Cast and topic:** the profiles named, or all; the loaded one speaks first. The first word that isn't a profile starts the topic (`/botchat ada max the best pizza`), or the rest after `--`; without one, the bots pick.
 * **Turns:** each bot speaks in its persona and, with speech on, its own voice; its pronouns follow its first TTS voice (`am_`, `bm_`… male, else female). A bot named in the last line speaks next, else a random one.

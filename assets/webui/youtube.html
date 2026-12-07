@@ -36,6 +36,11 @@
   <p class="yt-file-head hidden" id="file-head"><span class="yt-title yt-file-name" id="file-name"></span><span class="yt-file-tag" id="file-tag"></span></p>
   <div class="yt-frame"><div id="player"></div><video id="file" class="hidden" playsinline preload="metadata" controls></video></div>
   <div class="banner message hidden" id="message"></div>
+  <!-- The loaded YouTube video's chapters (2026-12-07, feature idea #52): the one playing lit, a tap seeks to one. -->
+  <section class="yt-chapters hidden" id="chapters" aria-labelledby="chapters-caption">
+    <h2 class="yt-caption" id="chapters-caption"></h2>
+    <ol class="yt-chapter-list" id="chapter-list"></ol>
+  </section>
   <!-- The saved videos (later on 2026-10-16, the user's ask: /youtube list under the player). -->
   <section class="yt-saved hidden" id="saved" aria-labelledby="saved-caption">
     <div class="yt-saved-head">

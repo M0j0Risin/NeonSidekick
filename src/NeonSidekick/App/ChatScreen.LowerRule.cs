@@ -181,7 +181,7 @@ internal sealed partial class ChatScreen
             items.Add(new(LowerRuleKind.Loop, loop));
         }
 
-        if (_jobs.Strip(static kind => kind == BackgroundJobKind.EmbeddedDownload) is { Length: > 0 } download)
+        if (DownloadItemText() is { Length: > 0 } download)
         {
             items.Add(new(LowerRuleKind.Download, download));
         }
@@ -234,9 +234,40 @@ internal sealed partial class ChatScreen
     ];
 
     /// <summary>
+    /// 📥 (2026-12-07, the /downloads plan): any running download of the registry, not the embedded one alone — the embedded job's strip
+    /// (<c>⠋ 📥 42%</c>) when it runs, else the largest running one's percent; <c>+n</c> for the others. The update's stays on its own 📦.
+    /// </summary>
+    private string DownloadItemText()
+    {
+        int? pickRow;
+        lock (_pickGate)
+        {
+            pickRow = _runningPick?.Row.Id;
+        }
+
+        var others = Downloads.DownloadRegistry.Current.Snapshot()
+            .Where(e => e.Active && e.Kind != Downloads.DownloadKind.Update && e.Id != pickRow).ToList();
+        string embedded = _jobs.Strip(static kind => kind == BackgroundJobKind.EmbeddedDownload);
+        if (embedded.Length > 0)
+        {
+            return others.Count > 0 ? embedded + " " + Downloads.DownloadText.More(others.Count) : embedded;
+        }
+
+        if (others.Count == 0)
+        {
+            return "";
+        }
+
+        var largest = others.MaxBy(e => e.Total ?? 0)!;
+        string text = BackgroundJobs.SpinnerNow(_time) + " " + BackgroundJobText.DownloadGlyph + (largest.Fraction is { } fraction ? " " + Downloads.DownloadText.Percent(fraction).Trim() : "");
+        return others.Count > 1 ? text + " " + Downloads.DownloadText.More(others.Count - 1) : text;
+    }
+
+    /// <summary>
     /// A double-click on the lower rule's <paramref name="kind"/>, under a reply or at the idle line: the word to run for the update's marker
-    /// (<c>/update</c>), the processes' count (<c>/process</c>) and the queued count (<c>/queue</c>, 2026-11-26); otherwise it acts here and answers null — the loop ends after the pass in
-    /// progress, the download, a setup or the reflection is canceled (their ends said by the drains), the pictures are canceled while the
+    /// (<c>/update</c>), the processes' count (<c>/process</c>), the queued count (<c>/queue</c>, 2026-11-26) and the downloads' 📥
+    /// (<c>/downloads</c>, 2026-12-07: it canceled the embedded download before, which the pane's ⏸ does now); otherwise it acts here and
+    /// answers null — the loop ends after the pass in progress, a setup or the reflection is canceled (their ends said by the drains), the pictures are canceled while the
     /// reply goes on, the camera is let go at once (2026-11-25), its notice queued as the reflection's is so it waits for a running reply.
     /// The extras' 🧟 is <c>/botchat --kill</c>: the word at idle; on the watcher (<paramref name="watched"/>) the line held for the idle line
     /// here, as Ctrl+Alt+K's is, since a clicked word has no row behind it and a deferred one would be declined. The 📌 is <c>/favorites
@@ -262,8 +293,7 @@ internal sealed partial class ChatScreen
                 ToggleLoopEnd();
                 return null;
             case LowerRuleKind.Download:
-                _jobs.Cancel(BackgroundJobKind.EmbeddedDownload);
-                return null;
+                return Downloads.DownloadText.Word;
             case LowerRuleKind.Pictures:
                 DrainPictures();
                 return null;

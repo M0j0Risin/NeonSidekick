@@ -9,10 +9,11 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
-  - [Client](#client): [Chat](#chat), [LLM](#llm), [Sessions](#sessions), [Web UI](#web-ui), [Botchat](#botchat), [TTS](#tts), [STT](#stt), [Layout](#layout)
+  - [Client](#client): [Chat](#chat), [LLM](#llm), [Sessions](#sessions), [Web UI](#web-ui), [TTS](#tts), [STT](#stt), [Layout](#layout)
   - [Local](#local): [Embedded](#embedded), [Self-hosted](#self-hosted), [Docker](#docker)
   - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai)
   - [Agents](#agents): [Advisors](#advisors), [Plans](#plans)
+  - [Botchat](#botchat)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
 - [Tools settings (`/tools`)](#tools-settings-tools): Offered · [Core](#core) · [Files](#files) · [Apps](#apps) · [Admin](#admin) · [Databases](#databases) · [Devices](#devices) · [Home](#home)
 - [MCP servers (`/mcp`)](#mcp-servers-mcp)
@@ -91,7 +92,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 |---|---|---|
 | Session logging | Saves every turn to the profile's `sessions.db`, for `/sessions` to list, search and restore; never a [private conversation](INTERFACE.md#private-conversations)'s. Each reply's figures go with it, for `/usage`'s all-time records and a restored conversation's trend and totals. | on |
 | Session save thinking | Saves each reply's thinking, so a resumed session can send it back under *LLM preserve thinking*. | off |
-| Session retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 30 |
+| Session retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 365 |
 | Session naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
 | Session show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
@@ -120,37 +121,6 @@ A browser front end for this profile, on this computer or (with *Web UI reach* `
 | Web UI home controls | Shows the [Home tab](INTERFACE.md#the-home-tab) and lets it act. Unlocking, opening a garage, gate or door, and disarming still ask; `/ha` in the chat follows *Web UI commands*. | off |
 | Web UI shopping controls | Shows the Shopping tab: add, tick, change, place and remove lines, and change the store. `/shopping` at the PC is unchanged. | off |
 | Web UI video controls | Shows the [Video tab](INTERFACE.md#the-video-tab) (macOS 14+ on a Mac): it plays videos started there and keeps the saved list. Off, `webui-window` (either setting) plays in the PC's video window. | off |
-
-#### Botchat
-
-What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations).
-
-| Setting | What it does | Default |
-|---|---|---|
-| Botchat servers | `single`: every bot uses this profile's server, model and reasoning. `multi`: each uses its own profile's (a blank URL borrows this one's server). | `single` |
-| Botchat embedded mode | Under `multi`, bots on another embedded model: `parent-server` shares the running model; `multi-server` runs one more `llama-server` per model (more memory). | `parent-server` |
-| Botchat stop extra servers | Stops the bots' `multi-server` extras when the chat ends (never an advisor's). Off, they run until `/botchat --kill`, *Embedded idle unload*, or you quit. | on |
-| Botchat limited workflows | The installed workflows the bots draw with (a checklist); needs *ComfyUI tools* and a *ComfyUI URL*. None ticked: no pictures. | none |
-| Botchat image mode | `automatic`: the app writes a prompt from each reply and draws it. `autonomous`: the bots get `generate_image` ([Botchat pictures](#botchat-pictures)). | `autonomous` |
-| Botchat rework source | What a rework may start from: the `latest` picture, or any of the last 8 (`chat-history`). Needs an image → image workflow. | `latest` |
-| Botchat image async | On: the next bot speaks while a picture renders. Off: each reply waits for its picture. | on |
-| Botchat reading pause (s) | A pause to read each reply while no voice plays (*TTS output* off, or a page-started chat's 🔊 off; 0–30); a line you send ends it. | 5 |
-| Botchat max turns | Ends a chat after this many replies when `/botchat` has no `--turns` (0–1000; 0 is no limit). A resume goes on for as many again. | 0 |
-| Botchat limited tools | The bots' tools, from the Camera, Clock, Image, Questions, Screen, Timers, Web and YouTube groups (a checklist). None ticked: no tools. | none |
-| Botchat limited skills | The skills the bots may load (a checklist); needs *Agent skills*. None ticked: no skill tool. | none |
-| Botchat memory enabled | Gives every bot `save_memory` and `recall_memory`, overriding every profile's *Memory mode* inside `/botchat`. | off |
-| Botchat memory mode | Whose memories: `shared-parent` (the starting profile's) or `independent` (each bot's own profile's). | `shared-parent` |
-| Botchat vision enabled | Shows each bot the newest 4 pictures since it last spoke. Needs models that read images; skipped when the app knows the model can't read pictures. | on |
-| Botchat camera | Each bot turn gets a fresh camera picture of you, kept in memory only. Needs models that read images, and it stays off when the app knows the model can't; never for a chat started from the Web UI. | off |
-| Botchat recent context | Tells every bot the last 10 messages from before `/botchat`, so the topic can point at them. | off |
-
-##### Botchat pictures
-
-* **Workflows:** those ticked in *Botchat limited workflows*. Text → image ones draw new pictures; image → image ones rework the chat's.
-* **`automatic`:** after each reply the model writes an image prompt and the app draws it; bots get no tool. With *Botchat limited skills* ticked, the prompt writer may load a skill first ("use the pony-prompts skill for pictures").
-* **`autonomous`:** the bots get `generate_image`, limited to those workflows. A call written as text still runs.
-* **Reworks:** with a picture and an image → image workflow, the prompt writer picks a new picture or a rework.
-* **Async on:** 🖼️ (🎨 for a rework) shows on the lower rule while a picture renders. **Async off:** Esc cuts a waiting reply short; Esc under the picture's spinner skips the picture.
 
 #### TTS
 
@@ -209,7 +179,7 @@ The servers you run: embedded models, OpenAI-compatible servers and Docker conta
 
 A model the app downloads and runs itself on llama.cpp's `llama-server`, on Windows x64 and Apple Silicon Macs.
 
-* **Install:** *Install* on **Embedded models** downloads it in the background (📥 on the lower rule; a double-click pauses), then switches to it.
+* **Install:** *Install* on **Embedded models** downloads it in the background (📥 on the lower rule; a double-click opens `/downloads`), then switches to it; a second one queues behind it.
 * **Switch:** needs *Embedded servers enabled*; Connect a model's *Download an embedded model* turns it on once your model is ready.
 * **Use:** `/server` and the startup picker list an **Embedded** row per installed model; `/model` picks between them.
 * **Loading:** the status bar shows `🦙 loading <model>`; Esc, Ctrl+C or a double-click on the spinner cancels.
@@ -267,7 +237,7 @@ The catalog, one row per model; the pane lists each build with its size.
 * **llama.cpp** downloads on first start (577 MB for CUDA, 33 MB Vulkan, 19 MB CPU, 12 MB Metal). If CUDA won't start under `auto`, the app tries Vulkan.
 * **The server** listens on `127.0.0.1` only, with a fresh key, and stops when you pick another server ([LLM one local model](#llm)) or quit. One runs at a time, besides a `multi-server` botchat's or advisor's extras.
 * **Files** (under the home folder): weights in `models\llm\<id>\`, shared projectors and drafters in `models\llm\_shared\`, llama.cpp in `llama\`. `/about` shows them.
-* **Sampling** follows each model card; `/sampling` overrides it.
+* **Sampling** follows each model card: its thinking or no-thinking values, by `/reasoning`; `/sampling` overrides it.
 * **Memory:** a model needs roughly its download size in VRAM, plus the context. The 26B A4B and Qwen3.6 35B A3B (mixture-of-experts) run faster than their size suggests; E2B and E4B call tools less reliably.
 * **Never in system RAM (Windows, NVIDIA):** in NVIDIA Control Panel › *Manage 3D settings* › *Program Settings*, add `llama-server.exe` (under `llama\`) and set *CUDA - Sysmem Fallback Policy* to *Prefer No Sysmem Fallback*.
 
@@ -283,14 +253,23 @@ Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama
 | LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `chars` (characters ÷ 4), `tokenize` (llama.cpp's exact count) or `off`. | `chars` |
 | LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
 | LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; only the Hugging Face API key goes with it. | off |
+| LLM sampling cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer): thinking or no thinking, by `/reasoning`. Your own values win. | on |
 
 #### Sampling per model
 
 Until you set something, sampling is left to the server and the model.
 
 * `/sampling` (or *LLM sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
-* Each field comes from the model's tab, else `*`, else isn't sent. Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
-* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults, an off `*` lends nothing, and your values are kept.
+* **Both · Thinking · No thinking:** each tab's sub-tabs. Thinking is used while `/reasoning` is low to xhigh, No thinking under `none`, and Both in either. The mode in use wears the reasoning glyph.
+* **Each field** comes from the first of these that sets it, else isn't sent:
+  1. the model's set for the mode in use
+  2. the model's Both
+  3. `*`'s set for the mode
+  4. `*`'s Both
+  5. the model card's values for the mode, while *LLM sampling cards* is on
+* A blank row shows dim what would be sent and where from (`(from Both)`, `(from *)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
+* **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Gemma 4, Muse Glimmer and HauhauCS's Balanced builds are known. *apply card values* copies the card into Thinking and No thinking (Hugging Face's values into Both), asking first when it replaces yours.
+* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off `*` lends nothing, and your values are kept.
 
 | Field | Accepts | Sent as | Servers that honor it |
 |---|---|---|---|
@@ -305,7 +284,7 @@ Until you set something, sampling is left to the server and the model.
 
 * **Server defaults** show dim on the connected model's tab (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
 * **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
-* **Without the pane:** `/sampling temperature 0.6`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
+* **Without the pane:** `/sampling temperature 0.6`, `/sampling thinking top_k 20`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling card`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
 * The Anthropic API, OpenAI API and Claude Code server are not affected.
 
 #### Docker
@@ -417,6 +396,37 @@ Gap reviews, code audits and the Ralph loop: jobs the model runs pass after pass
 | Ralph loop check timeout | Seconds a check command may run before it's stopped and the step unticked (30–3600). | 600 |
 | Ralph loop token budget | Tokens a loop may spend, passes and reviews together (0 is no budget). | 0 (none) |
 | Ralph loop stop tone | Rung when a loop stops on its own (done, blocked, stalled…) or a step waits for your check, never on Esc: silent, chime, bell, beep or alarm. | silent |
+
+### Botchat
+
+What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations).
+
+| Setting | What it does | Default |
+|---|---|---|
+| Botchat servers | `single`: every bot uses this profile's server, model and reasoning. `multi`: each uses its own profile's (a blank URL borrows this one's server). | `single` |
+| Botchat embedded mode | Under `multi`, bots on another embedded model: `parent-server` shares the running model; `multi-server` runs one more `llama-server` per model (more memory). | `parent-server` |
+| Botchat stop extra servers | Stops the bots' `multi-server` extras when the chat ends (never an advisor's). Off, they run until `/botchat --kill`, *Embedded idle unload*, or you quit. | on |
+| Botchat limited workflows | The installed workflows the bots draw with (a checklist); needs *ComfyUI tools* and a *ComfyUI URL*. None ticked: no pictures. | none |
+| Botchat image mode | `automatic`: the app writes a prompt from each reply and draws it. `autonomous`: the bots get `generate_image` ([Botchat pictures](#botchat-pictures)). | `autonomous` |
+| Botchat rework source | What a rework may start from: the `latest` picture, or any of the last 8 (`chat-history`). Needs an image → image workflow. | `latest` |
+| Botchat image async | On: the next bot speaks while a picture renders. Off: each reply waits for its picture. | on |
+| Botchat reading pause (s) | A pause to read each reply while no voice plays (*TTS output* off, or a page-started chat's 🔊 off; 0–30); a line you send ends it. | 5 |
+| Botchat max turns | Ends a chat after this many replies when `/botchat` has no `--turns` (0–1000; 0 is no limit). A resume goes on for as many again. | 0 |
+| Botchat limited tools | The bots' tools, from the Camera, Clock, Image, Questions, Screen, Timers, Web and YouTube groups (a checklist). None ticked: no tools. | none |
+| Botchat limited skills | The skills the bots may load (a checklist); needs *Agent skills*. None ticked: no skill tool. | none |
+| Botchat memory enabled | Gives every bot `save_memory` and `recall_memory`, overriding every profile's *Memory mode* inside `/botchat`. | off |
+| Botchat memory mode | Whose memories: `shared-parent` (the starting profile's) or `independent` (each bot's own profile's). | `shared-parent` |
+| Botchat vision enabled | Shows each bot the newest 4 pictures since it last spoke. Needs models that read images; skipped when the app knows the model can't read pictures. | on |
+| Botchat camera | Each bot turn gets a fresh camera picture of you, kept in memory only. Needs models that read images, and it stays off when the app knows the model can't; never for a chat started from the Web UI. | off |
+| Botchat recent context | Tells every bot the last 10 messages from before `/botchat`, so the topic can point at them. | off |
+
+#### Botchat pictures
+
+* **Workflows:** those ticked in *Botchat limited workflows*. Text → image ones draw new pictures; image → image ones rework the chat's.
+* **`automatic`:** after each reply the model writes an image prompt and the app draws it; bots get no tool. With *Botchat limited skills* ticked, the prompt writer may load a skill first ("use the pony-prompts skill for pictures").
+* **`autonomous`:** the bots get `generate_image`, limited to those workflows. A call written as text still runs.
+* **Reworks:** with a picture and an image → image workflow, the prompt writer picks a new picture or a rework.
+* **Async on:** 🖼️ (🎨 for a rework) shows on the lower rule while a picture renders. **Async off:** Esc cuts a waiting reply short; Esc under the picture's spinner skips the picture.
 
 ## Skills settings (`/skills`)
 
@@ -760,9 +770,9 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | Setting | What it does | Default |
 |---|---|---|
 | YouTube tools | Offers the [YouTube tools](TOOLS.md#youtube): search (needs an API key) and playback where *YouTube open links in* says (by id or link, no key). The [video window](INTERFACE.md#the-video-window) needs WebView2 on Windows, or macOS 14+. | off |
-| YouTube API key | A YouTube Data API v3 key for search, made in the [Google Cloud Console](https://console.cloud.google.com/) with *YouTube Data API v3* enabled; about 100 free searches a day. Saved encrypted. | empty |
+| YouTube API key | A YouTube Data API v3 key, made in the [Google Cloud Console](https://console.cloud.google.com/) with *YouTube Data API v3* enabled. Search works without it; with it, searches are dependable (about 100 free a day), playlists can be listed, and every order and strict safe search work. Saved encrypted. | empty |
 | YouTube search max results | Results a search lists (1–20). | 8 |
-| YouTube search order | `relevance`, `date` (newest first), `views`, `rating` or `title`, unless a search names one. | `relevance` |
+| YouTube search order | `relevance`, `date` (newest first), `views`, `rating` or `title`, unless a search names one. Without a key, `date`, `rating` and `title` sort by relevance, and the answer says so. | `relevance` |
 | YouTube safe search | How much restricted content a search leaves out: `none`, `moderate` or `strict`. | `moderate` |
 | YouTube region | A two-letter country code (`US`, `GB`) a search asks for; empty for any. | empty (any region) |
 | YouTube language | A language code (`en`, `es`) whose results rank higher; empty for any. | empty (any language) |

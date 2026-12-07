@@ -19,7 +19,8 @@ public static partial class UsageText
     /// <summary>The info pane's strip label (the glyph since later on 2026-09-21; the toolbar wears it for the pane too since 2026-09-29).</summary>
     public const string Label = ChatScreen.UsageToolGlyph + " Usage";
 
-    public const string NothingCounted = "(no tokens counted yet)";
+    /// <summary>The Tokens section before any reply reports usage; <c>(no tokens counted yet)</c> until 2026-12-07 (the user's call, in step with <see cref="NothingSentYet"/>). Pinned.</summary>
+    public const string NothingCounted = "(no tokens counted)";
     public const string LastReplyUnreported = "(last reply: no usage reported)";
 
     /// <summary>The four section headings, in pane order.</summary>
@@ -573,7 +574,7 @@ public static partial class UsageText
     public const string ClaudeCodeContext = "The Claude Code server manages its own context, so there is nothing here to break down.";
 
     /// <summary>The Context tab's rows, in order (each in its piece's color, so the rows are the bar's legend).</summary>
-    public const string PromptLabel = "System prompt";
+    public const string PromptLabel = "Prompt";   // "System prompt" until 2026-12-07 (the user's ask: the bar's legend says "prompt")
     public const string ToolsLabel = "Tools";
     public const string HistoryLabel = "History";
     public const string PicturesLabel = "Pictures";
@@ -608,8 +609,8 @@ public static partial class UsageText
     /// </summary>
     public const string ThinkingInFlightOnly = "this turn's only";
 
-    /// <summary>The note under the headline before anything was sent: the first request also carries the opening calls' results, not estimated here. Pinned.</summary>
-    public const string NothingSentYet = "nothing sent yet; the first request adds the opening calls";   // shortened 2026-11-27, the user's call
+    /// <summary>The note under the headline before anything was sent. Pinned.</summary>
+    public const string NothingSentYet = "nothing sent yet";   // shortened 2026-11-27, and to these words alone 2026-12-07 (the user's calls)
 
     /// <summary>The note under the headline once a compaction or a <c>/rewind</c> forgot the count (2026-11-02, the review). Pinned.</summary>
     public const string CountedAgain = "recounted at the next request";
@@ -1438,16 +1439,6 @@ public static partial class UsageText
     public static string InHistoryNote(int count) => count > 1 ? "in history ×" + count.ToString(CultureInfo.InvariantCulture) : "in history";
 
     /// <summary>
-    /// The tree's column headings (2026-11-29, the user's ask and pick; In use's look). Pinned. The label column has no heading since
-    /// 2026-11-30 (the user's pick: <c>Context window</c> went with the rule under the headings).
-    /// </summary>
-    public const string ContextTokensHeading = "Tokens";
-
-    public const string ContextShareHeading = "Share";
-
-    public const string ContextDetailsHeading = "Details";
-
-    /// <summary>
     /// <paramref name="items"/> in the visit's first <paramref name="order"/> (2026-11-28: a flip never moves a row under the cursor), the ones
     /// not in it after; with no order, the <paramref name="offLast"/> ones last, each part largest first, ties by label (ordinal).
     /// </summary>
@@ -1528,7 +1519,7 @@ public static partial class UsageText
     public const string OffAllOn = "all on";
 
     /// <summary>
-    /// A row's label as the pane draws it (2026-11-28): a top row's label (an openable one's mark after it, <c>System prompt ▸</c>); a row under
+    /// A row's label as the pane draws it (2026-11-28): a top row's label (an openable one's mark after it, <c>Prompt ▸</c>); a row under
     /// one indented <see cref="SubIndent"/> a level, an openable one's mark in its last indent's cells (<c>▸ Files</c>). Pure.
     /// </summary>
     public static string RowLabel(ContextRow row)
@@ -1631,13 +1622,15 @@ public static partial class UsageText
 
     /// <summary>
     /// A piece's color: the prompt Primary, tools Secondary, history Tertiary, pictures Warm, thinking Highlight, free Dimmer, over Warn; the
-    /// cache meter's (2026-12-05) cache read Good, new prompt Tint, completion Dim (Deep fails the 2.5 contrast on most built-in themes).
+    /// cache meter's (2026-12-05) cache read Good, new prompt Tint, completion Tertiary (2026-12-07, the user's pick: Dim, chosen because Deep
+    /// fails the 2.5 contrast on most built-in themes, read as gray, "off"; Tertiary is at least 5.43 on every built-in theme's background, and
+    /// the two meters never share a row).
     /// </summary>
     public static Color PieceColor(ContextPiece piece) => piece switch
     {
         ContextPiece.CacheRead => Theme.Good,
         ContextPiece.NewPrompt => Theme.Tint,
-        ContextPiece.Completion => Theme.Dim,
+        ContextPiece.Completion => Theme.Tertiary,
         ContextPiece.Prompt => Theme.Primary,
         ContextPiece.Tools => Theme.Secondary,
         ContextPiece.History => Theme.Tertiary,
@@ -1651,7 +1644,7 @@ public static partial class UsageText
 
     /// <summary>
     /// The Context tab as plain lines (2026-11-01), for a console with no pane: <c>Context: ~21,400 of 32,768 tokens (65%, n_ctx on /props)</c>,
-    /// the legend (2026-11-27, <see cref="PlainLegend"/>), the reference line, then a line per row (<c>system prompt: ~3.1k (Rules 1.4k · Project
+    /// the legend (2026-11-27, <see cref="PlainLegend"/>), the reference line, then a line per row (<c>prompt: ~3.1k (Rules 1.4k · Project
     /// 0.9k)</c>, a group's two spaces in); a note already in parentheses gets no second pair.
     /// </summary>
     public static IReadOnlyList<string> ContextLines(ContextFacts facts)

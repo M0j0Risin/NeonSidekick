@@ -23,6 +23,11 @@ public class YouTubeCommandTests
     [InlineData("aqz-KE-bpKQ", YouTubeVerb.Search, "aqz-KE-bpKQ", null, null)]                // a bare word is words: play takes ids
     [InlineData("pause", YouTubeVerb.Pause, "", null, null)]
     [InlineData("seek 2m", YouTubeVerb.Seek, "2m", null, 120.0)]
+    [InlineData("chapters", YouTubeVerb.Chapters, "", null, null)]                            // 2026-12-07: a verb only alone
+    [InlineData("chapters lofi", YouTubeVerb.Search, "chapters lofi", null, null)]
+    [InlineData("chapter 3", YouTubeVerb.Chapter, "3", null, null)]
+    [InlineData("chapter the setup", YouTubeVerb.Chapter, "the setup", null, null)]
+    [InlineData("search chapter one", YouTubeVerb.Search, "chapter one", null, null)]
     [InlineData("seek the truth", YouTubeVerb.Search, "seek the truth", null, null)]
     [InlineData("volume 40%", YouTubeVerb.Volume, "40%", null, 40.0)]
     [InlineData("mute", YouTubeVerb.Mute, "", null, null)]
@@ -114,6 +119,7 @@ public class YouTubeCommandTests
     [InlineData("seek")]
     [InlineData("volume")]
     [InlineData("entry")]
+    [InlineData("chapter")]
     [InlineData("entry 0")]
     [InlineData("volume 140")]
     [InlineData("unsave")]

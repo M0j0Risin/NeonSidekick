@@ -1,3 +1,4 @@
+using System.Globalization;
 using NeonSidekick.App;
 using NeonSidekick.Files;
 using NeonSidekick.Tests.Fakes;
@@ -1186,6 +1187,85 @@ public class InputLineTests : IDisposable
 
         Assert.Equal(1, _line.ForgetPrivate());
         Assert.Equal(new[] { "same", "between" }, _line.History);
+    }
+
+    private static IEnumerable<string> Earlier(int count) => Enumerable.Range(0, count).Select(i => "earlier " + i.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// With the history full, lines typed while private come back with ↑, newest first (2026-12-07, the user's find: each was dropped as it went in),
+    /// and the end leaves the 100 earlier lines exactly as they were.
+    /// </summary>
+    [Fact]
+    public async Task AFullHistory_PrivateLinesComeBackWithUp_AndTheEndLeavesTheEarlierOnes()
+    {
+        _line.ReplaceHistory(Earlier(InputLine.HistoryCap));
+        bool isPrivate = true;
+        _line.IsPrivateNow = () => isPrivate;
+        _line.Remember("p1");
+        _line.Remember("p2");
+        _line.Remember("p3");
+
+        Push(Keys.Up, Keys.Up, Keys.Up, Keys.Enter);
+        Assert.Equal("p1", await SubmitAsync());
+        Assert.Equal(["p2", "p3", "p1"], _line.History.TakeLast(3));   // the recalled line sent again goes last
+
+        isPrivate = false;
+        _line.ForgetPrivate();
+        Assert.Equal(Earlier(InputLine.HistoryCap), _line.History);
+    }
+
+    /// <summary>Each kind is capped by itself (2026-12-07): past 100 private lines the oldest private go, and none of the 100 earlier.</summary>
+    [Fact]
+    public void PastTheCap_ThePrivateLinesTrimThemselves_NeverTheEarlierOnes()
+    {
+        _line.ReplaceHistory(Earlier(InputLine.HistoryCap));
+        _line.IsPrivateNow = () => true;
+        foreach (int i in Enumerable.Range(0, InputLine.HistoryCap + 5))
+        {
+            _line.Remember("p" + i.ToString(CultureInfo.InvariantCulture));
+        }
+
+        var history = _line.History;
+        Assert.Equal(2 * InputLine.HistoryCap, history.Count);
+        Assert.Equal(Earlier(InputLine.HistoryCap), history.Take(InputLine.HistoryCap));
+        Assert.Equal("p5", history[InputLine.HistoryCap]);
+        Assert.Equal("p" + (InputLine.HistoryCap + 4).ToString(CultureInfo.InvariantCulture), history[^1]);
+    }
+
+    /// <summary>A draft set aside before private and sent during it, at the cap, is a draft again after the end (2026-12-07).</summary>
+    [Fact]
+    public void ADraftSentWhilePrivate_AtTheCap_IsADraftAgainAfterTheEnd()
+    {
+        _line.ReplaceHistory(Earlier(InputLine.HistoryCap - 1));
+        bool isPrivate = false;
+        _line.IsPrivateNow = () => isPrivate;
+        _line.RememberDraft("draft");
+        isPrivate = true;
+        _line.Remember("draft");      // sent while private: a SentDraft
+        _line.Remember("p1");
+        isPrivate = false;
+
+        _line.ForgetPrivate();
+
+        Assert.Equal([.. Earlier(InputLine.HistoryCap - 1), "draft"], _line.History);
+        Assert.Equal(Earlier(InputLine.HistoryCap - 1), _line.HistorySnapshot(includeDrafts: false));
+    }
+
+    /// <summary>Lines added after the private conversation ends trim the oldest earlier entries, as before (2026-12-07).</summary>
+    [Fact]
+    public void AfterTheEnd_NewLinesTrimTheOldest_AsBefore()
+    {
+        _line.ReplaceHistory(Earlier(InputLine.HistoryCap));
+        bool isPrivate = true;
+        _line.IsPrivateNow = () => isPrivate;
+        _line.Remember("p1");
+        isPrivate = false;
+        _line.ForgetPrivate();
+        _line.Remember("after");
+
+        Assert.Equal(InputLine.HistoryCap, _line.History.Count);
+        Assert.Equal("earlier 1", _line.History[0]);
+        Assert.Equal("after", _line.History[^1]);
     }
 
     [Fact]

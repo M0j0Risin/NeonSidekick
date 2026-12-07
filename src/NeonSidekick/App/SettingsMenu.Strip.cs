@@ -3,7 +3,7 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.App;
 
-// ── /settings' strip: the Client, Local, Frontier and Agents groups (2026-12-06; Client and Servers from 2026-10-10) ─────
+// ── /settings' strip: the Client, Local, Frontier and Agents groups (2026-12-06; Client and Servers from 2026-10-10), then Botchat, a plain tab (2026-12-07) ─────
 
 internal sealed partial class SettingsMenu
 {
@@ -12,7 +12,8 @@ internal sealed partial class SettingsMenu
     /// nothing; this side of the connection, as Servers was the other until 2026-12-06; Chat the old General, Sessions and Botchat
     /// off the root strip beside it, in that order; Web UI after Botchat since 2026-10-14, the user's ask, and before it since 2026-11-29, the
     /// user's ask; Toolbars last from 2026-11-21 until 2026-11-29, when it became a root tab; TTS, STT and Layout after Botchat since 2026-12-05,
-    /// the user's ask; LLM second, after Chat, since 2026-12-06, the user's change of mind: no Common tab). Pinned.
+    /// the user's ask; LLM second, after Chat, since 2026-12-06, the user's change of mind: no Common tab). Botchat left it on 2026-12-07 (the
+    /// user's ask), a plain root tab after Agents (<see cref="BotChatTabTitle"/>). Pinned.
     /// </summary>
     public const string ClientTabTitle = "Client";
 
@@ -25,8 +26,14 @@ internal sealed partial class SettingsMenu
     /// <summary>The group tab holding the hosted APIs: Anthropic (with the Claude Code server and <c>/claude</c>) and OpenAI (2026-12-06, the user's ask). Pinned.</summary>
     public const string FrontierTabTitle = "Frontier";
 
-    /// <summary>The group tab holding Advisors and Plans, last on the strip (2026-12-06, the user's ask: two plain root tabs until then). Pinned.</summary>
+    /// <summary>The group tab holding Advisors and Plans (2026-12-06, the user's ask: two plain root tabs until then); last on the strip until Botchat came after it (2026-12-07). Pinned.</summary>
     public const string AgentsTabTitle = "Agents";
+
+    /// <summary>
+    /// The Botchat tab, a plain root tab after <see cref="AgentsTabTitle"/> (2026-12-07, the user's ask: off Client, where it was the fifth sub-tab):
+    /// a one-tab strip entry, so no sub-strip. Pinned.
+    /// </summary>
+    public const string BotChatTabTitle = "Botchat";
 
     /// <summary>
     /// The strip <c>/settings</c> shows (2026-10-10, the user's pick, <c>/tools</c>' Database and Media shape: the strip had grown to ten):
@@ -38,23 +45,24 @@ internal sealed partial class SettingsMenu
     /// Toolbars renamed Layout on 2026-12-05 (the user's pick); Client, Servers, Advisors, Plans later that day (the user's ask: TTS, STT and Layout
     /// under Client after Botchat, the Voice group's name gone; one row of sub-tabs, so TTS and STT stay two tabs, the user's pick); Client, Local,
     /// Frontier, Agents since 2026-12-06 (the user's asks: Servers split into the servers you run and the hosted APIs, its LLM tab second under
-    /// Client, Advisors and Plans grouped), every root tab a group.
+    /// Client, Advisors and Plans grouped), every root tab a group; Botchat last since 2026-12-07 (the user's ask: off Client), the one plain root tab.
     /// <see cref="TabTitles"/> and <see cref="TabFields"/> stay the leaf tabs (twelve since the LLM tab's split, later that day), in the order the
     /// arrows walk them (<see cref="StripTabs"/>), each a sub-tab of its group on the second strip. Pinned.
     /// </summary>
     /// <remarks>Spelled out, never read off <see cref="TabTitles"/>: a static of another part of the class may not be set yet.</remarks>
-    public static readonly IReadOnlyList<string> StripTitles = [ClientTabTitle, LocalTabTitle, FrontierTabTitle, AgentsTabTitle];
+    public static readonly IReadOnlyList<string> StripTitles = [ClientTabTitle, LocalTabTitle, FrontierTabTitle, AgentsTabTitle, BotChatTabTitle];
 
     /// <summary>The tabs each of <see cref="StripTitles"/> holds, in <see cref="SettingsTab"/> order (the enum follows the walk): one for a plain tab, more for a group. Pinned.</summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsTab>> StripTabs =
     [
-        [SettingsTab.Chat, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.BotChat, SettingsTab.Tts, SettingsTab.Stt, SettingsTab.Layout],   // Web UI before Botchat since 2026-11-29; TTS, STT, Layout since 2026-12-05; LLM second since 2026-12-06 (the user's asks)
+        [SettingsTab.Chat, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Tts, SettingsTab.Stt, SettingsTab.Layout],   // TTS, STT, Layout since 2026-12-05; LLM second since 2026-12-06; Botchat off it since 2026-12-07 (the user's asks)
         [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker],   // Local (2026-12-06, the user's ask): Embedded first again
         [SettingsTab.Anthropic, SettingsTab.OpenAI],   // Frontier (2026-12-06)
         [SettingsTab.Advisors, SettingsTab.Plans],   // Agents (2026-12-06)
+        [SettingsTab.BotChat],   // a plain root tab (2026-12-07, the user's ask)
     ];
 
-    /// <summary>Whether strip tab <paramref name="strip"/> (a <see cref="StripTitles"/> index) is a group: every one since 2026-12-06 (Client, Local, Frontier, Agents); Client and Servers until then (Voice too until 2026-12-05). Pure.</summary>
+    /// <summary>Whether strip tab <paramref name="strip"/> (a <see cref="StripTitles"/> index) is a group: Client, Local, Frontier and Agents, not Botchat (2026-12-07); every one from 2026-12-06 until then; Client and Servers before (Voice too until 2026-12-05). Pure.</summary>
     public static bool IsGroup(int strip) => strip >= 0 && strip < StripTabs.Count && StripTabs[strip].Count > 1;
 
     /// <summary>Where settings tab <paramref name="tab"/> sits on the strip: its group's index and its own among the group's (0 on a plain tab). Pure.</summary>
@@ -84,9 +92,10 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The picker's root under a group's tab (2026-10-10, <c>/tools</c>' <c>GroupCrumb</c>): <c>⚙️ Settings › Client</c> for a row of Chat,
-    /// LLM, Sessions, Web UI (2026-10-14), Botchat, TTS, STT or Layout (TTS, STT and Layout since 2026-12-05, LLM since 2026-12-06),
+    /// LLM, Sessions, Web UI (2026-10-14), TTS, STT or Layout (TTS, STT and Layout since 2026-12-05, LLM since 2026-12-06),
     /// <c>› Local</c> for Embedded, Self-hosted or Docker, <c>› Frontier</c> for Anthropic or OpenAI, <c>› Agents</c> for Advisors or Plans
-    /// (2026-12-06, every tab under a group; <c>› Servers</c> and the bare title for Advisors and Plans until then). Pinned.
+    /// (2026-12-06, every tab under a group; <c>› Servers</c> and the bare title for Advisors and Plans until then); the bare title for Botchat, a
+    /// plain tab since 2026-12-07 (under Client until then). Pinned.
     /// </summary>
     public static string GroupCrumb(SettingsTab tab) => PlaceOf(tab) is var (strip, _) && IsGroup(strip) ? Title + " › " + StripTitles[strip] : Title;
 

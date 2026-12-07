@@ -13,7 +13,9 @@ namespace NeonSidekick.Llm.Tools;
 /// <c>YouTube search max results</c> unless the call names one. Since 2026-10-08 (the user's ask) it also finds playlists and channels
 /// (<c>kind</c>) and takes YouTube's filters — order, length, since, region, language, live, captions, safe search — each left out
 /// meaning the user's saved choice (<see cref="YouTubeSearchFilters.Defaults"/>) or YouTube's own; <see cref="YouTubeSearchChoices"/>
-/// checks them as <c>/youtube search</c>'s switches are checked.
+/// checks them as <c>/youtube search</c>'s switches are checked. Since 2026-12-07 (feature idea #51) it works without a key too, through
+/// <see cref="YouTubeSearchRouter"/>: YouTube's results page, where date, rating and title orders and strict safe search need the key, and
+/// a hit may not play embedded; offered whenever YouTube tools is on.
 /// </summary>
 public sealed class YouTubeSearchTool : AIFunction
 {
@@ -38,14 +40,14 @@ public sealed class YouTubeSearchTool : AIFunction
             "query": { "type": "string", "description": "What to look for, as typed into YouTube's search box." },
             "max": { "type": "integer", "description": "How many results, 1 to 20. Leave it out for the user's default." },
             "kind": { "type": "string", "enum": ["video", "playlist", "channel"], "description": "What to find: videos (the default), playlists, or channels." },
-            "order": { "type": "string", "enum": ["relevance", "date", "views", "rating", "title"], "description": "The order. Leave it out for the user's default." },
-            "length": { "type": "string", "enum": ["any", "short", "medium", "long"], "description": "Videos only: short is under 4 minutes, medium 4 to 20, long over 20." },
+            "order": { "type": "string", "enum": ["relevance", "date", "views", "rating", "title"], "description": "The order. Leave it out for the user's default. date, rating and title need the user's YouTube API key." },
+            "length": { "type": "string", "enum": ["any", "short", "medium", "long"], "description": "Videos only: short is under 4 minutes, medium 4 to 20, long over 20 (without a YouTube API key: under 3, 3 to 20, over 20)." },
             "since": { "type": "string", "description": "Only what was published since: today, week, month, year, or a date (2026-01-31)." },
             "region": { "type": "string", "description": "A two-letter country code (US, GB). Leave it out for the user's default." },
             "language": { "type": "string", "description": "A language code (en, es) whose results rank higher. Leave it out for the user's default." },
             "live": { "type": "boolean", "description": "Videos only: true lists only live broadcasts on air now." },
             "captions": { "type": "boolean", "description": "Videos only: true lists only videos with captions." },
-            "safe_search": { "type": "string", "enum": ["none", "moderate", "strict"], "description": "How much restricted content to leave out. Leave it out for the user's default." }
+            "safe_search": { "type": "string", "enum": ["none", "moderate", "strict"], "description": "How much restricted content to leave out. Leave it out for the user's default. strict needs the user's YouTube API key." }
           },
           "required": ["query"]
         }
@@ -69,7 +71,7 @@ public sealed class YouTubeSearchTool : AIFunction
         "Searches YouTube and lists videos (title, channel, length, views, year and id), or playlists or channels (kind). Use it when the user wants a video found or played; " +
         "then play the one they want with " + YouTubePlayTool.ToolName + " and its id (a playlist's or a channel's as its playlist). " +
         "Filters (order, length, since, region, language, live, captions, safe_search) are for when the user asks for them. " +
-        "Each search spends some of the user's daily YouTube quota, so search once and pick from the list.";
+        "With the user's YouTube API key each search spends some of their daily quota, so search once and pick from the list; without one, a video found may not play embedded.";
 
     public override JsonElement JsonSchema => Schema;
 
@@ -125,7 +127,7 @@ public sealed class YouTubeSearchTool : AIFunction
         }
 
         var outcome = await _search.SearchAsync(query, count, filters, YouTubeDataApi.Key(effective) ?? "", cancellationToken).ConfigureAwait(false);
-        return outcome.Ok ? YouTubeText.Results(query, outcome.Hits.Take(count).ToList(), filters.Kind, fenced: true) : YouTubeText.Failure(outcome.Failure, outcome.Detail);
+        return YouTubeText.WithNote(outcome.Note, outcome.Ok ? YouTubeText.Results(query, outcome.Hits.Take(count).ToList(), filters.Kind, fenced: true) : YouTubeText.Failure(outcome.Failure, outcome.Detail));
     }
 
     // An optional word: null when left out or empty, so the saved choice stands.

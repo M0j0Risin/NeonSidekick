@@ -46,11 +46,13 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(small.Id, menu.TakePendingEmbeddedModel()!.Id);
-        // The two legend lines, each on its own row (2026-11-20, the user's call); the estimate's note over them went 2026-12-02.
-        Assert.Contains(EmbeddedLlmText.FitMarksLegend, Output);
+        // The two legend lines, each on its own row (2026-11-20, the user's call); the estimate's note over them went 2026-12-02. No 🐢 under
+        // Embedded VRAM only (on by default), as /server and /hf (2026-12-07, the user's ask).
+        Assert.Contains(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), Output);
+        Assert.DoesNotContain("🐢 partly on the CPU", Output);
         Assert.Contains(EmbeddedLlmText.CapabilityLegend, Output);
         Assert.DoesNotContain("An estimate for this GPU", Output);
-        Assert.True(Output.IndexOf(EmbeddedLlmText.FitMarksLegend, StringComparison.Ordinal) < Output.IndexOf(EmbeddedLlmText.CapabilityLegend, StringComparison.Ordinal));
+        Assert.True(Output.IndexOf(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), StringComparison.Ordinal) < Output.IndexOf(EmbeddedLlmText.CapabilityLegend, StringComparison.Ordinal));
         Assert.Contains(" size: fits · show: all · ", Output);
         Assert.DoesNotContain(" size: any · ", Output);   // the first draw is fits
         Assert.DoesNotContain("  🚫  ⚡", Output);         // the 31B never shown
@@ -98,7 +100,7 @@ public partial class SettingsMenuTests
         Assert.Contains(EmbeddedLlmText.FitNoneCaption(FitNone.NoRead), Output);
         Assert.Contains(EmbeddedLlmText.CapabilityLegend, Output);   // the columns' legend whatever the marks (2026-11-20)
         Assert.True(Output.IndexOf(EmbeddedLlmText.FitNoneCaption(FitNone.NoRead), StringComparison.Ordinal) < Output.IndexOf(EmbeddedLlmText.CapabilityLegend, StringComparison.Ordinal));   // the reason over it
-        Assert.DoesNotContain(EmbeddedLlmText.FitMarksLegend, Output);
+        Assert.DoesNotContain(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), Output);
         Assert.Contains(" size: 8GB · show: all · ", Output);
         Assert.DoesNotContain("size: fits", Output);
         Assert.DoesNotContain("✅", Output);

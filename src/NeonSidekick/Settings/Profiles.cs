@@ -291,7 +291,9 @@ public static class Profiles
     /// disabled", the user's hand-made <c>root</c> profile built in): <see cref="DefaultProfileSeed"/> with the switches that default to on turned
     /// off (memory, the session tool, ask_user, the clock and help tools, agent skills, global commands, Reflection's auto-learn, and the project
     /// file since 2026-12-07, the user's answer to review #5). File checkpoints and session saving stay on, as in the user's own <c>root</c>
-    /// profile; skills are off through <see cref="AppSettingsData.AgentSkills"/> (<c>GlobalSkills</c>/<c>ProjectSkills</c> stay on beneath it).
+    /// profile; skills are off through <see cref="AppSettingsData.AgentSkills"/>, and since 2026-12-07 (the user's ask: <c>/skills</c> › Options
+    /// as their own <c>root2</c> shows it) their sources too, <see cref="AppSettingsData.GlobalSkills"/> and <see cref="AppSettingsData.ProjectSkills"/>,
+    /// so turning agent skills on later still reads none until each is turned on (<c>ExternalSkills</c> is off by default).
     /// Keys, URLs, limits and taste stay at the defaults. Its own avatars (<see cref="Emojis.AvatarRules.RootModelAvatar"/>,
     /// <see cref="Emojis.AvatarRules.RootUserAvatar"/>) are the one deliberate exception to <see cref="NewProfileSeed"/>'s default-avatar rule,
     /// so a root profile is plain at a glance; its other rules (an empty working folder, no shortcut offered, no Web UI token) hold.
@@ -304,6 +306,8 @@ public static class Profiles
         ClockTools = false,
         HelpTools = false,
         AgentSkills = false,
+        GlobalSkills = false,
+        ProjectSkills = false,
         GlobalCommands = false,
         ReflectionAutoLearn = false,
         ProjectFile = false,
@@ -657,8 +661,8 @@ public static class Profiles
         to.MonitorInputsSeen = from.MonitorInputsSeen;     // 2026-10-27: what this PC's monitors last reported, kept as its siblings
         to.MonitorSetups = from.MonitorSetups;             // 2026-11-30: this PC's monitor setups, its cabling (the profile setup is a plain setting, reset)
         to.ShellIsolationReadFolders = from.ShellIsolationReadFolders;   // 2026-11-30: this PC's toolchain folders, kept as its siblings
-        // 2026-12-06, review #2: the default went 0 → 30, so a reset that took the user's 0 (keep forever) back to the default purged the
-        // sessions past 30 days at the next open. --all still resets it, and its prompt says so.
+        // 2026-12-06, review #2: the default went 0 → 30 (365 since 2026-12-07), so a reset that took the user's 0 (keep forever) back to the
+        // default purged the sessions past 30 days at the next open. --all still resets it, and its prompt says so.
         to.SessionRetentionDays = from.SessionRetentionDays;
         // The embedded switch with a kept embedded URL (2026-10-22, a review: off by default since 2026-10-21, so a reset kept the URL and model and
         // took the switch away, and the saved URL then read as none — the failure the kept settings are for). Not one of ResetKeptSettings: it

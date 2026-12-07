@@ -361,10 +361,17 @@ public static class HfText
     {
         ["K"] = "K-quants (Q4_K_M…): the common choice; _S/_M/_L trade size for quality",
         ["I"] = "I-quants (IQ3_XXS…): the best quality at very low bits; can be slower on the CPU",
+        ["2"] = "Q2_0/PQ2_0/Q2_G64: 2-bit packs for ternary models; PQ2_0 and Q2_0 need a llama.cpp fork",
         ["0"] = "_0/_1: older and simpler; larger for the quality",
         ["F"] = "BF16/F16: full precision, the reference",
         ["FP4"] = "MXFP4/NVFP4: 4-bit floating point; NVFP4 runs fastest on newer NVIDIA cards",
     };
+
+    /// <summary>
+    /// The Files tab's and <c>hf_repo</c>'s context cell for a <see cref="HfQuants.ForkOnly"/> quant, in place of its mark and context (2026-12-07,
+    /// the user's pick). Pinned.
+    /// </summary>
+    public const string ForkOnlyNote = "needs a llama.cpp fork";
 
     public const string ImatrixNote = "imatrix";
 

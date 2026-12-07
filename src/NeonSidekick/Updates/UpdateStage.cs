@@ -292,9 +292,18 @@ public sealed class UpdateStage
         }
 
         // Plus the download's own margin, so there's one refusal, before anything starts. Space it can't read means going on: the rename test ran, and a full disk fails the download with its reason.
+        // What other downloads on the install's volume still have to write comes off the free space (2026-12-07, the /downloads plan), as ModelStore's
+        // own check takes it, so the two agree and two big downloads can't fill the drive together.
         long more = RoomStillNeeded(archiveBytes, HeldBytes());
         long needed = more > long.MaxValue - ModelStore.DiskHeadroomBytes ? long.MaxValue : more + ModelStore.DiskHeadroomBytes;
-        return _freeBytes(Folder.Install) is { } free && free < needed ? ModelStore.DiskSpaceError(UpdateText.StageDisplay, more, free, Folder.Install) : null;
+        long pending = Downloads.DownloadRegistry.Current.PendingBytesOn(Folder.Install);
+        if (_freeBytes(Folder.Install) is not { } free || free - pending >= needed)
+        {
+            return null;
+        }
+
+        string refusal = ModelStore.DiskSpaceError(UpdateText.StageDisplay, more, Math.Max(0, free - pending), Folder.Install);
+        return pending > 0 && Downloads.DownloadRegistry.Current.OtherOn(Folder.Install) is { } other ? refusal + Downloads.DownloadText.SharingDisk(other) : refusal;
     }
 
     /// <summary>
@@ -551,18 +560,37 @@ public sealed class UpdateStage
             progress?.Report(new UpdateStagePhase.Checking());
         }
 
+        // One row in /downloads, "update v0.6.0" (2026-12-07): the archive set reports into it. Cancel only, never ⏸, and a ✕ deletes nothing of its
+        // own: its owner is /update cancel (set by the screen), which moves the marker, keeps an older ready stage and drops the newer parts itself.
+        var row = Downloads.DownloadRegistry.Current.Begin(Downloads.DownloadText.UpdateRow(release.Version.ToString()), Downloads.DownloadKind.Update,
+            Folder.Staging, release.ArchiveBytes, resumable: true, release.ArchiveUrl.Host, cancelOnly: true, deletesOnCancel: false);
+        var outer = Downloads.DownloadRegistry.Parent;
+        Downloads.DownloadRegistry.Parent = row;
         var watching = watch.RunAsync(stalled, StallLimit);
         try
         {
             var result = await _store.EnsureArchiveSetAsync(spec, report, Verifying, Verifying, stalled.Token).ConfigureAwait(false);
+            row.End(result.Ok, result.Detail);
             return result.Ok ? null : result.Detail;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && stalled.IsCancellationRequested)
         {
+            row.End(false, UpdateText.Stalled);
             return UpdateText.Stalled;
+        }
+        catch (OperationCanceledException)
+        {
+            row.End(Downloads.DownloadState.Cancelled);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            row.End(false, ex.Message);
+            throw;
         }
         finally
         {
+            Downloads.DownloadRegistry.Parent = outer;
             watch.Stop();
             await watching.ConfigureAwait(false);
         }

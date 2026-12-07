@@ -280,6 +280,13 @@ public enum SlashCommand
     Process,
 
     /// <summary>
+    /// <c>/downloads</c> (2026-12-07, the user's ask): every download of this run and the partials on disk on a live pane
+    /// (<see cref="DownloadsMenu"/>): pause, resume, cancel, start now, the embedded queue's order, delete; <c>/downloads clear</c> takes the
+    /// finished rows off. A pane under a reply bare, quick with <c>clear</c>; headless prints the list.
+    /// </summary>
+    Downloads,
+
+    /// <summary>
     /// <c>/update</c> (2026-11-04, self-update): the new version's notes with Install and Later, or the offer to cancel what's under way; <c>notes</c>, <c>rollback</c> and <c>cancel</c> answer in lines. A pane under a reply bare, quick with a word. Never a tool; on the page only <c>notes</c> runs.
     /// </summary>
     Update,
@@ -595,6 +602,7 @@ public static class SlashCommands
             new("/new", "start over, keeping the screen"),
             new("/open", "open a file in its default app"),
             new("/delete", "delete a file or folder, after a yes"),
+            new(Downloads.DownloadText.Word, Downloads.DownloadText.HelpSummary),   // 2026-12-07
             new(Images.PastedCommand.Word, "view, browse or purge pasted pictures"),   // 2026-10-18
             new("/perfbar", "show or hide the performance bar"),
             new(HomeAssistant.HomeBarText.Command, "show, hide or edit the home bar"),
@@ -734,7 +742,7 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/hf", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/downloads", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/hf", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
@@ -869,6 +877,7 @@ public static class SlashCommands
             "/window" => SlashCommand.Window,
             "/log" => SlashCommand.Log,
             "/process" => SlashCommand.Process,
+            "/downloads" => SlashCommand.Downloads,
             "/update" => SlashCommand.Update,
             "/about" => SlashCommand.About,
             "/skills" => SlashCommand.Skills,
@@ -952,7 +961,7 @@ public static class SlashCommands
         or SlashCommand.Cwd or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Browser or SlashCommand.Terminal or SlashCommand.Shortcut or SlashCommand.Copy or SlashCommand.Session or SlashCommand.Rename or SlashCommand.GitUser
         or SlashCommand.Loop or SlashCommand.Plan or SlashCommand.CodeAudit or SlashCommand.ProjectInit or SlashCommand.BotChat or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Cmd or SlashCommand.Queue or SlashCommand.Skills or SlashCommand.Bench or SlashCommand.Shell
         or SlashCommand.HomeAssistant or SlashCommand.Docker or SlashCommand.EventLog or SlashCommand.Net or SlashCommand.Services or SlashCommand.Tasks or SlashCommand.Ad or SlashCommand.Monitor or SlashCommand.Midi or SlashCommand.Camera or SlashCommand.Screen or SlashCommand.YouTube or SlashCommand.Video or SlashCommand.Shopping or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Perf or SlashCommand.HomeBar or SlashCommand.Toolbar or SlashCommand.Header or SlashCommand.Ask or SlashCommand.Rewind or SlashCommand.Undo
-        or SlashCommand.Log or SlashCommand.Process or SlashCommand.Tools or SlashCommand.Settings or SlashCommand.Find or SlashCommand.WebUi
+        or SlashCommand.Log or SlashCommand.Process or SlashCommand.Downloads or SlashCommand.Tools or SlashCommand.Settings or SlashCommand.Find or SlashCommand.WebUi
         or SlashCommand.Splash or SlashCommand.Pasted   // 2026-10-18: view|thumbs|purge
         or SlashCommand.Render   // 2026-11-27: view|thumbs|purge
         or SlashCommand.Usage   // 2026-11-01: /usage context opens the pane on its Context tab

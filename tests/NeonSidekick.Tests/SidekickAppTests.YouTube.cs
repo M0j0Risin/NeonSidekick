@@ -56,4 +56,22 @@ public partial class SidekickAppTests
         Assert.Contains("Removed the playlist \"Open Movies & Shorts\" from the saved videos.", output);
         Assert.Empty(new YouTubeLibrary(_settings.ProfileDirectory).List());
     }
+
+    /// <summary>
+    /// Headless search without a key (2026-12-07, feature idea #51): YouTube's results page, the hits as lines; a playlist listing still
+    /// needs the key and says so.
+    /// </summary>
+    [Fact]
+    public async Task Headless_YouTubeSearch_WithoutAKey_ReadsThePage_APlaylistListingStillNeedsIt()
+    {
+        _settings.Update(d => { d.YouTubeApiKey = ""; d.YouTubeSearchMaxResults = 2; });
+        _http.Map("https://www.youtube.com/results", HttpStatusCode.OK, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "youtube", "results-videos.html")), "text/html");
+
+        string output = await Headless("/youtube search lofi\n/youtube playlist PLabcdefghijklmnopq\n", exitCode: 4);
+
+        Assert.Contains("YouTube: 2 videos for \"lofi\":" + Environment.NewLine, output);
+        Assert.Contains("2. 24 hours of lofi } { \"quoted\" — Lofi Girl · 24:37:03", output);
+        Assert.Contains("[error] " + YouTubeText.NoKeyForPlaylist, output);
+        Assert.DoesNotContain(_http.Requests, r => r.Uri.Host == "www.googleapis.com");
+    }
 }

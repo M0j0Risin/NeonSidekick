@@ -13,7 +13,9 @@ namespace NeonSidekick.Llm.Tools;
 /// a window: <see cref="YouTubeText.NoVideo"/>. Never headless. While a playlist plays (2026-10-08), <c>next</c>, <c>previous</c>
 /// and <c>entry</c> (its value the entry, 1-based) move through it, waiting for the player to show another entry. Since 2026-10-16
 /// (<c>YouTube open links in</c>) the player may be the Web UI's Video tab: a video waiting for the tab answers its held words to every
-/// action but <c>close</c>, which drops it; a video sent to a browser answers that it can't be controlled.
+/// action but <c>close</c>, which drops it; a video sent to a browser answers that it can't be controlled. <c>chapter</c> (2026-12-07,
+/// feature idea #52) seeks to a chapter by its number or name (<see cref="YouTubeChapters.Find"/>), answering with the status and the
+/// chapter it is in.
 /// </summary>
 public sealed class YouTubeControlTool : AIFunction
 {
@@ -25,15 +27,15 @@ public sealed class YouTubeControlTool : AIFunction
     public const double DefaultSkip = 10;
 
     /// <summary>The actions, as the schema lists them.</summary>
-    public static readonly IReadOnlyList<string> Actions = ["play", "pause", "seek", "forward", "back", "volume", "mute", "unmute", "next", "previous", "entry", "close"];
+    public static readonly IReadOnlyList<string> Actions = ["play", "pause", "seek", "forward", "back", "volume", "mute", "unmute", "next", "previous", "entry", "chapter", "close"];
 
     private static readonly JsonElement Schema = ToolSchema.Parse(
         """
         {
           "type": "object",
           "properties": {
-            "action": { "type": "string", "enum": ["play", "pause", "seek", "forward", "back", "volume", "mute", "unmute", "next", "previous", "entry", "close"], "description": "What to do to the open video. next, previous and entry move through a playlist." },
-            "value": { "type": "string", "description": "seek: where, as seconds (90) or a time (1:30). forward and back: how many seconds (10 if left out). volume: 0 to 100. entry: the playlist entry to play, 1 for the first." }
+            "action": { "type": "string", "enum": ["play", "pause", "seek", "forward", "back", "volume", "mute", "unmute", "next", "previous", "entry", "chapter", "close"], "description": "What to do to the open video. next, previous and entry move through a playlist; chapter goes to one of the video's chapters." },
+            "value": { "type": "string", "description": "seek: where, as seconds (90) or a time (1:30). forward and back: how many seconds (10 if left out). volume: 0 to 100. entry: the playlist entry to play, 1 for the first. chapter: its number (1 for the first) or its name." }
           },
           "required": ["action"]
         }
@@ -44,13 +46,17 @@ public sealed class YouTubeControlTool : AIFunction
     private readonly Func<VideoHandoff?>? _handoff;
     private readonly Func<YouTubeOpenLinksInKind>? _target;
     private readonly Func<string?>? _videoPointer;
+    private readonly Func<string, CancellationToken, Task<YouTubeChapterRead>>? _chapters;
 
     /// <param name="handoff">The video last sent to a browser (the router's <see cref="RoutedVideoPlayer.LastHandoff"/>); null for none.</param>
     /// <param name="target">Where a play goes now, for the description; null is the video window.</param>
     /// <param name="videoPointer"><c>video_control</c>'s name when it is offered this turn (2026-11-12), for the file-open refusal; null names none.</param>
-    public YouTubeControlTool(IVideoPlayer player, TimeProvider? time = null, Func<VideoHandoff?>? handoff = null, Func<YouTubeOpenLinksInKind>? target = null, Func<string?>? videoPointer = null)
+    /// <param name="chapters">A video's chapters by id (the screen's <see cref="YouTubeChapterBook.ReadAsync"/>, 2026-12-07); null: <c>chapter</c> finds none.</param>
+    public YouTubeControlTool(IVideoPlayer player, TimeProvider? time = null, Func<VideoHandoff?>? handoff = null, Func<YouTubeOpenLinksInKind>? target = null, Func<string?>? videoPointer = null,
+        Func<string, CancellationToken, Task<YouTubeChapterRead>>? chapters = null)
     {
         _videoPointer = videoPointer;
+        _chapters = chapters;
         _player = player ?? throw new ArgumentNullException(nameof(player));
         _time = time ?? TimeProvider.System;
         _handoff = handoff;
@@ -66,13 +72,13 @@ public sealed class YouTubeControlTool : AIFunction
     public static string DescriptionFor(YouTubeOpenLinksInKind target) => target switch
     {
         YouTubeOpenLinksInKind.WebUiWindow =>
-            "Controls the video playing in the Web UI's Video tab: play, pause, seek to a time, forward or back some seconds, volume 0–100, mute, unmute, " +
+            "Controls the video playing in the Web UI's Video tab: play, pause, seek to a time or a chapter, forward or back some seconds, volume 0–100, mute, unmute, " +
             "next, previous or entry in a playlist, or close the player. " + Use,
         YouTubeOpenLinksInKind.BrowserWindow or YouTubeOpenLinksInKind.DefaultBrowser =>
-            "Controls a video in the app's own video players: play, pause, seek to a time, forward or back some seconds, volume 0–100, mute, unmute, " +
+            "Controls a video in the app's own video players: play, pause, seek to a time or a chapter, forward or back some seconds, volume 0–100, mute, unmute, " +
             "next, previous or entry in a playlist, or close the player. A video opened in a browser can't be controlled from here. " + Use,
         _ =>
-            "Controls the video playing in the video window: play, pause, seek to a time, forward or back some seconds, volume 0–100, mute, unmute, " +
+            "Controls the video playing in the video window: play, pause, seek to a time or a chapter, forward or back some seconds, volume 0–100, mute, unmute, " +
             "next, previous or entry in a playlist, or close the window. " + Use,
     };
 
@@ -119,8 +125,41 @@ public sealed class YouTubeControlTool : AIFunction
 
         VideoCommand command;
         Func<VideoSnapshot, bool> shows;
+        IReadOnlyList<YouTubeChapter>? chapters = null;
         switch (action)
         {
+            case "chapter":
+            {
+                // A chapter by number or name (2026-12-07): read (or cached) first, then a seek to its start.
+                if (_chapters is null || current.VideoId is not { } id)
+                {
+                    return YouTubeText.NoChaptersHere;
+                }
+
+                var read = await _chapters(id, cancellationToken).ConfigureAwait(false);
+                if (!read.Read)
+                {
+                    return YouTubeText.ChaptersNotRead;
+                }
+
+                if (read.Chapters.Count == 0)
+                {
+                    return YouTubeText.NoChapters;
+                }
+
+                var (chapter, several) = YouTubeChapters.Find(read.Chapters, value);
+                if (chapter is null)
+                {
+                    return several.Count > 0 ? YouTubeText.SeveralChapters(value, several, fenced: true) : YouTubeText.NotAChapter(value, read.Chapters, fenced: true);
+                }
+
+                chapters = read.Chapters;
+                command = VideoCommand.Seek(chapter.Start);
+                double target = command.Value;
+                shows = s => Math.Abs(s.Position - target) < 3;
+                break;
+            }
+
             case "next":
             case "previous":
             case "entry":
@@ -164,7 +203,15 @@ public sealed class YouTubeControlTool : AIFunction
         // Another entry loads before it plays: the wait for a playlist's move is a play's, not a command's (2026-10-08).
         var timeout = action is "next" or "previous" or "entry" ? YouTubeWait.Play : YouTubeWait.Command;
         var snapshot = await YouTubeWait.UntilAsync(_player, before, shows, timeout, _time, cancellationToken).ConfigureAwait(false);
-        return snapshot is null ? YouTubeText.ClosedMeanwhileIn(current.Place) : YouTubeText.Status(snapshot);
+        if (snapshot is null)
+        {
+            return YouTubeText.ClosedMeanwhileIn(current.Place);
+        }
+
+        // After a chapter's seek, the chapter it is in (2026-12-07).
+        return chapters is not null && YouTubeText.ChapterNow(chapters, snapshot.Position, snapshot.Duration, fenced: true) is { Length: > 0 } now
+            ? YouTubeText.Status(snapshot) + "\n" + now
+            : YouTubeText.Status(snapshot);
     }
 
     /// <summary>

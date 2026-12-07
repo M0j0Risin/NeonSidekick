@@ -90,7 +90,7 @@ public class ServerSamplingProbeTests
     [InlineData("meta-llama/Llama-3.1-8B-Instruct", true)]
     [InlineData("unsloth/Qwen3.5-9B_GGUF", true)]
     [InlineData("qwen3:8b", false)]
-    [InlineData("qwen3-8b", false)]
+    [InlineData("mistral-7b", false)]
     [InlineData("a/b/c", false)]
     [InlineData("/models/x", false)]
     [InlineData(@"C:\models\x", false)]
@@ -205,7 +205,7 @@ public class ServerSamplingProbeTests
         Assert.Null(await Probe(gated).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", null, huggingFace: true, CancellationToken.None));
 
         var stub = new StubHttpMessageHandler();
-        Assert.Null(await Probe(stub).DetectAsync(new Uri(Root), "qwen3-8b", null, huggingFace: true, CancellationToken.None));
+        Assert.Null(await Probe(stub).DetectAsync(new Uri(Root), "mistral-7b", null, huggingFace: true, CancellationToken.None));
         Assert.DoesNotContain(stub.Requests, r => r.Uri.Host == "huggingface.co");
     }
 
@@ -217,7 +217,7 @@ public class ServerSamplingProbeTests
         (_, _) => new FakeChatClient(),
         samplingProbe: probe);
 
-    private static LlmEndpoint Llama(string model = "qwen3-8b") => new(new Uri(Root + "/v1"), model, "empty", "configured");
+    private static LlmEndpoint Llama(string model = "mistral-7b") => new(new Uri(Root + "/v1"), model, "empty", "configured");
 
     [Fact]
     public async Task Session_AsksOncePerModel_AgainAfterAReconnectOrAFlip()
@@ -264,13 +264,13 @@ public class ServerSamplingProbeTests
         var server = ServerSamplingProbe.ParseLlamaProps(PropsNested)!;
         var map = new Dictionary<string, LlmSamplingEntry>
         {
-            ["qwen3-8b"] = new() { Temperature = 0.6 },
+            ["mistral-7b"] = new() { Temperature = 0.6 },
             ["*"] = new() { TopP = 0.9 },
         };
 
-        var lines = SamplingMenu.Lines(map, "qwen3-8b", server).ToList();
+        var lines = SamplingMenu.Lines(map, "mistral-7b", server).ToList();
         int w = SamplingText.LabelWidth;
-        Assert.Equal("qwen3-8b", lines[0]);
+        Assert.Equal("mistral-7b", lines[0]);
         Assert.Equal("  " + SamplingText.SourceCaption(server), lines[1]);
         Assert.Equal("  " + "temperature".PadRight(w) + "0.6", lines[2]);            // its own wins
         Assert.Equal("  " + "top_p".PadRight(w) + "0.9 (from *)", lines[3]);         // then *
@@ -278,7 +278,7 @@ public class ServerSamplingProbeTests
         int anyTab = lines.IndexOf(SamplingText.AnyModelTabTitle);
         Assert.Equal("  " + "top_k".PadRight(w) + SamplingText.ServerDefault, lines[anyTab + 3]);   // * is no one model: no server values
 
-        var page = SamplingMenu.Page(map, SamplingMenu.TabKeys(map, "qwen3-8b"), 0, claudeApi: false, server);
+        var page = SamplingMenu.Page(map, SamplingMenu.TabKeys(map, "mistral-7b"), 0, claudeApi: false, server);
         Assert.Equal(SamplingText.SourceCaption(server), page.Tabs![0].Caption);
         Assert.Null(page.Tabs[1].Caption);
         Assert.Contains("40 (server)", page.Rows[2]);

@@ -37,6 +37,16 @@ internal sealed partial class SettingsMenu
             : null;
     }
 
+    /// <summary>
+    /// <c>/youtube chapters</c>' picker (2026-12-07, feature idea #52): a row per chapter (<c>YouTubeText.ChapterRow</c>, escaped here), the
+    /// cursor on the one playing; Enter's row, or null for Esc. The pane's, else the Spectre prompt.
+    /// </summary>
+    public Task<int?> PickChapterAsync(string title, IReadOnlyList<string> rows, int cursor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return PickAsync(new MenuPage(title, rows.Select(Markup.Escape).ToList(), YouTube.YouTubeText.ChaptersPickKeys), cursor, cancellationToken);
+    }
+
     /// <summary>What each search order does, beside its word on the picker (2026-10-08). Pinned.</summary>
     public static string YouTubeOrderNote(string order) => order switch
     {

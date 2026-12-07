@@ -199,7 +199,7 @@ public static class HfReport
             return "No fit marks: there is no embedded model support here.";
         }
 
-        return fit.WhyNone is { } why ? EmbeddedLlmText.FitNoneCaption(why) : EmbeddedLlmText.FitMarksLegend + " · GPU " + HfText.Gib(fit.GpuBytes ?? 0) + "; " + HfText.EstimateNote;
+        return fit.WhyNone is { } why ? EmbeddedLlmText.FitNoneCaption(why) : fit.MarksLegend + " · GPU " + HfText.Gib(fit.GpuBytes ?? 0) + "; " + HfText.EstimateNote;
     }
 
     /// <summary>
@@ -214,7 +214,7 @@ public static class HfReport
             return Legend(fit);
         }
 
-        return EmbeddedLlmText.FitMarksLegend + " · GPU " + HfText.Gib(fit.GpuBytes ?? 0);
+        return fit.MarksLegend + " · GPU " + HfText.Gib(fit.GpuBytes ?? 0);   // no 🐢 under VRAM only (2026-12-07)
     }
 
     /// <summary>
@@ -327,7 +327,11 @@ public static class HfReport
         {
             (rowMark is { } mark ? EmbeddedLlmText.FitGlyph(mark) + " " : "") + q.Quant.Title + " " + (q.Exact ? HfText.Gb(q.Bytes) : "~" + HfText.Gb(q.Bytes)),
         };
-        if (pick is not null)
+        if (q.ForkOnly)
+        {
+            parts.Add(HfText.ForkOnlyNote);   // in place of a mark and a context (2026-12-07)
+        }
+        else if (pick is not null)
         {
             parts.Add(ContextWords(pick, fit));
         }
@@ -418,13 +422,15 @@ public static class HfReport
     }
 
     /// <summary>
-    /// The files llama.cpp's <c>-hf</c> weighs a tag against: <c>.gguf</c>, no <c>imatrix</c>, none of its sidecar names (<c>mmproj</c>,
-    /// <c>mtp-</c>, <c>dflash-</c>, <c>eagle3-</c>, <c>dspark-</c>, case-sensitive as its own check), and of a split file its first part alone.
+    /// The files llama.cpp's <c>-hf</c> weighs a tag against: <c>.gguf</c>, no <c>imatrix</c>, none of its sidecar names (<c>mmproj</c> and
+    /// <see cref="HfQuants.Sidecars"/>, one list with the drafter rule since 2026-12-07; case-sensitive as its own check), and of a split file its
+    /// first part alone.
     /// </summary>
     public static IEnumerable<string> TagCandidates(IEnumerable<string> paths) =>
         paths.Where(p => p.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)
             && !p.Contains("imatrix", StringComparison.OrdinalIgnoreCase)
-            && !new[] { "mmproj", "mtp-", "dflash-", "eagle3-", "dspark-" }.Any(s => p.Contains(s, StringComparison.Ordinal))
+            && !p.Contains("mmproj", StringComparison.Ordinal)
+            && !HfQuants.Sidecars.Any(s => p.Contains(s, StringComparison.Ordinal))
             && (!System.Text.RegularExpressions.Regex.IsMatch(p, @"-\d{5}-of-\d{5}\.gguf$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
                 || System.Text.RegularExpressions.Regex.IsMatch(p, @"-0*1-of-\d{5}\.gguf$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)));
 

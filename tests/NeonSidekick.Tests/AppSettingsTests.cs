@@ -1911,7 +1911,7 @@ public class AppSettingsTests : IDisposable
         // The Sessions tab (2026-09-18): logging and the tool on, the model writes the title (the first line until later that day), kept forever, ten hits.
         Assert.True(s.SessionLogging);
         Assert.Equal("model-written", s.SessionNamingMode);
-        Assert.Equal(30, s.SessionRetentionDays);   // 30 days since 2026-12-05 (the user's ask); 0, forever, until then
+        Assert.Equal(365, s.SessionRetentionDays);   // 365 days since 2026-12-07 (the user's ask); 30 from 2026-12-05; 0, forever, until then
         Assert.Equal(10, s.SessionSearchMaxResults);
         Assert.Equal("model-written", s.SessionShowName);   // the rule above the input row names the session (later on 2026-09-18); a model-written or typed name alone since 2026-12-05 (the user's ask; all until then)
         Assert.True(s.SessionTool);
@@ -2248,7 +2248,7 @@ public class AppSettingsTests : IDisposable
             File.WriteAllText(Path.Combine(legacy, NeonSidekick.Sessions.SessionStore.FileName), "");
             Assert.True(AppSettings.HoldsSessions(legacy));
             Assert.Equal(0, AppSettings.FallbackDefaults().SessionRetentionDays);
-            Assert.Equal(30, new AppSettingsData().SessionRetentionDays);
+            Assert.Equal(365, new AppSettingsData().SessionRetentionDays);
         }
         finally
         {

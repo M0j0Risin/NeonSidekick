@@ -57,7 +57,7 @@ public static partial class HelpSettings
         SettingsField.PrivateLearning => "Lets a private conversation learn skills and save memories.",
         SettingsField.SessionShowName => "Which session titles show above the input row: all, model-written (only names the model wrote or you typed) or none.",
 
-        // /settings › Client › Botchat
+        // /settings › Botchat (a root tab since 2026-12-07)
         SettingsField.BotChatLlmMode => "Whose server, model and reasoning the bots use. single: this profile's, for every bot. multi: each bot's own profile's.",
         SettingsField.BotChatMultiEmbedded => "With Servers on multi, a bot whose profile names another embedded model: parent-server uses the running model; multi-server starts an extra server for it (more memory).",
         SettingsField.BotChatMultiEmbeddedKill => "Stops the extra embedded servers when the botchat ends. Off keeps them running for later botchats until /botchat --kill, the idle unload, or you quit.",
@@ -146,6 +146,7 @@ public static partial class HelpSettings
         SettingsField.LlmReasoningEstimate => "Fills in /usage's Reasoning count when the server doesn't count thinking: chars estimates from its length, tokenize asks llama.cpp for the exact count, off shows —.",
         SettingsField.LlmSampling => "Sampling overrides per model (temperature, top_p, top_k and more). The row lists the models that have some; Enter opens the /sampling pane, where Space switches a model's off, keeping its values.",
         SettingsField.LlmSamplingFromHuggingFace => "Shows a model's recommended sampling from its Hugging Face model card when the server reports none. For display only; only the Hugging Face API key goes with it.",
+        SettingsField.LlmSamplingCards => "Sends a known model's card sampling, the thinking or no-thinking values by /reasoning, where you set none.",
 
         // /settings › Local › Docker
         SettingsField.DockerServers => "Offers the chosen Docker containers as LLM servers in /server. Turning it off stops this run's containers at the reconnect.",
@@ -347,8 +348,8 @@ public static partial class HelpSettings
         SettingsField.ComfyOutputFolder => "The folder under the profile's images folder where the pictures are saved. Empty uses the images folder itself.",
 
         // /tools › Apps › YouTube
-        SettingsField.YouTubeTools => "Gives the model the YouTube tools: search, play videos and playlists, and keep saved videos and playlists. Searching needs a YouTube API key.",
-        SettingsField.YouTubeApiKey => "Your YouTube Data API v3 key, for searching (about 100 free searches a day). Saved encrypted.",
+        SettingsField.YouTubeTools => "Gives the model the YouTube tools: search, play videos and playlists, and keep saved videos and playlists. Listing a playlist needs a YouTube API key.",
+        SettingsField.YouTubeApiKey => "Your YouTube Data API v3 key: dependable searches (about 100 free a day) and playlist listings. Saved encrypted.",
         SettingsField.HuggingFaceTools => "Gives the model the Hugging Face tools: search models, list a repo's quants with what fits this PC, read a model card. Nothing is downloaded.",
         SettingsField.HuggingFaceApiKey => "A Hugging Face access token, saved encrypted: raises the rate limit and opens gated repos. Sent only to huggingface.co.",
         SettingsField.YouTubeSearchMaxResults => "The most videos, playlists or channels a search lists (1–20). The quota cost is the same whatever the count.",

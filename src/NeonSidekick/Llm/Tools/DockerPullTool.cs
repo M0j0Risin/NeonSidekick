@@ -53,10 +53,44 @@ public sealed class DockerPullTool : DockerTool
             return refused;
         }
 
-        var reply = await Docker.Client().PullAsync(image, tag, DockerSession.PullTimeout, cancellationToken).ConfigureAwait(false);
+        // A row in /downloads (2026-12-07), its ✕ this call's own cancel; the engine may finish the pull on its own, as after ESC.
+        using var mine = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var row = Downloads.DownloadRegistry.Current.Begin(reference, Downloads.DownloadKind.Image, "", null, resumable: false, owner: () =>
+        {
+            try
+            {
+                mine.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        });
+        var reporter = row.Wrap((IProgress<(long, long?)>?)null);
+        DockerReply reply;
+        try
+        {
+            reply = await Docker.Client().PullAsync(image, tag, DockerSession.PullTimeout, mine.Token, p =>
+            {
+                reporter.Report((p.Current, p.Total > 0 ? p.Total : null));
+                row.SetDetail(Downloads.DownloadText.Layers(p.Done, p.Layers));
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (mine.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            row.End(Downloads.DownloadState.Cancelled);
+            DiagnosticLog.Audit(DockerText.Category, DockerText.AuditLine(DockerText.ByModel, "pull " + reference, "cancelled in /downloads"));
+            return Downloads.DownloadText.PullCancelledByUser;
+        }
+        catch (Exception ex)
+        {
+            row.End(cancellationToken.IsCancellationRequested ? Downloads.DownloadState.Cancelled : Downloads.DownloadState.Failed, ex.Message);
+            throw;
+        }
+
         var (status, error) = reply.Ok ? DockerJson.PullResult(reply.Body) : (null, reply.Error);
         string outcome = error is null ? status ?? "done" : error;
         DiagnosticLog.Audit(DockerText.Category, DockerText.AuditLine(DockerText.ByModel, "pull " + reference, outcome));
+        row.End(error is null, error);
         if (error is not null)
         {
             return error.StartsWith("Error:", StringComparison.Ordinal) ? error : DockerText.PullFailed(reference, error);

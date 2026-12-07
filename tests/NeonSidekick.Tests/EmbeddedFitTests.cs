@@ -173,11 +173,10 @@ public class EmbeddedFitTests
     public void TheLegends()
     {
         // The legend in the user's two lines (2026-11-20, the user's ask; one sentence until then); the estimate's note under them went 2026-12-02.
-        Assert.Equal("✅ fits · ⚠️ small context only · 🚫 won't fit · 🐢 partly on the CPU", EmbeddedLlmText.FitMarksLegend);
+        Assert.Equal("✅ fits · ⚠️ small context only · 🚫 won't fit · 🐢 partly on the CPU", EmbeddedLlmText.FitMarksLegendFor(partlyCpu: true));
         Assert.Equal("⚡ drafter · 👁️ vision · 🛠️ tools · ⛓️‍💥 uncensored", EmbeddedLlmText.CapabilityLegend);
         // /server's (2026-12-06, the user's asks): no 🐢 while none can show, no ⛓️‍💥 (its lit button says it).
         Assert.Equal("✅ fits · ⚠️ small context only · 🚫 won't fit", EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false));
-        Assert.Equal(EmbeddedLlmText.FitMarksLegend, EmbeddedLlmText.FitMarksLegendFor(partlyCpu: true));
         Assert.Equal("⚡ drafter · 👁️ vision · 🛠️ tools", EmbeddedLlmText.CapabilityLegendFor(uncensored: false));
         Assert.False(EmbeddedFit.CanBePartlyCpu(Plain(vramOnly: true, layers: EmbeddedGpuLayers.Auto)));
         Assert.True(EmbeddedFit.CanBePartlyCpu(Plain(vramOnly: false, layers: EmbeddedGpuLayers.Auto)));

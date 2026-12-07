@@ -9,7 +9,7 @@ public sealed record HelpPane(string Command, string Summary, IReadOnlyList<stri
 
 /// <summary>
 /// Where a settings row lives: the pane's command, the tab's title and the row's label (<see cref="SettingsMenu.FieldName"/>);
-/// on a group tab — <c>/tools</c>' Media and Database (2026-10-09), Files and Integrations, <c>/settings</c>' Client, Local, Frontier and Agents (2026-12-06; Client, Servers and Voice from 2026-10-10) — the menu on the tab that holds it too, null elsewhere.
+/// on a group tab — <c>/tools</c>' Media and Database (2026-10-09), Files and Integrations, <c>/settings</c>' Client, Local, Frontier and Agents (2026-12-06; Client, Servers and Voice from 2026-10-10; Botchat a plain tab since 2026-12-07) — the menu on the tab that holds it too, null elsewhere.
 /// </summary>
 public sealed record HelpRow(SettingsField Field, string Pane, string Tab, string Label, string? Menu = null)
 {
@@ -71,7 +71,7 @@ internal static class HelpLocation
     public static IReadOnlyList<HelpRow> OnTab(string pane, string tab) =>
         Rows.Where(r => string.Equals(r.Pane, pane, StringComparison.Ordinal) && string.Equals(r.Tab, tab, StringComparison.Ordinal)).ToList();
 
-    /// <summary>The menus on a pane's group tabs, each with its tab (2026-10-09): <c>/tools</c>' Core, Files, Apps, Admin, Databases, Devices and Home, <c>/settings</c>' Client, Local, Frontier and Agents (2026-12-06; Client, Servers and Voice from 2026-10-10).</summary>
+    /// <summary>The menus on a pane's group tabs, each with its tab (2026-10-09): <c>/tools</c>' Core, Files, Apps, Admin, Databases, Devices and Home, <c>/settings</c>' Client, Local, Frontier and Agents (2026-12-06; Client, Servers and Voice from 2026-10-10); Botchat, a plain tab since 2026-12-07, has none.</summary>
     public static IReadOnlyList<(string Tab, string Menu)> Menus(string pane) =>
         Rows.Where(r => string.Equals(r.Pane, pane, StringComparison.Ordinal) && r.Menu is not null).Select(r => (r.Tab, r.Menu!)).Distinct().ToList();
 
@@ -102,7 +102,8 @@ internal static class HelpLocation
         var rows = new List<HelpRow>(256);
         for (int s = 0; s < SettingsMenu.StripTitles.Count; s++)
         {
-            // A group's tabs (2026-10-10: Client, Servers and Voice; Client, Local, Frontier and Agents since 2026-12-06) name their tab as the menu on it, /tools' groups' shape.
+            // A group's tabs (2026-10-10: Client, Servers and Voice; Client, Local, Frontier and Agents since 2026-12-06) name their tab as the menu on it, /tools' groups' shape;
+            // a plain tab (Botchat since 2026-12-07) names none: /settings › Botchat › Botchat camera.
             var held = SettingsMenu.StripTabs[s];
             foreach (var tab in held)
             {

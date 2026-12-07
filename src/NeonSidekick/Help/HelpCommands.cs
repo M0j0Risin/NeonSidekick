@@ -84,7 +84,7 @@ public static class HelpCommands
         ]),
         new("/botchat",
         [
-            new("/botchat [--turns <n>] [--minutes <n>] [<profile> ...] [--] [<topic>]", "Let profiles talk to each other, each in its own persona, until you stop them or a limit: `--turns` replies or `--minutes`, *Botchat max turns* by default. Leading words that name profiles are the cast (every profile when none is named; the loaded one speaks first); the first other word starts the topic, and `--` makes everything after it the topic. Its settings are on `/settings` › Client › Botchat."),
+            new("/botchat [--turns <n>] [--minutes <n>] [<profile> ...] [--] [<topic>]", "Let profiles talk to each other, each in its own persona, until you stop them or a limit: `--turns` replies or `--minutes`, *Botchat max turns* by default. Leading words that name profiles are the cast (every profile when none is named; the loaded one speaks first); the first other word starts the topic, and `--` makes everything after it the topic. Its settings are on `/settings` › Botchat."),
             new("/botchat --resume [--turns <n>] [--minutes <n>] [<line>]", "Carry on the last bot conversation, with an optional line of your own first; it keeps the chat's limits, or takes new ones. Ctrl+Alt+B, a double-click on the status bar's 👥, or the Web UI's 👥 resumes it without a line; during a bot conversation, Ctrl+Alt+B ends it at once."),
             new("/botchat --kill", "Stop the extra embedded servers the bots started (Ctrl+Alt+K, or a double-click on the lower rule's 🧟 while any run)."),
         ]),
@@ -184,6 +184,11 @@ public static class HelpCommands
         [
             new("/docx <file> [to=<path>] [paper=letter|a4|legal] [landscape] [overwrite]", "Make a Word document of a Markdown or text file in the working directory, beside it unless `to=` names a file or folder (a plan or audit under `.neon` goes at the top); an existing document is replaced only with `overwrite`. Headings, lists, tables, links, quotes and code become Word's own, and pictures beside it go in without their metadata. A text file keeps its lines. The page shows the first `#` heading at the top and \"Page X of Y\" at the foot. Alone, `/docx` shows how to use it."),
             new("/docx reply [<options>]", "Make a Word document of the last reply, formatted as Markdown."),
+        ]),
+        new("/downloads",
+        [
+            new("/downloads", "List this run's downloads and the partials on disk on a live pane: Running, Queued, Paused and Finished, each with its bar, size, speed and time left. The buttons are the highlighted row's: **pause** or **resume** (`p`), **cancel** (`x`, asks, and deletes what it got), **start now** (`s`, a queued model), **delete** (`d`, a partial, asks); **clear** (`c`) and **purge orphans** (`o`) when there are any. Shift+↑/↓ move a queued model. A double-click on 📥 under the input line opens it."),
+            new("/downloads clear", "Take the finished downloads off the list."),
         ]),
         new("/draft",
         [
@@ -502,9 +507,10 @@ public static class HelpCommands
         new("/sampling",
         [
             new("/sampling", "Edit the per-model sampling overrides on a pane (*LLM sampling*)."),
-            new("/sampling <field> <value>|clear", "Set or clear one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty` (`repeat_penalty` too)."),
-            new("/sampling extra <json>|clear", "Set the extra request body as a JSON object, or clear it (`{}` clears it too)."),
-            new("/sampling clear", "Clear every override of the connected model."),
+            new("/sampling [thinking|nothinking] <field> <value>|clear", "Set or clear one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty` (`repeat_penalty` too). `thinking` sets the values used while `/reasoning` is low to xhigh, `nothinking` those under `none`; neither sets Both."),
+            new("/sampling [thinking|nothinking] extra <json>|clear", "Set the extra request body as a JSON object, or clear it (`{}` clears it too)."),
+            new("/sampling [thinking|nothinking] clear", "Clear every override of the connected model, or of that set alone."),
+            new("/sampling card", "Copy the model card's values into the connected model's Thinking and No thinking sets; the notice says what they replaced."),
             new("/sampling off|on", "Switch the connected model's tab off, so it gets the server's own defaults with your values kept, or back on."),
         ]),
         new("/screen",
@@ -704,7 +710,7 @@ public static class HelpCommands
         new("/youtube",
         [
             new("/youtube", "Show the saved videos on the pane, as `/youtube list` does."),
-            new("/youtube <words>", "Search YouTube for the words and pick a video on the pane; Enter plays it where *YouTube open links in* says. It needs a *YouTube API key* (each search costs 100 of its 10,000 daily quota units) and lists only videos that play embedded. Words that start with a verb below search too, unless what follows fits the verb."),
+            new("/youtube <words>", "Search YouTube for the words and pick a video on the pane; Enter plays it where *YouTube open links in* says. Without a *YouTube API key* it reads YouTube's results page; with one it asks YouTube's API (each search costs 100 of its 10,000 daily quota units) and lists only videos that play embedded. Words that start with a verb below search too, unless what follows fits the verb."),
             new("/youtube search <words>", "Search for the words, whatever they start with."),
             new("/youtube search [--switches] <words>", "Search with switches before the words; a line that starts with a switch searches too. The switches are `--playlists` or `--channels` (Enter plays a playlist from its start, a channel's uploads), `--order relevance|date|views|rating|title`, `--length short|medium|long`, `--since today|week|month|year|<date>`, `--region <cc>`, `--lang <code>`, `--live`, `--captions` and `--safe none|moderate|strict`. Without them, the order, region, language and safe search come from `/tools` › Apps › YouTube."),
             new("/youtube play <id>|<link> [<time>]", "Play a video by its id or a YouTube link, from the time given (`90` or `1:30`) or the link's own; a link alone plays too. Needs no key. It plays where *YouTube open links in* says; the video window opens where it last closed, without taking the keyboard, F11 is full screen, and Esc leaves it, then closes the window."),
@@ -715,6 +721,8 @@ public static class HelpCommands
             new("/youtube play|resume", "Carry on playing."),
             new("/youtube pause", "Pause the video."),
             new("/youtube seek <time>", "Go to a time in the video."),
+            new("/youtube chapters", "The YouTube video's chapters, from its page or description: Enter goes to one. With words after it, a search."),
+            new("/youtube chapter <n>|<name>", "Go to a chapter by its number, or its name (exact, then how it starts, then a word in it)."),
             new("/youtube volume <level>", "Set the volume (0–100)."),
             new("/youtube mute|unmute", "Mute or unmute the video."),
             new("/youtube close", "Close the video player."),

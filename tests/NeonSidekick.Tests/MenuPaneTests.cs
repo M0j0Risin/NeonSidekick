@@ -1249,6 +1249,89 @@ public class MenuPaneTests : IDisposable
         return (pane, input, new KeySource(input, TimeSpan.FromMilliseconds(1)));
     }
 
+    // ── The note under the list (2026-12-07, /hf's fit legend, MenuPage.ListNote) ─────────────
+
+    /// <summary>
+    /// A cut list: the rows, the more row, one empty row, the note's lines, then the rule; the pane keeps the cap's height (8 overlay rows on a
+    /// 12-row window) with the list one row longer or shorter, the note's rows taken out of the list's room.
+    /// </summary>
+    [Theory]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(11)]
+    public async Task ANote_UnderACutList_AfterTheMoreRow_AndThePaneKeepsTheCap(int count)
+    {
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        Push(Keys.Escape);
+        var rows = Enumerable.Range(1, count).Select(i => "row " + i).ToArray();
+
+        Assert.Null(await menu.PickAsync(Page(rows) with { ListNote = "✅ fits · 🚫 won't fit" }, 0, CancellationToken.None));
+
+        Assert.Contains("\n▸ row 1\n  row 2\n  row 3\n  " + MenuPane.MoreHint(0, 3, count) + "\n \n  ✅ fits · 🚫 won't fit\n" + Rule(40), Output);
+        Assert.Equal(8, pane.OverlayRows);
+        menu.Close();
+    }
+
+    /// <summary>A list that fits: its rows, one empty row (never two), the note; the pane as short as the list.</summary>
+    [Fact]
+    public async Task ANote_UnderAShortList_OneEmptyRow()
+    {
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        Push(Keys.Escape);
+
+        Assert.Null(await menu.PickAsync(Page("one", "two") with { ListNote = "legend a\nlegend b" }, 0, CancellationToken.None));
+
+        Assert.Contains("\n▸ one\n  two\n \n  legend a\n  legend b\n" + Rule(40), Output);
+        menu.Close();
+    }
+
+    /// <summary>
+    /// The note gives way first on a short window: with fewer than the keep's list rows left under it, neither the empty row nor its lines are
+    /// drawn and the rows keep their room; a two-row list on the same window keeps its note.
+    /// </summary>
+    [Fact]
+    public async Task ANote_GivesWayFirst_OnAShortWindow()
+    {
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        Push(Keys.Escape, Keys.Escape);
+        var rows = Enumerable.Range(1, 10).Select(i => "row " + i).ToArray();
+        const string note = "first\nsecond\nthird";   // 4 rows with its empty one: 6 − 4 leaves 2, under the keep of 4
+
+        Assert.Null(await menu.PickAsync(Page(rows) with { ListNote = note }, 0, CancellationToken.None));
+        Assert.Contains("\n▸ row 1\n  row 2\n  row 3\n  row 4\n  row 5\n  " + MenuPane.MoreHint(0, 5, 10) + "\n" + Rule(40), Output);
+        Assert.DoesNotContain("first", Output);
+        Assert.False(MenuPane.NoteFits(Page(rows) with { ListNote = note }, 6));
+
+        Assert.Null(await menu.PickAsync(Page("one", "two") with { ListNote = note }, 0, CancellationToken.None));
+        Assert.Contains("\n▸ one\n  two\n \n  first\n  second\n  third\n" + Rule(40), Output);
+        menu.Close();
+    }
+
+    /// <summary>The more row's ▼ still pages with a note under it, and a click on the note's empty row or its line picks nothing.</summary>
+    [Fact]
+    public async Task ANote_TheMoreRowStillPages_AndAClickOnTheNoteIsNothing()
+    {
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var menu = new MenuPane(pane, keys);
+        var rows = Enumerable.Range(1, 10).Select(i => "row " + i).ToArray();
+        // Opened on row 1: rows 1–3 at 102–104, the more row at 105, the empty row at 106, the note at 107.
+        input.PushClick(6, 105);                         // the count, the ▼'s side: a page down, row 4
+        input.PushClick(5, 106);                         // the empty row: nothing
+        input.PushClick(5, 107);                         // the note: nothing
+        input.Push(Keys.Enter);
+
+        Assert.Equal(new MenuPick(0, 3), await menu.PickAsync(Page(rows) with { ListNote = "legend" }, 0, CancellationToken.None));
+        menu.Close();
+    }
+
     // ── The side column (2026-10-02, the theme pickers' preview) ─────────────
 
     /// <summary>A side that names the row it was asked for and each of its own rows: "side 1:2" is the third row beside row 1.</summary>

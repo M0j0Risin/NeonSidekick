@@ -129,6 +129,10 @@ public sealed class WebVideoPlayer : IVideoPlayer, IVideoTakeover, IWebVideo, ID
     private readonly TimeProvider _time;
     private readonly Func<bool> _nudge;
     private readonly Action<string>? _flash;
+    private readonly Func<string, CancellationToken, Task<YouTubeChapterRead>>? _chapters;
+
+    // The script and the video chapters were last asked for (2026-12-07): a report naming another video, or from another script, asks again.
+    private (string Load, string VideoId)? _chaptersAsked;
     private readonly List<PageStream> _streams = [];
     private readonly Dictionary<string, ClaimSeen> _claims = new(StringComparer.Ordinal);
     private readonly VideoLoadSettle _settle = new();
@@ -160,12 +164,18 @@ public sealed class WebVideoPlayer : IVideoPlayer, IVideoTakeover, IWebVideo, ID
     /// <param name="time">The screen's clock: the grace's timer, the hold's age, when a page came into view.</param>
     /// <param name="nudge">Asks the open pages to jump to the Video tab; true when one will see it soon (<c>WebUiSession.WatchNudge</c>).</param>
     /// <param name="flash">The PC's hint row (<c>WebUiSession.FlashPc</c>), for a Play here or a Resume tap; null for none.</param>
+    /// <param name="chapters">
+    /// A YouTube video's chapters (2026-12-07, feature idea #52: the screen's <see cref="YouTubeChapterBook"/>): asked after each YouTube load,
+    /// and for each new video a playlist reaches, the answer sent to the page that plays it as a <c>chapters</c> event. Null for none.
+    /// </param>
     /// <param name="apiWaitMs">How long a page waits for YouTube's script.</param>
-    public WebVideoPlayer(TimeProvider? time = null, Func<bool>? nudge = null, Action<string>? flash = null, int apiWaitMs = DefaultApiWaitMs)
+    public WebVideoPlayer(TimeProvider? time = null, Func<bool>? nudge = null, Action<string>? flash = null,
+        Func<string, CancellationToken, Task<YouTubeChapterRead>>? chapters = null, int apiWaitMs = DefaultApiWaitMs)
     {
         _time = time ?? TimeProvider.System;
         _nudge = nudge ?? (() => false);
         _flash = flash;
+        _chapters = chapters;
         ApiWaitMs = apiWaitMs;
     }
 
@@ -706,6 +716,11 @@ public sealed class WebVideoPlayer : IVideoPlayer, IVideoTakeover, IWebVideo, ID
                     _version = next.Version;
                     outbox.Raise = _snapshot = next with { Place = VideoPlace.WebTab, Held = null };
                     outbox.RaiseAny = true;
+                    if (next is { IsFile: false, VideoId: { } reached } && OwnerStream() is { } reachedOn && _chaptersAsked != (reachedOn.Load, reached))
+                    {
+                        ReadChapters(reachedOn, reached);   // a playlist's next entry, or the first report of a page that loaded it itself (a Resume, Play here)
+                    }
+
                     if (kind == VideoPageEvent.NoPicture)
                     {
                         refused = VideoText.NoPictureLogLine(next.FileName);
@@ -834,7 +849,75 @@ public sealed class WebVideoPlayer : IVideoPlayer, IVideoTakeover, IWebVideo, ID
             Enqueue(owner, new WebEvent("load", () => VideoMessages.Load(request)));
         }
 
-        return _snapshot = VideoSnapshot.Opening(request, sound) with { Version = ++_version, Place = VideoPlace.WebTab };
+        _snapshot = VideoSnapshot.Opening(request, sound) with { Version = ++_version, Place = VideoPlace.WebTab };
+        if (!request.IsFile && request.VideoId is { } videoId)
+        {
+            ReadChapters(owner, videoId);
+        }
+
+        return _snapshot;
+    }
+
+    // A YouTube video's chapters for the page that plays it (2026-12-07, feature idea #52): a cached answer is sent at once, behind the load; a
+    // read on its way is sent when it lands, under the lock, only while that video is still loaded into that same stream. None, or a read that
+    // failed, sends nothing (the page lists no chapters).
+    private void ReadChapters(PageStream owner, string videoId)
+    {
+        if (_chapters is null)
+        {
+            return;
+        }
+
+        _chaptersAsked = (owner.Load, videoId);
+
+        Task<YouTubeChapterRead> read;
+        try
+        {
+            read = _chapters(videoId, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn(Category, WebUiText.ChaptersFailedLogLine(videoId, ex.Message));
+            return;
+        }
+
+        if (read.IsCompleted)
+        {
+            if (read.IsCompletedSuccessfully)
+            {
+                SendChapters(owner, videoId, read.Result);
+            }
+
+            return;
+        }
+
+        _ = read.ContinueWith(done =>
+        {
+            if (done.IsCompletedSuccessfully)
+            {
+                lock (_gate)
+                {
+                    SendChapters(owner, videoId, done.Result);
+                }
+            }
+            else if (done.Exception is { } failed)
+            {
+                DiagnosticLog.Warn(Category, WebUiText.ChaptersFailedLogLine(videoId, failed.GetBaseException().Message));
+            }
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    // Sent only to the stream the video is still loaded into, the page that plays it; a late answer for a video gone is dropped.
+    private void SendChapters(PageStream owner, string videoId, YouTubeChapterRead read)
+    {
+        if (!read.Read || read.Chapters.Count == 0 || _closed || _owner != owner.Page || _loadedInto != owner.Load
+            || _snapshot?.VideoId != videoId || !_streams.Contains(owner))
+        {
+            return;
+        }
+
+        var payload = new WebVideoChapters(videoId, [.. read.Chapters.Select(c => new WebVideoChapter(c.Number, c.Start, c.Title))]);
+        Enqueue(owner, new WebEvent("chapters", () => JsonSerializer.Serialize(payload, WebUiJsonContext.Default.WebVideoChapters)));
     }
 
     // A new Resume offer (or none), stamped for its expiry.

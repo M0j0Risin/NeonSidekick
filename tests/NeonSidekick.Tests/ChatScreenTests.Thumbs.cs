@@ -298,4 +298,148 @@ public partial class ChatScreenTests
         Assert.Contains("  ✗ " + NeonSidekick.Favorites.FavoritesText.NoComfyInput, output);
         Assert.Empty(_chat.Requests);
     }
+
+    /// <summary>
+    /// Under a reply (2026-12-07, the user's asks) the picture menu's Attach lands on the live row at once, an <c>[Image #N]</c> per picture
+    /// at the caret, so a message typed after them and queued carries both; a print from the same menu still waits for the idle line.
+    /// </summary>
+    [WindowsFact]
+    public async Task MidTurn_TheMenusAttach_LandsOnTheLiveRow_TheQueuedMessageCarriesThePictures_APrintWaits()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
+        Directory.CreateDirectory(files);
+        string first = Path.Combine(files, "one.bmp");
+        string second = Path.Combine(files, "two.bmp");
+        File.WriteAllBytes(first, SmokeChecks.SolidBmp(4, 4));
+        File.WriteAllBytes(second, SmokeChecks.SolidBmp(4, 4));
+        _chat.EnqueueText("One ", "two ", "three.");
+        _chat.EnqueueText("Two squares.");
+        int printedUnderTheReply = -1;
+        _chat.BeforeUpdate = async (i, _) =>
+        {
+            if (_chat.Requests.Count == 1 && i == 1)
+            {
+                _running!.AttachPicture(first);
+                await Task.Delay(300, CancellationToken.None);
+                _running!.AttachPicture(second);
+                _running!.PrintPicture(first);
+                await Task.Delay(300, CancellationToken.None);
+                printedUnderTheReply = _printSpooler.Jobs.Count;
+                foreach (char c in "what are these?")
+                {
+                    _scripted!.Push(Keys.Char(c));
+                }
+
+                _scripted!.Push(Keys.Enter);
+                await WaitUntilAsync(() => _scripted.Queued == 0);
+                await Task.Delay(60, CancellationToken.None);
+            }
+
+            await Task.Delay(40, CancellationToken.None);
+        };
+        LinesWhenIdle("hi", "/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(0, printedUnderTheReply);
+        Assert.Single(_printSpooler.Jobs);
+        Assert.Equal(2, _chat.Requests.Count);
+        var user = _chat.Requests[1].Last(m => m.Role == ChatRole.User);
+        Assert.StartsWith(PasteBlocks.FileLabel(1, first) + " " + PasteBlocks.FileLabel(2, second) + " what are these?", user.Text);
+        Assert.Equal(2, user.Contents.OfType<DataContent>().Count());
+        Assert.Contains(ChatScreen.QueuedRulePart(1), output);
+    }
+
+    /// <summary>
+    /// An attach made as the reply ends (2026-12-07) lands once: the live row and the idle line drain the one queue, so whichever takes it,
+    /// the next message carries one picture.
+    /// </summary>
+    [WindowsFact]
+    public async Task MidTurn_AnAttachAsTheReplyEnds_LandsOnce()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
+        Directory.CreateDirectory(files);
+        string picture = Path.Combine(files, "square.bmp");
+        File.WriteAllBytes(picture, SmokeChecks.SolidBmp(4, 4));
+        _chat.EnqueueText("One ", "two ", "three.");
+        _chat.EnqueueText("A square.");
+        _chat.BeforeUpdate = (i, _) =>
+        {
+            if (_chat.Requests.Count == 1 && i == 2)
+            {
+                _running!.AttachPicture(picture);
+            }
+
+            return Task.CompletedTask;
+        };
+        LinesWhenIdle("hi", "what is this?", "/exit");
+
+        await RunAsync();
+
+        Assert.Equal(2, _chat.Requests.Count);
+        var user = _chat.Requests[1].Last(m => m.Role == ChatRole.User);
+        Assert.StartsWith(PasteBlocks.FileLabel(1, picture) + " what is this?", user.Text);
+        Assert.DoesNotContain("[Image #2]", user.Text);
+        Assert.Single(user.Contents.OfType<DataContent>());
+    }
+
+    /// <summary>
+    /// Use as ComfyUI input… under a reply (2026-12-07, the user's asks): with two workflows the picker opens over the reply, the pick fills
+    /// the live row with <c>/imagine</c>, and the draft typed before it is kept for ↑ (here recalled and sent once the reply ends).
+    /// </summary>
+    [Fact]
+    public async Task MidTurn_TheMenusComfyInput_PicksOverTheReply_FillsTheLiveRow_TheDraftKeptForUp()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ComfyUrl = "http://comfy.lan:8188"; d.ComfyWorkflowsOffered = ["edit", "remix"]; });
+        const string flow = "{\"3\":{\"class_type\":\"KSampler\",\"inputs\":{\"seed\":\"{{seed}}\"}},\"6\":{\"class_type\":\"CLIPTextEncode\",\"inputs\":{\"text\":\"{{prompt}}\"}},\"10\":{\"class_type\":\"LoadImage\",\"inputs\":{\"image\":\"{{image}}\"}}}";
+        File.WriteAllText(Path.Combine(_settings.ProfileComfyDirectory, "edit.json"), flow);
+        File.WriteAllText(Path.Combine(_settings.ProfileComfyDirectory, "remix.json"), flow);
+        string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
+        Directory.CreateDirectory(files);
+        string picture = Path.Combine(files, "cat.png");
+        File.WriteAllBytes(picture, Fakes.FakeHeadlessBrowser.TinyPng);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        _chat.EnqueueText("One ", "two ", "three.");
+        _chat.EnqueueText("Sent.");
+        _chat.BeforeUpdate = async (i, _) =>
+        {
+            if (_chat.Requests.Count == 1 && i == 1)
+            {
+                foreach (char c in "a cat")
+                {
+                    _scripted!.Push(Keys.Char(c));
+                }
+
+                await WaitUntilAsync(() => _scripted!.Queued == 0);
+                await Task.Delay(60, CancellationToken.None);
+                _running!.ComfyInputPicture(picture);
+                await WaitUntilAsync(() => _keys is { PendingLine.IsCompleted: false });
+                await Task.Delay(100, CancellationToken.None);
+                _scripted!.Push(Keys.Down, Keys.Enter);   // the second workflow
+                await WaitUntilAsync(() => _keys is { PendingLine.IsCompleted: true });
+                await Task.Delay(60, CancellationToken.None);
+            }
+
+            await Task.Delay(40, CancellationToken.None);
+        };
+        StepsWhenIdle(
+            Line("hi"),
+            input => input.Push(Keys.Escape, Keys.Escape),   // the completion list closed, then the filled row cleared at the idle line
+            input => input.Push(Keys.Up, Keys.Up, Keys.Enter),   // past the cleared /imagine line, the draft the fill set aside, recalled and sent
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(NeonSidekick.Favorites.FavoritesText.ComfyPickTitle("cat.png"), output);
+        Assert.Contains("/imagine remix --image \"" + picture + "\"", output);
+        Assert.Equal(2, _chat.Requests.Count);
+        Assert.Equal("a cat", _chat.Requests[1].Last(m => m.Role == ChatRole.User).Text);
+    }
 }

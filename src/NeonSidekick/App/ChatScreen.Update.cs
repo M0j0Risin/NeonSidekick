@@ -579,7 +579,30 @@ internal sealed partial class ChatScreen
             UpdateStagePhase.Downloading downloading => new UpdateScreenState.Downloading(version, downloading.Percent),
             _ => new UpdateScreenState.Checking(version),
         }));
-        _updateWork = Task.Run(() => RunUpdateStageAsync(updater, release, progress, stop.Token), CancellationToken.None);
+        // The /downloads row's ✕ is /update cancel itself (2026-12-07), started without waiting: a bare stop of the work would leave the 📦 marker at
+        // Downloading and the newer parts on disk.
+        var outerOwner = Downloads.DownloadRegistry.Owner;
+        Downloads.DownloadRegistry.Owner = () => _ = CancelUpdateFromDownloadsAsync(updater);
+        try
+        {
+            _updateWork = Task.Run(() => RunUpdateStageAsync(updater, release, progress, stop.Token), CancellationToken.None);
+        }
+        finally
+        {
+            Downloads.DownloadRegistry.Owner = outerOwner;
+        }
+    }
+
+    private async Task CancelUpdateFromDownloadsAsync(IUpdater updater)
+    {
+        try
+        {
+            await UpdateCancelAsync(updater, _flow, onWatcher: false).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn(UpdateJournal.Category, "Canceling the update from /downloads failed: " + ex.Message);
+        }
     }
 
     private async Task RunUpdateStageAsync(IUpdater updater, UpdateRelease release, UpdateProgress progress, CancellationToken cancellationToken)

@@ -50,6 +50,9 @@ public enum FetchOutcome
 /// </summary>
 public static class WebText
 {
+    /// <summary>A <c>download_file</c> row's error in <c>/downloads</c> when the digest didn't match (2026-12-07); the call's own answer says more.</summary>
+    public const string HashMismatchShort = "the digest didn't match; nothing kept";
+
     public const string NoUrl = "Error: give the URL to fetch";
     public const string NoDownloadUrl = "Error: give the URL to download";
     public const string NoQuery = "Error: give the text to search for";

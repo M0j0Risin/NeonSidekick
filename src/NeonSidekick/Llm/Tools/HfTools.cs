@@ -124,26 +124,32 @@ public sealed class HfRepoTool(HfHub hub, Func<HfFit> fit) : AIFunction
 
     /// <summary>
     /// The KV shape from the smallest weight quant's header (its first part), the header's context, and why the read failed (2026-12-07,
-    /// review #33: gated, or the key refused; null when it worked or there was nothing to read).
+    /// review #33: gated, or the key refused; null when it worked or there was nothing to read). A header whose architecture is a side file's
+    /// (<see cref="HfParse.SideArchitectures"/>: a drafter named like a quant) is passed by for the next quant's, at most two reads (2026-12-07,
+    /// the user's find: a dspark drafter's header gave the page <c>context 4,096</c>).
     /// </summary>
     public static async Task<(HfKvShape? Shape, long? Context, HfFailure? Failure)> ReadShapeAsync(HfHub hub, HfRepo repo, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(hub);
         ArgumentNullException.ThrowIfNull(repo);
-        var first = repo.Quants.Quants.OrderBy(q => q.Bytes ?? long.MaxValue).FirstOrDefault();
-        if (first is null)
+        foreach (var quant in repo.Quants.Quants.OrderBy(q => q.Bytes ?? long.MaxValue).Take(2))
         {
-            return (null, null, null);
+            var header = await hub.HeaderAsync(repo.Id, quant.Paths[0], cancellationToken).ConfigureAwait(false);
+            if (!header.Ok)
+            {
+                return (null, null, header.Failure);
+            }
+
+            if (header.Value!.Architecture is { } arch && HfParse.SideArchitectures.Contains(arch))
+            {
+                continue;
+            }
+
+            var (shape, context) = HfKv.FromHeader(header.Value!);
+            return (shape, context, null);
         }
 
-        var header = await hub.HeaderAsync(repo.Id, first.Paths[0], cancellationToken).ConfigureAwait(false);
-        if (!header.Ok)
-        {
-            return (null, null, header.Failure);
-        }
-
-        var (shape, context) = HfKv.FromHeader(header.Value!);
-        return (shape, context, null);
+        return (null, null, null);
     }
 }
 

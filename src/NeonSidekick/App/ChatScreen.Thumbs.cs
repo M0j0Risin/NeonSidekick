@@ -13,7 +13,9 @@ namespace NeonSidekick.App;
 /// browser moves the viewer (<see cref="ThumbsPicked"/>), the viewer's keys and the strip's arrows move the browser
 /// (<see cref="FollowThumbs"/>), and neither window's follow answers back, so nothing chases itself. The picture menu's attach and
 /// print come here from the windows' threads (<see cref="AttachPicture"/>, <see cref="PrintPicture"/>), queued for the idle line,
-/// which they wake; what a menu row did is a line in the chat (<see cref="PictureReported"/>).
+/// which they wake; since 2026-12-07 (the user's asks) an attach and a ComfyUI input are taken by the live row under a reply too
+/// (<see cref="TakeRowWork"/>), from the same queues, so nothing is lost or doubled when a reply ends between the two. What a menu row did
+/// is a line in the chat (<see cref="PictureReported"/>).
 /// </summary>
 internal sealed partial class ChatScreen
 {
@@ -198,7 +200,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The picture menu's Attach to the chat (<see cref="PictureMenu.Attach"/>): queued for the idle line, which pastes its path onto the
-    /// line as <c>/camera</c>'s shot is (an <c>[Image #N]</c> and a space, the draft kept); the idle read is woken for it. Any thread.
+    /// line as <c>/camera</c>'s shot is (an <c>[Image #N]</c> and a space, the draft kept); the idle read is woken for it. Under a reply the
+    /// live row takes it at once (2026-12-07, <see cref="TakeRowWork"/>), at the caret, so a queued message carries the picture. Any thread.
     /// </summary>
     public void AttachPicture(string path)
     {
@@ -258,7 +261,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The picture menu's Use as ComfyUI input… (<see cref="PictureMenu.ComfyInput"/>, 2026-12-05): queued for the idle line, which picks the
-    /// workflow and puts <c>/imagine</c> on the line as <c>/favorites</c>' row does. Any thread.
+    /// workflow and puts <c>/imagine</c> on the line as <c>/favorites</c>' row does. Under a reply (2026-12-07, <see cref="TakeRowWork"/>) the
+    /// picker opens over it and the pick fills the live row. Any thread.
     /// </summary>
     public void ComfyInputPicture(string path)
     {
@@ -282,7 +286,8 @@ internal sealed partial class ChatScreen
     }
 
     // The idle loop's turn for the windows: a queued attach becomes the line's paste replay (one at a time, the next on the next
-    // pass); the queued prints run now. Only at the idle line.
+    // pass); the queued prints run now. Only at the idle line; under a reply the live row takes the attaches and ComfyUI inputs
+    // (TakeRowWork, 2026-12-07), the prints and the favorites picks still wait for here.
     private async Task TakeWindowWorkAsync(CancellationToken cancellationToken)
     {
         while (_windowPrints.TryDequeue(out string? print))
@@ -305,6 +310,32 @@ internal sealed partial class ChatScreen
             // A ComfyUI input (2026-12-05) fills the line, so never in the middle of an attach's paste: one a pass, after it.
             await ComfyInputAsync(comfy, Path.GetFileName(comfy), _flow, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// The live row's work under a reply (2026-12-07, the user's asks; <see cref="KeySource.TakeRowWork"/>): the next queued attach as a replay,
+    /// else the next ComfyUI input as a pane phase (its workflow picker over the reply, the pick filling the row), one item a pass, with the
+    /// idle line's own guard (no replay of its own waiting). From the same queues the idle line drains, so one never sees what the other took.
+    /// Prints and deferred favorites picks still wait for the idle line. On the watch's task.
+    /// </summary>
+    private KeySource.RowWork? TakeRowWork()
+    {
+        if (_attachReplay is not null || _draftReplay is not null)
+        {
+            return null;
+        }
+
+        if (_windowAttaches.TryDequeue(out var attach))
+        {
+            return new KeySource.RowWork.Events(attach);
+        }
+
+        if (_windowComfyInputs.TryDequeue(out string? comfy))
+        {
+            return new KeySource.RowWork.Phase(() => ComfyInputAsync(comfy, Path.GetFileName(comfy), _flow, CancellationToken.None));
+        }
+
+        return null;
     }
 
     // The strip's newest tile for the file highlighted and the pane redrawn (ViewerBrowsed's body, shared with ThumbsPicked).

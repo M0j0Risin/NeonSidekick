@@ -1,0 +1,226 @@
+using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.Speech;
+
+namespace NeonSidekick.Downloads;
+
+/// <summary>
+/// What a resumable download left on disk (2026-12-07, the <c>/downloads</c> plan: partials survive a restart): one row per thing, never one per
+/// file. <paramref name="Model"/> the catalog model it resumes (its weights, or a projector or drafter in <c>_shared</c>), <paramref name="Runtime"/>
+/// the pinned llama.cpp's <c>.parts</c> folder; neither, an orphan (Delete only). <paramref name="Files"/> what a delete takes.
+/// </summary>
+public sealed record PartialFile(string Name, string Path, long Bytes, long? Size, string? Note, EmbeddedModel? Model, bool Runtime, IReadOnlyList<string> Files)
+{
+    /// <summary>No download claims it: a partial no catalog entry matches, an older runtime's parts, a stale temporary file.</summary>
+    public bool Orphan => Model is null && !Runtime;
+
+    /// <summary>How far it got, when its size is known.</summary>
+    public double? Fraction => Size is > 0 ? Math.Clamp(Bytes / (double)Size.Value, 0, 1) : null;
+
+    /// <summary>As a Paused row of the pane: its name, bytes and note.</summary>
+    public DownloadEntry Entry(int id) => new(id, Name, Runtime ? DownloadKind.Runtime : Model is null ? DownloadKind.File : DownloadKind.Model, DownloadState.Paused)
+    {
+        Target = Path,
+        Received = Bytes,
+        Total = Size,
+        Resumable = !Orphan,
+        Detail = Note,
+    };
+}
+
+/// <summary>
+/// The partials scan (2026-12-07): weights under <c>models/llm/&lt;id&gt;/</c>, projectors and drafters in <c>_shared</c> matched by name against every
+/// catalog model's shared files, the runtime's <c>llama/&lt;tag&gt;-&lt;backend&gt;.parts/</c>, and stale <c>.tmp</c> files and <c>.extracting</c> folders
+/// as orphans. Found through <see cref="ModelStore"/>'s own names, never a second copy of the suffixes. Every path <paramref name="running"/>
+/// answers true for (a download writing it now) is left out, so nothing being written is ever listed or deleted.
+/// </summary>
+public static class DownloadPartials
+{
+    private const string TempSuffix = ".tmp";
+
+    /// <summary>Every partial under <paramref name="modelsDirectory"/> (<c>models/llm</c>) and <paramref name="llamaDirectory"/>; orphans last.</summary>
+    public static IReadOnlyList<PartialFile> Scan(string modelsDirectory, string llamaDirectory, IReadOnlyList<EmbeddedModel> catalog, Func<string, bool> running)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(running);
+        var found = new List<PartialFile>();
+        try
+        {
+            ScanModels(modelsDirectory, catalog, running, found);
+            ScanRuntime(llamaDirectory, running, found);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Diagnostics.DiagnosticLog.Warn("Downloads", "The partials scan stopped: " + ex.Message);
+        }
+
+        // One row per model: a shared partial of several models is named for the first in catalog order, and a model's weights and its shared
+        // partials stay separate rows only when they are different files.
+        return [.. found.Where(p => !p.Orphan), .. found.Where(p => p.Orphan)];
+    }
+
+    /// <summary>The bytes the partials hold, orphans included (the caption's disk line).</summary>
+    public static long Bytes(IEnumerable<PartialFile> partials) => partials.Sum(p => p.Bytes);
+
+    private static void ScanModels(string modelsDirectory, IReadOnlyList<EmbeddedModel> catalog, Func<string, bool> running, List<PartialFile> found)
+    {
+        if (string.IsNullOrEmpty(modelsDirectory) || !Directory.Exists(modelsDirectory))
+        {
+            return;
+        }
+
+        string shared = EmbeddedModelCatalog.SharedFolder(modelsDirectory);
+        foreach (string folder in Directory.EnumerateDirectories(modelsDirectory))
+        {
+            bool isShared = string.Equals(Path.GetFullPath(folder).TrimEnd('\\', '/'), Path.GetFullPath(shared).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+            var model = isShared ? null : EmbeddedModelCatalog.Find(Path.GetFileName(folder), catalog);
+            foreach (string target in Targets(folder))
+            {
+                if (running(target))
+                {
+                    continue;
+                }
+
+                var files = FilesOf(target);
+                long bytes = ModelStore.PartialBytes(target);
+                if (isShared && SharedOwner(modelsDirectory, catalog, target) is { } owner)
+                {
+                    string part = owner.File.Name.Contains("mmproj", StringComparison.OrdinalIgnoreCase) ? "projector" : "drafter";
+                    found.Add(new PartialFile(DownloadText.ModelName(owner.Model.Display, owner.Model.Quant), target, bytes, owner.File.Bytes, DownloadText.PartOf(part, owner.File.Bytes > 0 ? bytes / (double)owner.File.Bytes : null),
+                        owner.Model, false, files));
+                }
+                else if (model is not null && PathsEqual(EmbeddedModelCatalog.WeightsSpec(modelsDirectory, model).Path, target))
+                {
+                    found.Add(new PartialFile(DownloadText.ModelName(model.Display, model.Quant), target, bytes, model.Model.Bytes, null, model, false, files));
+                }
+                else
+                {
+                    found.Add(new PartialFile(Path.GetFileName(target), target, bytes, null, DownloadText.OrphanNote, null, false, files));
+                }
+            }
+
+            foreach (string temp in Directory.EnumerateFiles(folder, "*" + TempSuffix).Where(t => !running(t)))
+            {
+                found.Add(new PartialFile(Path.GetFileName(temp), temp, SizeOf(temp), null, DownloadText.OrphanNote, null, false, [temp]));
+            }
+        }
+    }
+
+    private static void ScanRuntime(string llamaDirectory, Func<string, bool> running, List<PartialFile> found)
+    {
+        if (string.IsNullOrEmpty(llamaDirectory) || !Directory.Exists(llamaDirectory))
+        {
+            return;
+        }
+
+        foreach (string folder in Directory.EnumerateDirectories(llamaDirectory))
+        {
+            string name = Path.GetFileName(folder);
+            string install = folder;
+            if (name.EndsWith(".parts", StringComparison.OrdinalIgnoreCase))
+            {
+                install = folder[..^".parts".Length];
+                if (!PathsEqual(ModelStore.PartsPath(install), folder) || running(install) || running(folder))
+                {
+                    continue;
+                }
+
+                string build = Path.GetFileName(install);
+                bool pinned = build.StartsWith(LlamaRelease.Tag + "-", StringComparison.Ordinal);
+                string backend = pinned ? build[(LlamaRelease.Tag.Length + 1)..] : build;
+                found.Add(new PartialFile(pinned ? DownloadText.RuntimeName(backend) : DownloadText.RuntimeName(build), folder, FolderBytes(folder), null,
+                    pinned ? null : DownloadText.OldRuntimeNote, null, pinned, [folder]));
+            }
+            else if (Path.GetFileName(folder).EndsWith(ModelStore.ExtractingPattern[1..], StringComparison.OrdinalIgnoreCase) && !running(folder))
+            {
+                found.Add(new PartialFile(name, folder, FolderBytes(folder), null, DownloadText.OrphanNote, null, false, [folder]));
+            }
+        }
+    }
+
+    // The download each partial in a folder stands for: x for x.partial and for x.partial.i-of-n alike, each once.
+    private static IEnumerable<string> Targets(string folder)
+    {
+        string marker = ModelStore.PartialPath("");
+        var targets = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string file in Directory.EnumerateFiles(folder, "*" + marker + "*"))
+        {
+            string name = Path.GetFileName(file);
+            int at = name.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (at <= 0)
+            {
+                continue;
+            }
+
+            string target = Path.Combine(folder, name[..at]);
+            if (string.Equals(file, ModelStore.PartialPath(target), StringComparison.OrdinalIgnoreCase)
+                || ParallelDownload.PartBytes(target) > 0)
+            {
+                targets.Add(target);
+            }
+        }
+
+        return targets;
+    }
+
+    private static List<string> FilesOf(string target)
+    {
+        var files = new List<string>();
+        string partial = ModelStore.PartialPath(target);
+        if (File.Exists(partial))
+        {
+            files.Add(partial);
+        }
+
+        string? folder = Path.GetDirectoryName(target);
+        if (folder is not null)
+        {
+            string prefix = Path.GetFileName(partial) + ".";
+            files.AddRange(Directory.EnumerateFiles(folder, prefix + "*").Where(f => Path.GetFileName(f).Length > prefix.Length));
+        }
+
+        return files;
+    }
+
+    private static (EmbeddedModel Model, EmbeddedFile File)? SharedOwner(string modelsDirectory, IReadOnlyList<EmbeddedModel> catalog, string target)
+    {
+        foreach (var model in catalog)
+        {
+            foreach (var file in EmbeddedModelCatalog.SharedFiles(model))
+            {
+                if (PathsEqual(EmbeddedModelCatalog.SharedPath(modelsDirectory, file), target))
+                {
+                    return (model, file);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool PathsEqual(string a, string b) =>
+        string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+
+    private static long SizeOf(string file)
+    {
+        try
+        {
+            return new FileInfo(file).Length;
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+    }
+
+    private static long FolderBytes(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Sum(SizeOf);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+}

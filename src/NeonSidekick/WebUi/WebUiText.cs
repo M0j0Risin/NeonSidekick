@@ -1392,6 +1392,8 @@ public static class WebUiText
         // The video filling the browser's window, the page's chrome out of the way, without the screen's full screen (2026-10-20).
         Windowed = "⛶ Fill window",
         ExitWindowed = "✕ Exit",
+        // The loaded video's chapters under the player, a tap seeking to one (2026-12-07, feature idea #52).
+        Chapters = "Chapters",
         // A video file from the PC (2026-11-12, the video-files plan).
         Files = new WebFileWords(
             Tag: "file on the PC",
@@ -1517,6 +1519,10 @@ public static class WebUiText
     /// <summary>YouTube's refusal on the tab, as the window logs its own.</summary>
     public static string YouTubeRefusedLogLine(string? id, int code) =>
         "YouTube refused video " + id + " in the player on the Web UI's Video tab (error " + code.ToString(CultureInfo.InvariantCulture) + ").";
+
+    /// <summary>A video's chapters couldn't be read for the Video tab (2026-12-07); the page lists none.</summary>
+    public static string ChaptersFailedLogLine(string id, string reason) =>
+        "Video tab: video " + id + "'s chapters couldn't be read (" + reason + ").";
 
     // ── Video files on the Video tab (2026-11-12, the video-files plan) ─────────────────────────────────────────────────────────
 

@@ -219,7 +219,7 @@ internal static class HelpToolCatalog
         T(DockerResourcesTool.ToolName, ToolsText.DockerTabTitle, SettingsField.DockerTools, "Lists Docker images, volumes or networks, or the disk space Docker takes."),
         T(DockerComposeTool.ToolName, ToolsText.DockerTabTitle, SettingsField.DockerTools, "Lists the Docker Compose projects on this machine with their folders and services."),
         T(DockerLifecycleTool.ToolName, ToolsText.DockerTabTitle, SettingsField.DockerTools, "Starts, stops, restarts, pauses or unpauses a container or a compose project.", needs: [SettingsField.DockerWrites], setup: DockerWriteSetup),
-        T(DockerPullTool.ToolName, ToolsText.DockerTabTitle, SettingsField.DockerTools, "Pulls a public Docker image from its registry.", needs: [SettingsField.DockerWrites], setup: DockerWriteSetup),
+        T(DockerPullTool.ToolName, ToolsText.DockerTabTitle, SettingsField.DockerTools, "Pulls a public Docker image from its registry. Shows in /downloads, where ✕ stops waiting for it.", needs: [SettingsField.DockerWrites], setup: DockerWriteSetup),
         T(DockerRemoveTool.ToolName, ToolsText.DockerTabTitle, SettingsField.DockerTools, "Removes one Docker container, image or volume for good.", needs: [SettingsField.DockerWrites], setup: DockerWriteSetup),
         T(DockerPruneTool.ToolName, ToolsText.DockerTabTitle, SettingsField.DockerTools, "Removes every unused Docker thing of one kind, such as stopped containers or the build cache.", needs: [SettingsField.DockerWrites], setup: DockerWriteSetup),
         // EventLog
@@ -273,11 +273,11 @@ internal static class HelpToolCatalog
         T(ScreenCaptureTool.ToolName, ToolsText.ScreenTabTitle, SettingsField.ScreenTools, "Takes a screenshot of a monitor, every monitor or one window and shows it to the model.", headless: false, pane: true, setup: PictureSetup("screen capture support")),
         T(ScreenListTool.ToolName, ToolsText.ScreenTabTitle, SettingsField.ScreenTools, "Lists the monitors and the windows on the screen, with the target that names each.", headless: false, pane: true, setup: PictureSetup("screen capture support")),
         // YouTube
-        T(YouTubeSearchTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Searches YouTube for videos, playlists or channels.", setup: "needs a *YouTube API key*"),
+        T(YouTubeSearchTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Searches YouTube for videos, playlists or channels: with a *YouTube API key* through YouTube's API, without one by reading YouTube's results page."),
         T(YouTubePlaylistTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Lists a public YouTube playlist's videos.", setup: "needs a *YouTube API key*"),
         T(YouTubePlayTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Plays a YouTube video where *YouTube open links in* says.", headless: false, setup: VideoSetup),
-        T(YouTubeControlTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Controls the video playing: play, pause, seek, volume, mute, the playlist, or close the player.", headless: false, setup: VideoSetup),
-        T(YouTubeStatusTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Tells what the video player is playing, where it is and its volume.", headless: false, setup: VideoSetup),
+        T(YouTubeControlTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Controls the video playing: play, pause, seek to a time or a chapter, volume, mute, the playlist, or close the player.", headless: false, setup: VideoSetup),
+        T(YouTubeStatusTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Tells what the video player is playing, where it is, its volume and a YouTube video's chapters.", headless: false, setup: VideoSetup),
         T(YouTubeSavedTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Lists the user's saved YouTube videos and playlists and where each was left."),
         T(YouTubeSaveTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Adds a YouTube video or playlist to the user's saved videos, or removes one."),
         // Hugging Face (2026-12-05): the group's two-word title, not the tab's one word; no key needed.
@@ -309,7 +309,7 @@ internal static class HelpToolCatalog
         T(OpenUrlTool.ToolName, WebGroup, SettingsField.WebTools, "Opens a web page in the user's browser on their screen."),
         T(WebLinksTool.ToolName, WebGroup, SettingsField.WebTools, "Lists the user's saved web links."),
         T(WebSaveLinkTool.ToolName, WebGroup, SettingsField.WebTools, "Saves, removes or renames one of the user's saved web links."),
-        T(DownloadFileTool.ToolName, WebGroup, SettingsField.WebTools, "Downloads a file from the web into the working directory, unread and unopened, checked against a SHA-256 or SHA-512 when one is given.", needs: [SettingsField.FileTools]),
+        T(DownloadFileTool.ToolName, WebGroup, SettingsField.WebTools, "Downloads a file from the web into the working directory, unread and unopened, checked against a SHA-256 or SHA-512 when one is given. Shows in /downloads, where ✕ cancels it.", needs: [SettingsField.FileTools]),
         // Memory
         T(SaveMemoryTool.ToolName, MemoryGroup, SettingsField.MemoryMode, "Saves one lasting fact about the user, known in every later session; `here` keeps a fact about the project to the working folder.", needs: [SettingsField.MemoryMode], setup: "only while *Memory mode* is read-write"),
         T(RecallMemoryTool.ToolName, MemoryGroup, SettingsField.MemoryMode, "Gives back the facts saved for everywhere and for the working folder, oldest first."),

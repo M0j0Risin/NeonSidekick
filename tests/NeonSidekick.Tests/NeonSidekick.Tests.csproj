@@ -64,6 +64,10 @@
          video, a live broadcast, HTML-escaped titles and a channel hit to skip; the videos.list details (a length, P0D for the
          broadcast, a hidden view count); quotaExceeded, an invalid key, the API not enabled, a referrer-restricted key. -->
     <None Include="Fixtures\youtube\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- YouTube's results pages (2026-12-07, the keyless search), trimmed from the live pages of that day: videos (a live one, a mix, a
+         shorts shelf, an upcoming premiere, an ad), channels, playlists (a lockup, a mix, the older renderer), No results found, a page
+         whose items changed, and a consent page. -->
+    <None Include="Fixtures\youtube\*.html" CopyToOutputDirectory="PreserveNewest" />
     <!-- Video files (2026-11-12, the video-files plan), made by ffmpeg's lavfi test sources: 3 s at 160x90, VP9 + Opus in WebM, H.264 + AAC
          in MP4, and an MP4 of sound alone (the no-picture code). -->
     <None Include="Fixtures\video\*.*" CopyToOutputDirectory="PreserveNewest" />

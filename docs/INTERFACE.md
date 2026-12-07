@@ -63,7 +63,7 @@ From top to bottom:
 | 🔁 | pauses the loop after the pass in progress (`/plan ralph` goes on); again before then takes it back; Esc stops it at once |
 | 🔎 | stops the audit after the pass in progress, the report kept for `/code-audit resume`; again before then takes it back |
 | ⟳ | ends the loop after the message or run in progress; again before then takes it back; Esc ends it at once |
-| 📥 | pauses the download |
+| 📥 | `/downloads` |
 | 🔌 / 🎙️ / 🔈 | cancels that setup |
 | 🫖 | cancels the warm-up; the first message reads the whole prompt |
 | 🖼️/🎨 | cancels the pictures; the reply goes on |
@@ -118,7 +118,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 ## Panes
 
 * **Keys:** ←/→ switch tabs, ↑/↓ move, Enter edits or toggles, Space flips an on/off row, Esc closes or goes back a page.
-* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' Automata): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab.
+* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' Automata, `/sampling`): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab.
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
 * **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
@@ -205,6 +205,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | **Servers and processes** | |
 | `/server`, `/model` | Enter chooses · type to filter · `s` size · `o` sort · `x` uncensored (when one is installed; on `/server`'s Embedded section) |
 | *Embedded models* | `s` size · `i` installed or not · `o` sort · `d` drafter · `x` uncensored |
+| `/downloads` | `p` pause or resume · `x` cancel (asks) · `s` start a queued one now · Shift+↑/↓ move a queued one · `d` delete a partial (asks) · `c` clear finished · `o` purge orphans (asks) |
 | `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `b` moves a foreground run to the background (asks) · `f` running, ended, all (opens on running while any runs) |
 | `/docker` | Enter opens · `r` refresh · `l` LLM servers only · type to filter |
 | **Skills** | |
@@ -256,7 +257,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **`~` sizes** are estimated from the parameter count; a repo's page has exact ones.
 * **Hidden:** speech, image, video and embedding models are left out.
 * **The legend's items are filters.** The first cycles ✅ fits, 🚫 won't fit and any, and each `/hf` opens on fits; the others, 📦 catalog and ✓ installed among them, add or take out their word.
-* **A repo's page:** Files (each quant's size, fit mark, the context it would get or — when it won't fit, 📦 ✓, and `running` on the running model's row; a shared label shows its tier) and Card (the model card).
+* **The fit marks' legend** is under the list; the filter rows are over `Search:`.
+* **A repo's page:** Files (each quant's size, fit mark, the context it would get or — when it won't fit, 📦 ✓, and `running` on the running model's row; a shared label shows its tier; a quant that needs a llama.cpp fork says so in place of its mark and context) and Card (the model card).
 
 ### The services and tasks panes
 
@@ -559,7 +561,7 @@ A right-click in the viewer or the thumbnail browser.
 
 * **The other window:** Open in the viewer (in the thumbnail browser), Show in the thumbnails (in the viewer: the picture's folder, or the favorites set it's showing, the picture selected).
 * **Edits:** rotate and flip, color (grayscale, sepia, negative, polaroid), resize, convert (PNG, JPEG, GIF, BMP), shrink the file under a size, strip metadata losslessly. *Image edit mode* decides whether an edit writes `photo-edited.png` or replaces the picture.
-* **The file:** copy its path, show it in Explorer (Finder on a Mac), attach, use it as ComfyUI input (with a workflow that takes a picture), print or add it to the splash images, or delete it without asking (for good unless *File deletes to Recycle bin* is on).
+* **The file:** copy its path, show it in Explorer (Finder on a Mac), attach, use it as ComfyUI input (with a workflow that takes a picture), print or add it to the splash images, or delete it without asking (for good unless *File deletes to Recycle bin* is on). Attach and ComfyUI input work while a reply runs, onto the line you're typing.
 * **Favorites:** ★ Favorite marks or unmarks it; Categories › puts it in one category per click (several at once: the `/favorites` pane or the Web UI). Make categories in `/favorites`.
 
 ### The thumbnail browser
@@ -863,6 +865,7 @@ With *Web UI voice controls* on, the Chat tab talks both ways. While the tab is 
 * **The jump:** a play with no Video tab in view waits for one, and the open pages go there; while you're typing or answering, a *▶ A video is waiting — Watch* banner shows instead. Unopened, it goes after 10 minutes.
 * **Which tab plays:** the one shown most recently; a playing tab keeps playing, even hidden. The others offer *Play here*, taking the video over from about 3 seconds back.
 * **Sound:** a phone starts a video only after a tap on it. The tab tries with sound, then muted, else asks for the tap.
+* **Chapters:** a YouTube video's chapters list under the player, the one playing lit; a tap goes to one.
 * **Resume:** leaving the tab, locking the phone or a reload stops the video and keeps its place; coming back offers *Resume "title" at 3:12*.
 * **Video files** from the PC play here under *Video files play in* `webui-window`, tagged *file on the PC*. Only that file is served, to a signed-in page, over Tailscale Funnel too.
 * **A file's keys:** Space or K pause and play, ← → go 5 s, M mutes, F full screen; a focused button keeps its own keys.

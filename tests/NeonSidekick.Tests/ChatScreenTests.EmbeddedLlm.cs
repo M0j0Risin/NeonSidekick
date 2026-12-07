@@ -1,6 +1,7 @@
 using System.Net;
 using NeonSidekick.App;
 using NeonSidekick.Docker;
+using NeonSidekick.Downloads;
 using NeonSidekick.Llm;
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.Tests.Fakes;
@@ -179,7 +180,8 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// The download behind the line paused by a double-click on its 📥 (2026-09-29; Ctrl+C under a spinner until then; on the lower rule
-    /// since 2026-11-23): the paused notice, nothing saved, nothing started.
+    /// since 2026-11-23); since 2026-12-07 the double-click opens <c>/downloads</c> and <c>p</c> pauses there: the paused notice, nothing saved,
+    /// nothing started.
     /// </summary>
     [Fact]
     public async Task Settings_AnEmbeddedDownloadPaused_SavesNothing_AndSaysSo()
@@ -211,6 +213,22 @@ public partial class ChatScreenTests
                     input.PushClick(_console.Profile.Width - 2, 101);
                     break;
                 case 2:
+                    if (Output.Contains(DownloadText.Title, StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Char(DownloadText.PauseKey));   // ⏸ on the running row
+                    }
+
+                    break;
+                case 3:
+                    if (Output.Contains(DownloadText.Pausing(DownloadText.ModelName(EmbeddedModelCatalog.Models[0].Display, EmbeddedModelCatalog.Models[0].Quant)), StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Escape);
+                    }
+
+                    break;
+                case 4:
                     if (Output.Contains(EmbeddedLlmText.PausedNotice, StringComparison.Ordinal))
                     {
                         step++;

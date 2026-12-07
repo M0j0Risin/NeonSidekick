@@ -1111,7 +1111,8 @@ public sealed class WebFetcher
     /// does not hang the turn. The caller's cancel (ESC) escapes.
     /// </summary>
     /// <remarks><paramref name="hash"/> (2026-11-15, the web-tools plan's §5, feature idea #29): the digest of the bytes written, fed as they stream, on <see cref="SavedBody.Digest"/>.</remarks>
-    public async Task<SavedBody> SaveAsync(OpenedDownload opened, Stream target, long maxBytes, CancellationToken cancellationToken, HashAlgorithmName? hash = null)
+    public async Task<SavedBody> SaveAsync(OpenedDownload opened, Stream target, long maxBytes, CancellationToken cancellationToken, HashAlgorithmName? hash = null,
+        IProgress<(long Received, long? Total)>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(opened);
         ArgumentNullException.ThrowIfNull(target);
@@ -1145,6 +1146,8 @@ public sealed class WebFetcher
 
                 await target.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 digest?.AppendData(chunk, 0, read);
+                // The bytes written so far and the length the response gave, if it gave one (2026-12-07, the /downloads row).
+                progress?.Report((total, opened.Declared > 0 ? opened.Declared : null));
             }
 
             await target.FlushAsync(cancellationToken).ConfigureAwait(false);

@@ -60,7 +60,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("  · Context: ~", output, StringComparison.Ordinal);
-        Assert.Contains("  · system prompt: ~", output, StringComparison.Ordinal);
+        Assert.Contains("  · prompt: ~", output, StringComparison.Ordinal);
         Assert.DoesNotContain(UsageText.NothingCounted, output, StringComparison.Ordinal);
     }
 
@@ -75,7 +75,7 @@ public partial class ChatScreenTests
 
         // The tab's order since the merge (2026-11-27): the breakdown, then the scopes.
         int statistics = output.IndexOf(UsageText.NothingCounted, StringComparison.Ordinal);
-        int context = output.IndexOf("  · system prompt: ~", StringComparison.Ordinal);
+        int context = output.IndexOf("  · prompt: ~", StringComparison.Ordinal);
         Assert.True(context >= 0 && statistics > context);
     }
 

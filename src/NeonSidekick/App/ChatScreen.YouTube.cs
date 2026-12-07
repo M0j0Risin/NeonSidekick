@@ -32,12 +32,15 @@ internal sealed partial class ChatScreen
     /// goes, the video last sent to a browser, and where a play would go now for the descriptions. Headless passes none: the window's wording.
     /// </remarks>
     public static IReadOnlyList<AIFunction> YouTubeTools(IYouTubeSearch search, IVideoPlayer? player, Func<AppSettingsData> effective, TimeProvider? time = null, Func<YouTubeLibrary>? library = null,
-        Func<VideoRequest, VideoRouted>? route = null, Func<VideoHandoff?>? handoff = null, Func<YouTubeOpenLinksInKind>? target = null, Func<string?>? videoPointer = null)
+        Func<VideoRequest, VideoRouted>? route = null, Func<VideoHandoff?>? handoff = null, Func<YouTubeOpenLinksInKind>? target = null, Func<string?>? videoPointer = null,
+        YouTubeChapterBook? chapters = null)
     {
         var tools = new List<AIFunction> { new YouTubeSearchTool(search, effective, time), new YouTubePlaylistTool(search, effective, player) };
         if (player is not null)
         {
-            tools.AddRange([new YouTubePlayTool(player, effective, time, library, route, target), new YouTubeControlTool(player, time, handoff, target, videoPointer), new YouTubeStatusTool(player, handoff, target, videoPointer)]);
+            // The chapters (2026-12-07): the screen's book, shared with /youtube chapters and the Web UI's Video tab; headless has no player.
+            Func<string, CancellationToken, Task<YouTubeChapterRead>>? read = chapters is null ? null : chapters.ReadAsync;
+            tools.AddRange([new YouTubePlayTool(player, effective, time, library, route, target), new YouTubeControlTool(player, time, handoff, target, videoPointer, read), new YouTubeStatusTool(player, handoff, target, videoPointer, read)]);
         }
 
         if (library is not null)
@@ -51,16 +54,19 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The YouTube tools a turn may offer under <paramref name="effective"/>: <c>youtube_search</c> and <c>youtube_playlist</c> only while a
-    /// key is set (playing needs none).
+    /// The YouTube tools a turn may offer under <paramref name="effective"/>: <c>youtube_playlist</c> only while a key is set (playing needs
+    /// none). <c>youtube_search</c> was cut with it until 2026-12-07; since then (feature idea #51) it reads YouTube's page without a key.
     /// </summary>
     public static IReadOnlyList<AIFunction> YouTubeToolsFor(IReadOnlyList<AIFunction> tools, AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(tools);
-        return YouTubeDataApi.Key(effective) is null ? tools.Where(t => t is not (YouTubeSearchTool or YouTubePlaylistTool)).ToList() : tools;
+        return YouTubeDataApi.Key(effective) is null ? tools.Where(t => t is not YouTubePlaylistTool).ToList() : tools;
     }
 
-    /// <summary>Whether the YouTube group is offered: <c>YouTube tools</c> on and a tool left after the cut (a key, or a window to play in).</summary>
+    /// <summary>
+    /// Whether the YouTube group is offered: <c>YouTube tools</c> on and a tool left after the cut, which since 2026-12-07 always holds (the
+    /// search survives it without a key).
+    /// </summary>
     public static bool YouTubeOffered(AppSettingsData effective, IReadOnlyList<AIFunction> tools)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -70,8 +76,11 @@ internal sealed partial class ChatScreen
     /// <summary>The video's pause while the app speaks or listens (<c>YouTube while speaking</c>); null with no window.</summary>
     private readonly VideoVoicePause? _videoPause;
 
-    /// <summary>The Data API client the search tool and <c>/youtube</c> share.</summary>
+    /// <summary>The search the tool and <c>/youtube</c> share: the Data API with a key, YouTube's page without one (2026-12-07, <see cref="YouTubeSearchRouter"/>).</summary>
     private readonly IYouTubeSearch _youTubeSearch;
+
+    /// <summary>A video's chapters (2026-12-07, feature idea #52), shared by the tools, <c>/youtube chapters</c> and the Web UI's Video tab.</summary>
+    private readonly YouTubeChapterBook _youTubeChapters;
 
     /// <summary>The loaded profile's saved videos, made again when the profile moves (<see cref="YouTubeLibraryNow"/>).</summary>
     private YouTubeLibrary? _youTubeLibrary;
@@ -181,6 +190,18 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        if (line.Verb == YouTubeVerb.Chapters)
+        {
+            await ShowChaptersAsync(player, sink, spinner, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (line.Verb == YouTubeVerb.Chapter)
+        {
+            ShowWatched(await WatchPlayerAsync(token => ControlVideoAsync(player, "chapter", line.Text, token), spinner, cancellationToken).ConfigureAwait(false), sink, cancellationToken);
+            return;
+        }
+
         if (line.Verb == YouTubeVerb.Status)
         {
             // A video file open (2026-11-12): /video's, so its status points there, as the control verbs' answers do.
@@ -208,18 +229,14 @@ internal sealed partial class ChatScreen
         }, spinner, cancellationToken, play: line.Verb == YouTubeVerb.Play).ConfigureAwait(false), sink, cancellationToken);
     }
 
-    // The search: the key's refusal, the hits on the picker (Enter plays), or listed where there is no pane or no window. Its switches
+    // The search: the hits on the picker (Enter plays), or listed where there is no pane or no window; the API with a key, YouTube's page
+    // without one (2026-12-07: the key's refusal went), the router's note said first. Its switches
     // (2026-10-08) are checked over the saved choices first; a playlist plays from its first entry and a channel its uploads, unless it is
     // saved: then it resumes where it was left, as a saved video does (youtube_play's resume, 2026-11-08).
     private async Task SearchYouTubeAsync(string query, YouTubeSearchChoices choices, INoticeSink sink, bool spinner, CancellationToken cancellationToken)
     {
         var effective = _effective();
-        if (YouTubeDataApi.Key(effective) is not { } key)
-        {
-            sink.Error(YouTubeText.NoKeyForUser);
-            return;
-        }
-
+        string key = YouTubeDataApi.Key(effective) ?? "";
         var (filters, error) = choices.Resolve(effective, _time.GetUtcNow());
         if (filters is null)
         {
@@ -230,6 +247,11 @@ internal sealed partial class ChatScreen
         int count = YouTubeDataApi.DefaultCount(effective);
         var search = () => _youTubeSearch.SearchAsync(query, count, filters, key, cancellationToken);
         var outcome = spinner ? await _transcript.WithSpinnerAsync(YouTubeText.Searching, search).ConfigureAwait(false) : await search().ConfigureAwait(false);
+        if (outcome.Note.Length > 0)
+        {
+            sink.Notice(outcome.Note);
+        }
+
         if (!outcome.Ok)
         {
             Show(YouTubeText.Failure(outcome.Failure, outcome.Detail), sink);
@@ -483,15 +505,82 @@ internal sealed partial class ChatScreen
     private static async Task<string> InvokeForUserAsync(AIFunction tool, AIFunctionArguments arguments, CancellationToken cancellationToken) =>
         Llm.Tools.UntrustedText.Unfenced((string)(await tool.InvokeAsync(arguments, cancellationToken).ConfigureAwait(false))!);
 
-    private async Task<string> ControlVideoAsync(IVideoPlayer player, string action, double? value, CancellationToken cancellationToken)
+    private Task<string> ControlVideoAsync(IVideoPlayer player, string action, double? value, CancellationToken cancellationToken) =>
+        ControlVideoAsync(player, action, value?.ToString(System.Globalization.CultureInfo.InvariantCulture), cancellationToken);
+
+    // The control tool with its value as text (2026-12-07: a chapter's name as well as a number).
+    private async Task<string> ControlVideoAsync(IVideoPlayer player, string action, string? value, CancellationToken cancellationToken)
     {
         var arguments = new AIFunctionArguments { [YouTubeControlTool.ActionArgument] = action };
-        if (value is { } number)
+        if (value is not null)
         {
-            arguments[YouTubeControlTool.ValueArgument] = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            arguments[YouTubeControlTool.ValueArgument] = value;
         }
 
         return await InvokeForUserAsync(ControlToolFor(player), arguments, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>/youtube chapters</c> (2026-12-07, feature idea #52): the YouTube video's chapters, read (or cached) under the spinner, on a picker
+    /// with the cursor on the one playing — Enter goes to the chapter through the control tool's <c>chapter</c>, as <c>/youtube chapter</c>
+    /// does — or listed, the one playing marked, without a pane.
+    /// </summary>
+    private async Task ShowChaptersAsync(IVideoPlayer player, INoticeSink sink, bool spinner, CancellationToken cancellationToken)
+    {
+        if (player.FileSnapshot() is { } file)
+        {
+            Show(VideoText.FileIsOpen(file.FileName, "/video"), sink);
+            return;
+        }
+
+        if (player.Snapshot is not { VideoId: { } id, State: not VideoState.Failed, Held: null } current)
+        {
+            Show(YouTubeText.NoChaptersHere, sink);
+            return;
+        }
+
+        var read = () => _youTubeChapters.ReadAsync(id, cancellationToken);
+        var chapters = spinner && !_turnRunning ? await _transcript.WithSpinnerAsync(YouTubeText.ReadingChapters, read).ConfigureAwait(false) : await read().ConfigureAwait(false);
+        if (!chapters.Read)
+        {
+            Show(YouTubeText.ChaptersNotRead, sink);
+            return;
+        }
+
+        if (chapters.Chapters.Count == 0)
+        {
+            Show(YouTubeText.NoChapters, sink);
+            return;
+        }
+
+        var list = chapters.Chapters;
+        double position = player.Snapshot?.Position ?? current.Position;
+        if (!_pane.Enabled)
+        {
+            foreach (string line in YouTubeText.ChapterLines(list, position))
+            {
+                sink.Notice(line);
+            }
+
+            return;
+        }
+
+        int cursor = YouTubeChapters.At(list, position) is { } now ? now.Number - 1 : 0;
+        int? picked;
+        try
+        {
+            picked = await _menu.PickChapterAsync(YouTubeText.ChaptersPickTitle(current.Title ?? id), list.Select(YouTubeText.ChapterRow).ToList(), cursor, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _menuPane.Close();
+        }
+
+        if (picked is { } row)
+        {
+            string number = list[row].Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            ShowWatched(await WatchPlayerAsync(token => ControlVideoAsync(player, "chapter", number, token), spinner, cancellationToken).ConfigureAwait(false), sink, cancellationToken);
+        }
     }
 
     /// <summary>

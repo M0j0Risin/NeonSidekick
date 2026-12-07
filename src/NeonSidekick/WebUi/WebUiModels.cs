@@ -996,6 +996,9 @@ public sealed record WebVideoWords(string Waiting, string PlayHere, string TapFo
 
     /// <summary>A video file's words (2026-11-12, the video-files plan): the tag beside its name, and why one doesn't play.</summary>
     public WebFileWords? Files { get; init; }
+
+    /// <summary>The chapters list's caption under the player (2026-12-07, feature idea #52).</summary>
+    public string Chapters { get; init; } = "";
 }
 
 /// <summary>
@@ -1133,6 +1136,12 @@ public sealed class WebVideoSeen
     public bool Visible { get; set; }
 }
 
+/// <summary>A <c>chapters</c> event (2026-12-07, feature idea #52): the loaded YouTube video's chapters; the page drops a list for another id.</summary>
+public sealed record WebVideoChapters(string VideoId, IReadOnlyList<WebVideoChapter> Chapters);
+
+/// <summary>One chapter: its number from 1, its start in seconds, its title (the owner's words, set as text by the page).</summary>
+public sealed record WebVideoChapter(int Number, double Start, string Title);
+
 /// <summary>An <c>owner</c> event: this page plays now (or waits), with the Resume offer a promoted page draws.</summary>
 public sealed record WebVideoOwner(bool Owner, WebVideoResume? Resume);
 
@@ -1220,6 +1229,7 @@ public sealed class WebVideoReport
 [JsonSerializable(typeof(WebSavedMove))]
 [JsonSerializable(typeof(WebVideoResume))]
 [JsonSerializable(typeof(WebVideoOwner))]
+[JsonSerializable(typeof(WebVideoChapters))]
 [JsonSerializable(typeof(WebVideoReport))]
 [JsonSerializable(typeof(WebVoiceStart))]
 [JsonSerializable(typeof(WebBotResume))]

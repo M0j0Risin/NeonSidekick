@@ -11,7 +11,7 @@ namespace NeonSidekick.HuggingFace;
 public static partial class HfParse
 {
     /// <summary>The header architectures that mean the API read a side file's header, not the weights': a projector or a drafter.</summary>
-    public static readonly IReadOnlySet<string> SideArchitectures = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "clip", "dflash", "mtp", "eagle", "eagle3" };
+    public static readonly IReadOnlySet<string> SideArchitectures = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "clip", "dflash", "mtp", "eagle", "eagle3", "dspark" };   // dspark since 2026-12-07 (the user's find)
 
     /// <summary>A search's or a quants-of list's repos.</summary>
     public static IReadOnlyList<HfRepo> Search(string? json)

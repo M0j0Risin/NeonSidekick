@@ -685,8 +685,6 @@ public static class ToolsText
 
     public const string NoTraceReason = "route tracing is not available here";
 
-    /// <summary>The YouTube group off with its switch on (2026-10-05): no key to search with and no video window to play in.</summary>
-    public const string NoYouTubeReason = "no YouTube API key is set and there is no video window";
     public const string NoSqliteDatabaseReason = "no database in sqlite.json is offered and SQLite sandbox files is off";
 
     /// <summary>The DuckDB group off with its switch on (2026-10-25): nothing to open. Pinned.</summary>

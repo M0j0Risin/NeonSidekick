@@ -76,10 +76,43 @@ public partial class ChatScreenTests
         Assert.Contains("  · " + YouTubeText.NoVideo, output);
     }
 
+    /// <summary>
+    /// <c>/youtube chapters</c> (2026-12-07, feature idea #52): the watch page read once, the chapters on a picker with the cursor on the one
+    /// playing, Enter going to the picked one; <c>/youtube chapter &lt;name&gt;</c> goes to one by its name, from the cache.
+    /// </summary>
     [Fact]
-    public async Task YouTube_Refusals_NoKey_NoWindow_AndAVerbWithoutItsArgument()
+    public async Task YouTube_Chapters_ThePickerSeeks_AndChapterGoesByName()
+    {
+        YouTubeFixture(key: false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        const string Watch = "<script>var ytInitialPlayerResponse = {\"videoDetails\":{\"shortDescription\":\"0:00 Intro\\n1:10 Setup\\n4:10 Wrap up\"}};</script>";
+        _http.Map("https://www.youtube.com/watch", HttpStatusCode.OK, Watch, "text/html");
+        PushLine("/youtube play https://youtu.be/jNQXAC9IVRw");
+        PushLine("/youtube chapters");
+        _console.Input.PushKey(Keys.Down);
+        _console.Input.PushKey(Keys.Enter);        // chapter 2
+        PushLine("/youtube chapter wrap");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(YouTubeText.ChaptersPickTitle(_videoPlayer!.Title), output);
+        Assert.Contains("2. 1:10  Setup", output);
+        Assert.Equal([VideoCommand.Seek(70), VideoCommand.Seek(250)], _videoPlayer.Commands);
+        Assert.Contains("chapter 3/3 · Wrap up (4:10–", output);
+        Assert.Single(_http.Requests, r => r.Uri.AbsolutePath == "/watch");   // read once, then from the cache
+    }
+
+    /// <summary>
+    /// Without a key (2026-12-07, feature idea #51; a refusal until then) <c>/youtube &lt;words&gt;</c> reads YouTube's results page, the hits listed
+    /// with no window; the API is never asked. A verb with nothing to act on still refuses.
+    /// </summary>
+    [Fact]
+    public async Task YouTube_NoKey_SearchesThePage_NoWindow_AndAVerbWithoutItsArgument()
     {
         YouTubeFixture(key: false, window: false);
+        _http.Map("https://www.youtube.com/results", HttpStatusCode.OK, YouTubeFixtureFile("results-videos.html"), "text/html");
         PushLine("/youtube lofi beats");
         PushLine("/youtube pause");
         PushLine("/youtube seek");
@@ -87,7 +120,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("  ✗ Searching YouTube needs a YouTube Data API key: add one as YouTube API key on /tools › Apps › YouTube.", output);   // the rest wraps
+        Assert.Contains("  · YouTube: 3 videos for \"lofi beats\":", output);   // YouTube search max results 3
+        Assert.Contains("24 hours of lofi } { \"quoted\" — Lofi Girl · 24:37:03 · 6.5M views · ~2022 · id zW5wpJY1rgQ", output);   // the page's age, approximate
         Assert.Contains("  ✗ " + YouTubeText.NoWindowHere, output);   // a Mac's own since 2026-10-07
         Assert.Contains("  ✗ /youtube [<words> | play <id|link> [<time>] |", output);   // the usage, which wraps since 2026-10-08's verbs
         Assert.DoesNotContain(_http.Requests, r => r.Uri.Host == "www.googleapis.com");

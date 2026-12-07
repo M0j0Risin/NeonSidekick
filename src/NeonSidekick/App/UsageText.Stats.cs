@@ -982,24 +982,19 @@ public static partial class UsageText
 
         lines.Add(new Text(" "));
         var rows = ContextRows(facts);
-        // Column headings and a rule under them (2026-11-29, the user's ask and pick), the share in a column of its own (left out with no
-        // window), Details after it; neither line is a stop. Each column as wide as its widest cell or heading. Since 2026-11-30 (the user's
-        // pick, option B of three) no rule and no label heading ("Context window"): the meter above says what the rows are, so the label
-        // column is as wide as its widest label and the row starts blank.
+        // The share in a column of its own (2026-11-29, the user's ask and pick; left out with no window), Details after it. Column headings
+        // and a rule under them came that day; the rule and the label heading went on 2026-11-30 (the user's pick, option B of three), and the
+        // headings line itself on 2026-12-07 (the user's ask: the meter's legend names the pieces and the values read for themselves). Each
+        // column as wide as its widest cell.
         int labels = Math.Max(1, Math.Min(LabelCap, rows.Select(r => TextCells.Width(RowLabel(r))).DefaultIfEmpty(0).Max()));
-        int values = Math.Max(TextCells.Width(ContextTokensHeading), rows.Select(r => TextCells.Width(r.Value)).DefaultIfEmpty(0).Max());
+        int values = Math.Max(1, rows.Select(r => TextCells.Width(r.Value)).DefaultIfEmpty(0).Max());
         bool shareColumn = facts.Window is not null;
-        int shares = shareColumn ? Math.Max(TextCells.Width(ContextShareHeading), rows.Select(r => TextCells.Width(r.Share ?? "")).DefaultIfEmpty(0).Max()) : 0;
+        int shares = shareColumn ? Math.Max(1, rows.Select(r => TextCells.Width(r.Share ?? "")).DefaultIfEmpty(0).Max()) : 0;
         bool bars = width >= RowBarMinWidth;
         long largest = rows.Where(r => r.Piece is not (ContextPiece.Free or ContextPiece.Over) && !r.Off).Select(r => r.Tokens).DefaultIfEmpty(0).Max();
         string gap = new(' ', SlashCommands.HelpColumnGap);
         int noteRoom = Math.Max(1, width - SystemPromptSummary.BodyIndent - labels - values - 2 * gap.Length - (bars ? RowBarCells + gap.Length : 0)
             - (shareColumn ? shares + gap.Length : 0));
-        string header = new string(' ', labels) + gap + ContextTokensHeading.PadLeft(values)
-            + (bars ? gap + new string(' ', RowBarCells) : "")
-            + (shareColumn ? gap + ContextShareHeading.PadLeft(shares) : "")
-            + gap + ContextDetailsHeading;
-        lines.Add(new FittedMarkup(indent + Theme.DimMarkup(header)));
         var stops = new List<int>();
         var stopRows = new List<ContextRow>();
         foreach (var row in rows)

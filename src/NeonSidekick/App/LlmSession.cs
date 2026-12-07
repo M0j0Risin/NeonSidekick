@@ -1934,11 +1934,38 @@ internal sealed partial class LlmSession : IDisposable
     /// <summary>The connect's line in the log: <c>Connected: LLM: http://… model=… (probed)</c> — <see cref="ConnectedLine"/> after the word. Pinned.</summary>
     public static string ConnectedLogLine(LlmEndpoint endpoint) => "Connected: " + ConnectedLine(endpoint);
 
-    /// <summary>The log line after <see cref="ConnectedLogLine"/> when the connected model has sampling set (2026-09-28): <c>Sampling: temperature 0.6 · top_k 20</c>.</summary>
+    /// <summary>
+    /// The log line after <see cref="ConnectedLogLine"/> when the connected model has sampling set (2026-09-28), and whenever the resolved
+    /// sampling changes (2026-12-07): the mode and the card in parentheses, <c>Sampling (thinking, card Qwen3.8): temperature 1 · top_p 0.95 ·
+    /// top_k 20</c>, or <c>Sampling (no thinking): …</c> with no card's value in it. Pinned.
+    /// </summary>
     public static string SamplingLogLine(LlmSampling sampling)
     {
         ArgumentNullException.ThrowIfNull(sampling);
-        return "Sampling: " + sampling.Describe();
+        string mode = SamplingModes.Words(sampling.Mode);
+        string card = sampling.Card is { } name ? "card " + name : "";
+        string head = string.Join(", ", new[] { mode, card }.Where(p => p.Length > 0));
+        return "Sampling" + (head.Length > 0 ? " (" + head + ")" : "") + ": " + sampling.Describe();
+    }
+
+    /// <summary>
+    /// Logs <see cref="SamplingLogLine"/> for <paramref name="next"/> when it reads differently from <paramref name="previous"/>'s
+    /// (2026-12-07: a <c>/sampling</c> save, the cards' switch, a turn's resolve); compared as text, since the extra body's dictionary
+    /// compares by reference. An empty sampling logs nothing, as at the connect.
+    /// </summary>
+    public static void LogSamplingChange(LlmSampling? previous, LlmSampling next)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        if (next.IsEmpty)
+        {
+            return;
+        }
+
+        string line = SamplingLogLine(next);
+        if (previous is null || previous.IsEmpty || !string.Equals(SamplingLogLine(previous), line, StringComparison.Ordinal))
+        {
+            DiagnosticLog.Info(Category, line);
+        }
     }
 
     /// <summary>The client a reconnect drops (a profile switch, <c>/server</c>, a switch that reconnects): <c>Disconnected from http://… model=…</c>; the exit's dispose says nothing. Pinned.</summary>

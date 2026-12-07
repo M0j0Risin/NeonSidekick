@@ -63,6 +63,9 @@ public interface IEmbeddedLlm : IAsyncDisposable
     /// <summary>Installs the runtime <paramref name="effective"/> needs and then <paramref name="model"/>; a result, never a throw but the caller's cancel.</summary>
     Task<ModelResult> InstallAsync(EmbeddedModel model, AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken);
 
+    /// <summary>Installs the runtime <paramref name="effective"/> needs alone (2026-12-07, a partial of it resumed from <c>/downloads</c>).</summary>
+    Task<ModelResult> EnsureRuntimeAsync(AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken);
+
     /// <summary>
     /// The server for <paramref name="model"/> under <paramref name="effective"/>, started if need be. Throws <see cref="EmbeddedLlmException"/>.
     /// <paramref name="beforeLoad"/> runs just before llama-server really (re)loads — never for the one running with the same launch
@@ -322,6 +325,13 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
 
         var installed = await _files.InstallAsync(model, phase, cancellationToken, drafter: effective.EmbeddedDrafter, connections: EmbeddedHfDownloadTypes.Connections(effective)).ConfigureAwait(false);
         return installed.Ok ? installed : ModelResult.Failed(installed.Path, EmbeddedLlmText.InstallFailed(model, installed.Detail));
+    }
+
+    public async Task<ModelResult> EnsureRuntimeAsync(AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        var runtime = await _files.EnsureRuntimeAsync(Backend(effective).Backend, phase, cancellationToken).ConfigureAwait(false);
+        return runtime.Ok ? runtime : ModelResult.Failed(runtime.Path, EmbeddedLlmText.RuntimeFailed(runtime.Detail));
     }
 
     public Task<EmbeddedServerInfo> StartAsync(EmbeddedModel model, AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken, Func<CancellationToken, Task>? beforeLoad = null)

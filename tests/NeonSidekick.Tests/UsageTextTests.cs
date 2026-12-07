@@ -985,7 +985,7 @@ public class UsageTextTests
         Assert.Equal('▒', UsageText.PieceGlyph(ContextPiece.Completion, noColor: true));
         Assert.Equal(Theme.Good, UsageText.PieceColor(ContextPiece.CacheRead));
         Assert.Equal(Theme.Tint, UsageText.PieceColor(ContextPiece.NewPrompt));
-        Assert.Equal(Theme.Dim, UsageText.PieceColor(ContextPiece.Completion));
+        Assert.Equal(Theme.Tertiary, UsageText.PieceColor(ContextPiece.Completion));   // Dim until 2026-12-07 (the user's pick)
     }
 
     /// <summary>The dots and dashes are dim, Last reply's figures bold (2026-11-30, Item #3).</summary>

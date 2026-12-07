@@ -102,6 +102,10 @@ public sealed partial class BackgroundJobs
         var job = new Job(kind, CancellationTokenSource.CreateLinkedTokenSource(appToken), onDone, appToken, _time.GetTimestamp());
         Volatile.Write(ref _slots[(int)kind], job);
         Task task;
+        // A download the work starts is stopped from /downloads by this job's own cancel (2026-12-07), never Cancel(kind): a later start of the
+        // same kind supersedes this one, and a stale row's ⏸ must not cancel its successor. Its end comes as JobEnd.Cancelled, as Cancel's does.
+        var outerOwner = Downloads.DownloadRegistry.Owner;
+        Downloads.DownloadRegistry.Owner = () => CancelJob(job);
         try
         {
             task = work(job.SetLabel, job.Cts.Token);
@@ -109,6 +113,10 @@ public sealed partial class BackgroundJobs
         catch (Exception e)
         {
             task = Task.FromException(e);
+        }
+        finally
+        {
+            Downloads.DownloadRegistry.Owner = outerOwner;
         }
 
         job.Task = task;
@@ -175,6 +183,15 @@ public sealed partial class BackgroundJobs
 
         VoiceSession.SafeCancel(job.Cts);
         return true;
+    }
+
+    // A job's own cancel, only while it still holds its slot and runs (2026-12-07, the downloads pane's ⏸ and ✕).
+    private void CancelJob(Job job)
+    {
+        if (ReferenceEquals(Volatile.Read(ref _slots[(int)job.Kind]), job) && job.Task is not { IsCompleted: true })
+        {
+            VoiceSession.SafeCancel(job.Cts);
+        }
     }
 
     /// <summary>Whether an end waits for <see cref="DrainAsync"/>: the idle read's arm-time check, so one queued before the read armed is not lost.</summary>

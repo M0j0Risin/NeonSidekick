@@ -19,7 +19,10 @@ public enum LowerRuleKind
     /// <summary>The loop under way: 🔁 a Ralph loop, 🔎 a code audit, ⟳ a <c>/loop</c>; a double-click ends it after the pass in progress.</summary>
     Loop = 3,
 
-    /// <summary>An embedded model's download, <c>⠋ 📥 42%</c> (the spinner left of the glyph since 2026-11-30): a double-click cancels it.</summary>
+    /// <summary>
+    /// The downloads running, <c>⠋ 📥 42%</c> (the spinner left of the glyph since 2026-11-30), <c>+n</c> for more than one (2026-12-07): a double-click
+    /// opens <c>/downloads</c> (it canceled the embedded download until 2026-12-07).
+    /// </summary>
     Download = 4,
 
     /// <summary>

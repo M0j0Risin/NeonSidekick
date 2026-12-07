@@ -1049,6 +1049,15 @@ body.yt-windowed .yt-frame {
 .yt-facts { margin: 0 0 8px; color: var(--dim); font-size: 13px; }
 .yt-moves { display: flex; flex-wrap: wrap; gap: 6px; }
 .yt-move, .yt-delete { min-width: 44px; min-height: 44px; padding: 0 10px; }
+/* The loaded video's chapters under the player (2026-12-07, feature idea #52): a numbered row per chapter, its start then its title; the one
+   playing lit in the accent; a tap seeks. */
+.yt-chapters { display: flex; flex-direction: column; gap: 6px; }
+.yt-chapter-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
+.yt-chapter { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.yt-chapter-at { flex: none; min-width: 4.5em; color: var(--dim); font-variant-numeric: tabular-nums; }
+.yt-chapter-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yt-chapter-now { border-color: var(--accent); color: var(--accent); }
+.yt-chapter-now .yt-chapter-at { color: var(--accent); }
 
 /* The banner a page shows instead of jumping to a waiting video (2026-10-16): a link to the Video tab under the header. */
 .watch-banner { display: block; padding: 10px 16px; background: var(--panel-2); color: var(--accent); font-weight: 600; text-decoration: none; text-align: center; }

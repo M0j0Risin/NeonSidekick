@@ -133,6 +133,7 @@ They need no server unless the row says so.
 | `/services …`, `/tasks …` | Print an offered computer's [services](TOOLS.md#services) or [scheduled tasks](TOOLS.md#scheduled-tasks); no changes (they need an on-screen yes). Windows only. |
 | `/monitor list`, `/monitor <monitor> input\|pc\|only\|primary …`, `/monitor extend\|duplicate`, `/monitor use\|back\|save\|rename\|delete\|undo\|profile …` | Prints the [monitors](TOOLS.md#monitors) and their saved setups, sets this PC's input, or changes an input, the layout or a setup without asking. Bare `/monitor` needs the screen. Windows only. |
 | `/ad …` | Prints a card, an OU, a find, an account's groups or the domain from [Active Directory](TOOLS.md#active-directory), in columns; offered domains only. `to:<file.csv or folder>` saves a list as a CSV in the working directory. |
+| `/downloads [clear]` | Prints this run's downloads, or takes the finished ones off. |
 | `/shopping …` | The [shopping list](TOOLS.md#shopping-list); bare, it prints it. `clear all` and `store remove` act without asking. |
 | `/print …`, `/pdf …` | [Print](TOOLS.md#printing) or [make a PDF](TOOLS.md#making-pdfs) of a file, a web page (`/pdf`) or the last reply; `/pdf merge\|extract\|delete\|rotate` [edit PDFs](TOOLS.md#editing-pdfs). *Print action policy* doesn't apply. On a Mac, `/pdf` has only the `browser` engine. |
 | `/settings export [<path>]`, `/settings import [<zip>]` | [Moves settings](COMMANDS.md#moving-settings-to-another-computer) through a zip in Downloads; bare `import` lists the zips there. |
@@ -142,7 +143,7 @@ They need no server unless the row says so.
 | `/commands`, `/commands new\|save <name> [--global]` | Prints your [custom commands](COMMANDS.md#custom-commands), or writes one and prints its path (no editor). `save` takes the last message you typed, never a custom command's. |
 | `/<name> [<words>]` | Sends a custom command's prompt after a `[notice]` naming its folder. The prompt is a message: a body starting `/plan` isn't run as `/plan`. |
 | `/prompts …`, `/browser save\|links\|unsave …` | Lists, prints, adds (`/browser save` needs the address) or removes prompts and links; `list --clear` or `links --clear` empties a list without asking. Other `/browser` forms are errors. |
-| `/youtube …` | Searches (needs a *YouTube API key*) and lists playlists and saved videos (bare, the saved ones); `save <id\|link>` saves a video or playlist; `list --clear` empties the list without asking. Playing is an error. |
+| `/youtube …` | Searches (YouTube's results page without a *YouTube API key*), lists playlists (needs the key) and saved videos (bare, the saved ones); `save <id\|link>` saves a video or playlist; `list --clear` empties the list without asking. Playing is an error. |
 | `/video …` | An error: video files play only on the screen. |
 | `/camera list`, `/screen list` | List the cameras, or the monitors and windows (macOS 14+ on a Mac); other forms are errors. |
 | `/avatar …` | Prints or sets the *Model avatar* (`/avatar user …` your *User avatar*); a description picks the closest emoji. |

@@ -201,7 +201,8 @@ public sealed partial class InputLine
     /// not just the last one, which was all the old flag could tell). Behind <see cref="_historyGate"/>: the idle read, the live line under a
     /// reply, the voice, <c>/msgclear</c> and the Web UI's request threads (a page's line is remembered as the page sends it) all change it.
     /// The newest <see cref="HistoryCap"/> entries, drafts among them, the oldest dropped past it (2026-10-17, the user's call: it grew
-    /// for the whole run until then).
+    /// for the whole run until then); since 2026-12-07 the newest <see cref="HistoryCap"/> of each kind, the private conversation's
+    /// (<see cref="PrivateMark.Added"/>) and the rest (<see cref="TrimToCap"/>).
     /// </summary>
     private readonly List<HistoryEntry> _history = new();
 
@@ -475,7 +476,7 @@ public sealed partial class InputLine
             else
             {
                 _history.Add(new HistoryEntry(text, !keep, isPrivate ? PrivateMark.Added : PrivateMark.None));
-                TrimToCap(isPrivate);
+                TrimToCap();
                 tell = keep;
                 added = true;
             }
@@ -494,21 +495,32 @@ public sealed partial class InputLine
     }
 
     /// <summary>
-    /// The oldest entries dropped past <see cref="HistoryCap"/>; while private the private conversation's own first (2026-11-26), so its end, which
-    /// takes them out, never leaves Up shorter than the earlier lines it pushed out.
+    /// Each kind capped by itself (2026-12-07, the user's find: with the usual full history, ↑ never brought back a line typed while private): at most
+    /// <see cref="HistoryCap"/> entries that aren't <see cref="PrivateMark.Added"/>, the oldest of them dropped past it, and at most
+    /// <see cref="HistoryCap"/> private ones, the oldest private dropped. A private line never pushes an earlier one out, so the private
+    /// conversation's end, which takes them out, leaves the history as it was before (the 2026-11-26 rule's purpose: it dropped the private
+    /// conversation's own first, which with a full history was every private line, at once).
     /// </summary>
-    private void TrimToCap(bool isPrivate)
+    private void TrimToCap()
     {
-        while (_history.Count > HistoryCap)
-        {
-            int at = isPrivate ? _history.FindIndex(e => e.Private == PrivateMark.Added) : -1;
-            if (at < 0)
-            {
-                _history.RemoveRange(0, _history.Count - HistoryCap);
-                return;
-            }
+        int added = _history.Count(e => e.Private == PrivateMark.Added);
+        Drop(added - HistoryCap, e => e.Private == PrivateMark.Added);
+        Drop(_history.Count - added - HistoryCap, e => e.Private != PrivateMark.Added);
 
-            _history.RemoveAt(at);
+        void Drop(int count, Predicate<HistoryEntry> kind)
+        {
+            for (int i = 0; count > 0 && i < _history.Count;)
+            {
+                if (kind(_history[i]))
+                {
+                    _history.RemoveAt(i);
+                    count--;
+                }
+                else
+                {
+                    i++;
+                }
+            }
         }
     }
 

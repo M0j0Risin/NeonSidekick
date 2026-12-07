@@ -165,50 +165,49 @@ public class UsageContextPartsTests
         Assert.Equal(UsageText.KeyRead, UsageText.StopKeysFor(directive, false, anyOpen: false));
     }
 
+    /// <summary>No headings line over the tree (2026-12-07, the user's ask): the first line after the blank is the Prompt row, and the shares still end in one column.</summary>
     [Fact]
-    public void TheTree_HasColumnHeadings_AndTheShareInItsOwnColumn()
+    public void TheTree_HasNoHeadings_AndTheShareInItsOwnColumn()
     {
         var facts = UsageContextTests.Facts(Window);
         var lines = Drawn(UsageText.ContextTab(facts, 120), 120);
-        int header = lines.FindIndex(l => l.Contains(UsageText.ContextTokensHeading, StringComparison.Ordinal) && l.Contains(UsageText.ContextDetailsHeading, StringComparison.Ordinal));
-        Assert.True(header >= 0);
-        string head = lines[header];
-        Assert.Equal("", head[..head.IndexOf(UsageText.ContextTokensHeading, StringComparison.Ordinal)].Trim());   // no label heading (2026-11-30, Item #8)
-        Assert.True(head.IndexOf(UsageText.ContextTokensHeading, StringComparison.Ordinal) < head.IndexOf(UsageText.ContextShareHeading, StringComparison.Ordinal));
-        Assert.True(head.IndexOf(UsageText.ContextShareHeading, StringComparison.Ordinal) < head.IndexOf(UsageText.ContextDetailsHeading, StringComparison.Ordinal));
-        Assert.DoesNotContain(ScreenPane.RuleGlyph.ToString(), lines[header + 1], StringComparison.Ordinal);   // the first row, no rule
-        Assert.Contains(UsageText.PromptLabel, lines[header + 1], StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, l => l.Contains("Tokens", StringComparison.Ordinal) && l.Contains("Share", StringComparison.Ordinal) && l.Contains("Details", StringComparison.Ordinal));
+        int blank = lines.FindIndex(l => l.Trim().Length == 0);
+        Assert.True(blank >= 0);
+        Assert.DoesNotContain(ScreenPane.RuleGlyph.ToString(), lines[blank + 1], StringComparison.Ordinal);   // the first row, no rule
+        Assert.Contains(UsageText.PromptLabel, lines[blank + 1], StringComparison.Ordinal);
 
-        // Every share ends in the Share heading's last cell.
-        int shareEnd = head.IndexOf(UsageText.ContextShareHeading, StringComparison.Ordinal) + UsageText.ContextShareHeading.Length;
+        // Every share ends in one column, the widest share's last cell.
         var rows = UsageText.ContextRows(facts).Where(r => r.Share is not null).ToList();
         Assert.NotEmpty(rows);
-        foreach (var row in rows)
+        var ends = rows.Select(row =>
         {
             string line = lines.First(l => l.Contains(UsageText.RowLabel(row), StringComparison.Ordinal) && l.Contains(row.Share!, StringComparison.Ordinal));
-            Assert.Equal(shareEnd, line.IndexOf(row.Share!, StringComparison.Ordinal) + row.Share!.Length);
-        }
+            return line.IndexOf(row.Share!, StringComparison.Ordinal) + row.Share!.Length;
+        }).Distinct().ToList();
+        Assert.Single(ends);
     }
 
     [Fact]
     public void WithoutAWindow_ThereIsNoShareColumn()
     {
-        var lines = Drawn(UsageText.ContextTab(UsageContextTests.Facts(null), 120), 120);
-        string head = lines.First(l => l.Contains(UsageText.ContextTokensHeading, StringComparison.Ordinal) && l.Contains(UsageText.ContextDetailsHeading, StringComparison.Ordinal));
-        Assert.DoesNotContain(UsageText.ContextShareHeading, head, StringComparison.Ordinal);
-        Assert.Contains(UsageText.ContextDetailsHeading, head, StringComparison.Ordinal);
+        var facts = UsageContextTests.Facts(null);
+        var lines = Drawn(UsageText.ContextTab(facts, 120), 120);
+        var rows = UsageText.ContextRows(facts);
+        Assert.All(rows, r => Assert.Null(r.Share));
+        string prompt = lines.First(l => l.Contains(UsageText.PromptLabel, StringComparison.Ordinal));
+        Assert.DoesNotContain("%", prompt, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void TheStops_StillLandOnTheRows_UnderTheHeadings()
+    public void TheStops_StillLandOnTheRows_UnderTheLegend()
     {
         var facts = UsageContextTests.Facts(Window);
         var layout = UsageText.StatisticsLayout(new TokenTally(), facts, [], Sessions.ModelBests.None, null, 120);
         var lines = Drawn(layout.Content, 120);
-        int header = lines.FindIndex(l => l.Contains(UsageText.ContextTokensHeading, StringComparison.Ordinal) && l.Contains(UsageText.ContextDetailsHeading, StringComparison.Ordinal));
-        Assert.True(header >= 0);
-        Assert.Equal(header + 1, layout.Stops[0]);   // right under the headings, no rule (2026-11-30, Item #8)
-        Assert.Contains(layout.StopRows[0].Label, lines[layout.Stops[0]], StringComparison.Ordinal);
+        int first = layout.Stops[0];
+        Assert.Equal("", lines[first - 1].Trim());   // right under the blank, no headings since 2026-12-07 (the user's ask)
+        Assert.Contains(layout.StopRows[0].Label, lines[first], StringComparison.Ordinal);
     }
 
     // ---- History's parts (Item #31) ----

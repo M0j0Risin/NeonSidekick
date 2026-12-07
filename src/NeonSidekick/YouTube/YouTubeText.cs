@@ -15,11 +15,38 @@ public static class YouTubeText
     /// <summary>Where a key comes from: the steps, short enough for a tool result and the menu row's description.</summary>
     public const string KeySteps = "in the Google Cloud Console (console.cloud.google.com), create a project, enable YouTube Data API v3 under APIs & Services › Library, then create an API key under Credentials and restrict it to that API";
 
-    /// <summary>No key set: the search was not asked.</summary>
-    public const string NoKey = "Error: YouTube search needs a YouTube Data API key, and none is set. The user can add one as YouTube API key on /tools › Apps › YouTube (or NEONSIDEKICK_YOUTUBE_API_KEY): " + KeySteps + ". Playing a video by its id or link needs no key.";
+    /// <summary>
+    /// No key set: the listing was not asked. Since 2026-12-07 (the keyless search) only a playlist's listing needs the key, so the
+    /// sentence says so; searching and playing need none.
+    /// </summary>
+    public const string NoKey = "Error: listing a playlist's videos needs a YouTube Data API key, and none is set. The user can add one as YouTube API key on /tools › Apps › YouTube (or NEONSIDEKICK_YOUTUBE_API_KEY): " + KeySteps + ". Searching, and playing a video or playlist by its id or link, need no key.";
 
-    /// <summary><c>/youtube &lt;words&gt;</c> with no key: the user's own sentence (the tool's says "the user can").</summary>
-    public const string NoKeyForUser = "Searching YouTube needs a YouTube Data API key: add one as YouTube API key on /tools › Apps › YouTube. To make one, " + KeySteps + ". Playing a video by its id or link needs none.";
+    /// <summary>
+    /// The note leading a search's answer when the key was refused and the page was read (2026-12-07): never a broken key hidden. Pinned.
+    /// </summary>
+    public static string KeyRefusedNote(YouTubeFailure failure) => "The YouTube key was refused (" + failure switch
+    {
+        YouTubeFailure.Quota => "quota used up",
+        YouTubeFailure.KeyInvalid => "not valid or expired",
+        YouTubeFailure.NotEnabled => "YouTube Data API v3 isn't enabled on its project",
+        YouTubeFailure.KeyRestricted => "its restrictions refuse this app",
+        _ => "refused",
+    } + "); this search read YouTube's page.";
+
+    /// <summary>A saved order the page can't sort by (2026-12-07): the search sorted by relevance, said first. Pinned.</summary>
+    public static string SavedOrderNote(string order) => "Sorted by relevance: sorting by " + order + " needs the YouTube API key.";
+
+    /// <summary>An asked-for order the page can't sort by, with no key (2026-12-07). Pinned.</summary>
+    public static string OrderNeedsKey(string order) => "sorting by " + order + " needs the YouTube API key; leave the order out, or use relevance or views";
+
+    /// <summary>Strict safe search with no key (2026-12-07): never searched unfiltered. Pinned.</summary>
+    public const string StrictNeedsKey = "strict safe search needs the YouTube API key";
+
+    /// <summary>The page didn't read (2026-12-07, <see cref="YouTubeFailure.PageChanged"/>). Pinned.</summary>
+    public const string PageChanged = "Error: YouTube's page didn't read as expected; a YouTube API key makes search dependable.";
+
+    /// <summary>An answer led by the search's <see cref="YouTubeSearchOutcome.Note"/> on its own line (2026-12-07), or the answer alone.</summary>
+    public static string WithNote(string note, string answer) => string.IsNullOrEmpty(note) ? answer : note + "\n" + answer;
 
     /// <summary>youtube_search with nothing to look for.</summary>
     public const string EmptyQuery = "Error: \"query\" is empty; say what to look for.";
@@ -44,6 +71,8 @@ public static class YouTubeText
         YouTubeFailure.Timeout => "Error: YouTube did not answer within " + YouTubeDataApi.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds; try again.",
         YouTubeFailure.BadFilter => "Error: YouTube refused the search's filters (" + (detail.Length > 0 ? detail : "no reason given") + ").",
         YouTubeFailure.NotFound => "Error: YouTube lists no such public playlist" + (detail.Length > 0 ? " (" + detail + ")" : "") + ": it may be private, removed, or a mix made for one viewer, which only plays. Playing it by its link may still work.",
+        YouTubeFailure.PageChanged => PageChanged,
+        YouTubeFailure.KeyOnly => "Error: " + (detail.Length > 0 ? detail : "that needs the YouTube API key") + ".",
         _ => "Error: the YouTube search failed (" + (detail.Length > 0 ? detail : "no reason given") + ").",
     };
 
@@ -101,7 +130,8 @@ public static class YouTubeText
     // subscribers and videos; then its id when asked for.
     private static IEnumerable<string> Facts(YouTubeHit hit, bool withId, bool withYear = true, bool fenced = false)
     {
-        string year = withYear ? hit.Published?.Year.ToString(CultureInfo.InvariantCulture) ?? "" : "";
+        // An approximate year (2026-12-07, the keyless search: worked out from "4y ago") reads ~2022.
+        string year = withYear && hit.Published is { } published ? (hit.PublishedApprox ? "~" : "") + published.Year.ToString(CultureInfo.InvariantCulture) : "";
         string count = hit.Count is { } n ? Views(n) + (n == 1 ? " video" : " videos") : "";
         var parts = hit.Kind switch
         {
@@ -189,6 +219,115 @@ public static class YouTubeText
     /// </summary>
     private static string Outside(string? text, bool fenced) =>
         fenced ? Llm.Tools.UntrustedText.QuoteOr(text, text ?? "") : text ?? "";
+
+    // ── Chapters (2026-12-07, feature idea #52) ─────────────────────────────
+
+    /// <summary>The most chapters an answer lists; the rest are counted (<c>+n more</c>).</summary>
+    public const int MaxChaptersListed = 30;
+
+    /// <summary>The chapters couldn't be read in time (the watch page, and the key's description, failed or are still on the way). Pinned.</summary>
+    public const string ChaptersUnread = "chapters: not read yet";
+
+    /// <summary>A chapter asked for on a video without any. Pinned.</summary>
+    public const string NoChapters = "Error: this video has no chapters.";
+
+    /// <summary>A chapter asked for before its chapters could be read. Pinned.</summary>
+    public const string ChaptersNotRead = "Error: the video's chapters couldn't be read yet; try again in a moment.";
+
+    /// <summary>A chapter asked for with nothing open to read them from: no YouTube video playing. Pinned.</summary>
+    public const string NoChaptersHere = "Error: chapters are a YouTube video's; none is playing.";
+
+    /// <summary>
+    /// The chapter <paramref name="position"/> is in, as a status line: <c>chapter 3/12 · Setup (4:10–9:55)</c>; the last one's end the
+    /// video's length. Empty before the first. The title fenced for the model.
+    /// </summary>
+    public static string ChapterNow(IReadOnlyList<YouTubeChapter> chapters, double position, double duration, bool fenced = false)
+    {
+        ArgumentNullException.ThrowIfNull(chapters);
+        if (YouTubeChapters.At(chapters, position) is not { } chapter)
+        {
+            return "";
+        }
+
+        return "chapter " + chapter.Number.ToString(CultureInfo.InvariantCulture) + "/" + chapters.Count.ToString(CultureInfo.InvariantCulture)
+            + " · " + Outside(chapter.Title, fenced) + " (" + Span(chapters, chapter, duration) + ")";
+    }
+
+    /// <summary>
+    /// The chapters as numbered lines (<c>3. 4:10 Setup</c>), at most <see cref="MaxChaptersListed"/> then <c>+n more</c>; the one
+    /// <paramref name="position"/> is in marked <c>▸</c> when given.
+    /// </summary>
+    public static IReadOnlyList<string> ChapterLines(IReadOnlyList<YouTubeChapter> chapters, double? position = null, bool fenced = false)
+    {
+        ArgumentNullException.ThrowIfNull(chapters);
+        var current = position is { } at ? YouTubeChapters.At(chapters, at) : null;
+        var lines = chapters.Take(MaxChaptersListed)
+            .Select(c => (ReferenceEquals(c, current) ? "▸ " : "") + c.Number.ToString(CultureInfo.InvariantCulture) + ". " + YouTubeIds.FormatTime(c.Start) + " " + Outside(c.Title, fenced))
+            .ToList();
+        if (chapters.Count > MaxChaptersListed)
+        {
+            lines.Add("+" + (chapters.Count - MaxChaptersListed).ToString(CultureInfo.InvariantCulture) + " more");
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    /// <c>youtube_status</c>'s chapter part (2026-12-07): the chapter playing and the list under <c>chapters:</c>; <see cref="ChaptersUnread"/>
+    /// when they weren't read; empty for a video without any.
+    /// </summary>
+    public static string ChapterStatus(YouTubeChapterRead read, double position, double duration, bool fenced = false)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        if (!read.Read)
+        {
+            return ChaptersUnread;
+        }
+
+        if (read.Chapters.Count == 0)
+        {
+            return "";
+        }
+
+        var lines = new List<string>();
+        if (ChapterNow(read.Chapters, position, duration, fenced) is { Length: > 0 } now)
+        {
+            lines.Add(now);
+        }
+
+        lines.Add("chapters:");
+        lines.AddRange(ChapterLines(read.Chapters, null, fenced));
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>A chapter's span: <c>4:10–9:55</c>, its end the next one's start or the video's length.</summary>
+    public static string Span(IReadOnlyList<YouTubeChapter> chapters, YouTubeChapter chapter, double duration)
+    {
+        double end = YouTubeChapters.EndOf(chapters, chapter, duration);
+        return YouTubeIds.FormatTime(chapter.Start) + (end > chapter.Start ? "–" + YouTubeIds.FormatTime(end) : "");
+    }
+
+    /// <summary>A chapter asked for by a number or name none has (2026-12-07): what there is, listed. Pinned.</summary>
+    public static string NotAChapter(string text, IReadOnlyList<YouTubeChapter> chapters, bool fenced = false) =>
+        "Error: no chapter is \"" + text + "\". The chapters: " + string.Join(", ", chapters.Take(MaxChaptersListed).Select(c => c.Number.ToString(CultureInfo.InvariantCulture) + ". " + Outside(c.Title, fenced)))
+        + (chapters.Count > MaxChaptersListed ? ", +" + (chapters.Count - MaxChaptersListed).ToString(CultureInfo.InvariantCulture) + " more" : "") + ".";
+
+    /// <summary>A name that matches several chapters (2026-12-07): they're listed, to say which. Pinned.</summary>
+    public static string SeveralChapters(string text, IReadOnlyList<YouTubeChapter> matches, bool fenced = false) =>
+        "Error: \"" + text + "\" matches several chapters: " + string.Join(", ", matches.Select(c => c.Number.ToString(CultureInfo.InvariantCulture) + ". " + Outside(c.Title, fenced))) + "; say which by its number.";
+
+    /// <summary>The spinner's words while a video's chapters are read (2026-12-07).</summary>
+    public const string ReadingChapters = "Reading the video's chapters…";
+
+    /// <summary>The chapters picker's hint row (2026-12-07). Pinned.</summary>
+    public const string ChaptersPickKeys = "Enter = go to the chapter · Esc = back";
+
+    /// <summary>The chapters picker's title (2026-12-07).</summary>
+    public static string ChaptersPickTitle(string title) => "Chapters · " + title;
+
+    /// <summary>The picker's row for a chapter: its number, start and title.</summary>
+    public static string ChapterRow(YouTubeChapter chapter) =>
+        chapter.Number.ToString(CultureInfo.InvariantCulture) + ". " + YouTubeIds.FormatTime(chapter.Start) + "  " + chapter.Title;
 
     /// <summary>The picker's title over a playlist's entries (2026-10-08).</summary>
     public static string PlaylistPickTitle(YouTubePlaylist playlist)
@@ -502,7 +641,7 @@ public static class YouTubeText
     public const string HelpSummary = "search and play YouTube videos";
 
     /// <summary>A <c>/youtube</c> verb without what it needs.</summary>
-    public const string CommandUsage = "/youtube [<words> | play <id|link> [<time>] | play <playlist|link> [<entry>] | next | previous | entry <n> | playlist [<id|link>] | pause | resume | seek <time> | volume <0-100> | mute | unmute | close | status | save [<id|link>|playlist] | list [--clear] | unsave <n|id|link> | search [--switches] <words>]";
+    public const string CommandUsage = "/youtube [<words> | play <id|link> [<time>] | play <playlist|link> [<entry>] | next | previous | entry <n> | playlist [<id|link>] | pause | resume | seek <time> | chapters | chapter <n|name> | volume <0-100> | mute | unmute | close | status | save [<id|link>|playlist] | list [--clear] | unsave <n|id|link> | search [--switches] <words>]";
 
     // ── The saved videos (2026-10-07, the user's ask) ─────────────────────────
 

@@ -44,7 +44,14 @@ public sealed record HfLocal(
 }
 
 /// <summary>A quant's fit: the bytes counted (exact, or the estimate), whether they are exact, and the mark (null with no marks).</summary>
-public sealed record HfQuantFit(HfQuant Quant, long Bytes, bool Exact, FitMark? Mark);
+public sealed record HfQuantFit(HfQuant Quant, long Bytes, bool Exact, FitMark? Mark)
+{
+    /// <summary>
+    /// A label the embedded llama.cpp can't load (2026-12-07, <see cref="HfQuants.ForkOnly"/>): listed with its bytes, but no mark and no context
+    /// (<see cref="HfText.ForkOnlyNote"/> in their place), and never a best fit.
+    /// </summary>
+    public bool ForkOnly => HfQuants.IsForkOnly(Quant.Label);
+}
 
 /// <summary>
 /// The fit marks for Hugging Face quants (2026-12-05), counted exactly as the embedded list counts a catalog model (<see cref="EmbeddedFit.LoadBytes"/>
@@ -79,6 +86,13 @@ public sealed class HfFit
 
     /// <summary>Whether quants get marks.</summary>
     public bool HasMarks => Service && WhyNone is null;
+
+    /// <summary>
+    /// The fit marks' legend for these settings (2026-12-07, the user's ask, as <c>/server</c>'s since 2026-12-06): no <c>🐢 partly on the CPU</c>
+    /// under <i>Embedded VRAM only</i>, where a model too big reads 🚫 (<see cref="EmbeddedFit.CanBePartlyCpu"/>). Every <c>/hf</c> place that
+    /// shows the legend, the tools' text included, reads it, so the model is never told of a mark it can't see.
+    /// </summary>
+    public string MarksLegend => EmbeddedLlmText.FitMarksLegendFor(EmbeddedFit.CanBePartlyCpu(Effective));
 
     /// <summary>What a start may fill, or null without marks.</summary>
     public long? Usable => HasMarks ? EmbeddedFit.Usable(GpuBytes!.Value, Effective) : null;
@@ -125,7 +139,7 @@ public sealed class HfFit
             long? bytes = quant.Bytes ?? (repo.Params is { } p ? HfQuants.Estimate(p, quant.Label) : null);
             if (bytes is { } b)
             {
-                list.Add(new HfQuantFit(quant, b, quant.Bytes is not null, Mark(repo, b)));
+                list.Add(new HfQuantFit(quant, b, quant.Bytes is not null, HfQuants.IsForkOnly(quant.Label) ? null : Mark(repo, b)));
             }
         }
 
@@ -134,11 +148,12 @@ public sealed class HfFit
 
     /// <summary>
     /// A row's best fit: the biggest quant marked ✅; if none, the biggest ⚠️; if none, the smallest with its 🐢 or 🚫. Without marks, Q4_K_M or
-    /// the middle quant, unmarked. Null when no quant's size can be had.
+    /// the middle quant, unmarked. Null when no quant's size can be had. A fork-only quant is never one (2026-12-07, <see cref="HfQuantFit.ForkOnly"/>),
+    /// so a repo of only those has none.
     /// </summary>
     public HfQuantFit? Best(HfRepo repo)
     {
-        var quants = Quants(repo).OrderBy(q => q.Bytes).ToList();
+        var quants = Quants(repo).Where(q => !q.ForkOnly).OrderBy(q => q.Bytes).ToList();
         if (quants.Count == 0)
         {
             return null;
@@ -191,6 +206,12 @@ public sealed class HfFit
     public (FitMark? Mark, HfContextPick? Pick) RowFor(HfRepo repo, HfQuantFit quant, HfKvShape? shape, long? modelContext)
     {
         ArgumentNullException.ThrowIfNull(quant);
+        if (quant.ForkOnly)
+        {
+            // Neither a mark nor a context (2026-12-07): Reconcile could give a mark back from the context.
+            return (null, null);
+        }
+
         if (shape is null)
         {
             return (quant.Mark, null);

@@ -23,7 +23,7 @@ public static class EmbeddedLlmText
     public const string NoneInstalled = "no embedded model is installed; install one in /settings › Local › Embedded › Embedded models";
 
     /// <summary>The note after a cancelled download: what is on disk stays.</summary>
-    public const string PausedNotice = "download paused; pick the model again to resume where it stopped";
+    public const string PausedNotice = "download paused; pick the model again or resume it in /downloads";
 
     /// <summary>A model list's detail: how many embedded models are installed (2026-11-23, review #38).</summary>
     public static string InstalledCount(int count) =>
@@ -177,21 +177,16 @@ public static class EmbeddedLlmText
     /// <summary>
     /// The fit marks' legend, the first line over marked rows (2026-11-20, the user's ask and layout: the legend was one sentence with the
     /// estimate's note until then, wrapping mid-phrase; the note itself went on 2026-12-02, the user's ask), built from <see cref="FitGlyph"/>
-    /// so the marks and their legend can't drift. Pinned.
-    /// </summary>
-    public static string FitMarksLegend => FitMarksLegendFor(partlyCpu: true);
-
-    /// <summary>
-    /// <see cref="FitMarksLegend"/>, with <c>🐢 partly on the CPU</c> only when <paramref name="partlyCpu"/> (2026-12-06, the user's ask:
+    /// so the marks and their legend can't drift; <c>🐢 partly on the CPU</c> only when <paramref name="partlyCpu"/> (2026-12-06, the user's ask:
     /// <c>/server</c> under <c>Embedded VRAM only</c>, where no row can be 🐢, doesn't explain a mark that can't show;
-    /// <see cref="EmbeddedFit.CanBePartlyCpu"/>). Pinned.
+    /// <see cref="EmbeddedFit.CanBePartlyCpu"/>). The always-🐢 <c>FitMarksLegend</c> went on 2026-12-07: every legend follows the settings now. Pinned.
     /// </summary>
     public static string FitMarksLegendFor(bool partlyCpu) =>
         FitGlyph(FitMark.Fits) + " fits · " + FitGlyph(FitMark.SmallContext) + " small context only · " + FitGlyph(FitMark.WontFit) + " won't fit"
         + (partlyCpu ? " · " + FitGlyph(FitMark.PartlyCpu) + " partly on the CPU" : "");
 
     /// <summary>
-    /// The capability columns' legend, the line under <see cref="FitMarksLegend"/> (2026-11-20, the user's ask: the columns had none),
+    /// The capability columns' legend, the line under <see cref="FitMarksLegendFor"/> (2026-11-20, the user's ask: the columns had none),
     /// built from the columns' own glyphs. Shown over every embedded list, marked or not. Pinned.
     /// </summary>
     public static string CapabilityLegend => CapabilityLegendFor(uncensored: true);

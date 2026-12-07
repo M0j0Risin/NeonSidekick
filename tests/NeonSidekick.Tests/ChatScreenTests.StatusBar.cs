@@ -286,7 +286,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("\n" + ChatScreen.ExitHint + "\n" + Row(""), output);
-        Assert.Contains("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", output);
+        Assert.Contains("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents · Botchat ") + "\n", output);
         Assert.DoesNotContain("› /settings", output);
     }
 

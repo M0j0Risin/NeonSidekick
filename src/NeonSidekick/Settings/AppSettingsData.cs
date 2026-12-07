@@ -696,12 +696,12 @@ public sealed class AppSettingsData
     /// Days a session is kept after its last turn: at startup and after a profile switch, sessions
     /// last updated longer ago are purged without a word (the <c>/sessions purge older</c> act run by
     /// the app). <c>0</c> keeps every session forever. <see cref="MinSessionRetentionDays"/> to
-    /// <see cref="MaxSessionRetentionDays"/>. 30 days by default since 2026-12-05 (the user's ask; 0, forever, until then): a profile that
+    /// <see cref="MaxSessionRetentionDays"/>. 365 days by default since 2026-12-07 (the user's ask; 30 from 2026-12-05, 0, forever, until then): a profile that
     /// saved its own value keeps it, so only a fresh one gets it. No variable.
     /// </summary>
     public int SessionRetentionDays { get; set; } = DefaultSessionRetentionDays;
 
-    public const int DefaultSessionRetentionDays = 30;
+    public const int DefaultSessionRetentionDays = 365;
 
     public const int MinSessionRetentionDays = 0;
 
@@ -1231,6 +1231,14 @@ public sealed class AppSettingsData
     /// model and connect, never with the LLM's key; display only. Read when the pane opens. No variable.
     /// </summary>
     public bool LlmSamplingFromHuggingFace { get; set; }
+
+    /// <summary>
+    /// Whether a model the built-in card table knows (<see cref="Llm.SamplingCards"/>) gets its card's sampling for the mode in force each
+    /// turn (2026-12-07, the user's pick: "card by default"): the thinking set while <c>/reasoning</c> is low to xhigh, the no-thinking set
+    /// under none, field by field below your own values (<see cref="Llm.LlmSampling.Resolve"/>). On by default; a <c>profile.json</c>
+    /// without it reads as on. Off, no card value is ever sent (the embedded launch keeps its card defaults). No reconnect, no variable.
+    /// </summary>
+    public bool LlmSamplingCards { get; set; } = true;
 
     // ─── TTS ────────────────────────────────────────────────────────────────────
 

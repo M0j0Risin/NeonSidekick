@@ -1241,7 +1241,7 @@ public sealed partial class SidekickApp
         var haTools = ChatScreen.HomeAssistantTools(ha, confirm: _headlessAllowances.Confirm(AllowKind.Ha), images: images, notAskedTail: AllowText.NotAskedTail(AllowKind.Ha), showsQuestion: false);
         Dictionary<string, string> HomeNotes() => ChatScreen.HomeToolNotes(ImageCodecs.Available, session.EmbeddedServer is { Vision: false });
         // The YouTube search (2026-10-05): no window headless, so youtube_search, and the saved videos (2026-10-07) to list and change.
-        var youTubeTools = ChatScreen.YouTubeTools(new YouTube.YouTubeDataApi(_web.Http), player: null, () => EffectiveSettings, _time, HeadlessYouTubeLibrary);
+        var youTubeTools = ChatScreen.YouTubeTools(HeadlessYouTubeSearch(), player: null, () => EffectiveSettings, _time, HeadlessYouTubeLibrary);
         // The Hugging Face tools (2026-12-05): they run headless; only /hf's pane doesn't.
         using var hfHub = new HuggingFace.HfHub(_web.Http, () => HuggingFace.HfHub.Key(EffectiveSettings));
         var huggingFaceTools = ChatScreen.HuggingFaceTools(hfHub, () => ChatScreen.HfFitFor(EffectiveSettings, session));
@@ -2137,9 +2137,11 @@ public sealed partial class SidekickApp
                         continue;
                     }
 
-                    if (YouTube.YouTubeDataApi.Key(EffectiveSettings) is not { } youTubeKey)
+                    // Only the playlist listing needs the key (2026-12-07: the search reads YouTube's page without one).
+                    string? youTubeKey = YouTube.YouTubeDataApi.Key(EffectiveSettings);
+                    if (youTubeKey is null && youTubeLine.Verb == YouTube.YouTubeVerb.Playlist)
                     {
-                        await HeadlessLineAsync("[error] " + (youTubeLine.Verb == YouTube.YouTubeVerb.Playlist ? YouTube.YouTubeText.NoKeyForPlaylist : YouTube.YouTubeText.NoKeyForUser)).ConfigureAwait(false);
+                        await HeadlessLineAsync("[error] " + YouTube.YouTubeText.NoKeyForPlaylist).ConfigureAwait(false);
                         continue;
                     }
 
@@ -2183,6 +2185,17 @@ public sealed partial class SidekickApp
                 if (LineParse(text) is (SlashCommand.Midi, _))
                 {
                     await HeadlessLineAsync("[error] " + Midi.MidiText.NotHeadlessError).ConfigureAwait(false);
+                    continue;
+                }
+
+                // /downloads (2026-12-07): the list as lines, clear its act; needs no LLM.
+                if (LineParse(text) is (SlashCommand.Downloads, var downloadArgs))
+                {
+                    foreach (string downloadLine in Downloads.DownloadText.Headless(downloadArgs, Downloads.DownloadRegistry.Current))
+                    {
+                        await HeadlessLineAsync(downloadLine).ConfigureAwait(false);
+                    }
+
                     continue;
                 }
 
@@ -4339,12 +4352,16 @@ public sealed partial class SidekickApp
         return chosen.Length == 0 ? (user ? Emojis.EmojiText.UserCleared : Emojis.EmojiText.Cleared) : Said(chosen);
     }
 
-    private async Task<string> HeadlessYouTubeAsync(YouTube.YouTubeCommandLine line, string key, CancellationToken cancellationToken)
+    // The search as the screen's (2026-12-07): the API with a key, YouTube's page without one.
+    private YouTube.YouTubeSearchRouter HeadlessYouTubeSearch() =>
+        YouTube.YouTubeSearchRouter.Over(_web.Http, () => Web.BrowserIdentity.ForHttp(_web.Browser.Identify(EffectiveSettings.WebBrowserPath)), _time);
+
+    private async Task<string> HeadlessYouTubeAsync(YouTube.YouTubeCommandLine line, string? key, CancellationToken cancellationToken)
     {
-        var api = new YouTube.YouTubeDataApi(_web.Http);
+        var api = HeadlessYouTubeSearch();
         if (line.Verb == YouTube.YouTubeVerb.Playlist)
         {
-            var listed = await api.PlaylistAsync(line.PlaylistId!, YouTube.YouTubeDataApi.MaxPlaylistEntries, key, cancellationToken).ConfigureAwait(false);
+            var listed = await api.PlaylistAsync(line.PlaylistId!, YouTube.YouTubeDataApi.MaxPlaylistEntries, key ?? "", cancellationToken).ConfigureAwait(false);
             return listed.Ok ? YouTube.YouTubeText.PlaylistEntries(listed.Playlist!, listed.Entries) : YouTube.YouTubeText.Failure(listed.Failure, listed.Detail);
         }
 
@@ -4355,8 +4372,8 @@ public sealed partial class SidekickApp
         }
 
         int count = YouTube.YouTubeDataApi.DefaultCount(EffectiveSettings);
-        var found = await api.SearchAsync(line.Text, count, filters, key, cancellationToken).ConfigureAwait(false);
-        return found.Ok ? YouTube.YouTubeText.Results(line.Text, found.Hits.Take(count).ToList(), filters.Kind) : YouTube.YouTubeText.Failure(found.Failure, found.Detail);
+        var found = await api.SearchAsync(line.Text, count, filters, key ?? "", cancellationToken).ConfigureAwait(false);
+        return YouTube.YouTubeText.WithNote(found.Note, found.Ok ? YouTube.YouTubeText.Results(line.Text, found.Hits.Take(count).ToList(), filters.Kind) : YouTube.YouTubeText.Failure(found.Failure, found.Detail));
     }
 
     /// <summary>
@@ -4493,13 +4510,13 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
     /// <summary>The picture the thumbnail browser's user picked (2026-10-04, <see cref="Viewer.ThumbsWindow.Picked"/>): the running screen moves the viewer and the strip (<see cref="ChatScreen.ThumbsPicked"/>). Any thread.</summary>
     public void ThumbsPicked(string path, Viewer.FavoriteSetOpen? set) => _screen?.ThumbsPicked(path, set);
 
-    /// <summary>The picture menu's Attach to the chat (2026-10-04, <see cref="Viewer.PictureMenu.Attach"/>): queued for the running screen's idle line. Any thread.</summary>
+    /// <summary>The picture menu's Attach to the chat (2026-10-04, <see cref="Viewer.PictureMenu.Attach"/>): queued for the running screen's idle line, or its live row under a reply (2026-12-07). Any thread.</summary>
     public void AttachPicture(string path) => _screen?.AttachPicture(path);
 
     /// <summary>The picture menu's Print (2026-10-04, <see cref="Viewer.PictureMenu.Print"/>): queued for the running screen's idle line. Any thread.</summary>
     public void PrintPicture(string path) => _screen?.PrintPicture(path);
 
-    /// <summary>The picture menus' Use as ComfyUI input… (2026-12-05): queued for the chat's idle line. A window's thread.</summary>
+    /// <summary>The picture menus' Use as ComfyUI input… (2026-12-05): queued for the chat's idle line, or its live row under a reply (2026-12-07). A window's thread.</summary>
     public void ComfyInputPicture(string path) => _screen?.ComfyInputPicture(path);
 
     /// <summary>Whether the picture menus offer Use as ComfyUI input… now (2026-12-05): a ComfyUI URL and a workflow that takes a picture.</summary>

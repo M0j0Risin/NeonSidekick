@@ -205,6 +205,7 @@ internal sealed partial class ChatScreen
         SlashCommand.Session => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,
         SlashCommand.Rename => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,
         SlashCommand.Process => hasArgs ? MidTurnClass.Quick : MidTurnClass.Pane,
+        SlashCommand.Downloads => hasArgs ? MidTurnClass.Quick : MidTurnClass.Pane,   // 2026-12-07: the pane over the reply; clear a line
         SlashCommand.Midi => hasArgs ? MidTurnClass.Quick : MidTurnClass.Pane,   // 2026-11-12: the fallback; the args overload reads the word
         SlashCommand.Update => hasArgs ? MidTurnClass.Quick : MidTurnClass.Pane,   // 2026-11-04, self-update: the offer over the reply; notes and cancel answer in lines, and rollback is the Pane above
         SlashCommand.Skills => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,
@@ -608,6 +609,10 @@ internal sealed partial class ChatScreen
                 // The bare /process (2026-10-05): its list over the reply; none yet is a line through the flow sink.
                 await ListProcessesAsync(_flow, cancellationToken).ConfigureAwait(false);
                 break;
+            case SlashCommand.Downloads:
+                // The bare /downloads (2026-12-07): its live list over the reply.
+                await ShowDownloadsAsync("", _flow, cancellationToken).ConfigureAwait(false);
+                break;
             case SlashCommand.Camera:
                 // /camera list (2026-10-04, the user's pick): its pane over the reply; the policy sends no other camera word here.
                 await ListCamerasAsync(_flow, cancellationToken).ConfigureAwait(false);
@@ -979,6 +984,10 @@ internal sealed partial class ChatScreen
             case SlashCommand.Process:
                 // /process <id> (2026-10-05): the window is its own thread, as the log window's.
                 OpenProcessWindow(args);
+                break;
+            case SlashCommand.Downloads:
+                // /downloads clear (2026-12-07): a line through the flow sink; any other word the usage.
+                await ShowDownloadsAsync(args, _flow, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Timer:
                 HandleTimer(args);

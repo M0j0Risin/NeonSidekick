@@ -182,9 +182,10 @@ internal sealed class HfMenu
 
     /// <summary>
     /// The list page for <paramref name="view"/>, and the repos behind its rows (none while a placeholder shows). One tab; the legend, the ghost,
-    /// the buttons (⟳, the hidden F5 and F6) and the search's caret sit on the page. The caption (2026-12-06, the user's layout): the legends as
-    /// the note, each item a button, then a rule, <c>Search:</c> with its caret, a rule (the blanks drawn as rules, the user's ask) and the
-    /// counts, whose <c>sorted by …</c> a click steps. Pure.
+    /// the buttons (⟳, the hidden F5 and F6) and the search's caret sit on the page. The caption (2026-12-06, the user's layout): the filter
+    /// legends as the note, each item a button, then a rule, <c>Search:</c> with its caret, a rule (the blanks drawn as rules, the user's ask) and
+    /// the counts, whose <c>sorted by …</c> a click steps. The fit marks' legend sits under the list (2026-12-07, the user's ask,
+    /// <see cref="MenuPage.ListNote"/>), after an empty row. Pure.
     /// </summary>
     public static (MenuPage Page, IReadOnlyList<HfRepo> Shown) ListPage(HfListView view)
     {
@@ -210,7 +211,7 @@ internal sealed class HfMenu
         string hint = HfText.ListHint(view.Text.Length > 0, view.Ghost is { Length: > 0 });
         // One tab, no sub-tabs (2026-12-06): the sort is the hidden button's, so ←/→ are the caret's.
         var tab = Leaf(new MenuTab(HfText.ListTab, rows), caption, hint, view.Text, placeholder);
-        var (note, legend) = Legend(fit, HfSearch.Lit(query), ShownFit(view.Text, view.FitChoice));
+        var (listNote, note, legend) = Legend(fit, HfSearch.Lit(query), ShownFit(view.Text, view.FitChoice));
         string sortTitle = HfText.Sorts[Math.Clamp(view.Sort, 0, HfText.Sorts.Count - 1)].Title;
         var page = MenuPage.Tabbed(HfText.Title, [tab], 0, hint) with
         {
@@ -229,6 +230,7 @@ internal sealed class HfMenu
             CaptionGrows = true,
             CaptionNote = note,
             CaptionButtons = legend,
+            ListNote = listNote,   // the fit marks' legend under the list (2026-12-07, the user's ask)
             CaptionGhost = view.Ghost is { Length: > 0 } ghost ? ghost : null,
             FilterMaxLength = FilterMaxLength,
             Footer = (_, row) => row >= 0 && row < shown.Count ? new MenuFooter(HfReport.Footer(shown[row], fit.Local)) { KeepLines = true } : null,
@@ -263,11 +265,13 @@ internal sealed class HfMenu
     }
 
     /// <summary>
-    /// The note's lines and their buttons (2026-12-06, the user's layout): the fit marks' legend as a plain line (<see cref="EmbeddedLlmText.FitNoneCaption"/>'s
-    /// reason without marks); the "this PC" row, the fit cycle (titled for <paramref name="choice"/>, lit unless any) then 📦 catalog and ✓ installed;
-    /// the capability row. Without the embedded service the capability row alone (no catalog, no marks).
+    /// The legend's parts (2026-12-06, the user's layout; the plain line under the list since 2026-12-07, the user's ask: two "✅ fits" stacked
+    /// read as a duplicate): the fit marks' legend as the page's <see cref="MenuPage.ListNote"/> (<see cref="HfFit.MarksLegend"/>, or
+    /// <see cref="EmbeddedLlmText.FitNoneCaption"/>'s reason without marks); the caption's note and its buttons, the "this PC" row (the fit
+    /// cycle titled for <paramref name="choice"/>, lit unless any, then 📦 catalog and ✓ installed) and the capability row. Without the embedded
+    /// service the capability row alone (no catalog, no marks) and no list note.
     /// </summary>
-    private static (string Note, IReadOnlyList<IReadOnlyList<MenuButton>?> Buttons) Legend(HfFit fit, IReadOnlySet<string> lit, HfFitChoice choice)
+    private static (string? ListNote, string Note, IReadOnlyList<IReadOnlyList<MenuButton>?> Buttons) Legend(HfFit fit, IReadOnlySet<string> lit, HfFitChoice choice)
     {
         IReadOnlyList<MenuButton> Row(IEnumerable<(string Title, string Word)> items) =>
             [.. items.Select(i => new MenuButton(i.Title, null, lit.Contains(i.Word)))];
@@ -275,18 +279,18 @@ internal sealed class HfMenu
         var capability = Row(HfText.CapabilityLegendItems);
         if (!fit.Service)
         {
-            return (HfText.ListLegendTail, [capability]);
+            return (null, HfText.ListLegendTail, [capability]);
         }
 
         var here = Row(HfText.HereLegendItems);
         if (fit.WhyNone is { } why)
         {
-            return (EmbeddedLlmText.FitNoneCaption(why) + "\n" + HfText.HereLegend(null) + "\n" + HfText.ListLegendTail, [null, here, capability]);
+            return (EmbeddedLlmText.FitNoneCaption(why), HfText.HereLegend(null) + "\n" + HfText.ListLegendTail, [here, capability]);
         }
 
         string cycle = HfText.FitCycleTitle(choice);
         IReadOnlyList<MenuButton> thisPc = [new MenuButton(cycle, null, choice != HfFitChoice.Any), .. here];
-        return (EmbeddedLlmText.FitMarksLegend + "\n" + HfText.HereLegend(cycle) + "\n" + HfText.ListLegendTail, [null, thisPc, capability]);
+        return (fit.MarksLegend, HfText.HereLegend(cycle) + "\n" + HfText.ListLegendTail, [thisPc, capability]);
     }
 
     /// <summary>The cycle's next step: fits → won't fit → any → fits.</summary>
@@ -936,7 +940,8 @@ internal sealed class HfMenu
 
         bool context = state.Shape is not null && fit.HasMarks;
         var columns = QuantColumnsOf(repo, quants, fit, context ? state.Shape : null, state.HeaderContext ?? repo.Context);
-        lines.Add(new Markup(Theme.DimMarkup(TextCells.Cut(HeadingRow(columns, context ? fit.ContextHeading() : null), width))));
+        // The column's heading whenever it is drawn: a fork-only quant's note takes it with no header read (2026-12-07).
+        lines.Add(new Markup(Theme.DimMarkup(TextCells.Cut(HeadingRow(columns, columns.Context > 0 ? fit.ContextHeading() : null), width))));
         bool estimate = false;
         foreach (var q in quants)
         {
@@ -1037,7 +1042,7 @@ internal sealed class HfMenu
         var names = quants.Select(q => q.Quant.Title).Concat([HfText.QuantHeading(null, false)[0], HfText.MmprojName, HfText.DrafterName, HfText.OtherName]);
         int label = names.Max(TextCells.Width);
         int context = 0;
-        if (shape is not null)
+        if (shape is not null || quants.Any(q => q.ForkOnly))   // a fork-only quant's note takes the column too (2026-12-07)
         {
             context = Math.Max(TextCells.Width(fit.ContextHeading()), quants.Select(q => TextCells.Width(ContextOf(repo, q, fit, shape, modelContext))).DefaultIfEmpty(0).Max());
         }
@@ -1046,7 +1051,7 @@ internal sealed class HfMenu
     }
 
     private static string ContextOf(HfRepo repo, HfQuantFit q, HfFit fit, HfKvShape? shape, long? modelContext) =>
-        fit.RowFor(repo, q, shape, modelContext).Pick is { } pick ? HfReport.ContextWords(pick, fit) : "";
+        q.ForkOnly ? HfText.ForkOnlyNote : fit.RowFor(repo, q, shape, modelContext).Pick is { } pick ? HfReport.ContextWords(pick, fit) : "";
 
     /// <summary>The table's heading, its cells set to <see cref="QuantRow"/>'s widths. Pure.</summary>
     public static string HeadingRow(HfQuantColumns columns, string? context)
@@ -1087,35 +1092,38 @@ internal sealed class HfMenu
         ArgumentNullException.ThrowIfNull(columns);
         // The mark and the context from one reckoning (2026-12-07, review #23), so a row never reads ⚠️ beside —.
         var (rowMark, pick) = fit.RowFor(repo, q, shape, modelContext);
-        var cells = new List<(string Text, bool Accent)>
+        var cells = new List<(string Text, bool Accent, bool Dim)>
         {
-            ("  " + TextCells.Cell(rowMark is { } m ? EmbeddedLlmText.FitGlyph(m) : "", 2) + " ", false),
-            (TextCells.Cell(q.Quant.Title, columns.Label), named),
+            ("  " + TextCells.Cell(rowMark is { } m ? EmbeddedLlmText.FitGlyph(m) : "", 2) + " ", false, false),
+            (TextCells.Cell(q.Quant.Title, columns.Label), named, false),
         };
         string size = (q.Exact ? "" : "~") + HfText.Gb(q.Bytes);
-        cells.Add((" " + new string(' ', Math.Max(0, HfQuantColumns.SizeCells - TextCells.Width(size))) + size + "  ", false));
+        cells.Add((" " + new string(' ', Math.Max(0, HfQuantColumns.SizeCells - TextCells.Width(size))) + size + "  ", false, false));
         if (columns.Context > 0)
         {
-            cells.Add((TextCells.Cell(pick is null ? "" : HfReport.ContextWords(pick, fit), columns.Context) + " ", false));
+            // A fork-only quant's cell names why it has neither a mark nor a context (2026-12-07), dim.
+            cells.Add(q.ForkOnly
+                ? (TextCells.Cell(HfText.ForkOnlyNote, columns.Context) + " ", false, true)
+                : (TextCells.Cell(pick is null ? "" : HfReport.ContextWords(pick, fit), columns.Context) + " ", false, false));
         }
 
         var entry = fit.Local.EntryFor(repo, q.Quant);
         bool runningEntry = entry is not null && fit.Local.Running is { } r && entry.Id == r.Id;
         string marks = TextCells.Cell(entry is not null ? HfText.CatalogGlyph : "", 2) + " "
             + TextCells.Cell(entry is not null && fit.Local.Installed(entry) ? HfText.InstalledGlyph : "", 1);
-        cells.Add((TextCells.Cell(marks, HfQuantColumns.MarksCells) + "  ", false));
+        cells.Add((TextCells.Cell(marks, HfQuantColumns.MarksCells) + "  ", false, false));
         if (columns.Running)
         {
             string versus = runningEntry ? HfText.RunningCell
                 : fit.Local.Running is { } running ? HfText.VsRunning(q.Bytes - running.Model.Bytes)
                 : "";
-            cells.Add((TextCells.Cell(versus, HfQuantColumns.RunningCells) + " ", false));
+            cells.Add((TextCells.Cell(versus, HfQuantColumns.RunningCells) + " ", false, false));
         }
 
-        cells.Add((UntrustedText.OneLine(q.Quant.Shown), false));
+        cells.Add((UntrustedText.OneLine(q.Quant.Shown), false, false));
         var markup = new System.Text.StringBuilder();
         int left = width;
-        foreach (var (text, accent) in cells)
+        foreach (var (text, accent, dim) in cells)
         {
             if (left <= 0)
             {
@@ -1124,7 +1132,7 @@ internal sealed class HfMenu
 
             string shown = TextCells.Width(text) <= left ? text : TextCells.Cut(text, left);
             left -= TextCells.Width(shown);
-            markup.Append(accent ? Theme.AccentMarkup(shown) : Markup.Escape(shown));
+            markup.Append(accent ? Theme.AccentMarkup(shown) : dim ? Theme.DimMarkup(shown) : Markup.Escape(shown));
         }
 
         return markup.ToString();

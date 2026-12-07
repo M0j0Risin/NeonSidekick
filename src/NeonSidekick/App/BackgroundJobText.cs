@@ -75,12 +75,12 @@ public static class BackgroundJobText
     /// <summary>The cancelled notice when the warm-up's 🫖 is double-clicked (2026-12-02).</summary>
     public const string WarmupCancelled = WarmupGlyph + " warm-up cancelled; the first message reads the whole prompt";
 
-    /// <summary>The notice as an embedded download starts behind the line.</summary>
+    /// <summary>The notice as an embedded download starts behind the line; /downloads named since 2026-12-07 (a double-click on 📥 opens it, no pause).</summary>
     public static string DownloadStarted(EmbeddedModel model) =>
-        $"{DownloadGlyph} downloading {model.Display} in the background; double-click {DownloadGlyph} on the lower rule to pause";
+        $"{DownloadGlyph} downloading {model.Display} in the background; /downloads pauses or cancels it";
 
     /// <summary>The same model picked again while it downloads.</summary>
-    public static string AlreadyDownloading(EmbeddedModel model) => $"{model.Display} is already downloading ({DownloadGlyph} on the lower rule)";
+    public static string AlreadyDownloading(EmbeddedModel model) => $"{model.Display} is already downloading or queued (/downloads)";
 
     /// <summary>A download that finished after another server was picked: installed, not switched to.</summary>
     public static string InstalledNotSwitched(EmbeddedModel model) => $"{model.Display} installed; pick it in /server to use it";

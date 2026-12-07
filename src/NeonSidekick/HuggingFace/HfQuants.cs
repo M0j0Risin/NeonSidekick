@@ -50,7 +50,27 @@ public static partial class HfQuants
         ["Q2_K"] = 2.96, ["Q3_K_S"] = 3.5, ["Q3_K_M"] = 3.91, ["Q3_K_L"] = 4.27, ["Q4_0"] = 4.5, ["Q4_1"] = 5.0, ["Q4_K_S"] = 4.58, ["Q4_K_M"] = 4.85,
         ["Q5_0"] = 5.5, ["Q5_1"] = 6.0, ["Q5_K_S"] = 5.54, ["Q5_K_M"] = 5.69, ["Q6_K"] = 6.56, ["Q8_0"] = 8.5,
         ["MXFP4"] = 4.25, ["MXFP4_MOE"] = 4.25, ["NVFP4"] = 4.5, ["BF16"] = 16, ["F16"] = 16, ["F32"] = 32,
+        // The 2-bit packs of ternary models (2026-12-07, the user's find: prism-ml/Ternary-Bonsai-27B-gguf): Q2_0 and PQ2_0 7.17 GB of 27B
+        // (group-128), Q2_G64 7.59 GB (group-64).
+        ["Q2_0"] = 2.125, ["PQ2_0"] = 2.125, ["Q2_G64"] = 2.25,
     };
+
+    /// <summary>
+    /// Labels the embedded (upstream) llama.cpp can't load (2026-12-07, the user's pick: "list all, mark fork-only"): the Files tab and <c>hf_repo</c>
+    /// show <see cref="HfText.ForkOnlyNote"/> in place of a mark and a context, and none is ever a best fit. By name, because the name is what
+    /// says it: <c>prism-ml</c>'s card says upstream's Q2_0 packing is group-64 and ships that as <c>Q2_g64</c>, while its <c>Q2_0</c> and
+    /// <c>PQ2_0</c> are the PrismML fork's group-128 packs. <c>Q2_G64</c> is a normal quant. Pinned.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ForkOnly = new HashSet<string>(StringComparer.Ordinal) { "PQ2_0", "Q2_0" };
+
+    /// <summary>Whether <paramref name="label"/> is <see cref="ForkOnly"/> (<c>UD-</c> looked past, any case).</summary>
+    public static bool IsForkOnly(string label) => ForkOnly.Contains(Bare(label.ToUpperInvariant()));
+
+    /// <summary>
+    /// llama.cpp's own sidecar names (2026-12-07, the user's find: a <c>-dspark-</c> drafter read as the model): one list for
+    /// <see cref="IsDrafter"/> and <see cref="HfReport.TagCandidates"/>, so the two can't drift apart again. Pinned.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Sidecars = ["mtp-", "dflash-", "eagle3-", "dspark-"];
 
     /// <summary>A label the table lacks (Unsloth's <c>Q4_K_XL</c>, <c>Q6_K_L</c>…) takes its family's figure times this: within −7 % to +9 % of nine live labels. Pinned.</summary>
     public const double UnlistedFactor = 1.05;
@@ -59,7 +79,7 @@ public static partial class HfQuants
     public static readonly IReadOnlyList<string> Fixed =
         ["Q2_K", "Q3_K_M", "Q4_K_M", "Q4_K_S", "Q5_K_M", "Q5_K_S", "Q6_K", "Q8_0", "IQ1_S", "IQ2_XXS", "IQ3_XXS", "IQ4_XS", "BF16", "F16", "MXFP4"];
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9])(UD-)?(IQ[1-4]_(?:XXS|XS|NL|S|M)|Q[2-8]_K(?:_(?:XXL|XL|L|M|S))?|Q[4-8]_[01]|MXFP4_MOE|MXFP4|NVFP4|BF16|F16|F32)(?![A-Za-z0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![A-Za-z0-9])(UD-)?(PQ2_0|Q2_G64|Q2_0|IQ[1-4]_(?:XXS|XS|NL|S|M)|Q[2-8]_K(?:_(?:XXL|XL|L|M|S))?|Q[4-8]_[01]|MXFP4_MOE|MXFP4|NVFP4|BF16|F16|F32)(?![A-Za-z0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LabelPattern();
 
     [GeneratedRegex(@"-(\d{5})-of-(\d{5})(?=\.gguf$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -90,9 +110,14 @@ public static partial class HfQuants
     /// <summary>A vision projector: the name contains <c>mmproj</c> anywhere (mradermacher's <c>X.mmproj-Q8_0.gguf</c> must never read as a Q8_0 quant).</summary>
     public static bool IsMmproj(string path) => FileName(path).Contains("mmproj", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>A drafter: under an <c>MTP/</c> folder, or an <c>mtp-*</c> file.</summary>
+    /// <summary>
+    /// A drafter: under an <c>MTP/</c> folder, an <c>mtp-*</c> file, or a file whose name holds one of llama.cpp's <see cref="Sidecars"/> anywhere,
+    /// case-sensitive as llama.cpp's own check (2026-12-07, the user's find: <c>X-dspark-Q4_1.gguf</c> read as a Q4_1 quant), so a quant's
+    /// <c>NVFP4-MTP-HIGH</c> tier stays a quant.
+    /// </summary>
     public static bool IsDrafter(string path) =>
-        path.StartsWith("MTP/", StringComparison.OrdinalIgnoreCase) || FileName(path).StartsWith("mtp-", StringComparison.OrdinalIgnoreCase);
+        path.StartsWith("MTP/", StringComparison.OrdinalIgnoreCase) || FileName(path).StartsWith("mtp-", StringComparison.OrdinalIgnoreCase)
+        || Sidecars.Any(s => FileName(path).Contains(s, StringComparison.Ordinal));
 
     /// <summary>Importance-matrix data (<c>imatrix_unsloth.gguf</c>, <c>X.imatrix</c>), never a quant.</summary>
     public static bool IsImatrixData(string path) => FileName(path).Contains("imatrix", StringComparison.OrdinalIgnoreCase);
@@ -295,7 +320,13 @@ public static partial class HfQuants
             yield return "I";
         }
 
-        if (labels.Any(l => l.StartsWith('Q') && (l.EndsWith("_0", StringComparison.Ordinal) || l.EndsWith("_1", StringComparison.Ordinal))))
+        // The 2-bit packs a family of their own (2026-12-07): "_0/_1: older and simpler" is wrong for them.
+        if (labels.Any(TwoBitPack))
+        {
+            yield return "2";
+        }
+
+        if (labels.Any(l => !TwoBitPack(l) && l.StartsWith('Q') && (l.EndsWith("_0", StringComparison.Ordinal) || l.EndsWith("_1", StringComparison.Ordinal))))
         {
             yield return "0";
         }
@@ -310,6 +341,8 @@ public static partial class HfQuants
             yield return "FP4";
         }
     }
+
+    private static bool TwoBitPack(string bare) => bare is "Q2_0" or "PQ2_0" or "Q2_G64";
 
     private static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
 

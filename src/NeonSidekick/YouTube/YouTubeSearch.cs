@@ -27,16 +27,17 @@ public enum YouTubeKind
 /// One video a search found: its id, title and channel, when it was published, how long it runs (null for a live broadcast,
 /// which has no length, or when the details call failed), how often it was watched (null when the owner hides it), and
 /// whether it is live. Or a playlist or a channel (2026-10-08, <see cref="Kind"/>): its id in <see cref="Id"/>, how many videos
-/// it holds (<see cref="Count"/>) and, for a channel, its subscribers (null when hidden or unknown).
+/// it holds (<see cref="Count"/>) and, for a channel, its subscribers (null when hidden or unknown). <see cref="PublishedApprox"/>
+/// (2026-12-07, the keyless search): <see cref="Published"/> was worked out from the page's "4y ago", so its year reads <c>~2022</c>.
 /// </summary>
-public sealed record YouTubeHit(string Id, string Title, string Channel, DateTimeOffset? Published, TimeSpan? Duration, long? Views, YouTubeLive Live = YouTubeLive.None, YouTubeKind Kind = YouTubeKind.Video, long? Count = null, long? Subscribers = null);
+public sealed record YouTubeHit(string Id, string Title, string Channel, DateTimeOffset? Published, TimeSpan? Duration, long? Views, YouTubeLive Live = YouTubeLive.None, YouTubeKind Kind = YouTubeKind.Video, long? Count = null, long? Subscribers = null, bool PublishedApprox = false);
 
 /// <summary>Why a search found nothing to show.</summary>
 public enum YouTubeFailure
 {
     None,
 
-    /// <summary>No key set: nothing was asked.</summary>
+    /// <summary>No key set: nothing was asked (since 2026-12-07 only a playlist's listing needs one).</summary>
     NoKey,
 
     /// <summary>The project's daily quota is spent (403 <c>quotaExceeded</c>).</summary>
@@ -65,10 +66,26 @@ public enum YouTubeFailure
 
     /// <summary>Anything else: a status and YouTube's own message.</summary>
     Failed,
+
+    /// <summary>
+    /// YouTube's results page didn't read as expected (2026-12-07, the keyless search): no <c>ytInitialData</c>, a consent page, or neither
+    /// hits nor YouTube's own "No results found".
+    /// </summary>
+    PageChanged,
+
+    /// <summary>
+    /// What was asked for needs the key, and none is set or it was refused (2026-12-07): an asked-for order the page can't sort by, or
+    /// strict safe search. <see cref="YouTubeSearchOutcome.Detail"/> says which.
+    /// </summary>
+    KeyOnly,
 }
 
-/// <summary>A search's answer: the hits, or why there are none (<see cref="Failure"/>, with YouTube's own words in <see cref="Detail"/>).</summary>
-public sealed record YouTubeSearchOutcome(IReadOnlyList<YouTubeHit> Hits, YouTubeFailure Failure = YouTubeFailure.None, string Detail = "")
+/// <summary>
+/// A search's answer: the hits, or why there are none (<see cref="Failure"/>, with YouTube's own words in <see cref="Detail"/>).
+/// <see cref="Note"/> (2026-12-07, the keyless search): a sentence every reader leads its answer with, when the router read YouTube's page
+/// because the key was refused, or sorted by relevance because the page can't sort by the saved order. Empty otherwise.
+/// </summary>
+public sealed record YouTubeSearchOutcome(IReadOnlyList<YouTubeHit> Hits, YouTubeFailure Failure = YouTubeFailure.None, string Detail = "", string Note = "")
 {
     public bool Ok => Failure == YouTubeFailure.None;
 
@@ -108,12 +125,15 @@ public sealed record YouTubePlaylistOutcome(YouTubePlaylist? Playlist, IReadOnly
     public static YouTubePlaylistOutcome Failed(YouTubeFailure failure, string detail = "") => new(null, [], failure, detail);
 }
 
-/// <summary>The search seam (2026-10-05): <see cref="YouTubeDataApi"/>, the official API with the user's key; a stub in tests.</summary>
+/// <summary>
+/// The search seam (2026-10-05): <see cref="YouTubeDataApi"/>, the official API with the user's key; since 2026-12-07
+/// <see cref="YouTubeSearchRouter"/>, the API with a key and YouTube's page without one; a stub in tests.
+/// </summary>
 public interface IYouTubeSearch
 {
     /// <summary>
     /// At most <paramref name="max"/> hits for <paramref name="query"/> under <paramref name="filters"/> (2026-10-08: videos, playlists
-    /// or channels, filtered), asked with <paramref name="apiKey"/>.
+    /// or channels, filtered), asked with <paramref name="apiKey"/>; an empty key means none (2026-12-07: the router then reads the page).
     /// </summary>
     Task<YouTubeSearchOutcome> SearchAsync(string query, int max, YouTubeSearchFilters filters, string apiKey, CancellationToken cancellationToken);
 
@@ -139,7 +159,9 @@ public interface IYouTubeSearch
 }
 
 /// <summary>
-/// The YouTube Data API v3 (2026-10-05, the user's call: the official API with a key, no keyless scraping): <c>search.list</c>
+/// The YouTube Data API v3 (2026-10-05, the user's call then: the official API with a key, no keyless scraping; since 2026-12-07,
+/// feature idea #51, a search without a key reads YouTube's page instead, through <see cref="YouTubeSearchRouter"/>, and this class
+/// stays the API alone): <c>search.list</c>
 /// for the videos (<c>type=video</c>, and <c>videoEmbeddable=true</c> so every hit plays in the video window — YouTube's player
 /// answers an embed it refuses, a private, age-restricted or missing video alike, with error 150), then <c>videos.list</c> for
 /// their lengths and view counts. A search costs 100 units of the project's 10,000 a day, the details one more: about a
@@ -285,6 +307,36 @@ public sealed partial class YouTubeDataApi : IYouTubeSearch
     /// <summary>The <c>videos.list</c> address for one video's snippet and length (2026-10-07), the lookup's fallback. Pinned.</summary>
     public static Uri VideoInfoUrl(string videoId) =>
         new(Endpoint, "videos?part=snippet,contentDetails&id=" + Uri.EscapeDataString(videoId));
+
+    /// <summary>
+    /// <paramref name="videoId"/>'s description from <c>videos.list</c> with the snippet (2026-12-07, the chapters' fallback when the watch
+    /// page fails: one unit, <see cref="VideoInfoUrl"/>); null on a failure or no such video. Never throws but on a cancel.
+    /// </summary>
+    public async Task<string?> DescriptionAsync(string videoId, string apiKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(videoId);
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return null;
+        }
+
+        var (body, failure) = await GetAsync(VideoInfoUrl(videoId), apiKey, cancellationToken, LookupTimeout).ConfigureAwait(false);
+        return failure is null ? ParseSnippetDescription(body!) : null;
+    }
+
+    /// <summary><c>videos.list</c>'s first item's <c>snippet.description</c> (2026-12-07); null with no item, no snippet or no description. Pure; pinned.</summary>
+    public static string? ParseSnippetDescription(string json)
+    {
+        foreach (var item in Items(json))
+        {
+            return item.TryGetProperty("snippet", out var snippet) && snippet.ValueKind == JsonValueKind.Object
+                && snippet.TryGetProperty("description", out var description) && description.ValueKind == JsonValueKind.String
+                ? description.GetString()
+                : null;
+        }
+
+        return null;
+    }
 
     public async Task<YouTubeVideoInfo?> LookupAsync(string videoId, string? apiKey, CancellationToken cancellationToken)
     {

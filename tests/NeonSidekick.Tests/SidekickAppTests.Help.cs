@@ -80,6 +80,19 @@ public partial class SidekickAppTests
         Assert.Contains("[error] " + HuggingFace.HfText.NotHeadlessError, output);
     }
 
+    /// <summary>Headless <c>/downloads</c> prints the list, <c>clear</c> takes the finished rows off (2026-12-07).</summary>
+    [Fact]
+    public async Task Headless_Downloads_PrintsTheList_AndClears()
+    {
+        using var scope = Downloads.DownloadRegistry.Use(new Downloads.DownloadRegistry());
+        Downloads.DownloadRegistry.Current.Begin("done.bin", Downloads.DownloadKind.File, "done.bin", 10, resumable: false).End(true, null);
+        string listed = await Headless("/downloads\n");
+        Assert.Contains("done.bin", listed);
+        string cleared = await Headless("/downloads clear\n");
+        Assert.Contains(Downloads.DownloadText.Cleared(1), cleared);
+        Assert.Empty(Downloads.DownloadRegistry.Current.Snapshot());
+    }
+
     [Fact]
     public async Task Headless_HelpTool_AToolThatNeedsTheScreen_SaysAHeadlessRunNeverOffersIt()
     {

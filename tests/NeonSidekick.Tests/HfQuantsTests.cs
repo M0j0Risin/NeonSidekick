@@ -1,4 +1,5 @@
 using NeonSidekick.HuggingFace;
+using NeonSidekick.Tests.Fakes;
 
 namespace NeonSidekick.Tests;
 
@@ -11,6 +12,118 @@ public sealed class HfQuantsTests
     {
         var set = HfQuants.Group([new HfFile("X-NVFP4.gguf", 8), new HfFile("X-NVFP4-ORIG.gguf", 9)]);
         Assert.Equal([null, "ORIG"], set.Quants.Select(q => q.Tier));
+    }
+
+    /// <summary>
+    /// <c>prism-ml/Ternary-Bonsai-27B-gguf</c>'s files as the Hub lists them (2026-12-07, the user's find): F16, the 2-bit packs (Q2_0 and PQ2_0
+    /// need the PrismML fork; Q2_g64 is upstream's), the DSpark drafter in two precisions and two projectors.
+    /// </summary>
+    internal static IReadOnlyList<HfFile> BonsaiFiles() =>
+    [
+        new("Ternary-Bonsai-27B-F16.gguf", 53_800_000_000),
+        new("Ternary-Bonsai-27B-PQ2_0.gguf", 7_170_000_000),
+        new("Ternary-Bonsai-27B-Q2_0.gguf", 7_170_000_000),
+        new("Ternary-Bonsai-27B-Q2_g64.gguf", 7_590_000_000),
+        new("Ternary-Bonsai-27B-dspark-Q4_1.gguf", 1_900_000_000),
+        new("Ternary-Bonsai-27B-dspark-bf16.gguf", 7_300_000_000),
+        new("mmproj-Ternary-Bonsai-27B-F16.gguf", 900_000_000),
+        new("mmproj-Ternary-Bonsai-27B-Q8_0.gguf", 600_000_000),
+        new("README.md", 9_000),
+    ];
+
+    [Fact]
+    public void ADsparkDrafter_IsADrafter_AndThe2BitPacksAreQuants()
+    {
+        // 2026-12-07 (the user's find): the dspark files read as Q4_1 and BF16 quants, the 2-bit packs as 21.9 GB of "other".
+        var set = HfQuants.Group(BonsaiFiles());
+        Assert.Equal(["PQ2_0", "Q2_0", "Q2_G64", "F16"], set.Quants.Select(q => q.Label));
+        Assert.Equal(2, set.Drafters.Count);
+        Assert.All(set.Drafters, d => Assert.Contains("dspark", d.Path, StringComparison.Ordinal));
+        Assert.Equal(["README.md"], set.Other.Select(f => f.Path));
+        Assert.Equal("PQ2_0–Q2_G64 · F16", HfQuants.Range(set));
+        var repo = HfTestData.Repo("prism-ml/Ternary-Bonsai-27B-gguf", files: BonsaiFiles(), parameters: 27_000_000_000);
+        Assert.True(repo.Drafter);
+        Assert.Equal(2.125, HfQuants.Bits("Q2_0"));
+        Assert.Equal(2.125, HfQuants.Bits("PQ2_0"));
+        Assert.Equal(2.25, HfQuants.Bits("q2_g64"));
+    }
+
+    [Theory]
+    [InlineData("X-Q2_0.gguf", "Q2_0")]
+    [InlineData("X-PQ2_0.gguf", "PQ2_0")]   // never Q2_0 inside it
+    [InlineData("X-Q2_g64.gguf", "Q2_G64")]
+    public void Label_ReadsThe2BitPacks(string path, string label) => Assert.Equal(label, HfQuants.Label(path));
+
+    [Fact]
+    public void TheDrafterRule_AndTheTagCandidates_ShareOneSidecarList()
+    {
+        // 2026-12-07: one list, so the two can't drift apart again.
+        foreach (string sidecar in HfQuants.Sidecars)
+        {
+            string path = "X-" + sidecar + "Q8_0.gguf";
+            Assert.True(HfQuants.IsDrafter(path), path);
+            Assert.Empty(HfReport.TagCandidates([path]));
+        }
+
+        Assert.Equal(["mtp-", "dflash-", "eagle3-", "dspark-"], HfQuants.Sidecars);
+        Assert.True(HfQuants.IsDrafter("MTP/X-Q8_0.gguf"));
+        Assert.False(HfQuants.IsDrafter("X-Q8_0.gguf"));
+    }
+
+    [Fact]
+    public void ForkOnlyQuants_NoMark_NeverTheBestFit_AndQ2G64Marked()
+    {
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("prism-ml/Ternary-Bonsai-27B-gguf", files: BonsaiFiles(), parameters: 27_000_000_000);
+        var quants = fit.Quants(repo);
+        Assert.All(quants.Where(q => q.ForkOnly), q => Assert.Null(q.Mark));
+        Assert.Equal(["PQ2_0", "Q2_0"], quants.Where(q => q.ForkOnly).Select(q => q.Quant.Label));
+        Assert.NotNull(quants.Single(q => q.Quant.Label == "Q2_G64").Mark);
+        Assert.Equal("Q2_G64", fit.Best(repo)!.Quant.Label);
+        var forkOnly = quants.First(q => q.ForkOnly);
+        Assert.Equal((null, null), fit.RowFor(repo, forkOnly, new HfKvShape(1024, 0), 262_144));
+        Assert.Equal(["PQ2_0", "Q2_0"], HfQuants.ForkOnly.Order(StringComparer.Ordinal));
+        Assert.Equal("needs a llama.cpp fork", HfText.ForkOnlyNote);
+        Assert.Contains(HfText.ForkOnlyNote, HfReport.QuantLine(repo, forkOnly, fit, null, null, s => s));
+    }
+
+    [Fact]
+    public void ARepoOfOnlyForkOnlyQuants_HasNoBestFit_AndHidesUnderTheFitWords()
+    {
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("a/only-fork-gguf", files: [new HfFile("X-Q2_0.gguf", 7_170_000_000), new HfFile("X-PQ2_0.gguf", 7_170_000_000)]);
+        Assert.Null(fit.Best(repo));
+        Assert.Null(fit.BestMark(repo));
+        Assert.Equal(("", ""), HfReport.BestParts(null));
+        Assert.False(HfSearch.Matches(HfSearch.Parse("fits"), repo, fit.BestMark));
+        Assert.False(HfSearch.Matches(HfSearch.Parse("nofit"), repo, fit.BestMark));
+        Assert.True(HfSearch.Matches(HfSearch.Parse(""), repo, fit.BestMark));
+    }
+
+    [Theory]
+    [InlineData("pq2_0", "PQ2_0")]
+    [InlineData("q2_0", "Q2_0")]
+    [InlineData("q2_g64", "Q2_G64")]
+    public void The2BitPacks_AreQuantWords_AndFilterToTheRepo(string word, string label)
+    {
+        var query = HfSearch.Parse(word);
+        Assert.Equal([word.ToUpperInvariant()], query.Quants.Select(q => q.ToUpperInvariant()));
+        Assert.Empty(query.Words);
+        var bonsai = HfTestData.Repo("prism-ml/Ternary-Bonsai-27B-gguf", files: BonsaiFiles());
+        var other = HfTestData.Repo("a/Other-GGUF", files: [new HfFile("X-Q4_K_M.gguf", 5)]);
+        Assert.True(HfSearch.Matches(query, bonsai));
+        Assert.False(HfSearch.Matches(query, other));
+        Assert.Contains(label, HfQuants.Labels(bonsai));
+    }
+
+    [Fact]
+    public void The2BitFamily_HasItsOwnLegendLine_AfterTheIQuants()
+    {
+        var set = HfQuants.Group(BonsaiFiles());
+        Assert.Equal(["2", "F"], HfQuants.Families(set));
+        Assert.Equal("Q2_0/PQ2_0/Q2_G64: 2-bit packs for ternary models; PQ2_0 and Q2_0 need a llama.cpp fork", HfText.QuantFamilies["2"]);
+        Assert.Equal(["K", "I", "2", "0", "F"], HfQuants.Families(HfQuants.Group(
+            [new HfFile("X-Q4_K_M.gguf", 1), new HfFile("X-IQ3_XXS.gguf", 1), new HfFile("X-Q2_0.gguf", 1), new HfFile("X-Q4_0.gguf", 1), new HfFile("X-F16.gguf", 1)])));
     }
 
     [Theory]

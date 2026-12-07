@@ -511,7 +511,10 @@ public sealed class EnvironmentOverrides
     /// <summary>
     /// <paramref name="saved"/> (already the effective copy's own) with <paramref name="over"/>'s fields set on every
     /// entry and on <see cref="Llm.LlmSampling.AnyModel"/>, made if absent; its extra fields join each entry's, winning a key. Every
-    /// entry is turned back on (2026-11-27): the variable wins for the launch, an off tab included.
+    /// entry is turned back on (2026-11-27): the variable wins for the launch, an off tab included. Since 2026-12-07 (the per-mode sets,
+    /// which come before Both when resolved) its Both fields are also written into every saved mode set that holds that field, its extra
+    /// keys likewise, so a saved Thinking value never beats it; and its own <c>when_thinking</c>/<c>when_not_thinking</c> sets land on every
+    /// entry's matching set, made if absent.
     /// </summary>
     private static Dictionary<string, LlmSamplingEntry> Overlay(Dictionary<string, LlmSamplingEntry>? saved, LlmSamplingEntry over)
     {
@@ -524,25 +527,53 @@ public sealed class EnvironmentOverrides
         foreach (var entry in map.Values)
         {
             entry.Off = false;
-            foreach (var field in SamplingField.All)
+            Lay(entry, over, heldOnly: false);
+            foreach (var set in new[] { entry.Thinking, entry.NoThinking })
             {
-                if (field.Get(over) is { } value)
+                if (set is not null)
                 {
-                    field.Set(entry, value);
+                    Lay(set, over, heldOnly: true);
                 }
             }
 
-            if (over.Extra is { Count: > 0 } extra)
+            if (over.Thinking is { } thinking)
             {
-                entry.Extra ??= new Dictionary<string, System.Text.Json.JsonElement>(StringComparer.Ordinal);
-                foreach (var (name, value) in extra)
-                {
-                    entry.Extra[name] = value;
-                }
+                Lay(entry.Thinking ??= new LlmSamplingEntry(), thinking, heldOnly: false);
+            }
+
+            if (over.NoThinking is { } noThinking)
+            {
+                Lay(entry.NoThinking ??= new LlmSamplingEntry(), noThinking, heldOnly: false);
             }
         }
 
         return map;
+    }
+
+    /// <summary>
+    /// <paramref name="over"/>'s fields and extra keys onto <paramref name="into"/>: every one, or, with <paramref name="heldOnly"/>, only those
+    /// <paramref name="into"/> already holds.
+    /// </summary>
+    private static void Lay(LlmSamplingEntry into, LlmSamplingEntry over, bool heldOnly)
+    {
+        foreach (var field in SamplingField.All)
+        {
+            if (field.Get(over) is { } value && (!heldOnly || field.Get(into) is not null))
+            {
+                field.Set(into, value);
+            }
+        }
+
+        if (over.Extra is { Count: > 0 } extra)
+        {
+            foreach (var (name, value) in extra)
+            {
+                if (!heldOnly || into.Extra?.ContainsKey(name) == true)
+                {
+                    (into.Extra ??= new Dictionary<string, System.Text.Json.JsonElement>(StringComparer.Ordinal))[name] = value;
+                }
+            }
+        }
     }
 
     private LlmSamplingEntry? ReadSampling(string name)

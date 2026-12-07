@@ -1,10 +1,14 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.Llm;
 
 namespace NeonSidekick.Docker;
+
+/// <summary>A pull's progress (2026-12-07, the /downloads row): the bytes of its layers so far and their sizes, and how many of how many are done.</summary>
+public readonly record struct DockerPullProgress(long Current, long Total, int Done, int Layers);
 
 /// <summary>One answer from the engine: the body when <see cref="Ok"/> (a 2xx, or a 304 — "already so"), else <see cref="Error"/> (an <c>Error:</c> sentence).</summary>
 public sealed record DockerReply(bool Ok, int Status, string Body, string? Error)
@@ -452,7 +456,7 @@ public sealed class DockerClient : IDisposable
     /// <see cref="MaxPullBytes"/>) as the body. A failure the engine reports inside the stream is the body's to say
     /// (<see cref="DockerJson.PullResult"/>).
     /// </summary>
-    public async Task<DockerReply> PullAsync(string image, string tag, TimeSpan timeout, CancellationToken cancellationToken)
+    public async Task<DockerReply> PullAsync(string image, string tag, TimeSpan timeout, CancellationToken cancellationToken, Action<DockerPullProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(tag);
@@ -470,7 +474,7 @@ public sealed class DockerClient : IDisposable
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Host + Prefix + path));
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
             await using var stream = await response.Content.ReadAsStreamAsync(budget.Token).ConfigureAwait(false);
-            var (data, _) = await Files.StreamCap.ReadAsync(stream, MaxPullBytes, budget.Token).ConfigureAwait(false);
+            byte[] data = await ReadPullAsync(stream, progress, budget.Token).ConfigureAwait(false);
             string body = Encoding.UTF8.GetString(data);
             return response.IsSuccessStatusCode
                 ? DockerReply.Success((int)response.StatusCode, body)
@@ -488,6 +492,104 @@ public sealed class DockerClient : IDisposable
         {
             return DockerReply.Failed(Explain(ex));
         }
+    }
+
+    /// <summary>
+    /// The pull's body, at most <see cref="MaxPullBytes"/> as before, read a chunk at a time (2026-12-07, the /downloads row): each whole line
+    /// parsed as it arrives, a <c>Downloading</c> line's <c>progressDetail</c> kept per layer id and their sums reported, with how many layers
+    /// are done (<c>Download complete</c>, <c>Pull complete</c>, <c>Already exists</c>). <c>Extracting</c> lines aren't counted: they would count
+    /// the bytes twice. The total grows as layers appear.
+    /// </summary>
+    internal static async Task<byte[]> ReadPullAsync(Stream stream, Action<DockerPullProgress>? progress, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        byte[] chunk = new byte[16 * 1024];
+        var layers = new Dictionary<string, (long Current, long Total, bool Done)>(StringComparer.Ordinal);
+        int lineStart = 0;
+        while (buffer.Length < MaxPullBytes)
+        {
+            int want = (int)Math.Min(chunk.Length, MaxPullBytes - buffer.Length);
+            int read = await stream.ReadAsync(chunk.AsMemory(0, want), cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                break;
+            }
+
+            buffer.Write(chunk, 0, read);
+            if (progress is null)
+            {
+                continue;
+            }
+
+            byte[] all = buffer.GetBuffer();
+            int end = (int)buffer.Length;
+            bool changed = false;
+            for (int i = lineStart; i < end; i++)
+            {
+                if (all[i] != (byte)'\n')
+                {
+                    continue;
+                }
+
+                changed |= PullLine(all.AsSpan(lineStart, i - lineStart), layers);
+                lineStart = i + 1;
+            }
+
+            if (changed)
+            {
+                progress(new DockerPullProgress(layers.Values.Sum(l => l.Current), layers.Values.Sum(l => l.Total), layers.Values.Count(l => l.Done), layers.Count));
+            }
+        }
+
+        return buffer.ToArray();
+    }
+
+    // One progress line: true when it moved a layer.
+    private static bool PullLine(ReadOnlySpan<byte> line, Dictionary<string, (long Current, long Total, bool Done)> layers)
+    {
+        if (line.Trim((byte)' ').IsEmpty)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(line.ToArray());
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("id", out var idElement) || idElement.ValueKind != JsonValueKind.String || idElement.GetString() is not { Length: > 0 } id
+                || !root.TryGetProperty("status", out var statusElement) || statusElement.ValueKind != JsonValueKind.String)
+            {
+                return false;
+            }
+
+            string status = statusElement.GetString() ?? "";
+            layers.TryGetValue(id, out var layer);
+            if (status == "Downloading" && root.TryGetProperty("progressDetail", out var detail) && detail.ValueKind == JsonValueKind.Object)
+            {
+                long current = detail.TryGetProperty("current", out var c) && c.TryGetInt64(out long cv) ? cv : layer.Current;
+                long total = detail.TryGetProperty("total", out var t) && t.TryGetInt64(out long tv) ? tv : layer.Total;
+                layers[id] = (current, total, false);
+                return true;
+            }
+
+            if (status is "Download complete" or "Pull complete" or "Already exists")
+            {
+                layers[id] = (layer.Total > 0 ? layer.Total : layer.Current, layer.Total, true);
+                return true;
+            }
+
+            if (status is "Pulling fs layer" or "Waiting" && !layers.ContainsKey(id))
+            {
+                layers[id] = (0, 0, false);
+                return true;
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return false;
     }
 
     /// <summary>The prefix agreed, asking <c>/version</c> the first time; the refusal when it cannot be.</summary>

@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Downloads;
 using NeonSidekick.Llm;
 
 namespace NeonSidekick.Speech;
@@ -210,9 +211,39 @@ public sealed class ModelStore
             return ModelResult.Failed(path, $"not found: {path}");
         }
 
+        // Its row in /downloads (2026-12-07), or its part of an install's: ended whatever happens, so none stays Running past this call. A ✕
+        // from the pane on a resumable download deletes what it wrote, once the work has stopped.
+        var row = DownloadRegistry.Current.Begin(spec.Display, KindOf(path, set: false), path, spec.ApproxBytes > 0 ? spec.ApproxBytes : null, spec.Resumable, url.Host);
+        try
+        {
+            var result = await FetchAsync(spec, url, row.Wrap(progress), row.Wrap(verifying), row, cancellationToken).ConfigureAwait(false);
+            row.End(result.Ok, result.Detail);
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (spec.Resumable && row.DeletesPartial)
+            {
+                DropPartials(path);
+            }
+
+            row.End(DownloadState.Paused);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            row.End(false, ex.Message);
+            throw;
+        }
+    }
+
+    // EnsureAsync's download, once a row is open for it.
+    private async Task<ModelResult> FetchAsync(ModelSpec spec, Uri url, IProgress<(long Received, long? Total)>? progress, Action? verifying, DownloadHandle row, CancellationToken cancellationToken)
+    {
+        string path = spec.Path;
         if (spec.Resumable)
         {
-            return await EnsureResumableAsync(spec, url, progress, verifying, cancellationToken).ConfigureAwait(false);
+            return await EnsureResumableAsync(spec, url, progress, verifying, row, cancellationToken).ConfigureAwait(false);
         }
 
         string tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
@@ -281,6 +312,34 @@ public sealed class ModelStore
         var url = spec.ArchiveUrl;
         string tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
         string extractPath = $"{path}.{Guid.NewGuid():N}.extracting";
+        var row = DownloadRegistry.Current.Begin(spec.Display, KindOf(path, set: false), path, spec.ApproxBytes > 0 ? spec.ApproxBytes : null, resumable: false, url.Host);   // 2026-12-07
+        try
+        {
+            var result = await FetchDirectoryAsync(spec, url, tempPath, extractPath, row.Wrap(progress), row.Wrap(unpacking), cancellationToken).ConfigureAwait(false);
+            row.End(result.Ok, result.Detail);
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            row.End(DownloadState.Cancelled);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            row.End(false, ex.Message);
+            throw;
+        }
+        finally
+        {
+            DeleteFileQuietly(tempPath);
+            Files.WorkingDirectory.DeleteDirectoryQuietly(extractPath);
+        }
+    }
+
+    // EnsureDirectoryAsync's download and unpack, once a row is open for it.
+    private async Task<ModelResult> FetchDirectoryAsync(ModelDirectorySpec spec, Uri url, string tempPath, string extractPath, IProgress<(long Received, long? Total)>? progress, Action? unpacking, CancellationToken cancellationToken)
+    {
+        string path = spec.Path;
         try
         {
             var download = await DownloadAsync(spec.Display, url, path, tempPath, progress, cancellationToken).ConfigureAwait(false);
@@ -317,11 +376,6 @@ public sealed class ModelStore
         {
             return ModelResult.Failed(path, Assistant.Explain(ex));
         }
-        finally
-        {
-            DeleteFileQuietly(tempPath);
-            Files.WorkingDirectory.DeleteDirectoryQuietly(extractPath);
-        }
     }
 
     /// <summary>
@@ -339,7 +393,7 @@ public sealed class ModelStore
     /// resumes in the form it began in, so a change of the setting midway loses nothing: parts on disk go on as parts, a
     /// <c>.partial</c> of one stream goes on as one stream. A server that ignores ranges sends the parts back to one stream.</para>
     /// </summary>
-    private async Task<ModelResult> EnsureResumableAsync(ModelSpec spec, Uri url, IProgress<(long Received, long? Total)>? progress, Action? verifying, CancellationToken cancellationToken)
+    private async Task<ModelResult> EnsureResumableAsync(ModelSpec spec, Uri url, IProgress<(long Received, long? Total)>? progress, Action? verifying, DownloadHandle row, CancellationToken cancellationToken)
     {
         string path = spec.Path;
         string partial = PartialPath(path);
@@ -363,9 +417,9 @@ public sealed class ModelStore
             {
                 var parts = new ParallelDownload(_http, _category, spec.Display, url, path, spec.ApproxBytes, begun ?? spec.Connections);
                 long needed = Math.Max(0, spec.ApproxBytes - parts.HeldBytes()) + parts.LargestPartBytes;
-                if (AvailableBytes(directory) is { } free && free < needed + DiskHeadroomBytes)
+                if (DiskRefusal(spec.Display, needed, directory, row) is { } refusal)
                 {
-                    return ModelResult.Failed(path, DiskSpaceError(spec.Display, needed, free, directory));
+                    return ModelResult.Failed(path, refusal);
                 }
 
                 var fetched = await parts.RunAsync(progress, cancellationToken).ConfigureAwait(false);
@@ -386,9 +440,9 @@ public sealed class ModelStore
             if (!parallel && (spec.ApproxBytes <= 0 || have < spec.ApproxBytes))
             {
                 long needed = Math.Max(0, spec.ApproxBytes - have);
-                if (AvailableBytes(directory) is { } free && free < needed + DiskHeadroomBytes)
+                if (DiskRefusal(spec.Display, needed, directory, row) is { } refusal)
                 {
-                    return ModelResult.Failed(path, DiskSpaceError(spec.Display, needed, free, directory));
+                    return ModelResult.Failed(path, refusal);
                 }
 
                 var download = await DownloadRangeAsync(spec.Display, url, partial, have, spec.ApproxBytes, progress, cancellationToken).ConfigureAwait(false);
@@ -548,6 +602,45 @@ public sealed class ModelStore
         string partsPath = PartsPath(path);
         string extractPath = $"{path}.{Guid.NewGuid():N}{ExtractingSuffix}";
         long total = spec.Parts.Sum(p => p.Bytes);
+
+        // One row for the set (2026-12-07), each archive reporting into it as a part of it, never a row of its own; under an install or the
+        // update's stage it is itself a part of theirs. A ✕ that deletes drops the parts folder once the work has stopped.
+        var row = DownloadRegistry.Current.Begin(spec.Display, KindOf(path, set: true), path, total, resumable: true,
+            spec.Parts.Count > 0 ? spec.Parts[0].Url.Host : "", files: spec.Parts.Count);
+        var outer = DownloadRegistry.Parent;
+        DownloadRegistry.Parent = row;
+        try
+        {
+            var result = await FetchArchiveSetAsync(spec, partsPath, extractPath, total, progress, row.Wrap(verifying), unpacking, cancellationToken).ConfigureAwait(false);
+            row.End(result.Ok, result.Detail);
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (row.DeletesPartial)
+            {
+                Files.WorkingDirectory.DeleteDirectoryQuietly(partsPath);
+            }
+
+            row.End(DownloadState.Paused);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            row.End(false, ex.Message);
+            throw;
+        }
+        finally
+        {
+            DownloadRegistry.Parent = outer;
+            Files.WorkingDirectory.DeleteDirectoryQuietly(extractPath);
+        }
+    }
+
+    // EnsureArchiveSetAsync's downloads, unpack and move, once its row is open.
+    private async Task<ModelResult> FetchArchiveSetAsync(ArchiveSetSpec spec, string partsPath, string extractPath, long total, IProgress<(long Received, long? Total)>? progress, Action? verifying, Action? unpacking, CancellationToken cancellationToken)
+    {
+        string path = spec.Path;
         try
         {
             var archives = new List<string>(spec.Parts.Count);
@@ -594,11 +687,45 @@ public sealed class ModelStore
         {
             return ModelResult.Failed(path, Assistant.Explain(ex));
         }
-        finally
-        {
-            Files.WorkingDirectory.DeleteDirectoryQuietly(extractPath);
-        }
     }
+
+    /// <summary>
+    /// The disk check (2026-12-07): the free space less what the other running downloads on the same volume still have to write
+    /// (<see cref="DownloadRegistry.PendingBytesOn"/>), so two big downloads that each pass alone can't fill a drive together; the refusal names
+    /// the other. Null when there's room, or the free space can't be read.
+    /// </summary>
+    private string? DiskRefusal(string display, long needed, string directory, DownloadHandle row)
+    {
+        if (AvailableBytes(directory) is not { } free)
+        {
+            return null;
+        }
+
+        long pending = row.Registry.PendingBytesOn(directory, row);
+        if (free - pending >= needed + DiskHeadroomBytes)
+        {
+            return null;
+        }
+
+        string refusal = DiskSpaceError(display, needed, Math.Max(0, free - pending), directory);
+        return pending > 0 && row.Registry.OtherOn(directory, row) is { } other ? refusal + DownloadText.SharingDisk(other) : refusal;
+    }
+
+    /// <summary>A resumable download's partial and parallel parts deleted (2026-12-07: a ✕ from <c>/downloads</c>).</summary>
+    public static void DropPartials(string path)
+    {
+        DeleteFileQuietly(PartialPath(path));
+        ParallelDownload.DeleteParts(path);
+    }
+
+    // The row's kind: the store's area by its log category; an embedded file in _shared a shared one, an archive set the runtime.
+    private DownloadKind KindOf(string path, bool set) => _category switch
+    {
+        "Voice" => DownloadKind.Voice,
+        "Update" => DownloadKind.Update,
+        _ when set => DownloadKind.Runtime,
+        _ => path.Replace('\\', '/').Contains("/_shared/", StringComparison.OrdinalIgnoreCase) ? DownloadKind.Shared : DownloadKind.Model,
+    };
 
     /// <summary>An archive part's format by its name: <c>.tar.gz</c>/<c>.tgz</c> a <see cref="ModelFormat.TarGz"/> (2026-10-07), anything else a zip.</summary>
     public static ModelFormat ArchiveFormat(string name) =>

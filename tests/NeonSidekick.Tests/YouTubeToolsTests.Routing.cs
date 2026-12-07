@@ -21,11 +21,11 @@ public partial class YouTubeToolsTests
         "A saved video (youtube_saved) resumes where it was left unless start is given, a saved playlist at its entry and place unless entry or start is given.";
 
     private const string StatusToday =
-        "Says what the video window is playing: the video and channel, playing or paused, the position and length, the volume. " +
+        "Says what the video window is playing: the video and channel, playing or paused, the position and length, the volume, and its chapters. " +
         "Use it before answering a question about the video, or to see whether a video started.";
 
     private const string ControlToday =
-        "Controls the video playing in the video window: play, pause, seek to a time, forward or back some seconds, volume 0–100, mute, unmute, " +
+        "Controls the video playing in the video window: play, pause, seek to a time or a chapter, forward or back some seconds, volume 0–100, mute, unmute, " +
         "next, previous or entry in a playlist, or close the window. " +
         "Use it when the user asks; it answers with where the video then is.";
 
