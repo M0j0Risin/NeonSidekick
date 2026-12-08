@@ -12,30 +12,31 @@ public enum ReasoningEstimate
     /// <summary>The streamed thinking's characters over <see cref="ConversationCompactor.CharsPerToken"/>.</summary>
     Chars,
 
-    /// <summary>The server's own tokenizer through llama.cpp's <c>POST /tokenize</c>; <see cref="Chars"/> where that does not answer.</summary>
+    /// <summary>The server's own tokenizer through llama.cpp's <c>POST /tokenize</c>; <see cref="Chars"/> where that does not answer. The default since 2026-12-07.</summary>
     Tokenize,
 }
 
 /// <summary>
 /// The setting <c>LLM reasoning estimate</c> (2026-09-29, the user's ask: llama.cpp streams a model's thinking but
 /// reports no reasoning count, so <c>/usage</c> read <c>—</c> for Gemma 4 on the embedded LLM; "make it a setting to choose
-/// between" the heuristic and the tokenizer). <c>chars</c> (the default) divides the thinking's characters by four,
-/// <c>tokenize</c> asks the server's <c>/tokenize</c> for the exact count, <c>off</c> leaves the count unreported. An
-/// estimate is marked <c>~</c> wherever it shows, and a server's own count — <c>0</c> included — is never replaced.
+/// between" the heuristic and the tokenizer). <c>tokenize</c> (the default since 2026-12-07, the user's ask; <c>chars</c> until then) asks the
+/// server's <c>/tokenize</c> for the exact count and falls back to <c>chars</c> on a server that doesn't answer it, <c>chars</c> divides the
+/// thinking's characters by four, <c>off</c> leaves the count unreported. Only a <c>chars</c> guess is marked <c>~</c> wherever it shows (2026-12-07,
+/// the user's pick; every estimate until then), and a server's own count — <c>0</c> included — is never replaced.
 /// Read at each request (<see cref="OpenAICompatibleChatClient"/>), so a change needs no reconnect. The
 /// <see cref="App.MidTurnUsageMode"/> shape: <see cref="Resolve"/> is the one place the saved string becomes the enum.
 /// </summary>
 public static class ReasoningEstimates
 {
-    /// <summary>The compiled default. Pinned.</summary>
-    public const string Default = "chars";
+    /// <summary>The compiled default (<c>tokenize</c> since 2026-12-07, the user's ask: other servers fall back to <c>chars</c> on their own). Pinned.</summary>
+    public const string Default = "tokenize";
 
     /// <summary>The modes in menu order.</summary>
     public static readonly string[] Names = ["off", "chars", "tokenize"];
 
     private const string Category = "Llm";
 
-    /// <summary>Trims and ignores case; false (and <see cref="ReasoningEstimate.Chars"/>, the default) for anything that is not one of <see cref="Names"/>.</summary>
+    /// <summary>Trims and ignores case; false (and <see cref="Default"/>'s mode, <see cref="ReasoningEstimate.Tokenize"/>) for anything that is not one of <see cref="Names"/>.</summary>
     public static bool TryParse(string? text, out ReasoningEstimate mode)
     {
         switch (text?.Trim().ToLowerInvariant())
@@ -43,7 +44,7 @@ public static class ReasoningEstimates
             case "off": mode = ReasoningEstimate.Off; return true;
             case "chars": mode = ReasoningEstimate.Chars; return true;
             case "tokenize": mode = ReasoningEstimate.Tokenize; return true;
-            default: mode = ReasoningEstimate.Chars; return false;
+            default: mode = ReasoningEstimate.Tokenize; return false;
         }
     }
 
@@ -51,8 +52,8 @@ public static class ReasoningEstimates
     public static string Describe(string name) => name switch
     {
         "off" => "a server that doesn't count its thinking shows —",
-        "chars" => "the streamed thinking's characters ÷ 4 (instant; shown as ~)",
-        "tokenize" => "llama.cpp's /tokenize counts it exactly (one short request); else ÷ 4",
+        "chars" => "the streamed thinking's characters ÷ 4, a quick guess",
+        "tokenize" => "llama.cpp's /tokenize counts it exactly (one short request); other servers ÷ 4",
         _ => "",
     };
 
@@ -67,6 +68,6 @@ public static class ReasoningEstimates
 
         DiagnosticLog.Warn(Category,
             $"{nameof(AppSettingsData.LlmReasoningEstimate)}='{effective.LlmReasoningEstimate}' is not one of {string.Join(", ", Names)}. Using {Default}.");
-        return ReasoningEstimate.Chars;
+        return mode;
     }
 }

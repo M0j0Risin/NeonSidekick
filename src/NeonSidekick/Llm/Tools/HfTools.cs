@@ -7,7 +7,8 @@ namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
 /// <c>hf_search(query, sort?, all?)</c> (2026-12-05, the Hugging Face plan): searches Hugging Face with <c>/hf</c>'s search language and lists up
-/// to 20 repos with their best-fitting quant on this PC. Read-only; offered while Hugging Face tools is on; headless too.
+/// to 20 repos with their sizes, capabilities and downloads (their best-fitting quant until 2026-12-07, the user's call: fit is <c>hf_repo</c>'s,
+/// from the real sizes). Read-only; offered while Hugging Face tools is on; headless too.
 /// </summary>
 public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
 {
@@ -21,8 +22,8 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
         {
           "type": "object",
           "properties": {
-            "query": { "type": "string", "description": "Words in the repo id, plus any of: fits (the best quant fits this PC's GPU), nofit (it won't), catalog (in this app's embedded catalog), installed (installed here), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a context (128k+), open (an open license), gated, @owner, -word to leave out, \"quoted\" for a plain word. Empty for the trending repos." },
-            "sort": { "type": "string", "enum": ["trending", "downloads", "likes", "new", "updated"], "description": "The order; trending when left out." },
+            "query": { "type": "string", "description": "Words in the repo id, plus any of: catalog (in this app's embedded catalog), installed (installed here), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a context (128k+), open (an open license), gated, @owner, -word to leave out, \"quoted\" for a plain word. Empty for the most downloaded repos." },
+            "sort": { "type": "string", "enum": ["downloads", "trending", "likes", "new", "updated"], "description": "The order; downloads when left out." },
             "all": { "type": "boolean", "description": "true lists every model, not only GGUF chat models." }
           }
         }
@@ -35,8 +36,8 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
 
     /// <summary>Pinned.</summary>
     public override string Description =>
-        "Searches Hugging Face for models and lists them with the best-fitting quant for this PC's GPU, capabilities, license and downloads. " +
-        "Use it to find models that run here (add fits), then " + HfRepoTool.ToolName + " for one repo's quants and context. Read-only; nothing is downloaded.";
+        "Searches Hugging Face for models and lists them with their sizes, quants, capabilities, license and downloads. " +
+        "Then use " + HfRepoTool.ToolName + " for one repo's quants, real sizes, whether each fits this PC's GPU, and context. Read-only; nothing is downloaded.";
 
     public override JsonElement JsonSchema => Schema;
 
@@ -50,7 +51,8 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
             return FileText.BadBoolean(AllArgument, raw);
         }
 
-        var sort = HfText.Sorts.FirstOrDefault(s => s.Title == (sortWord.Length == 0 ? "trending" : sortWord));
+        // A missing sort takes the default, Sorts[0]: downloads since 2026-12-07 (the user's call; trending until then).
+        var sort = HfText.Sorts.FirstOrDefault(s => s.Title == (sortWord.Length == 0 ? HfText.Sorts[0].Title : sortWord));
         if (sort.Title is null)
         {
             return HfText.BadSort;
@@ -59,14 +61,14 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
         var query = HfSearch.Parse(text);
         var fit = _fit();
         bool gguf = all != true;
-        var outcome = await _hub.SearchAsync(query, sort.Wire, gguf, query.WantsCeiling ? fit.FitsCeiling : null, cancellationToken).ConfigureAwait(false);
+        var outcome = await _hub.SearchAsync(query, sort.Wire, gguf, cancellationToken).ConfigureAwait(false);
         if (!outcome.Ok)
         {
             return _hub.Sentence(outcome);
         }
 
         var loaded = outcome.Value!.Where(r => !gguf || r.IsChat).ToList();
-        var shown = loaded.Where(r => HfSearch.Matches(query, r, fit.HasMarks ? fit.BestMark : null, fit.Service ? fit.Local : null)).ToList();
+        var shown = loaded.Where(r => HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).ToList();
         return UntrustedText.WithNote(HfReport.SearchAnswer(text, shown, loaded.Count, sort.Title, fit));
     }
 }

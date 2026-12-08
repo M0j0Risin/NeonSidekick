@@ -56,6 +56,7 @@ public static partial class HelpSettings
         SettingsField.PrivateLogText => "Whether the --log file hides what a private conversation says.",
         SettingsField.PrivateLearning => "Lets a private conversation learn skills and save memories.",
         SettingsField.SessionShowName => "Which session titles show above the input row: all, model-written (only names the model wrote or you typed) or none.",
+        SettingsField.SessionTabTitle => "The terminal tab's title: the profile, the profile and the session's name, or the session's name.",
 
         // /settings › Botchat (a root tab since 2026-12-07)
         SettingsField.BotChatLlmMode => "Whose server, model and reasoning the bots use. single: this profile's, for every bot. multi: each bot's own profile's.",
@@ -143,7 +144,7 @@ public static partial class HelpSettings
         SettingsField.LlmScanMode => "Where the app looks for a server while LLM URL is empty: local (this machine), lan (the local network), both, or off (set it by hand or pick one in /server).",
         SettingsField.LlmApiKey => "The bearer token the server expects, saved encrypted. Leave it empty for a local server that needs none.",
         SettingsField.LlmPreserveThinking => "Sends the model's thinking from earlier turns back to a local server and asks the chat template to keep it. It costs context.",
-        SettingsField.LlmReasoningEstimate => "Fills in /usage's Reasoning count when the server doesn't count thinking: chars estimates from its length, tokenize asks llama.cpp for the exact count, off shows —.",
+        SettingsField.LlmReasoningEstimate => "Fills in /usage's Thinking count when the server doesn't count thinking: tokenize asks llama.cpp for the exact count, chars estimates from its length, off shows —.",
         SettingsField.LlmSampling => "Sampling overrides per model (temperature, top_p, top_k and more). The row lists the models that have some; Enter opens the /sampling pane, where Space switches a model's off, keeping its values.",
         SettingsField.LlmSamplingFromHuggingFace => "Shows a model's recommended sampling from its Hugging Face model card when the server reports none. For display only; only the Hugging Face API key goes with it.",
         SettingsField.LlmSamplingCards => "Sends a known model's card sampling, the thinking or no-thinking values by /reasoning, where you set none.",

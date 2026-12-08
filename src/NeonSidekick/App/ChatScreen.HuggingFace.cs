@@ -142,14 +142,14 @@ internal sealed partial class ChatScreen
         // No pane: the top hits as notices, hf_search's lines.
         var query = HfSearch.Parse(search);
         var fit = HfFitNow();
-        var outcome = await _hfHub.SearchAsync(query, HfText.Sorts[0].Wire, ggufOnly: true, query.WantsCeiling ? fit.FitsCeiling : null, cancellationToken).ConfigureAwait(false);
+        var outcome = await _hfHub.SearchAsync(query, HfText.Sorts[0].Wire, ggufOnly: true, cancellationToken).ConfigureAwait(false);
         if (!outcome.Ok)
         {
             sink.Error(_hfHub.Sentence(outcome));
             return;
         }
 
-        var shown = outcome.Value!.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.HasMarks ? fit.BestMark : null, fit.Service ? fit.Local : null)).Take(HfPrintedRows).ToList();
+        var shown = outcome.Value!.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).Take(HfPrintedRows).ToList();
         if (shown.Count == 0)
         {
             sink.Notice(HfText.NothingMatches(search));
@@ -158,24 +158,21 @@ internal sealed partial class ChatScreen
 
         foreach (var repo in shown)
         {
-            sink.Notice(HfPrintedLine(repo, fit));
+            sink.Notice(HfPrintedLine(repo));
         }
     }
 
-    /// <summary>One printed hit: <c>unsloth/Qwen3-8B-GGUF · 8B · 32k · ✅ Q8_0 ~8.7 GB · vision, tools · ⬇ 1.2M</c>. Pure.</summary>
-    public static string HfPrintedLine(HfRepo repo, HfFit fit)
+    /// <summary>
+    /// One printed hit: <c>unsloth/Qwen3-8B-GGUF · 8B · 32k · vision, tools · ⬇ 1.2M</c> (no best quant and fit mark since 2026-12-07, the user's
+    /// call: fit is a repo's Files tab's). Pure.
+    /// </summary>
+    public static string HfPrintedLine(HfRepo repo)
     {
         ArgumentNullException.ThrowIfNull(repo);
-        ArgumentNullException.ThrowIfNull(fit);
         var parts = new List<string> { repo.Id };
         if (HfReport.Sizes(repo) is { Length: > 0 } sizes)
         {
             parts.Add(sizes);
-        }
-
-        if (HfReport.BestFit(fit.Best(repo)) is { Length: > 0 } best)
-        {
-            parts.Add(best);
         }
 
         if (HfReport.CapabilityWords(repo) is { Length: > 0 } words)

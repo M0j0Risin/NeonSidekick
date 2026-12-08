@@ -149,7 +149,7 @@ public class ReasoningEstimateTests
         var usage = await Turn(client);
 
         Assert.Equal(3, usage.Reasoning);
-        Assert.True(usage.ReasoningEstimated);
+        Assert.False(usage.ReasoningEstimated);   // an answered count is exact: no ~ (2026-12-07, the user's pick)
         var asked = Assert.Single(_http.Requests, r => r.Uri.AbsoluteUri == TokenizeUrl);
         Assert.Equal(HttpMethod.Post, asked.Method);
         Assert.Equal("Bearer k", asked.Authorization);
@@ -163,8 +163,12 @@ public class ReasoningEstimateTests
         _http.Map(TokenizeUrl, HttpStatusCode.NotFound, "{\"error\":\"not found\"}");
         using var client = Client(ReasoningEstimate.Tokenize);
 
-        Assert.Equal(4, (await Turn(client)).Reasoning);
-        Assert.Equal(4, (await Turn(client)).Reasoning);
+        var first = await Turn(client);
+        var second = await Turn(client);
+        Assert.Equal(4, first.Reasoning);
+        Assert.Equal(4, second.Reasoning);
+        Assert.True(first.ReasoningEstimated);   // the characters' guess keeps its ~
+        Assert.True(second.ReasoningEstimated);
 
         Assert.Equal(1, TokenizeRequests);
     }
@@ -177,7 +181,9 @@ public class ReasoningEstimateTests
         var embedded = new LlmEndpoint(EmbeddedLlm.EmbeddedEndpoint.BaseUrl, "gemma-4-e2b", "per-start-key", "embedded") { LiveUrl = new Uri("http://127.0.0.1:5555/v1") };
         using var client = Client(ReasoningEstimate.Tokenize, embedded);
 
-        Assert.Equal(5, (await Turn(client)).Reasoning);
+        var usage = await Turn(client);
+        Assert.Equal(5, usage.Reasoning);
+        Assert.False(usage.ReasoningEstimated);
         Assert.Equal("Bearer per-start-key", Assert.Single(_http.Requests, r => r.Uri.AbsolutePath == "/tokenize").Authorization);
         Assert.DoesNotContain(_http.Requests, r => r.Uri.Host == EmbeddedLlm.EmbeddedEndpoint.Host);
     }
@@ -245,18 +251,18 @@ public class ReasoningEstimateTests
     }
 
     [Fact]
-    public void TheSetting_DefaultsToChars_AndReadsAnythingElseAsChars()
+    public void TheSetting_DefaultsToTokenize_AndReadsAnythingElseAsTokenize()
     {
-        Assert.Equal("chars", new AppSettingsData().LlmReasoningEstimate);
+        Assert.Equal("tokenize", new AppSettingsData().LlmReasoningEstimate);
         Assert.Equal(["off", "chars", "tokenize"], ReasoningEstimates.Names);
         Assert.False(ReasoningEstimates.TryParse("exact", out var mode));
-        Assert.Equal(ReasoningEstimate.Chars, mode);
-        Assert.Equal(ReasoningEstimate.Chars, ReasoningEstimates.Resolve(new AppSettingsData { LlmReasoningEstimate = "exact" }));
+        Assert.Equal(ReasoningEstimate.Tokenize, mode);
+        Assert.Equal(ReasoningEstimate.Tokenize, ReasoningEstimates.Resolve(new AppSettingsData { LlmReasoningEstimate = "exact" }));
         Assert.All(ReasoningEstimates.Names, n => Assert.False(string.IsNullOrEmpty(ReasoningEstimates.Describe(n))));
-        Assert.Equal("tokenize  [#9A8BB8]llama.cpp's /tokenize counts it exactly (one short request); else ÷ 4[/]", SettingsMenu.ReasoningEstimateLabel("tokenize"));
+        Assert.Equal("tokenize  [#9A8BB8]llama.cpp's /tokenize counts it exactly (one short request); other servers ÷ 4[/]", SettingsMenu.ReasoningEstimateLabel("tokenize"));
         Assert.Equal("LLM reasoning estimate", SettingsMenu.FieldName(SettingsField.LlmReasoningEstimate));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmReasoningEstimate));   // read at each request: no reconnect
         Assert.False(SettingsMenu.IsToggle(SettingsField.LlmReasoningEstimate));
-        Assert.Equal("tokenize", AppSettings.Copy(new AppSettingsData { LlmReasoningEstimate = "tokenize" }).LlmReasoningEstimate);
+        Assert.Equal("chars", AppSettings.Copy(new AppSettingsData { LlmReasoningEstimate = "chars" }).LlmReasoningEstimate);
     }
 }

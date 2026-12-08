@@ -79,7 +79,8 @@ public partial class ChatScreenTests
 
         Assert.Contains(HfText.Title, output);
         Assert.Contains("bartowski/gemma-3-12b-GGUF", output);
-        Assert.Contains(HfText.Opening(HfRepoId), output);
+        Assert.Contains(HfText.Title + " · " + HfRepoId, output);   // the repo page itself; no "Opening …" line since 2026-12-07 (the user's ask)
+        Assert.DoesNotContain("Opening " + HfRepoId, output);
         Assert.Contains("Qwen3-8B-Q8_0.gguf", output);
         Assert.Equal([HfRepoId + ":Q4_K_M"], _copied);
         Assert.Equal([HfHub.PageUrl(HfRepoId).AbsoluteUri], _openedUrls);
@@ -147,7 +148,7 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task HuggingFace_ArrowsMoveTheCaret_F6StepsTheSort_FiveTimesBackToTrending()
+    public async Task HuggingFace_ArrowsMoveTheCaret_F6StepsTheSort_FiveTimesBackToDownloads()
     {
         // 2026-12-06, the user's asks: ←/→ move in the search (no longer the sort), F6 steps the sort and wraps.
         HfFixture();
@@ -157,7 +158,7 @@ public partial class ChatScreenTests
             (null, Key(Keys.Left)),
             ("Search: qw▏en", Key(Keys.Char('x'))),
             ("Search: qwx▏en", Key(Keys.Key(ConsoleKey.F6))),
-            ("sorted by downloads", Key(Keys.Key(ConsoleKey.F6))),
+            ("sorted by trending", Key(Keys.Key(ConsoleKey.F6))),
             ("sorted by likes", Key(Keys.Key(ConsoleKey.F6))),
             ("sorted by new", Key(Keys.Key(ConsoleKey.F6))),
             ("sorted by updated", Key(Keys.Key(ConsoleKey.F6))),
@@ -169,32 +170,10 @@ public partial class ChatScreenTests
 
         Assert.Contains(HfText.HintTyped, output);
         var sorts = _http.Requests.Select(r => r.Uri.AbsoluteUri).Where(u => u.StartsWith(HfApi + "?", StringComparison.Ordinal)).ToList();
-        Assert.Contains(sorts, u => u.Contains("sort=downloads", StringComparison.Ordinal) && u.Contains("qwxen", StringComparison.Ordinal));
+        Assert.Contains(sorts, u => u.Contains("sort=trendingScore", StringComparison.Ordinal) && u.Contains("qwxen", StringComparison.Ordinal));
         Assert.Contains(sorts, u => u.Contains("sort=createdAt", StringComparison.Ordinal));
         Assert.Contains(sorts, u => u.Contains("sort=lastModified", StringComparison.Ordinal));
-        Assert.Contains("sort=trendingScore", sorts.Last(u => u.Contains("qwxen", StringComparison.Ordinal)));
-    }
-
-    [Fact]
-    public async Task HuggingFace_WithFitMarks_OpensOnFits_AndNofitOpensOnWontFit()
-    {
-        // 2026-12-06, the user's ask: every /hf opens on fits (the server asked under the ceiling); /hf nofit on won't fit, its word out of the box.
-        HfFixture();
-        UseEmbedded(new FakeEmbeddedLlm { Gpu = 32L << 30 });
-        HfSteps(
-            (null, Line("/hf")),
-            (HfRepoId + " ", Key(Keys.Escape)),
-            (null, Line("/hf nofit")),
-            (HfText.NothingMatches(HfText.FitCycleTitle(HfFitChoice.NoFit)), Key(Keys.Escape)),
-            (null, Line("/exit")));
-
-        string output = await RunAsync();
-
-        var searches = _http.Requests.Where(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal)).ToList();
-        Assert.Contains("num_parameters=max%3A", searches[0].Uri.AbsoluteUri);
-        Assert.DoesNotContain("num_parameters", searches[^1].Uri.AbsoluteUri);
-        Assert.Contains("✅ fits (", output);
-        Assert.DoesNotContain("Search: nofit", output);
+        Assert.Contains("sort=downloads", sorts.Last(u => u.Contains("qwxen", StringComparison.Ordinal)));   // downloads first since 2026-12-07
     }
 
     [Fact]
@@ -266,6 +245,15 @@ public partial class ChatScreenTests
         Assert.Contains("  · " + HfRepoId, output);
         Assert.DoesNotContain("bartowski/gemma-3-12b-GGUF", output);   // the words filter the answer here too
         Assert.Equal(1, HfSearches);
+        // No quant or fit mark on the printed line, and the search asks by downloads with no parameter ceiling (2026-12-07, the user's calls).
+        string printed = output.Split('\n').First(l => l.Contains("  · " + HfRepoId, StringComparison.Ordinal));
+        Assert.DoesNotContain("Q8_0", printed);
+        Assert.DoesNotContain("Q4_K_M", printed);
+        Assert.DoesNotContain("✅", printed);
+        Assert.DoesNotContain("🚫", printed);
+        var search = _http.Requests.Single(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal)).Uri.AbsoluteUri;
+        Assert.Contains("sort=downloads", search);
+        Assert.DoesNotContain("num_parameters", search);
         Assert.Empty(_chat.Requests);
     }
 

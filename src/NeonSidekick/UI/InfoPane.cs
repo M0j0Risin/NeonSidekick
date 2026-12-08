@@ -458,6 +458,12 @@ public sealed class InfoPane
     /// <summary>What sits between two titles (2026-10-07): one dim dot, where two blank cells were, so the strip is a cell shorter per title and reads as one row of choices.</summary>
     public const string TitleSeparator = "·";
 
+    /// <summary>
+    /// The separator before a button that starts a group of its own (2026-12-07, <c>/hf</c>'s one-row legend: this PC's filters │ the capabilities).
+    /// One cell, as <see cref="TitleSeparator"/>, so a row's layout and its clicks are the same either way.
+    /// </summary>
+    public const string GroupSeparator = "│";
+
     /// <summary>The cells between the label and the first title's highlight (<see cref="LabelSeparator"/>).</summary>
     private const int LabelGap = 2;
 
@@ -747,9 +753,10 @@ public sealed class InfoPane
     /// <summary>
     /// A row of buttons with no label (2026-12-06, <see cref="MenuPage.ButtonsAt"/>: <c>/server</c>'s filters under its Embedded heading): every
     /// title with a space either side and a <see cref="TitleSeparator"/> between, laid out from column 0 as the strip lays its titles out, those
-    /// in <paramref name="lit"/> <see cref="Theme.TabLit"/>, the others <see cref="Theme.TabIdle"/>. One row; the list cuts it when narrow. Pinned.
+    /// in <paramref name="lit"/> <see cref="Theme.TabLit"/>, the others <see cref="Theme.TabIdle"/>. One row; the list cuts it when narrow. A title in
+    /// <paramref name="breaks"/> starts a group: <see cref="GroupSeparator"/> before it, dim as the <c>·</c> (2026-12-07). Pinned.
     /// </summary>
-    public static string ButtonRowMarkup(IReadOnlyList<string> titles, IReadOnlySet<int> lit)
+    public static string ButtonRowMarkup(IReadOnlyList<string> titles, IReadOnlySet<int> lit, IReadOnlySet<int>? breaks = null)
     {
         ArgumentNullException.ThrowIfNull(titles);
         ArgumentNullException.ThrowIfNull(lit);
@@ -759,7 +766,7 @@ public sealed class InfoPane
         {
             if (i > 0)
             {
-                line.Append($"[{separator}]{TitleSeparator}[/]");
+                line.Append($"[{separator}]{(breaks?.Contains(i) == true ? GroupSeparator : TitleSeparator)}[/]");
             }
 
             line.Append($" [{(lit.Contains(i) ? Theme.TabLit : Theme.TabIdle).ToMarkup()}]{Markup.Escape(titles[i])}[/] ");

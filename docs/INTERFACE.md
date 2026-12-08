@@ -74,7 +74,7 @@ From top to bottom:
 | ⚡ n | `/process` |
 | 📤 n queued | `/queue` |
 | ⏰ | asks, then cancels them all (at the idle line) |
-* **A mark:** `/mark <color>` colors both rules for the conversation, kept with its session; `/mark default` takes it off.
+* **A mark:** `/mark <color>` colors both rules and puts the session's name on a slab of that color for the conversation, kept with its session; `/mark default` takes it off.
 * **Five bars**, in *Toolbar order*: [hints](#the-hints-bar) (while there is a hint), [status](#the-status-bar), [toolbar](#the-toolbar), [performance](#the-performance-bar), [home](#the-home-bar).
 * **A short window** drops the home bar, then the performance bar, then the toolbar; the hints bar goes last.
 
@@ -253,12 +253,10 @@ A list opens over the input line as you type `/` at the start, a command's argum
 
 `/hf` lists Hugging Face repos: GGUF chat models only. Nothing is downloaded.
 
-* **A row:** the id, parameters (`A3B` for a mixture of experts' active ones) and context, the best quant for this GPU with its fit mark, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then 🔒 gated, 📦 in the embedded catalog, ✓ installed.
-* **`~` sizes** are estimated from the parameter count; a repo's page has exact ones.
+* **A row:** the id, parameters (`A3B` for a mixture of experts' active ones) and context, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then 🔒 gated, 📦 in the embedded catalog, ✓ installed.
 * **Hidden:** speech, image, video and embedding models are left out.
-* **The legend's items are filters.** The first cycles ✅ fits, 🚫 won't fit and any, and each `/hf` opens on fits; the others, 📦 catalog and ✓ installed among them, add or take out their word.
-* **The fit marks' legend** is under the list; the filter rows are over `Search:`.
-* **A repo's page:** Files (each quant's size, fit mark, the context it would get or — when it won't fit, 📦 ✓, and `running` on the running model's row; a shared label shows its tier; a quant that needs a llama.cpp fork says so in place of its mark and context) and Card (the model card).
+* **The legend's items are filters** over `Search:`: 📦 catalog, ✓ installed and the capabilities each add or take out their word. On a wide window they share one row.
+* **A repo's page:** fit is shown here, from the real file sizes. Files (each quant's size, fit mark, the context it would get or — when it won't fit, 📦 ✓, and `running` on the running model's row; a shared label shows its tier; a quant that needs a llama.cpp fork says so in place of its mark and context) and Card (the model card).
 
 ### The services and tasks panes
 

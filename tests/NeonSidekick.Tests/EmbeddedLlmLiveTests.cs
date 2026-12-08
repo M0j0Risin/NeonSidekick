@@ -344,9 +344,12 @@ public class EmbeddedLlmLiveTests
         // The reasoning estimate's /tokenize (2026-09-29): this build answers it with the per-start key.
         using (var tokenizing = new OpenAICompatibleChatClient(new LlmEndpoint(EmbeddedEndpoint.BaseUrl, info.ModelId, info.ApiKey, "test") { LiveUrl = info.BaseUrl }, TimeSpan.FromSeconds(30), new HttpClient()))
         {
-            long counted = await tokenizing.EstimateReasoningAsync("Once upon a time, there was a little dog named Spot.", ReasoningEstimate.Tokenize, CancellationToken.None);
+            var (counted, exact) = await tokenizing.EstimateReasoningAsync("Once upon a time, there was a little dog named Spot.", ReasoningEstimate.Tokenize, CancellationToken.None);
             Assert.InRange(counted, 5, 30);
-            Assert.Equal(counted, await tokenizing.EstimateReasoningAsync("Once upon a time, there was a little dog named Spot.", ReasoningEstimate.Tokenize, CancellationToken.None));   // asked again: it answered
+            Assert.True(exact);
+            var again = await tokenizing.EstimateReasoningAsync("Once upon a time, there was a little dog named Spot.", ReasoningEstimate.Tokenize, CancellationToken.None);   // asked again: it answered
+            Assert.Equal(counted, again.Count);
+            Assert.True(again.Exact);
         }
 
         Assert.Same(info, await host.EnsureRunningAsync(launch, model, null, CancellationToken.None));   // reused
@@ -418,11 +421,12 @@ public class EmbeddedLlmLiveTests
             string thought = string.Concat(seen.Messages.SelectMany(m => m.Contents).OfType<TextReasoningContent>().Select(r => r.Text));
             Assert.False(string.IsNullOrWhiteSpace(seen.Text), $"no answer: finish {seen.FinishReason}, output {seen.Usage?.OutputTokenCount}, thinking {thought.Length} chars: {thought[..Math.Min(200, thought.Length)]}");
 
-            // llama.cpp counts no reasoning (2026-09-29): the thinking's count is the app's, through the server's /tokenize.
+            // llama.cpp counts no reasoning (2026-09-29): the thinking's count is the app's, through the server's /tokenize, the server's own
+            // tokenizer, so exact and not marked ~ (2026-12-07).
             if (thought.Length > 0)
             {
                 Assert.InRange(seen.Usage!.ReasoningTokenCount!.Value, 1, seen.Usage.OutputTokenCount!.Value);
-                Assert.True(TokenUsage.From(seen.Usage, TimeSpan.Zero, TimeSpan.Zero).ReasoningEstimated);
+                Assert.False(TokenUsage.From(seen.Usage, TimeSpan.Zero, TimeSpan.Zero).ReasoningEstimated);
             }
         }
 

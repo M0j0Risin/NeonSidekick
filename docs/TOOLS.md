@@ -592,7 +592,7 @@ Under *Hugging Face tools* (off by default). Read-only: the tools search and rea
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `hf_search` | `query, sort?, all?` | Up to 20 repos with their best-fitting quant for this PC, capabilities, license and downloads. `query` takes `/hf`'s [search words](COMMANDS.md#hugging-face-search) (`fits`, `Q5`, `vision`, `@owner`, `27b`…); `all` lists every model, not only GGUF chat models. |
+| `hf_search` | `query, sort?, all?` | Up to 20 repos with their sizes, quant range, capabilities, license and downloads; `hf_repo` says which quants fit. `query` takes `/hf`'s [search words](COMMANDS.md#hugging-face-search) (`Q5`, `vision`, `@owner`, `27b`…); `all` lists every model, not only GGUF chat models. |
 | `hf_repo` | `id` | One repo's quants: exact sizes, whether each fits, the context each would get, quant notes, the license, and how each compares with the model running now. |
 | `hf_card` | `id, base?` | The repo's model card, or with `base` its base model's, cleaned of HTML and cut at about 24,000 characters. |
 

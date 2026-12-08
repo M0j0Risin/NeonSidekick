@@ -1128,6 +1128,7 @@ public sealed class AppSettings : IDisposable
         SessionRetentionDays = source.SessionRetentionDays,
         SessionSearchMaxResults = source.SessionSearchMaxResults,
         SessionShowName = source.SessionShowName,
+        SessionTabTitle = source.SessionTabTitle,
         PrivateAtStart = source.PrivateAtStart,
         PrivatePictures = source.PrivatePictures,
         PrivateDeletes = source.PrivateDeletes,

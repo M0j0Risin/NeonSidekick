@@ -196,6 +196,7 @@ public class AppSettingsTests : IDisposable
         SessionRetentionDays = 45,
         SessionSearchMaxResults = 3,
         SessionShowName = "none",
+        SessionTabTitle = "session",
         SessionTool = false,
         SessionSaveThinking = true,
         McpConnectTimeoutSeconds = 45,
@@ -363,6 +364,7 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.SessionRetentionDays, actual.SessionRetentionDays);
         Assert.Equal(expected.SessionSearchMaxResults, actual.SessionSearchMaxResults);
         Assert.Equal(expected.SessionShowName, actual.SessionShowName);
+        Assert.Equal(expected.SessionTabTitle, actual.SessionTabTitle);
         Assert.Equal(expected.SessionTool, actual.SessionTool);
         Assert.Equal(expected.SessionSaveThinking, actual.SessionSaveThinking);
         Assert.Equal(expected.EmbeddedBackend, actual.EmbeddedBackend);
@@ -584,6 +586,7 @@ public class AppSettingsTests : IDisposable
             d.SessionRetentionDays = full.SessionRetentionDays;
             d.SessionSearchMaxResults = full.SessionSearchMaxResults;
             d.SessionShowName = full.SessionShowName;
+            d.SessionTabTitle = full.SessionTabTitle;
             d.SessionTool = full.SessionTool;
             d.SessionSaveThinking = full.SessionSaveThinking;
             d.WebUi = full.WebUi;
@@ -757,6 +760,7 @@ public class AppSettingsTests : IDisposable
                 d.SessionRetentionDays = full.SessionRetentionDays;
                 d.SessionSearchMaxResults = full.SessionSearchMaxResults;
                 d.SessionShowName = full.SessionShowName;
+                d.SessionTabTitle = full.SessionTabTitle;
                 d.SessionTool = full.SessionTool;
                 d.SessionSaveThinking = full.SessionSaveThinking;
                 d.WebUi = full.WebUi;
@@ -1913,6 +1917,7 @@ public class AppSettingsTests : IDisposable
         Assert.Equal("model-written", s.SessionNamingMode);
         Assert.Equal(365, s.SessionRetentionDays);   // 365 days since 2026-12-07 (the user's ask); 30 from 2026-12-05; 0, forever, until then
         Assert.Equal(10, s.SessionSearchMaxResults);
+        Assert.Equal("profile", s.SessionTabTitle);   // the terminal tab names the profile alone (2026-12-07, the user's call)
         Assert.Equal("model-written", s.SessionShowName);   // the rule above the input row names the session (later on 2026-09-18); a model-written or typed name alone since 2026-12-05 (the user's ask; all until then)
         Assert.True(s.SessionTool);
         Assert.False(s.SessionSaveThinking);

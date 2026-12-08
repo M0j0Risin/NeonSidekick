@@ -730,6 +730,14 @@ public sealed class AppSettingsData
     public string SessionShowName { get; set; } = Sessions.SessionShowName.Default;
 
     /// <summary>
+    /// What the terminal tab's title names (2026-12-07, the user's ask and name): one of <see cref="Sessions.SessionTabTitle.Names"/> —
+    /// <c>profile</c> (the profile alone, <c>🤖 neon</c>; the default, the user's call), <c>profile-session</c> (<c>🤖 neon · HELLO</c>) or
+    /// <c>session</c> (<c>🤖 HELLO</c>), the session's name being whatever the upper rule shows and the profile alone while there is none.
+    /// Anything else reads as <see cref="Sessions.SessionTabTitle.Default"/> with a warning. Read as the pane ticks; no reconnect. No variable.
+    /// </summary>
+    public string SessionTabTitle { get; set; } = Sessions.SessionTabTitle.Default;
+
+    /// <summary>
     /// Whether every conversation starts private (2026-11-25, the private-conversations plan): nothing of it is saved to
     /// <c>sessions.db</c>, the input-line history, the skills or memory, and it leaves per <see cref="PrivatePictures"/> and
     /// <see cref="PrivateLogText"/>. <c>/private off</c> starts a normal one; the next <c>/new</c> or start is private again.
@@ -1200,10 +1208,11 @@ public sealed class AppSettingsData
     /// <summary>
     /// How <c>/usage</c> counts the thinking a server streamed but did not count (2026-09-29, the user's ask: llama.cpp, the
     /// embedded LLM's server and Ollama report no reasoning count, so the Reasoning row read <c>—</c>): one of
-    /// <see cref="Llm.ReasoningEstimates.Names"/> — <c>chars</c> (the default: the thinking's characters over four),
-    /// <c>tokenize</c> (llama.cpp's <c>/tokenize</c> counts it exactly, one short request after each reply; the characters
-    /// where it does not answer) or <c>off</c>. An estimate shows as <c>~</c>; a server's own count always wins. The Claude
-    /// API is not affected. Read at each request, no reconnect. The Http tab, under <see cref="LlmPreserveThinking"/>. No variable.
+    /// <see cref="Llm.ReasoningEstimates.Names"/> — <c>tokenize</c> (the default since 2026-12-07, the user's ask: llama.cpp's <c>/tokenize</c>
+    /// counts it exactly, one short request after each reply; <c>chars</c>, its fallback, where it does not answer), <c>chars</c> (the thinking's
+    /// characters over four; the default until then) or <c>off</c>. A <c>chars</c> guess shows as <c>~</c>; an answered <c>/tokenize</c> count shows
+    /// plain; a server's own count always wins. The Claude API is not affected. Read at each request, no reconnect. The Self-hosted tab, under
+    /// <see cref="LlmPreserveThinking"/>. No variable.
     /// </summary>
     public string LlmReasoningEstimate { get; set; } = Llm.ReasoningEstimates.Default;
 

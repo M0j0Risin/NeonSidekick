@@ -48,7 +48,7 @@ public sealed record HfQuantFit(HfQuant Quant, long Bytes, bool Exact, FitMark? 
 {
     /// <summary>
     /// A label the embedded llama.cpp can't load (2026-12-07, <see cref="HfQuants.ForkOnly"/>): listed with its bytes, but no mark and no context
-    /// (<see cref="HfText.ForkOnlyNote"/> in their place), and never a best fit.
+    /// (<see cref="HfText.ForkOnlyNote"/> in their place).
     /// </summary>
     public bool ForkOnly => HfQuants.IsForkOnly(Quant.Label);
 }
@@ -97,27 +97,6 @@ public sealed class HfFit
     /// <summary>What a start may fill, or null without marks.</summary>
     public long? Usable => HasMarks ? EmbeddedFit.Usable(GpuBytes!.Value, Effective) : null;
 
-    /// <summary><c>fits</c>' note: <c>31.5 GiB usable</c>, or null without marks.</summary>
-    public string? FitsNote => Usable is { } usable ? HfText.Gib(usable) : null;
-
-    /// <summary>
-    /// The <c>num_parameters</c> ceiling a <c>fits</c> search sends: (usable − the working allowance) × 8 ÷ the smallest quant's bits (IQ2_XXS),
-    /// rounded up. Lenient on purpose; the local check is exact.
-    /// </summary>
-    public long? FitsCeiling
-    {
-        get
-        {
-            if (Usable is not { } usable)
-            {
-                return null;
-            }
-
-            long room = usable - EmbeddedFit.SmallBytes(Backend, KvPrecision.Four);
-            return room <= 0 ? 0 : (long)Math.Ceiling(room * 8 / HfQuants.BitsPerWeight["IQ2_XXS"]);
-        }
-    }
-
     /// <summary>What a start of <paramref name="quantBytes"/> would load for <paramref name="repo"/>: its smallest projector and drafter counted by the settings' rules.</summary>
     public long LoadBytes(HfRepo repo, long quantBytes)
     {
@@ -145,32 +124,6 @@ public sealed class HfFit
 
         return list;
     }
-
-    /// <summary>
-    /// A row's best fit: the biggest quant marked ✅; if none, the biggest ⚠️; if none, the smallest with its 🐢 or 🚫. Without marks, Q4_K_M or
-    /// the middle quant, unmarked. Null when no quant's size can be had. A fork-only quant is never one (2026-12-07, <see cref="HfQuantFit.ForkOnly"/>),
-    /// so a repo of only those has none.
-    /// </summary>
-    public HfQuantFit? Best(HfRepo repo)
-    {
-        var quants = Quants(repo).Where(q => !q.ForkOnly).OrderBy(q => q.Bytes).ToList();
-        if (quants.Count == 0)
-        {
-            return null;
-        }
-
-        if (!HasMarks)
-        {
-            return quants.FirstOrDefault(q => q.Quant.Bare == "Q4_K_M") ?? quants[quants.Count / 2];
-        }
-
-        return quants.LastOrDefault(q => q.Mark == FitMark.Fits)
-            ?? quants.LastOrDefault(q => q.Mark == FitMark.SmallContext)
-            ?? quants[0];
-    }
-
-    /// <summary>A repo's best quant's fit mark, the fit words' local check (2026-12-06; <c>Fits</c>, ✅ alone, until then).</summary>
-    public FitMark? BestMark(HfRepo repo) => Best(repo)?.Mark;
 
     /// <summary>
     /// The room left for the KV cache for one quant: usable − what it loads − projector compute (when the projector is counted) − the working

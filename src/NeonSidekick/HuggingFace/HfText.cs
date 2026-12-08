@@ -19,12 +19,13 @@ public static class HfText
 
     /// <summary>
     /// The sorts, in the order F6 and a click on <c>sorted by …</c> step them (the user's OK, 2026-12-05; hidden sub-tabs on ←/→ until
-    /// 2026-12-06), and their names on the wire. Pinned.
+    /// 2026-12-06), and their names on the wire. The first is the default: downloads since 2026-12-07 (the user's call: the rows show the
+    /// downloads count, so the order matches the figure; trending until then). Pinned.
     /// </summary>
     public static readonly IReadOnlyList<(string Title, string Wire)> Sorts =
     [
-        ("trending", "trendingScore"),
         ("downloads", "downloads"),
+        ("trending", "trendingScore"),
         ("likes", "likes"),
         ("new", "createdAt"),
         ("updated", "lastModified"),
@@ -127,9 +128,6 @@ public static class HfText
     /// </summary>
     public const string FileStopKeys = "Enter = copy · a = ask";
 
-    /// <summary>The list's status line while a repo page loads.</summary>
-    public static string Opening(string id) => "Opening " + id + "…";
-
     // ── Failures ───────────────────────────────────────────────────────────
 
     public const string TimedOut = "Hugging Face didn't answer in time; F5 tries again.";
@@ -192,9 +190,6 @@ public static class HfText
 
     // ── The search's reading line ──────────────────────────────────────────
 
-    /// <summary>A fit word read where no mark can be given (2026-12-06: for every fit word, <c>fits: no fit marks</c> until then).</summary>
-    public const string FitsNoMarks = "fit marks: none here";
-
     /// <summary>A search cut at the box's length.</summary>
     public static string SearchCut(int max) => "The search was cut to " + max.ToString(CultureInfo.InvariantCulture) + " characters.";
 
@@ -202,36 +197,18 @@ public static class HfText
 
     public const string CompleteLead = "Tab = complete";
 
-    /// <summary><c>fits</c>' note in the pane: the usable VRAM.</summary>
-    public static string FitsNote(long usableBytes) => Gib(usableBytes) + " usable";
-
-    /// <summary><c>fits</c>' note in the chat input, which can't read the GPU.</summary>
-    public const string FitsNoteFixed = "a quant that fits this GPU";
-
+    /// <summary>The keywords the completion offers, with their notes (<c>fits</c> and <c>nofit</c> gone on 2026-12-07, the user's call).</summary>
     public static readonly IReadOnlyList<(string Word, string Note)> Keywords =
     [
-        ("fits", FitsNoteFixed),
         ("vision", "reads pictures"),
         ("tools", "calls tools"),
         ("uncensored", "abliterated or uncensored"),
         ("drafter", "drafts for itself"),
         ("open", "an open license"),
-        ("nofit", "best quant 🚫 won't fit"),
         ("gated", "🔒 gated repos"),
         ("catalog", "📦 in the embedded catalog"),
         ("installed", "✓ installed here"),
     ];
-
-    /// <summary>
-    /// The fit cycle's title for <paramref name="choice"/> (2026-12-06, the user's ask: one button stepping fits → won't fit → any): <c>✅ fits</c>,
-    /// <c>🚫 won't fit</c>, <c>✅/🚫 any fit</c>. Pinned.
-    /// </summary>
-    public static string FitCycleTitle(HfFitChoice choice) => choice switch
-    {
-        HfFitChoice.Fits => EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.Fits) + " fits",
-        HfFitChoice.NoFit => EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.WontFit) + " won't fit",
-        _ => EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.Fits) + "/" + EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.WontFit) + " any fit",
-    };
 
     /// <summary>The "this PC" row's filters (2026-12-06, the user's ask): 📦 catalog and ✓ installed, with the word each puts in. Pinned.</summary>
     public static IReadOnlyList<(string Title, string Word)> HereLegendItems =>
@@ -273,11 +250,10 @@ public static class HfText
         : setWords is null ? "Context" : "Context (" + setWords + ")";
 
     /// <summary>
-    /// The "this PC" row's text: the fit cycle's title when the rows carry marks (<paramref name="cycle"/>), then <see cref="HereLegendItems"/>, so
-    /// the note's text and the button row's titles stay one layout.
+    /// The "this PC" row's text: <see cref="HereLegendItems"/> (the fit cycle's title led them until 2026-12-07, the user's call), so the note's
+    /// text and the button row's titles stay one layout.
     /// </summary>
-    public static string HereLegend(string? cycle) =>
-        string.Join(" · ", (cycle is null ? [] : new[] { cycle }).Concat(HereLegendItems.Select(i => i.Title)));
+    public static string HereLegend() => string.Join(" · ", HereLegendItems.Select(i => i.Title));
 
     /// <summary>The capability row's items and words, as <see cref="ListLegendTail"/> reads, in its order (⚖️ out since 2026-12-06). Pinned.</summary>
     public static IReadOnlyList<(string Title, string Word)> CapabilityLegendItems =>
@@ -477,9 +453,6 @@ public static class HfText
         // The license as the owner wrote it, either field, through `owned` (2026-12-06, review #52: a bare license id went out unfenced).
         return "license " + owned(repo.LicenseName is { Length: > 0 } name ? name : repo.License);
     }
-
-    /// <summary>The group's sentence in the system prompt's tool descriptions.</summary>
-    public const string PromptNote = "Use hf_search with fits to find models that run on this PC.";
 
     // ── Sizes ──────────────────────────────────────────────────────────────
 

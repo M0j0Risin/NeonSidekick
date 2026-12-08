@@ -21,8 +21,8 @@ public sealed class HfMenuTests
     ];
 
     private static HfListView View(string text = "", IReadOnlyList<HfRepo>? loaded = null, string? failure = null, bool pending = false,
-        HfFit? fit = null, HfOffer? offer = null, string? ghost = null, int sort = 0, HfFitChoice choice = HfFitChoice.Any, int? caret = null) =>
-        new(text, sort, loaded, failure, pending, fit ?? HfTestData.Fit(), offer, ghost, 160, choice, caret);
+        HfFit? fit = null, HfOffer? offer = null, string? ghost = null, int sort = 0, int? caret = null, int width = 160) =>
+        new(text, sort, loaded, failure, pending, fit ?? HfTestData.Fit(), offer, ghost, width, caret);
 
     [Fact]
     public void TheStrip_OneTab_NoSorts_F6TheSortButton_TheLinkSortedBy()
@@ -31,12 +31,12 @@ public sealed class HfMenuTests
         var (page, _) = HfMenu.ListPage(View(loaded: Loaded, sort: 3));
         var tab = Assert.Single(page.Tabs!);
         Assert.Null(tab.SubTabs);
-        Assert.Equal(["trending", "downloads", "likes", "new", "updated"], HfText.Sorts.Select(s => s.Title));
+        Assert.Equal(["downloads", "trending", "likes", "new", "updated"], HfText.Sorts.Select(s => s.Title));   // downloads first since 2026-12-07
         var sort = page.Buttons![HfMenu.SortIndex];
         Assert.True(sort.Hidden && sort.OnAnyPage);
         Assert.Equal(ConsoleKey.F6, sort.NamedKey);
         Assert.Equal(("sorted by new", HfMenu.SortIndex), page.CaptionLink);
-        Assert.Equal(("sorted by trending", HfMenu.SortIndex), HfMenu.ListPage(View(loaded: Loaded)).Page.CaptionLink);
+        Assert.Equal(("sorted by downloads", HfMenu.SortIndex), HfMenu.ListPage(View(loaded: Loaded)).Page.CaptionLink);
         Assert.Equal(HfMenu.SortIndex + 1, HfMenu.LegendIndex);
         Assert.True(page.CaptionBlanksRuled);
         Assert.True(page.TabButtons && page.HideLoneTab);
@@ -52,79 +52,110 @@ public sealed class HfMenuTests
     }
 
     [Fact]
-    public void TheCaption_SearchAndCounts_TheFiltersAsTheNote_TheFitLegendUnderTheList()
+    public void TheCaption_SearchAndCounts_TheFiltersAsTheNote()
     {
         var (page, shown) = HfMenu.ListPage(View(text: "qwen", loaded: Loaded));
         Assert.Single(shown);
-        Assert.Equal("\n" + HfText.SearchRow("qwen") + "\n\n" + HfText.Counts(1, 2, false, "trending"), page.Caption);
-        // 2026-12-06: the "this PC" row (the cycle, 📦, ✓), the capability row; the fit legend under the list since 2026-12-07 (the user's ask).
-        string cycle = HfText.FitCycleTitle(HfFitChoice.Any);
-        Assert.Equal(HfText.HereLegend(cycle) + "\n" + HfText.ListLegendTail, page.CaptionNote);
-        Assert.Equal(HfTestData.Fit().MarksLegend, page.ListNote);
-        Assert.Equal(2, page.CaptionButtons!.Count);
-        Assert.Equal([cycle, "📦 catalog", "✓ installed"], page.CaptionButtons[0]!.Select(b => b.Title));
-        Assert.Equal(HfText.CapabilityLegendItems.Select(i => i.Title), page.CaptionButtons[1]!.Select(b => b.Title));
+        Assert.Equal("\n" + HfText.SearchRow("qwen") + "\n\n" + HfText.Counts(1, 2, false, "downloads"), page.Caption);
+        // 2026-12-07 (the user's asks): no fit cycle and no fit legend under the list; at 160 columns the two legends are one row, split by │.
+        Assert.Equal(HfText.HereLegend() + " │ " + HfText.ListLegendTail, page.CaptionNote);
+        Assert.Null(page.ListNote);
+        var row = Assert.Single(page.CaptionButtons!);
+        Assert.Equal(["📦 catalog", "✓ installed", .. HfText.CapabilityLegendItems.Select(i => i.Title)], row!.Select(b => b.Title));
+        Assert.Equal([false, false, true, false, false, false, false], row!.Select(b => b.GroupStart));   // the capabilities start their group
+        Assert.Equal("📦 catalog · ✓ installed", HfText.HereLegend());
         Assert.Equal("⚡ drafter · 👁️ vision · 🛠️ tools · ⛓️‍💥 uncensored · 🔒 gated", HfText.ListLegendTail);
-        Assert.Equal(["✅ fits", "🚫 won't fit", "✅/🚫 any fit"], new[] { HfFitChoice.Fits, HfFitChoice.NoFit, HfFitChoice.Any }.Select(HfText.FitCycleTitle));
+        Assert.Equal(" 📦 catalog · ✓ installed │ ⚡ drafter · 👁️ vision · 🛠️ tools · ⛓️‍💥 uncensored · 🔒 gated ", MenuPane.ButtonRowText(row!));
         Assert.True(page.CaptionKeepLines && page.CaptionGrows);
         Assert.Equal("qwen", page.Filter);
         Assert.Equal("14 of 100 · sorted by likes", HfText.Counts(14, 100, true, "likes"));
     }
 
+    /// <summary>On a window too narrow for the one row, the two legends take two rows, the words in the same order (2026-12-07).</summary>
     [Fact]
-    public void TheFitLegend_NoTortoiseUnderVramOnly_InTheList_TheFilesRow_AndTheTools()
+    public void TheLegend_TwoRows_WhenTheOneRowWontFit()
     {
-        // 2026-12-07 (the user's ask, as /server since 2026-12-06): no 🐢 where none can show, in every /hf place the legend is.
+        var (page, _) = HfMenu.ListPage(View(text: "qwen", loaded: Loaded, width: 80));
+        Assert.Equal(HfText.HereLegend() + "\n" + HfText.ListLegendTail, page.CaptionNote);
+        Assert.Equal(2, page.CaptionButtons!.Count);
+        Assert.Equal(["📦 catalog", "✓ installed"], page.CaptionButtons[0]!.Select(b => b.Title));
+        Assert.Equal(HfText.CapabilityLegendItems.Select(i => i.Title), page.CaptionButtons[1]!.Select(b => b.Title));
+        Assert.All(page.CaptionButtons.SelectMany(r => r!), b => Assert.False(b.GroupStart));
+    }
+
+    /// <summary>A click on 🔒 gated is the same legend word in either layout; the │ itself is no button (2026-12-07).</summary>
+    [Fact]
+    public void AClickOnGated_IsTheSameWord_OneRowOrTwo_AndTheBarIsNoButton()
+    {
+        var words = HfMenu.LegendWords(HfTestData.Fit());
+        int gated = words.ToList().IndexOf("gated");
+        foreach (int width in new[] { 160, 80 })
+        {
+            var (page, _) = HfMenu.ListPage(View(loaded: Loaded, width: width));
+            var rows = MenuPane.CaptionLayout(page, width, 20).Where(r => r.Buttons is not null).ToList();
+            var last = rows[^1];
+            var titles = last.Buttons!.Select(b => b.Title).ToList();
+            int x = last.Text.IndexOf("🔒 gated", StringComparison.Ordinal);
+            Assert.True(x >= 0);
+            int? press = InfoPane.ButtonRowAt(titles, TextCells.Width(last.Text[..x]));
+            Assert.Equal(gated, last.FirstButton + press);
+        }
+
+        var (one, _) = HfMenu.ListPage(View(loaded: Loaded));
+        var joined = MenuPane.CaptionLayout(one, 160, 20).Single(r => r.Buttons is not null);
+        var joinedTitles = joined.Buttons!.Select(b => b.Title).ToList();
+        int bar = TextCells.Width(joined.Text[..joined.Text.IndexOf('│')]);
+        Assert.Null(InfoPane.ButtonRowAt(joinedTitles, bar));
+        Assert.Equal(1, InfoPane.ButtonRowAt(joinedTitles, bar - 2));   // ✓ installed, left of the bar
+        Assert.Equal(2, InfoPane.ButtonRowAt(joinedTitles, bar + 2));   // ⚡ drafter, right of it
+    }
+
+    /// <summary>The │ drawn where a group starts, dim as the ·, and the markup's text the row's text (2026-12-07).</summary>
+    [Fact]
+    public void AGroupBreak_DrawsTheBar_AndTheMarkupReadsAsTheRowText()
+    {
+        IReadOnlyList<MenuButton> buttons = [new("a", null), new("b", null) { GroupStart = true }, new("c", null)];
+        Assert.Equal(" a │ b · c ", MenuPane.ButtonRowText(buttons));
+        string markup = InfoPane.ButtonRowMarkup(["a", "b", "c"], new HashSet<int>(), new HashSet<int> { 1 });
+        Assert.Equal(MenuPane.ButtonRowText(buttons), Spectre.Console.Markup.Remove(markup));
+        Assert.Equal(" a · b · c ", Spectre.Console.Markup.Remove(InfoPane.ButtonRowMarkup(["a", "b", "c"], new HashSet<int>())));
+    }
+
+    [Fact]
+    public void TheFitLegend_NoTortoiseUnderVramOnly_TheFilesRow_AndTheTools()
+    {
+        // 2026-12-07 (the user's ask, as /server since 2026-12-06): no 🐢 where none can show, in every /hf place the legend is (the list has none
+        // since later that day).
         var only = HfTestData.Fit(effective: HfTestData.Effective(d => d.EmbeddedVramOnly = true));
         var off = HfTestData.Fit(effective: HfTestData.Effective(d => d.EmbeddedVramOnly = false));
         Assert.Equal(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), only.MarksLegend);
-        foreach (var text in new[] { HfMenu.ListPage(View(loaded: Loaded, fit: only)).Page.ListNote!, HfReport.LegendRow(only), HfReport.Legend(only) })
+        foreach (var text in new[] { HfReport.LegendRow(only), HfReport.Legend(only) })
         {
             Assert.StartsWith(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), text);
             Assert.DoesNotContain("🐢", text);
         }
 
-        foreach (var text in new[] { HfMenu.ListPage(View(loaded: Loaded, fit: off)).Page.ListNote!, HfReport.LegendRow(off), HfReport.Legend(off) })
+        foreach (var text in new[] { HfReport.LegendRow(off), HfReport.Legend(off) })
         {
             Assert.Contains("🐢 partly on the CPU", text);
         }
     }
 
     [Fact]
-    public async Task TheFitLegend_DrawsUnderTheList_NeverOverSearch()
+    public void TheCaption_SixRowsAtThirtyRows_TheLegendCutFirst_ThenTheBlanks()
     {
-        // 2026-12-07 (the user's ask): on the pane, the legend comes after the list's rows, never in the caption over Search:.
-        using var console = new Spectre.Console.Testing.TestConsole().Interactive();
-        console.Profile.Width = 160;
-        console.Profile.Height = 40;
-        using var pane = new ScreenPane(console, new ScreenGeometry(() => null), new ManualTimeProvider()) { Hint = () => "idle" };
-        pane.Show();
-        console.Input.PushKey(ConsoleKey.Escape);
-        var menu = new MenuPane(pane, new KeySource(console.Input, TimeSpan.FromMilliseconds(1)));
-        var (page, _) = HfMenu.ListPage(View(loaded: Loaded));
-        Assert.Null(await menu.PickAsync(page, 0, CancellationToken.None));
-        menu.Close();
-        string output = console.Output;
-        int legend = output.IndexOf(HfTestData.Fit().MarksLegend, StringComparison.Ordinal);
-        Assert.True(legend > output.IndexOf("Search:", StringComparison.Ordinal));
-        Assert.True(legend > output.IndexOf("Qwen3-8B", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void TheCaption_SevenRowsAtThirtyRows_TheLegendsCutFirst_ThenTheBlanks()
-    {
-        // 2026-12-06: the legend rows (this PC's filters, the model's); the fit legend went under the list on 2026-12-07 (MenuPage.ListNote).
+        // 2026-12-06: the legend rows; one row at 160 columns since 2026-12-07 (the user's ask), no fit legend under the list.
         var (page, _) = HfMenu.ListPage(View(text: "qwen", loaded: Loaded));
-        var rows = MenuPane.CaptionLines(page, 120, MenuPane.CaptionRoom(30, 2, 1, 3, 50));
-        Assert.Equal(7, rows.Count);
+        var rows = MenuPane.CaptionLayout(page, 120, MenuPane.CaptionRoom(30, 2, 1, 3, 50));
+        Assert.Equal(6, rows.Count);
         Assert.True(rows[0].Dim && rows[0].Text.Length == 0);
-        Assert.True(rows[1].Dim && rows[2].Dim);
-        Assert.Equal("", rows[3].Text);
-        Assert.StartsWith("Search: qwen", rows[4].Text);
-        Assert.Equal("", rows[5].Text);
-        Assert.StartsWith("2 found", rows[6].Text);
+        Assert.True(rows[1].Dim && rows[1].Buttons is { Count: 7 });
+        Assert.Equal("", rows[2].Text);
+        Assert.StartsWith("Search: qwen", rows[3].Text);
+        Assert.Equal("", rows[4].Text);
+        Assert.StartsWith("2 found", rows[5].Text);
 
-        Assert.Equal(6, MenuPane.CaptionLines(page, 120, 5).Count);   // the note's blank, this PC's filters, the caption
+        Assert.Equal(6, MenuPane.CaptionLines(page, 120, 5).Count);   // the note's blank, the legend, the caption
         Assert.Equal(4, MenuPane.CaptionLines(page, 120, 4).Count);   // the caption alone
         var floor = MenuPane.CaptionLines(page, 120, 3);
         Assert.Equal(2, floor.Count);
@@ -136,31 +167,27 @@ public sealed class HfMenuTests
     [Fact]
     public void TheLegendButtons_AreLitByTheSearch_AndTheirWordsAreInButtonOrder()
     {
-        var (page, _) = HfMenu.ListPage(View(text: "qwen vision catalog", loaded: Loaded, choice: HfFitChoice.Fits));
-        Assert.True(page.CaptionButtons![0]![0].On);    // the cycle, on fits
-        Assert.Equal("✅ fits", page.CaptionButtons[0]![0].Title);
-        Assert.True(page.CaptionButtons[0]![1].On);     // 📦 catalog
-        Assert.False(page.CaptionButtons[0]![2].On);
-        Assert.True(page.CaptionButtons[1]![1].On);     // 👁️ vision
-        Assert.False(HfMenu.ListPage(View(loaded: Loaded)).Page.CaptionButtons![0]![0].On);   // any: unlit
-        Assert.Equal(["fits", "catalog", "installed", "drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(HfTestData.Fit()));
+        var (page, _) = HfMenu.ListPage(View(text: "qwen vision catalog", loaded: Loaded));
+        var row = Assert.Single(page.CaptionButtons!)!;
+        Assert.True(row[0].On);     // 📦 catalog
+        Assert.False(row[1].On);    // ✓ installed
+        Assert.True(row[3].On);     // 👁️ vision
+        Assert.Equal(["catalog", "installed", "drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(HfTestData.Fit()));
         var noMarks = new HfFit(HfTestData.Effective(), null, LlamaBackend.Cuda, service: true);
         Assert.Equal(["catalog", "installed", "drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(noMarks));
         Assert.Equal(["drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(HfTestData.NoService()));
         var (why, _) = HfMenu.ListPage(View(loaded: Loaded, fit: noMarks));
-        Assert.Equal(2, why.CaptionButtons!.Count);
-        Assert.Equal(["📦 catalog", "✓ installed"], why.CaptionButtons[0]!.Select(b => b.Title));
-        Assert.Equal(EmbeddedLlmText.FitNoneCaption(noMarks.WhyNone!.Value), why.ListNote);   // the reason under the list, in the legend's place
-        Assert.Equal([HfFitChoice.NoFit, HfFitChoice.Any, HfFitChoice.Fits], new[] { HfFitChoice.Fits, HfFitChoice.NoFit, HfFitChoice.Any }.Select(HfMenu.NextFit));
+        Assert.Equal(["📦 catalog", "✓ installed", .. HfText.CapabilityLegendItems.Select(i => i.Title)], Assert.Single(why.CaptionButtons!)!.Select(b => b.Title));
+        Assert.Null(why.ListNote);   // the reason stays on the Files tab (2026-12-07)
         Assert.Equal("The search is at its 120 characters: take a word out first.", HfText.SearchFull(120));
     }
 
     [Fact]
     public void TheReadingLine_FollowsTheCounts_AndAnOfferTakesItsPlace()
     {
-        var (read, _) = HfMenu.ListPage(View(text: "qwen fits", loaded: Loaded));
-        Assert.Contains(" · words qwen · ", read.Caption);
-        var offer = HfComplete.For("qwen vi", Loaded, "31.5 GiB usable")!;
+        var (read, _) = HfMenu.ListPage(View(text: "qwen fits Q4_K_M", loaded: Loaded));
+        Assert.Contains(" · words qwen fits · quant Q4_K_M", read.Caption);   // fits a plain word since 2026-12-07
+        var offer = HfComplete.For("qwen vi", Loaded)!;
         var (offered, _) = HfMenu.ListPage(View(text: "qwen vi", loaded: Loaded, offer: offer, ghost: offer.Ghost));
         Assert.Contains(HfComplete.Line(offer), offered.Caption);
         Assert.Equal("sion", offered.CaptionGhost);
@@ -228,51 +255,6 @@ public sealed class HfMenuTests
         Assert.DoesNotContain("✅", page.Rows[0]);
     }
 
-    [Fact]
-    public void TheFitChoice_KeepsItsRows_AndThePlaceholderNamesIt()
-    {
-        // 2026-12-06, the user's ask: fits, won't fit, any; ⚠️ rows only under any.
-        var fit = HfTestData.Fit();
-        long usable = fit.Usable!.Value;
-        var fits = HfTestData.Repo("a/fits-GGUF", files: [new HfFile("x-Q4_K_M.gguf", 5_000_000_000)]);
-        var small = HfTestData.Repo("a/small-GGUF", files: [new HfFile("x-Q4_K_M.gguf", usable - EmbeddedFit.ComputeBytes(LlamaBackend.Cuda) - (200L << 20))]);
-        var wont = HfTestData.Repo("a/wont-GGUF", files: [new HfFile("x-Q4_K_M.gguf", 60_000_000_000)]);
-        IReadOnlyList<HfRepo> rows = [fits, small, wont];
-        Assert.Equal([FitMark.Fits, FitMark.SmallContext, FitMark.WontFit], rows.Select(r => fit.BestMark(r)));
-        Assert.Equal([fits], HfMenu.ListPage(View(loaded: rows, choice: HfFitChoice.Fits)).Shown);
-        Assert.Equal([wont], HfMenu.ListPage(View(loaded: rows, choice: HfFitChoice.NoFit)).Shown);
-        Assert.Equal(rows, HfMenu.ListPage(View(loaded: rows, choice: HfFitChoice.Any)).Shown);
-        Assert.Contains("✅ fits (", HfMenu.ListPage(View(loaded: rows, choice: HfFitChoice.Fits)).Page.Caption);
-        var (none, _) = HfMenu.ListPage(View(loaded: [wont], choice: HfFitChoice.Fits));
-        Assert.Equal([Theme.DimMarkup(HfText.NothingMatches("✅ fits"))], none.Rows);
-    }
-
-    /// <summary>
-    /// A fit word typed overrides the cycle (2026-12-07, review #9): <c>qwen nofit</c> under fits keeps won't fit alone, the button reads won't
-    /// fit, and a press takes the word out and steps on to any; the opening choice follows the marks (review #10).
-    /// </summary>
-    [Fact]
-    public void ATypedFitWord_OverridesTheCycle_AndAPressTakesItOut()
-    {
-        var fit = HfTestData.Fit();
-        var fits = HfTestData.Repo("a/fits-GGUF", files: [new HfFile("x-Q4_K_M.gguf", 5_000_000_000)]);
-        var wont = HfTestData.Repo("a/wont-GGUF", files: [new HfFile("x-Q4_K_M.gguf", 60_000_000_000)]);
-        var (page, shown) = HfMenu.ListPage(View(text: "gguf nofit", loaded: [fits, wont], choice: HfFitChoice.Fits));
-        Assert.Equal([wont], shown);
-        Assert.Contains(HfText.HereLegend(HfText.FitCycleTitle(HfFitChoice.NoFit)), page.CaptionNote);   // the cycle button reads won't fit
-        Assert.DoesNotContain(HfText.HereLegend(HfText.FitCycleTitle(HfFitChoice.Fits)), page.CaptionNote);
-        Assert.Equal(HfFitChoice.NoFit, HfMenu.ShownFit("qwen nofit", HfFitChoice.Fits));
-        Assert.Equal(HfFitChoice.Fits, HfMenu.ShownFit("qwen", HfFitChoice.Fits));
-
-        Assert.Equal(("qwen", 4, HfFitChoice.Any), HfMenu.CyclePress("qwen nofit", 10, HfFitChoice.Fits));
-        Assert.Equal(("qwen", 2, HfFitChoice.NoFit), HfMenu.CyclePress("qwen", 2, HfFitChoice.Fits));
-
-        Assert.Equal(HfFitChoice.Fits, HfMenu.OpeningChoice(HfFitChoice.Fits, hasMarks: true));
-        Assert.Equal(HfFitChoice.Fits, HfMenu.OpeningChoice(null, hasMarks: true));
-        Assert.Equal(HfFitChoice.NoFit, HfMenu.OpeningChoice(HfFitChoice.NoFit, hasMarks: true));
-        Assert.Equal(HfFitChoice.Any, HfMenu.OpeningChoice(HfFitChoice.Fits, hasMarks: false));   // no marks: any, whatever was typed
-    }
-
     /// <summary>Tab at the length cap: no space, or nothing at all, never a cut word (2026-12-07, review #75).</summary>
     [Fact]
     public void Completed_AtTheCap_DropsTheSpace_ThenGivesUp()
@@ -299,14 +281,32 @@ public sealed class HfMenuTests
     public void ARow_NoLicenseMark_AGatedOneKeepsItsLock_AndTheCutOrderOnANarrowWindow()
     {
         var fit = HfTestData.Fit();
-        var columns = HfColumns.Of(Loaded, fit);
+        var columns = HfColumns.Of(Loaded);
         string wide = HfMenu.RowMarkup(Loaded[1], fit, 160, columns);
         Assert.DoesNotContain("⚖️", wide);   // ⚖️ went 2026-12-06
         Assert.Contains(HfText.GatedGlyph, HfMenu.RowMarkup(Loaded[1] with { Gated = true }, fit, 160, columns));
         Assert.Contains("♥", wide);
-        string narrow = HfMenu.RowMarkup(Loaded[1], fit, 90, columns);
-        Assert.DoesNotContain("♥", narrow);
+        // The widest window that drops ♥ (measured: the best fit's 24 cells went 2026-12-07, so no fixed width holds) still keeps ⬇ and the id.
+        int width = Enumerable.Range(20, 141).Reverse().First(w => !HfMenu.RowMarkup(Loaded[1], fit, w, columns).Contains('♥'));
+        Assert.True(width < 160);
+        string narrow = HfMenu.RowMarkup(Loaded[1], fit, width, columns);
+        Assert.Contains("⬇", narrow);
         Assert.Contains("bartowski/gemma", narrow);
+    }
+
+    /// <summary>A row has no quant, size or fit mark since 2026-12-07 (the user's call): the id, the sizes, the capabilities, the marks, ⬇ and ♥.</summary>
+    [Fact]
+    public void ARow_HasNoQuantSizeOrFitMark()
+    {
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("a/b-GGUF", parameters: 8_000_000_000, files: [new HfFile("b-Q4_K_M.gguf", 5_000_000_000)]);
+        string row = Plain(HfMenu.RowMarkup(repo, fit, 160, HfColumns.Of([repo])));
+        Assert.DoesNotContain("Q4_K_M", row);
+        Assert.DoesNotContain("GB", row);
+        Assert.DoesNotContain("✅", row);
+        Assert.DoesNotContain("🚫", row);
+        Assert.Contains("8B", row);
+        Assert.Contains("⬇", row);
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public sealed class HfMenuTests
             HfTestData.Repo("AtomicChat/Qwen4-35B-A3B-Uncensored-Heretic-GGUF-with-a-long-name", parameters: 35_000_000_000, license: "other", tools: null),
             HfTestData.Repo("a/tiny", parameters: 500_000_000),
         };
-        var columns = HfColumns.Of(repos, fit);
+        var columns = HfColumns.Of(repos);
         var rows = repos.Select(r => Plain(HfMenu.RowMarkup(r, fit, 140, columns))).ToList();
         // The parameters' right edge, the id cut or not (the id holds "35B" too: the part is the last one followed by its gap).
         static int ParamsEnd(string row, HfRepo repo)
@@ -332,13 +332,12 @@ public sealed class HfMenuTests
         Assert.All(rows.Zip(repos), pair => Assert.Equal(ParamsEnd(rows[0], repos[0]), ParamsEnd(pair.First, pair.Second)));
         Assert.All(rows, row => Assert.Equal(TextCells.Width(rows[0]), TextCells.Width(row)));
         Assert.True(columns.Params >= HfColumns.ParamsFloor && columns.Active >= HfColumns.ActiveFloor && columns.Context >= HfColumns.ContextFloor);
-        Assert.True(columns.BestQuant >= HfColumns.BestQuantFloor && columns.BestSize >= HfColumns.BestSizeFloor);
     }
 
     [Fact]
-    public void TheSizes_ThreeRightAlignedParts_TheBestFit_QuantLeftSizeRight()
+    public void TheSizes_ThreeRightAlignedParts()
     {
-        // 2026-12-06 (the user's asks): parameters, active and context each straight down on their right edges; the GB figures likewise.
+        // 2026-12-06 (the user's asks): parameters, active and context each straight down on their right edges.
         var fit = HfTestData.Fit();
         var repos = new List<HfRepo>
         {
@@ -347,7 +346,7 @@ public sealed class HfMenuTests
             HfTestData.Repo("a/huge-GGUF", parameters: 1_049_000_000_000, active: 52_000_000_000, context: 1_048_576, files: [HfTestData.File("x-UD-IQ1_S.gguf", 116)]),
             HfTestData.Repo("a/none-GGUF", files: []),
         };
-        var columns = HfColumns.Of(repos, fit);
+        var columns = HfColumns.Of(repos);
         Assert.Equal((5, 4, 4), (columns.Params, columns.Active, columns.Context));
         var rows = repos.Select(r => Plain(HfMenu.RowMarkup(r, fit, 160, columns))).ToList();
         int EndOf(string row, string part) => TextCells.Width(row[..(row.IndexOf(part, StringComparison.Ordinal) + part.Length)]);
@@ -355,19 +354,38 @@ public sealed class HfMenuTests
         Assert.Equal(EndOf(rows[0], "56B"), EndOf(rows[2], "1049B"));
         Assert.Equal(EndOf(rows[0], "A3B"), EndOf(rows[2], "A52B"));
         Assert.Equal(EndOf(rows[0], "1M"), EndOf(rows[1], "128k"));
-        Assert.Equal(EndOf(rows[0], "24 GB"), EndOf(rows[1], "5.4 GB"));
-        Assert.Equal(EndOf(rows[0], "24 GB"), EndOf(rows[2], "116 GB"));
-        Assert.Equal(TextCells.Width(rows[0][..rows[0].IndexOf("Q4_K_M", StringComparison.Ordinal)]), TextCells.Width(rows[2][..rows[2].IndexOf("UD-IQ1_S", StringComparison.Ordinal)]));
         Assert.All(rows, row => Assert.Equal(TextCells.Width(rows[0]), TextCells.Width(row)));   // nothing known: blanks of the same width
         Assert.Equal("56B · A3B · 1M", HfReport.Sizes(repos[0]));                                // the text lines keep the dots
         Assert.Equal("7.5B · 128k", HfReport.Sizes(repos[1]));
-        Assert.Equal(("", ""), HfReport.BestParts(null));
 
         // A short list keeps the floors; no MoE row in view keeps the active place.
-        var dense = HfColumns.Of([repos[1]], fit);
-        Assert.Equal((HfColumns.ParamsFloor, HfColumns.ActiveFloor, HfColumns.BestQuantFloor, HfColumns.BestSizeFloor), (dense.Params, dense.Active, dense.BestQuant, dense.BestSize));
-        var noMarks = HfColumns.Of([repos[1]], HfTestData.NoService());
-        Assert.Equal(HfColumns.BestQuantFloor, noMarks.BestQuant);
+        var dense = HfColumns.Of([repos[1]]);
+        Assert.Equal((HfColumns.ParamsFloor, HfColumns.ActiveFloor), (dense.Params, dense.Active));
+    }
+
+    /// <summary>The Files tab's legend starts in the quant rows' mark column, after the pointer's gutter, every wrapped row too (2026-12-07, the user's ask).</summary>
+    [Fact]
+    public void TheFilesTab_Legend_LinesUpWithTheRowsMarks_AndEveryWrappedRowIsIndented()
+    {
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q4_K_M.gguf", 5_000_000_000)]);
+        var quant = fit.Quants(repo)[0];
+        Assert.NotNull(quant.Mark);
+        string row = Plain(HfMenu.QuantRow(repo, quant, fit, null, null, new HfQuantColumns(10, 0, false)));
+        var legend = HfMenu.LegendLines(fit, 200);
+        string first = Assert.Single(legend);
+        Assert.Equal(HfQuantColumns.Gutter, TextCells.Width(row[..row.IndexOf(EmbeddedLlm.EmbeddedLlmText.FitGlyph(quant.Mark!.Value), StringComparison.Ordinal)]));
+        Assert.Equal(new string(' ', HfQuantColumns.Gutter) + HfReport.LegendRow(fit), first);
+        Assert.Equal(HfQuantColumns.Gutter + 3, HfQuantColumns.Lead);
+
+        var narrow = HfMenu.LegendLines(fit, 30);
+        Assert.True(narrow.Count > 1);
+        Assert.All(narrow, line =>
+        {
+            Assert.StartsWith(new string(' ', HfQuantColumns.Gutter), line);
+            Assert.NotEqual(' ', line[HfQuantColumns.Gutter]);
+            Assert.True(TextCells.Width(line) <= 30);
+        });
     }
 
     [Fact]

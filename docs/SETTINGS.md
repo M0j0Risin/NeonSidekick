@@ -95,6 +95,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Session retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 365 |
 | Session naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
 | Session show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
+| Session tab title | What the terminal tab names: `profile`, `profile-session` (`🤖 neon · HELLO`) or `session` (`🤖 HELLO`). Without a name above the input row, the profile. | `profile` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
 | Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good. | `ask` |
 | Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. Read when a conversation goes private. | `ask` |
@@ -250,7 +251,7 @@ Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama
 | LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
 | LLM API key | The bearer token the server expects (`empty` for none), saved encrypted for your Windows account (on a Mac, under a Keychain key). | `empty` |
 | LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
-| LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `chars` (characters ÷ 4), `tokenize` (llama.cpp's exact count) or `off`. | `chars` |
+| LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (llama.cpp's exact count; other servers fall back to `chars` on their own), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
 | LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
 | LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; only the Hugging Face API key goes with it. | off |
 | LLM sampling cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer): thinking or no thinking, by `/reasoning`. Your own values win. | on |

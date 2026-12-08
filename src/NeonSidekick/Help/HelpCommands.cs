@@ -266,8 +266,8 @@ public static class HelpCommands
         ]),
         new("/hf",
         [
-            new("/hf", "Open the Hugging Face pane on the trending GGUF chat repos, each with its best-fitting quant for this GPU. Type to search, F6 (or a click on sorted by …) for the sort, ←/→ to move in the search, F5 to refresh, click a legend item to filter by it, Enter to open a repo's page (files, card). Browse only: nothing is downloaded."),
-            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `fits`, `nofit`, `catalog`, `installed`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `drafter`, `128k+`, `open`, `gated` and `-word`; the pane opens on `fits`. On a repo's page Enter copies `owner/repo:QUANT` for llama.cpp's `-hf` (a longer tag when the quant shares its label, none when no tag picks it alone), `a` drafts a question about it."),
+            new("/hf", "Open the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this GPU. Type to search, F6 (or a click on sorted by …) for the sort, ←/→ to move in the search, F5 to refresh, click a legend item to filter by it, Enter to open a repo's page (files, card). Browse only: nothing is downloaded."),
+            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `catalog`, `installed`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `drafter`, `128k+`, `open`, `gated` and `-word`. On a repo's page Enter copies `owner/repo:QUANT` for llama.cpp's `-hf` (a longer tag when the quant shares its label, none when no tag picks it alone), `a` drafts a question about it."),
         ]),
         new("/homebar",
         [
@@ -306,7 +306,7 @@ public static class HelpCommands
         ]),
         new("/mark",
         [
-            new("/mark <color>", "Draw the rules around the draft line in a color of their own, so this window is told apart from the others at a glance: red, orange, yellow, green, cyan, blue, purple, pink, white or gray. The session keeps it, and it comes back when the session is restored; a new chat starts unmarked. Works while a reply runs."),
+            new("/mark <color>", "Draw the rules around the draft line in a color of their own, so this window is told apart from the others at a glance: red, orange, yellow, green, cyan, blue, purple, pink, white or gray. The session's name on the upper rule sits on a slab of that color. The session keeps it, and it comes back when the session is restored; a new chat starts unmarked. Works while a reply runs."),
             new("/mark default", "Draw the rules in the theme's color again."),
             new("/mark", "Say which color the rules are in, and list the colors."),
         ]),

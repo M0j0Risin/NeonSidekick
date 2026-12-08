@@ -777,14 +777,14 @@ public partial class SettingsMenuTests
         var (menu, pane) = PaneMenu();
         GoTo(SettingsTab.SelfHosted);   // the Http tab since 2026-10-10, the LLM tab before
         Down(SettingsMenu.TabFields[(int)SettingsTab.SelfHosted].ToList().IndexOf(SettingsField.LlmReasoningEstimate));
-        Push(Keys.Enter);                       // the page opens on chars
-        Push(Keys.Down, Keys.Enter);            // tokenize
+        Push(Keys.Enter);                       // the page opens on tokenize, the default since 2026-12-07
+        Push(Keys.Up, Keys.Enter);              // chars
         Push(Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));   // read at each request: no reconnect
 
-        Assert.Equal("tokenize", _settings.Current.LlmReasoningEstimate);
-        Assert.Contains("  · 🖥️ LLM reasoning estimate: tokenize", Output);
+        Assert.Equal("chars", _settings.Current.LlmReasoningEstimate);
+        Assert.Contains("  · 🖥️ LLM reasoning estimate: chars", Output);
         pane.Dispose();
     }
 

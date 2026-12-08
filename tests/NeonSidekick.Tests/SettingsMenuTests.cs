@@ -1152,6 +1152,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.HuggingFaceApiKey,
                 SettingsField.TranscriptCommandOutput,   // a running command's output in the transcript (2026-12-06)
                 SettingsField.LlmSamplingCards,   // a known model's card sampling by /reasoning (2026-12-07)
+                SettingsField.SessionTabTitle,   // the terminal tab's title (2026-12-07)
             },
             Enum.GetValues<SettingsField>());
         // The compact rows: on the LLM tab after the context length but no reconnect; the type a picker, the two others typed.
@@ -3850,7 +3851,7 @@ public partial class SettingsMenuTests : IDisposable
 
         // Each tab under the strip, padded to its own column (26, 26, 32, 19, 26; Common 32 until its plan, Ralph and audit rows went to Automation, 2026-10-21), the whole tab in view, nothing of another tab on it.
         // Every tab headed since later on 2026-10-10 (the user's ask), Sessions' save thinking up in the Saving run.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging           on\n  Session save thinking     off\n  Session retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Session naming mode       model-written\n  Session show name         all\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start          off\n  Private pictures          ask\n  Private deletes           ask\n  Private log text          hide\n  Private learning          off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging           on\n  Session save thinking     off\n  Session retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Session naming mode       model-written\n  Session show name         all\n  Session tab title         profile\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start          off\n  Private pictures          ask\n  Private deletes           ask\n  Private log text          hide\n  Private learning          off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
         // The Web UI tab (2026-10-14, the user's ask): the switch, the port and the reach under Server; since 2026-10-16 (the user's ask) what the
         // page may do under Guardrails and which tabs it shows under Tabs ("The page" held both until then); the connection details off since then; the bot check control on under them since 2026-10-17; the reach local since 2026-11-08.
         AssertTabEnds("\n \n" + MenuLayout.Heading("Server", 120) + "\n▸ Web UI                     off\n  Web UI port                8765\n  Web UI reach               local\n  Web UI HTTPS address       auto\n  Web UI sign in mode        one-time-link\n  \n" + MenuLayout.Heading("Guardrails", 120) + "\n  Web UI commands            off\n  Web UI connection details  off\n  Web UI bot check control   off\n  \n" + MenuLayout.Heading("Tabs", 120) + "\n  Web UI profile theme       on\n  Web UI chat controls       on\n  Web UI voice controls      off\n  Web UI home controls       off\n  Web UI shopping controls   off\n  Web UI video controls      off\n", 120);
@@ -3860,7 +3861,7 @@ public partial class SettingsMenuTests : IDisposable
         // The Common tab (2026-10-10, the user's call; the LLM tab before): whole names, no row starting "Common ", in the LLM tab's five runs (2026-10-01, the user's call).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (probe local ports)\n  LLM model                 (first listed)\n  LLM reasoning             none\n  LLM one local model       on\n  \n" + MenuLayout.Heading("Tools and limits", 120) + "\n  LLM offer tools           on\n  LLM max tool iterations   10000 round trips\n  LLM request timeout (s)   3600\n  LLM turn timeout (s)      21600\n  \n" + MenuLayout.Heading("Context", 120) + "\n  LLM context length        (from the server)\n  LLM mid-turn usage        last-known\n  LLM max turns             auto\n  LLM auto compact (%)      90 %\n  LLM compact mode          summary\n  LLM compact keep recent   2 turns\n  LLM compact show summary  off\n  LLM tool compact mode     compact\n  \n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  LLM max images            20 pictures\n  LLM max images (MB)       24 MB\n  LLM fun verbs             off\n", 120);
         // The Http tab (2026-10-10): the six rows only an OpenAI-compatible HTTP server reads, whole names too, in three runs.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            local\n  LLM API key                     em•••\n  \n" + MenuLayout.Heading("Thinking", 120) + "\n  LLM preserve thinking           off\n  LLM reasoning estimate          chars\n  \n" + MenuLayout.Heading("Sampling", 120) + "\n  LLM sampling                    (server defaults)\n  LLM sampling from Hugging Face  off\n  LLM sampling cards              on\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            local\n  LLM API key                     em•••\n  \n" + MenuLayout.Heading("Thinking", 120) + "\n  LLM preserve thinking           off\n  LLM reasoning estimate          tokenize\n  \n" + MenuLayout.Heading("Sampling", 120) + "\n  LLM sampling                    (server defaults)\n  LLM sampling from Hugging Face  off\n  LLM sampling cards              on\n", 120);
         // The Plans tab (Automation from 2026-10-21, the user's ask, until 2026-12-05): the gap review, code audits, the shared row and the Ralph loop (the
         // user's order since 2026-12-05), off Common, padded to 29 (28 until Code audit low keeps streak, 2026-11-17; 32 until the rows lost "LLM " later on 2026-10-21).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Gap review", 120) + "\n▸ Gap review max passes        5 passes\n  Gap review clean streak      1 pass\n  Gap review ask user          on\n  Gap review stop tone         silent\n  \n" + MenuLayout.Heading("Code audit", 120) + "\n  Code audit max passes        5 passes\n  Code audit clean streak      1 pass\n  Code audit low keeps streak  off\n  Code audit ask user          on\n  Code audit focus             all\n  Code audit web research      off\n  Code audit pass tool calls   40 tool calls\n  Code audit stop tone         silent\n  \n" + MenuLayout.Heading("Gap reviews and audits", 120) + "\n  Confirm focus by change      off\n  \n" + MenuLayout.Heading("Ralph loop", 120) + "\n  Ralph loop reviewer          any\n  Ralph loop checkpoint        off\n  Ralph loop max passes        auto (3 a step)\n  Ralph loop max step passes   4 passes\n  Ralph loop check timeout     600 s\n  Ralph loop token budget      no budget\n  Ralph loop stop tone         silent\n", 120);
@@ -5024,16 +5025,18 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Enter);
         Push(Keys.Down, Keys.Enter, Keys.Up, Keys.Enter);       // Session naming mode, the fourth row, past the Titles heading: the page opens on model-written (the default), first-line picked
         Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // Session show name, the fifth row: the page opens on all (the fixture's, PreFlipDefaults; model-written by default since 2026-12-05), none picked
+        Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);     // Session tab title, the sixth row (2026-12-07): the page opens on profile, profile-session picked
         Push(Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal("first-line", _settings.Current.SessionNamingMode);
         Assert.Equal("none", _settings.Current.SessionShowName);
+        Assert.Equal("profile-session", _settings.Current.SessionTabTitle);
         Assert.Equal(30, _settings.Current.SessionRetentionDays);
         // The seven rows padded to the tab's own column (28) in the user's order (the show-name picker under the naming mode, the tool above the search cap; save thinking last
         // from 2026-09-28, under the logging switch since 2026-10-10), in three runs since 2026-10-10, then the picker's page, then the notices on the status line.
-        AssertTabEnds("\n" + Head(SettingsTab.Sessions) + "\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging           on\n  Session save thinking     off\n  Session retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Session naming mode       model-written\n  Session show name         all\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start          off\n  Private pictures          ask\n  Private deletes           ask\n  Private log text          hide\n  Private learning          off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
+        AssertTabEnds("\n" + Head(SettingsTab.Sessions) + "\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging           on\n  Session save thinking     off\n  Session retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Session naming mode       model-written\n  Session show name         all\n  Session tab title         profile\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start          off\n  Private pictures          ask\n  Private deletes           ask\n  Private log text          hide\n  Private learning          off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
         AssertPickerEnds("\n" + Titled(GroupBreadcrumb(SettingsTab.Sessions, "Session naming mode")) + "\n \n  first-line     the session is named after its first sent line\n▸ model-written  the model writes a short title after the first turn\n", 120);
         Assert.Contains("\n  · Session retention (days): 30 days\n", Output);
         Assert.Contains("\n▸ Session retention (days)  30 days\n", Output);
@@ -5041,6 +5044,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("\n▸ Session naming mode       first-line\n", Output);
         AssertPickerEnds("\n" + Titled(GroupBreadcrumb(SettingsTab.Sessions, "Session show name")) + "\n \n▸ all            every session name shows on the line above the input row\n  model-written  only a model-written or typed name shows; the first line never does\n  none           no name shows above the input row\n", 120);
         Assert.Contains("\n  · Session show name: none\n", Output);
+        AssertPickerEnds("\n" + Titled(GroupBreadcrumb(SettingsTab.Sessions, "Session tab title")) + "\n \n▸ profile          the tab names the profile alone: 🤖 neon\n  profile-session  the profile, then the session's name: 🤖 neon · HELLO\n  session          the session's name, the profile until it has one: 🤖 HELLO\n", 120);
+        Assert.Contains("\n  · Session tab title: profile-session\n", Output);
         Assert.Contains("\n▸ Session show name         none\n", Output);
         Assert.False(SettingsMenu.IsToggle(SettingsField.SessionShowName));
         Assert.Equal(SettingsTab.Llm, (SettingsTab)1);   // Client's second since 2026-12-06 (the user's change of mind)
@@ -5050,7 +5055,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsTab.Layout, (SettingsTab)6);      // 6 since Botchat left Client (2026-12-07), 7 until then; Client's last, after TTS and STT, since 2026-12-05 (the user's ask); a root tab, last, 2026-11-29..12-05; Client's last from 2026-11-21
         Assert.Equal(SettingsTab.Embedded, (SettingsTab)7);   // 7 since 2026-12-07 (8 until then); Local's first since 2026-12-06 (the user's ask); LLM second under Client (above), after the Client group's seven 2026-12-05..06
         Assert.Equal(SettingsTab.SelfHosted, (SettingsTab)8);      // 8 since 2026-12-07 (9 until then); after Embedded since 2026-12-06; right after LLM until then (Http from 2026-10-10; after Embedded for part of 2026-12-04, then back, the user's change of mind)
-        Assert.Equal([SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays, SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLogText, SettingsField.PrivateLearning], SettingsMenu.TabFields[(int)SettingsTab.Sessions]);   // the Private rows 2026-11-25   // the tool switch and the search cap on /tools › Core › Sessions since 2026-11-21
+        Assert.Equal([SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays, SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle, SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLogText, SettingsField.PrivateLearning], SettingsMenu.TabFields[(int)SettingsTab.Sessions]);   // the Private rows 2026-11-25   // the tool switch and the search cap on /tools › Core › Sessions since 2026-11-21
         // Save thinking (2026-09-28): a toggle off by default; the Sessions tab's last row until 2026-10-10, under the logging switch since.
         Assert.True(SettingsMenu.IsToggle(SettingsField.SessionSaveThinking));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.SessionSaveThinking, new AppSettingsData(), ""));
@@ -6512,26 +6517,33 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// A value wider than the cap (2026-11-24, the last-7 review's #37): drawn whole, the other rows' columns padded to the cap, not to it.
+    /// A value wider than the cap: cut to it with an ellipsis, its Default: in line with every other row's (2026-12-07, the user's call; drawn whole
+    /// from 2026-11-24, the last-7 review's #37), and whole at the top of its band.
     /// </summary>
     [Fact]
-    public async Task OnThePane_ChangedWord_ALongValue_IsWhole_AndTheShortRowsStayInLine()
+    public async Task OnThePane_ChangedWord_ALongValue_IsCut_InLine_AndWholeInTheBand()
     {
         var (menu, pane) = PaneMenu();
         _console.Profile.Width = 240;
         var fresh = new AppSettingsData();
         string url = "http://a-very-long-host-name.example.internal:30000/v1/with/a/long/path";
         _settings.Update(d => { foreach (var p in Settings.SettingsJsonContext.Default.AppSettingsData.Properties) { if (p.Get is not null && p.Set is not null) { p.Set(d, p.Get(fresh)); } } d.KeepMessageHistory = false; d.ShellPreferNative = false; d.LlmUrl = url; });
-        Push(Keys.Escape);
+        Push(Keys.Down, Keys.Escape);   // the URL's row, under Keep message history
 
         await menu.ShowAsync(CancellationToken.None, midTurn: false, words: "changed");
 
         Assert.True(url.Length > SettingsMenu.FoundValueCap);
-        Assert.Contains(url + "  Default: ", Output);   // whole, its own tail after it
-        var shorts = Output.Split('\n').Where(l => l.Contains(" off ", StringComparison.Ordinal) && l.Contains("Default: ", StringComparison.Ordinal) && !l.Contains(url, StringComparison.Ordinal)).ToList();
+        string cutUrl = ScreenPane.Fit(url, SettingsMenu.FoundValueCap);
+        Assert.EndsWith("…", cutUrl, StringComparison.Ordinal);
+        Assert.Equal(SettingsMenu.FoundValueCap, TextCells.Width(cutUrl));
+        var lines = Output.Split('\n');
+        string urlRow = lines.First(l => l.Contains(cutUrl + "  Default: ", StringComparison.Ordinal));   // cut, its own tail after it
+        var shorts = lines.Where(l => l.Contains(" off ", StringComparison.Ordinal) && l.Contains("Default: ", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(shorts);
         int label = shorts[0].IndexOf(" off ", StringComparison.Ordinal);
         Assert.All(shorts, l => Assert.Equal(label + 1 + SettingsMenu.FoundValueCap + 2, l.IndexOf("Default: ", StringComparison.Ordinal)));
+        Assert.Equal(label + 1 + SettingsMenu.FoundValueCap + 2, urlRow.IndexOf("Default: ", StringComparison.Ordinal));   // in line with them
+        Assert.Contains(lines, l => l.Contains(url, StringComparison.Ordinal));   // whole in its band
         pane.Dispose();
     }
 
@@ -6540,13 +6552,15 @@ public partial class SettingsMenuTests : IDisposable
     public async Task WithoutThePane_ChangedAndSearch_PrintTheirRows()
     {
         var fresh = new AppSettingsData();
-        _settings.Update(d => { foreach (var p in Settings.SettingsJsonContext.Default.AppSettingsData.Properties) { if (p.Get is not null && p.Set is not null) { p.Set(d, p.Get(fresh)); } } d.KeepMessageHistory = false; });
+        string url = "http://a-very-long-host-name.example.internal:30000/v1/with/a/long/path";
+        _settings.Update(d => { foreach (var p in Settings.SettingsJsonContext.Default.AppSettingsData.Properties) { if (p.Get is not null && p.Set is not null) { p.Set(d, p.Get(fresh)); } } d.KeepMessageHistory = false; d.LlmUrl = url; });
 
         await _menu.ShowAsync(CancellationToken.None, midTurn: false, words: "changed");
         await _menu.ShowAsync(CancellationToken.None, midTurn: false, words: "keep message history");
 
-        Assert.Contains(SettingsMenu.PaneLabel("/settings") + SectionRule.CountSeparator + "1", Output);
-        Assert.Matches(@"  Keep message history +off  Default: on  Client › Chat", Output);
+        Assert.Contains(SettingsMenu.PaneLabel("/settings") + SectionRule.CountSeparator + "2", Output);
+        Assert.Contains(url + "  Default: ", Output);   // no pane: the value whole (2026-12-07)
+        Assert.Matches(@"  Keep message history +off +Default: on +Client › Chat", Output);
         Assert.Matches(@"· Keep message history +off +/settings › Client › Chat", Output);
     }
 }

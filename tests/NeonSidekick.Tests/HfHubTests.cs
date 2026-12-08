@@ -20,7 +20,7 @@ public sealed class HfHubTests
     {
         var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, "[" + HfTestData.RepoJson("unsloth/Qwen3-8B-GGUF", ["Qwen3-8B-Q4_K_M.gguf"]) + "]");
         using var hub = Hub(stub);
-        var outcome = await hub.SearchAsync(HfSearch.Parse("qwen"), "trendingScore", ggufOnly: true, null, CancellationToken.None);
+        var outcome = await hub.SearchAsync(HfSearch.Parse("qwen"), "trendingScore", ggufOnly: true, CancellationToken.None);
         Assert.True(outcome.Ok);
         Assert.Equal("unsloth/Qwen3-8B-GGUF", Assert.Single(outcome.Value!).Id);
         Assert.StartsWith(Api + "?search=qwen&filter=gguf&sort=trendingScore", stub.Requests[0].Uri.AbsoluteUri);
@@ -74,7 +74,7 @@ public sealed class HfHubTests
     {
         var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, "[]");
         using var hub = Hub(stub);
-        await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, CancellationToken.None);
         Assert.Null(stub.Requests[0].Authorization);
     }
 
@@ -103,7 +103,7 @@ public sealed class HfHubTests
             return Task.FromResult(limited);
         });
         using var hub = Hub(stub);
-        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, CancellationToken.None);
         Assert.Equal(HfFailure.RateLimited, outcome.Failure);
         Assert.Equal(42, outcome.RetrySeconds);
         Assert.Equal(HfText.RateLimited(42, keySet: false), hub.Sentence(outcome));
@@ -114,7 +114,7 @@ public sealed class HfHubTests
     {
         var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.TooManyRequests, "");
         using var hub = Hub(stub, key: "hf_x");
-        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, CancellationToken.None);
         Assert.Null(outcome.RetrySeconds);
         Assert.Equal(HfText.RateLimited(null, keySet: true), hub.Sentence(outcome));
     }
@@ -125,7 +125,7 @@ public sealed class HfHubTests
         var refusal = new NetworkRefusedException("huggingface.co", NetworkRefusal.Internet);
         var stub = new StubHttpMessageHandler().Map(Api, (_, _) => throw refusal);
         using var hub = Hub(stub);
-        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, CancellationToken.None);
         Assert.Equal(HfFailure.Refused, outcome.Failure);
         Assert.Equal(refusal.Message, hub.Sentence(outcome));
     }
@@ -139,7 +139,7 @@ public sealed class HfHubTests
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
         using var hub = new HfHub(new HttpClient(stub), () => null, TimeSpan.FromMilliseconds(50));
-        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, CancellationToken.None);
         Assert.Equal(HfFailure.Timeout, outcome.Failure);
         Assert.Equal(HfText.TimedOut, hub.Sentence(outcome));
     }
@@ -226,7 +226,7 @@ public sealed class HfHubTests
         Assert.Equal(HfText.KeyRefused, keyed.Sentence(repo, "a/b"));
 
         using var anonymous = Hub(stub);
-        var search = await anonymous.SearchAsync(HfSearch.Parse("qwen"), "trendingScore", ggufOnly: true, null, CancellationToken.None);
+        var search = await anonymous.SearchAsync(HfSearch.Parse("qwen"), "trendingScore", ggufOnly: true, CancellationToken.None);
         Assert.Equal(HfFailure.NotFound, search.Failure);
         Assert.Equal(HfText.SearchNotFound, anonymous.Sentence(search));
     }

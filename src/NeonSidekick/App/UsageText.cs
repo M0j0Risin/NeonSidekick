@@ -76,8 +76,9 @@ public static partial class UsageText
     }
 
     /// <summary>
-    /// The reasoning count as shown: <c>1,234</c> when the server counted it, <c>~1,234</c> when the app estimated it or a
-    /// part of the sum (2026-09-29, <c>LLM reasoning estimate</c>, the busy row's <see cref="EstimateMark"/>), null when neither.
+    /// The reasoning count as shown: <c>1,234</c> when the server or <c>/tokenize</c> counted it, <c>~1,234</c> when the app guessed it by the
+    /// characters or a part of the sum (2026-09-29, <c>LLM reasoning estimate</c>, the busy row's <see cref="EstimateMark"/>; only the guess since
+    /// 2026-12-07, the user's pick), null when neither.
     /// </summary>
     public static string? ReasoningValue(TokenUsage usage) =>
         usage.Reasoning is { } count ? (usage.ReasoningEstimated ? EstimateMark : "") + N0(count) : null;

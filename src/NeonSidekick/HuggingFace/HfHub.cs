@@ -131,10 +131,10 @@ public sealed class HfHub : IDisposable
     public static Uri PageUrl(string id) => new(Root + id);
 
     /// <summary>A search.</summary>
-    public async Task<HfOutcome<IReadOnlyList<HfRepo>>> SearchAsync(HfQuery query, string sortWire, bool ggufOnly, long? fitsCeiling, CancellationToken cancellationToken)
+    public async Task<HfOutcome<IReadOnlyList<HfRepo>>> SearchAsync(HfQuery query, string sortWire, bool ggufOnly, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var got = await GetTextAsync(HfSearch.ServerQuery(query, sortWire, ggufOnly, fitsCeiling), api: true, cancellationToken).ConfigureAwait(false);
+        var got = await GetTextAsync(HfSearch.ServerQuery(query, sortWire, ggufOnly), api: true, cancellationToken).ConfigureAwait(false);
         return got.Ok ? new HfOutcome<IReadOnlyList<HfRepo>>(HfParse.Search(got.Value)) : got.As<IReadOnlyList<HfRepo>>();
     }
 

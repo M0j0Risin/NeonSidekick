@@ -13,7 +13,7 @@ public sealed class HfLiveTests
     public async Task SearchRepoQuantsAndHeader_ReadAsExpected()
     {
         using var hub = new HfHub(WebHttp.Create(new LanPolicy(() => NetworkReach.Internet)), () => null);
-        var search = await hub.SearchAsync(HfSearch.Parse("@unsloth qwen"), "downloads", ggufOnly: true, null, CancellationToken.None);
+        var search = await hub.SearchAsync(HfSearch.Parse("@unsloth qwen"), "downloads", ggufOnly: true, CancellationToken.None);
         if (search.Failure == HfFailure.RateLimited)
         {
             return;

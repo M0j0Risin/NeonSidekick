@@ -687,6 +687,36 @@ internal sealed partial class ChatScreen
         return ScreenPane.Fit(face.Length > 0 ? face + " " + profileName : profileName, WindowTitleCells);
     }
 
+    /// <summary>The most cells a window title naming the session takes (2026-12-07, <c>Session tab title</c>), the ellipsis included.</summary>
+    public const int SessionWindowTitleCells = 40;
+
+    /// <summary>
+    /// The terminal tab's title under <c>Session tab title</c> (2026-12-07, the user's ask): <see cref="TabTitleMode.Profile"/> or no
+    /// <paramref name="session"/> name is <see cref="WindowTitle(string, string?)"/>; <see cref="TabTitleMode.ProfileSession"/> the profile, then
+    /// <c> · </c> and the name, the name cut first so the profile always shows; <see cref="TabTitleMode.Session"/> the avatar and the name.
+    /// Both cut to <see cref="SessionWindowTitleCells"/>. Pinned.
+    /// </summary>
+    public static string WindowTitle(string profileName, string? avatar, string? session, TabTitleMode mode)
+    {
+        ArgumentNullException.ThrowIfNull(profileName);
+        string name = session?.Trim() ?? "";
+        if (mode == TabTitleMode.Profile || name.Length == 0)
+        {
+            return WindowTitle(profileName, avatar);
+        }
+
+        string face = Emojis.AvatarRules.Normalize(avatar);
+        string lead = face.Length > 0 ? face + " " : "";
+        if (mode == TabTitleMode.Session)
+        {
+            return ScreenPane.Fit(lead + name, SessionWindowTitleCells);
+        }
+
+        string profile = WindowTitle(profileName, avatar) + " · ";
+        int room = SessionWindowTitleCells - TextCells.Width(profile);
+        return room < 2 ? WindowTitle(profileName, avatar) : profile + ScreenPane.Fit(name, room);
+    }
+
     /// <summary>The pause between silencing the speaker and opening the microphone: its last buffer and the room's reverb.</summary>
     public static readonly TimeSpan InterruptSettle = TimeSpan.FromMilliseconds(300);
 
@@ -976,7 +1006,11 @@ internal sealed partial class ChatScreen
     private volatile SessionSummary? _sessionTitle;
 
     /// <summary>Reads the current session's summary again (null without a session or a row).</summary>
-    private void RefreshSessionTitle() => _sessionTitle = _sessionId is { } id ? _sessions.Summary(id) : null;
+    private void RefreshSessionTitle()
+    {
+        _sessionTitle = _sessionId is { } id ? _sessions.Summary(id) : null;
+        SyncWindowTitleWithoutPane();
+    }
 
     /// <summary>
     /// The conversation on screen is no longer a stored session: the next turn begins a new row. <paramref name="left"/> false for a purge
@@ -1053,6 +1087,7 @@ internal sealed partial class ChatScreen
     {
         _sessionId = null;
         _sessionTitle = null;
+        SyncWindowTitleWithoutPane();
         _claudeSessionId = null;
         _claudeServerSessionId = null;
         // The advisors' threads go with the session, and their links with them (2026-10-10): a profile switch must not keep the old ones.
@@ -1070,6 +1105,25 @@ internal sealed partial class ChatScreen
     private sealed record ShowNameCache(string Text, SessionNameDisplay Display);
 
     private volatile ShowNameCache? _showName;
+
+    /// <summary>The saved <c>Session tab title</c> word last resolved and what it meant (2026-12-07): the pane's tick reads it, and <see cref="SessionTabTitle.Resolve"/> warns once per value this way.</summary>
+    private sealed record TabTitleCache(string Text, TabTitleMode Mode);
+
+    private volatile TabTitleCache? _tabTitle;
+
+    /// <summary><see cref="SessionTabTitle.Resolve"/> over <paramref name="effective"/>, memoised on the saved word.</summary>
+    private TabTitleMode TabTitleModeOf(AppSettingsData effective)
+    {
+        string text = effective.SessionTabTitle;
+        if (_tabTitle is { } cached && string.Equals(cached.Text, text, StringComparison.Ordinal))
+        {
+            return cached.Mode;
+        }
+
+        var mode = SessionTabTitle.Resolve(effective);
+        _tabTitle = new TabTitleCache(text, mode);
+        return mode;
+    }
 
     /// <summary><see cref="SessionShowName.Resolve"/> over <paramref name="effective"/>, memoised on the saved word.</summary>
     private SessionNameDisplay ShowNameDisplay(AppSettingsData effective)
@@ -1772,6 +1826,8 @@ internal sealed partial class ChatScreen
             // ask), as Session show name allows; read per draw and on the tick, so the model's title lands
             // from the pool and a flipped setting shows at once. A /botchat shows its cast there instead (2026-09-30).
             RuleTitle = () => UpperRuleTitle(_botChatCast, _sessionTitle, ShowNameDisplay(EffectiveView())),
+            // The terminal tab follows the rule's name under Session tab title (2026-12-07, the user's ask): set again on the tick when it moved.
+            TitleSync = () => SyncWindowTitle(),
             // The lower rule's jobs group (2026-11-23, the user's ask): 📦 the update, 🔁/🔎/⟳ the loop, 📥 the download, 🔌 🎙️ 🔈 the setups,
             // 🧠 the reflection, 🧟 the extras, 📷 the camera (those since 2026-11-25), ⚡ n the running processes (since 2026-10-12; ▶ n
             // until 2026-11-24), each only while it has something to say; 🖼️ the pictures' timer and 📤 the queued count at its left
@@ -2344,7 +2400,7 @@ internal sealed partial class ChatScreen
     /// <summary>The line the YouTube item runs (2026-10-08): <c>/youtube list</c>, the saved videos.</summary>
     public const string YouTubeToolLine = YouTube.YouTubeCommand.Word + " list";
 
-    /// <summary>The line the Hugging Face item runs (2026-12-05): <c>/hf</c>, the trending GGUF chat repos.</summary>
+    /// <summary>The line the Hugging Face item runs (2026-12-05): <c>/hf</c>, the most downloaded GGUF chat repos (trending until 2026-12-07, the user's call).</summary>
     public const string HuggingFaceToolLine = "/hf";
     public const string ComfyViewToolLine = "/comfy " + ViewerText.ViewWord;
     public const string ComfyThumbsToolLine = "/comfy " + ThumbsText.ThumbsWord;
@@ -7836,15 +7892,55 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The terminal's tab names the loaded profile (<see cref="WindowTitle"/>); at launch and after every switch, like <see cref="BindProfile"/>.</summary>
-    private void ApplyWindowTitle()
+    /// <summary>
+    /// The terminal's tab title as the profile, its avatar and <c>Session tab title</c> say now (<see cref="WindowTitle(string, string?, string?, TabTitleMode)"/>;
+    /// the session's name the upper rule's, <see cref="UpperRuleTitle"/>, so <c>Session show name</c>, a private conversation and a botchat's cast hold).
+    /// One idempotent sync (2026-12-07, in place of ApplyWindowTitle): set only when the text moved, unless <paramref name="force"/> (launch, a profile
+    /// switch, an avatar change: set as ever, the tests' title lists pinned on it). Unforced, nothing before launch set the first. Called from the
+    /// pane's tick and the screen's task, so under its own lock.
+    /// </summary>
+    private void SyncWindowTitle(bool force = false)
     {
-        _windowTitle = WindowTitle(_settings.ProfileName, _effective().ModelAvatar);
-        _setTitle?.Invoke(_windowTitle);
+        lock (_windowTitleGate)
+        {
+            if (!force && _windowTitle is null)
+            {
+                return;
+            }
+
+            var effective = EffectiveView();
+            string title = WindowTitle(_settings.ProfileName, effective.ModelAvatar,
+                UpperRuleTitle(_botChatCast, _sessionTitle, ShowNameDisplay(effective)), TabTitleModeOf(effective));
+            if (!force && string.Equals(title, _windowTitle, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _windowTitle = title;
+            Interlocked.Increment(ref _titleSets);
+            _setTitle?.Invoke(title);
+        }
     }
 
-    // The title last set (2026-10-10): a settings change sets it again only when the avatar changed it.
+    /// <summary>
+    /// <see cref="SyncWindowTitle"/> where the session's name changed with no pane drawn (2026-12-07): without the pane its tick never runs, so the
+    /// writers of the title's inputs ask here; with the pane on the tick picks the change up, so this does nothing.
+    /// </summary>
+    private void SyncWindowTitleWithoutPane()
+    {
+        // Nothing before launch set the first (the restore at startup runs before the pane exists).
+        if (_windowTitle is not null && !_pane.Enabled)
+        {
+            SyncWindowTitle();
+        }
+    }
+
+    // The title last set (2026-10-10): a settings change sets it again only when the avatar changed it; since 2026-12-07 any sync only when it moved.
     private string? _windowTitle;
+    private readonly Lock _windowTitleGate = new();
+
+    // How many titles were set, for a profile switch's one forced set (AfterProfileSwitchAsync).
+    private int _titleSets;
 
     public static string UnknownCommandError(string token) => $"Unknown command {token}. /help lists them.";
 
@@ -10108,6 +10204,7 @@ internal sealed partial class ChatScreen
             // still known (a second restore says so, /rename and /private reach it), and the history writers write nothing while SavesSession is false.
             _sessionId = privateCopy ? null : id;
             _sessionTitle = privateCopy ? null : record.Summary;
+            SyncWindowTitleWithoutPane();
             // The files the last conversation saw are not this one's (2026-10-11, the review): its write_file asks for a mode again.
             _files.ForgetSeen();
             _conversation++;
@@ -13564,7 +13661,7 @@ internal sealed partial class ChatScreen
             // over the transcript, the panes' rows (Shift keeps the terminal's own selection).
             _mouse?.Invoke(true);
             _holdWheel?.Invoke(true);
-            ApplyWindowTitle();
+            SyncWindowTitle(force: true);
             // The Web UI's server, as the profile says (2026-10-14): started behind the line, its notice printed at the loop's top.
             ReconcileWebUi();
             // The MIDI buttons (2026-11-12): the bound devices opened off this thread when MIDI input is on.
@@ -16368,11 +16465,8 @@ internal sealed partial class ChatScreen
             ReconcileWebUi();
         }
 
-        if (_windowTitle is not null && WindowTitle(_settings.ProfileName, _effective().ModelAvatar) != _windowTitle)
-        {
-            // The avatar changed (2026-10-10): the title wears the new one at once.
-            ApplyWindowTitle();
-        }
+        // The avatar changed (2026-10-10), or Session tab title or Session show name (2026-12-07): the title wears it at once; unchanged, nothing set.
+        SyncWindowTitle();
 
         if (changes.HasFlag(SettingsChanges.Conversation))
         {
@@ -16636,7 +16730,7 @@ internal sealed partial class ChatScreen
                 };
                 if (changed && target == AvatarTarget.Model)
                 {
-                    ApplyWindowTitle();
+                    SyncWindowTitle(force: true);
                 }
 
                 return false;
@@ -17662,6 +17756,8 @@ internal sealed partial class ChatScreen
     private async Task AfterProfileSwitchAsync(CancellationToken cancellationToken, IReadOnlyList<string>? prefaces = null, string? notice = null, bool switched = true)
     {
         _toolsOfferedDirty = true;   // 2026-10-16: the new profile's catalogs and switches
+        // The tab title is set once per switch (2026-12-07): forced at the end only when nothing on the way (the session's forgetting) set it already.
+        int titleSets = Volatile.Read(ref _titleSets);
         // The Web UI's copy is the old profile's conversation's (2026-10-14): cleared; the server is reconciled below for the new profile.
         _webUi.Feed.Clear();
         // The pages' listens, speech and held text are the old profile's too (2026-11-13, the webui-voice plan).
@@ -17693,7 +17789,7 @@ internal sealed partial class ChatScreen
         // The new profile's theme (2026-09-23) before the wipe below, so the fresh screen wears it; a repaint a run left is done by it (#76).
         ThemeName.Apply(_effective(), _settings.ThemesDirectory);
         _themeRepaintPending = false;
-        ApplyWindowTitle();
+        SyncWindowTitle(force: Volatile.Read(ref _titleSets) == titleSets);
         _session.History.Clear();
         // The phone's uploads are the old profile's (2026-11-16, #39): the dropped lines' text goes back, their attachments and the held ones let go,
         // and an upload still arriving is refused (the session's epoch), never held under the new profile.
@@ -18483,6 +18579,7 @@ internal sealed partial class ChatScreen
         _botChatPage = FromWebNow ? s_originPage.Value : null;
         Volatile.Write(ref _botPhoneHold, null);
         _botChatCast = castNames;
+        SyncWindowTitleWithoutPane();
         // Vision (2026-09-27): the pictures shown in this chat, and the last one each bot was shown, by name.
         _botPictureLog = [];
         var picturesSeen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -18776,6 +18873,7 @@ internal sealed partial class ChatScreen
                     away.Add(next);
                     _transcript.Notice(BotChat.FailedNotice(bot.Name));
                     _botChatCast = castNames.Where((_, i) => !away.Contains(i)).ToList();
+                    SyncWindowTitleWithoutPane();
                     if (cast.Count - away.Count < 2)
                     {
                         _transcript.Error(BotChat.TooFewLeftError);
@@ -18831,6 +18929,7 @@ internal sealed partial class ChatScreen
             _botChatPage = null;
             Interlocked.Exchange(ref _botPhoneHold, null)?.TrySetResult();
             _botChatCast = null;
+            SyncWindowTitleWithoutPane();
             _botPictureLog = null;
             botCamera?.Dispose();
             // Kept for /botchat --resume (2026-09-25), however the chat ended; one with nothing said has nothing to carry on.

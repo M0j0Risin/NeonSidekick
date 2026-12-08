@@ -35,21 +35,6 @@ public static class HfReport
         return string.Join(" · ", new[] { p, a, c }.Where(s => s.Length > 0));
     }
 
-    /// <summary>
-    /// The best fit's two parts (2026-12-06, the user's ask: the pane draws the size right-aligned in a column of its own): the mark and quant
-    /// (<c>✅ Q4_K_M</c>, the mark left out without marks) and the size (<c>~21 GB</c>, <c>~</c> for an estimate); both empty for none. Pure.
-    /// </summary>
-    public static (string Quant, string Size) BestParts(HfQuantFit? best) =>
-        best is null ? ("", "")
-            : ((best.Mark is { } mark ? EmbeddedLlmText.FitGlyph(mark) + " " : "") + best.Quant.Label, (best.Exact ? "" : "~") + Rounded(best.Bytes));
-
-    /// <summary>A row's best fit in one: <c>✅ Q4_K_M ~21 GB</c>. The <c>hf_search</c> line's form.</summary>
-    public static string BestFit(HfQuantFit? best)
-    {
-        var (quant, size) = BestParts(best);
-        return best is null ? "" : quant + " " + size;
-    }
-
     /// <summary>A list size: whole GB from 10 up (<c>~21 GB</c>), one decimal under (<c>~9.6 GB</c>).</summary>
     public static string Rounded(long bytes)
     {
@@ -138,8 +123,9 @@ public static class HfReport
     }
 
     /// <summary>
-    /// <c>hf_search</c>'s answer: a lead line, up to <see cref="MaxToolRows"/> repos (id · sizes · best fit · capabilities · license · downloads),
-    /// then the fit legend (or why there are no marks).
+    /// <c>hf_search</c>'s answer: a lead line, then up to <see cref="MaxToolRows"/> repos (id · sizes · quant range · capabilities · license ·
+    /// downloads). No best fit or fit legend since 2026-12-07 (the user's call, as the pane's list: the list's fit was an estimate); <c>hf_repo</c>
+    /// gives a repo's quants, real sizes and fit.
     /// </summary>
     public static string SearchAnswer(string query, IReadOnlyList<HfRepo> shown, int loaded, string sort, HfFit fit)
     {
@@ -161,9 +147,9 @@ public static class HfReport
                 parts.Add(sizes);
             }
 
-            if (BestFit(fit.Best(repo)) is { Length: > 0 } best)
+            if (HfQuants.Range(repo.Quants) is { Length: > 0 } range)
             {
-                parts.Add(best);
+                parts.Add("quants " + range);
             }
 
             if (CapabilityWords(repo) is { Length: > 0 } words)
@@ -186,7 +172,6 @@ public static class HfReport
             text.Append("- ").Append(string.Join(" · ", parts)).Append('\n');
         }
 
-        text.Append(Legend(fit));
         return text.ToString();
     }
 

@@ -10,7 +10,7 @@ public sealed class HfSearchTests
     [Fact]
     public void Parse_ReadsEveryKindOfWord()
     {
-        var q = HfSearch.Parse("Qwen -abliterated @unsloth q5_k_m IQ3 fits vision tools uncensored drafter 128k+ open 27b");
+        var q = HfSearch.Parse("Qwen -abliterated @unsloth q5_k_m IQ3 vision tools uncensored drafter 128k+ open 27b");
         Assert.Equal(["qwen"], q.Words);
         Assert.Equal(["abliterated"], q.Excludes);
         Assert.Equal("unsloth", q.Owner);
@@ -19,7 +19,7 @@ public sealed class HfSearchTests
         Assert.Equal("HauhauCS", HfSearch.Parse("@hauhaucs").Owner);
         Assert.Equal("SomeoneElse", HfSearch.Parse("@SomeoneElse").Owner);
         Assert.Contains("author=HauhauCS", HfSearch.ServerQuery(HfSearch.Parse("@hauhaucs"), "trendingScore", true).AbsoluteUri);
-        Assert.True(q.Fits && q.Vision && q.Tools && q.Uncensored && q.Drafter && q.Open);
+        Assert.True(q.Vision && q.Tools && q.Uncensored && q.Drafter && q.Open);
         Assert.Equal(128 * 1024, q.MinContext);
         Assert.Equal((long)(27e9 * 0.9), q.MinParams);
         Assert.Equal((long)Math.Ceiling(27e9 * 1.1), q.MaxParams);
@@ -31,7 +31,6 @@ public sealed class HfSearchTests
     {
         var q = HfSearch.Parse("\"fits\" \"open coder\"");
         Assert.Equal(["fits", "open", "coder"], q.Words);
-        Assert.False(q.Fits);
         Assert.False(q.Open);
     }
 
@@ -76,26 +75,11 @@ public sealed class HfSearchTests
     }
 
     [Fact]
-    public void Matches_Fits_UsesTheLocalCheck_AndNothingWithoutOne()
+    public void FitsNofitSmallctxCpuTerms_ArePlainWords()
     {
-        var repo = HfTestData.Repo("a/b");
-        Assert.True(HfSearch.Matches(HfSearch.Parse("fits"), repo, mark: null));
-        Assert.False(HfSearch.Matches(HfSearch.Parse("fits"), repo, mark: _ => FitMark.WontFit));
-        Assert.True(HfSearch.Matches(HfSearch.Parse("fits"), repo, mark: _ => FitMark.Fits));
-    }
-
-    [Fact]
-    public void TheFitWords_AreOrd_TheRestAnded_AndSmallctxCpuTermsArePlainWords()
-    {
-        // 2026-12-06, the legend's filters: any lit fit word's mark passes; the rest still must hold. ⚠️, 🐢 and ⚖️ aren't filters since.
+        // smallctx, cpu and terms since 2026-12-06; fits and nofit since 2026-12-07 (the user's call: the list's fit went).
         var repo = HfTestData.Repo("a/b", license: "gemma");
-        var query = HfSearch.Parse("fits nofit");
-        Assert.True(HfSearch.Matches(query, repo, _ => FitMark.WontFit));
-        Assert.True(HfSearch.Matches(query, repo, _ => FitMark.Fits));
-        Assert.False(HfSearch.Matches(query, repo, _ => FitMark.SmallContext));
-        Assert.False(HfSearch.Matches(query, repo, _ => FitMark.PartlyCpu));
-        Assert.False(HfSearch.Matches(HfSearch.Parse("fits vision"), repo, _ => FitMark.Fits));   // no mmproj: no vision
-        foreach (string word in new[] { "smallctx", "cpu", "terms" })
+        foreach (string word in new[] { "fits", "nofit", "smallctx", "cpu", "terms" })
         {
             Assert.Equal([word], HfSearch.Parse(word).Words);
             Assert.False(HfSearch.Matches(HfSearch.Parse(word), repo));
@@ -105,43 +89,6 @@ public sealed class HfSearchTests
         Assert.False(HfSearch.Matches(HfSearch.Parse("gated"), repo with { Gated = false }));
         Assert.True(HfSearch.Matches(HfSearch.Parse("gated"), repo with { Gated = true }));
     }
-
-    [Fact]
-    public void TheCeiling_OnlyForFitsAlone()
-    {
-        Assert.True(HfSearch.Parse("fits").WantsCeiling);
-        Assert.False(HfSearch.Parse("fits nofit").WantsCeiling);
-        Assert.False(HfSearch.Parse("smallctx").WantsCeiling);
-        Assert.Contains("max%3A", HfSearch.ServerQuery(HfSearch.Parse("fits"), "trendingScore", true, 30_000_000_000).AbsoluteUri);
-        Assert.DoesNotContain("num_parameters", HfSearch.ServerQuery(HfSearch.Parse("nofit"), "trendingScore", true, 30_000_000_000).AbsoluteUri);
-        Assert.NotEqual(HfSearch.ServerKey(HfSearch.Parse("fits")), HfSearch.ServerKey(HfSearch.Parse("fits nofit")));
-    }
-
-    [Fact]
-    public void WithFit_SetsTheChoicesWord_AnyLeavesTheTyped()
-    {
-        var plain = HfSearch.Parse("qwen");
-        Assert.True(plain.WithFit(HfFitChoice.Fits).Fits);
-        Assert.True(plain.WithFit(HfFitChoice.Fits).WantsCeiling);
-        Assert.True(plain.WithFit(HfFitChoice.NoFit).NoFit);
-        Assert.False(plain.WithFit(HfFitChoice.NoFit).WantsCeiling);
-        Assert.Equal(plain, plain.WithFit(HfFitChoice.Any));
-        Assert.True(HfSearch.Parse("nofit").WithFit(HfFitChoice.Any).NoFit);
-        // A typed fit word overrides the cycle (2026-12-07, review #9): won't fit alone, no size cap.
-        var typed = HfSearch.Parse("qwen nofit").WithFit(HfFitChoice.Fits);
-        Assert.True(typed.NoFit);
-        Assert.False(typed.Fits);
-        Assert.False(typed.WantsCeiling);
-    }
-
-    [Theory]
-    [InlineData("nofit qwen", "qwen", HfFitChoice.NoFit)]
-    [InlineData("fits nofit", "", HfFitChoice.NoFit)]
-    [InlineData("qwen FITS 27b", "qwen 27b", HfFitChoice.Fits)]
-    [InlineData("\"fits\" qwen", "\"fits\" qwen", null)]
-    [InlineData("qwen", "qwen", null)]
-    public void TakeFitChoice_TheLastWordWins_AndLeavesTheBox(string text, string rest, HfFitChoice? choice) =>
-        Assert.Equal((rest, choice), HfSearch.TakeFitChoice(text));
 
     [Fact]
     public void CatalogAndInstalled_FilterOnThisPcsCatalog_NothingWithoutOne()
@@ -156,23 +103,19 @@ public sealed class HfSearchTests
         var installed = HfSearch.Parse("installed");
         Assert.True(catalog.Catalog && catalog.AppliesLocally && installed.Installed && installed.AppliesLocally);
         Assert.Equal(new HashSet<string> { "catalog", "installed" }, HfSearch.Lit(HfSearch.Parse("catalog installed")));
-        Assert.True(HfSearch.Matches(catalog, inCatalog, null, local));
-        Assert.False(HfSearch.Matches(catalog, outside, null, local));
-        Assert.False(HfSearch.Matches(installed, inCatalog, null, local));
-        Assert.True(HfSearch.Matches(installed, inCatalog, null, installedHere));
-        Assert.False(HfSearch.Matches(installed, outside, null, null));   // no embedded service: nothing matches (2026-12-07, review #17)
-        Assert.False(HfSearch.Matches(catalog, outside, null, null));
-        Assert.Equal("📦 catalog · ✓ installed", HfSearch.Reading(HfSearch.Parse("catalog installed"), null));
+        Assert.True(HfSearch.Matches(catalog, inCatalog, local));
+        Assert.False(HfSearch.Matches(catalog, outside, local));
+        Assert.False(HfSearch.Matches(installed, inCatalog, local));
+        Assert.True(HfSearch.Matches(installed, inCatalog, installedHere));
+        Assert.False(HfSearch.Matches(installed, outside, null));   // no embedded service: nothing matches (2026-12-07, review #17)
+        Assert.False(HfSearch.Matches(catalog, outside, null));
+        Assert.Equal("📦 catalog · ✓ installed", HfSearch.Reading(HfSearch.Parse("catalog installed")));
     }
 
     [Fact]
-    public void Reading_JoinsTheFitWordsWithOr_AndNamesGated()
+    public void Reading_NamesGated()
     {
-        string reading = HfSearch.Reading(HfSearch.Parse("fits nofit"), "31.5 GiB");
-        Assert.Contains("✅ fits or 🚫 won't fit (31.5 GiB)", reading);
-        Assert.Equal("🔒 gated", HfSearch.Reading(HfSearch.Parse("gated"), null));
-        Assert.Equal(HfText.FitsNoMarks, HfSearch.Reading(HfSearch.Parse("nofit"), null));
-        Assert.Equal("fit marks: none here", HfText.FitsNoMarks);
+        Assert.Equal("🔒 gated", HfSearch.Reading(HfSearch.Parse("gated")));
     }
 
     [Theory]
@@ -190,7 +133,7 @@ public sealed class HfSearchTests
     public void Toggle_RoundTrips_AndLitFollowsTypedWords()
     {
         Assert.Equal("qwen", HfSearch.Toggle(HfSearch.Toggle("qwen", "gated"), "gated"));
-        Assert.Equal(new HashSet<string> { "fits", "tools" }, HfSearch.Lit(HfSearch.Parse("qwen fits tools terms")));
+        Assert.Equal(new HashSet<string> { "tools" }, HfSearch.Lit(HfSearch.Parse("qwen fits tools terms")));   // fits a plain word since 2026-12-07
         Assert.Equal([(0, 4), (5, 5), (11, 2)], HfSearch.Spans("qwen \"a b\" -x"));
     }
 
@@ -215,31 +158,32 @@ public sealed class HfSearchTests
     }
 
     [Fact]
-    public void ServerQuery_Fits_CapsTheMaximum_AndAsksFor100()
+    public void ServerQuery_Fits_IsAPlainWord_NoCeiling_AndAsksFor50()
     {
-        var url = HfSearch.ServerQuery(HfSearch.Parse("@unsloth qwen fits"), "downloads", ggufOnly: false, fitsCeiling: 60_000_000_000).AbsoluteUri;
-        Assert.Contains("search=qwen", url);
+        // 2026-12-07 (the user's call): fits is searched for, never a size cap.
+        var url = HfSearch.ServerQuery(HfSearch.Parse("@unsloth qwen fits"), "downloads", ggufOnly: false).AbsoluteUri;
+        Assert.Contains("search=qwen%20fits", url);
         Assert.Contains("author=unsloth", url);
-        Assert.Contains("num_parameters=max%3A60000000000", url);
+        Assert.DoesNotContain("num_parameters", url);
         Assert.DoesNotContain("filter=gguf", url);
-        Assert.Contains("limit=100", url);
+        Assert.Contains("limit=50", url);
     }
 
     [Fact]
     public void Reading_IsEmptyForPlainWords_AndSaysHowKeywordsWereRead()
     {
-        Assert.Equal("", HfSearch.Reading(HfSearch.Parse("qwen coder"), "31.5 GiB"));
-        string reading = HfSearch.Reading(HfSearch.Parse("qwen fits vision"), "31.5 GiB");
-        Assert.Contains("words qwen", reading);
-        Assert.Contains("fits (31.5 GiB)", reading);
-        Assert.Contains(HfText.FitsNoMarks, HfSearch.Reading(HfSearch.Parse("fits"), null));
+        Assert.Equal("", HfSearch.Reading(HfSearch.Parse("qwen coder")));
+        string reading = HfSearch.Reading(HfSearch.Parse("qwen fits vision"));
+        Assert.Contains("words qwen fits", reading);   // fits a plain word (2026-12-07)
+        Assert.DoesNotContain("fits (", reading);
     }
 
     [Fact]
-    public void TheSorts_AreTheWireNames_TrendingFirst()
+    public void TheSorts_AreTheWireNames_DownloadsFirst()
     {
+        // Downloads first, the default, since 2026-12-07 (the user's call); trending until then.
         Assert.Equal(
-            [("trending", "trendingScore"), ("downloads", "downloads"), ("likes", "likes"), ("new", "createdAt"), ("updated", "lastModified")],
+            [("downloads", "downloads"), ("trending", "trendingScore"), ("likes", "likes"), ("new", "createdAt"), ("updated", "lastModified")],
             HfText.Sorts);
     }
 

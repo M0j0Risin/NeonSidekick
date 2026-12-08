@@ -1457,6 +1457,12 @@ public enum SettingsField
     /// <see cref="LlmSamplingFromHuggingFace"/>; no reconnect (the settings pass resolves the sampling again). Last in the enum, as every newcomer.
     /// </summary>
     LlmSamplingCards,
+
+    /// <summary>
+    /// A picker over <see cref="Sessions.SessionTabTitle.Names"/>: what the terminal tab's title names (<see cref="Settings.AppSettingsData.SessionTabTitle"/>,
+    /// 2026-12-07, the user's ask). The Sessions tab under Titles, after <see cref="SessionShowName"/>; no reconnect (read as the pane ticks). Last in the enum, as every newcomer.
+    /// </summary>
+    SessionTabTitle,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, LLM, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans, Botchat since 2026-12-07 — Botchat a root tab after Agents, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -2023,7 +2029,7 @@ internal sealed partial class SettingsMenu
          SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns, SettingsField.LlmAutoCompactPercent, SettingsField.LlmCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmCompactShowSummary, SettingsField.LlmToolCompactType,
          SettingsField.LlmPictureKeep, SettingsField.LlmPictureMegabytes, SettingsField.LlmUseFunVerbs],
         [SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays,
-         SettingsField.SessionNamingMode, SettingsField.SessionShowName,
+         SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle,
          SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLogText, SettingsField.PrivateLearning],
         [SettingsField.WebUi, SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails, SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls, SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls],
         // TTS, STT and Layout under Client after Botchat (2026-12-05, the user's ask), the Voice group gone; after Web UI since Botchat left (2026-12-07).
@@ -3100,6 +3106,7 @@ internal sealed partial class SettingsMenu
         SettingsField.SessionLogging => "Session logging",
         SettingsField.SessionNamingMode => "Session naming mode",
         SettingsField.SessionShowName => "Session show name",
+        SettingsField.SessionTabTitle => "Session tab title",
         SettingsField.PrivateAtStart => "Private at start",
         SettingsField.PrivatePictures => "Private pictures",
         SettingsField.PrivateDeletes => "Private deletes",
@@ -3510,6 +3517,7 @@ internal sealed partial class SettingsMenu
             SettingsField.SessionLogging => OnOff(data.SessionLogging),
             SettingsField.SessionNamingMode => data.SessionNamingMode,
             SettingsField.SessionShowName => data.SessionShowName,
+            SettingsField.SessionTabTitle => data.SessionTabTitle,
             SettingsField.PrivateAtStart => OnOff(data.PrivateAtStart),
             SettingsField.PrivatePictures => data.PrivatePictures,
             SettingsField.PrivateDeletes => data.PrivateDeletes,
@@ -4641,6 +4649,13 @@ internal sealed partial class SettingsMenu
     /// <summary>One row of the session-show-name picker: the word and its hint, padded to fifteen like the naming mode's. Pinned.</summary>
     public static string SessionShowNameLabel(string name) =>
         Markup.Escape(name.PadRight(15)) + Theme.DimMarkup(Sessions.SessionShowName.Describe(name));
+
+    /// <summary>
+    /// A <c>Session tab title</c> picker row (2026-12-07): the word, then its dim note. Padded to 17, two past <c>profile-session</c>, the longest
+    /// word, so every note starts in one column.
+    /// </summary>
+    public static string SessionTabTitleLabel(string name) =>
+        Markup.Escape(name.PadRight(17)) + Theme.DimMarkup(Sessions.SessionTabTitle.Describe(name));
 
     /// <summary>One row of the reflection-reasoning picker: the word and its hint, padded to eight like <see cref="ReasoningLabel"/> (sixteen while the word was <c>profile-default</c>, until later on 2026-09-19). Pinned.</summary>
     public static string ReflectionReasoningLabel(string name) =>
@@ -6717,6 +6732,11 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.SessionShowName)
         {
             return await PickSessionShowNameAsync(saved, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.SessionTabTitle)
+        {
+            return await PickWordAsync(field, Sessions.SessionTabTitle.Names, SessionTabTitleLabel, saved.SessionTabTitle, (d, w) => d.SessionTabTitle = w, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.PrivatePictures)

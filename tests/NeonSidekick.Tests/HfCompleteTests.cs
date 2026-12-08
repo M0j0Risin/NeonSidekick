@@ -17,18 +17,19 @@ public sealed class HfCompleteTests
     [Fact]
     public void AKeyword_GhostsItsRest_WithItsNote()
     {
-        var offer = HfComplete.For("qwen vi", Rows, "31.5 GiB usable");
+        var offer = HfComplete.For("qwen vi", Rows);
         Assert.NotNull(offer);
         Assert.Equal("vi", offer.Typed);
         Assert.Equal("sion", offer.Ghost);
         Assert.Equal("vision", offer.Matches[0].Word);
-        Assert.Equal("31.5 GiB usable", HfComplete.For("fi", Rows, "31.5 GiB usable")!.Matches[0].Note);
+        // fits is a plain word since 2026-12-07 (the user's call): no keyword to offer.
+        Assert.DoesNotContain(HfComplete.For("fi", Rows)?.Matches ?? [], m => m.Word == "fits");
     }
 
     [Fact]
     public void Quants_RankedByHowManyRepos()
     {
-        var offer = HfComplete.For("Q5", Rows, "")!;
+        var offer = HfComplete.For("Q5", Rows)!;
         Assert.Equal(["Q5_K_M", "Q5_0", "Q5_K_S"], offer.Matches.Take(3).Select(m => m.Word));
         Assert.Equal("in 2 repos", offer.Matches[0].Note);
     }
@@ -36,51 +37,51 @@ public sealed class HfCompleteTests
     [Fact]
     public void Owners_TheLoadedOnesFirst_ThenTheFixedList()
     {
-        var offer = HfComplete.For("@un", Rows, "")!;
+        var offer = HfComplete.For("@un", Rows)!;
         Assert.Equal("@unsloth", offer.Matches[0].Word);
         Assert.Equal("in 2 rows", offer.Matches[0].Note);
-        Assert.Equal("@bartowski", HfComplete.For("@ba", [], "")!.Matches[0].Word);
+        Assert.Equal("@bartowski", HfComplete.For("@ba", [])!.Matches[0].Word);
 
         // 2026-12-06: three the user follows, each in the Hub's own case (its owner filter is case-sensitive).
-        Assert.Equal("@HauhauCS", HfComplete.For("@h", [], "")!.Matches[0].Word);
-        Assert.Equal("@esatapedico", HfComplete.For("@e", [], "")!.Matches[0].Word);
-        Assert.Equal("@TrevorJS", HfComplete.For("@trev", [], "")!.Matches[0].Word);
-        var hau = HfComplete.For("@hau", [], "")!;
+        Assert.Equal("@HauhauCS", HfComplete.For("@h", [])!.Matches[0].Word);
+        Assert.Equal("@esatapedico", HfComplete.For("@e", [])!.Matches[0].Word);
+        Assert.Equal("@TrevorJS", HfComplete.For("@trev", [])!.Matches[0].Word);
+        var hau = HfComplete.For("@hau", [])!;
         Assert.Equal("@HauhauCS", hau.Matches[0].Word);
         Assert.Equal(HfText.CycleGhost("@HauhauCS"), hau.Ghost);   // another case: the whole word (2026-12-07, review #4)
-        Assert.Equal("hauCS", HfComplete.For("@Hau", [], "")!.Ghost);
-        Assert.Equal("@Qwen", HfComplete.For("@qw", [HfTestData.Repo("Qwen/Qwen3-8B")], "")!.Matches[0].Word);
+        Assert.Equal("hauCS", HfComplete.For("@Hau", [])!.Ghost);
+        Assert.Equal("@Qwen", HfComplete.For("@qw", [HfTestData.Repo("Qwen/Qwen3-8B")])!.Matches[0].Word);
         // A word that isn't an owner keeps the typed case.
-        Assert.Equal("VISion", HfComplete.For("VIS", [], "")!.Matches[0].Word);
+        Assert.Equal("VISion", HfComplete.For("VIS", [])!.Matches[0].Word);
     }
 
     [Fact]
     public void Digits_SizesFromTheRows_AndContextForms()
     {
-        Assert.Equal("8b", HfComplete.For("8", Rows, "")!.Matches[0].Word);
-        Assert.Equal("128k+", HfComplete.For("128k", [], "")!.Matches[0].Word);
+        Assert.Equal("8b", HfComplete.For("8", Rows)!.Matches[0].Word);
+        Assert.Equal("128k+", HfComplete.For("128k", [])!.Matches[0].Word);
     }
 
     [Fact]
     public void AMinusWord_CompletesAsAnExclusion()
     {
-        Assert.Equal("-vision", HfComplete.For("-vi", [], "")!.Matches[0].Word);
+        Assert.Equal("-vision", HfComplete.For("-vi", [])!.Matches[0].Word);
     }
 
     [Fact]
     public void Nothing_ForAQuotedWord_AFullKeyword_ATrailingSpace_OrNoMatch()
     {
-        Assert.Null(HfComplete.For("\"vi", Rows, ""));
-        Assert.Null(HfComplete.For("vision", Rows, ""));
-        Assert.Null(HfComplete.For("vi ", Rows, ""));
-        Assert.Null(HfComplete.For("zzz", Rows, ""));
-        Assert.Null(HfComplete.For("", Rows, ""));
+        Assert.Null(HfComplete.For("\"vi", Rows));
+        Assert.Null(HfComplete.For("vision", Rows));
+        Assert.Null(HfComplete.For("vi ", Rows));
+        Assert.Null(HfComplete.For("zzz", Rows));
+        Assert.Null(HfComplete.For("", Rows));
     }
 
     [Fact]
     public void TheGhost_OnlyAdds_KeepingTheTypedCase()
     {
-        var offer = HfComplete.For("VI", [], "")!;
+        var offer = HfComplete.For("VI", [])!;
         Assert.Equal("VIsion", offer.Matches[0].Word);
         Assert.Equal("sion", offer.Ghost);
     }
@@ -88,16 +89,16 @@ public sealed class HfCompleteTests
     [Fact]
     public void TheLine_LeadsWithTab()
     {
-        var offer = HfComplete.For("Q5", Rows, "")!;
+        var offer = HfComplete.For("Q5", Rows)!;
         Assert.StartsWith(HfText.CompleteLead + " · Q5_K_M  in 2 repos", HfComplete.Line(offer));
     }
 
     [Fact]
     public void TheChatInput_GetsTheWholeArgument_WithTheLastWordDone()
     {
-        var items = ChatScreen.HfArgumentItems("unsloth qwen fi");
-        Assert.Equal("unsloth qwen fits", items[0].Text);
-        Assert.Equal(HfText.FitsNoteFixed, items[0].Note);
+        var items = ChatScreen.HfArgumentItems("unsloth qwen vi");
+        Assert.Equal("unsloth qwen vision", items[0].Text);
+        Assert.DoesNotContain(ChatScreen.HfArgumentItems("unsloth qwen fi"), i => i.Text.EndsWith(" fits", StringComparison.Ordinal));
         Assert.Empty(ChatScreen.HfArgumentItems("unsloth qwen "));
         Assert.Contains(ChatScreen.HfArgumentItems("@hau"), i => i.Text == "@HauhauCS");
     }

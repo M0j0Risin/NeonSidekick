@@ -10132,7 +10132,7 @@ public partial class ChatScreenTests : IDisposable
         var from = new AppSettingsData
         {
             LlmScanMode = "lan", LlmUrl = "http://10.0.0.5:8000/v1", LlmModel = "qwen3",
-            LlmReasoning = "high", LlmReasoningEstimate = "tokenize", LlmSamplingFromHuggingFace = true, LlmSamplingCards = false,
+            LlmReasoning = "high", LlmReasoningEstimate = "chars", LlmSamplingFromHuggingFace = true, LlmSamplingCards = false,
             LlmSampling = new() { ["*"] = new() { Temperature = 0.6 }, ["qwen3"] = new() { TopK = 20 } },
             EmbeddedLlmServer = true, EmbeddedBackend = "vulkan",   // the switch off its default: on since 2026-10-21 (off by default)
             EmbeddedContextSize = 16384, EmbeddedGpuLayers = "20",

@@ -96,7 +96,7 @@ Elsewhere:
 | `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning, listed under Embedded, Self-hosted, Docker and Frontier. A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. |
-| `/hf` | Opens the Hugging Face pane on the trending GGUF chat repos, each with the quant that fits this PC. Browse and search only. |
+| `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
 | `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
 | `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*LLM reasoning*). |
 | `/sampling` | Edits the per-model sampling in a pane; see [Sampling per model](SETTINGS.md#sampling-per-model). |
@@ -571,8 +571,6 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 | `-word` | whose id lacks the word |
 | `@owner` | of one owner |
 | `Q5`, `q4_k_m`, `IQ3`, `BF16`, `MXFP4` | with a matching quant; several mean any of them |
-| `fits` | whose best quant fits this GPU (✅); the pane opens on it, and its first filter button cycles fits, won't fit and any |
-| `nofit` | whose best quant won't fit (🚫) |
 | `catalog` | in the embedded catalog (📦), among the loaded results |
 | `installed` | installed here (✓) |
 | `27b`, `<32b`, `>7b`, `20-40b`, `500m` | of that parameter count (`27b` is within 10 %) |

@@ -120,6 +120,12 @@ public sealed record MenuFooter(string Text, string? Last = null)
     /// <see cref="MenuPane.FooterLines"/> leaves for the text.
     /// </summary>
     public Func<int, string>? Layout { get; init; }
+
+    /// <summary>
+    /// A line laid out before <see cref="Text"/>, wrapped on its own rows (2026-12-07, the user's ask: <c>/settings changed</c> cuts a long value
+    /// in its row, and the band shows it whole above the brief); null for none. The text takes the rows it leaves.
+    /// </summary>
+    public string? First { get; init; }
 }
 
 /// <summary>
@@ -131,6 +137,12 @@ public sealed record MenuFooter(string Text, string? Last = null)
 /// </summary>
 public sealed record MenuButton(string Title, char? Key, bool On = false)
 {
+    /// <summary>
+    /// A legend button that starts a group of its own (2026-12-07, <c>/hf</c>'s one-row legend, the user's ask): a caption button row draws
+    /// <see cref="InfoPane.GroupSeparator"/> before it in place of the <c>·</c>. One cell either way, so a click's place is the same.
+    /// </summary>
+    public bool GroupStart { get; init; }
+
     /// <summary>
     /// A key with no button drawn (2026-10-11, the <c>/shopping</c> pane's + and -: the title row ran out of room): the key still returns
     /// the button's pick, the strip neither draws nor clicks it. Hidden buttons go after the drawn ones, so a click's index is the same.
@@ -668,8 +680,16 @@ public sealed class MenuPane : INoticeSink
     {
         ArgumentNullException.ThrowIfNull(footer);
         int room = footer.Last is null ? slabRows : slabRows - 1;
+        var rows = new List<string>();
+        if (footer.First is { } first)
+        {
+            // The whole value first (2026-12-07), leaving the brief a row at least.
+            rows.AddRange(CaptionRows(first, width, Math.Max(1, room - 1)));
+            room -= rows.Count;
+        }
+
         string text = footer.Layout?.Invoke(room) ?? footer.Text;
-        var rows = new List<string>(footer.KeepLines ? KeptLines(text, width, room) : CaptionRows(text, width, room));
+        rows.AddRange(footer.KeepLines ? KeptLines(text, width, room) : CaptionRows(text, width, room));
         if (footer.Last is { } last && width > 0)
         {
             rows.AddRange(CaptionRows(last, width, 1));
@@ -1091,7 +1111,7 @@ public sealed class MenuPane : INoticeSink
 
     /// <summary>A row of buttons' plain text, as <see cref="InfoPane.ButtonRowMarkup"/> lays its titles out.</summary>
     public static string ButtonRowText(IReadOnlyList<MenuButton> buttons) =>
-        string.Join(InfoPane.TitleSeparator, buttons.Select(b => " " + b.Title + " "));
+        string.Concat(buttons.Select((b, i) => (i == 0 ? "" : b.GroupStart ? InfoPane.GroupSeparator : InfoPane.TitleSeparator) + " " + b.Title + " "));
 
     /// <summary><see cref="CaptionLayout"/> under <see cref="MenuPage.CaptionKeepLines"/> (2026-12-06).</summary>
     private static List<CaptionRow> KeptLayout(MenuPage page, int width, int maxRows)
@@ -2056,6 +2076,13 @@ public sealed class MenuPane : INoticeSink
     /// <summary>The indices of the buttons that are <see cref="MenuButton.On"/>: the strip draws them highlighted (later on 2026-09-29).</summary>
     private static HashSet<int> Lit(IReadOnlyList<MenuButton> buttons) => Enumerable.Range(0, buttons.Count).Where(i => buttons[i].On && !buttons[i].Hidden).ToHashSet();
 
+    /// <summary>The indices (among the drawn ones) of the buttons that start a group (<see cref="MenuButton.GroupStart"/>, 2026-12-07): a legend row draws │ before them.</summary>
+    private static HashSet<int> Breaks(IReadOnlyList<MenuButton> buttons)
+    {
+        var shown = buttons.Where(b => !b.Hidden).ToList();
+        return Enumerable.Range(0, shown.Count).Where(i => shown[i].GroupStart).ToHashSet();
+    }
+
     /// <summary>The tab titles a <see cref="MenuPage.TabButtons"/> strip draws: none for a lone tab under <see cref="MenuPage.HideLoneTab"/>.</summary>
     private static List<string> StripTabTitles(MenuPage page, IReadOnlyList<MenuTab> tabs) => page.HideLoneTab && tabs.Count == 1 ? [] : Titles(tabs);
 
@@ -2378,7 +2405,7 @@ public sealed class MenuPane : INoticeSink
         // The completion's ghost (2026-12-05, /hf): dim after the caret on its one row, every other row as ever.
         var ghost = page.CaptionGhost is { Length: > 0 } offered ? GhostAt(caption, offered, _listWidth) : null;
         var captionLines = Drawn(layout.Select((row, at) => row.Buttons is { } legend
-            ? new FittedMarkup(InfoPane.ButtonRowMarkup(Titles(legend), Lit(legend)))
+            ? new FittedMarkup(InfoPane.ButtonRowMarkup(Titles(legend), Lit(legend), Breaks(legend)))
             : row.Rule
             ? new Markup(Theme.StyleMarkup(Theme.PaneRule, new string(ScreenPane.RuleGlyph, Math.Max(1, _listWidth)))).Overflow(Overflow.Crop)   // 2026-12-06
             : (IRenderable)new Markup(

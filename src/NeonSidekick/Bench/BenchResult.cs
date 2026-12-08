@@ -26,7 +26,7 @@ public sealed class BenchResult
 
     public long? ReasoningTokens { get; set; }
 
-    /// <summary>Whether <see cref="ReasoningTokens"/> is the app's estimate, not the server's count (2026-09-29, <c>LLM reasoning estimate</c>).</summary>
+    /// <summary>Whether <see cref="ReasoningTokens"/> is the app's characters guess, not a count (2026-09-29, <c>LLM reasoning estimate</c>; an answered <c>/tokenize</c> count is not marked since 2026-12-07).</summary>
     public bool ReasoningEstimated { get; set; }
 
     /// <summary>Completion tokens per second of streaming (<see cref="Llm.TokenUsage.TokensPerSecond"/>): the decode speed, not LLMTester's end-to-end rate.</summary>

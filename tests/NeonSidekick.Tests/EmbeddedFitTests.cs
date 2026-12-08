@@ -229,16 +229,4 @@ public class EmbeddedFitTests
         Assert.Equal(5 * GiB, EmbeddedFit.LoadBytes(5 * GiB, 1 * GiB, null, effective));
         Assert.Equal(5 * GiB + 100 * MiB + ((long)LlamaArguments.DraftContextMiB << 20), EmbeddedFit.LoadBytes(5 * GiB, 1 * GiB, 100 * MiB, effective));
     }
-
-    /// <summary><c>fits</c>' parameter ceiling (2026-12-05): the usable room less the working allowance, at IQ2_XXS's bits; none without marks.</summary>
-    [Fact]
-    public void TheFitsCeiling_IsLenient_AndNoneWithoutMarks()
-    {
-        var effective = Plain();
-        var fit = new HuggingFace.HfFit(effective, Gpu, LlamaBackend.Cuda, service: true);
-        long room = EmbeddedFit.Usable(Gpu, effective) - EmbeddedFit.SmallBytes(LlamaBackend.Cuda, KvPrecision.Four);
-        Assert.Equal((long)Math.Ceiling(room * 8 / HuggingFace.HfQuants.BitsPerWeight["IQ2_XXS"]), fit.FitsCeiling);
-        Assert.Null(new HuggingFace.HfFit(effective, null, LlamaBackend.Cpu, service: true).FitsCeiling);
-        Assert.Null(new HuggingFace.HfFit(effective, Gpu, LlamaBackend.Cuda, service: false).FitsCeiling);
-    }
 }

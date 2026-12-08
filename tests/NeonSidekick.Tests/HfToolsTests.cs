@@ -62,7 +62,36 @@ public sealed class HfToolsTests
     {
         using var hub = new HfHub(new HttpClient(new StubHttpMessageHandler()), () => null);
         string answer = await RunAsync(new HfSearchTool(hub, () => HfTestData.NoService()), (HfSearchTool.QueryArgument, "qwen"), (HfSearchTool.SortArgument, "random"));
-        Assert.StartsWith("sort must be one of: trending, downloads, likes, new, updated", answer);
+        Assert.StartsWith("sort must be one of: downloads, trending, likes, new, updated", answer);
+    }
+
+    /// <summary>
+    /// <c>hf_search</c> as the pane since 2026-12-07 (the user's calls): no best quant, size or fit mark and no fit legend, each repo's quant
+    /// range in their place; by downloads when no sort is given; the description sends fit to <c>hf_repo</c>, and the schema has no fit words.
+    /// </summary>
+    [Fact]
+    public async Task Search_NoFit_TheQuantRange_ByDownloads_AndHfRepoForFit()
+    {
+        string json = "[" + HfTestData.RepoJson("unsloth/Qwen3-8B-GGUF", ["Qwen3-8B-Q4_K_M.gguf", "Qwen3-8B-Q8_0.gguf"]) + "]";
+        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, json);
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+        var fit = HfTestData.Fit();
+        var tool = new HfSearchTool(hub, () => fit);
+        string answer = await RunAsync(tool, (HfSearchTool.QueryArgument, "qwen"));
+        Assert.Contains("unsloth/Qwen3-8B-GGUF", answer);
+        Assert.Contains("quants Q4_K_M–Q8_0", answer);
+        Assert.DoesNotContain("✅", answer);
+        Assert.DoesNotContain("🚫", answer);
+        Assert.DoesNotContain(fit.MarksLegend, answer);
+        Assert.EndsWith(UntrustedText.QuoteNote, answer.TrimEnd());
+        Assert.Contains("sort=downloads", stub.Requests[0].Uri.AbsoluteUri);
+        Assert.DoesNotContain("num_parameters", stub.Requests[0].Uri.AbsoluteUri);
+
+        Assert.Contains(HfRepoTool.ToolName, tool.Description);
+        Assert.Contains("fit", tool.Description);
+        string schema = tool.JsonSchema.GetRawText();
+        Assert.DoesNotContain("fits", schema);
+        Assert.DoesNotContain("nofit", schema);
     }
 
     [Fact]

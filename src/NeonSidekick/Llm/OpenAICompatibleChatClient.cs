@@ -184,8 +184,8 @@ public sealed class OpenAICompatibleChatClient : IChatClient
 
     /// <summary>
     /// The <see cref="UsageDetails.AdditionalCounts"/> key that marks <see cref="UsageDetails.ReasoningTokenCount"/> as this
-    /// client's estimate, not the server's count (2026-09-29); <see cref="TokenUsage.From"/> reads it into
-    /// <see cref="TokenUsage.ReasoningEstimated"/>.
+    /// client's guess, not a count (2026-09-29); <see cref="TokenUsage.From"/> reads it into <see cref="TokenUsage.ReasoningEstimated"/>.
+    /// Only the characters' ÷ 4 guess carries it since 2026-12-07 (the user's pick): an answered <c>/tokenize</c> count is exact, so it shows plain.
     /// </summary>
     public const string ReasoningEstimatedKey = "neon.reasoning_estimated";
 
@@ -195,8 +195,8 @@ public sealed class OpenAICompatibleChatClient : IChatClient
     /// <summary>
     /// The reasoning count of <paramref name="details"/> estimated from <paramref name="thinking"/> (2026-09-29, the setting
     /// <c>LLM reasoning estimate</c>) when the server reported none — llama.cpp and Ollama stream the thinking but do not
-    /// count it — and marked with <see cref="ReasoningEstimatedKey"/>. A reported count, <c>0</c> included, is left alone,
-    /// and so is a request that streamed no thinking.
+    /// count it — and marked with <see cref="ReasoningEstimatedKey"/> when it is the characters' guess (an answered <c>/tokenize</c> count is
+    /// not marked, 2026-12-07). A reported count, <c>0</c> included, is left alone, and so is a request that streamed no thinking.
     /// </summary>
     private async Task FillReasoningEstimateAsync(UsageDetails details, StringBuilder thinking, CancellationToken cancellationToken)
     {
@@ -205,18 +205,23 @@ public sealed class OpenAICompatibleChatClient : IChatClient
             return;
         }
 
-        details.ReasoningTokenCount = await EstimateReasoningAsync(thinking.ToString(), mode, cancellationToken).ConfigureAwait(false);
-        details.AdditionalCounts ??= new AdditionalPropertiesDictionary<long>();
-        details.AdditionalCounts[ReasoningEstimatedKey] = 1;
+        var (count, exact) = await EstimateReasoningAsync(thinking.ToString(), mode, cancellationToken).ConfigureAwait(false);
+        details.ReasoningTokenCount = count;
+        if (!exact)
+        {
+            details.AdditionalCounts ??= new AdditionalPropertiesDictionary<long>();
+            details.AdditionalCounts[ReasoningEstimatedKey] = 1;
+        }
     }
 
     /// <summary>
     /// The token count of <paramref name="thinking"/>: under <see cref="ReasoningEstimate.Tokenize"/> llama.cpp's
     /// <c>POST /tokenize</c> on the server's root (the live URL for the embedded LLM, with the endpoint's key), without the
     /// special tokens; else, or when that does not answer, the characters over <see cref="ConversationCompactor.CharsPerToken"/>,
-    /// rounded up. A <c>/tokenize</c> that failed once is not asked again by this client.
+    /// rounded up. A <c>/tokenize</c> that failed once is not asked again by this client. <c>Exact</c> says the count is the tokenizer's
+    /// (2026-12-07): only the characters' guess is marked <c>~</c>.
     /// </summary>
-    internal async Task<long> EstimateReasoningAsync(string thinking, ReasoningEstimate mode, CancellationToken cancellationToken)
+    internal async Task<(long Count, bool Exact)> EstimateReasoningAsync(string thinking, ReasoningEstimate mode, CancellationToken cancellationToken)
     {
         if (mode == ReasoningEstimate.Tokenize && !_tokenizeUnavailable)
         {
@@ -224,7 +229,7 @@ public sealed class OpenAICompatibleChatClient : IChatClient
             string? answer = await NativeRequest.TextAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", cancellationToken, TokenizeBody(thinking)).ConfigureAwait(false);
             if (TokenCount(answer) is { } counted)
             {
-                return counted;
+                return (counted, true);
             }
 
             if (!cancellationToken.IsCancellationRequested)
@@ -234,7 +239,7 @@ public sealed class OpenAICompatibleChatClient : IChatClient
             }
         }
 
-        return CharacterEstimate(thinking);
+        return (CharacterEstimate(thinking), false);
     }
 
     /// <summary>The characters' estimate: the length over <see cref="ConversationCompactor.CharsPerToken"/>, rounded up.</summary>

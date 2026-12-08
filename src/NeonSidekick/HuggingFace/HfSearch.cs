@@ -6,32 +6,16 @@ using NeonSidekick.EmbeddedLlm;
 namespace NeonSidekick.HuggingFace;
 
 /// <summary>
-/// The pane's fit choice (2026-12-06, the user's ask: <c>fits</c> a three-way toggle, opening on fits): one cycling button, kept out of the search
-/// box. <see cref="HfQuery.WithFit"/> joins it to the typed words.
-/// </summary>
-public enum HfFitChoice
-{
-    /// <summary>✅ rows alone, the server asked under the size ceiling: every <c>/hf</c> opens on it when the rows carry fit marks.</summary>
-    Fits,
-
-    /// <summary>🚫 rows alone.</summary>
-    NoFit,
-
-    /// <summary>Every row (⚠️ and 🐢 rows show only here).</summary>
-    Any,
-}
-
-/// <summary>
 /// A search read into its parts (<see cref="HfSearch.Parse"/>): the plain words Hugging Face searches the id for, and the keywords that filter
-/// on the server (<c>@owner</c>, sizes, the <c>fits</c> ceiling) or locally (exclusions, quants, capabilities, context, license, this PC's
-/// catalog). <c>smallctx</c>, <c>cpu</c> and <c>terms</c> went on 2026-12-06 (the user's asks): typed, they are plain words.
+/// on the server (<c>@owner</c>, sizes) or locally (exclusions, quants, capabilities, context, license, this PC's catalog). <c>smallctx</c>,
+/// <c>cpu</c> and <c>terms</c> went on 2026-12-06 (the user's asks), <c>fits</c> and <c>nofit</c> on 2026-12-07 (the user's call: the list's fit
+/// was an estimate that misled; fit lives on a repo's Files tab, from the real sizes): typed, they are plain words.
 /// </summary>
 public sealed record HfQuery(
     IReadOnlyList<string> Words,
     IReadOnlyList<string> Excludes,
     string? Owner,
     IReadOnlyList<string> Quants,
-    bool Fits,
     long? MinParams,
     long? MaxParams,
     bool Vision,
@@ -42,35 +26,16 @@ public sealed record HfQuery(
     bool Open,
     string? SizeWord = null,
     string? ContextWord = null,
-    bool NoFit = false,
     bool Gated = false,
     bool Catalog = false,
     bool Installed = false)
 {
     /// <summary>The empty search: the top repos.</summary>
-    public static readonly HfQuery Empty = new([], [], null, [], false, null, null, false, false, false, false, null, false);
-
-    /// <summary>
-    /// Any fit word lit: <c>fits</c> or <c>nofit</c>, OR'd. The pane's cycle feeds them (<see cref="WithFit"/>); ⚠️ and 🐢 aren't filters since
-    /// 2026-12-06 (the user's ask).
-    /// </summary>
-    public bool AnyFitWord => Fits || NoFit;
-
-    /// <summary>
-    /// Whether the server's size ceiling (<see cref="HfFit.FitsCeiling"/>) applies: <c>fits</c> lit and <c>nofit</c> not (🚫 rows are over it).
-    /// The one rule the list, the tool and the printed path ask (2026-12-06).
-    /// </summary>
-    public bool WantsCeiling => Fits && !NoFit;
+    public static readonly HfQuery Empty = new([], [], null, [], null, null, false, false, false, false, null, false);
 
     /// <summary>Anything that only the local filter applies: the list then asks for 100 repos, so it stays full.</summary>
-    public bool AppliesLocally => Excludes.Count > 0 || Quants.Count > 0 || AnyFitWord || Vision || Tools || Uncensored || Drafter || MinContext is not null || Open || Gated
+    public bool AppliesLocally => Excludes.Count > 0 || Quants.Count > 0 || Vision || Tools || Uncensored || Drafter || MinContext is not null || Open || Gated
         || Catalog || Installed;
-
-    /// <summary>
-    /// The pane's fit choice joined to the typed words (2026-12-06): Fits sets <c>fits</c>, NoFit <c>nofit</c>; Any leaves them as typed. A fit
-    /// word typed overrides the choice (2026-12-07, review #9: <c>qwen nofit</c> under fits read both and asked under the size cap). Pure.
-    /// </summary>
-    public HfQuery WithFit(HfFitChoice choice) => AnyFitWord ? this : this with { Fits = choice == HfFitChoice.Fits, NoFit = choice == HfFitChoice.NoFit };
 
     /// <summary>Anything beyond plain words: the reading line shows.</summary>
     public bool HasKeywords => AppliesLocally || Owner is not null || MinParams is not null || MaxParams is not null;
@@ -78,7 +43,7 @@ public sealed record HfQuery(
 
 /// <summary>
 /// <c>/hf</c>'s search language (2026-12-05, the user's ask): plain words, <c>"quoted"</c>, <c>-word</c>, <c>@owner</c>, quant words,
-/// <c>fits</c>, sizes, capabilities, <c>128k+</c> and <c>open</c>. Hugging Face's own <c>search=</c> matches every word anywhere in the id,
+/// sizes, capabilities, <c>128k+</c> and <c>open</c> (<c>fits</c> until 2026-12-07). Hugging Face's own <c>search=</c> matches every word anywhere in the id,
 /// case-insensitive and partial, and can't exclude; the rest is applied here. Pure.
 /// </summary>
 public static partial class HfSearch
@@ -205,8 +170,6 @@ public static partial class HfSearch
             }
         }
 
-        On(query.Fits, "fits");
-        On(query.NoFit, "nofit");
         On(query.Catalog, "catalog");
         On(query.Installed, "installed");
         On(query.Drafter, "drafter");
@@ -215,35 +178,6 @@ public static partial class HfSearch
         On(query.Uncensored, "uncensored");
         On(query.Gated, "gated");
         return lit;
-    }
-
-    /// <summary>
-    /// The opening argument's fit choice (2026-12-06): every whole <c>fits</c>/<c>nofit</c> word outside quotes taken out, the last one's choice
-    /// returned (null when there is none), the rest kept as typed, single-spaced where a word left. Pure.
-    /// </summary>
-    public static (string Text, HfFitChoice? Choice) TakeFitChoice(string? text)
-    {
-        string all = text ?? "";
-        HfFitChoice? choice = null;
-        var kept = new List<string>();
-        foreach (var (start, length) in Spans(all))
-        {
-            string word = all.Substring(start, length);
-            if (string.Equals(word, "fits", StringComparison.OrdinalIgnoreCase))
-            {
-                choice = HfFitChoice.Fits;
-            }
-            else if (string.Equals(word, "nofit", StringComparison.OrdinalIgnoreCase))
-            {
-                choice = HfFitChoice.NoFit;
-            }
-            else
-            {
-                kept.Add(word);
-            }
-        }
-
-        return choice is null ? (all, null) : (string.Join(' ', kept), choice);
     }
 
     /// <summary>
@@ -264,8 +198,8 @@ public static partial class HfSearch
         var excludes = new List<string>();
         var quants = new List<string>();
         string? owner = null;
-        bool fits = false, vision = false, tools = false, uncensored = false, drafter = false, open = false;
-        bool noFit = false, gated = false, catalog = false, installed = false;
+        bool vision = false, tools = false, uncensored = false, drafter = false, open = false;
+        bool gated = false, catalog = false, installed = false;
         long? min = null, max = null, context = null;
         string? sizeWord = null, contextWord = null;
         foreach (string raw in Split(text))
@@ -288,10 +222,6 @@ public static partial class HfSearch
                 // The fixed list's spelling when it knows the owner (2026-12-06): the Hub's owner filter is case-sensitive.
                 owner = HfText.Owners.FirstOrDefault(o => string.Equals(o, word[1..], StringComparison.OrdinalIgnoreCase)) ?? word[1..];
             }
-            else if (lower == "fits")
-            {
-                fits = true;
-            }
             else if (lower == "vision")
             {
                 vision = true;
@@ -311,10 +241,6 @@ public static partial class HfSearch
             else if (lower == "open")
             {
                 open = true;
-            }
-            else if (lower == "nofit")
-            {
-                noFit = true;
             }
             else if (lower == "gated")
             {
@@ -371,20 +297,19 @@ public static partial class HfSearch
             }
         }
 
-        return new HfQuery(words, excludes, owner, quants, fits, min, max, vision, tools, uncensored, drafter, context, open, sizeWord, contextWord,
-            noFit, gated, catalog, installed);
+        return new HfQuery(words, excludes, owner, quants, min, max, vision, tools, uncensored, drafter, context, open, sizeWord, contextWord,
+            gated, catalog, installed);
 
         static long Count(string number, string unit) =>
             HfParse.Count(double.Parse(number, CultureInfo.InvariantCulture), unit.Equals("m", StringComparison.OrdinalIgnoreCase) ? 1e6 : 1e9);
     }
 
     /// <summary>
-    /// Whether <paramref name="repo"/> passes the whole search, the instant local filter over loaded rows. <paramref name="mark"/> gives a repo's
-    /// best quant's fit mark; null when there are no fit marks, so the fit words filter nothing. The lit fit words are OR'd (a row with any of
-    /// their marks passes, 2026-12-06), then AND'd with the rest. <paramref name="local"/> is this PC's catalog for <c>catalog</c> and
-    /// <c>installed</c> (2026-12-06, the user's ask); null (no embedded service) then matches no repo (2026-12-07, review #17).
+    /// Whether <paramref name="repo"/> passes the whole search, the instant local filter over loaded rows (no fit words since 2026-12-07, the
+    /// user's call). <paramref name="local"/> is this PC's catalog for <c>catalog</c> and <c>installed</c> (2026-12-06, the user's ask); null
+    /// (no embedded service) then matches no repo (2026-12-07, review #17).
     /// </summary>
-    public static bool Matches(HfQuery query, HfRepo repo, Func<HfRepo, FitMark?>? mark = null, HfLocal? local = null)
+    public static bool Matches(HfQuery query, HfRepo repo, HfLocal? local = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(repo);
@@ -419,16 +344,8 @@ public static partial class HfSearch
             && (!query.Open || repo.OpenLicense)
             && (!query.Gated || repo.Gated)
             && (!query.Catalog || local?.InCatalog(repo) == true)
-            && (!query.Installed || local?.IsInstalled(repo) == true)
-            && (!query.AnyFitWord || mark is null || FitWordsKeep(query, mark(repo)));
+            && (!query.Installed || local?.IsInstalled(repo) == true);
     }
-
-    private static bool FitWordsKeep(HfQuery query, FitMark? mark) => mark switch
-    {
-        FitMark.Fits => query.Fits,
-        FitMark.WontFit => query.NoFit,
-        _ => false,
-    };
 
     /// <summary>A quant word matches a label equal to it or starting with it then <c>_</c>: <c>Q5</c> is <c>Q5_K_M</c> and <c>Q5_0</c>, never <c>Q50</c>.</summary>
     public static bool QuantMatches(string want, string label) =>
@@ -436,10 +353,10 @@ public static partial class HfSearch
 
     /// <summary>
     /// The search URL: the plain words as <c>search=</c>, the owner as <c>author=</c>, the size as <c>num_parameters</c> in plain integers (an
-    /// <c>M</c> is misread on the server, checked live), lowered to <paramref name="fitsCeiling"/> under <c>fits</c>; GGUF only with
-    /// <paramref name="ggufOnly"/>; 100 repos when anything applies locally, else 50.
+    /// <c>M</c> is misread on the server, checked live; no <c>fits</c> ceiling since 2026-12-07); GGUF only with <paramref name="ggufOnly"/>;
+    /// 100 repos when anything applies locally, else 50.
     /// </summary>
-    public static Uri ServerQuery(HfQuery query, string sortWire, bool ggufOnly, long? fitsCeiling = null)
+    public static Uri ServerQuery(HfQuery query, string sortWire, bool ggufOnly)
     {
         ArgumentNullException.ThrowIfNull(query);
         var parts = new List<string>();
@@ -454,11 +371,6 @@ public static partial class HfSearch
         }
 
         long? max = query.MaxParams;
-        if (query.WantsCeiling && fitsCeiling is { } ceiling)
-        {
-            max = max is null ? ceiling : Math.Min(max.Value, ceiling);
-        }
-
         if (query.MinParams is not null || max is not null)
         {
             string range = (query.MinParams is { } lo ? "min:" + lo.ToString(CultureInfo.InvariantCulture) : "")
@@ -482,13 +394,12 @@ public static partial class HfSearch
     /// <summary>The server's part of a search, to tell whether a changed search needs a new request.</summary>
     public static string ServerKey(HfQuery query) =>
         string.Join('|', string.Join(' ', query.Words), query.Owner ?? "", query.MinParams?.ToString(CultureInfo.InvariantCulture) ?? "",
-            query.MaxParams?.ToString(CultureInfo.InvariantCulture) ?? "", query.WantsCeiling ? "fits" : "", query.AppliesLocally ? "100" : "50");
+            query.MaxParams?.ToString(CultureInfo.InvariantCulture) ?? "", query.AppliesLocally ? "100" : "50");
 
     /// <summary>
     /// The caption's reading line: how the search was read, so a word taken as a keyword is never a surprise. Empty for plain words alone.
-    /// <paramref name="fitsNote"/> is <c>31.5 GiB</c> with marks, null with none (<c>fits: no fit marks</c>).
     /// </summary>
-    public static string Reading(HfQuery query, string? fitsNote)
+    public static string Reading(HfQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
         if (!query.HasKeywords)
@@ -511,21 +422,6 @@ public static partial class HfSearch
         if (query.Quants.Count > 0)
         {
             parts.Add("quant " + string.Join(" or ", query.Quants));
-        }
-
-        if (query.AnyFitWord)
-        {
-            // The lit fit words read as one part joined by " or ", as quants read, so OR doesn't look like AND (2026-12-06).
-            var fitWords = new List<string>();
-            foreach (var (on, choice) in new[] { (query.Fits, HfFitChoice.Fits), (query.NoFit, HfFitChoice.NoFit) })
-            {
-                if (on)
-                {
-                    fitWords.Add(HfText.FitCycleTitle(choice));   // ✅ fits, 🚫 won't fit: the cycle's own titles (review #6)
-                }
-            }
-
-            parts.Add(fitsNote is null ? HfText.FitsNoMarks : string.Join(" or ", fitWords) + " (" + fitsNote + ")");
         }
 
         if (query.Catalog)

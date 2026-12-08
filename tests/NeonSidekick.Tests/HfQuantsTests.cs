@@ -71,7 +71,7 @@ public sealed class HfQuantsTests
     }
 
     [Fact]
-    public void ForkOnlyQuants_NoMark_NeverTheBestFit_AndQ2G64Marked()
+    public void ForkOnlyQuants_NoMark_AndQ2G64Marked()
     {
         var fit = HfTestData.Fit();
         var repo = HfTestData.Repo("prism-ml/Ternary-Bonsai-27B-gguf", files: BonsaiFiles(), parameters: 27_000_000_000);
@@ -79,25 +79,11 @@ public sealed class HfQuantsTests
         Assert.All(quants.Where(q => q.ForkOnly), q => Assert.Null(q.Mark));
         Assert.Equal(["PQ2_0", "Q2_0"], quants.Where(q => q.ForkOnly).Select(q => q.Quant.Label));
         Assert.NotNull(quants.Single(q => q.Quant.Label == "Q2_G64").Mark);
-        Assert.Equal("Q2_G64", fit.Best(repo)!.Quant.Label);
         var forkOnly = quants.First(q => q.ForkOnly);
         Assert.Equal((null, null), fit.RowFor(repo, forkOnly, new HfKvShape(1024, 0), 262_144));
         Assert.Equal(["PQ2_0", "Q2_0"], HfQuants.ForkOnly.Order(StringComparer.Ordinal));
         Assert.Equal("needs a llama.cpp fork", HfText.ForkOnlyNote);
         Assert.Contains(HfText.ForkOnlyNote, HfReport.QuantLine(repo, forkOnly, fit, null, null, s => s));
-    }
-
-    [Fact]
-    public void ARepoOfOnlyForkOnlyQuants_HasNoBestFit_AndHidesUnderTheFitWords()
-    {
-        var fit = HfTestData.Fit();
-        var repo = HfTestData.Repo("a/only-fork-gguf", files: [new HfFile("X-Q2_0.gguf", 7_170_000_000), new HfFile("X-PQ2_0.gguf", 7_170_000_000)]);
-        Assert.Null(fit.Best(repo));
-        Assert.Null(fit.BestMark(repo));
-        Assert.Equal(("", ""), HfReport.BestParts(null));
-        Assert.False(HfSearch.Matches(HfSearch.Parse("fits"), repo, fit.BestMark));
-        Assert.False(HfSearch.Matches(HfSearch.Parse("nofit"), repo, fit.BestMark));
-        Assert.True(HfSearch.Matches(HfSearch.Parse(""), repo, fit.BestMark));
     }
 
     [Theory]

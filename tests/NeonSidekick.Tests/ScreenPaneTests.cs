@@ -455,12 +455,12 @@ public partial class ScreenPaneTests : IDisposable
     }
 
     /// <summary>
-    /// <c>/mark</c> (2026-10-18): the rules' glyphs in the mark's color, the session's name and the lower rule's title in their own styles, null
-    /// the theme's rule again, and a change picked up on the tick. Unmarked, the glyphs shade along the quiet gradient (2026-11-01,
-    /// Gradient rules): the first in its first color, not deep.
+    /// <c>/mark</c> (2026-10-18): the rules' glyphs in the mark's color, the session's name on a slab of it in the page's ground (2026-12-07,
+    /// the user's ask) and the lower rule's title in its own style, null the theme's rule again, and a change picked up on the tick. Unmarked,
+    /// the glyphs shade along the quiet gradient (2026-11-01, Gradient rules): the first in its first color, not deep.
     /// </summary>
     [Fact]
-    public void RuleMark_ColorsTheRuleGlyphs_KeepsTheTitles_AndRedrawsOnTheTick()
+    public void RuleMark_ColorsTheRuleGlyphs_SlabsTheName_KeepsTheLowerTitle_AndRedrawsOnTheTick()
     {
         using var scope = new ThemeScope();
         _console.EmitAnsiSequences();
@@ -481,7 +481,8 @@ public partial class ScreenPaneTests : IDisposable
         _time.Advance(ScreenPane.Tick);
         string marked = Output[mark..];
         Assert.Contains(Fg(green) + "─", marked);
-        Assert.Contains(Fg(rule) + " my-session ", marked);   // the name keeps the theme's rule style
+        Assert.Contains(FgBg(Theme.PageGround, green) + " my-session ", marked);   // the name on a green slab in the page's ground
+        Assert.DoesNotContain(Fg(rule) + " my-session ", marked);
         Color secondary = Theme.AccentSecondary.Foreground;
         Assert.Contains(Fg(secondary) + "⚡ 3", marked);       // the lower rule's title keeps its own
         Assert.Equal("green", pane.RuleMark);
@@ -497,6 +498,8 @@ public partial class ScreenPaneTests : IDisposable
         string plain = Output[mark..];
         Assert.Contains(Fg(first) + "─", plain);
         Assert.DoesNotContain(Fg(green), plain);
+        Assert.Contains(Fg(rule) + " my-session ", plain);   // the name back in the theme's rule style, no slab
+        Assert.DoesNotContain(Bg(green), plain);
 
         // Gradient rules flipped off: redrawn on the tick, flat in deep.
         mark = Output.Length;
@@ -524,6 +527,12 @@ public partial class ScreenPaneTests : IDisposable
 
     /// <summary>A truecolor foreground's parameters and their end, however Spectre opens the sequence.</summary>
     private static string Fg(Color color) => $"38;2;{color.R};{color.G};{color.B}m";
+
+    /// <summary>A truecolor background's parameters and their end.</summary>
+    private static string Bg(Color color) => $"48;2;{color.R};{color.G};{color.B}m";
+
+    /// <summary>A truecolor foreground and background in one sequence, as Spectre writes them: the foreground first.</summary>
+    private static string FgBg(Color fore, Color back) => $"38;2;{fore.R};{fore.G};{fore.B};48;2;{back.R};{back.G};{back.B}m";
 
     /// <summary>
     /// The upper rule's ⤡ (2026-09-29, the user's glyph, in place of the ↘️↖️ pair): after the rule's first glyph with a

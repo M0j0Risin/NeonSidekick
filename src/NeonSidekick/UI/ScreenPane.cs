@@ -8410,13 +8410,16 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
 
         // The rest: the glyphs in the rule's style (a mark's, 2026-10-18; the gradient's, 2026-11-01), the session's name between them
-        // in the theme's as ever.
+        // in the theme's, or under a mark on a slab of the mark's color in the page's ground (2026-12-07, the user's ask, as Claude Code
+        // draws its session label): StyleFor floors a mark at 4.5:1 against the page's ground, so the slab reads either way round.
         int restColumn = TextCells.Width(parts.Lead + parts.Button + parts.Strip);
         int restWidth = width - restColumn;
         if (FitRuleTitle(_drawnRuleTitle, restWidth) is var (fitted, left))
         {
             WriteRuleText(new string(RuleGlyph, left), restColumn, width, rule);
-            _inner.Write(new RawText(" " + fitted + " ", Theme.PaneRule));
+            _inner.Write(new RawText(" " + fitted + " ", _drawnRuleMark is { } mark
+                ? new Style(foreground: Theme.PageGround, background: mark.Foreground)
+                : Theme.PaneRule));
             WriteRuleText(RuleGlyph.ToString(), restColumn + left + 2 + TextCells.Width(fitted), width, rule);
         }
         else if (parts.Rest.Length > 0)
@@ -9642,6 +9645,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// </summary>
     public Action? OverlayResized { get; set; }
 
+    /// <summary>
+    /// Run on each tick while the pane is drawn and not batched or modal (2026-12-07, <c>Session tab title</c>): the screen sets the terminal
+    /// tab's title again when its text moved (a rename, the model's title, a botchat's cast). Under the pane's lock; must not block.
+    /// </summary>
+    public Action? TitleSync { get; set; }
+
     // Set by the tick's resize with an overlay open, taken by TickOnce once it left the lock.
     private int _overlayResized;
 
@@ -9665,6 +9674,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             // The address under the pointer (2026-11-01): worked out before the branches, so whichever draws the bars draws it.
             LinkHintLocked();
+
+            // The terminal tab's title follows the session's name (2026-12-07, Session tab title): asked here, inside the pane's lock, so a
+            // title written as an escape never lands between two writes of a frame.
+            TitleSync?.Invoke();
 
             int w = Width;
             int h = Height;

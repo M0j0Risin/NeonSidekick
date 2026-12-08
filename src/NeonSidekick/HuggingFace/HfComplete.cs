@@ -27,10 +27,10 @@ public static class HfComplete
     public const int MaxMatches = 5;
 
     /// <summary>
-    /// The offer for <paramref name="text"/>'s last word over <paramref name="rows"/>, or null. <paramref name="fitsNote"/> is <c>fits</c>'
-    /// note (the usable VRAM in the pane, <see cref="HfText.FitsNoteFixed"/> in the chat input).
+    /// The offer for <paramref name="text"/>'s last word over <paramref name="rows"/>, or null (no <c>fits</c> keyword and its note since
+    /// 2026-12-07, the user's call).
     /// </summary>
-    public static HfOffer? For(string? text, IReadOnlyList<HfRepo> rows, string fitsNote)
+    public static HfOffer? For(string? text, IReadOnlyList<HfRepo> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
         text ??= "";
@@ -52,7 +52,7 @@ public static class HfComplete
             return null;
         }
 
-        var matches = Candidates(stem, rows, fitsNote)
+        var matches = Candidates(stem, rows)
             .Where(c => c.Word.StartsWith(stem, StringComparison.OrdinalIgnoreCase) && c.Word.Length > stem.Length)
             .DistinctBy(c => c.Word, StringComparer.OrdinalIgnoreCase)
             .Take(MaxMatches)
@@ -60,7 +60,7 @@ public static class HfComplete
             .ToList();
 
         // A word typed in full offers nothing.
-        if (matches.Count == 0 || Candidates(stem, rows, fitsNote).Any(c => string.Equals(c.Word, stem, StringComparison.OrdinalIgnoreCase)) && IsKeyword(stem))
+        if (matches.Count == 0 || Candidates(stem, rows).Any(c => string.Equals(c.Word, stem, StringComparison.OrdinalIgnoreCase)) && IsKeyword(stem))
         {
             return null;
         }
@@ -69,7 +69,7 @@ public static class HfComplete
     }
 
     /// <summary>The fixed lists alone (no loaded rows), for the chat input's <c>/hf</c> completion.</summary>
-    public static HfOffer? Fixed(string? text) => For(text, [], HfText.FitsNoteFixed);
+    public static HfOffer? Fixed(string? text) => For(text, []);
 
     /// <summary>The caption's offer line: <c>Tab = complete · vision · (owner) @vicuna-team</c>.</summary>
     public static string Line(HfOffer offer)
@@ -84,7 +84,7 @@ public static class HfComplete
     // completes to its own spelling (@hau → @HauhauCS).
     private static string Cased(string stem, string word) => stem + word[stem.Length..];
 
-    private static IEnumerable<HfCompletion> Candidates(string stem, IReadOnlyList<HfRepo> rows, string fitsNote)
+    private static IEnumerable<HfCompletion> Candidates(string stem, IReadOnlyList<HfRepo> rows)
     {
         char first = stem[0];
         if (first == '@')
@@ -130,7 +130,7 @@ public static class HfComplete
 
         foreach (var (word, note) in HfText.Keywords)
         {
-            yield return new HfCompletion(word, word == "fits" ? fitsNote : note);
+            yield return new HfCompletion(word, note);
         }
 
         if (char.ToUpperInvariant(first) is 'Q' or 'I' or 'B' or 'F' or 'M' or 'N' or 'U')
