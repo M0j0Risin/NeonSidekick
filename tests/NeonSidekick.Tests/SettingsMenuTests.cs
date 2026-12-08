@@ -1153,6 +1153,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.TranscriptCommandOutput,   // a running command's output in the transcript (2026-12-06)
                 SettingsField.LlmSamplingCards,   // a known model's card sampling by /reasoning (2026-12-07)
                 SettingsField.SessionTabTitle,   // the terminal tab's title (2026-12-07)
+                SettingsField.PlanSizeLimit,   // Agents › Plans' first row (2026-12-08)
             },
             Enum.GetValues<SettingsField>());
         // The compact rows: on the LLM tab after the context length but no reconnect; the type a picker, the two others typed.
@@ -1189,7 +1190,7 @@ public partial class SettingsMenuTests : IDisposable
         // The Plans tab (Automation from 2026-10-21, the user's ask, until 2026-12-05): plan mode's gap review, the Ralph loop and code audits, the three runs as
         // they stood on Common; Confirm focus by change under its own heading since 2026-11-23 (the user's ask); Gap review, Code audit, Gap reviews and audits,
         // Ralph loop since 2026-12-05 (the user's order).
-        Assert.Equal(new[] { SettingsField.PlanGapPasses, SettingsField.PlanGapCleanPasses, SettingsField.PlanGapAskUser, SettingsField.PlanGapStopTone, SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone, SettingsField.ConfirmFocusByChange, SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone }, SettingsMenu.TabFields[(int)SettingsTab.Plans]);
+        Assert.Equal(new[] { SettingsField.PlanSizeLimit, SettingsField.PlanGapPasses, SettingsField.PlanGapCleanPasses, SettingsField.PlanGapAskUser, SettingsField.PlanGapStopTone, SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone, SettingsField.ConfirmFocusByChange, SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone }, SettingsMenu.TabFields[(int)SettingsTab.Plans]);
         // The Http tab: those six, in the order they had on the LLM tab (the scan mode and the key, the thinking rows, the sampling door and its switch).
         Assert.Equal(new[] { SettingsField.LlmScanMode, SettingsField.LlmApiKey, SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace, SettingsField.LlmSamplingCards }, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted]);   // LLM sampling cards last (2026-12-07)   // before that: LLM reasoning estimate under preserve thinking since 2026-09-29;   // LLM sampling last (2026-09-28)
         // The tool-compact row (2026-09-15): a picker under LLM offer tools, no reconnect, read at each turn.
@@ -1432,9 +1433,9 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(HintsBarMode.Off, SettingsMenu.FieldValue(SettingsField.HintsBar, new AppSettingsData { HintsBar = " OFF " }, _settings.ProfileDirectory));
         Assert.Equal(HintsBarMode.Auto, SettingsMenu.FieldValue(SettingsField.HintsBar, new AppSettingsData { HintsBar = "nonsense" }, _settings.ProfileDirectory));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.HintsBar) || SettingsMenu.IsLlmField(SettingsField.HintsBar));
-        Assert.Equal("19 of 52", SettingsMenu.FieldValue(SettingsField.ToolbarItems, data, _settings.ProfileDirectory));   // of 51 since the KV cache (2026-12-05);   // the defaults (19 of 50 until 🐚 went, 2026-12-01; of 49 until 💖, 2026-11-29; 17 until 2026-11-23, the neon profile's since; 14 until 🪄, 📊 and 🙋 became defaults, of 49 until 🎭 went, 2026-11-07; of 48 until 🪄, 2026-11-01; 📱 since 2026-10-17; 📣 since 2026-10-14; ⏳ since 2026-10-13, of 40 with it; 🌄 since 2026-10-10): 5 of 13 from later on 2026-09-29, 3 from 2026-10-02; of 30 and 7 from 2026-10-03; 10 since 2026-10-05; of 39 with Model name, 2026-10-12
+        Assert.Equal("19 of 53", SettingsMenu.FieldValue(SettingsField.ToolbarItems, data, _settings.ProfileDirectory));   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05);   // the defaults (19 of 50 until 🐚 went, 2026-12-01; of 49 until 💖, 2026-11-29; 17 until 2026-11-23, the neon profile's since; 14 until 🪄, 📊 and 🙋 became defaults, of 49 until 🎭 went, 2026-11-07; of 48 until 🪄, 2026-11-01; 📱 since 2026-10-17; 📣 since 2026-10-14; ⏳ since 2026-10-13, of 40 with it; 🌄 since 2026-10-10): 5 of 13 from later on 2026-09-29, 3 from 2026-10-02; of 30 and 7 from 2026-10-03; 10 since 2026-10-05; of 39 with Model name, 2026-10-12
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ToolbarItems, new AppSettingsData { ToolbarItems = [] }, _settings.ProfileDirectory));
-        Assert.Equal("3 of 52", SettingsMenu.FieldValue(SettingsField.ToolbarItems, new AppSettingsData { ToolbarItems = ["usage", "PATH", " tools ", "nonsense"] }, _settings.ProfileDirectory));   // of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); of 49 until 🎭 went (2026-11-07)
+        Assert.Equal("3 of 53", SettingsMenu.FieldValue(SettingsField.ToolbarItems, new AppSettingsData { ToolbarItems = ["usage", "PATH", " tools ", "nonsense"] }, _settings.ProfileDirectory));   // of 52 until 📥 (2026-12-08); of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); of 49 until 🎭 went (2026-11-07)
         Assert.Equal("all", SettingsMenu.FieldValue(SettingsField.ToolbarItems, new AppSettingsData { ToolbarItems = [.. ToolbarItems.Names] }, _settings.ProfileDirectory));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.ToolbarItems) || SettingsMenu.IsLlmField(SettingsField.ToolbarItems) || SettingsMenu.IsTtsField(SettingsField.ToolbarItems) || SettingsMenu.IsVoiceField(SettingsField.ToolbarItems));
         // Welcome splash (2026-09-18): the General tab's row before Show working directory (the user's order), no reconnect; a picker since 2026-09-24.
@@ -3857,14 +3858,14 @@ public partial class SettingsMenuTests : IDisposable
         AssertTabEnds("\n \n" + MenuLayout.Heading("Server", 120) + "\n▸ Web UI                     off\n  Web UI port                8765\n  Web UI reach               local\n  Web UI HTTPS address       auto\n  Web UI sign in mode        one-time-link\n  \n" + MenuLayout.Heading("Guardrails", 120) + "\n  Web UI commands            off\n  Web UI connection details  off\n  Web UI bot check control   off\n  \n" + MenuLayout.Heading("Tabs", 120) + "\n  Web UI profile theme       on\n  Web UI chat controls       on\n  Web UI voice controls      off\n  Web UI home controls       off\n  Web UI shopping controls   off\n  Web UI video controls      off\n", 120);
         // The Layout tab (Toolbars from 2026-11-21, the user's ask and headings, until 2026-12-05): Chat's Layout rows first since then, in screen order (the user's pick):
         // Header, Menus, Bars, Order, padded to Working directory in header (27) and the gap (Performance bar's 15 until then).
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Header", 120) + "\n▸ Show header                  on\n  Working directory in header  off\n  \n" + MenuLayout.Heading("Menus", 120) + "\n  Menus max height             full\n  \n" + MenuLayout.Heading("Bars", 120) + "\n  Hints bar                    auto\n  Status bar                   default\n  Tool bar                     19 of 52\n  Performance bar              CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led\n  Home bar                     off\n  \n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order                default\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Header", 120) + "\n▸ Show header                  on\n  Working directory in header  off\n  \n" + MenuLayout.Heading("Menus", 120) + "\n  Menus max height             full\n  \n" + MenuLayout.Heading("Bars", 120) + "\n  Hints bar                    auto\n  Status bar                   default\n  Tool bar                     19 of 53\n  Performance bar              CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led\n  Home bar                     off\n  \n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order                default\n", 120);
         // The Common tab (2026-10-10, the user's call; the LLM tab before): whole names, no row starting "Common ", in the LLM tab's five runs (2026-10-01, the user's call).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (probe local ports)\n  LLM model                 (first listed)\n  LLM reasoning             none\n  LLM one local model       on\n  \n" + MenuLayout.Heading("Tools and limits", 120) + "\n  LLM offer tools           on\n  LLM max tool iterations   10000 round trips\n  LLM request timeout (s)   3600\n  LLM turn timeout (s)      21600\n  \n" + MenuLayout.Heading("Context", 120) + "\n  LLM context length        (from the server)\n  LLM mid-turn usage        last-known\n  LLM max turns             auto\n  LLM auto compact (%)      90 %\n  LLM compact mode          summary\n  LLM compact keep recent   2 turns\n  LLM compact show summary  off\n  LLM tool compact mode     compact\n  \n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  LLM max images            20 pictures\n  LLM max images (MB)       24 MB\n  LLM fun verbs             off\n", 120);
         // The Http tab (2026-10-10): the six rows only an OpenAI-compatible HTTP server reads, whole names too, in three runs.
         AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            local\n  LLM API key                     em•••\n  \n" + MenuLayout.Heading("Thinking", 120) + "\n  LLM preserve thinking           off\n  LLM reasoning estimate          tokenize\n  \n" + MenuLayout.Heading("Sampling", 120) + "\n  LLM sampling                    (server defaults)\n  LLM sampling from Hugging Face  off\n  LLM sampling cards              on\n", 120);
         // The Plans tab (Automation from 2026-10-21, the user's ask, until 2026-12-05): the gap review, code audits, the shared row and the Ralph loop (the
         // user's order since 2026-12-05), off Common, padded to 29 (28 until Code audit low keeps streak, 2026-11-17; 32 until the rows lost "LLM " later on 2026-10-21).
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Gap review", 120) + "\n▸ Gap review max passes        5 passes\n  Gap review clean streak      1 pass\n  Gap review ask user          on\n  Gap review stop tone         silent\n  \n" + MenuLayout.Heading("Code audit", 120) + "\n  Code audit max passes        5 passes\n  Code audit clean streak      1 pass\n  Code audit low keeps streak  off\n  Code audit ask user          on\n  Code audit focus             all\n  Code audit web research      off\n  Code audit pass tool calls   40 tool calls\n  Code audit stop tone         silent\n  \n" + MenuLayout.Heading("Gap reviews and audits", 120) + "\n  Confirm focus by change      off\n  \n" + MenuLayout.Heading("Ralph loop", 120) + "\n  Ralph loop reviewer          any\n  Ralph loop checkpoint        off\n  Ralph loop max passes        auto (3 a step)\n  Ralph loop max step passes   4 passes\n  Ralph loop check timeout     600 s\n  Ralph loop token budget      no budget\n  Ralph loop stop tone         silent\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Plan", 120) + "\n▸ Plan size limit              20,000 characters\n  \n" + MenuLayout.Heading("Gap review", 120) + "\n  Gap review max passes        5 passes\n  Gap review clean streak      1 pass\n  Gap review ask user          on\n  Gap review stop tone         silent\n  \n" + MenuLayout.Heading("Code audit", 120) + "\n  Code audit max passes        5 passes\n  Code audit clean streak      1 pass\n  Code audit low keeps streak  off\n  Code audit ask user          on\n  Code audit focus             all\n  Code audit web research      off\n  Code audit pass tool calls   40 tool calls\n  Code audit stop tone         silent\n  \n" + MenuLayout.Heading("Gap reviews and audits", 120) + "\n  Confirm focus by change      off\n  \n" + MenuLayout.Heading("Ralph loop", 120) + "\n  Ralph loop reviewer          any\n  Ralph loop checkpoint        off\n  Ralph loop max passes        auto (3 a step)\n  Ralph loop max step passes   4 passes\n  Ralph loop check timeout     600 s\n  Ralph loop token budget      no budget\n  Ralph loop stop tone         silent\n", 120);
         AssertTabEnds("\n \n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output         on\n  Source         http\n  HTTP URL       http://localhost:8880/v1\n  \n" + MenuLayout.Heading("Voices", 120) + "\n  Voice preview  on\n  Voice preset   neon\n  Voice          af_heart\n  Voice 2        am_eric\n  Voice mix (%)  80 % / 20 %\n  Speed          1.2\n", 120);
         AssertTabEnds("\n \n" + MenuLayout.Heading("Speech-to-text", 120) + "\n▸ Input                     off\n  Destination               chat\n  Push-to-talk key          F4\n  Whisper model             ggml-base.en.bin\n  \n" + MenuLayout.Heading("Wake word", 120) + "\n  Wake                      off\n  Wake phrase               hey neon\n  Vosk model                vosk-model-small-en-us-0.15\n  \n" + MenuLayout.Heading("Interruptions", 120) + "\n  Interrupt                 off\n  Interrupt echo guard (%)  100 %\n  Interrupt hold (ms)       200 ms\n", 120);
         Assert.DoesNotContain("Ask user", Output);   // /tools' since 2026-09-19
@@ -5265,8 +5266,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("[x] 🪪  Profile", Output);   // a default since 2026-11-23
         Assert.Contains("[ ] 🙋  Ask", Output);   // a default from 2026-11-07 until 2026-11-23
         Assert.DoesNotContain("📈  Performance", Output);   // retired (2026-10-14)
-        Assert.Contains("  · Tool bar: 18 of 52", Output);   // of 51 since the KV cache (2026-12-05); 18 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 16 of 49 until 2026-11-23; 13 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01); "Toolbar" until later on 2026-10-12; 12 until 📱 became a default, 2026-10-17
-        Assert.Contains("  · Tool bar: 17 of 52", Output);   // of 51 since 2026-12-05; 17 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 15 of 49 until 2026-11-23; 12 of 49 until 2026-11-07; 11 until 📱 became a default, 2026-10-17
+        Assert.Contains("  · Tool bar: 18 of 53", Output);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); 18 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 16 of 49 until 2026-11-23; 13 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01); "Toolbar" until later on 2026-10-12; 12 until 📱 became a default, 2026-10-17
+        Assert.Contains("  · Tool bar: 17 of 53", Output);   // of 52 until 📥 (2026-12-08); of 51 since 2026-12-05; 17 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 15 of 49 until 2026-11-23; 12 of 49 until 2026-11-07; 11 until 📱 became a default, 2026-10-17
         pane.Dispose();
     }
 
@@ -5751,7 +5752,7 @@ public partial class SettingsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["usage", "memory"], _settings.Current.ToolbarItems);
-        Assert.Contains("  · Tool bar: 2 of 52", Output);   // of 51 since the KV cache (2026-12-05); of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29)
+        Assert.Contains("  · Tool bar: 2 of 53", Output);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29)
         pane.Dispose();
     }
 
@@ -6002,7 +6003,7 @@ public partial class SettingsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Null(_settings.Current.ToolbarItems);
-        Assert.Contains("  · Tool bar: 19 of 52", Output);   // of 51 since the KV cache (2026-12-05); 19 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 17 of 49 until 2026-11-23; 14 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
+        Assert.Contains("  · Tool bar: 19 of 53", Output);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); 19 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 17 of 49 until 2026-11-23; 14 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
         pane.Dispose();
     }
 
@@ -6174,8 +6175,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(["Header", "Menus", "Bars", "Order"], SettingsMenu.TabSections[SettingsTab.Layout].Select(s => s.Title));   // screen order since 2026-12-05 (the user's pick); Bars and Order from 2026-11-21, the user's headings
         Assert.Equal([SettingsField.ShowHeader, SettingsField.MenuMaxHeight, SettingsField.HintsBar, SettingsField.BarOrder], SettingsMenu.TabSections[SettingsTab.Layout].Select(s => s.First));
         Assert.Equal(["Connection", "Tools and limits", "Context", "Pictures and verbs"], SettingsMenu.TabSections[SettingsTab.Llm].Select(s => s.Title));   // Plan mode, Ralph loop and Code audit on Automation since 2026-10-21
-        Assert.Equal(["Gap review", "Code audit", "Gap reviews and audits", "Ralph loop"], SettingsMenu.TabSections[SettingsTab.Plans].Select(s => s.Title));   // Plan mode and no fourth until 2026-11-23
-        Assert.Equal(SettingsField.PlanGapPasses, SettingsMenu.TabSections[SettingsTab.Plans][0].First);   // Gap review over the tab's first row   // the LLM tab's runs, on Common since 2026-10-10; Plan mode since 2026-10-17; Ralph loop since 2026-10-18
+        Assert.Equal(["Plan", "Gap review", "Code audit", "Gap reviews and audits", "Ralph loop"], SettingsMenu.TabSections[SettingsTab.Plans].Select(s => s.Title));   // Plan mode and no fourth until 2026-11-23; Plan first since 2026-12-08
+        Assert.Equal(SettingsField.PlanSizeLimit, SettingsMenu.TabSections[SettingsTab.Plans][0].First);   // Plan over the tab's first row (Gap review until 2026-12-08)   // the LLM tab's runs, on Common since 2026-10-10; Plan mode since 2026-10-17; Ralph loop since 2026-10-18
         Assert.Equal(["Connection", "Thinking", "Sampling"], SettingsMenu.TabSections[SettingsTab.SelfHosted].Select(s => s.Title));   // 2026-10-10
         Assert.Equal(SettingsField.LlmUrl, SettingsMenu.TabSections[SettingsTab.Llm][0].First);   // Connection over the URL (over the scan mode until 2026-10-10)
         Assert.Equal(SettingsField.LlmScanMode, SettingsMenu.TabSections[SettingsTab.SelfHosted][0].First);
@@ -6545,6 +6546,26 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(label + 1 + SettingsMenu.FoundValueCap + 2, urlRow.IndexOf("Default: ", StringComparison.Ordinal));   // in line with them
         Assert.Contains(lines, l => l.Contains(url, StringComparison.Ordinal));   // whole in its band
         pane.Dispose();
+    }
+
+    /// <summary>
+    /// A Default: lead the row cut shows whole at the top of the band, in place of the band's last line (2026-12-08, review fix #16): under the
+    /// whole value when that was cut too; a band whose value and lead both fit is left as it was.
+    /// </summary>
+    [Fact]
+    public void WithWholeValue_ACutLead_GoesWholeOnTheBand()
+    {
+        var footer = new MenuFooter("brief", SettingsMenu.DefaultLabel + "short");
+        string longValue = new('v', SettingsMenu.FoundValueCap + 1);
+        string longLead = SettingsMenu.DefaultLabel + new string('d', SettingsMenu.FoundValueCap);
+
+        Assert.Same(footer, SettingsMenu.WithWholeValue(footer, "on", SettingsMenu.DefaultLabel + "off"));
+        Assert.Equal(footer with { First = longValue }, SettingsMenu.WithWholeValue(footer, longValue, SettingsMenu.DefaultLabel + "off"));
+        Assert.Equal(footer with { First = longLead, Last = null }, SettingsMenu.WithWholeValue(footer, "on", longLead));
+        Assert.Equal(footer with { First = longValue + "\n" + longLead, Last = null }, SettingsMenu.WithWholeValue(footer, longValue, longLead));
+        Assert.Equal(footer with { First = longValue }, SettingsMenu.WithWholeValue(footer, longValue));   // the search: no lead
+        var kept = footer with { KeepLines = true };
+        Assert.Same(kept, SettingsMenu.WithWholeValue(kept, longValue, longLead));   // a band that lists the value itself
     }
 
     /// <summary>Without the pane on an interactive console, /settings changed and a search print their rows as lines (2026-11-24, the plan's check).</summary>

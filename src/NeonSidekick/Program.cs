@@ -886,6 +886,13 @@ if (updateInteractive)
     }
 }
 
+// The terminal's title as the app found it (2026-12-08, review fix #85): Session tab title names the conversation, which must not stay on the
+// tab once the app is gone. Before ProcessEnd on Windows; a closed window has no title to put back.
+if (!frames.Gone)
+{
+    ConsoleTitle.Restore();
+}
+
 // Windows ends here by ProcessEnd (2026-10-24, the leftover process; see OnClosing and ProcessEnd): what the using declarations
 // would dispose as Main returns goes first, in their reverse order — the console's input mode back for the shell the app was
 // started from, the log's last line written last — and stdout's held frames go out, so headless and smoke output is whole.

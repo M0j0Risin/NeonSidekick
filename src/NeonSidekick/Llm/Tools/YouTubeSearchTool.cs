@@ -44,7 +44,7 @@ public sealed class YouTubeSearchTool : AIFunction
             "length": { "type": "string", "enum": ["any", "short", "medium", "long"], "description": "Videos only: short is under 4 minutes, medium 4 to 20, long over 20 (without a YouTube API key: under 3, 3 to 20, over 20)." },
             "since": { "type": "string", "description": "Only what was published since: today, week, month, year, or a date (2026-01-31)." },
             "region": { "type": "string", "description": "A two-letter country code (US, GB). Leave it out for the user's default." },
-            "language": { "type": "string", "description": "A language code (en, es) whose results rank higher. Leave it out for the user's default." },
+            "language": { "type": "string", "description": "A language code (en, es) whose results rank higher. Leave it out for the user's default. Applied only with the user's YouTube API key." },
             "live": { "type": "boolean", "description": "Videos only: true lists only live broadcasts on air now." },
             "captions": { "type": "boolean", "description": "Videos only: true lists only videos with captions." },
             "safe_search": { "type": "string", "enum": ["none", "moderate", "strict"], "description": "How much restricted content to leave out. Leave it out for the user's default. strict needs the user's YouTube API key." }

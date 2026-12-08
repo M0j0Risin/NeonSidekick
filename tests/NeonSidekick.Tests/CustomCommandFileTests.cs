@@ -89,6 +89,27 @@ public class CustomCommandFileTests
         Assert.Equal("The body.", file.Body);
     }
 
+    /// <summary>
+    /// The front matter's other lines (2026-12-08, the user's ask: <c>/commands</c>' view draws them as <c>/skills</c>' does): every entry's lines but
+    /// <c>description</c>'s, verbatim, a multi-line description block left out whole; null with no front matter, no closing fence or a bad block.
+    /// </summary>
+    [Fact]
+    public void OtherLines_HoldEveryKeyButTheDescription_Verbatim()
+    {
+        var file = CustomCommandFile.Read("---\ndescription: Review a pull request\nargument-hint: [pr-number]\nallowed-tools: Bash(git *)\n---\nBody.\n");
+        Assert.Equal(["argument-hint: [pr-number]", "allowed-tools: Bash(git *)"], file.OtherLines);
+        Assert.Equal("Review a pull request", file.Description);   // the other fields as before
+        Assert.Equal("[pr-number]", file.ArgumentHint);
+        Assert.Equal("Body.", file.Body);
+
+        var block = CustomCommandFile.Read("---\nDescription: |\n  Two lines\n  of it\nmodel: opus\n---\nBody.\n");
+        Assert.Equal(["model: opus"], block.OtherLines);   // the whole block left out, its key in any case
+
+        Assert.Null(CustomCommandFile.Read("Just a body.").OtherLines);
+        Assert.Null(CustomCommandFile.Read("---\ndescription: open\nSay hello.").OtherLines);
+        Assert.Null(CustomCommandFile.Read("---\ndescription: x\nnot a pair\n---\nThe body.").OtherLines);
+    }
+
     [Fact]
     public void AnUnclosedFence_MakesTheRestTheBody_WithAWarning()
     {

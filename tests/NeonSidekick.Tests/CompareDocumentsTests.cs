@@ -212,6 +212,34 @@ public sealed class CompareDocumentsTests : IDisposable
         Assert.True(pages >= 2, pages.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
+    /// <summary>#130: a change whose first line is past the budget is cut inside that line, never at its heading's own newline.</summary>
+    [Fact]
+    public async Task AFirstLinePastTheBudget_IsCutInsideIt_TheHeadingNeverAlone()
+    {
+        Write("a.txt", string.Concat(Enumerable.Repeat("old word ", 8_000)));
+        Write("b.txt", string.Concat(Enumerable.Repeat("new word ", 8_000)));
+
+        string first = await Compare("a.txt", "b.txt");
+
+        Assert.Contains("\n## 1 · line 1\n- old word old word", first);
+        Assert.Matches(@"from_char \d+ reads on", first);
+    }
+
+    /// <summary>#70: a from_char on a surrogate pair's second half starts one later, so a page never opens on half an emoji.</summary>
+    [Fact]
+    public async Task AFromCharInsideAnEmoji_StartsAfterIt()
+    {
+        Write("a.txt", "Hi 😀 there.");
+        Write("b.txt", "Hi 😀 here.");
+        string raw = CompareText.HunkHeading(1, CompareText.Line(1), CompareText.Line(1)) + "\n- Hi 😀 there.\n+ Hi 😀 here.";
+        int low = raw.IndexOf("😀", StringComparison.Ordinal) + 1;
+
+        string answer = await Compare("a.txt", "b.txt", low);
+
+        Assert.Contains(CompareText.Part(low + 1, raw.Length, raw.Length), answer);
+        Assert.Contains("\n- Hi 😀 there.", await Compare("a.txt", "b.txt"));   // the whole, for the offsets above
+    }
+
     [Fact]
     public async Task AWordFile_AgainstItsText_OneParagraphALine_HasNoChanges()
     {

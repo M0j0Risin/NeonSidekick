@@ -68,6 +68,17 @@ public sealed class HfCompleteTests
         Assert.Equal("-vision", HfComplete.For("-vi", [])!.Matches[0].Word);
     }
 
+    /// <summary>"-@owner" is no exclusion Parse reads (it would leave out the text "@owner"), so nothing is offered for it (2026-12-08, review fix #129).</summary>
+    [Fact]
+    public void AMinusOwner_OffersNothing()
+    {
+        Assert.Null(HfComplete.For("-@uns", Rows));
+        Assert.Null(HfComplete.Fixed("-@Hau"));
+        Assert.NotNull(HfComplete.Fixed("@Hau"));
+        Assert.Equal("in 1 row", HfText.InRows(1));
+        Assert.Equal("in 3 repos", HfText.InRepos(3));
+    }
+
     [Fact]
     public void Nothing_ForAQuotedWord_AFullKeyword_ATrailingSpace_OrNoMatch()
     {

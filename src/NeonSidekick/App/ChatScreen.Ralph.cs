@@ -100,8 +100,14 @@ internal sealed partial class ChatScreen
     /// <summary>The known context window in characters, 0 when unknown: what a pass's message measures the plan against.</summary>
     private int RalphWindowChars() => (_session.ContextLength?.Tokens ?? 0) * ConversationCompactor.CharsPerToken;
 
-    /// <summary>The most characters of a plan a pass sends whole (later on 2026-10-18, <see cref="RalphText.InlineLimit"/>): the fit's and the gap pass's measure.</summary>
-    private int RalphInlineLimit() => RalphText.InlineLimit(RalphWindowChars());
+    /// <summary>
+    /// The most characters of a plan a pass sends whole (later on 2026-10-18, <see cref="RalphText.InlineLimit(int, int)"/>): the fit's and the gap pass's
+    /// measure. 1.2× the plan size limit since 2026-12-08 (the user's ask), still a quarter of the window at most.
+    /// </summary>
+    private int RalphInlineLimit() => RalphText.InlineLimit(RalphWindowChars(), PlanSizeLimit());
+
+    /// <summary>The plan size limit in force (2026-12-08, the user's ask): the effective <c>Plan size limit</c>, clamped (<see cref="PlanText.SizeLimitOf"/>).</summary>
+    private int PlanSizeLimit() => PlanText.SizeLimitOf(_effective());
 
     // ── /plan ralph ────────────────────────────────────────────────────────
 
@@ -736,7 +742,7 @@ internal sealed partial class ChatScreen
         int windowChars = RalphWindowChars();
         string message = step is null
             ? RalphText.FinalFixMessage(path, snapshot.FinalCheck ?? "", finalTail ?? "")
-            : RalphText.PassMessage(path, body, index, total, step.Text, step.DoneWhen, windowChars);
+            : RalphText.PassMessage(path, body, index, total, step.Text, step.DoneWhen, windowChars, PlanSizeLimit());
         IReadOnlyList<ImageAttachment> images = [];
         if (!loop.DropPicturesNext)
         {

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace NeonSidekick.HuggingFace;
 
 /// <summary>One completion: the whole word it puts in place of the typed one, and its note (<c>in 31 repos</c>, <c>reads pictures</c>).</summary>
@@ -47,9 +45,9 @@ public static class HfComplete
 
         string sign = word.StartsWith('-') ? "-" : "";
         string stem = word[sign.Length..];
-        if (stem.Length == 0)
+        if (stem.Length == 0 || (sign.Length > 0 && stem[0] == '@'))
         {
-            return null;
+            return null;   // "-@owner" is no exclusion Parse reads (it would exclude the text "@owner"): nothing offered (2026-12-08, review fix #129)
         }
 
         var matches = Candidates(stem, rows)
@@ -91,7 +89,7 @@ public static class HfComplete
         {
             foreach (var owner in rows.GroupBy(r => r.Owner, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
             {
-                yield return new HfCompletion("@" + owner.Key, "in " + Rows(owner.Count()));
+                yield return new HfCompletion("@" + owner.Key, HfText.InRows(owner.Count()));
             }
 
             foreach (string owner in HfText.Owners)
@@ -108,7 +106,7 @@ public static class HfComplete
             {
                 foreach (string form in HfText.ContextForms)
                 {
-                    yield return new HfCompletion(form, "context");
+                    yield return new HfCompletion(form, HfText.ContextNote);
                 }
 
                 yield break;
@@ -117,7 +115,7 @@ public static class HfComplete
             foreach (var size in rows.Where(r => r.Params is not null).GroupBy(r => HfRepo.ParamsLabel(r.Params!.Value).ToLowerInvariant())
                 .OrderByDescending(g => g.Count()))
             {
-                yield return new HfCompletion(size.Key, "in " + Rows(size.Count()));
+                yield return new HfCompletion(size.Key, HfText.InRows(size.Count()));
             }
 
             foreach (string form in HfText.SizeForms.Concat(HfText.ContextForms))
@@ -138,7 +136,7 @@ public static class HfComplete
             var counted = rows.SelectMany(r => HfQuants.Labels(r)).GroupBy(l => l, StringComparer.Ordinal).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
             foreach (var label in counted)
             {
-                yield return new HfCompletion(label.Key, "in " + Repos(label.Count()));
+                yield return new HfCompletion(label.Key, HfText.InRepos(label.Count()));
             }
 
             foreach (string label in HfQuants.Fixed)
@@ -159,8 +157,4 @@ public static class HfComplete
             .Select(p => new string(p.TakeWhile(char.IsAsciiLetter).ToArray()).ToLowerInvariant())
             .Where(p => p.Length >= 3 && p != "gguf")
             .Distinct(StringComparer.Ordinal);
-
-    private static string Rows(int n) => n.ToString(CultureInfo.InvariantCulture) + (n == 1 ? " row" : " rows");
-
-    private static string Repos(int n) => n.ToString(CultureInfo.InvariantCulture) + (n == 1 ? " repo" : " repos");
 }

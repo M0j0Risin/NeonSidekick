@@ -42,11 +42,11 @@ public sealed class LlmSamplingTests : IDisposable
     [Fact]
     public void Resolve_NothingSaved_IsNone()
     {
-        Assert.Same(LlmSampling.None, LlmSampling.Resolve(new AppSettingsData(), "mistral-7b"));   // no card for it (2026-12-07)
-        Assert.Same(LlmSampling.None, LlmSampling.Resolve(new AppSettingsData { LlmSamplingCards = false }, "qwen3"));
+        Assert.Same(LlmSampling.None, LlmSampling.Resolve(new AppSettingsData(), "mistral-7b", local: true));   // no card for it (2026-12-07)
+        Assert.Same(LlmSampling.None, LlmSampling.Resolve(new AppSettingsData { LlmSamplingCards = false }, "qwen3", local: true));
         Assert.True(LlmSampling.None.IsEmpty);
         Assert.False(LlmSampling.None.HasRawFields);
-        Assert.Same(LlmSampling.None, LlmSampling.Resolve(With(("gemma", new() { Temperature = 1 })), "qwen3"));   // another model's entry says nothing here
+        Assert.Same(LlmSampling.None, LlmSampling.Resolve(With(("gemma", new() { Temperature = 1 })), "qwen3", local: true));   // another model's entry says nothing here
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class LlmSamplingTests : IDisposable
             ("Qwen3-8B", new() { Temperature = 0.6, TopK = 20, Extra = new() { ["typical_p"] = Json("0.9"), ["seed"] = Json("1") } }),
             ("*", new() { Temperature = 0.7, MinP = 0.05, Extra = new() { ["seed"] = Json("42"), ["mirostat"] = Json("0") } }));
 
-        var sampling = LlmSampling.Resolve(data, "qwen3-8b");
+        var sampling = LlmSampling.Resolve(data, "qwen3-8b", local: true);
         Assert.Equal(0.6, sampling.Temperature);   // the model's own wins
         Assert.Equal(20, sampling.TopK);
         Assert.Equal(0.05, sampling.MinP);         // inherited from *
@@ -65,7 +65,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal(0.9, sampling.Extra["typical_p"].GetDouble());
         Assert.Equal(0, sampling.Extra["mirostat"].GetInt32());
 
-        var other = LlmSampling.Resolve(data, "gemma-3");
+        var other = LlmSampling.Resolve(data, "gemma-3", local: true);
         Assert.Equal(0.7, other.Temperature);
         Assert.Null(other.TopK);
         Assert.Equal(42, other.Extra["seed"].GetInt32());
@@ -78,7 +78,7 @@ public sealed class LlmSamplingTests : IDisposable
             ("m", new() { Temperature = 9, TopP = 0, Extra = new() { ["messages"] = Json("[]"), ["ok"] = Json("true") } }),
             ("*", new() { Temperature = 0.8 }));
 
-        var sampling = LlmSampling.Resolve(data, "m");
+        var sampling = LlmSampling.Resolve(data, "m", local: true);
         Assert.Equal(0.8, sampling.Temperature);   // the model's 9 is refused, so * stands
         Assert.Null(sampling.TopP);                // 0 is not above 0
         Assert.False(sampling.Extra.ContainsKey("messages"));
@@ -88,7 +88,7 @@ public sealed class LlmSamplingTests : IDisposable
     [Fact]
     public void Describe_ListsTheSetFields_InWireNames_ExtraByName()
     {
-        var sampling = LlmSampling.Resolve(With(("m", new() { Temperature = 0.6, TopK = 20, RepetitionPenalty = 1.05, Extra = new() { ["typical_p"] = Json("0.9") } })), "m");
+        var sampling = LlmSampling.Resolve(With(("m", new() { Temperature = 0.6, TopK = 20, RepetitionPenalty = 1.05, Extra = new() { ["typical_p"] = Json("0.9") } })), "m", local: true);
         Assert.Equal("temperature 0.6 · top_k 20 · repetition_penalty 1.05 · typical_p", sampling.Describe());
         Assert.Equal("Sampling (no thinking): temperature 0.6 · top_k 20 · repetition_penalty 1.05 · typical_p", LlmSession.SamplingLogLine(sampling));   // the mode since 2026-12-07 (reasoning none by default)
         Assert.Equal("", LlmSampling.None.Describe());
@@ -280,6 +280,121 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Same(sampling, OpenAICompatibleChatClient.SamplingOf(client.Options[^1]));
     }
 
+    /// <summary>
+    /// #38: a request sent with thinking off (a side request with effort None, a summary) carries the No thinking sampling the resolve
+    /// put beside the turn's Thinking one; a request that thinks keeps the turn's.
+    /// </summary>
+    [Fact]
+    public async Task ARequestWithThinkingOff_CarriesTheNoThinkingSampling()
+    {
+        var sampling = LlmSampling.Resolve(new AppSettingsData { LlmReasoning = "medium" }, "qwen3-8b", local: true);
+        Assert.Equal(SamplingMode.Thinking, sampling.Mode);
+        var side = Assert.IsType<LlmSampling>(sampling.WhenNoThinking);
+        Assert.Equal((SamplingMode.NoThinking, 0.7), (side.Mode, side.Temperature));
+        Assert.Null(LlmSampling.Resolve(new AppSettingsData { LlmReasoning = "none" }, "qwen3-8b", local: true).WhenNoThinking);   // already No thinking's
+        Assert.Same(LlmSampling.None, LlmSampling.Resolve(new AppSettingsData { LlmReasoning = "medium" }, "mistral-7b", local: true));
+
+        var client = new FakeChatClient();
+        var assistant = new Assistant(client, new ConversationHistory("sys"), new LlmTimeouts(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10))) { Sampling = sampling };
+
+        client.Enqueue(FakeChatClient.Text("side"));
+        await assistant.RequestAsync([new ChatMessage(ChatRole.User, "go")], [], ReasoningEffort.None, CancellationToken.None);
+        Assert.Same(side, OpenAICompatibleChatClient.SamplingOf(client.Options[^1]));
+
+        client.Enqueue(FakeChatClient.Text("thinking side"));
+        await assistant.RequestAsync([new ChatMessage(ChatRole.User, "go")], [], ReasoningEffort.Medium, CancellationToken.None);
+        Assert.Same(sampling, OpenAICompatibleChatClient.SamplingOf(client.Options[^1]));
+
+        client.Enqueue(FakeChatClient.Text("A summary."));
+        await assistant.SummarizeAsync([new ChatMessage(ChatRole.User, "long talk")], null, CancellationToken.None);
+        Assert.Same(side, OpenAICompatibleChatClient.SamplingOf(client.Options[^1]));
+    }
+
+    /// <summary>#13: the cards only on a local server; elsewhere only your own values go out.</summary>
+    [Fact]
+    public void TheCards_ApplyOnlyOnALocalServer()
+    {
+        var plain = new AppSettingsData { LlmReasoning = "low" };
+        Assert.Equal(0.6, LlmSampling.Resolve(plain, "qwen3-8b", local: true).Temperature);
+        Assert.Same(LlmSampling.None, LlmSampling.Resolve(plain, "qwen3-8b", local: false));
+
+        var own = Carded("low", ("qwen3-8b", new() { Temperature = 0.3 }));
+        var hosted = LlmSampling.Resolve(own, "qwen3-8b", local: false);
+        Assert.Equal(0.3, hosted.Temperature);
+        Assert.Null(hosted.TopK);            // the card's top_k not sent
+        Assert.Null(hosted.Card);
+
+        Assert.True(LlmSession.CardsApplyTo(EmbeddedLlm.EmbeddedEndpoint.BaseUrl, llamaCpp: false));
+        Assert.True(LlmSession.CardsApplyTo(Docker.DockerEndpoint.BaseUrl("vllm_qwen"), llamaCpp: false));
+        Assert.True(LlmSession.CardsApplyTo(new Uri("http://127.0.0.1:8080/v1"), llamaCpp: true));
+        Assert.False(LlmSession.CardsApplyTo(new Uri("http://127.0.0.1:1234/v1"), llamaCpp: false));       // LM Studio, Ollama, vLLM by hand
+        Assert.False(LlmSession.CardsApplyTo(new Uri("https://api.openai.com/v1"), llamaCpp: true));       // hosted, whatever it says
+        Assert.False(LlmSession.CardsApplyTo(null, llamaCpp: true));
+    }
+
+    /// <summary>#13 on the pane: a card the server won't get says so, and its values aren't shown as sent.</summary>
+    [Fact]
+    public void ThePane_ACardOnAServerThatTakesNone_SaysLocalServersOnly()
+    {
+        var view = new SamplingMenu.View(SamplingMode.Thinking, "medium", Cards: true, Local: false);
+        Assert.Equal("Card: Qwen3, not sent: local servers only.", SamplingText.CardCaption(SamplingCards.Qwen3, SamplingMode.Thinking, on: true, local: false));
+        Assert.Equal("Card: Qwen3, off in Settings.", SamplingText.CardCaption(SamplingCards.Qwen3, SamplingMode.Thinking, on: false, local: false));
+        var rows = SamplingMenu.Rows(null, "qwen3-8b", null, SamplingMode.Both, view).Select(Markup.Remove).ToList();
+        Assert.DoesNotContain(rows, r => r.Contains(SamplingText.FromCard, StringComparison.Ordinal));
+        Assert.Contains(SamplingMenu.Rows(null, "qwen3-8b", null, SamplingMode.Both, view with { Local = true }).Select(Markup.Remove), r => r.Contains(SamplingText.FromCard, StringComparison.Ordinal));
+    }
+
+    /// <summary>#41: clearing the sampling to nothing logs the server's defaults once; nothing to nothing logs nothing.</summary>
+    [Fact]
+    public void ClearingTheSampling_LogsTheServersDefaults()
+    {
+        var lines = new List<string>();
+        void Seen(Diagnostics.DiagnosticEvent e) => lines.Add(e.Message);
+        Diagnostics.DiagnosticLog.Emitted += Seen;
+        try
+        {
+            LlmSession.LogSamplingChange(new LlmSampling { Temperature = 0.4 }, LlmSampling.None);
+            LlmSession.LogSamplingChange(LlmSampling.None, LlmSampling.None);
+            LlmSession.LogSamplingChange(null, LlmSampling.None);
+        }
+        finally
+        {
+            Diagnostics.DiagnosticLog.Emitted -= Seen;
+        }
+
+        Assert.Equal([LlmSession.SamplingClearedLogLine], lines.Where(l => l.StartsWith("Sampling", StringComparison.Ordinal)));
+        Assert.Equal("Sampling: the server's defaults", LlmSession.SamplingClearedLogLine);
+    }
+
+    /// <summary>#39: on Both the mode set in force's extra body shows, marked, beside Both's own or alone.</summary>
+    [Fact]
+    public void TheExtraRow_OnBoth_ShowsTheModeSetInForce()
+    {
+        var entry = new LlmSamplingEntry { Thinking = new() { Extra = new() { ["seed"] = Json("7") } } };
+        Assert.Equal("{\"seed\":7} " + SamplingText.FromSet(SamplingMode.Thinking), SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Both, SamplingMode.Thinking));
+        Assert.Equal("(none)", SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Both, SamplingMode.NoThinking));
+
+        entry.Extra = new() { ["typical_p"] = Json("0.9") };
+        Assert.Equal("{\"typical_p\":0.9} · {\"seed\":7} (from Thinking)", SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Both, SamplingMode.Thinking));
+        Assert.Equal("{\"seed\":7}", SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Thinking, SamplingMode.Thinking));
+    }
+
+    /// <summary>#40: Hugging Face's plan lists only the values Apply writes, and the mode sets that keep winning over them.</summary>
+    [Fact]
+    public void PlanCard_HuggingFace_ListsOnlyWhatItWrites_AndTheSetsThatStillWin()
+    {
+        var server = new ServerSampling(new Dictionary<SamplingKey, double> { [SamplingKey.Temperature] = 0.6, [SamplingKey.TopP] = 7 }, ServerSamplingSource.HuggingFace, "Qwen/Qwen3-8B");
+        var entry = new LlmSamplingEntry { Temperature = 1.0, TopP = 0.5, Thinking = new() { Temperature = 0.9 } };
+
+        var plan = SamplingMenu.PlanCard(entry, null, server)!;
+
+        Assert.Equal([SamplingText.CardChange(SamplingMode.Both, "temperature", 1.0, 0.6)], plan.Changes);   // top_p 7 is out of range: never written, never listed
+        Assert.Equal([SamplingText.SetShadows(SamplingMode.Thinking, "temperature", 0.9)], plan.Shadowed);
+        Assert.Equal("Thinking's temperature 0.9 still applies there over Both's", plan.Shadowed[0]);
+        plan.Apply(entry);
+        Assert.Equal((0.6, 0.5), (entry.Temperature, entry.TopP));
+    }
+
     // ── The variable ────────────────────────────────────────────────────────
 
     [Fact]
@@ -289,10 +404,10 @@ public sealed class LlmSamplingTests : IDisposable
         var saved = With(("qwen3", new() { Temperature = 0.6, TopK = 20 }));
 
         var effective = env.ApplyTo(saved);
-        Assert.Equal(0.2, LlmSampling.Resolve(effective, "qwen3").Temperature);
-        Assert.Equal(20, LlmSampling.Resolve(effective, "qwen3").TopK);
-        Assert.Equal(0.2, LlmSampling.Resolve(effective, "anything").Temperature);
-        Assert.Equal(7, LlmSampling.Resolve(effective, "anything").Extra["seed"].GetInt32());
+        Assert.Equal(0.2, LlmSampling.Resolve(effective, "qwen3", local: true).Temperature);
+        Assert.Equal(20, LlmSampling.Resolve(effective, "qwen3", local: true).TopK);
+        Assert.Equal(0.2, LlmSampling.Resolve(effective, "anything", local: true).Temperature);
+        Assert.Equal(7, LlmSampling.Resolve(effective, "anything", local: true).Extra["seed"].GetInt32());
         Assert.Equal(0.6, saved.LlmSampling!["qwen3"].Temperature);   // the saved snapshot is not touched
         Assert.Contains(EnvironmentOverrides.LlmSamplingVariable, env.ActiveVariables());
 
@@ -519,14 +634,14 @@ public sealed class LlmSamplingTests : IDisposable
     public void Resolve_AnOffModelEntry_IsNone_AndAnOffAnyLendsNothing()
     {
         var off = With(("mistral", new() { Temperature = 0.6, Off = true }), ("*", new() { TopK = 20 }));
-        Assert.Same(LlmSampling.None, LlmSampling.Resolve(off, "mistral"));          // not even *'s
-        Assert.Equal(20, LlmSampling.Resolve(off, "gemma").TopK);                  // another model still gets *
+        Assert.Same(LlmSampling.None, LlmSampling.Resolve(off, "mistral", local: true));          // not even *'s
+        Assert.Equal(20, LlmSampling.Resolve(off, "gemma", local: true).TopK);                  // another model still gets *
 
         var anyOff = With(("mistral", new() { Temperature = 0.6 }), ("*", new() { TopK = 20, Off = true }));
-        var sampling = LlmSampling.Resolve(anyOff, "mistral");
+        var sampling = LlmSampling.Resolve(anyOff, "mistral", local: true);
         Assert.Equal(0.6, sampling.Temperature);
         Assert.Null(sampling.TopK);
-        Assert.Same(LlmSampling.None, LlmSampling.Resolve(anyOff, "gemma"));
+        Assert.Same(LlmSampling.None, LlmSampling.Resolve(anyOff, "gemma", local: true));
     }
 
     [Fact]
@@ -536,8 +651,8 @@ public sealed class LlmSamplingTests : IDisposable
         var saved = With(("mistral", new() { TopK = 20, Off = true }));
 
         var effective = env.ApplyTo(saved);
-        Assert.Equal(0.2, LlmSampling.Resolve(effective, "mistral").Temperature);
-        Assert.Equal(20, LlmSampling.Resolve(effective, "mistral").TopK);
+        Assert.Equal(0.2, LlmSampling.Resolve(effective, "mistral", local: true).Temperature);
+        Assert.Equal(20, LlmSampling.Resolve(effective, "mistral", local: true).TopK);
         Assert.True(saved.LlmSampling!["mistral"].Off);   // the saved snapshot keeps it
     }
 
@@ -639,7 +754,7 @@ public sealed class LlmSamplingTests : IDisposable
             ("*", new() { PresencePenalty = 0.3, Thinking = new() { MinP = 0.2 }, NoThinking = new() { FrequencyPenalty = 0.4 } }),
         ];
 
-        var thinking = LlmSampling.Resolve(Carded("medium", entries), "qwen3-8b");
+        var thinking = LlmSampling.Resolve(Carded("medium", entries), "qwen3-8b", local: true);
         Assert.Equal(SamplingMode.Thinking, thinking.Mode);
         Assert.Equal(0.1, thinking.Temperature);         // the model's mode set over its Both
         Assert.Equal(0.5, thinking.TopP);                // the model's Both over the card
@@ -649,7 +764,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Null(thinking.FrequencyPenalty);          // *'s no-thinking set is not this mode's
         Assert.Equal("Qwen3", thinking.Card);
 
-        var none = LlmSampling.Resolve(Carded("none", entries), "qwen3-8b");
+        var none = LlmSampling.Resolve(Carded("none", entries), "qwen3-8b", local: true);
         Assert.Equal(SamplingMode.NoThinking, none.Mode);
         Assert.Equal(0.9, none.Temperature);             // no mode value: Both
         Assert.Equal(5, none.TopK);
@@ -664,23 +779,23 @@ public sealed class LlmSamplingTests : IDisposable
         var data = Carded("high",
             ("m", new() { Extra = new() { ["c"] = Json("3"), ["d"] = Json("3") }, Thinking = new() { Extra = new() { ["d"] = Json("4") } } }),
             ("*", new() { Extra = new() { ["a"] = Json("1"), ["b"] = Json("1"), ["c"] = Json("1"), ["d"] = Json("1") }, Thinking = new() { Extra = new() { ["b"] = Json("2"), ["c"] = Json("2"), ["d"] = Json("2") } } }));
-        var extra = LlmSampling.Resolve(data, "m").Extra;
+        var extra = LlmSampling.Resolve(data, "m", local: true).Extra;
         Assert.Equal([1, 2, 3, 4], new[] { "a", "b", "c", "d" }.Select(k => extra[k].GetInt32()));
     }
 
     [Fact]
     public void TheCard_ByDefault_OffWhenTheTabIsOff_KeptUnderAnOffAny_NoneWithTheSettingOff_AndTheLogLineNamesIt()
     {
-        var card = LlmSampling.Resolve(new AppSettingsData { LlmReasoning = "low" }, "qwen3-8b");   // nothing saved, the setting on by default
+        var card = LlmSampling.Resolve(new AppSettingsData { LlmReasoning = "low" }, "qwen3-8b", local: true);   // nothing saved, the setting on by default
         Assert.Equal(0.6, card.Temperature);
         Assert.Equal("Sampling (thinking, card Qwen3): temperature 0.6 · top_p 0.95 · top_k 20 · min_p 0", LlmSession.SamplingLogLine(card));
         Assert.Equal("Sampling (no thinking, card Qwen3): temperature 0.7 · top_p 0.8 · top_k 20 · min_p 0",
-            LlmSession.SamplingLogLine(LlmSampling.Resolve(new AppSettingsData(), "qwen3-8b")));
+            LlmSession.SamplingLogLine(LlmSampling.Resolve(new AppSettingsData(), "qwen3-8b", local: true)));
 
-        Assert.Same(LlmSampling.None, LlmSampling.Resolve(Carded("low", ("qwen3-8b", new() { Off = true })), "qwen3-8b"));   // an off tab sends no card
-        Assert.Equal(0.6, LlmSampling.Resolve(Carded("low", ("*", new() { Temperature = 2, Off = true })), "qwen3-8b").Temperature);   // an off * lends nothing; the card stands
-        Assert.Same(LlmSampling.None, LlmSampling.Resolve(new AppSettingsData { LlmSamplingCards = false }, "qwen3-8b"));
-        Assert.Null(LlmSampling.Resolve(Carded("low", ("qwen3-8b", new() { Temperature = 0.3, TopP = 0.5, TopK = 1, MinP = 0.1 })), "qwen3-8b").Card);   // your own on every field the card names
+        Assert.Same(LlmSampling.None, LlmSampling.Resolve(Carded("low", ("qwen3-8b", new() { Off = true })), "qwen3-8b", local: true));   // an off tab sends no card
+        Assert.Equal(0.6, LlmSampling.Resolve(Carded("low", ("*", new() { Temperature = 2, Off = true })), "qwen3-8b", local: true).Temperature);   // an off * lends nothing; the card stands
+        Assert.Same(LlmSampling.None, LlmSampling.Resolve(new AppSettingsData { LlmSamplingCards = false }, "qwen3-8b", local: true));
+        Assert.Null(LlmSampling.Resolve(Carded("low", ("qwen3-8b", new() { Temperature = 0.3, TopP = 0.5, TopK = 1, MinP = 0.1 })), "qwen3-8b", local: true).Card);   // your own on every field the card names
     }
 
     [Fact]
@@ -692,7 +807,7 @@ public sealed class LlmSamplingTests : IDisposable
         var read = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.AppSettingsData)!;
         read.LlmSamplingCards = true;
         read.LlmReasoning = "medium";
-        var sampling = LlmSampling.Resolve(read, "qwen3-8b");
+        var sampling = LlmSampling.Resolve(read, "qwen3-8b", local: true);
         Assert.Equal(0.3, sampling.Temperature);   // Both over the card
         Assert.Equal(0.95, sampling.TopP);         // the card where Both is silent
 
@@ -825,12 +940,12 @@ public sealed class LlmSamplingTests : IDisposable
         var saved = With(("qwen3-8b", new() { Thinking = new() { Temperature = 0.9 } }));
         saved.LlmReasoning = "medium";
         var effective = env.ApplyTo(saved);
-        var thinking = LlmSampling.Resolve(effective, "qwen3-8b");
+        var thinking = LlmSampling.Resolve(effective, "qwen3-8b", local: true);
         Assert.Equal(0.2, thinking.Temperature);   // the variable's Both beats the saved Thinking value
         Assert.Equal(5, thinking.TopK);
         Assert.Equal(5, effective.LlmSampling!["*"].Thinking!.TopK);
         effective.LlmReasoning = "none";
-        Assert.Equal(0.5, LlmSampling.Resolve(effective, "qwen3-8b").TopP);
+        Assert.Equal(0.5, LlmSampling.Resolve(effective, "qwen3-8b", local: true).TopP);
         Assert.Equal(0.9, saved.LlmSampling!["qwen3-8b"].Thinking!.Temperature);   // the saved snapshot untouched
 
         Assert.False(LlmSampling.TryParseEntry("""{"when_thinking":3}""", out _, out string notObject));

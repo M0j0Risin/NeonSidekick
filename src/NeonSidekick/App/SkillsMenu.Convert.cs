@@ -33,16 +33,41 @@ internal sealed partial class SkillsMenu
         return (convert, clone);
     }
 
-    // An external skill's page (2026-11-28): clone alone, the read-only sentence its caption. True when a command was written.
+    // An external skill's page (2026-11-28): clone, the read-only sentence its caption; view first with the view seam (2026-12-08, the user's
+    // ask), which shows the page again, its cursor on view. True when a command was written.
     private async Task<bool> ExternalPageAsync(Skill skill, SkillsFacts facts, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(ScopeTitle(skill.Name), [ConvertText.SkillCloneRow], ScopeKeys) { Caption = ExternalReadOnlyCaption };
-        if (await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is not { Row: 0 })
+        var rows = new List<string>();
+        int viewRow = _view is not null ? rows.Count : -1;
+        if (viewRow >= 0)
         {
-            return false;
+            rows.Add(ViewRow);
         }
 
-        return await ToCommandAsync(skill, facts.Roots, convert: false, page, 0, cancellationToken).ConfigureAwait(false);
+        int cloneRow = _commandRoots is not null ? rows.Count : -1;
+        if (cloneRow >= 0)
+        {
+            rows.Add(ConvertText.SkillCloneRow);
+        }
+
+        var page = new MenuPage(ScopeTitle(skill.Name), rows, ScopeKeys) { Caption = ExternalReadOnlyCaption };
+        int cursor = 0;
+        while (true)
+        {
+            if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { Row: var row } || row < 0 || row >= rows.Count)
+            {
+                return false;
+            }
+
+            if (row == viewRow)
+            {
+                await ViewSkillAsync(skill, cancellationToken).ConfigureAwait(false);
+                cursor = row;
+                continue;
+            }
+
+            return row == cloneRow && await ToCommandAsync(skill, facts.Roots, convert: false, page, row, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

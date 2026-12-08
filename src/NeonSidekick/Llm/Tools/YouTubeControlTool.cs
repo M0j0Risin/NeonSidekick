@@ -137,6 +137,15 @@ public sealed class YouTubeControlTool : AIFunction
                 }
 
                 var read = await _chapters(id, cancellationToken).ConfigureAwait(false);
+
+                // 2026-12-08, review fix #67: the read can take seconds; a video that changed meanwhile (a playlist moved on, the
+                // Web UI's tab) would be sought at the old one's chapter, so a fresh snapshot is held to the id the chapters are of.
+                if (_player.Snapshot is not { VideoId: { } still, State: not VideoState.Failed } fresh || still != id)
+                {
+                    return YouTubeText.ChapterVideoChanged;
+                }
+
+                current = fresh;
                 if (!read.Read)
                 {
                     return YouTubeText.ChaptersNotRead;

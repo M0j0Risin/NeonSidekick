@@ -143,17 +143,32 @@ public sealed class EmbeddedModels
             + installed.SelectMany(EmbeddedModelCatalog.SharedFiles).DistinctBy(f => f.Sha256.ToLowerInvariant()).Sum(f => f.Bytes);
     }
 
-    /// <summary>What installing <paramref name="model"/> would download: each of its files not already whole on disk (2026-10-06: a shared projector or drafter another build brought counts nothing).</summary>
-    public long BytesToDownload(EmbeddedModel model)
+    /// <summary>
+    /// What installing <paramref name="model"/> would download: each of its files not already whole on disk (2026-10-06: a shared projector or
+    /// drafter another build brought counts nothing). The drafter only with <paramref name="drafter"/>, as <see cref="InstallAsync"/> fetches it
+    /// (2026-12-08, review fix #23: with Embedded drafter off the bar stopped short and the disk check reserved bytes never fetched).
+    /// </summary>
+    public long BytesToDownload(EmbeddedModel model, bool drafter = true) => FilesToFetch(model, drafter).Sum();
+
+    /// <summary>How many files installing <paramref name="model"/> would download, as <see cref="BytesToDownload"/> counts them (2026-12-08, review fix #64).</summary>
+    public int FilesToDownload(EmbeddedModel model, bool drafter = true) => FilesToFetch(model, drafter).Count();
+
+    // The sizes of the files an install would fetch: the weights, the projector, the drafter when asked, each not already whole.
+    private IEnumerable<long> FilesToFetch(EmbeddedModel model, bool drafter)
     {
         ArgumentNullException.ThrowIfNull(model);
-        long bytes = IsWhole(WeightsPath(model), model.Model.Bytes) ? 0 : model.Model.Bytes;
-        foreach (var file in EmbeddedModelCatalog.SharedFiles(model))
+        if (!IsWhole(WeightsPath(model), model.Model.Bytes))
         {
-            bytes += IsWhole(SharedOnDisk(model, file), file.Bytes) ? 0 : file.Bytes;
+            yield return model.Model.Bytes;
         }
 
-        return bytes;
+        foreach (var file in EmbeddedModelCatalog.SharedFiles(model))
+        {
+            if ((drafter || !ReferenceEquals(file, model.Drafter)) && !IsWhole(SharedOnDisk(model, file), file.Bytes))
+            {
+                yield return file.Bytes;
+            }
+        }
     }
 
     /// <summary>What removing <paramref name="model"/> frees: its weights, and each shared file no other model holds.</summary>

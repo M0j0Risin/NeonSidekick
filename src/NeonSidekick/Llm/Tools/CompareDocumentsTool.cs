@@ -234,7 +234,9 @@ public sealed class CompareDocumentsTool : FileTool
 
         string header = CompareText.Header(old.Display, old.Size, @new.Display, @new.Size, result.Hunks.Count, result.Removed, result.Added);
         int budget = Math.Max(WorkingDirectory.MaxReadChars - header.Length - notes.Sum(n => n.Length + 1) - 120, 1_000);
-        int start = fromChar;
+        // 2026-12-08, review fix #70: a from_char inside a surrogate pair starts one later, so a page never opens on half an emoji.
+        string raw = Raw(blocks);
+        int start = TextCut.SafeStart(raw, fromChar);
         int end = Math.Min(total, start + budget);
         if (end < total)
         {
@@ -247,8 +249,15 @@ public sealed class CompareDocumentsTool : FileTool
             }
             else
             {
-                string raw = Raw(blocks);
+                // 2026-12-08, review fix #130: never at a heading's own newline, which left a page of "## N · where" alone and the lines on
+                // the next without it; a first line past the budget is cut where the budget ends instead.
+                var headingEnds = blocks.Select((b, n) => starts[n] + b.Heading.Length).ToHashSet();
                 int newline = raw.LastIndexOf('\n', end - 1, end - start);
+                while (newline > start && headingEnds.Contains(newline))
+                {
+                    newline = raw.LastIndexOf('\n', newline - 1, newline - start);
+                }
+
                 end = newline > start ? newline : start + TextCut.SafeLength(raw.AsSpan(start), end - start);
             }
         }

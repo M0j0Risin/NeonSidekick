@@ -164,7 +164,7 @@ public class YouTubePageTests
     public void SearchUrl_CarriesTheCodeTheLanguageAndTheRegion()
     {
         Assert.Equal("https://www.youtube.com/results?search_query=lofi%20beats&sp=EgIQAQ%3D%3D&hl=en", YouTubePage.SearchUrl(" lofi beats ", YouTubeSearchFilters.None, Now).AbsoluteUri);
-        Assert.Equal("https://www.youtube.com/results?search_query=lofi&sp=EgIQAQ%3D%3D&hl=es&gl=MX", YouTubePage.SearchUrl("lofi", YouTubeSearchFilters.None with { Language = "es", Region = "MX" }, Now).AbsoluteUri);
+        Assert.Equal("https://www.youtube.com/results?search_query=lofi&sp=EgIQAQ%3D%3D&hl=en&gl=MX", YouTubePage.SearchUrl("lofi", YouTubeSearchFilters.None with { Language = "es", Region = "MX" }, Now).AbsoluteUri);   // always English (#10)
     }
 
     [Fact]
@@ -184,6 +184,13 @@ public class YouTubePageTests
         var effective = new AppSettingsData { YouTubeSearchOrder = "date" };
         Assert.False(YouTubeSearchChoices.None.Resolve(effective, Now).Filters!.OrderAsked);
         Assert.True(new YouTubeSearchChoices(Order: "date").Resolve(effective, Now).Filters!.OrderAsked);
+
+        // 2026-12-08, review fix #10: a set language is dropped and noted, after a saved order's note.
+        var (spanish, both, _) = YouTubeSearchRouter.Keyless(saved with { Language = "es" });
+        Assert.Equal("", spanish!.Language);
+        Assert.Equal("Sorted by relevance: sorting by date needs the YouTube API key. Language es not applied: it needs the YouTube API key.", both);
+        Assert.Equal(YouTubeText.LanguageNotAppliedNote("es"), YouTubeSearchRouter.Keyless(YouTubeSearchFilters.None with { Language = "es" }).Note);
+        Assert.Null(YouTubeSearchRouter.Keyless(YouTubeSearchFilters.None).Note);
     }
 
     // ── The fetch and the router ─────────────────────────────────────────────

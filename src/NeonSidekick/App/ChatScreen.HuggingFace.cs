@@ -117,7 +117,7 @@ internal sealed partial class ChatScreen
         string search = args.Trim();
         if (search.Length > HfMenu.FilterMaxLength)
         {
-            search = search[..HfMenu.FilterMaxLength];
+            search = Files.TextCut.Safe(search, HfMenu.FilterMaxLength);   // never half a surrogate pair (2026-12-08, review fix #36)
             sink.Notice(HfText.SearchCut(HfMenu.FilterMaxLength));
         }
 
@@ -149,7 +149,11 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var shown = outcome.Value!.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).Take(HfPrintedRows).ToList();
+        // Every catalog repo under catalog/installed, not just the loaded page's (2026-12-08, P8 Item #1), with a cache of this call's own.
+        var rows = fit.Service
+            ? await _hfHub.CatalogFillAsync(outcome.Value!, query, fit.Local, new Dictionary<string, HfRepo>(StringComparer.OrdinalIgnoreCase), cancellationToken).ConfigureAwait(false)
+            : outcome.Value!;
+        var shown = rows.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).Take(HfPrintedRows).ToList();
         if (shown.Count == 0)
         {
             sink.Notice(HfText.NothingMatches(search));
@@ -180,7 +184,7 @@ internal sealed partial class ChatScreen
             parts.Add(words);
         }
 
-        parts.Add("⬇ " + HfRepo.CountLabel(repo.Downloads));
+        parts.Add(HfText.DownloadsPart(repo.Downloads));   // HfText's (2026-12-08, review fix #37)
         return string.Join(" · ", parts);
     }
 

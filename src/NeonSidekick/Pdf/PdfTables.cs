@@ -41,23 +41,29 @@ public static class PdfTables
         var rows = Rows(items, out double line);
         var tablesAt = new Dictionary<int, List<string>>();
         var inTable = new HashSet<int>();
-        int tables = 0, unsure = 0;
+        int tables = 0, unsure = 0, unsureThrough = 0;
         for (int i = 0; i < rows.Count;)
         {
             if (Table(rows, i, line, out int end, out var table) is { } found)
             {
-                if (found)
+                if (!found)
                 {
-                    tables++;
-                    var indexes = rows.Skip(i).Take(end - i).SelectMany(r => r.Items).ToList();
-                    inTable.UnionWith(indexes);
-                    tablesAt[indexes.Min()] = table!;
-                }
-                else
-                {
-                    unsure++;
+                    // 2026-12-08, review fix #35: an unsure block is tried again from its next row, so a real table under a misaligned
+                    // caption row is still found; the block is counted once, however many of its rows are tried.
+                    if (i >= unsureThrough)
+                    {
+                        unsure++;
+                    }
+
+                    unsureThrough = Math.Max(unsureThrough, end);
+                    i++;
+                    continue;
                 }
 
+                tables++;
+                var indexes = rows.Skip(i).Take(end - i).SelectMany(r => r.Items).ToList();
+                inTable.UnionWith(indexes);
+                tablesAt[indexes.Min()] = table!;
                 i = end;
                 continue;
             }

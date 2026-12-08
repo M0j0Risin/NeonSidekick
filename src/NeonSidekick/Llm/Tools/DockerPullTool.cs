@@ -78,7 +78,7 @@ public sealed class DockerPullTool : DockerTool
         catch (OperationCanceledException) when (mine.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             row.End(Downloads.DownloadState.Cancelled);
-            DiagnosticLog.Audit(DockerText.Category, DockerText.AuditLine(DockerText.ByModel, "pull " + reference, "cancelled in /downloads"));
+            DiagnosticLog.Audit(DockerText.Category, DockerText.AuditLine(DockerText.ByModel, "pull " + reference, Downloads.DownloadText.PullCancelledAudit));
             return Downloads.DownloadText.PullCancelledByUser;
         }
         catch (Exception ex)

@@ -89,8 +89,16 @@ public sealed record DownloadEntry(int Id, string Name, DownloadKind Kind, Downl
     /// <summary>How far it is, 0 to 1; null without a total.</summary>
     public double? Fraction => Total is > 0 ? Math.Clamp(Received / (double)Total.Value, 0, 1) : null;
 
-    /// <summary>How long the rest takes at <see cref="Rate"/>; null without a rate or a total.</summary>
-    public TimeSpan? Eta => Active && Rate > 0 && Total is { } total && total > Received ? TimeSpan.FromSeconds((total - Received) / Rate) : null;
+    /// <summary>
+    /// The longest <see cref="Eta"/> told (2026-12-08, review fix #57): a crawling download's seconds left overflowed
+    /// <see cref="TimeSpan.FromSeconds(double)"/> and broke the row's draw; past this it reads as no ETA at all.
+    /// </summary>
+    public static readonly TimeSpan MaxEta = TimeSpan.FromDays(99);
+
+    /// <summary>How long the rest takes at <see cref="Rate"/>; null without a rate or a total, or past <see cref="MaxEta"/>.</summary>
+    public TimeSpan? Eta => Active && Rate > 0 && Total is { } total && total > Received && (total - Received) / Rate is var seconds && seconds <= MaxEta.TotalSeconds
+        ? TimeSpan.FromSeconds(seconds)
+        : null;
 }
 
 /// <summary>
@@ -159,7 +167,8 @@ public sealed class DownloadRegistry
     /// <summary>
     /// A download starts: a row of its own, or, under a <see cref="Parent"/> of this registry still running, a child that reports into it (no row).
     /// <paramref name="owner"/> defaults to the ambient <see cref="Owner"/>. <paramref name="queued"/> makes a row that waits (an embedded pick behind
-    /// another) until <see cref="DownloadHandle.Start"/>; a queued row never nests.
+    /// another) until <see cref="DownloadHandle.Start"/>; a queued row never nests. A nested archive set's <paramref name="files"/> add to its
+    /// root's count (2026-12-08, review fix #125: an install or the update begun with none showed no <c>file n of m</c> for the set's parts).
     /// </summary>
     public DownloadHandle Begin(string name, DownloadKind kind, string target, long? total, bool resumable, string host = "", bool cancelOnly = false,
         Action? owner = null, bool queued = false, int files = 0, bool deletesOnCancel = true)
@@ -167,7 +176,7 @@ public sealed class DownloadRegistry
         ArgumentNullException.ThrowIfNull(name);
         if (!queued && Parent is { } parent && ReferenceEquals(parent.Registry, this) && !parent.Ended)
         {
-            return parent.Child(name, target);
+            return parent.Child(name, target, files);
         }
 
         var handle = new DownloadHandle(this, Interlocked.Increment(ref _next), name, kind, target, total, resumable, host, cancelOnly, owner ?? Owner, queued, files, deletesOnCancel, _time.GetUtcNow());
@@ -232,6 +241,27 @@ public sealed class DownloadRegistry
         return removed;
     }
 
+    /// <summary>
+    /// The rows <paramref name="drop"/> answers true for taken off (2026-12-08, review fixes #121 and #22: a removed model's Paused rows, and the
+    /// Paused rows 🧹 clear finds with nothing left to resume); how many went.
+    /// </summary>
+    public int RemoveWhere(Func<DownloadEntry, bool> drop)
+    {
+        ArgumentNullException.ThrowIfNull(drop);
+        int removed;
+        lock (_gate)
+        {
+            removed = _rows.RemoveAll(r => drop(r.Entry()));
+        }
+
+        if (removed > 0)
+        {
+            Raise(force: true);
+        }
+
+        return removed;
+    }
+
     /// <summary>⏸: the row's owner stops it, the partial kept. False when it can't pause.</summary>
     public bool Pause(int id) => Find(id) is { } row && row.Stop(cancel: false);
 
@@ -239,7 +269,7 @@ public sealed class DownloadRegistry
     public bool Cancel(int id) => Find(id) is { } row && row.Stop(cancel: true);
 
     /// <summary>
-    /// What the running downloads on <paramref name="root"/>'s volume (<see cref="Path.GetPathRoot"/>) still have to write, but
+    /// What the running downloads on <paramref name="root"/>'s volume (<see cref="VolumeOf"/>) still have to write, but
     /// <paramref name="except"/>'s own: the disk checks take it off the free space, so two that each pass alone can't fill a drive together.
     /// </summary>
     public long PendingBytesOn(string root, DownloadHandle? except = null)
@@ -264,14 +294,18 @@ public sealed class DownloadRegistry
         }
     }
 
-    /// <summary>Whether <paramref name="path"/> is being written now: a running row's target or the file under way (the partials scan keeps away).</summary>
+    /// <summary>
+    /// Whether <paramref name="path"/> is being written now: a running row's target or the file under way (the partials scan keeps away), or a
+    /// folder holding the file under way (2026-12-08, review fix #138: the runtime's <c>.parts</c> folder while an install fetches an archive into
+    /// it was listed as a deletable partial, its target the model's folder and the file under way inside it).
+    /// </summary>
     public bool IsRunning(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
         lock (_gate)
         {
             return _rows.Select(r => r.Entry()).Any(e => (e.Active || e.State == DownloadState.Queued)
-                && (Covers(e.Target, path) || (e.Current is { } current && Covers(current, path))));
+                && (Covers(e.Target, path) || (e.Current is { } current && (Covers(current, path) || Covers(path, current)))));
         }
     }
 
@@ -333,16 +367,55 @@ public sealed class DownloadRegistry
     {
         try
         {
-            return string.Equals(Path.GetPathRoot(Path.GetFullPath(target)), Path.GetPathRoot(Path.GetFullPath(root)), StringComparison.OrdinalIgnoreCase);
+            return string.Equals(VolumeOf(target), VolumeOf(root), OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
         }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException or UnauthorizedAccessException)
         {
             return false;
         }
     }
 
+    /// <summary>
+    /// The volume <paramref name="path"/> is on, for the disk checks: its drive's root on Windows; elsewhere the mount point holding its nearest
+    /// existing folder, the longest <see cref="DriveInfo"/> root over it (2026-12-08, review fix #28: <see cref="Path.GetPathRoot"/> is <c>/</c> for
+    /// every path on a Mac, so an external disk's downloads counted against the system disk's free space). The walk up is
+    /// <c>ModelStore.FreeBytesOn</c>'s.
+    /// </summary>
+    internal static string? VolumeOf(string path)
+    {
+        string full = Path.GetFullPath(path);
+        if (OperatingSystem.IsWindows())
+        {
+            return Path.GetPathRoot(full);
+        }
+
+        string? folder = full;
+        while (folder is not null && !Directory.Exists(folder))
+        {
+            folder = Path.GetDirectoryName(folder);
+        }
+
+        folder ??= full;
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        string best = Path.GetPathRoot(full) ?? "/";
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            string mount = drive.RootDirectory.FullName;
+            string bare = mount.TrimEnd('/');
+            bool holds = bare.Length == 0
+                || string.Equals(folder.TrimEnd('/'), bare, comparison)
+                || (folder.StartsWith(bare, comparison) && folder.Length > bare.Length && folder[bare.Length] == '/');
+            if (holds && mount.Length > best.Length)
+            {
+                best = mount;
+            }
+        }
+
+        return best;
+    }
+
     // A target covers a path when it is the path, or a folder holding it (a runtime's install folder, an install's model folder).
-    private static bool Covers(string target, string path)
+    internal static bool Covers(string target, string path)
     {
         if (target.Length == 0)
         {
@@ -405,10 +478,15 @@ public sealed class DownloadHandle
     private int _waiting;
     private string? _current;
 
-    // The root's files: those done (their bytes) and how many began, for "file 2 of 3".
+    // The root's files: those done (their bytes) and how many began, for "file 2 of 3". The count grows when an archive set nests (#125) and
+    // is set again when a queued pick starts (#64).
     private long _doneBytes;
     private int _filesBegun;
-    private readonly int _files;
+    private int _files;
+
+    // The newest progress sample's stamp, once there is one: a rate older than the window reads 0 (2026-12-08, review fix #59).
+    private long _lastSample;
+    private bool _sampled;
 
     // A child's own.
     private long _childReceived;
@@ -500,18 +578,39 @@ public sealed class DownloadHandle
     /// <summary>Whether the stopped work deletes what it wrote: a ✕ on a row that deletes on cancel (not the update's, whose cancel drops its own).</summary>
     public bool DeletesPartial => CancelAsked && Root.DeletesOnCancel;
 
-    /// <summary>The row as the pane reads it.</summary>
+    /// <summary>
+    /// A ⏸ asked of the row, from the pane or a start now (a child reads its root's): its end is the user's pause, which holds the embedded queue
+    /// (2026-12-08, review fix #49).
+    /// </summary>
+    public bool PauseAsked
+    {
+        get
+        {
+            var root = Root;
+            lock (root._gate)
+            {
+                return root._pauseAsked;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The row as the pane reads it. Its rate is 0 once no progress came for <see cref="DownloadRegistry.RateWindow"/> (2026-12-08, review fix #59:
+    /// a stalled download kept its last speed and ETA, the rate recomputed only when bytes came).
+    /// </summary>
     public DownloadEntry Entry()
     {
+        long now = Registry.Time.GetTimestamp();
         lock (_gate)
         {
+            bool fresh = _sampled && Registry.Time.GetElapsedTime(_lastSample, now) <= DownloadRegistry.RateWindow;
             return new DownloadEntry(Id, Name, Kind, _state)
             {
                 Host = Host,
                 Target = Target,
                 Received = _received,
                 Total = _total,
-                Rate = _state is DownloadState.Running ? _rate : 0,
+                Rate = _state is DownloadState.Running && fresh ? _rate : 0,
                 Resumable = Resumable,
                 CanStop = _owner is not null,
                 CancelOnly = CancelOnly,
@@ -539,16 +638,56 @@ public sealed class DownloadHandle
         inner?.Invoke();
     };
 
-    /// <summary>The band's word: the file under way, <c>layers n/m</c>; null for none.</summary>
+    /// <summary>
+    /// The band's word: the file under way, <c>layers n/m</c>; null for none. The same word again changes nothing (2026-12-08, review fix #74: a
+    /// pull set it on every chunk, each a forced raise past <see cref="DownloadRegistry.ProgressThrottle"/>).
+    /// </summary>
     public void SetDetail(string? detail)
     {
         var root = Root;
         lock (root._gate)
         {
+            if (string.Equals(root._detail, detail, StringComparison.Ordinal))
+            {
+                return;
+            }
+
             root._detail = detail;
         }
 
         Registry.Raise(force: true);
+    }
+
+    /// <summary>
+    /// How many files the row's work fetches, for <c>file n of m</c> (2026-12-08, review fix #64: a queued pick's count is taken again as it
+    /// starts, since the pick ahead may have brought some of them). A child's is its root's.
+    /// </summary>
+    public void SetFiles(int files)
+    {
+        var root = Root;
+        lock (root._gate)
+        {
+            root._files = Math.Max(0, files);
+        }
+
+        Registry.Raise(force: false);
+    }
+
+    /// <summary>
+    /// A file of the work found whole on disk (2026-12-08, review fix #107: an archive part already there from a stopped download): its bytes
+    /// credited to the row, counted as a begun file, so the percent, <c>file n of m</c> and the disk checks' pending bytes stay right.
+    /// </summary>
+    public void AddDone(long bytes)
+    {
+        var root = Root;
+        lock (root._gate)
+        {
+            root._doneBytes += Math.Max(0, bytes);
+            root._filesBegun++;
+            root._received = Math.Max(root._received, root._doneBytes);
+        }
+
+        Registry.Raise(force: false);
     }
 
     /// <summary>A grown or learned total (a pull's layers appearing; a response's length).</summary>
@@ -644,15 +783,24 @@ public sealed class DownloadHandle
     /// <summary>The end of a <c>ModelStore</c> call: ok is Done, a failure Failed with its words.</summary>
     public void End(bool ok, string? error) => End(ok ? DownloadState.Done : DownloadState.Failed, error);
 
-    internal DownloadHandle Child(string name, string target)
+    // A nested download: a file (counted as begun), or an archive set (setFiles > 0) whose parts each begin their own, its count added (#125).
+    internal DownloadHandle Child(string name, string target, int setFiles = 0)
     {
         var child = new DownloadHandle(this.Root, name, target);
         var root = Root;
         lock (root._gate)
         {
-            root._filesBegun++;
+            if (setFiles > 0)
+            {
+                root._files += setFiles;
+            }
+            else
+            {
+                root._filesBegun++;
+            }
+
             root._current = target;
-            root._detail = root._files > 1 ? DownloadText.FileOf(root._filesBegun, root._files, name) : name;
+            root._detail = root._files > 1 && setFiles == 0 ? DownloadText.FileOf(root._filesBegun, root._files, name) : name;
             if (root._state == DownloadState.Verifying)
             {
                 root._state = DownloadState.Running;
@@ -695,7 +843,17 @@ public sealed class DownloadHandle
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Nothing stopped (2026-12-08, review fix #114): the row goes back to as it was, so ⏸ and ✕ work again, and the pane says nothing.
             Diagnostics.DiagnosticLog.Warn("Downloads", "Stopping " + Name + " failed: " + ex.Message);
+            lock (_gate)
+            {
+                _stopping = false;
+                _pauseAsked = false;
+                _cancelAsked = false;
+            }
+
+            Registry.Raise(force: true);
+            return false;
         }
 
         return true;
@@ -798,6 +956,8 @@ public sealed class DownloadHandle
             }
 
             _samples.Enqueue((stamp, received));
+            _lastSample = stamp;
+            _sampled = true;
             while (_samples.Count > 2 && Registry.Time.GetElapsedTime(_samples.Peek().Stamp, stamp) > DownloadRegistry.RateWindow)
             {
                 _samples.Dequeue();

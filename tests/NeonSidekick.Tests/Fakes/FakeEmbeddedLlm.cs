@@ -108,7 +108,19 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     /// <summary>What a removal frees; the whole model unless a test says.</summary>
     public Func<EmbeddedModel, long> Freed { get; set; } = EmbeddedModelCatalog.TotalBytes;
 
-    public long BytesToDownload(EmbeddedModel model) => Download(model);
+    /// <summary>The drafter flags each download size was asked with (2026-12-08, review fix #23: <c>Embedded drafter</c> passed through).</summary>
+    public List<bool> DrafterAsks { get; } = new();
+
+    public long BytesToDownload(EmbeddedModel model, bool drafter)
+    {
+        DrafterAsks.Add(drafter);
+        return Download(model) - (drafter ? 0 : model.Drafter?.Bytes ?? 0);
+    }
+
+    /// <summary>How many files a download would fetch; none unless a test says (2026-12-08, review fix #64).</summary>
+    public Func<EmbeddedModel, int> DownloadFiles { get; set; } = _ => 0;
+
+    public int FilesToDownload(EmbeddedModel model, bool drafter) => DownloadFiles(model);
 
     public long FreedBytes(EmbeddedModel model) => Freed(model);
 
@@ -148,12 +160,18 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
 
     public long RuntimeBytesToDownload(AppSettingsData effective) => RuntimeBytes;
 
+    public long RuntimeBytesToDownload(LlamaBackend backend) => RuntimeBytes;
+
     /// <summary>How many runtime-only installs ran (a runtime partial resumed from /downloads, 2026-12-07).</summary>
     public int RuntimeInstalls { get; private set; }
 
-    public Task<ModelResult> EnsureRuntimeAsync(AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken)
+    /// <summary>The backend each runtime-only install was asked for; null for the one in force (2026-12-08, review fix #44).</summary>
+    public List<LlamaBackend?> RuntimeBackends { get; } = new();
+
+    public Task<ModelResult> EnsureRuntimeAsync(AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken, LlamaBackend? backend = null)
     {
         RuntimeInstalls++;
+        RuntimeBackends.Add(backend);
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(new ModelResult(true, "", "installed"));
     }

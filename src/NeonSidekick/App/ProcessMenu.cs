@@ -203,7 +203,8 @@ internal sealed class ProcessMenu
 
     /// <summary>
     /// The row <paramref name="session"/> stands on in <paramref name="rows"/> (the list read again; null rows are headings), or, once it is
-    /// gone, the row it stood on (<paramref name="row"/>) kept in range.
+    /// gone, the row it stood on (<paramref name="row"/>) kept in range, moved to the nearest run when that is a heading (2026-12-08, review fix
+    /// #111: the cursor on a heading left the band blank and the keys dead), the one below first.
     /// </summary>
     public static int CursorAfter(IReadOnlyList<ProcessSession?> rows, ProcessSession session, int row)
     {
@@ -216,7 +217,21 @@ internal sealed class ProcessMenu
             }
         }
 
-        return Math.Clamp(row, 0, Math.Max(0, rows.Count - 1));
+        int at = Math.Clamp(row, 0, Math.Max(0, rows.Count - 1));
+        for (int d = 0; d < rows.Count; d++)
+        {
+            if (at + d < rows.Count && rows[at + d] is not null)
+            {
+                return at + d;
+            }
+
+            if (at - d >= 0 && rows[at - d] is not null)
+            {
+                return at - d;
+            }
+        }
+
+        return at;
     }
 
     /// <summary>

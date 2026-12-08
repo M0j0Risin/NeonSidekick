@@ -210,6 +210,133 @@ public class YouTubeChaptersTests
         Assert.Equal(sent, _player.Commands.Count);   // no refusal sent a seek
     }
 
+    // ── The 2026-12-08 review's fixes ────────────────────────────────────────
+
+    /// <summary>#1: a trailing time is read whole, two-digit minutes and h:mm:ss alike, and a bracket around it isn't left on the title.</summary>
+    [Fact]
+    public void ParseDescription_ATrailingTime_IsReadWhole()
+    {
+        var read = YouTubeChapters.ParseDescription("Intro - 0:00\nPart two - 12:30\nPart three (1:02:03)\n[Outro] 1:12:00");
+
+        Assert.Equal([0, 750, 3723, 4320], read.Select(c => c.Start));
+        Assert.Equal(["Intro", "Part two", "Part three", "[Outro]"], read.Select(c => c.Title));
+    }
+
+    /// <summary>#31: a stray time above the list or below it doesn't throw the list away; the run from 0:00 stops at the first that doesn't rise.</summary>
+    [Fact]
+    public void ParseDescription_StrayTimes_AroundTheList_AreLeftOut()
+    {
+        var read = YouTubeChapters.ParseDescription("Premieres 19:00 tonight\nPremieres 19:00\n0:00 Intro\n1:10 Setup\n4:10 Setup the lights\n8:00 Wrap up\n\nCredits:\nTrack – 2:45");
+        Assert.Equal(Four, read);
+
+        Assert.Empty(YouTubeChapters.ParseDescription("Live at 19:00\n0:00 Intro\n1:00 Talk\n0:30 Oops\n5:00 End"));   // the run is two long
+    }
+
+    /// <summary>#14: a number past the chapters falls through to the titles, so a chapter named by digits can be picked.</summary>
+    [Fact]
+    public void Find_ANumberOutOfRange_FallsThroughToTheTitles()
+    {
+        IReadOnlyList<YouTubeChapter> years = [new(1, 0, "Before"), new(2, 60, "1984"), new(3, 120, "After")];
+
+        Assert.Equal(2, YouTubeChapters.Find(years, "1984").Chapter!.Number);
+        Assert.Equal(3, YouTubeChapters.Find(years, "3").Chapter!.Number);   // in range: still the number
+        Assert.Null(YouTubeChapters.Find(years, "7").Chapter);
+    }
+
+    /// <summary>#55: malformed markers (a start as text or null, a chapter that isn't an object, a title as a number) are passed over, never thrown, and the description still reads.</summary>
+    [Fact]
+    public void ParseWatchPage_MalformedMarkers_FallBackToTheDescription()
+    {
+        string data = "{\"markersMap\":[{\"key\":\"DESCRIPTION_CHAPTERS\",\"value\":{\"chapters\":[1,\"x\",null,{\"chapterRenderer\":5},"
+            + "{\"chapterRenderer\":{\"title\":{\"simpleText\":\"A\"},\"timeRangeStartMillis\":\"0\"}},"
+            + "{\"chapterRenderer\":{\"title\":{\"simpleText\":\"B\"},\"timeRangeStartMillis\":null}},"
+            + "{\"chapterRenderer\":{\"title\":7,\"timeRangeStartMillis\":1000}}]}}]}";
+
+        var read = YouTubeChapters.ParseWatchPage(WatchPage(data, Description("0:00 Intro\n1:10 Setup\n4:10 Setup the lights\n8:00 Wrap up")));
+
+        Assert.Equal(Four, read);
+    }
+
+    /// <summary>#2: anything thrown under the page's read leaves an unread answer, never a faulted read the callers throw on.</summary>
+    [Fact]
+    public async Task TheBook_AThrowingRead_IsUnread_NotFaulted()
+    {
+        var stub = new StubHttpMessageHandler().Map("https://www.youtube.com/watch", (_, _) => throw new InvalidOperationException("boom"));
+        var book = new YouTubeChapterBook(Page(stub), () => "AIza-k", (_, _, _) => throw new FormatException("bad"), _time);
+
+        var read = await book.ReadAsync(Bunny, CancellationToken.None);
+
+        Assert.False(read.Read);
+    }
+
+    /// <summary>#26 + #27: a redirect to the consent page is PageChanged, another is reported with where it pointed; no shared cookies.</summary>
+    [Fact]
+    public async Task GetAsync_ARedirect_ToConsent_IsPageChanged_AnotherIsReported_AndNoCookieJar()
+    {
+        bool? noCookies = null;
+        var stub = new StubHttpMessageHandler()
+            .Map("https://www.youtube.com/watch?v=consent", (request, _) =>
+            {
+                noCookies = request.Options.TryGetValue(WebHttp.NoCookiesKey, out bool off) && off;
+                var moved = new HttpResponseMessage(HttpStatusCode.Found) { Content = new StringContent("") };
+                moved.Headers.Location = new Uri("https://consent.youtube.com/m?continue=x");
+                return Task.FromResult(moved);
+            })
+            .Map("https://www.youtube.com/watch?v=elsewhere", (_, _) =>
+            {
+                var moved = new HttpResponseMessage(HttpStatusCode.MovedPermanently) { Content = new StringContent("") };
+                moved.Headers.Location = new Uri("/sorry/index", UriKind.Relative);
+                return Task.FromResult(moved);
+            });
+        var page = Page(stub);
+
+        var (_, consent) = await page.GetAsync(new Uri("https://www.youtube.com/watch?v=consent"), CancellationToken.None);
+        var (_, other) = await page.GetAsync(new Uri("https://www.youtube.com/watch?v=elsewhere"), CancellationToken.None);
+
+        Assert.Equal(YouTubeFailure.PageChanged, consent!.Failure);
+        Assert.True(noCookies);
+        Assert.Equal(YouTubeFailure.Failed, other!.Failure);
+        Assert.Equal("301 Moved Permanently to www.youtube.com/sorry/index", other.Detail);
+    }
+
+    /// <summary>#67: a video that changed while the chapters were read is refused, nothing sought.</summary>
+    [Fact]
+    public async Task Control_Chapter_AVideoChangedDuringTheRead_IsRefused()
+    {
+        await Call(new YouTubePlayTool(_player, () => new Settings.AppSettingsData { YouTubeTools = true }, _time), ("video", Bunny));
+        var control = new YouTubeControlTool(_player, _time, chapters: (_, _) =>
+        {
+            _player.Report(_player.Snapshot! with { VideoId = "jNQXAC9IVRw", Version = _player.Snapshot!.Version + 1 });
+            return Task.FromResult(new YouTubeChapterRead(Four, true));
+        });
+        int sent = _player.Commands.Count;
+
+        Assert.Equal(YouTubeText.ChapterVideoChanged, await Call(control, ("action", "chapter"), ("value", "2")));
+        Assert.Equal(sent, _player.Commands.Count);
+    }
+
+    /// <summary>#76: the chapter playing is judged at the position after the read; a changed video gets no chapters.</summary>
+    [Fact]
+    public async Task Status_TheChapterPlaying_IsFromAfterTheRead()
+    {
+        await Call(new YouTubePlayTool(_player, () => new Settings.AppSettingsData { YouTubeTools = true }, _time), ("video", Bunny));
+        _player.Report(_player.Snapshot! with { Position = 10 });
+        var moved = new YouTubeStatusTool(_player, chapters: (_, _) =>
+        {
+            _player.Report(_player.Snapshot! with { Position = 300 });
+            return Task.FromResult(new YouTubeChapterRead(Four, true));
+        });
+
+        Assert.Contains("chapter 3/4 · ⟪Setup the lights⟫", await Call(moved), StringComparison.Ordinal);
+
+        var changed = new YouTubeStatusTool(_player, chapters: (_, _) =>
+        {
+            _player.Report(_player.Snapshot! with { VideoId = "jNQXAC9IVRw" });
+            return Task.FromResult(new YouTubeChapterRead(Four, true));
+        });
+        Assert.DoesNotContain("chapter", await Call(changed), StringComparison.Ordinal);
+    }
+
     // ── Live ─────────────────────────────────────────────────────────────────
 
     /// <summary>A long video with the creator's chapters (freeCodeCamp's Python course), read without a key.</summary>

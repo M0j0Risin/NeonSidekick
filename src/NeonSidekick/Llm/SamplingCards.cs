@@ -64,12 +64,25 @@ public static partial class SamplingCards
     /// <summary>Qwen3.8's card. Pinned.</summary>
     public static SamplingCard Qwen38 { get; } = QwenNew("Qwen3.8");
 
-    /// <summary>Qwen3's card (the 2025 series). Pinned.</summary>
+    /// <summary>Qwen3's card (the 2025 series, the hybrid models that think or not by the prompt). Pinned.</summary>
     public static SamplingCard Qwen3 { get; } = new("Qwen3", Set(0.6, 0.95, 20, 0.0), Set(0.7, 0.8, 20, 0.0));
 
     /// <summary>
-    /// The id rules, first match wins, over <see cref="Normalize"/>'s form: the HauhauCS QAT Balanced builds before Gemma 4, and every Qwen
-    /// generation before Qwen3 (whose rule refuses a dot or digit after <c>qwen3</c>, so <c>qwen3.6</c> is never Qwen3).
+    /// Qwen3's thinking-only builds (2026-12-08, review fix #12: <c>Qwen3-235B-A22B-Thinking-2507</c>, <c>Qwen3-VL-8B-Thinking</c>): they
+    /// always think, so their card's one set, the hybrid card's thinking values, in both modes. Pinned.
+    /// </summary>
+    public static SamplingCard Qwen3Thinking { get; } = OneSet("Qwen3 Thinking", Set(0.6, 0.95, 20, 0.0));
+
+    /// <summary>
+    /// Qwen3's non-thinking builds (2026-12-08, review fix #12: <c>Qwen3-30B-A3B-Instruct-2507</c>, <c>Qwen3-Coder-…</c>, the VL and Next
+    /// instructs): they never think, so their card's one set, 0.7/0.8/20/0, in both modes. Pinned.
+    /// </summary>
+    public static SamplingCard Qwen3Instruct { get; } = OneSet("Qwen3 Instruct", Set(0.7, 0.8, 20, 0.0));
+
+    /// <summary>
+    /// The id rules, first match wins, over <see cref="Normalize"/>'s form: the HauhauCS QAT Balanced builds before Gemma 4, every Qwen
+    /// generation before Qwen3 (whose rules refuse a dot or digit after <c>qwen3</c>, so <c>qwen3.6</c> is never Qwen3), and Qwen3's
+    /// thinking-only and instruct or coder builds before its hybrid card (2026-12-08, review fix #12).
     /// </summary>
     private static readonly IReadOnlyList<(Regex Rule, SamplingCard Card)> Rules =
     [
@@ -79,8 +92,16 @@ public static partial class SamplingCards
         (Qwen35Rule(), Qwen35),
         (Qwen36Rule(), Qwen36),
         (Qwen38Rule(), Qwen38),
+        (Qwen3ThinkingRule(), Qwen3Thinking),
+        (Qwen3InstructRule(), Qwen3Instruct),
         (Qwen3Rule(), Qwen3),
     ];
+
+    [GeneratedRegex(@"^qwen3(?![.\d]).*-thinking(?:[-_.]|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex Qwen3ThinkingRule();
+
+    [GeneratedRegex(@"^qwen3(?![.\d]).*(?:instruct|coder)", RegexOptions.CultureInvariant)]
+    private static partial Regex Qwen3InstructRule();
 
     [GeneratedRegex(@"^gemma-?4.*qat.*hauhaucs-balanced", RegexOptions.CultureInvariant)]
     private static partial Regex HauhauBalancedRule();
@@ -137,15 +158,23 @@ public static partial class SamplingCards
             return embedded;
         }
 
+        // 2026-12-08, review fix #61: a GGUF named owner_model (bartowski's Qwen_Qwen3-8B-…, google_gemma-4-…) is read again from after
+        // its first underscore when the whole name matched nothing.
         string name = Normalize(modelId);
-        foreach (var (rule, card) in Rules)
-        {
-            if (rule.IsMatch(name))
-            {
-                return card;
-            }
-        }
+        int owner = name.IndexOf('_', StringComparison.Ordinal);
+        return Match(name) ?? (owner > 0 ? Match(name[(owner + 1)..]) : null);
 
-        return null;
+        static SamplingCard? Match(string name)
+        {
+            foreach (var (rule, card) in Rules)
+            {
+                if (rule.IsMatch(name))
+                {
+                    return card;
+                }
+            }
+
+            return null;
+        }
     }
 }

@@ -177,7 +177,8 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
             return PdfText.AnnotationsWith;
         }
 
-        if (fromChar > 0 && (range is null || range.Resolve(int.MaxValue).Count != 1))
+        // 2026-12-08, review fix #134: range.Single, never Resolve(int.MaxValue), which for an open range ("1-") walked ~2 billion pages.
+        if (fromChar > 0 && range?.Single is null)
         {
             return PdfText.FromCharNeedsOnePage;
         }
@@ -469,8 +470,17 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
     private static string AnnotationsAnswer(string display, PdfPages read, IReadOnlyList<int> within, int from, Func<string, string> fence)
     {
         int through = Math.Min(read.AnnotationsThrough, read.PageCount);
+        if (through < from)
+        {
+            // 2026-12-08, review fix #126: no batch from the first page asked came back; never "no comments" over a backwards range.
+            return PdfText.ReadFailed(display, PdfText.AnnotationsUnread);
+        }
+
         var wanted = within.Where(p => p >= from && p <= through).ToHashSet();
-        var marks = PdfAnnotations.ToMarks(read.Annotations ?? []).Where(m => wanted.Contains(m.Page)).ToList();
+
+        // 2026-12-08, review fix #90: the marks of the wanted pages are chosen before the replies nest, so a reply on a wanted page under
+        // a parent on a page not asked is still listed (as a mark of its own), never dropped with its parent.
+        var marks = PdfAnnotations.ToMarks((read.Annotations ?? []).Where(a => wanted.Contains(a.Page)).ToList());
         var byPage = marks.GroupBy(m => m.Page).OrderBy(g => g.Key).ToList();
 
         // Where to go on (one tail, the "ask again with pages:" line), and the facts about one page (their own lines before it, never lost to

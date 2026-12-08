@@ -52,13 +52,19 @@ public static class MenuFilter
         }
 
         char c = key.KeyChar;
-        if (c == '\0' || char.IsControl(c) || (c == ' ' && (spaceToggles || filter.Length == 0)) || filter.Length >= maxLength)
+        if (c == '\0' || char.IsControl(c) || (c == ' ' && (spaceToggles || filter.Length == 0)) || filter.Length >= maxLength || NoRoomForPair(filter, c, maxLength))
         {
             return null;
         }
 
         return filter + c;
     }
+
+    /// <summary>
+    /// A high surrogate where only one unit is left (2026-12-08, review fix #127): an emoji arrives as two key events, and the low half would be
+    /// refused at the cap, leaving a lone half; the pair is refused whole. Pure.
+    /// </summary>
+    private static bool NoRoomForPair(string filter, char c, int maxLength) => char.IsHighSurrogate(c) && filter.Length >= maxLength - 1;
 
     /// <summary>
     /// <see cref="Edit"/> at a caret (2026-12-06, <c>/hf</c>'s search, the user's ask: ←/→ move in it): Backspace takes the text element before
@@ -93,7 +99,7 @@ public static class MenuFilter
         }
 
         char c = key.KeyChar;
-        if (c == '\0' || char.IsControl(c) || (c == ' ' && (spaceToggles || caret == 0)) || filter.Length >= maxLength)
+        if (c == '\0' || char.IsControl(c) || (c == ' ' && (spaceToggles || caret == 0)) || filter.Length >= maxLength || NoRoomForPair(filter, c, maxLength))
         {
             return null;
         }

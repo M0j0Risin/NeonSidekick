@@ -258,4 +258,204 @@ public sealed class HfHubTests
         Assert.Equal("é", HfHub.Decode([0xC3, 0xA9, 0xC3], cut: true));
         Assert.Equal("é�", HfHub.Decode([0xC3, 0xA9, 0xC3], cut: false));
     }
+
+    // ── The catalog fill (2026-12-08, P8 Item #1) ──────────────────────────
+
+    private static NeonSidekick.EmbeddedLlm.EmbeddedModel CatalogModel(string id, string repository) =>
+        NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.Models[0] with { Id = id, Repository = repository };
+
+    private static string RepoUrl(string id) => Api + "/" + id + "?blobs=true";
+
+    private static StubHttpMessageHandler MapRepo(StubHttpMessageHandler stub, string id) =>
+        stub.Map(RepoUrl(id), HttpStatusCode.OK, HfTestData.RepoJson(id, ["x-Q4_K_M.gguf"]));
+
+    private static HfRepo Loaded(string id) => HfTestData.Repo(id);
+
+    private static Dictionary<string, HfRepo> Cache() => new(StringComparer.OrdinalIgnoreCase);
+
+    [Fact]
+    public async Task CatalogFill_ReadsEachCatalogRepoTheAnswerLacks_Once()
+    {
+        var local = new HfLocal(
+        [
+            CatalogModel("muse-q4", "unsloth/Muse-Glimmer-30B-GGUF"),
+            CatalogModel("muse-q8", "unsloth/Muse-Glimmer-30B-GGUF"),
+            CatalogModel("qwen-q4", "unsloth/Qwen3-8B-GGUF"),
+            CatalogModel("trevor", "TrevorJS/Muse-Glimmer-30B-uncensored-GGUF"),
+        ], _ => false);
+        var stub = MapRepo(MapRepo(new StubHttpMessageHandler(), "unsloth/Muse-Glimmer-30B-GGUF"), "TrevorJS/Muse-Glimmer-30B-uncensored-GGUF");
+        using var hub = Hub(stub);
+        var cache = Cache();
+        var merged = await hub.CatalogFillAsync([Loaded("unsloth/Qwen3-8B-GGUF")], HfSearch.Parse("catalog"), local, cache, CancellationToken.None);
+
+        // The loaded row first, then the added ones in catalog order; the loaded one never read again.
+        Assert.Equal(["unsloth/Qwen3-8B-GGUF", "unsloth/Muse-Glimmer-30B-GGUF", "TrevorJS/Muse-Glimmer-30B-uncensored-GGUF"], merged.Select(r => r.Id));
+        Assert.Equal(2, stub.Requests.Count);
+        Assert.Equal(2, cache.Count);
+
+        // A second fill over the same cache reads nothing.
+        var again = await hub.CatalogFillAsync([Loaded("unsloth/Qwen3-8B-GGUF")], HfSearch.Parse("catalog"), local, cache, CancellationToken.None);
+        Assert.Equal(3, again.Count);
+        Assert.Equal(2, stub.Requests.Count);
+    }
+
+    [Fact]
+    public async Task CatalogFill_Installed_ReadsOnlyTheInstalledRepos_AndNoneWithoutTheWords()
+    {
+        var local = new HfLocal(
+            [CatalogModel("muse", "unsloth/Muse-Glimmer-30B-GGUF"), CatalogModel("gemma", "unsloth/gemma-4-12b-it-GGUF")],
+            m => m.Id == "gemma");
+        var stub = MapRepo(MapRepo(new StubHttpMessageHandler(), "unsloth/Muse-Glimmer-30B-GGUF"), "unsloth/gemma-4-12b-it-GGUF");
+        using var hub = Hub(stub);
+        var merged = await hub.CatalogFillAsync([], HfSearch.Parse("installed"), local, Cache(), CancellationToken.None);
+        Assert.Equal("unsloth/gemma-4-12b-it-GGUF", Assert.Single(merged).Id);
+        Assert.Equal(RepoUrl("unsloth/gemma-4-12b-it-GGUF"), Assert.Single(stub.Requests).Uri.AbsoluteUri);
+
+        // Neither word: the loaded list as is, nothing read.
+        IReadOnlyList<HfRepo> loaded = [Loaded("a/b-GGUF")];
+        Assert.Same(loaded, await hub.CatalogFillAsync(loaded, HfSearch.Parse("muse"), local, Cache(), CancellationToken.None));
+        Assert.Single(stub.Requests);
+    }
+
+    [Fact]
+    public async Task CatalogFill_ReadsOnlyTheIdsTheSearchsWordsAndOwnerPass()
+    {
+        var local = new HfLocal(
+        [
+            CatalogModel("qwen", "unsloth/Qwen3.8-27B-GGUF"),
+            CatalogModel("gemma", "unsloth/gemma-4-12b-it-GGUF"),
+            CatalogModel("hauhau", "HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF"),
+        ], _ => true);
+        var stub = MapRepo(MapRepo(MapRepo(new StubHttpMessageHandler(), "unsloth/Qwen3.8-27B-GGUF"), "unsloth/gemma-4-12b-it-GGUF"),
+            "HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF");
+        using var hub = Hub(stub);
+
+        var qwen = await hub.CatalogFillAsync([], HfSearch.Parse("qwen catalog"), local, Cache(), CancellationToken.None);
+        Assert.Equal(["unsloth/Qwen3.8-27B-GGUF", "HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF"], qwen.Select(r => r.Id));
+        Assert.DoesNotContain(stub.Requests, r => r.Uri.AbsoluteUri.Contains("gemma", StringComparison.Ordinal));
+
+        stub.Requests.Clear();
+        var owner = await hub.CatalogFillAsync([], HfSearch.Parse("@HauhauCS catalog"), local, Cache(), CancellationToken.None);
+        Assert.Equal("HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF", Assert.Single(owner).Id);
+        Assert.Single(stub.Requests);
+
+        stub.Requests.Clear();
+        var excluded = await hub.CatalogFillAsync([], HfSearch.Parse("-qwen catalog"), local, Cache(), CancellationToken.None);
+        Assert.Equal("unsloth/gemma-4-12b-it-GGUF", Assert.Single(excluded).Id);
+        Assert.Single(stub.Requests);
+    }
+
+    [Fact]
+    public async Task CatalogFill_AFailedRead_IsSkipped_TheRestLand()
+    {
+        var local = new HfLocal([CatalogModel("gone", "a/gone-GGUF"), CatalogModel("here", "a/here-GGUF")], _ => false);
+        var stub = MapRepo(new StubHttpMessageHandler().Map(RepoUrl("a/gone-GGUF"), HttpStatusCode.NotFound, ""), "a/here-GGUF");
+        using var hub = Hub(stub);
+        var cache = Cache();
+        var merged = await hub.CatalogFillAsync([], HfSearch.Parse("catalog"), local, cache, CancellationToken.None);
+        Assert.Equal("a/here-GGUF", Assert.Single(merged).Id);
+        Assert.False(cache.ContainsKey("a/gone-GGUF"));
+    }
+
+    /// <summary>
+    /// Six catalog repos, four read at once: the first answers with <paramref name="first"/> once the fourth has started (so all four are under
+    /// way), the other three after a while; the last two then find the fill stopped.
+    /// </summary>
+    private static async Task<(int Requests, IReadOnlyList<HfRepo> Merged, IReadOnlyList<string> Ids)> StoppedFillAsync(Func<HttpResponseMessage> first)
+    {
+        var ids = Enumerable.Range(1, 6).Select(i => "a/m" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-GGUF").ToList();
+        var local = new HfLocal([.. ids.Select(id => CatalogModel(id, id))], _ => false);
+        var fourth = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stub = new StubHttpMessageHandler().Map(RepoUrl(ids[0]), async (_, token) =>
+        {
+            await fourth.Task.WaitAsync(token);
+            return first();
+        });
+        foreach (string id in ids.Skip(1))
+        {
+            stub.Map(RepoUrl(id), async (_, token) =>
+            {
+                if (id == ids[3])
+                {
+                    fourth.TrySetResult();
+                }
+
+                await Task.Delay(300, token);
+                return StubHttpMessageHandler.Json(HttpStatusCode.OK, HfTestData.RepoJson(id, ["x-Q4_K_M.gguf"]));
+            });
+        }
+
+        using var hub = Hub(stub);
+        var merged = await hub.CatalogFillAsync([], HfSearch.Parse("catalog"), local, Cache(), CancellationToken.None);
+        return (stub.Requests.Count, merged, ids);
+    }
+
+    [Fact]
+    public async Task CatalogFill_A429_StartsNoMoreReads_WhatWasReadStillLands()
+    {
+        var (requests, merged, ids) = await StoppedFillAsync(() => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        Assert.Equal(4, requests);
+        Assert.Equal(ids.Skip(1).Take(3), merged.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task CatalogFill_ARefusal_StartsNoMoreReads()
+    {
+        var refusal = new NetworkRefusedException("huggingface.co", NetworkRefusal.Internet);
+        var (requests, merged, _) = await StoppedFillAsync(() => throw refusal);
+        Assert.Equal(4, requests);
+        Assert.Equal(3, merged.Count);
+    }
+
+    [Fact]
+    public async Task CatalogFill_ACancel_Propagates()
+    {
+        var local = new HfLocal([CatalogModel("m", "a/m-GGUF")], _ => false);
+        var stub = new StubHttpMessageHandler().Map(RepoUrl("a/m-GGUF"), async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        using var hub = Hub(stub);
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => hub.CatalogFillAsync([], HfSearch.Parse("catalog"), local, Cache(), cancel.Token));
+    }
+
+    // ── Header paths and the wait (2026-12-08, review fixes #106 and #122) ──
+
+    [Fact]
+    public async Task AHeaderPath_WithDotsInAName_IsRead_ADotSegment_IsRefusedWithItsOwnSentence()
+    {
+        var head = HfTestData.Qwen35().Bytes();
+        var stub = new StubHttpMessageHandler().Map("https://huggingface.co/a/b/resolve/main/Model..Q4_K_M.gguf", (_, _) =>
+            Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, head, "application/octet-stream")));
+        using var hub = Hub(stub);
+        Assert.True((await hub.HeaderAsync("a/b", "Model..Q4_K_M.gguf", CancellationToken.None)).Ok);
+
+        foreach (string path in new[] { "../b.gguf", "Q4/../b.gguf", "./b.gguf", "Q4/.", " " })
+        {
+            var refused = await hub.HeaderAsync("a/b", path, CancellationToken.None);
+            Assert.Equal(HfFailure.BadId, refused.Failure);
+            Assert.Equal(HfText.BadPath, hub.Sentence(refused));
+        }
+
+        Assert.Single(stub.Requests);
+        Assert.Equal(HfText.BadId, hub.Sentence(await hub.HeaderAsync("no-slash", "b.gguf", CancellationToken.None)));
+    }
+
+    [Fact]
+    public void RetrySeconds_ASignedWait_IsNoWait()
+    {
+        using var negative = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        negative.Headers.TryAddWithoutValidation("RateLimit", "\"api\";r=0;t=-5");
+        Assert.Null(HfHub.RetrySeconds(negative));
+
+        using var plus = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        plus.Headers.TryAddWithoutValidation("RateLimit", "\"api\";r=0;t=+5");
+        Assert.Null(HfHub.RetrySeconds(plus));
+
+        using var fine = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        fine.Headers.TryAddWithoutValidation("RateLimit", "\"api\";r=0;t=7");
+        Assert.Equal(7, HfHub.RetrySeconds(fine));
+    }
 }

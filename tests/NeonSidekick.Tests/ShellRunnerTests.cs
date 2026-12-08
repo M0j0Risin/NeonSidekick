@@ -598,4 +598,23 @@ public sealed class ShellRunnerTests : IDisposable
         output.SetUnfinished(null, true);
         Assert.Empty(output.Unfinished());
     }
+
+    /// <summary>Since says how many lines after the cursor were dropped before the read (2026-12-08, review fix #32), from the same look.</summary>
+    [Fact]
+    public void Since_CountsTheLinesDroppedAfterTheCursor()
+    {
+        var output = new OutputBuffer(maxLines: 3);
+        foreach (int i in Enumerable.Range(1, 5))
+        {
+            output.Append("line " + i.ToString(System.Globalization.CultureInfo.InvariantCulture), false);
+        }
+
+        Assert.Equal(["line 3", "line 4", "line 5"], output.Since(0, out long next, out long skipped).Select(l => l.Text));
+        Assert.Equal(5, next);
+        Assert.Equal(2, skipped);
+        Assert.Equal(["line 5"], output.Since(4, out _, out skipped).Select(l => l.Text));
+        Assert.Equal(0, skipped);
+        Assert.Equal(["line 3", "line 4", "line 5"], output.Since(1, out _, out skipped).Select(l => l.Text));
+        Assert.Equal(1, skipped);
+    }
 }

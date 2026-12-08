@@ -93,6 +93,12 @@ public sealed class PlanSession
 {
     public bool Active { get; private set; }
 
+    /// <summary>
+    /// The plan size limit the directive names (2026-12-08, the user's ask: <c>Plan size limit</c>), read as each turn's directive is built; the screen
+    /// and headless set it to the effective setting through <see cref="PlanText.SizeLimitOf"/>. <see cref="PlanText.PlanSizeLimit"/> unless set.
+    /// </summary>
+    public Func<int> SizeLimit { get; set; } = () => PlanText.PlanSizeLimit;
+
     public string Requirement { get; private set; } = "";
 
     /// <summary>
@@ -410,6 +416,7 @@ public sealed class PlanSession
         // /plan chat (2026-10-17): the talking form while talking, the opening labeled while the requirement is only that.
         var talk = new PlanTalk(Talking, RequirementIsOpening);
         var pictures = references is { Count: > 0 } ? references : null;
-        return new PlanTurn(PlanText.Directive(requirement, path, revision, null, gap, null, talk, pictures), tool) { Compose = (advisors, research) => PlanText.Directive(requirement, path, revision, advisors, gap, research, talk, pictures) };
+        int limit = SizeLimit();
+        return new PlanTurn(PlanText.Directive(requirement, path, revision, null, gap, null, talk, pictures, limit), tool) { Compose = (advisors, research) => PlanText.Directive(requirement, path, revision, advisors, gap, research, talk, pictures, limit) };
     }
 }

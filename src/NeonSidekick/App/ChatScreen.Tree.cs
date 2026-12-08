@@ -322,6 +322,12 @@ internal sealed partial class ChatScreen
             return (refusal ?? "", true, false);
         }
 
+        // A favorite is refused unasked, as the tree's Del and /delete refuse it (2026-12-08, review fix #109: the vault's trash took one).
+        if (_favoriteHooks.DeleteRefusal(plan.Full) is { } favorite)
+        {
+            return (favorite, true, false);
+        }
+
         if (!await _menu.ConfirmAsync(ObsidianText.PaneDeletePrompt(plan.Relative, plan.ToBin, plan.LinkedFrom), cancellationToken, close: false).ConfigureAwait(false))
         {
             return (TreeText.DeleteNothingNotice, false, false);

@@ -37,6 +37,7 @@ internal sealed class SamplingMenu
     private readonly Action _changed;
     private readonly Func<CancellationToken, Task<ServerSampling?>> _serverDefaults;
     private readonly Func<AppSettingsData> _effective;
+    private readonly Func<bool> _cardsApply;
 
     /// <param name="settings">The store the edits write to.</param>
     /// <param name="menu">The settings menu, for its yes/no pane.</param>
@@ -48,8 +49,11 @@ internal sealed class SamplingMenu
     /// <param name="changed">Called after every save: the screen resolves the connected assistant's sampling again.</param>
     /// <param name="serverDefaults">What the connected server says it applies (<see cref="LlmSession.ServerSamplingAsync"/>), asked once each time the pane opens; null asks nothing.</param>
     /// <param name="effective">The effective settings (2026-12-07), for the mode in force and <c>LLM sampling cards</c>; null reads the saved ones.</param>
-    public SamplingMenu(AppSettings settings, SettingsMenu menu, INoticeSink transcript, MenuPane pane, InputLine input, Func<LlmEndpoint?> endpoint, Func<string?> overriddenBy, Action changed, Func<CancellationToken, Task<ServerSampling?>>? serverDefaults = null, Func<AppSettingsData>? effective = null)
+    /// <param name="cardsApply">Whether the cards apply on the connected server (2026-12-08, review fix #13: <see cref="LlmSession.CardsApply"/>),
+    /// read after the server's defaults are asked; null, they do.</param>
+    public SamplingMenu(AppSettings settings, SettingsMenu menu, INoticeSink transcript, MenuPane pane, InputLine input, Func<LlmEndpoint?> endpoint, Func<string?> overriddenBy, Action changed, Func<CancellationToken, Task<ServerSampling?>>? serverDefaults = null, Func<AppSettingsData>? effective = null, Func<bool>? cardsApply = null)
     {
+        _cardsApply = cardsApply ?? (() => true);
         _serverDefaults = serverDefaults ?? (_ => Task.FromResult<ServerSampling?>(null));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _effective = effective ?? (() => settings.Current);
@@ -97,13 +101,18 @@ internal sealed class SamplingMenu
     /// What a page shows beyond the map (2026-12-07): the mode in force (<see cref="SamplingModes.For"/>), the <c>/reasoning</c> word for its
     /// glyph, and whether the cards' values are sent (<c>LLM sampling cards</c>).
     /// </summary>
-    public sealed record View(SamplingMode InForce, string Reasoning, bool Cards)
+    /// <param name="Local">Whether the connected server takes the cards (2026-12-08, review fix #13: local servers only); false shows no card
+    /// value and says why in the caption.</param>
+    public sealed record View(SamplingMode InForce, string Reasoning, bool Cards, bool Local = true)
     {
-        /// <summary>The view of <paramref name="effective"/>.</summary>
-        public static View Of(AppSettingsData effective)
+        /// <summary>Whether a card's values are shown as sent: the setting on and a server that takes them.</summary>
+        public bool CardsSent => Cards && Local;
+
+        /// <summary>The view of <paramref name="effective"/>, on a server that takes the cards when <paramref name="local"/>.</summary>
+        public static View Of(AppSettingsData effective, bool local = true)
         {
             ArgumentNullException.ThrowIfNull(effective);
-            return new View(SamplingModes.For(effective), effective.LlmReasoning, effective.LlmSamplingCards);
+            return new View(SamplingModes.For(effective), effective.LlmReasoning, effective.LlmSamplingCards, local);
         }
 
         /// <summary>Thinking in force, no card shown: a page as it read before the cards, for the callers that pass none.</summary>
@@ -152,7 +161,7 @@ internal sealed class SamplingMenu
         var entry = Entry(map, key);
         var any = Inherited(map, key, entry);
         bool off = entry is { Off: true };   // its own values dim, as the inherited ones are (2026-11-27)
-        var card = !anyTab && !off && view.Cards ? SamplingCards.For(key) : null;   // an off tab sends no card either
+        var card = !anyTab && !off && view.CardsSent ? SamplingCards.For(key) : null;   // an off tab sends no card either
         var set = entry?.Set(sub);
         var rows = new List<string>(ClearRow + 2);
         foreach (var field in SamplingField.All)
@@ -192,7 +201,7 @@ internal sealed class SamplingMenu
             var reported = i == 0 && k != LlmSampling.AnyModel ? server : null;
             bool off = Entry(map, k) is { Off: true };
             var card = k == LlmSampling.AnyModel ? null : SamplingCards.For(k);
-            string? said = string.Join(" ", new[] { card is null ? null : SamplingText.CardCaption(card, view.InForce, view.Cards), reported is null ? null : SamplingText.SourceCaption(reported) }.OfType<string>());
+            string? said = string.Join(" ", new[] { card is null ? null : SamplingText.CardCaption(card, view.InForce, view.Cards, view.Local), reported is null ? null : SamplingText.SourceCaption(reported) }.OfType<string>());
             string? caption = claudeApi ? SamplingText.ClaudeApiCaption : openAIApi ? SamplingText.OpenAIApiCaption
                 : off ? SamplingText.OffCaption(k == LlmSampling.AnyModel)
                 : said.Length == 0 ? null : said;
@@ -224,7 +233,7 @@ internal sealed class SamplingMenu
             var any = Inherited(map, key, entry);
             bool off = entry is { Off: true };
             var known = anyTab ? null : SamplingCards.For(key);
-            var card = !off && view.Cards ? known : null;
+            var card = !off && view.CardsSent ? known : null;
             yield return SamplingText.TabTitle(key) + (off ? SamplingText.OffMark : "");
             if (off)
             {
@@ -234,7 +243,7 @@ internal sealed class SamplingMenu
             {
                 if (known is not null)
                 {
-                    yield return "  " + SamplingText.CardCaption(known, view.InForce, view.Cards);
+                    yield return "  " + SamplingText.CardCaption(known, view.InForce, view.Cards, view.Local);
                 }
 
                 if (reported is not null)
@@ -479,11 +488,26 @@ internal sealed class SamplingMenu
             return null;
         }
 
+        // 2026-12-08, review fix #40: the plan lists only what Apply writes (a value its field accepts), and says where a mode set's own
+        // value keeps winning over the Both value written, so the yes/no never promises what won't be sent.
         foreach (var field in SamplingField.All)
         {
-            if (server.Value(field.Key) is { } value && field.Get(entry) is { } old && old != value)
+            if (server.Value(field.Key) is not { } value || !field.Accepts(value))
+            {
+                continue;
+            }
+
+            if (field.Get(entry) is { } old && old != value)
             {
                 changes.Add(SamplingText.CardChange(SamplingMode.Both, field.Wire, old, value));
+            }
+
+            foreach (var mode in SamplingText.SubModes.Skip(1))
+            {
+                if (field.Get(entry?.Set(mode)) is { } held)
+                {
+                    shadowed.Add(SamplingText.SetShadows(mode, field.Wire, held));
+                }
             }
         }
 
@@ -612,7 +636,7 @@ internal sealed class SamplingMenu
         var server = await _serverDefaults(cancellationToken).ConfigureAwait(false);
         if (!_pane.Enabled)
         {
-            foreach (var line in Lines(_settings.Current.LlmSampling, model, server, View.Of(_effective())))
+            foreach (var line in Lines(_settings.Current.LlmSampling, model, server, View.Of(_effective(), _cardsApply())))
             {
                 _transcript.Notice(line);
             }
@@ -630,7 +654,7 @@ internal sealed class SamplingMenu
             while (true)
             {
                 var map = _settings.Current.LlmSampling;
-                var view = View.Of(_effective());
+                var view = View.Of(_effective(), _cardsApply());
                 var keys = TabKeys(map, model);
                 tab = Math.Clamp(tab, 0, keys.Count - 1);
                 var subList = keys.Select(k => subs.GetValueOrDefault(k)).ToList();

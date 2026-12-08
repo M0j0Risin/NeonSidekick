@@ -13,6 +13,19 @@ public sealed class HfCardTests
         Assert.Equal("---\nnever closed", HfCard.WithoutFrontMatter("---\nnever closed"));
     }
 
+    /// <summary>
+    /// An empty front matter closes at once, and the closing fence is a whole <c>---</c> line (2026-12-08, review fix #103: from index 4 an empty
+    /// one cut the card at its next rule, and a <c>----</c> or <c>---x</c> line inside the YAML closed it).
+    /// </summary>
+    [Fact]
+    public void WithoutFrontMatter_AnEmptyBlock_AndOnlyAWholeFenceCloses()
+    {
+        Assert.Equal("# Title\nBody\n---\nMore", HfCard.WithoutFrontMatter("---\n---\n# Title\nBody\n---\nMore"));
+        Assert.Equal("# Title", HfCard.WithoutFrontMatter("---\r\nlicense: mit\r\n----\r\nnote: ---x\r\n---\r\n# Title"));
+        Assert.Equal("# Title", HfCard.WithoutFrontMatter("---\nlicense: mit\n---  \n# Title"));
+        Assert.Equal("", HfCard.WithoutFrontMatter("---\nlicense: mit\n---"));
+    }
+
     [Fact]
     public void Clean_TurnsTheCommonHtmlIntoMarkdown()
     {

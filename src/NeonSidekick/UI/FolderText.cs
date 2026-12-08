@@ -57,11 +57,11 @@ public static class FolderText
     /// <summary>🌳's third button (2026-12-05, the user's pick): the row as an <c>@</c> mention on the input line. Alt+M is its key.</summary>
     public const string MentionButton = "@ mention";
 
-    /// <summary>🌳 Tree's hint (2026-12-05, the user's pick, 71 cells). Pinned.</summary>
-    public const string TreeHint = "Enter = open · Space = expand · +/- = all · Alt+M = mention · Esc = back";
+    /// <summary>🌳 Tree's hint (2026-12-05, the user's pick; Del = delete added 2026-12-08, review #94, 86 cells). Pinned.</summary>
+    public const string TreeHint = "Enter = open · Space = expand · +/- = all · Alt+M = mention · Del = delete · Esc = back";
 
     /// <summary>💎 Vault's hint: <see cref="TreeHint"/> without the mention. Pinned.</summary>
-    public const string VaultHint = "Enter = open · Space = expand · +/- = all · Esc = back";
+    public const string VaultHint = "Enter = open · Space = expand · +/- = all · Del = delete · Esc = back";
 
     /// <summary>Alt+M or @ on the tree's root row (2026-12-06, review #50): the root has no name to mention. Pinned.</summary>
     public const string RootNoMention = "The top folder has no name to mention; pick a file or folder under it.";

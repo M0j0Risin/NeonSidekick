@@ -15,6 +15,7 @@ public sealed class ShellOutputBlock : IFoldingLiveBlock
 {
     private readonly IReadOnlyList<(string Text, bool IsError)> _lines;
     private readonly string? _cut;
+    private readonly string? _gap;
     private readonly Func<bool, string> _summary;
     private IRenderable? _content;
 
@@ -23,11 +24,13 @@ public sealed class ShellOutputBlock : IFoldingLiveBlock
     /// <param name="cut">The dim row past the cap; null while under it.</param>
     /// <param name="summary">The folded group's summary, folded or unfolded.</param>
     /// <param name="ended">The run ended: no longer <see cref="Streaming"/>.</param>
-    public ShellOutputBlock(string header, IReadOnlyList<(string Text, bool IsError)> lines, string? cut, Func<bool, string> summary, bool ended)
+    /// <param name="gap">The dim row under the header for lines dropped before they could be drawn (2026-12-08, review fix #32); null for none.</param>
+    public ShellOutputBlock(string header, IReadOnlyList<(string Text, bool IsError)> lines, string? cut, Func<bool, string> summary, bool ended, string? gap = null)
     {
         Header = header ?? throw new ArgumentNullException(nameof(header));
         _lines = lines ?? throw new ArgumentNullException(nameof(lines));
         _cut = cut;
+        _gap = gap;
         _summary = summary ?? throw new ArgumentNullException(nameof(summary));
         Ended = ended;
     }
@@ -43,7 +46,8 @@ public sealed class ShellOutputBlock : IFoldingLiveBlock
     /// <summary>The header and the last <see cref="ThinkingBlock.LiveTailRows"/> lines (the cut row among them), so a tick costs the same however long the run.</summary>
     public IRenderable LiveView()
     {
-        int keep = ThinkingBlock.LiveTailRows;
+        // The cut row is one of the tail's rows (2026-12-08, review fix #17: it came on top of them, one row past the slot).
+        int keep = Math.Max(0, ThinkingBlock.LiveTailRows - (_cut is null ? 0 : 1) - (_gap is null ? 0 : 1));
         var tail = _lines.Count <= keep ? _lines : _lines.Skip(_lines.Count - keep).ToList();
         return Build(tail, _cut);
     }
@@ -57,6 +61,11 @@ public sealed class ShellOutputBlock : IFoldingLiveBlock
     private IRenderable Build(IReadOnlyList<(string Text, bool IsError)> lines, string? cut)
     {
         var rows = new List<IRenderable> { new Text(Header, Theme.DimText).Overflow(Overflow.Ellipsis) };
+        if (_gap is not null)
+        {
+            rows.Add(new Markup(Theme.DimMarkup(TranscriptRenderer.ToolAnswerIndent + _gap)));
+        }
+
         foreach (var (text, isError) in lines)
         {
             string markup = TranscriptRenderer.ShellOutputMarkup(text, isError);

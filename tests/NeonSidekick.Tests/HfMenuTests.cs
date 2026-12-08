@@ -31,7 +31,8 @@ public sealed class HfMenuTests
         var (page, _) = HfMenu.ListPage(View(loaded: Loaded, sort: 3));
         var tab = Assert.Single(page.Tabs!);
         Assert.Null(tab.SubTabs);
-        Assert.Equal(["downloads", "trending", "likes", "new", "updated"], HfText.Sorts.Select(s => s.Title));   // downloads first since 2026-12-07
+        // downloads first since 2026-12-07; repo and model last since 2026-12-08 (P8 Items #4 and #5)
+        Assert.Equal(["downloads", "trending", "likes", "new", "updated", "repo", "model"], HfText.Sorts.Select(s => s.Title));
         var sort = page.Buttons![HfMenu.SortIndex];
         Assert.True(sort.Hidden && sort.OnAnyPage);
         Assert.Equal(ConsoleKey.F6, sort.NamedKey);
@@ -433,8 +434,9 @@ public sealed class HfMenuTests
         string big = Plain(HfMenu.QuantRow(repo, quants.Single(q => q.Quant.Label == "Q8_0"), fit, shape, 262_144, columns));
         string small = Plain(HfMenu.QuantRow(repo, quants.Single(q => q.Quant.Label == "Q2_K"), fit, shape, 262_144, columns));
         Assert.Contains(" — ", big);
-        Assert.DoesNotContain(" ctx", big);
-        Assert.Contains(" ctx", small);
+        // No ctx under the Context heading since 2026-12-08 (P8 Item #8, the user's ask): the ~ and the precision word stay.
+        Assert.Matches(@" ~\d+k \d+-bit", small);
+        Assert.DoesNotContain(" ctx", small);
     }
 
     /// <summary>A ✅ quant whose real KV shape holds no context reads 🚫 and a dash, never ✅ beside — (2026-12-07, review #23).</summary>
@@ -540,4 +542,40 @@ public sealed class HfMenuTests
 
     /// <summary>A row's markup as the text it draws.</summary>
     private static string Plain(string markup) => Spectre.Console.Markup.Remove(markup);
+
+    /// <summary>
+    /// 📦 ✓ sit right after the sizes, before ⚡ (2026-12-08, P8 Item #3, the user's ask: the legend leads with them), 🔒 after ⛓️‍💥, then ⬇ and
+    /// ♥; a narrow window drops the capabilities but keeps 📦 ✓, and 📦 lines up down the list.
+    /// </summary>
+    [Fact]
+    public void ARow_HereMarksBeforeTheCapabilities_TheLockAfter_AndANarrowRowKeepsThem()
+    {
+        var model = EmbeddedModelCatalog.Models[0];
+        var fit = HfTestData.Fit(local: new HfLocal([model], _ => true));
+        var ours = HfTestData.Repo(model.Repository, parameters: 8_000_000_000, context: 40960, gated: true,
+            files: [new HfFile("x-Q4_K_M.gguf", 5_000_000_000), new HfFile("mmproj-F16.gguf", 900_000_000)],
+            tags: ["uncensored"]);
+        var other = HfTestData.Repo("a/other-GGUF", parameters: 8_000_000_000);
+        var columns = HfColumns.Of([ours, other]);
+        string row = Plain(HfMenu.RowMarkup(ours, fit, 200, columns));
+        int box = row.IndexOf(HfText.CatalogGlyph, StringComparison.Ordinal);
+        int check = row.IndexOf(HfText.InstalledGlyph, StringComparison.Ordinal);
+        int eye = row.IndexOf(EmbeddedLlmText.VisionGlyph, StringComparison.Ordinal);
+        int broken = row.IndexOf(EmbeddedLlmText.UncensoredGlyph, StringComparison.Ordinal);
+        int lockAt = row.IndexOf(HfText.GatedGlyph, StringComparison.Ordinal);
+        int down = row.IndexOf('⬇');
+        Assert.True(box > 0 && box < check && check < eye && eye < broken && broken < lockAt && lockAt < down, row);
+        Assert.Contains("40k  " + HfText.CatalogGlyph, row);   // two cells after the sizes
+
+        // 📦 at the same cell on a row without one: the columns hold their width.
+        string plain = Plain(HfMenu.RowMarkup(other, fit, 200, columns));
+        Assert.Equal(TextCells.Width(row), TextCells.Width(plain));
+
+        // The widest window that drops the capabilities keeps 📦 ✓ and the lock.
+        int width = Enumerable.Range(40, 160).Reverse().First(w => !Plain(HfMenu.RowMarkup(ours, fit, w, columns)).Contains(EmbeddedLlmText.VisionGlyph, StringComparison.Ordinal));
+        string narrow = Plain(HfMenu.RowMarkup(ours, fit, width, columns));
+        Assert.Contains(HfText.CatalogGlyph, narrow);
+        Assert.Contains(HfText.InstalledGlyph, narrow);
+        Assert.Contains(HfText.GatedGlyph, narrow);
+    }
 }

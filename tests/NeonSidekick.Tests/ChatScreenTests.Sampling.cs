@@ -40,6 +40,9 @@ public partial class ChatScreenTests
     public async Task Sampling_FollowsReasoning_TheCardByDefault_YourModeSetOverIt()
     {
         _http.Map("http://127.0.0.1:1234/v1/models", System.Net.HttpStatusCode.OK, Fakes.StubHttpMessageHandler.ModelsJson("qwen3-8b"));
+
+        // The cards go to a local server alone (2026-12-08, review fix #13): this one answers /props as llama.cpp does.
+        _http.Map("http://127.0.0.1:1234/props", System.Net.HttpStatusCode.OK, """{"default_generation_settings":{"n_ctx":8192,"params":{"temperature":0.8,"top_k":40}}}""");
         _settings.Update(d =>
         {
             d.TtsOutput = false;

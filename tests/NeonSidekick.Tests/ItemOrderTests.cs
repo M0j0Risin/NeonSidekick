@@ -189,7 +189,7 @@ public class ItemOrderTests
         Assert.Equal([ToolbarItems.Settings, ToolbarItems.Tools, ToolbarItems.Sessions, "divider:1", ToolbarItems.Profile, ToolbarItems.Themes, ToolbarItems.Usage, "divider:2"], ToolbarItems.DefaultOrder.Take(8));
         Assert.Equal([ToolbarItems.Advisors, "divider:3", ToolbarItems.Commands], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Advisors).Take(3));   // neon's two dividers here are one
         Assert.Equal([ToolbarItems.Police, ToolbarItems.Isolation, "divider:6", ToolbarItems.Process], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Police).Take(4));   // 🫧 after the officer since 2026-12-02 (🐚 until 2026-12-01)
-        Assert.Equal([ToolbarItems.Postgres, "divider:14", ToolbarItems.BrowserLinks, ToolbarItems.ShoppingList, ToolbarItems.HuggingFace, ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model], ToolbarItems.DefaultOrder[^8..]);   // the KV cache before the name since 2026-12-05; 🤗 after 🛒 later that day
+        Assert.Equal([ToolbarItems.Postgres, "divider:14", ToolbarItems.BrowserLinks, ToolbarItems.ShoppingList, ToolbarItems.HuggingFace, ToolbarItems.Downloads, ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model], ToolbarItems.DefaultOrder[^9..]);   // 📥 after 🤗 (2026-12-08); the KV cache before the name since 2026-12-05; 🤗 after 🛒 later that day
         Assert.Equal(ToolbarItems.Names.Length + 14, ToolbarItems.DefaultOrder.Length);
         Assert.Equal(ToolbarItems.Names.Order(StringComparer.Ordinal), ToolbarItems.DefaultOrder.Where(id => !ItemOrder.IsDivider(id)).Order(StringComparer.Ordinal));   // every item once
         Assert.Null(ToolbarItems.SaveOrder(ToolbarItems.DefaultOrder));

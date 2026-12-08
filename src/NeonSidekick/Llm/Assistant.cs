@@ -1329,8 +1329,9 @@ public sealed class Assistant
     /// <summary>
     /// The sampling every request of this assistant carries (2026-09-28, the setting <c>LLM sampling</c>): the turn's, the
     /// summariser's and a side request's (<see cref="RequestAsync"/>: the session's title, the skill learner), resolved for
-    /// the connected model (<see cref="LlmSampling.Resolve"/>) at the connect and again before each turn, so an edit lands
-    /// at the next turn. Null or <see cref="LlmSampling.None"/> sends nothing and leaves the server's defaults.
+    /// the connected model (<see cref="LlmSampling.Resolve(Settings.AppSettingsData, string?, bool)"/>) at the connect and again before each
+    /// turn, so an edit lands at the next turn. Null or <see cref="LlmSampling.None"/> sends nothing and leaves the server's defaults. A request
+    /// sent with thinking off takes its <see cref="LlmSampling.WhenNoThinking"/> (2026-12-08, review fix #38).
     /// </summary>
     public LlmSampling? Sampling { get; set; }
 
@@ -2104,7 +2105,7 @@ public sealed class Assistant
             // The stateful server's conversation (2026-09-30), when the shell named one.
             ConversationId = ConversationId,
         };
-        Sampling?.ApplyTo(options);
+        Sampling?.For(_reasoning).ApplyTo(options);
         return options;
     }
 
@@ -3348,7 +3349,7 @@ public sealed class Assistant
     private async Task<SummaryAttempt> RequestSummaryAsync(List<ChatMessage> request, CancellationToken cancellationToken)
     {
         var options = new ChatOptions { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None } };
-        Sampling?.ApplyTo(options);
+        Sampling?.For(ReasoningEffort.None).ApplyTo(options);   // thinking off: No thinking's values (2026-12-08, review fix #38)
         var filter = new ThinkTagFilter();
         var text = new StringBuilder();
         var usage = TokenUsage.Zero;
@@ -3440,7 +3441,9 @@ public sealed class Assistant
             Reasoning = effort is { } level ? new ReasoningOptions { Effort = level } : null,
             ResponseFormat = format,
         };
-        Sampling?.ApplyTo(options);
+
+        // 2026-12-08, review fix #38: a side request sent with thinking off (a title, the skill learner) carries No thinking's values.
+        Sampling?.For(effort).ApplyTo(options);
 
         var updates = new List<ChatResponseUpdate>();
         var filter = new ThinkTagFilter();

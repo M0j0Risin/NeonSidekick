@@ -7,6 +7,9 @@ namespace NeonSidekick.CustomCommands;
 /// frontmatter didn't read. <paramref name="Description"/> is the frontmatter's alone (null when none; the display falls back to the body).
 /// <paramref name="Arguments"/> keeps an empty slot where a name was dropped (2026-11-02, review P4-1), so the names after it keep their words.
 /// <paramref name="IgnoredKeys"/> (2026-11-02, review P12-6) are Claude Code's keys that restrict a run, found in the file and not honored here.
+/// <paramref name="OtherLines"/> (2026-12-08, the user's ask: <c>/commands</c>' view draws a header as <c>/skills</c>' does) are the front
+/// matter's lines verbatim, every entry's but <c>description</c>'s (a multi-line block left out whole), as <see cref="SkillFrontmatter.OtherLines"/>
+/// keeps a skill's; null with no front matter, an unclosed fence or a block that doesn't read, so the view draws no header then.
 /// </summary>
 public sealed record CustomCommandFileText(
     string? Description,
@@ -16,7 +19,8 @@ public sealed record CustomCommandFileText(
     string? FrontmatterWarning,
     string Body,
     bool HasShellLines,
-    IReadOnlyList<string>? IgnoredKeys = null)
+    IReadOnlyList<string>? IgnoredKeys = null,
+    IReadOnlyList<string>? OtherLines = null)
 {
     /// <summary>Whether a declared argument name was dropped (not a name, or a repeat), its slot kept empty.</summary>
     public bool ArgumentDropped => Arguments.Any(name => name.Length == 0);
@@ -88,9 +92,18 @@ public static class CustomCommandFile
         IReadOnlyList<string> arguments = [];
         bool invocable = true;
         var ignored = new List<string>();
+        var other = new List<string>();
         foreach (var entry in entries)
         {
             string key = entry.Key.ToLowerInvariant();
+            if (key != DescriptionKey)
+            {
+                for (int i = entry.Start; i < entry.End; i++)
+                {
+                    other.Add(lines[i]);
+                }
+            }
+
             if (RestrictingKeys.Contains(key) && !ignored.Contains(key))
             {
                 ignored.Add(key);
@@ -114,7 +127,7 @@ public static class CustomCommandFile
         }
 
         string cleaned = CleanBody(body);
-        return new CustomCommandFileText(description, hint, arguments, invocable, null, cleaned, HasShellLine(cleaned), ignored);
+        return new CustomCommandFileText(description, hint, arguments, invocable, null, cleaned, HasShellLine(cleaned), ignored, other);
     }
 
     /// <summary>

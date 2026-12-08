@@ -65,14 +65,147 @@ public sealed class DownloadsMenuTests : IDisposable
     {
         Assert.Equal("📥 Downloads", DownloadText.Title);
         Assert.Equal("/downloads", DownloadText.Word);
-        Assert.Equal("p = pause/resume · x = cancel · s = start now · Shift+↑/↓ = move · c = clear finished · Esc = close", DownloadText.Keys);
+        Assert.Equal("p = pause/resume · x = cancel · s = start now · Shift+↑/↓ = move · d = delete · o = purge · c = clear · Esc = close", DownloadText.Keys);
         Assert.Equal("models drive 412 GB free · 3 partials hold 18.2 GB", DownloadText.DiskLine(412_000_000_000L, 3, 18_200_000_000L));
         Assert.Equal("update v0.6.0", DownloadText.UpdateRow("v0.6.0"));
         Assert.Equal("📥 Gemma queued behind Qwen; /downloads lists the line", DownloadText.Queued("Gemma", "Qwen"));
-        Assert.Equal("📥 Gemma: download cancelled; its partial deleted", DownloadText.Cancelled("Gemma"));
-        Assert.Equal("drafter · 40%", DownloadText.PartOf("drafter", 0.4));
+        Assert.Equal("📥 Gemma: download canceled; its partial deleted", DownloadText.Cancelled("Gemma"));
+        Assert.Equal("📥 Gemma: download canceled", DownloadText.CancelledKept("Gemma"));   // review #82
+        Assert.Equal("canceling…", DownloadText.Cancelling);   // review #30
+        Assert.Equal("Error: the download was canceled by the user in /downloads.", DownloadText.CancelledByUser);
+        Assert.Equal("canceled in /downloads", DownloadText.PullCancelledAudit);
+        Assert.Equal("it is downloading now", DownloadText.DownloadingNow);   // review #68
+        Assert.Equal("📥 Gemma starts when the reply ends", DownloadText.AfterTheReply("Gemma"));   // review #95
+        Assert.Equal("📥 llama.cpp (cuda) is downloading or queued already", DownloadText.AlreadyInLine(DownloadText.RuntimeName("cuda")));   // review #75
+        Assert.Equal("drafter · 40%", DownloadText.PartOf(DownloadText.DrafterWord, 0.4));
+        Assert.Equal("projector", DownloadText.ProjectorWord);
         Assert.Equal("layers 2/5", DownloadText.Layers(2, 5));
         Assert.True(DownloadText.Keys.Length <= 119);
+    }
+
+    /// <summary>
+    /// The delete and purge questions say where the files go (2026-12-08, review #72): the bin by its own name with <c>File deletes to Recycle
+    /// bin</c> on, "deleted for good" with it off.
+    /// </summary>
+    [Fact]
+    public void TheDeleteQuestions_SayWhereTheFilesGo()
+    {
+        string bin = Files.FileText.RecycleBinName;
+        Assert.Equal("Delete Muse (400 B)? It goes to the " + bin + ".", DownloadText.DeletePrompt("Muse", 400, toBin: true));
+        Assert.Equal("Delete Muse (400 B)? It is deleted for good.", DownloadText.DeletePrompt("Muse", 400, toBin: false));
+        Assert.Equal("Delete 2 orphaned partials (800 B)? They go to the " + bin + ".", DownloadText.PurgePrompt(2, 800, toBin: true));
+        Assert.Equal("Delete 1 orphaned partial (400 B)? They are deleted for good.", DownloadText.PurgePrompt(1, 400, toBin: false));
+    }
+
+    /// <summary>
+    /// ⏸ reads "⏸  pause", two spaces (2026-12-08, the user's ask: Windows Terminal draws ⏸ two cells wide over the one space), on the title row
+    /// while a row runs.
+    /// </summary>
+    [Fact]
+    public async Task ThePauseButton_HasItsTwoSpaces_OnTheTitleRow()
+    {
+        Assert.Equal("⏸  pause", DownloadText.PauseButton);
+        _registry.Begin("Qwen", DownloadKind.Model, @"C:\m\llm\q", 1000, resumable: true, owner: () => { });
+        var (menu, pane, input) = PaneMenu();
+        input.Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(DownloadText.PauseButton, _console.Output);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// Review #75 (2026-12-08): an act is checked against the row as it is now, so a ⏸ meant for a row that has ended since does nothing.
+    /// </summary>
+    [Fact]
+    public async Task AnActOnARowThatChanged_DoesNothing()
+    {
+        int stops = 0;
+        var row = _registry.Begin("Qwen", DownloadKind.Model, @"C:\m\llm\q", 1000, resumable: true, owner: () => stops++);
+        var (menu, pane, input) = PaneMenu();
+        bool ended = false;
+        input.OnWait = () =>
+        {
+            if (!ended)
+            {
+                ended = true;
+                input.Push(Keys.Char(DownloadText.PauseKey));
+                row.End(true, null);   // it finished between the page's build and the key
+                return;
+            }
+
+            input.Push(Keys.Escape);
+        };
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(0, stops);
+        Assert.DoesNotContain(DownloadText.Pausing("Qwen"), _console.Output);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// Review #22 (2026-12-08): a paused row shows once with its partial by target, never by name; 🧹 also takes a paused row nothing can resume.
+    /// </summary>
+    [Fact]
+    public async Task APausedRow_DedupesByTarget_AndClearTakesOneNothingResumes()
+    {
+        var partial = Partial("Muse") with { Resumes = @"C:\m\llm\muse" };
+        var withPartial = new DownloadEntry(1, "another name", DownloadKind.Model, DownloadState.Paused) { Target = @"C:\m\llm\muse" };
+        var sameName = new DownloadEntry(2, "Muse", DownloadKind.Model, DownloadState.Paused) { Target = @"C:\m\llm\other" };
+        var merged = DownloadPartials.Merge([withPartial, sameName], [partial]);
+        Assert.DoesNotContain(merged, e => e.Id == 1);
+        Assert.Contains(merged, e => e.Id == 2);
+        Assert.True(DownloadPartials.SameDownload(withPartial, partial));
+        Assert.False(DownloadPartials.SameDownload(sameName, partial));
+
+        var stale = _registry.Begin(DownloadText.RuntimeName("cuda"), DownloadKind.Runtime, @"C:\m\llama\b1-cuda", 10, resumable: true, owner: () => { });
+        stale.End(DownloadState.Paused);
+        int cleared = 0;
+        var host = Host() with
+        {
+            CanResume = (_, p) => p is not null,
+            Clear = partials =>
+            {
+                cleared = _registry.ClearFinished() + _registry.RemoveWhere(e => e.State == DownloadState.Paused && !partials.Any(p => DownloadPartials.SameDownload(e, p)));
+                return cleared;
+            },
+        };
+        var pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
+        var input = new ScriptedInput();
+        var menu = new DownloadsMenu(_registry, host, new TranscriptRenderer(pane), new MenuPane(pane, new KeySource(input, TimeSpan.FromMilliseconds(1))), _time);
+        pane.Show();
+        input.Push(Keys.Char(DownloadText.ClearKey));
+        input.Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(1, cleared);
+        Assert.Empty(_registry.Snapshot());
+        Assert.Contains(DownloadText.ClearButton, _console.Output);
+        pane.Dispose();
+    }
+
+    /// <summary>Review #72 (2026-12-08): the delete question follows the host's bin answer.</summary>
+    [Fact]
+    public async Task TheDeleteQuestion_FollowsTheBin()
+    {
+        _partials = [Partial("Muse")];
+        var host = Host() with { DeletesToBin = () => false };
+        var pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
+        var input = new ScriptedInput();
+        var menu = new DownloadsMenu(_registry, host, new TranscriptRenderer(pane), new MenuPane(pane, new KeySource(input, TimeSpan.FromMilliseconds(1))), _time);
+        pane.Show();
+        input.Push(Keys.Char(DownloadText.DeleteKey));
+        input.Push(Keys.Escape);    // No
+        input.Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(DownloadText.DeletePrompt("Muse", 400, toBin: false), _console.Output);
+        Assert.Empty(_acts);
+        pane.Dispose();
     }
 
     [Fact]
@@ -81,7 +214,7 @@ public sealed class DownloadsMenuTests : IDisposable
         var running = new DownloadEntry(1, "Qwen", DownloadKind.Model, DownloadState.Running);
         var second = new DownloadEntry(2, "Gemma", DownloadKind.Model, DownloadState.Queued);
         var third = new DownloadEntry(3, "Muse", DownloadKind.Model, DownloadState.Queued);
-        var paused = new DownloadEntry(4, "Gemma 4 E4B", DownloadKind.Model, DownloadState.Paused);
+        var paused = new DownloadEntry(4, "Gemma 4 E4B", DownloadKind.Model, DownloadState.Paused) { Target = @"C:\m" };   // by target since 2026-12-08 (review #22)
         var done = new DownloadEntry(5, "whisper", DownloadKind.Voice, DownloadState.Done);
         var partial = Partial("Gemma 4 E4B");
 
@@ -247,13 +380,44 @@ public sealed class DownloadsMenuTests : IDisposable
         var found = DownloadPartials.Scan(models, llama, EmbeddedLlm.EmbeddedModelCatalog.Models, _ => false);
 
         Assert.Contains(found, p => p.Model == model && p.Path == weights && p.Bytes == 10 && p.Note is null);
-        Assert.Contains(found, p => p.Path == sharedPath && p.Bytes == 5 && p.Note!.StartsWith(shared.Name.Contains("mmproj", StringComparison.OrdinalIgnoreCase) ? "projector" : "drafter", StringComparison.Ordinal));
-        Assert.Contains(found, p => p.Runtime && p.Bytes == 7 && p.Name == DownloadText.RuntimeName("cuda"));
+        Assert.Contains(found, p => p.Path == sharedPath && p.Bytes == 5 && p.Note!.StartsWith(ReferenceEquals(shared, model.Mmproj) ? DownloadText.ProjectorWord : DownloadText.DrafterWord, StringComparison.Ordinal));
+        Assert.Contains(found, p => p.Runtime && p.Bytes == 7 && p.Name == DownloadText.RuntimeName("cuda") && p.Backend == EmbeddedLlm.LlamaBackend.Cuda
+            && p.Resumes == Path.Combine(llama, EmbeddedLlm.LlamaRelease.Tag + "-cuda"));   // its own backend (review #44), its target (review #22)
+        Assert.Contains(found, p => p.Model == model && p.Path == weights && p.Resumes == EmbeddedLlm.EmbeddedModelCatalog.Folder(models, model));
         Assert.Contains(found, p => p.Orphan && p.Name == "stray.bin");
         Assert.Contains(found, p => p.Orphan && p.Note == DownloadText.OldRuntimeNote);
         Assert.True(found.SkipWhile(p => !p.Orphan).All(p => p.Orphan));   // orphans last
 
         var whileRunning = DownloadPartials.Scan(models, llama, EmbeddedLlm.EmbeddedModelCatalog.Models, path => path == weights);
         Assert.DoesNotContain(whileRunning, p => p.Path == weights);
+    }
+
+    /// <summary>
+    /// Review #4 (2026-12-08): a shared partial is named for a model that uses it and has weights on disk, not merely the first in the catalog,
+    /// so ▶ resumes the install that was under way.
+    /// </summary>
+    [Fact]
+    public void ASharedPartial_IsNamedForTheModelWhoseWeightsAreThere()
+    {
+        var catalog = EmbeddedLlm.EmbeddedModelCatalog.Models;
+        var (first, later, file) = catalog
+            .SelectMany(m => EmbeddedLlm.EmbeddedModelCatalog.SharedFiles(m).Select(f => (Model: m, File: f)))
+            .GroupBy(x => x.File.Sha256, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Select(x => x.Model.Id).Distinct().Count() > 1)
+            .Select(g => (g.First().Model, g.Last().Model, g.First().File))
+            .First();
+        string models = Path.Combine(_dir, "models", "llm");
+        string sharedPath = EmbeddedLlm.EmbeddedModelCatalog.SharedPath(models, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(sharedPath)!);
+        File.WriteAllBytes(Speech.ModelStore.PartialPath(sharedPath), new byte[5]);
+        string laterWeights = EmbeddedLlm.EmbeddedModelCatalog.WeightsSpec(models, later).Path;
+        Directory.CreateDirectory(Path.GetDirectoryName(laterWeights)!);
+        File.WriteAllBytes(Speech.ModelStore.PartialPath(laterWeights), new byte[3]);
+
+        var found = DownloadPartials.Scan(models, Path.Combine(_dir, "llama"), catalog, _ => false);
+
+        var shared = Assert.Single(found, p => p.Path == sharedPath);
+        Assert.Same(later, shared.Model);
+        Assert.NotSame(first, later);
     }
 }

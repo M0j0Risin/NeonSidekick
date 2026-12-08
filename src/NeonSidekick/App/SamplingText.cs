@@ -86,7 +86,7 @@ public static class SamplingText
     /// applies (<paramref name="server"/>, 2026-09-28: <see cref="ServerValue"/>); else <see cref="ServerDefault"/>.
     /// Since 2026-12-07 (the user's asks: sampling by <c>/reasoning</c>) on the sub-tab <paramref name="sub"/>: its own set's value, else
     /// what would be sent in that mode (on Both, the mode in force, <paramref name="inForce"/>) with where it comes from, in
-    /// <see cref="LlmSampling.Resolve"/>'s order: the mode set (<c>(from Thinking)</c>, on Both), Both (<see cref="FromBoth"/>, on a mode sub-tab),
+    /// <see cref="LlmSampling.Resolve(AppSettingsData, string?, bool)"/>'s order: the mode set (<c>(from Thinking)</c>, on Both), Both (<see cref="FromBoth"/>, on a mode sub-tab),
     /// <c>*</c>'s mode set and Both (<c>(from *)</c>), the card's (<see cref="FromCard"/>, <paramref name="card"/>), the server's.
     /// </summary>
     public static string FieldValue(SamplingField field, LlmSamplingEntry? entry, LlmSamplingEntry? any, bool anyTab, ServerSampling? server = null,
@@ -151,12 +151,15 @@ public static class SamplingText
 
     /// <summary>
     /// The card part of a model tab's caption (2026-12-07), ahead of <see cref="SourceCaption"/>: <c>Card: Qwen3.8, thinking in use.</c>,
-    /// or <c>Card: Qwen3.8, off in Settings.</c> while <c>LLM sampling cards</c> is off. Pinned.
+    /// or <c>Card: Qwen3.8, off in Settings.</c> while <c>LLM sampling cards</c> is off, or (2026-12-08, review fix #13) <c>Card: Qwen3.8, not
+    /// sent: local servers only.</c> on a server the cards aren't for (<paramref name="local"/> false). Pinned.
     /// </summary>
-    public static string CardCaption(SamplingCard card, SamplingMode inForce, bool on)
+    public static string CardCaption(SamplingCard card, SamplingMode inForce, bool on, bool local = true)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return on ? $"Card: {card.Name}, {SamplingModes.Words(inForce)} in use." : $"Card: {card.Name}, off in Settings.";
+        return !on ? $"Card: {card.Name}, off in Settings."
+            : !local ? $"Card: {card.Name}, not sent: local servers only."
+            : $"Card: {card.Name}, {SamplingModes.Words(inForce)} in use.";
     }
 
     /// <summary>The key as a notice names a set (2026-12-07): <c>qwen3-8b (thinking)</c>, or the key alone for Both.</summary>
@@ -190,6 +193,13 @@ public static class SamplingText
     /// <summary>A Both value the card's set shadows (2026-12-07): <c>Both's top_p 0.9 stops applying here; the card names top_p</c>. Pinned.</summary>
     public static string CardShadows(string wire, double value) =>
         $"Both's {wire} {SamplingField.Format(value)} stops applying here; the card names {wire}";
+
+    /// <summary>
+    /// A mode set's value that keeps shadowing the Both value Hugging Face's apply writes (2026-12-08, review fix #40): <c>Thinking's top_p 0.9
+    /// still applies there over Both's</c>. Pinned.
+    /// </summary>
+    public static string SetShadows(SamplingMode set, string wire, double value) =>
+        $"{SubTitle(set)}'s {wire} {SamplingField.Format(value)} still applies there over Both's";
 
     /// <summary>The status line after the card's values were applied (2026-12-07), naming what they replaced. Pinned.</summary>
     public static string CardAppliedNotice(string key, string source, IReadOnlyList<string> replaced)
@@ -257,13 +267,21 @@ public static class SamplingText
 
     /// <summary>
     /// The extra body row's value: its JSON, or the inherited <c>*</c> one's keys, or <see cref="ServerDefault"/>'s word for none. On a mode
-    /// sub-tab (2026-12-07) Both's comes before <c>*</c>'s, marked <see cref="FromBoth"/>; the bodies merge when sent (<see cref="LlmSampling.Resolve"/>).
+    /// sub-tab (2026-12-07) Both's comes before <c>*</c>'s, marked <see cref="FromBoth"/>; the bodies merge when sent (<see cref="LlmSampling.Resolve(AppSettingsData, string?, bool)"/>).
     /// </summary>
-    public static string ExtraValue(LlmSamplingEntry? entry, LlmSamplingEntry? any, bool anyTab, SamplingMode sub = SamplingMode.Both, SamplingMode inForce = SamplingMode.Thinking) =>
-        entry?.Set(sub)?.Extra is { Count: > 0 } own ? ExtraJson(own)
-        : sub != SamplingMode.Both && entry?.Extra is { Count: > 0 } both ? ExtraJson(both) + " " + FromBoth
-        : !anyTab && (any?.Set(sub == SamplingMode.Both ? inForce : sub)?.Extra is { Count: > 0 } anySet ? anySet : any?.Extra) is { Count: > 0 } inherited ? ExtraJson(inherited) + " (from *)"
-        : "(none)";
+    public static string ExtraValue(LlmSamplingEntry? entry, LlmSamplingEntry? any, bool anyTab, SamplingMode sub = SamplingMode.Both, SamplingMode inForce = SamplingMode.Thinking)
+    {
+        // 2026-12-08, review fix #39: on Both the mode set in force is sent too (its keys merged over Both's), so it shows, marked
+        // FromSet, after Both's own or alone; the row no longer reads (none) while a Thinking seed goes out.
+        string? inForceSet = sub == SamplingMode.Both && inForce != SamplingMode.Both && entry?.Set(inForce)?.Extra is { Count: > 0 } set
+            ? ExtraJson(set) + " " + FromSet(inForce)
+            : null;
+        return entry?.Set(sub)?.Extra is { Count: > 0 } own ? ExtraJson(own) + (inForceSet is null ? "" : LlmSampling.DescribeSeparator + inForceSet)
+            : inForceSet is not null ? inForceSet
+            : sub != SamplingMode.Both && entry?.Extra is { Count: > 0 } both ? ExtraJson(both) + " " + FromBoth
+            : !anyTab && (any?.Set(sub == SamplingMode.Both ? inForce : sub)?.Extra is { Count: > 0 } anySet ? anySet : any?.Extra) is { Count: > 0 } inherited ? ExtraJson(inherited) + " (from *)"
+            : "(none)";
+    }
 
     /// <summary>
     /// The <c>LLM sampling</c> settings row: the keys that have an entry (<c>*</c> first), an off one marked <see cref="OffMark"/>

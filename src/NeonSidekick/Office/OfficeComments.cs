@@ -129,11 +129,28 @@ public static class OfficeComments
 
                 int index = int.TryParse(Attr(note, "authorId"), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int i) ? i : -1;
                 string author = index >= 0 && index < authors.Count ? authors[index] : "";
-                marks.Add((column, row, Capped(new ReviewMark(CellReference.Column(column) + row.ToString(System.Globalization.CultureInfo.InvariantCulture), NoteKind, author, Text(note)))));
+                marks.Add((column, row, Capped(new ReviewMark(CellReference.Column(column) + row.ToString(System.Globalization.CultureInfo.InvariantCulture), NoteKind, author, WithoutAuthor(Text(note), author)))));
             }
         }
 
         return [.. marks.OrderBy(m => m.Row).ThenBy(m => m.Column)];
+    }
+
+    /// <summary>
+    /// A legacy note's text without the bold <c>Author:</c> run Excel writes at its start (2026-12-08, review fix #137: it read
+    /// <c>Ann Lee: Ann Lee: Check the name.</c>), when that run names the note's own author; any other text as it is. Pure.
+    /// </summary>
+    internal static string WithoutAuthor(string text, string author)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (string.IsNullOrWhiteSpace(author))
+        {
+            return text;
+        }
+
+        string lead = text.TrimStart();
+        string prefix = author.Trim() + ":";
+        return lead.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && lead.Length > prefix.Length ? lead[prefix.Length..].TrimStart() : text;
     }
 
     /// <summary>

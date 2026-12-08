@@ -287,6 +287,12 @@ internal sealed partial class SkillsMenu
     /// <summary>The move row with no other profile to list (2026-10-13). Pinned.</summary>
     public const string NoOtherProfileNotice = "(" + NoticeGlyphs.Skill + "no other profile to move it to; /profile add makes one)";
 
+    /// <summary>
+    /// The view row (2026-12-08, the user's ask and pick: the first act after the rule, on every skill): its SKILL.md rendered and as source, and
+    /// its bundled files, read-only in the info pane. The word padded to nine. Pinned.
+    /// </summary>
+    public static string ViewRow => Markup.Escape(SkillsText.ViewWord.PadRight(9)) + Theme.DimMarkup("read its SKILL.md and its files");
+
     /// <summary>The edit row (2026-09-23): the word padded to nine, what it does dim after it.</summary>
     public static string EditRow => Markup.Escape(EditWord.PadRight(9)) + Theme.DimMarkup("open its SKILL.md in your editor");
 
@@ -859,8 +865,9 @@ internal sealed partial class SkillsMenu
 
                 if (skill.Scope == SkillScope.External)
                 {
-                    // Its one-row page with the command seams (2026-11-28, Item #14): clone alone; the notice as before without them.
-                    if (_commandRoots is null)
+                    // Its page with the command seams (2026-11-28, Item #14): clone; view first with the view seam (2026-12-08). The notice as
+                    // before with neither, where the page would have no rows.
+                    if (_commandRoots is null && _view is null)
                     {
                         Sink.Notice(ExternalReadOnlyNotice);
                     }
@@ -983,6 +990,13 @@ internal sealed partial class SkillsMenu
         int ruleRow = rows.Count;
         rows.Add(SectionRule.Bare);
 
+        // The view (2026-12-08, the user's ask and pick): the first act, on every skill, a locked or disabled one too (it changes nothing).
+        int viewRow = _view is not null ? rows.Count : -1;
+        if (viewRow >= 0)
+        {
+            rows.Add(ViewRow);
+        }
+
         // The move to another profile (2026-10-13, the user's ask): a profile skill's alone, after the two roots; every row its own index since.
         int moveRow = skill.Scope == SkillScope.Profile ? rows.Count : -1;
         if (moveRow >= 0)
@@ -1020,10 +1034,24 @@ internal sealed partial class SkillsMenu
         rows.Add(DeleteRow);
 
         var page = new MenuPage(ScopeTitle(skill.Name), rows, ScopeKeys) { Caption = _usage(skill.Name), Headings = new HashSet<int> { ruleRow } };
-        var picked = await _pane.PickAsync(page, Math.Max(0, IndexOf(scopeRows, skill.Scope)), cancellationToken).ConfigureAwait(false);
-        if (picked is not { Row: var row })
+        int cursor = Math.Max(0, IndexOf(scopeRows, skill.Scope));
+        int row;
+        while (true)
         {
-            return false;
+            if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { Row: var picked })
+            {
+                return false;
+            }
+
+            if (picked != viewRow)
+            {
+                row = picked;
+                break;
+            }
+
+            // The page again after the view, the cursor on view (2026-12-08), as the trust question's View does.
+            await ViewSkillAsync(skill, cancellationToken).ConfigureAwait(false);
+            cursor = picked;
         }
 
         if (row == lockRow)
@@ -1910,7 +1938,7 @@ internal sealed partial class SkillsMenu
     /// <summary>
     /// A trusted project skill's page (2026-11-23): edit (the user's editor; a change asks for trust again), a copy into the profile or global skills,
     /// disable or enable, kept in the profile, and (later that day, the user's ask) delete, after a yes. No rename, move, lock or revert: the skill is the
-    /// repo's.
+    /// repo's. Since 2026-12-08 (the user's ask) view leads, with the view seam: the page shows again after it, the cursor on view.
     /// </summary>
     private async Task<bool> ProjectPageAsync(Skill skill, SkillsFacts facts, CancellationToken cancellationToken)
     {
@@ -1918,14 +1946,16 @@ internal sealed partial class SkillsMenu
         var copies = roots.WritableScopes;
         var copyRows = copies.Select(SkillsText.ProjectCopyRow).ToList();
         // Clone as a command (2026-11-28, Item #14 of the /usage cleanup) at the copies' end, into the profile's commands; never a convert.
-        int cloneRow = _commandRoots is not null ? 1 + copyRows.Count : -1;
+        // The view (2026-12-08, the user's ask) leads with the seam: every item after it counts one more.
+        int lead = _view is not null ? 1 : 0;
+        int cloneRow = _commandRoots is not null ? lead + 1 + copyRows.Count : -1;
         if (cloneRow >= 0)
         {
             copyRows.Add(ConvertText.ProjectCloneRow);
         }
 
         var tail = new List<string> { SkillsText.ProjectDisableRow(skill.Disabled) };
-        int disableRow = 1 + copyRows.Count;
+        int disableRow = lead + 1 + copyRows.Count;
         // The delete (2026-11-23, the user's ask): last, its own index; handled before the copy rows' fall-through below.
         int deleteRow = skill.TrustFolder is not null && skill.ProjectKey is not null ? disableRow + 1 : -1;
         if (deleteRow >= 0)
@@ -1934,15 +1964,32 @@ internal sealed partial class SkillsMenu
         }
 
         // Rules between the edit, the copies and the rest (2026-11-24, the user's ask); the picks map back to items, as the indexes above count.
-        var ruled = RuledRows.Of([[SkillsText.ProjectEditRow], copyRows, tail]);
+        List<string> first = lead == 1 ? [SkillsText.ProjectViewRow, SkillsText.ProjectEditRow] : [SkillsText.ProjectEditRow];
+        var ruled = RuledRows.Of([first, copyRows, tail]);
         string label = SkillsText.FolderLabel(facts, skill.TrustFolder ?? skill.Directory);
         var page = new MenuPage(ScopeTitle(skill.Name), ruled.Rows, ScopeKeys) { Caption = SkillsText.ProjectPageCaption(label), Headings = ruled.Headings };
-        if (await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is not { Row: var pickedRow } || ruled.ItemOf(pickedRow) is not (>= 0 and var row))
+        int cursor = 0;
+        int pickedRow;
+        int row;
+        while (true)
         {
-            return false;
+            if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { Row: var at } || ruled.ItemOf(at) is not (>= 0 and var item))
+            {
+                return false;
+            }
+
+            if (lead == 1 && item == 0)
+            {
+                await ViewSkillAsync(skill, cancellationToken).ConfigureAwait(false);
+                cursor = at;
+                continue;
+            }
+
+            (pickedRow, row) = (at, item);
+            break;
         }
 
-        if (row == 0)
+        if (row == lead)
         {
             Edit(skill);
             return false;
@@ -1963,7 +2010,7 @@ internal sealed partial class SkillsMenu
             return await ToCommandAsync(skill, roots, convert: false, page, pickedRow, cancellationToken).ConfigureAwait(false);
         }
 
-        return row - 1 < copies.Count && await CopyProjectAsync(skill, copies[row - 1], roots, cancellationToken).ConfigureAwait(false);
+        return row - 1 - lead < copies.Count && await CopyProjectAsync(skill, copies[row - 1 - lead], roots, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

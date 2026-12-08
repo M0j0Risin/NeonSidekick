@@ -567,8 +567,9 @@ public sealed class DockerClient : IDisposable
             layers.TryGetValue(id, out var layer);
             if (status == "Downloading" && root.TryGetProperty("progressDetail", out var detail) && detail.ValueKind == JsonValueKind.Object)
             {
-                long current = detail.TryGetProperty("current", out var c) && c.TryGetInt64(out long cv) ? cv : layer.Current;
-                long total = detail.TryGetProperty("total", out var t) && t.TryGetInt64(out long tv) ? tv : layer.Total;
+                // A number only (2026-12-08, review #89): TryGetInt64 throws on a null or a string, and only a JsonException was caught.
+                long current = detail.TryGetProperty("current", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt64(out long cv) ? cv : layer.Current;
+                long total = detail.TryGetProperty("total", out var t) && t.ValueKind == JsonValueKind.Number && t.TryGetInt64(out long tv) ? tv : layer.Total;
                 layers[id] = (current, total, false);
                 return true;
             }

@@ -23,7 +23,7 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
           "type": "object",
           "properties": {
             "query": { "type": "string", "description": "Words in the repo id, plus any of: catalog (in this app's embedded catalog), installed (installed here), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a context (128k+), open (an open license), gated, @owner, -word to leave out, \"quoted\" for a plain word. Empty for the most downloaded repos." },
-            "sort": { "type": "string", "enum": ["downloads", "trending", "likes", "new", "updated"], "description": "The order; downloads when left out." },
+            "sort": { "type": "string", "enum": ["downloads", "trending", "likes", "new", "updated", "repo", "model"], "description": "The order (repo is A→Z by owner/name, model A→Z by the name after the slash); downloads when left out." },
             "all": { "type": "boolean", "description": "true lists every model, not only GGUF chat models." }
           }
         }
@@ -67,7 +67,12 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
             return _hub.Sentence(outcome);
         }
 
-        var loaded = outcome.Value!.Where(r => !gguf || r.IsChat).ToList();
+        // catalog/installed list every catalog repo, as the pane does (2026-12-08, P8 Item #1), with a cache of this call's own; then the sort's
+        // local order over the merged list (P8 Items #1, #4 and #5: repo and model ask by downloads and sort here).
+        var rows = fit.Service
+            ? await _hub.CatalogFillAsync(outcome.Value!, query, fit.Local, new Dictionary<string, HfRepo>(StringComparer.OrdinalIgnoreCase), cancellationToken).ConfigureAwait(false)
+            : outcome.Value!;
+        var loaded = HfSearch.SortLocally(rows.Where(r => !gguf || r.IsChat).ToList(), sort.Title);
         var shown = loaded.Where(r => HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).ToList();
         return UntrustedText.WithNote(HfReport.SearchAnswer(text, shown, loaded.Count, sort.Title, fit));
     }

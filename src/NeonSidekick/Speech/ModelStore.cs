@@ -611,7 +611,7 @@ public sealed class ModelStore
         DownloadRegistry.Parent = row;
         try
         {
-            var result = await FetchArchiveSetAsync(spec, partsPath, extractPath, total, progress, row.Wrap(verifying), unpacking, cancellationToken).ConfigureAwait(false);
+            var result = await FetchArchiveSetAsync(spec, partsPath, extractPath, total, progress, row.Wrap(verifying), unpacking, row, cancellationToken).ConfigureAwait(false);
             row.End(result.Ok, result.Detail);
             return result;
         }
@@ -637,8 +637,10 @@ public sealed class ModelStore
         }
     }
 
-    // EnsureArchiveSetAsync's downloads, unpack and move, once its row is open.
-    private async Task<ModelResult> FetchArchiveSetAsync(ArchiveSetSpec spec, string partsPath, string extractPath, long total, IProgress<(long Received, long? Total)>? progress, Action? verifying, Action? unpacking, CancellationToken cancellationToken)
+    // EnsureArchiveSetAsync's downloads, unpack and move, once its row is open. A part already whole on disk (a stopped download's) makes no row
+    // of its own, so its bytes are credited to the set's (2026-12-08, review fix #107: the percent, "file n of m" and the pending bytes the disk
+    // checks count all missed it).
+    private async Task<ModelResult> FetchArchiveSetAsync(ArchiveSetSpec spec, string partsPath, string extractPath, long total, IProgress<(long Received, long? Total)>? progress, Action? verifying, Action? unpacking, DownloadHandle row, CancellationToken cancellationToken)
     {
         string path = spec.Path;
         try
@@ -649,7 +651,13 @@ public sealed class ModelStore
             {
                 var partSpec = new ModelSpec(part.Name, System.IO.Path.Combine(partsPath, part.Name), part.Url, part.Bytes, ArchiveFormat(part.Name), part.Sha256, Resumable: true);
                 var partProgress = progress is null ? null : new OffsetProgress(progress, done, total);
+                bool present = IsPresent(partSpec);
                 var result = await EnsureAsync(partSpec, partProgress, verifying, cancellationToken).ConfigureAwait(false);
+                if (present && result.Ok)
+                {
+                    row.AddDone(part.Bytes);
+                }
+
                 if (!result.Ok)
                 {
                     return ModelResult.Failed(path, result.Detail);

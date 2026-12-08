@@ -505,7 +505,9 @@ public sealed partial class InputLine
     {
         int added = _history.Count(e => e.Private == PrivateMark.Added);
         Drop(added - HistoryCap, e => e.Private == PrivateMark.Added);
-        Drop(_history.Count - added - HistoryCap, e => e.Private != PrivateMark.Added);
+        // Counted after the first drop (2026-12-08, review fix #25): the history less the stale private count left the regular lines over the cap.
+        int regular = _history.Count(e => e.Private != PrivateMark.Added);
+        Drop(regular - HistoryCap, e => e.Private != PrivateMark.Added);
 
         void Drop(int count, Predicate<HistoryEntry> kind)
         {

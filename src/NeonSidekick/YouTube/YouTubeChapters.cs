@@ -75,11 +75,13 @@ public static partial class YouTubeChapters
                         continue;
                     }
 
+                    // 2026-12-08, review fix #55: every step checks its kind first (TryPath walks only objects, the start must be a
+                    // number), so a malformed marker is passed over instead of throwing and losing the description's fallback.
                     var read = new List<YouTubeChapter>();
                     foreach (var chapter in chapters.EnumerateArray())
                     {
-                        if (chapter.TryGetProperty("chapterRenderer", out var renderer) && renderer.TryGetProperty("timeRangeStartMillis", out var start)
-                            && start.TryGetDouble(out double ms) && YouTubePage.Runs(renderer, "title") is { Length: > 0 } title)
+                        if (YouTubePage.TryPath(chapter, out var renderer, "chapterRenderer") && YouTubePage.TryPath(renderer, out var start, "timeRangeStartMillis")
+                            && start.ValueKind == JsonValueKind.Number && start.TryGetDouble(out double ms) && YouTubePage.Runs(renderer, "title") is { Length: > 0 } title)
                         {
                             read.Add(new YouTubeChapter(read.Count + 1, ms / 1000, title.Trim()));
                         }
@@ -128,8 +130,8 @@ public static partial class YouTubeChapters
 
     /// <summary>
     /// A description's chapters by YouTube's rule: a time at a line's start (after any decoration, <c>⌨️ (0:00) Intro</c>) or at its end
-    /// (<c>Intro - 0:00</c>), the rest of the line the title, cut of separators. Kept only when the first is 0:00, there are three or more,
-    /// they rise, and each runs ten seconds or more; otherwise none. Pure; pinned.
+    /// (<c>Intro - 0:00</c>), the rest of the line the title, cut of separators. The run from the first 0:00 while each rises ten seconds or
+    /// more (a stray time before it or after it is passed over), kept only when it holds three or more; otherwise none. Pure; pinned.
     /// </summary>
     public static IReadOnlyList<YouTubeChapter> ParseDescription(string? text)
     {
@@ -149,24 +151,26 @@ public static partial class YouTubeChapters
             }
         }
 
-        if (found.Count < MinChapters || found[0].Start != 0)
+        // 2026-12-08, review fix #31: a stray time elsewhere in the description (a "Premieres 19:00" above the list, a credit's
+        // "Track – 2:45" below it) no longer throws the whole list away. The chapters are the run that starts at the first 0:00,
+        // kept while each rises by MinSeconds or more and ended at the first that doesn't; the three-or-more rule holds on that run.
+        int first = found.FindIndex(f => f.Start == 0);
+        if (first < 0)
         {
             return [];
         }
 
-        for (int i = 1; i < found.Count; i++)
+        var run = new List<(double Start, string Title)> { found[first] };
+        for (int i = first + 1; i < found.Count && found[i].Start - run[^1].Start >= MinSeconds; i++)
         {
-            if (found[i].Start - found[i - 1].Start < MinSeconds)
-            {
-                return [];
-            }
+            run.Add(found[i]);
         }
 
-        return found.Select((f, i) => new YouTubeChapter(i + 1, f.Start, f.Title)).ToList();
+        return run.Count < MinChapters ? [] : run.Select((f, i) => new YouTubeChapter(i + 1, f.Start, f.Title)).ToList();
     }
 
-    // A title cut of the separators around it.
-    private static string Title(string text) => text.Trim().Trim('-', '–', '—', '|', ':', '•', '·', ' ', '\t').Trim();
+    // A title cut of the separators around it, and of a bracket left open before a trailing "(12:30)" (the greedy title keeps it).
+    private static string Title(string text) => text.Trim().TrimEnd('(', '[').Trim().Trim('-', '–', '—', '|', ':', '•', '·', ' ', '\t').Trim();
 
     /// <summary>Where <paramref name="chapter"/> ends: the next one's start, the last at <paramref name="duration"/> (0 when unknown).</summary>
     public static double EndOf(IReadOnlyList<YouTubeChapter> chapters, YouTubeChapter chapter, double duration)
@@ -196,9 +200,11 @@ public static partial class YouTubeChapters
             return (null, []);
         }
 
-        if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+        // 2026-12-08, review fix #14: a number picks a chapter only when one has that number; any other number ("1984") falls
+        // through to the title rules, so a chapter named by digits can still be picked.
+        if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number >= 1 && number <= chapters.Count)
         {
-            return (number >= 1 && number <= chapters.Count ? chapters[number - 1] : null, []);
+            return (chapters[number - 1], []);
         }
 
         foreach (var keep in new Func<YouTubeChapter, bool>[]
@@ -226,7 +232,9 @@ public static partial class YouTubeChapters
     [GeneratedRegex(@"^[^\p{L}\p{N}]*?[(\[]?(?<t>(?:\d{1,2}:)?\d{1,2}:\d{2})[)\]]?(?:\s+|\s*[-–—|:•·]\s*)(?<title>\S.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex LeadingTime();
 
-    [GeneratedRegex(@"^(?<title>.*\S)\s*(?:[-–—|:•·]\s*)?[(\[]?(?<t>(?:\d{1,2}:)?\d{1,2}:\d{2})[)\]]?$", RegexOptions.CultureInvariant)]
+    // 2026-12-08, review fix #1: the greedy title once ate the time's first digit ("Part two - 12:30" read as "Part two - 1" at 2:30);
+    // the lookbehind keeps a digit or colon from standing right before the time, so the time is always read whole.
+    [GeneratedRegex(@"^(?<title>.*\S)\s*(?:[-–—|:•·]\s*)?[(\[]?(?<![\d:])(?<t>(?:\d{1,2}:)?\d{1,2}:\d{2})[)\]]?$", RegexOptions.CultureInvariant)]
     private static partial Regex TrailingTime();
 }
 
@@ -292,35 +300,47 @@ public sealed class YouTubeChapterBook
     private bool Stale(Task<YouTubeChapterRead> read, DateTimeOffset started) =>
         read.IsCompleted && (!read.IsCompletedSuccessfully || read.Result.Chapters.Count == 0) && _time.GetUtcNow() - started >= RetryAfter;
 
+    // 2026-12-08, review fix #2 + #55: the page read gets no token of ours, only its own LookupTimeout (GetAsync's budget), so a timeout
+    // comes back as YouTubeFailure.Timeout instead of a cancellation that faulted the cached read and threw out of youtube_status;
+    // the description fallback has a budget of its own, not what the page left; and anything else thrown (a page or answer shaped
+    // in a way nobody foresaw) reads as unread, never a faulted task cached for RetryAfter.
     private async Task<YouTubeChapterRead> FetchAsync(string videoId)
     {
-        using var budget = new CancellationTokenSource(YouTubeDataApi.LookupTimeout);
-        var (body, failure) = await _page.GetAsync(YouTubeChapters.WatchUrl(videoId), budget.Token, YouTubeDataApi.LookupTimeout).ConfigureAwait(false);
-        if (failure is null && YouTubeChapters.ParseWatchPage(body!) is { } found)
+        try
         {
-            DiagnosticLog.Info(Category, $"chapters of {videoId}: {found.Count.ToString(CultureInfo.InvariantCulture)} from the watch page.");
-            return new YouTubeChapterRead(found, true);
-        }
-
-        string why = failure is null ? "the page didn't read" : $"{failure.Failure} {failure.Detail}";
-        if (_description is not null && _key() is { Length: > 0 } key)
-        {
-            try
+            var (body, failure) = await _page.GetAsync(YouTubeChapters.WatchUrl(videoId), CancellationToken.None, YouTubeDataApi.LookupTimeout).ConfigureAwait(false);
+            if (failure is null && YouTubeChapters.ParseWatchPage(body!) is { } found)
             {
-                if (await _description(videoId, key, budget.Token).ConfigureAwait(false) is { } description)
+                DiagnosticLog.Info(Category, $"chapters of {videoId}: {found.Count.ToString(CultureInfo.InvariantCulture)} from the watch page.");
+                return new YouTubeChapterRead(found, true);
+            }
+
+            string why = failure is null ? "the page didn't read" : $"{failure.Failure} {failure.Detail}";
+            if (_description is not null && _key() is { Length: > 0 } key)
+            {
+                try
                 {
-                    var parsed = YouTubeChapters.ParseDescription(description);
-                    DiagnosticLog.Info(Category, $"chapters of {videoId}: watch page {why}; {parsed.Count.ToString(CultureInfo.InvariantCulture)} from videos.list's description.");
-                    return new YouTubeChapterRead(parsed, true);
+                    using var budget = new CancellationTokenSource(YouTubeDataApi.LookupTimeout);
+                    if (await _description(videoId, key, budget.Token).ConfigureAwait(false) is { } description)
+                    {
+                        var parsed = YouTubeChapters.ParseDescription(description);
+                        DiagnosticLog.Info(Category, $"chapters of {videoId}: watch page {why}; {parsed.Count.ToString(CultureInfo.InvariantCulture)} from videos.list's description.");
+                        return new YouTubeChapterRead(parsed, true);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    // the budget spent: unread, below
                 }
             }
-            catch (OperationCanceledException)
-            {
-                // the budget spent: unread, below
-            }
-        }
 
-        DiagnosticLog.Info(Category, $"chapters of {videoId}: watch page {why}; not read.");
-        return YouTubeChapterRead.Unread;
+            DiagnosticLog.Info(Category, $"chapters of {videoId}: watch page {why}; not read.");
+            return YouTubeChapterRead.Unread;
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Info(Category, $"chapters of {videoId}: not read ({ex.GetType().Name}: {ex.Message}).");
+            return YouTubeChapterRead.Unread;
+        }
     }
 }

@@ -699,7 +699,9 @@ internal sealed partial class ChatScreen
     public static string WindowTitle(string profileName, string? avatar, string? session, TabTitleMode mode)
     {
         ArgumentNullException.ThrowIfNull(profileName);
-        string name = session?.Trim() ?? "";
+        // Flattened to one line of printable text (2026-12-08, review fix #11): a title from the model's first line or a hand rename may carry
+        // ESC or BEL, which would end the terminal's title escape early and spill the rest onto the screen; line breaks and tabs become spaces.
+        string name = PasteText.Flatten(session ?? "").Trim();
         if (mode == TabTitleMode.Profile || name.Length == 0)
         {
             return WindowTitle(profileName, avatar);
@@ -1635,7 +1637,7 @@ internal sealed partial class ChatScreen
         // The vault tools (2026-09-22): their own root, the setting Obsidian vault read at every call.
         // The system's bin for a vault whose trashOption is system (2026-10-22, review U6): the screen's, null in a test without one.
         _vault = new ObsidianVault(() => _effective().ObsidianVault, time) { ShoppingListGuard = () => ShoppingListGuarded(_effective()), SystemTrash = () => _recycleBin };
-        _vaultTools = ObsidianTools(_vault, _effective, PrivateDeletesHooks());
+        _vaultTools = ObsidianTools(_vault, _effective, PrivateDeletesHooks(), _favoriteHooks);   // favorites kept from vault_delete too (2026-12-08, review fix #109)
         // The SQL tools (2026-09-23): the loaded profile's sql.json over the home's, read at every call, so a profile switch or an edit needs no rebuild.
         // Narrowed to the connections the profile offers (later that day): every tool, the rules and the %-mention see only those.
         _sql = new SqlAccess(() => SqlConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory).Offered(_effective().SqlConnectionsOffered));
@@ -1827,7 +1829,7 @@ internal sealed partial class ChatScreen
             // from the pool and a flipped setting shows at once. A /botchat shows its cast there instead (2026-09-30).
             RuleTitle = () => UpperRuleTitle(_botChatCast, _sessionTitle, ShowNameDisplay(EffectiveView())),
             // The terminal tab follows the rule's name under Session tab title (2026-12-07, the user's ask): set again on the tick when it moved.
-            TitleSync = () => SyncWindowTitle(),
+            TitleSync = SyncWindowTitleOnTick,
             // The lower rule's jobs group (2026-11-23, the user's ask): 📦 the update, 🔁/🔎/⟳ the loop, 📥 the download, 🔌 🎙️ 🔈 the setups,
             // 🧠 the reflection, 🧟 the extras, 📷 the camera (those since 2026-11-25), ⚡ n the running processes (since 2026-10-12; ▶ n
             // until 2026-11-24), each only while it has something to say; 🖼️ the pictures' timer and 📤 the queued count at its left
@@ -1991,7 +1993,9 @@ internal sealed partial class ChatScreen
         _cameraMenu = new CameraMenu(_menuPane, (label, lines, ct) => _info.ShowAsync(label, [new InfoTab(label, () => new Spectre.Console.Text(string.Join('\n', lines)))], 0, ct));
         _askTools = AskTools(AskUserAsync, _effective);
         _planMenu = new PlanApprovalMenu(_menuPane, _input, AdvisorPassOffered, PlanCheckLine);
-        _presentPlan = new PresentPlanTool(_plan, _files, time, PresentPlanAsync, () => _effective().PlanGapPasses, () => _effective().PlanGapCleanPasses, SavePlanReferences, RalphInlineLimit, converged: loop => RingStopTone(loop, PlanGapStop.Converged, failed: false, _effective().PlanGapStopTone), focusByChange: () => _effective().ConfirmFocusByChange);
+        _presentPlan = new PresentPlanTool(_plan, _files, time, PresentPlanAsync, () => _effective().PlanGapPasses, () => _effective().PlanGapCleanPasses, SavePlanReferences, RalphInlineLimit, converged: loop => RingStopTone(loop, PlanGapStop.Converged, failed: false, _effective().PlanGapStopTone), focusByChange: () => _effective().ConfirmFocusByChange,
+            sizeLimit: PlanSizeLimit);   // Plan size limit (2026-12-08, the user's ask)
+        _plan.SizeLimit = PlanSizeLimit;
         // The Ralph loop (2026-10-18): finish_step over the running loop, its 🔁 line the screen's; the checks through /cmd's launch, or the tests' fake.
         _finishStep = new FinishStepTool(() => _ralph, RalphReported);
         _ralphVerifier = ralphVerifier ?? new Plans.RalphVerifier(_runner, _interpreters.Locate, _random) { Container = shellContainer, Preparing = ShellNoticeOnlyFor };
@@ -2009,6 +2013,8 @@ internal sealed partial class ChatScreen
             Flow = _flow,
             // Claude Code executable's band names the claude it finds (2026-12-05, the user's ask); none in tests unless one passes it.
             LocateClaude = locateClaude,
+            // Plan size limit's band names the window that cuts a Ralph pass's plan (2026-12-08, the user's mockup), as RalphWindowChars reads it.
+            ModelWindow = () => (_session.Endpoint?.ModelId, _session.ContextLength?.Tokens ?? 0),
             // The home bar's picker reads the registries through the live feed (2026-10-12).
             HomeCatalog = _homeLive.CatalogAsync,
             // The Tool bar checklist lists the items this system shows (2026-10-22): the screen's, read at each call, since tests set it after the build.
@@ -2041,7 +2047,9 @@ internal sealed partial class ChatScreen
             // command can't take one's name and hide the repo's, as skill_editor refuses.
             skillRoots: () => WithProjectNames(_skillRoots(), _catalog), records: _skillRecords, skillsOn: () => _effective().AgentSkills, externalSkills: () => _effective().ExternalSkills,
             // Clone as prompt (2026-11-30, the user's ask): the profile's prompts, read at each act so a profile switch needs no rebuild.
-            prompts: SavedPromptsNow);
+            prompts: SavedPromptsNow,
+            // A page's view (2026-12-08, the user's ask): the file rendered or as source in the info pane, as /skills' view.
+            view: (label, tabs, ct) => _info.ShowAsync(label, tabs, 0, ct));
         _skillsMenu = new SkillsMenu(SkillsFacts, settings, _menu, _flow, _menuPane, _input, _openFile, name => SkillsMenu.UsageCaption(_skillRecords, _catalog.Find(name), _time.LocalTimeZone), _skillRecords, SkillVersions, RestoreSkill, ForgetSkillVersions,
             session: _session.History,   // the loaded sub-tab (2026-10-12): the one history the session keeps, watched while the pane is open
             // The repo's skills (2026-11-23): the trust question reads through the catalog, saves to the profile's store, and views in the info pane.
@@ -2062,7 +2070,7 @@ internal sealed partial class ChatScreen
             Connecting = () => _jobs.Running(BackgroundJobKind.Mcp),
         };
         // The /sampling pane (2026-09-28): the per-model overrides; a save resolves the connected assistant's sampling again.
-        _samplingMenu = new SamplingMenu(settings, _menu, _flow, _menuPane, _input, () => _session.Endpoint, () => overriddenBy(SettingsField.LlmSampling), RefreshSampling, token => _session.ServerSamplingAsync(_effective(), token), _effective);
+        _samplingMenu = new SamplingMenu(settings, _menu, _flow, _menuPane, _input, () => _session.Endpoint, () => overriddenBy(SettingsField.LlmSampling), RefreshSampling, token => _session.ServerSamplingAsync(_effective(), token), _effective, () => _session.CardsApply);
         _menu.SamplingPane = _samplingMenu.ShowAsync;
         // The embedded model's tab (2026-09-29): its catalog and live rows over the session's service, the backend under the effective settings.
         _menu.EmbeddedLlm = _session.Embedded;
@@ -2121,7 +2129,7 @@ internal sealed partial class ChatScreen
     {
         if (_session.Assistant is { } assistant)
         {
-            var next = LlmSampling.Resolve(_effective(), _session.Endpoint?.ModelId);
+            var next = _session.ResolveSampling(_effective());
             LlmSession.LogSamplingChange(assistant.Sampling, next);
             assistant.Sampling = next;
         }
@@ -2336,6 +2344,13 @@ internal sealed partial class ChatScreen
     public const string HuggingFaceToolGlyph = "🤗";
 
     /// <summary>
+    /// The Downloads item (2026-12-08, the user's ask): <see cref="DownloadsToolLine"/>, the <c>/downloads</c> pane, with the lower rule's own
+    /// 📥; always lit (the lower rule's 📥 stays the live readout). The two never mix: the toolbar's is found by its glyph on the toolbar, the rule's
+    /// by its own click. Pinned.
+    /// </summary>
+    public const string DownloadsToolGlyph = BackgroundJobText.DownloadGlyph;
+
+    /// <summary>
     /// The Favorites item (2026-11-29, the user's ask and pick): <see cref="FavoritesToolLine"/>, the favorites' pane, with the glyph that heads
     /// the pane (<see cref="Favorites.FavoritesText.PaneGlyph"/>, one code point and no variation selector, so it sits in one place on every
     /// terminal; no clash with ⭐ Saved links, 📌 the pin or 🏷️ the categories). A pane like 📺's; off by default. Pinned.
@@ -2402,6 +2417,9 @@ internal sealed partial class ChatScreen
 
     /// <summary>The line the Hugging Face item runs (2026-12-05): <c>/hf</c>, the most downloaded GGUF chat repos (trending until 2026-12-07, the user's call).</summary>
     public const string HuggingFaceToolLine = "/hf";
+
+    /// <summary>The line the Downloads item runs (2026-12-08): <c>/downloads</c>, the word the lower rule's 📥 double-click runs too.</summary>
+    public const string DownloadsToolLine = Downloads.DownloadText.Word;
     public const string ComfyViewToolLine = "/comfy " + ViewerText.ViewWord;
     public const string ComfyThumbsToolLine = "/comfy " + ThumbsText.ThumbsWord;
 
@@ -3144,6 +3162,7 @@ internal sealed partial class ChatScreen
         MidiToolGlyph => MidiToolLine,   // 2026-11-12: /midi's pane
         ShoppingToolGlyph => ShoppingToolLine,
         HuggingFaceToolGlyph => HuggingFaceToolLine,   // 2026-12-05
+        DownloadsToolGlyph => DownloadsToolLine,   // 2026-12-08
         _ => null,
     };
 
@@ -7935,6 +7954,28 @@ internal sealed partial class ChatScreen
         }
     }
 
+    /// <summary>
+    /// A forced <see cref="SyncWindowTitle"/> (launch, a profile switch, an avatar change) made safe for the pane (2026-12-08, review fix #8): with
+    /// the pane drawn it is left for the pane's tick (<see cref="ScreenPane.TitleSync"/> takes the flag), so on a Mac, where the title is an escape
+    /// written to the terminal, it never lands between two writes of a frame; without the pane nothing else writes, so it is set at once.
+    /// </summary>
+    private void ForceWindowTitle()
+    {
+        if (_pane.Enabled)
+        {
+            Volatile.Write(ref _titleForced, 1);
+            return;
+        }
+
+        SyncWindowTitle(force: true);
+    }
+
+    /// <summary>The pane's tick's title sync (<see cref="ScreenPane.TitleSync"/>): forced once when <see cref="ForceWindowTitle"/> asked since the last.</summary>
+    private void SyncWindowTitleOnTick() => SyncWindowTitle(force: Interlocked.Exchange(ref _titleForced, 0) == 1);
+
+    // Set by ForceWindowTitle with the pane on, taken by the pane's next tick (2026-12-08, review fix #8).
+    private int _titleForced;
+
     // The title last set (2026-10-10): a settings change sets it again only when the avatar changed it; since 2026-12-07 any sync only when it moved.
     private string? _windowTitle;
     private readonly Lock _windowTitleGate = new();
@@ -8329,7 +8370,7 @@ internal sealed partial class ChatScreen
     /// The nine vault tools (2026-09-22; vault_delete the ninth later that day, offered only under Obsidian allow delete — <see cref="ObsidianToolsFor"/>), offered on every turn while <see cref="ObsidianOffered"/> says so (headless
     /// too): the reads first, then the writes, the move last. Each reads the settings in force at the call.
     /// </summary>
-    public static IReadOnlyList<AIFunction> ObsidianTools(ObsidianVault vault, Func<AppSettingsData> effective, PrivateDeleteHooks? privateDeletes = null) => new AIFunction[]
+    public static IReadOnlyList<AIFunction> ObsidianTools(ObsidianVault vault, Func<AppSettingsData> effective, PrivateDeleteHooks? privateDeletes = null, Favorites.FavoriteFileHooks? favorites = null) => new AIFunction[]
     {
         new VaultSearchTool(vault, effective),
         new VaultListTool(vault, effective),
@@ -8339,7 +8380,7 @@ internal sealed partial class ChatScreen
         new VaultWriteTool(vault, effective),
         new VaultPropertiesTool(vault, effective),
         new VaultMoveTool(vault, effective),
-        new VaultDeleteTool(vault, effective, privateDeletes),
+        new VaultDeleteTool(vault, effective, privateDeletes, favorites),
     };
 
     /// <summary>
@@ -8935,6 +8976,16 @@ internal sealed partial class ChatScreen
     /// </summary>
     private sealed class NeonShellRunView(ChatScreen screen, ProcessSession session, long start) : IShellRunView
     {
+        // The lines dropped before they were drawn, so far (2026-12-08, review fix #32): the block's dim row says how many.
+        private long _gap;
+
+        public void Gap(long lines)
+        {
+            _gap += lines;
+            string text = ShellText.OutputGap(_gap);
+            screen.Post(() => screen._transcript.ShellOutputGap(text));
+        }
+
         public void Lines(IReadOnlyList<OutputLine> lines)
         {
             (string Text, bool IsError)[] copy = [.. lines.Select(l => (l.Text, l.IsError))];
@@ -13637,6 +13688,7 @@ internal sealed partial class ChatScreen
     /// <summary>Runs until <c>/exit</c>, the keyboard going away, or <paramref name="cancellationToken"/>. Always 0.</summary>
     public async Task<int> RunAsync(CancellationToken cancellationToken)
     {
+        _lifetime = cancellationToken;   // the embedded picks' jobs run on it (2026-12-08, review #95)
         // Shell isolation's start-up reconcile (2026-11-30): a dead copy's holder and the grants nothing wants any more taken out, behind the line.
         ReconcileIsolation();
         bool previousEcho = DiagnosticLog.EchoToConsole;
@@ -13661,7 +13713,7 @@ internal sealed partial class ChatScreen
             // over the transcript, the panes' rows (Shift keeps the terminal's own selection).
             _mouse?.Invoke(true);
             _holdWheel?.Invoke(true);
-            SyncWindowTitle(force: true);
+            ForceWindowTitle();
             // The Web UI's server, as the profile says (2026-10-14): started behind the line, its notice printed at the loop's top.
             ReconcileWebUi();
             // The MIDI buttons (2026-11-12): the bound devices opened off this thread when MIDI input is on.
@@ -13742,6 +13794,8 @@ internal sealed partial class ChatScreen
                     _toolsOfferedDirty = false;
                     _noToolsOffered = NoToolsOfferedNow();
                 }
+                // The downloads pane's ▶ and ⏵ under a reply, the update row's ✕ (2026-12-08, review #95, #96, #97): here, before the jobs' ends.
+                await DrainDownloadActsAsync().ConfigureAwait(false);
                 // The jobs behind the line that ended (2026-09-29): their lines, an embedded model's connect — here, never under a reply.
                 await _jobs.DrainAsync().ConfigureAwait(false);
                 if (await AnnounceAlertsAsync(cancellationToken).ConfigureAwait(false))
@@ -14351,6 +14405,7 @@ internal sealed partial class ChatScreen
         if (_timers.HasAlerts || _processes.HasAlerts || LearnPending || _session.UnloadPending || _jobs.HasCompletions || ImagineReady || WindowWorkReady || ReadSeekReady
             || _webUi.LinesReady || !_pendingLines.IsEmpty || _webUi.NoticesReady || _settings.OutsideChangesReady || !_homeCameraShows.IsEmpty || !_updateLines.IsEmpty || Volatile.Read(ref _updateFinalLine) is not null
             || !_monitorNotices.IsEmpty   // the profile monitor setup's line (2026-11-30): its run can end before this arm, its nudge then lost
+            || !_downloadActs.IsEmpty   // the downloads pane's acts left for the idle line (2026-12-08)
             || Volatile.Read(ref _profileSetupReading) is not null   // its reads' result (2026-12-02), the same way
             || !_shellNotices.IsEmpty)   // the shell's admin drop and isolation lines (2026-11-30), raised on a tool's thread
         {
@@ -15522,7 +15577,7 @@ internal sealed partial class ChatScreen
             && EmbeddedLlm.EmbeddedModelCatalog.Find(effective.LlmModel, embedded.Catalog) is { } named
             && !embedded.State(named).IsInstalled
             && _menu.CanShowMenus()
-            && await _menu.ConfirmAsync(EmbeddedLlm.EmbeddedLlmText.InstallQuestion(named, embedded.RuntimeBytesToDownload(effective), embedded.BytesToDownload(named)), cancellationToken).ConfigureAwait(false))
+            && await _menu.ConfirmAsync(EmbeddedLlm.EmbeddedLlmText.InstallQuestion(named, embedded.RuntimeBytesToDownload(effective), embedded.BytesToDownload(named, effective.EmbeddedDrafter)), cancellationToken).ConfigureAwait(false))
         {
             await StartEmbeddedDownloadAsync(named, () => ConnectLlmAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
             return;
@@ -15655,7 +15710,15 @@ internal sealed partial class ChatScreen
                 Downloads.DownloadRegistry.Current.Remove(running.Row.Id);
             }
 
-            await StartNextEmbeddedAsync(cancellationToken).ConfigureAwait(false);
+            await StartNextEmbeddedAsync().ConfigureAwait(false);
+        }
+
+        // Its Paused rows of this run go too (2026-12-08, review #121): ▶ on one restarted the removed model from nothing, showing the old percent.
+        if (_session.Embedded is { } embedded)
+        {
+            string folder = Path.GetFullPath(EmbeddedLlm.EmbeddedModelCatalog.Folder(embedded.ModelsDirectory, model)).TrimEnd('\\', '/');
+            Downloads.DownloadRegistry.Current.RemoveWhere(e => e.State == Downloads.DownloadState.Paused && e.Kind == Downloads.DownloadKind.Model
+                && e.Target.Length > 0 && string.Equals(Path.GetFullPath(e.Target).TrimEnd('\\', '/'), folder, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -15788,7 +15851,8 @@ internal sealed partial class ChatScreen
     /// (2026-09-25), a line sent there waiting for the idle line; a connect's short wait keeps the keys type-ahead,
     /// so an ESC typed under it still reaches the picker after it.</para>
     /// </summary>
-    private async Task<bool> WaitUnderWatchAsync(Func<CancellationToken, Task> work, Func<ConsoleKeyInfo, bool> cancel, CancellationToken cancellationToken, bool pointer = false, KillScopeKind kind = KillScopeKind.Work)
+    private async Task<bool> WaitUnderWatchAsync(Func<CancellationToken, Task> work, Func<ConsoleKeyInfo, bool> cancel, CancellationToken cancellationToken, bool pointer = false, KillScopeKind kind = KillScopeKind.Work,
+        bool ownsDownloads = false)
     {
         using var workCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stop = new CancellationTokenSource();
@@ -15806,7 +15870,28 @@ internal sealed partial class ChatScreen
             : _keys.WatchAsync(workCts, stop.Token, null, null, cancel: cancel);
         try
         {
-            await work(workCts.Token).ConfigureAwait(false);
+            // ownsDownloads (2026-12-08, review #48): a load under a reply gives the downloads it starts this wait's cancel as their ⏸ and ✕,
+            // as the idle load does.
+            Task working;
+            var outerOwner = Downloads.DownloadRegistry.Owner;
+            if (ownsDownloads)
+            {
+                Downloads.DownloadRegistry.Owner = () => VoiceSession.SafeCancel(workCts);
+            }
+
+            try
+            {
+                working = work(workCts.Token);
+            }
+            finally
+            {
+                if (ownsDownloads)
+                {
+                    Downloads.DownloadRegistry.Owner = outerOwner;
+                }
+            }
+
+            await working.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (workCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
@@ -15850,7 +15935,7 @@ internal sealed partial class ChatScreen
     {
         if (_turnRunning)
         {
-            return await WaitUnderWatchAsync(load, KeySource.IsTurnCancel, cancellationToken, kind: KillScopeKind.Load).ConfigureAwait(false);
+            return await WaitUnderWatchAsync(load, KeySource.IsTurnCancel, cancellationToken, kind: KillScopeKind.Load, ownsDownloads: true).ConfigureAwait(false);
         }
 
         using var workCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -16466,7 +16551,8 @@ internal sealed partial class ChatScreen
         }
 
         // The avatar changed (2026-10-10), or Session tab title or Session show name (2026-12-07): the title wears it at once; unchanged, nothing set.
-        SyncWindowTitle();
+        // Off the pane's lock this would write mid-frame on a Mac (2026-12-08, review fix #8): with the pane on its tick picks the change up.
+        SyncWindowTitleWithoutPane();
 
         if (changes.HasFlag(SettingsChanges.Conversation))
         {
@@ -16730,7 +16816,7 @@ internal sealed partial class ChatScreen
                 };
                 if (changed && target == AvatarTarget.Model)
                 {
-                    SyncWindowTitle(force: true);
+                    ForceWindowTitle();
                 }
 
                 return false;
@@ -17789,7 +17875,15 @@ internal sealed partial class ChatScreen
         // The new profile's theme (2026-09-23) before the wipe below, so the fresh screen wears it; a repaint a run left is done by it (#76).
         ThemeName.Apply(_effective(), _settings.ThemesDirectory);
         _themeRepaintPending = false;
-        SyncWindowTitle(force: Volatile.Read(ref _titleSets) == titleSets);
+        // Forced only when nothing set the title since the switch began, then through the pane's tick when it is on (2026-12-08, review fix #8).
+        if (Volatile.Read(ref _titleSets) == titleSets)
+        {
+            ForceWindowTitle();
+        }
+        else
+        {
+            SyncWindowTitleWithoutPane();
+        }
         _session.History.Clear();
         // The phone's uploads are the old profile's (2026-11-16, #39): the dropped lines' text goes back, their attachments and the held ones let go,
         // and an upload still arriving is refused (the session's epoch), never held under the new profile.
@@ -20530,7 +20624,7 @@ internal sealed partial class ChatScreen
             // automation run's lasts the run (2026-10-23, DA8).
             ResetNetworkBudget();
             _turnPictures = images;   // the directive names a picture sent with this message too (2026-10-18)
-            PrepareTurn(assistant, TurnInputs(effective), _memory, _persona, _operata, _vocalia, speaker is not null, effective.LlmMaxToolIterations, ContextGuardFor(effective, _session.ContextLength, replyFloor: TurnReplyFloor()), SkillsFor(effective), markdown, _processes, effective.LlmPreserveThinking, LlmSampling.Resolve(effective, _session.Endpoint?.ModelId));
+            PrepareTurn(assistant, TurnInputs(effective), _memory, _persona, _operata, _vocalia, speaker is not null, effective.LlmMaxToolIterations, ContextGuardFor(effective, _session.ContextLength, replyFloor: TurnReplyFloor()), SkillsFor(effective), markdown, _processes, effective.LlmPreserveThinking, _session.ResolveSampling(effective));
             NoteProjectTrust(effective);   // the turn's scan read the walk again (2026-11-23)
             assistant.ThinkingInFlightOnly = Assistant.InFlightOnlyWire(_session.Endpoint?.BaseUrl);
             // An MCP result's pictures to a model that can't see them (2026-11-21, feature idea #31): the user's alone, judged at each turn.

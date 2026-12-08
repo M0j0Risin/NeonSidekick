@@ -43,7 +43,7 @@ Under *Web tools*.
 | `open_url` | `url?, urls?` | Opens up to five links in your browser, or one in the [Browser window](#the-browser-window) under *Web browser open*; a YouTube link where *YouTube open links in* says. |
 | `web_links` | `filter?` | Your saved links (as `/browser links` shows), at most 100; `filter` keeps those holding all its words. |
 | `web_save_link` | `action, url, name?` | `add`, `remove` or `rename` a saved link; `url` may be its `web_links` number, or `current` for the Browser window's page. |
-| `download_file` | `url, path?, overwrite?, sha256?, sha512?` | Downloads into the working directory (needs *File tools*), up to *Web download max (MB)*. Marked as from the internet (Mark of the Web, a Mac's quarantine), so SmartScreen, Gatekeeper and Office's Protected View check it; `unzip` passes the mark on. Shows in `/downloads`, where ✕ cancels it. |
+| `download_file` | `url, path?, overwrite?, sha256?, sha512?` | Downloads into the working directory (needs *File tools*), up to *Web download max (MB)*, marked as from the internet so SmartScreen, Gatekeeper and Protected View check it (`unzip` passes the mark on). ✕ in `/downloads` cancels it. |
 
 * **A page that refuses a plain fetch**, or needs scripts, is tried again in a headless Edge, Chrome or Brave (Chromium on a Mac), per *Web browser mode*. Its cookies stay in `%TEMP%\NeonSidekick\browser` (`$TMPDIR/NeonSidekick/browser` on a Mac).
 * **Bot checks:** one that clears by itself is waited on briefly; one that wants a click goes to the Browser window, or is reported blocked.
@@ -554,7 +554,7 @@ Under *YouTube tools*. Videos play where *YouTube open links in* says:
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `youtube_search` | `query, max?, kind?, order?, length?, since?, region?, language?, live?, captions?, safe_search?` | Finds videos, or playlists or channels (`kind`). With *YouTube API key*: embeddable videos only, about 100 quota units a search. Without one, or when the key is refused, it reads YouTube's results page, where sorting by date, rating or title and `strict` need the key. Filters left out follow *YouTube search order*, *YouTube safe search*, *YouTube region* and *YouTube language*. |
+| `youtube_search` | `query, max?, kind?, order?, length?, since?, region?, language?, live?, captions?, safe_search?` | Finds videos, playlists or channels (`kind`); with *YouTube API key*, embeddable videos only. Without a key it reads YouTube's results page, and filters left out follow the *YouTube search* settings. |
 | `youtube_playlist` | `playlist?, max?` | A public playlist's videos (`max` 1–200, 50 by default), by id, link or channel; left out, the one playing. |
 | `youtube_play` | `video?, start?, playlist?, entry?` | Plays a video by id or link from `start` (`90` or `1:30`), or a playlist from `entry`; cued instead with *YouTube autoplay* off. |
 | `youtube_control` | `action, value?` | `play`, `pause`, `seek`, `chapter` (a number or name), `forward` / `back` (10 s by default), `volume` (0–100), `mute`, `unmute`, `next` / `previous` / `entry`, or `close`. |
@@ -562,7 +562,7 @@ Under *YouTube tools*. Videos play where *YouTube open links in* says:
 | `youtube_saved` | — | Your saved videos and playlists, numbered, with where each was left (or `watched`). |
 | `youtube_save` | `action, video?, playlist?` | `add` a video or a playlist (`current` for the player's), or `remove` one (also by number). |
 
-* **The key:** searches and playlists need one, and each search spends daily quota; playing needs none. Watch Later and private playlists are out of reach (the app never signs in).
+* **The key:** search works without one; playlists, the date, rating and title orders and strict safe search need it. Watch Later and private playlists are out of reach (the app never signs in).
 * **Titles are untrusted:** video, playlist and channel names reach the model fenced (`⟪ ⟫`); `/youtube` shows them bare.
 * **Saved videos and playlists** are your bookmarks, per profile, in `youtube.json`; one resumes a few seconds before where you left it, or starts over once finished. A playlist (▤) resumes at its entry and place. `/youtube` (or `/youtube list`), `/youtube save` and `/youtube unsave` manage them.
 * **In a browser** the app can't see or control the video: `youtube_status` says only where it went. In the Web UI's tab, a video waits for a tab in view. A video YouTube won't embed goes to the browser through `open_url`.

@@ -108,6 +108,18 @@ public sealed class ServerSamplingProbe
         return found;
     }
 
+    /// <summary>
+    /// Whether the server at <paramref name="baseUrl"/> is llama.cpp (2026-12-08, review fixes #13 and #7): its <c>/props</c> reads as
+    /// llama.cpp's (<see cref="ParseLlamaProps"/>, <see cref="ServerSamplingSource.LlamaProps"/>). One short GET with the server's own key;
+    /// never throws; false on anything else.
+    /// </summary>
+    public async Task<bool> IsLlamaCppAsync(Uri baseUrl, string? apiKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(baseUrl);
+        var root = LlmEndpoint.RootUrl(LlmEndpoint.NormalizeBaseUrl(baseUrl));
+        return ParseLlamaProps(await NativeRequest.TextAsync(_http, ContextLengthProbe.Under(root, "props"), apiKey, Timeout, Category, cancellationToken).ConfigureAwait(false)) is not null;
+    }
+
     /// <summary>The log's word for a source.</summary>
     private static string SourceWord(ServerSamplingSource source) => source switch
     {

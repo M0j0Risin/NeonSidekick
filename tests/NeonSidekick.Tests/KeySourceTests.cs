@@ -1341,6 +1341,84 @@ public partial class KeySourceTests
         await outer.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
+    /// <summary>
+    /// A throw from the row's calls at a watch's end (here the buttons' refresh as the outer live row comes back) still ends the watch: the request
+    /// cleanup runs first (2026-12-08, review fix #34), so no ask_user request is left waiting on a watcher that is gone.
+    /// </summary>
+    [Fact]
+    public async Task AWatchsEnd_ThatThrows_StillEndsTheWatch()
+    {
+        using var console = new TestConsole().Interactive();
+        console.Profile.Width = 40;
+        console.Profile.Height = 12;
+        using var pane = new ScreenPane(console, new ScreenGeometry(() => null, () => 100), new ManualTimeProvider());
+        pane.Show();
+        var keys = new KeySource(new ScriptedInput(), FastPoll) { Mirror = pane };
+        bool boom = false;
+        pane.EmojiButton = () => boom ? throw new InvalidOperationException("boom") : true;
+        pane.LiveRow = () => keys.LiveRow;
+        var line = new InputLine(pane, keys);
+        using var busy = pane.BeginBusy("thinking");
+
+        using var outerTurn = new CancellationTokenSource();
+        using var outerStop = new CancellationTokenSource();
+        var outer = keys.WatchAsync(outerTurn, outerStop.Token, null, null, editor: line.Chat);
+        await WaitUntilAsync(() => keys.LiveRow);
+        using var innerTurn = new CancellationTokenSource();
+        using var innerStop = new CancellationTokenSource();
+        var inner = keys.WatchAsync(innerTurn, innerStop.Token, null, null);
+        await WaitUntilAsync(() => !keys.LiveRow);
+
+        boom = true;
+        innerStop.Cancel();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => inner.WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.False(keys.Watching);   // the watch ended though its last call threw
+        Assert.True(keys.RequestPaneAsync(() => Task.CompletedTask).IsCanceled);
+        boom = false;
+        outerStop.Cancel();
+        await outer.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>
+    /// The chords that reached the app (2026-12-08, the key check's "held · passed"): a console key with Ctrl and Alt counts, read either way (the idle
+    /// read and the watch under a reply); a bare letter doesn't, the push-to-talk key does, and a posted event never does.
+    /// </summary>
+    [Fact]
+    public async Task Arrived_CountsConsoleChords_ReadEitherWay_NeverAPostedOne()
+    {
+        var s = new NeonSidekick.Hotkeys.KeyChord(true, true, false, ConsoleKey.S);
+        var m = new NeonSidekick.Hotkeys.KeyChord(true, true, false, ConsoleKey.M);
+        var input = new ScriptedInput();
+        var keys = new KeySource(input, FastPoll);
+
+        keys.Post(new InputEvent.Key(Keys.CtrlAlt(ConsoleKey.M)));
+        Assert.IsType<InputEvent.Key>(await keys.ReadInputAsync(CancellationToken.None));
+        Assert.False(keys.Arrived(m));   // posted: no keystroke
+
+        input.Push(Keys.CtrlAlt(ConsoleKey.S));
+        input.Push(Keys.Char('a'));
+        input.Push(new ConsoleKeyInfo('\0', ConsoleKey.F4, false, false, false));
+        Assert.IsType<InputEvent.Key>(await keys.ReadInputAsync(CancellationToken.None));
+        Assert.True(keys.Arrived(s));
+        Assert.IsType<InputEvent.Key>(await keys.ReadInputAsync(CancellationToken.None));
+        Assert.False(keys.Arrived(new NeonSidekick.Hotkeys.KeyChord(false, false, false, ConsoleKey.A)));
+        Assert.IsType<InputEvent.Key>(await keys.ReadInputAsync(CancellationToken.None));
+        Assert.True(keys.Arrived(new NeonSidekick.Hotkeys.KeyChord(false, false, false, ConsoleKey.F4)));
+
+        // Under a reply: the watch reads it (a chord line or type-ahead), and it counts there.
+        var watched = new ScriptedInput();
+        var under = new KeySource(watched, FastPoll);
+        watched.Push(Keys.CtrlAlt(ConsoleKey.M));
+        using var turn = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        var watch = under.WatchAsync(turn, stop.Token);
+        await WaitUntilAsync(() => under.Arrived(m));
+        stop.Cancel();
+        await watch;
+        Assert.False(under.Arrived(s));
+    }
+
     /// <summary>A posted event with an overlay open wakes a waiting read, which returns it (2026-11-02, review P7-3).</summary>
     [Fact]
     public async Task APostedResize_UnderAnOverlay_WakesTheWaitingRead()

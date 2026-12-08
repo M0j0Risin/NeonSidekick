@@ -67,7 +67,7 @@ public sealed class YouTubeSearchRouter : IYouTubeSearch
     /// <summary>
     /// <paramref name="filters"/> held to what the page can do (2026-12-07): an order it can't sort by is refused when asked for (its pinned
     /// sentence as the refusal) and falls back to relevance with a note when saved; strict safe search is refused whether asked for or
-    /// saved, never quietly searched unfiltered. Pure; pinned.
+    /// saved, never quietly searched unfiltered; a set language is dropped with a note (the page reads in English). Pure; pinned.
     /// </summary>
     public static (YouTubeSearchFilters? Filters, string? Note, string? Refusal) Keyless(YouTubeSearchFilters filters)
     {
@@ -77,14 +77,27 @@ public sealed class YouTubeSearchRouter : IYouTubeSearch
             return (null, null, YouTubeText.StrictNeedsKey);
         }
 
-        if (YouTubeSearchFilters.PageOrders.Contains(filters.Order))
+        if (!YouTubeSearchFilters.PageOrders.Contains(filters.Order) && filters.OrderAsked)
         {
-            return (filters, null, null);
+            return (null, null, YouTubeText.OrderNeedsKey(filters.Order));
         }
 
-        return filters.OrderAsked
-            ? (null, null, YouTubeText.OrderNeedsKey(filters.Order))
-            : (filters with { Order = "relevance" }, YouTubeText.SavedOrderNote(filters.Order), null);
+        // 2026-12-08, review fix #10: the page is always read in English (YouTubePage.SearchUrl), so a set language is dropped from
+        // the filters and noted, after the saved order's note when both apply.
+        var notes = new List<string>();
+        if (!YouTubeSearchFilters.PageOrders.Contains(filters.Order))
+        {
+            notes.Add(YouTubeText.SavedOrderNote(filters.Order));
+            filters = filters with { Order = "relevance" };
+        }
+
+        if (filters.Language.Length > 0)
+        {
+            notes.Add(YouTubeText.LanguageNotAppliedNote(filters.Language));
+            filters = filters with { Language = "" };
+        }
+
+        return (filters, notes.Count > 0 ? string.Join(" ", notes) : null, null);
     }
 
     public Task<YouTubePlaylistOutcome> PlaylistAsync(string playlistId, int max, string apiKey, CancellationToken cancellationToken) =>

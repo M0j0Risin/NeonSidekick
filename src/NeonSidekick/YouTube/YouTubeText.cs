@@ -36,6 +36,12 @@ public static class YouTubeText
     /// <summary>A saved order the page can't sort by (2026-12-07): the search sorted by relevance, said first. Pinned.</summary>
     public static string SavedOrderNote(string order) => "Sorted by relevance: sorting by " + order + " needs the YouTube API key.";
 
+    /// <summary>
+    /// A language set (saved or asked for) on a search that read the page (2026-12-08, review fix #10): the page is always read in English,
+    /// so it isn't applied, and the note says so rather than leaving it quietly dropped. Pinned.
+    /// </summary>
+    public static string LanguageNotAppliedNote(string language) => "Language " + language + " not applied: it needs the YouTube API key.";
+
     /// <summary>An asked-for order the page can't sort by, with no key (2026-12-07). Pinned.</summary>
     public static string OrderNeedsKey(string order) => "sorting by " + order + " needs the YouTube API key; leave the order out, or use relevance or views";
 
@@ -236,6 +242,12 @@ public static class YouTubeText
 
     /// <summary>A chapter asked for with nothing open to read them from: no YouTube video playing. Pinned.</summary>
     public const string NoChaptersHere = "Error: chapters are a YouTube video's; none is playing.";
+
+    /// <summary>
+    /// A chapter move whose video changed while the chapters were read or picked (2026-12-08, review fixes #56 and #67): nothing sought,
+    /// never the old video's chapter in the new one. Pinned.
+    /// </summary>
+    public const string ChapterVideoChanged = "Error: another video started while the chapters were read; nothing was moved. Ask again for this one's.";
 
     /// <summary>
     /// The chapter <paramref name="position"/> is in, as a status line: <c>chapter 3/12 · Setup (4:10–9:55)</c>; the last one's end the

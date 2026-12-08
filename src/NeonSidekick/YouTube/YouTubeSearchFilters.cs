@@ -22,7 +22,10 @@ public sealed record YouTubeSearchFilters
     /// </summary>
     public static readonly IReadOnlyList<string> PageOrders = ["relevance", "views"];
 
-    /// <summary>A video's lengths: any, under 4 minutes, 4 to 20, over 20 (the API's own split).</summary>
+    /// <summary>
+    /// A video's lengths: any, short, medium, long. With the key the API's split (under 4 minutes, 4 to 20, over 20); without it the
+    /// results page's (under 3 minutes, 3 to 20, over 20; 2026-12-08, review fix #131).
+    /// </summary>
     public static readonly IReadOnlyList<string> Lengths = ["any", "short", "medium", "long"];
 
     /// <summary>Safe search's levels; moderate is YouTube's own default.</summary>

@@ -65,7 +65,7 @@ internal sealed partial class ChatScreen
         bool markdown = MarkdownTurn(effective.TranscriptMarkdown, _pane.Enabled, speaks);
         PrepareTurn(assistant, TurnInputs(effective), _memory, _persona, _operata, _vocalia, speaks, effective.LlmMaxToolIterations,
             ContextGuardFor(effective, _session.ContextLength, replyFloor: TurnReplyFloor()), SkillsFor(effective), markdown, processes: null,
-            effective.LlmPreserveThinking, LlmSampling.Resolve(effective, _session.Endpoint?.ModelId));
+            effective.LlmPreserveThinking, _session.ResolveSampling(effective));
         long started = _time.GetTimestamp();
         await _jobs.StartAsync(
             BackgroundJobKind.Warmup,

@@ -47,8 +47,8 @@ public sealed partial class YouTubePage
 
     /// <summary>
     /// The results page's address for <paramref name="query"/> under <paramref name="filters"/>, its upload-date bucket from
-    /// <paramref name="now"/>: <c>sp</c> only when <see cref="YouTubeSearchFilters.PageCode"/> gives one, <c>hl</c> the language (English
-    /// when none, so the ages read), <c>gl</c> the region when set. Pinned.
+    /// <paramref name="now"/>: <c>sp</c> only when <see cref="YouTubeSearchFilters.PageCode"/> gives one, <c>hl</c> always English (so the
+    /// ages and counts read; the language filter is the key's alone), <c>gl</c> the region when set. Pinned.
     /// </summary>
     public static Uri SearchUrl(string query, YouTubeSearchFilters filters, DateTimeOffset now)
     {
@@ -60,7 +60,9 @@ public sealed partial class YouTubePage
             url.Append("&sp=").Append(Uri.EscapeDataString(code));
         }
 
-        url.Append("&hl=").Append(filters.Language.Length > 0 ? Uri.EscapeDataString(filters.Language) : "en");
+        // 2026-12-08, review fix #10: always English, whatever Language says. A page in another language writes its ages and counts
+        // in words ParseAge and ParseCount don't read, so since went dead and views read wrong; the router notes the language unapplied.
+        url.Append("&hl=en");
         if (filters.Region.Length > 0)
         {
             url.Append("&gl=").Append(filters.Region);
@@ -71,8 +73,9 @@ public sealed partial class YouTubePage
 
     /// <summary>
     /// At most <paramref name="max"/> hits for <paramref name="query"/> from one results page (about 20, the app's whole range), the
-    /// filters as the page's own; a <c>since</c> older than a year has no page bucket, so hits older than it (by their approximate age)
-    /// are dropped here. The filters must already be ones the page can apply (<see cref="YouTubeSearchRouter"/> checks).
+    /// filters as the page's own; the page's upload-date buckets are coarse (two days asks This week; past a year there is none), so for
+    /// every <c>since</c> the hits older than it (by their approximate age) are dropped here too. The filters must already be ones the page
+    /// can apply (<see cref="YouTubeSearchRouter"/> checks).
     /// </summary>
     public async Task<YouTubeSearchOutcome> SearchAsync(string query, int max, YouTubeSearchFilters filters, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -115,12 +118,27 @@ public sealed partial class YouTubePage
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             BrowserHeaders.Apply(request, _identity(), referer: null, site: "none");
             request.Headers.TryAddWithoutValidation("Cookie", ConsentCookie);
+
+            // 2026-12-08, review fix #27: out of the web tools' shared cookie jar; the consent header above is all YouTube gets, and
+            // nothing it sets lands in the jar the other web tools send.
+            request.Options.Set(WebHttp.NoCookiesKey, true);
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, budget.Token).ConfigureAwait(false);
             string body = await response.Content.ReadAsStringAsync(budget.Token).ConfigureAwait(false);
-            if (response.RequestMessage?.RequestUri is { } landed && landed.Host.StartsWith("consent.", StringComparison.OrdinalIgnoreCase))
+
+            // 2026-12-08, review fix #26: the web client follows no redirects itself, so the consent page comes as a 3xx whose
+            // Location is consent.youtube.com: that's PageChanged as before; any other redirect is reported with where it pointed.
+            var location = response.Headers.Location is { } to ? (to.IsAbsoluteUri ? to : new Uri(url, to)) : null;
+            var landed = (int)response.StatusCode is >= 300 and < 400 ? location : response.RequestMessage?.RequestUri;
+            if (landed is not null && landed.Host.StartsWith("consent.", StringComparison.OrdinalIgnoreCase))
             {
                 DiagnosticLog.Info(Category, $"{url.AbsolutePath}: sent to {landed.Host}.");
                 return (null, YouTubeSearchOutcome.Failed(YouTubeFailure.PageChanged));
+            }
+
+            if ((int)response.StatusCode is >= 300 and < 400)
+            {
+                string where = location is null ? "" : " to " + location.Host + location.AbsolutePath;
+                return (null, YouTubeSearchOutcome.Failed(YouTubeFailure.Failed, ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + " " + response.ReasonPhrase + where));
             }
 
             return response.IsSuccessStatusCode
@@ -583,7 +601,8 @@ public sealed partial class YouTubePage
     /// <summary>A text field as the page writes one: <c>{"simpleText"}</c>, <c>{"runs":[{"text"}]}</c> joined, or <c>{"content"}</c>; empty when absent.</summary>
     internal static string Runs(JsonElement element, string name)
     {
-        if (!element.TryGetProperty(name, out var field))
+        // 2026-12-08, review fix #55: a non-object (a malformed marker's renderer) reads as empty instead of throwing.
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out var field))
         {
             return "";
         }

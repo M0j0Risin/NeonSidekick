@@ -81,6 +81,7 @@ internal sealed partial class SettingsMenu
             ],
             [SettingsTab.Plans] =   // Gap review, Code audit, Gap reviews and audits, Ralph loop since 2026-12-05 (the user's order: the shared row right after the two runs it serves)
             [
+                (SettingsField.PlanSizeLimit, "Plan"),   // 2026-12-08, the user's ask and screenshot: the plan's own limit first, under a heading of its own
                 (SettingsField.PlanGapPasses, "Gap review"),   // "Plan mode" until 2026-11-23 (the user's ask: its rows are all Plan gap …, Confirm focus by change gone to its own heading); 2026-10-17, the user's ask: the gap review's two rows under a heading of their own (three since 2026-10-18, Plan gap ask user; four since 2026-10-21, Plan gap stop tone; "LLM plan gap …" until 2026-10-21); on Common until 2026-10-21
                 (SettingsField.CodeAuditPasses, "Code audit"),   // 2026-10-18, /code-audit's six rows after Plan mode (seven since 2026-10-21, Code audit stop tone; "LLM code audit …" until 2026-10-21); after Gap review since 2026-12-05, the user's order (after the Ralph loop until then)
                 (SettingsField.ConfirmFocusByChange, "Gap reviews and audits"),   // 2026-11-23, the user's ask: the one row both read, out of Plan mode, under a heading that says so

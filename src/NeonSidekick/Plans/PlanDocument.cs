@@ -88,7 +88,7 @@ public static class PlanDocument
     }
 
     /// <summary>
-    /// The length <see cref="Plans.PlanText.PlanSizeLimit"/> is held to (2026-11-24, the session log review): <paramref name="body"/> without the app's
+    /// The length the plan size limit (20,000 by default, <see cref="Plans.PlanText.SizeLimitOf"/>) is held to (2026-11-24, the session log review): <paramref name="body"/> without the app's
     /// <c>## References</c> section, so the check before a save (over <see cref="SavedBody"/>, which has no app references yet) and the count after it
     /// (over the saved body, which does) agree. <see cref="PlanFit.TooLong"/>, the inline limit, still measures the whole body: a Ralph pass inlines it all.
     /// </summary>

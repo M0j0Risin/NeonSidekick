@@ -33,11 +33,11 @@ public class CustomCommandsMenuTests
         var rows = CustomCommandsMenu.Rows(scan with { Roots = Roots }, "", null);
 
         Assert.Equal(CommandsRowKind.New, rows[0].Kind);
-        Assert.Equal(CommandsRowKind.Command, rows[1].Kind);
-        Assert.Contains("[[file]]", rows[1].Markup);   // a hint is escaped: [issue] is Spectre markup otherwise
+        Assert.Equal(CommandsRowKind.Command, rows[3].Kind);   // after the gap and the Commands heading (2026-12-08)
+        Assert.Contains("[[file]]", rows[3].Markup);   // a hint is escaped: [issue] is Spectre markup otherwise
         Assert.Equal(2, rows.Count(r => r.Kind == CommandsRowKind.Shadow));
         Assert.Single(rows, r => r.Kind == CommandsRowKind.Problem);
-        Assert.Equal(2, rows.Count(r => r.Heading));
+        Assert.Equal(3, rows.Count(r => r.Heading));   // Commands, Shadowed, Skipped
         Assert.Equal(["review", "clear"], rows.Where(r => r.Kind == CommandsRowKind.Shadow).Select(r => r.Shadow!.Command.Name));
     }
 
@@ -47,15 +47,16 @@ public class CustomCommandsMenuTests
         var scan = new CustomCommandScan([Command("review", CustomCommandScope.Profile), Command("triage", CustomCommandScope.Global)], [], []);
 
         var kept = CustomCommandsMenu.Rows(scan with { Roots = Roots }, "tri", null);
-        Assert.Equal([CommandsRowKind.New, CommandsRowKind.Command], kept.Select(r => r.Kind));
-        Assert.Equal("triage", kept[1].Command!.Name);
+        Assert.Equal([CommandsRowKind.New, CommandsRowKind.Other, CommandsRowKind.Other, CommandsRowKind.Command], kept.Select(r => r.Kind));
+        Assert.Equal(SectionRule.Markup(CustomCommandText.CommandsHeading, "1"), kept[2].Markup);   // the heading counts what the filter keeps
+        Assert.Equal("triage", kept[3].Command!.Name);
 
         var none = CustomCommandsMenu.Rows(scan with { Roots = Roots }, "zzz", null);
         Assert.Equal(CommandsRowKind.New, none[0].Kind);
         Assert.Equal(MenuFilter.NoMatchRow("zzz"), none[1].Markup);
 
         var (page, _) = CustomCommandsMenu.Page(scan with { Roots = Roots }, "tri", 0);
-        Assert.Equal(MenuFilter.CaptionOrNull("tri", 1, 2), page.Tabs![0].SubTabs![0].Caption);   // new command… is never counted
+        Assert.Equal(MenuFilter.CaptionOrNull("tri", 1, 2), page.Tabs![0].SubTabs![0].Caption);   // + New command… is never counted
     }
 
     [Fact]
@@ -78,7 +79,10 @@ public class CustomCommandsMenuTests
         Assert.Equal(command.FilePath + "\nLook at [x]\n    indented\n·[31mred", footer.Text);
         Assert.Equal("Note: still the template: edit it", footer.Last);
         Assert.True(footer.KeepLines);
-        Assert.Null(CustomCommandsMenu.Footer(new CommandsRow("", CommandsRowKind.New)));
+        Assert.Equal(CustomCommandText.NewCommandFooter, CustomCommandsMenu.Footer(new CommandsRow("", CommandsRowKind.New))!.Text);   // 2026-12-08: what its Enter does
+        Assert.Null(CustomCommandsMenu.Footer(new CommandsRow("", CommandsRowKind.New))!.Last);
+        Assert.Equal("Note: two folders", CustomCommandsMenu.Footer(new CommandsRow("", CommandsRowKind.New), "two folders")!.Last);   // the scan's note kept under it
+        Assert.Null(CustomCommandsMenu.Footer(new CommandsRow("", CommandsRowKind.Other)));
     }
 
     [Fact]

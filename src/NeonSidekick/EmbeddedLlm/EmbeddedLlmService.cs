@@ -26,8 +26,14 @@ public interface IEmbeddedLlm : IAsyncDisposable
 
     EmbeddedModelState State(EmbeddedModel model);
 
-    /// <summary>What installing <paramref name="model"/> would download: its files not already on disk (2026-10-06: a shared projector or drafter counts nothing).</summary>
-    long BytesToDownload(EmbeddedModel model);
+    /// <summary>
+    /// What installing <paramref name="model"/> would download: its files not already on disk (2026-10-06: a shared projector or drafter counts
+    /// nothing), the drafter only with <paramref name="drafter"/> (<c>Embedded drafter</c>, as the install fetches it; 2026-12-08, review fix #23).
+    /// </summary>
+    long BytesToDownload(EmbeddedModel model, bool drafter);
+
+    /// <summary>How many files installing <paramref name="model"/> would download, as <see cref="BytesToDownload"/> counts them (2026-12-08, review fix #64).</summary>
+    int FilesToDownload(EmbeddedModel model, bool drafter);
 
     /// <summary>What removing <paramref name="model"/> frees: its weights and the shared files no other model holds.</summary>
     long FreedBytes(EmbeddedModel model);
@@ -60,11 +66,17 @@ public interface IEmbeddedLlm : IAsyncDisposable
     /// <summary>What a start under <paramref name="effective"/> would download for the llama.cpp runtime first: 0 when it is installed.</summary>
     long RuntimeBytesToDownload(AppSettingsData effective);
 
+    /// <summary>What <paramref name="backend"/>'s runtime would download: 0 when it is installed (2026-12-08, review fix #44: a partial's own backend).</summary>
+    long RuntimeBytesToDownload(LlamaBackend backend);
+
     /// <summary>Installs the runtime <paramref name="effective"/> needs and then <paramref name="model"/>; a result, never a throw but the caller's cancel.</summary>
     Task<ModelResult> InstallAsync(EmbeddedModel model, AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken);
 
-    /// <summary>Installs the runtime <paramref name="effective"/> needs alone (2026-12-07, a partial of it resumed from <c>/downloads</c>).</summary>
-    Task<ModelResult> EnsureRuntimeAsync(AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken);
+    /// <summary>
+    /// Installs the runtime <paramref name="effective"/> needs alone (2026-12-07, a partial of it resumed from <c>/downloads</c>), or
+    /// <paramref name="backend"/>'s when given (2026-12-08, review fix #44: a partial resumes its own backend, not the one in force now).
+    /// </summary>
+    Task<ModelResult> EnsureRuntimeAsync(AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken, LlamaBackend? backend = null);
 
     /// <summary>
     /// The server for <paramref name="model"/> under <paramref name="effective"/>, started if need be. Throws <see cref="EmbeddedLlmException"/>.
@@ -290,7 +302,9 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         }
     }
 
-    public long BytesToDownload(EmbeddedModel model) => _files.BytesToDownload(model);
+    public long BytesToDownload(EmbeddedModel model, bool drafter) => _files.BytesToDownload(model, drafter);
+
+    public int FilesToDownload(EmbeddedModel model, bool drafter) => _files.FilesToDownload(model, drafter);
 
     public long FreedBytes(EmbeddedModel model) => _files.FreedBytes(model);
 
@@ -304,6 +318,8 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     }
 
     public long RuntimeBytesToDownload(AppSettingsData effective) => _files.RuntimeBytesToDownload(Backend(effective).Backend);
+
+    public long RuntimeBytesToDownload(LlamaBackend backend) => _files.RuntimeBytesToDownload(backend);
 
     public long? GpuBytes() => _totalVram();
 
@@ -327,10 +343,10 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         return installed.Ok ? installed : ModelResult.Failed(installed.Path, EmbeddedLlmText.InstallFailed(model, installed.Detail));
     }
 
-    public async Task<ModelResult> EnsureRuntimeAsync(AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken)
+    public async Task<ModelResult> EnsureRuntimeAsync(AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken, LlamaBackend? backend = null)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        var runtime = await _files.EnsureRuntimeAsync(Backend(effective).Backend, phase, cancellationToken).ConfigureAwait(false);
+        var runtime = await _files.EnsureRuntimeAsync(backend ?? Backend(effective).Backend, phase, cancellationToken).ConfigureAwait(false);
         return runtime.Ok ? runtime : ModelResult.Failed(runtime.Path, EmbeddedLlmText.RuntimeFailed(runtime.Detail));
     }
 

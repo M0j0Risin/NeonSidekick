@@ -71,6 +71,38 @@ public sealed class SamplingCardsTests
         Assert.Equal("Qwen3.6", Card("qwen3.6-35b-a3b-uncensored").Name);
     }
 
+    /// <summary>#12: Qwen3's thinking-only and instruct or coder builds read their own one-set cards, ahead of the hybrid card.</summary>
+    [Theory]
+    [InlineData("Qwen/Qwen3-235B-A22B-Thinking-2507", "Qwen3 Thinking")]
+    [InlineData("qwen3-30b-a3b-thinking-2507-q4_k_m.gguf", "Qwen3 Thinking")]
+    [InlineData("Qwen/Qwen3-VL-8B-Thinking", "Qwen3 Thinking")]
+    [InlineData("Qwen/Qwen3-30B-A3B-Instruct-2507", "Qwen3 Instruct")]
+    [InlineData("qwen3-coder:30b", "Qwen3 Instruct")]
+    [InlineData("Qwen/Qwen3-Next-80B-A3B-Instruct", "Qwen3 Instruct")]
+    [InlineData("Qwen/Qwen3-VL-8B-Instruct", "Qwen3 Instruct")]
+    [InlineData("Qwen/Qwen3-8B", "Qwen3")]                         // the hybrid stays the hybrid
+    [InlineData("Qwen/Qwen3.6-35B-A3B-Instruct", "Qwen3.6")]      // a newer generation keeps its own card
+    public void Qwen3Builds_ReadTheirOwnCard(string id, string card) => Assert.Equal(card, SamplingCards.For(id)?.Name);
+
+    [Fact]
+    public void Qwen3Builds_CardsHoldOneSet()
+    {
+        Assert.Equal((0.6, 0.95, 20, 0.0), Four(SamplingCards.Qwen3Thinking.NoThinking));
+        Assert.Same(SamplingCards.Qwen3Thinking.Thinking, SamplingCards.Qwen3Thinking.NoThinking);
+        Assert.Equal((0.7, 0.8, 20, 0.0), Four(SamplingCards.Qwen3Instruct.Thinking));
+        Assert.Same(SamplingCards.Qwen3Instruct.Thinking, SamplingCards.Qwen3Instruct.NoThinking);
+    }
+
+    /// <summary>#61: an owner_ prefix (bartowski's file names) is read again from after its first underscore.</summary>
+    [Theory]
+    [InlineData("Qwen_Qwen3-8B-Q4_K_M.gguf", "Qwen3")]
+    [InlineData("bartowski/google_gemma-4-31b-it-GGUF", "Gemma 4")]
+    [InlineData("Qwen_Qwen3.6-35B-A3B-Q6_K_L.gguf", "Qwen3.6")]
+    public void AnOwnerPrefix_IsReadPast(string id, string card) => Assert.Equal(card, SamplingCards.For(id)?.Name);
+
+    [Fact]
+    public void AnUnderscoreWithNoFamilyAfterIt_StillHasNoCard() => Assert.Null(SamplingCards.For("mistral_7b-instruct"));
+
     private static SamplingCard Card(string id) => EmbeddedModelCatalog.Find(id)!.Card!;
 
     private static (double?, double?, int?, double?) Four(Settings.LlmSamplingEntry set) => (set.Temperature, set.TopP, set.TopK, set.MinP);

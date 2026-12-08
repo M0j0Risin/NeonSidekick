@@ -229,10 +229,22 @@ public sealed class ProcessForegroundTests : IDisposable
         run.ModelWaiting = false;
         Assert.Equal(" · moved to the background; the model hears when it ends", ProcessWindowText.Clause(run));
 
+        // Two parallel waits (2026-12-08, review fix #29): the first to end leaves the other named; an extra end never goes below none.
+        run.ModelWaiting = true;
+        run.ModelWaiting = true;
+        run.ModelWaiting = false;
+        Assert.True(run.ModelWaiting);
+        run.ModelWaiting = false;
+        run.ModelWaiting = false;
+        Assert.False(run.ModelWaiting);
+
         run.ModelWaiting = true;
         Assert.True(_registry.StopByUser(run));
         await run.Watched.WaitAsync(TimeSpan.FromSeconds(60));
-        Assert.Equal(" · moved to the background; the model hears when it ends", ProcessWindowText.Clause(run));   // ended: the wait is not named
+        // Ended (2026-12-08, review fix #135): the wait is not named, and the clause says what the model knows of the end.
+        Assert.Equal(" · moved to the background; the model hears of it next turn", ProcessWindowText.Clause(run));
+        _registry.Seen(run);
+        Assert.Equal(" · moved to the background; the model read its end", ProcessWindowText.Clause(run));
     }
 
     [WindowsFact]

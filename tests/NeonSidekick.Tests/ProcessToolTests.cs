@@ -418,6 +418,30 @@ public sealed class ProcessToolTests : IDisposable
         Assert.False(session.ModelWaiting);
     }
 
+    /// <summary>
+    /// The wait's last draw shows a prompt with no newline (2026-12-08, review fix #69), as the model's answer does; and lines the buffer dropped
+    /// before the wait could draw them are told to the view, never passed over (review fix #32).
+    /// </summary>
+    [WindowsFact]
+    public async Task Wait_DrawsTheUnfinishedPrompt_AndTellsTheViewOfDroppedLines()
+    {
+        var session = Start("set /p =ready? <nul& ping -n 60 127.0.0.1 >nul");
+        var view = new FakeShellRunView();
+        var calls = new List<(long Start, bool Waiting)>();
+        Assert.Contains("'ready?' seen", (string)(await Watched(view, calls).InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 60), ("until", "ready?"))))!);
+        Assert.Equal(["ready?"], view.Lines.Select(l => l.Trim()));
+        Assert.Equal(0, view.Gaps);
+        session.Kill();
+
+        var chatty = Start("for /L %i in (1,1," + (OutputBuffer.DefaultMaxLines + 50).ToString(System.Globalization.CultureInfo.InvariantCulture) + ") do @echo %i");
+        await chatty.Exited.WaitAsync(TimeSpan.FromSeconds(120));
+        var dropped = new FakeShellRunView();
+        await Watched(dropped, calls).InvokeAsync(Args(("action", "wait"), ("session_id", chatty.Id), ("timeout", 5)));
+        Assert.Equal(chatty.Output.FirstKeptLine - 1, dropped.Gaps);
+        Assert.True(dropped.Gaps >= 50);
+        Assert.Equal(OutputBuffer.DefaultMaxLines, dropped.Lines.Count);
+    }
+
     /// <summary>A wait's view ends, and the footer's flag drops, on a timeout, an until match and a cancel too (2026-12-07); the run keeps going.</summary>
     [WindowsFact]
     public async Task Wait_EndsItsViewAndItsFlag_OnTimeoutUntilAndCancel()

@@ -649,8 +649,11 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
             }
 
             string detail = read.Failure ?? (run.TimedOut ? $"stopped after {Llm.LlmTimeouts.Format(PdfReadTimeout)}" : ShortDetail(options, read));
-            // A read of the annotations alone that stopped keeps the batches that came back (2026-12-05, Item #22).
-            bool ok = read.Pages.Count > 0 || (read.Opened && read.Wanted == 0 && read.Failure is null && !run.TimedOut) || (read.Opened && read.Wanted == 0 && read.AnnotationsThrough > 0);
+            // A read of the annotations alone that stopped keeps the batches that came back (2026-12-05, Item #22): only when one did, a
+            // batch past AnnotationsFrom - 1 where the count is seeded (2026-12-08, review fix #126: a failed first batch from page 5 read
+            // as "no comments" with a backwards range "5–4").
+            bool ok = read.Pages.Count > 0 || (read.Opened && read.Wanted == 0 && read.Failure is null && !run.TimedOut)
+                || (read.Opened && read.Wanted == 0 && read.AnnotationsThrough >= Math.Max(1, options.AnnotationsFrom));
             if (!ok && read.Failure is null && !run.TimedOut)
             {
                 detail = await run.FailureAsync("it read no page", cancellationToken).ConfigureAwait(false);

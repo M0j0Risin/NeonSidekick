@@ -185,6 +185,11 @@ public sealed class ProcessMenuTests : IDisposable
         Assert.Equal(1, ProcessMenu.CursorAfter([a, c], b, 1));   // b went: the row it stood on
         Assert.Equal(1, ProcessMenu.CursorAfter([a, c], b, 5));   // in range
         Assert.Equal(0, ProcessMenu.CursorAfter([], b, 3));
+
+        // A gone run's row now a heading (2026-12-08, review fix #111): the nearest run, the one below first.
+        Assert.Equal(1, ProcessMenu.CursorAfter([null, a, null, c], b, 0));
+        Assert.Equal(3, ProcessMenu.CursorAfter([null, a, null, c], b, 2));
+        Assert.Equal(1, ProcessMenu.CursorAfter([null, a, null], b, 2));
     }
 
     [WindowsFact]

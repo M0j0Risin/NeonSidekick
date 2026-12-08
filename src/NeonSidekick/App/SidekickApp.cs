@@ -1205,7 +1205,8 @@ public sealed partial class SidekickApp
         var git = new Git.GitAccess(files, _time);
         var gitTools = ChatScreen.GitTools(git, () => EffectiveSettings);
         var vault = new Obsidian.ObsidianVault(() => EffectiveSettings.ObsidianVault, _time) { ShoppingListGuard = () => ChatScreen.ShoppingListGuarded(EffectiveSettings) };
-        var vaultTools = ChatScreen.ObsidianTools(vault, () => EffectiveSettings, headlessDeletes);
+        // Favorites kept from vault_delete too (2026-12-08, review fix #109), over the same headless store as the file tools'.
+        var vaultTools = ChatScreen.ObsidianTools(vault, () => EffectiveSettings, headlessDeletes, new Favorites.FavoriteFileHooks(() => HeadlessFavorites().Snapshot(), HeadlessFavorites));
         // Plan mode (2026-09-26), made here since the directory's to and the queries' to ask it (2026-10-15 the AD gaps plan, 2026-10-29 the Office writing plan).
         var plan = new Plans.PlanSession();
         Func<Files.SaveRoot> saveRoot = () => ChatScreen.SaveRootFor(EffectiveSettings.FileTools, plan.Active, files);
@@ -1378,7 +1379,9 @@ public sealed partial class SidekickApp
         // Plan mode (2026-09-26, made above): no pane to approve on, so a presented plan is saved and the user approves it with
         // /plan approve; the saved line is printed once the turn is over, never inside the streamed reply.
         var presentPlan = new Llm.Tools.PresentPlanTool(plan, files, _time, (_, _) => Task.FromResult(new Plans.PlanVerdict(Plans.PlanChoice.Saved)), () => HeadlessGapLimit(EffectiveSettings.PlanGapPasses), () => EffectiveSettings.PlanGapCleanPasses,
-            inlineLimit: () => Plans.RalphText.InlineLimit((session.ContextLength?.Tokens ?? 0) * Llm.ConversationCompactor.CharsPerToken));
+            inlineLimit: () => Plans.RalphText.InlineLimit((session.ContextLength?.Tokens ?? 0) * Llm.ConversationCompactor.CharsPerToken, Plans.PlanText.SizeLimitOf(EffectiveSettings)),
+            sizeLimit: () => Plans.PlanText.SizeLimitOf(EffectiveSettings));   // Plan size limit (2026-12-08, the user's ask)
+        plan.SizeLimit = () => Plans.PlanText.SizeLimitOf(EffectiveSettings);
         var planState = new HeadlessPlanState();
         // A resumed row's mark and made files (2026-11-21, feature idea #44): headless tracks neither, so they go back as they came.
         string? resumedMark = null;
@@ -2579,7 +2582,7 @@ public sealed partial class SidekickApp
                 var turnInputs = HeadlessInputs();
                 // What the turn was made of (2026-10-10): kept, so an advisor is offered this turn's read-only tools.
                 lastInputs = turnInputs;
-                ChatScreen.PrepareTurn(assistant, turnInputs, memory, persona, operata, vocalia, speechOutput: false, EffectiveSettings.LlmMaxToolIterations, ChatScreen.ContextGuardFor(EffectiveSettings, session.ContextLength, replyFloor: ChatScreen.PlanReplyFloor(plan, files)), skills with { Enabled = EffectiveSettings.AgentSkills, External = EffectiveSettings.AgentSkills && EffectiveSettings.ExternalSkills, ProjectFile = EffectiveSettings.ProjectFile, ProjectSource = HeadlessProjectSource() }, markdown: false, processes, EffectiveSettings.LlmPreserveThinking, LlmSampling.Resolve(EffectiveSettings, session.Endpoint?.ModelId));
+                ChatScreen.PrepareTurn(assistant, turnInputs, memory, persona, operata, vocalia, speechOutput: false, EffectiveSettings.LlmMaxToolIterations, ChatScreen.ContextGuardFor(EffectiveSettings, session.ContextLength, replyFloor: ChatScreen.PlanReplyFloor(plan, files)), skills with { Enabled = EffectiveSettings.AgentSkills, External = EffectiveSettings.AgentSkills && EffectiveSettings.ExternalSkills, ProjectFile = EffectiveSettings.ProjectFile, ProjectSource = HeadlessProjectSource() }, markdown: false, processes, EffectiveSettings.LlmPreserveThinking, session.ResolveSampling(EffectiveSettings));
                 assistant.ThinkingInFlightOnly = Assistant.InFlightOnlyWire(session.Endpoint?.BaseUrl);
                 // An MCP result's pictures to a model that can't see them (2026-11-21, feature idea #31), as the screen does.
                 assistant.ToolPicturesUnseen = ChatScreen.UnseenMcpPictures(session.SeesPictures, assistant.Tools);
@@ -3079,7 +3082,7 @@ public sealed partial class SidekickApp
                 state.Draft = null;
                 // The plan on disk measured (2026-11-18, known problems up front), as the screen's BeginGapPass does.
                 return Plans.PlanText.GapPassMessage(path, loop.Pass, loop.Limit, offered ? loop.PassReviewer : Plans.PlanReviewer.Model, loop.CleanStreak,
-                    firstBody is null ? null : Plans.PlanFit.Structural(firstBody), firstBody is null ? null : Plans.PlanDocument.CapChars(firstBody));
+                    firstBody is null ? null : Plans.PlanFit.Structural(firstBody), firstBody is null ? null : Plans.PlanDocument.CapChars(firstBody), Plans.PlanText.SizeLimitOf(EffectiveSettings));
             }
 
             case ChatScreen.PlanCommand.Show:
@@ -3328,7 +3331,7 @@ public sealed partial class SidekickApp
             loop.BeginPass(body, meter, offered);
             ChatScreen.LogGapFocus(loop);
             return Plans.PlanText.GapPassMessage(path!, loop.Pass, loop.Limit, offered ? loop.PassReviewer : Plans.PlanReviewer.Model, loop.CleanStreak,
-                body is null ? null : Plans.PlanFit.Structural(body), body is null ? null : Plans.PlanDocument.CapChars(body));
+                body is null ? null : Plans.PlanFit.Structural(body), body is null ? null : Plans.PlanDocument.CapChars(body), Plans.PlanText.SizeLimitOf(EffectiveSettings));
         }
 
         plan.StopClosing();

@@ -37,7 +37,8 @@ public sealed class DocumentCompareTests
     public void APdfWrappedOtherwise_AgainstWordsMarkdown_IsTheSame_HyphensJoined_MarksIgnored()
     {
         var pdf = DocumentCompare.FromPages([(1, "Terms\nThe buyer pays on re-\nceipt of the invoice. Payment is due\nwithin 30 days."), (2, "Disputes go to the courts\nof Ohio. See [the] rules.")]);
-        var word = DocumentCompare.FromMarkdown("# Terms\n\nThe buyer pays on receipt of the invoice. Payment is due within 30 days.\n\n- Disputes go to the courts of Ohio. See \\[the\\] [rules](https://example.com).", paragraphs: false);
+        // The reader escapes brackets only in a link's text (2026-12-08, review fix #91): "[the]" in the body is written as it is.
+        var word = DocumentCompare.FromMarkdown("# Terms\n\nThe buyer pays on receipt of the invoice. Payment is due within 30 days.\n\n- Disputes go to the courts of Ohio. See [the] [rules](https://example.com).", paragraphs: false);
 
         Assert.Empty(Diff(pdf, word).Hunks);
     }
@@ -95,6 +96,32 @@ public sealed class DocumentCompareTests
         var units = DocumentCompare.FromText("One. Two runs\non. Three.\nFour.", paragraphs: false);
 
         Assert.Equal([("One.", "line 1"), ("Two runs on.", "line 1"), ("Three.", "line 2"), ("Four.", "line 3")], units.Select(u => (u.Text, u.Where)));
+    }
+
+    /// <summary>#91: a UNC path's backslashes and a table's escapes are read once; only a link's text is unescaped.</summary>
+    [Fact]
+    public void AWordSidesBackslashes_AreKept_AndATableIsUnescapedOnce()
+    {
+        var word = DocumentCompare.FromMarkdown("The share is \\\\server\\docs today. See [a \\[b\\] c](https://x.test) now.\n\n| \\\\\\\\host\\\\x | y |", paragraphs: true);
+        Assert.Equal(["The share is \\\\server\\docs today.", "See a [b] c now.", "\\\\host\\x y"], word.Select(u => u.Text));
+
+        var text = DocumentCompare.FromText("The share is \\\\server\\docs today.", paragraphs: false);
+        Assert.Empty(Diff(DocumentCompare.FromMarkdown("The share is \\\\server\\docs today.", paragraphs: false), text).Hunks);
+    }
+
+    /// <summary>#51: a compound joined over a line's end on one side matches the other's hyphenated one, each shown as written.</summary>
+    [Fact]
+    public void ACompoundJoinedAtALinesEnd_MatchesItsHyphenatedSelf()
+    {
+        var pdf = DocumentCompare.FromPages([(1, "The unit is self-\ncontained and small. It ships today.")]);
+        var word = DocumentCompare.FromMarkdown("The unit is self-contained and small. It ships tomorrow.", paragraphs: false);
+        Assert.Equal("The unit is selfcontained and small.", pdf[0].Text);
+
+        var hunk = Assert.Single(Diff(pdf, word).Hunks);
+
+        Assert.Equal(["  The unit is self-contained and small.", "- It ships today.", "+ It ships tomorrow."], hunk.Lines);
+        Assert.Equal("selfcontained", DocumentCompare.Key("self-contained"));
+        Assert.Equal("a - b 3-4", DocumentCompare.Key("a - b 3-4"));   // a dash between words or digits stays
     }
 
     [Fact]

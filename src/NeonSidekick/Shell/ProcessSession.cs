@@ -156,15 +156,31 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
 
     /// <summary>
     /// The model's <c>process wait</c> holds its turn on this run (2026-12-07, the user's ask): <c>/process</c>' footer says so while it runs.
-    /// Set for the wait's span, cleared before the wait's result is built.
+    /// Set for the wait's span, cleared before the wait's result is built. A count of the waits since 2026-12-08 (review fix #29): of two
+    /// parallel waits, the first to end no longer clears it for the other. Setting true or false begins or ends one wait.
     /// </summary>
     public bool ModelWaiting
     {
-        get => Volatile.Read(ref _modelWaiting);
-        internal set => Volatile.Write(ref _modelWaiting, value);
+        get => Volatile.Read(ref _modelWaiters) > 0;
+        internal set
+        {
+            if (value)
+            {
+                Interlocked.Increment(ref _modelWaiters);
+                return;
+            }
+
+            // Never below none: an end with no wait begun is nothing.
+            int was;
+            do
+            {
+                was = Volatile.Read(ref _modelWaiters);
+            }
+            while (was > 0 && Interlocked.CompareExchange(ref _modelWaiters, was - 1, was) != was);
+        }
     }
 
-    private bool _modelWaiting;
+    private int _modelWaiters;
 
     /// <summary>Whether <see cref="Kill"/> ended it (a timeout, a <c>kill</c>, the app's exit) rather than its own exit.</summary>
     public bool Killed { get; private set; }

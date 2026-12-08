@@ -37,6 +37,51 @@ public partial class ChatScreenTests
         Assert.Equal(total, _hotkeyProbe.Asked.Count);
     }
 
+    /// <summary>
+    /// A held chord the app received this session (2026-12-08, the user's ask and pick): Ctrl+Alt+S, held by the probe, opened <c>/skills</c>, so
+    /// <c>/keycheck</c> reads it <c>held · passed</c> under the reached-only header.
+    /// </summary>
+    [Fact]
+    public async Task KeyCheck_AHeldChordTheAppReceived_ReadsHeldPassed()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _hotkeyProbe = new FakeHotkeyProbe();
+        _hotkeyProbe.Held.Add(new KeyChord(true, true, false, ConsoleKey.S));
+        _console.Profile.Width = 120;
+        _console.Profile.Height = 60;
+        _geometry = new ScreenGeometry(() => null);
+        _console.Input.PushKey(Keys.CtrlAltS);   // the skills pane
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/keycheck");
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        int total = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "").Select(r => r.Pair), null).Count;
+        Assert.Contains(KeyCheckText.Header(0, total, reached: 1), output);
+        Assert.Contains(KeyCheckText.HeldWord + " · " + KeyCheckText.PassedWord, output);
+        Assert.DoesNotContain(KeyCheckText.Header(1, total), output);
+    }
+
+    /// <summary>Without the keystroke the held chord stays held, under the "may take" header (2026-12-08).</summary>
+    [Fact]
+    public async Task KeyCheck_AHeldChordNeverTyped_StaysHeld()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _hotkeyProbe = new FakeHotkeyProbe();
+        _hotkeyProbe.Held.Add(new KeyChord(true, true, false, ConsoleKey.S));
+        PushLine("/keycheck");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        int total = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "").Select(r => r.Pair), null).Count;
+        Assert.Contains("· " + KeyCheckText.Header(1, total), output);
+        Assert.Contains("may take those keys", output);
+        Assert.DoesNotContain(KeyCheckText.PassedWord, output);
+    }
+
     [Fact]
     public async Task KeyCheck_WithoutThePane_TheLinesAsNotices()
     {

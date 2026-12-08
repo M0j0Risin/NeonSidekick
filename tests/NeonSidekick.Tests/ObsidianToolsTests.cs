@@ -136,6 +136,25 @@ public sealed class ObsidianToolsTests : IDisposable
         Assert.Equal("deleted Plan.md (moved to .trash/Plan 1.md); nothing links to it", ObsidianText.Note(ObsidianText.Deleted("Plan.md", ".trash/Plan 1.md", [])));
     }
 
+    /// <summary>A favorite in the vault is refused, as the file tools' delete refuses it (2026-12-08, review fix #109); another attachment still goes.</summary>
+    [Fact]
+    public async Task Delete_RefusesAFavorite()
+    {
+        using var cache = Computers.ConfigCache.Scope();
+        _settings.ObsidianAllowDelete = true;
+        Put("assets/cat.png", "png");
+        Put("assets/dog.png", "png");
+        var store = new Favorites.PictureFavorites(Path.Combine(_dir, "profile"));
+        Assert.Equal(Favorites.FavoriteOutcome.Done, store.Add(Path.Combine(_root, "assets", "cat.png"), null, out _));
+        var tools = App.ChatScreen.ObsidianTools(_vault, () => _settings, favorites: new Favorites.FavoriteFileHooks(store.Snapshot, () => store));
+        var delete = tools.OfType<VaultDeleteTool>().Single();
+
+        string refused = (string)(await delete.InvokeAsync(Args(("note", "assets/cat.png"))))!;
+        Assert.Equal(Favorites.FavoritesText.ToolError + Favorites.FavoritesText.DeleteRefusedLine("cat.png"), refused);
+        Assert.True(File.Exists(Path.Combine(_root, "assets", "cat.png")));
+        Assert.StartsWith("deleted assets/dog.png", (string)(await delete.InvokeAsync(Args(("note", "assets/dog.png"))))!, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Delete_TakesAnAttachmentByItsPath_KeepingItsExtension()
     {

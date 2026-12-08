@@ -63,6 +63,49 @@ public sealed class KeySource : IAnsiConsoleInput
     private readonly object _wakeGate = new();
     private CancellationTokenSource? _wake;
 
+    // The chords that reached the app from the console this session (2026-12-08, the user's ask and pick: the key check's "held · passed").
+    private readonly HashSet<Hotkeys.KeyChord> _arrived = [];
+    private readonly Lock _arrivedGate = new();
+
+    /// <summary>
+    /// Whether <paramref name="chord"/> reached the app from the console this session (2026-12-08, the user's ask and pick: <c>/keycheck</c> called
+    /// Ctrl+Alt+S held, though it has always opened <c>/skills</c>; a program that registered a chord may still pass the key on). Only a real
+    /// keystroke counts: a posted event (the Web UI's, a pane's) and a home-bar click never do. Safe from any thread.
+    /// </summary>
+    public bool Arrived(Hotkeys.KeyChord chord)
+    {
+        lock (_arrivedGate)
+        {
+            return _arrived.Contains(chord);
+        }
+    }
+
+    /// <summary>
+    /// Notes a console event for <see cref="Arrived"/>: a key with Ctrl or Alt held, or a bare key that can be push-to-talk
+    /// (<see cref="App.SettingsMenu.PushToTalkKeys"/>), the only keys the check asks about. Called where the console's events are read:
+    /// <see cref="ReadInputAsync"/> and <see cref="WatchAsync"/>.
+    /// </summary>
+    private void NoteArrived(InputEvent? e)
+    {
+        if (e is not InputEvent.Key { Info: var info })
+        {
+            return;
+        }
+
+        bool ctrl = (info.Modifiers & ConsoleModifiers.Control) != 0;
+        bool alt = (info.Modifiers & ConsoleModifiers.Alt) != 0;
+        bool shift = (info.Modifiers & ConsoleModifiers.Shift) != 0;
+        if (!ctrl && !alt && (shift || !App.SettingsMenu.IsPushToTalkCandidate(info.Key)))
+        {
+            return;
+        }
+
+        lock (_arrivedGate)
+        {
+            _arrived.Add(new Hotkeys.KeyChord(ctrl, alt, shift, info.Key));
+        }
+    }
+
     // The pane requests (RequestPaneAsync), posted from the turn task and served by the watcher:
     // the queue, the signal the no-keyboard wait wakes on, and whether a watcher runs at all.
     private readonly object _requestGate = new();
@@ -512,6 +555,7 @@ public sealed class KeySource : IAnsiConsoleInput
                     if (_posted.IsEmpty && _commands.IsEmpty)
                     {
                         e = await _events.ReadAsync(wake.Token).ConfigureAwait(false);
+                        NoteArrived(e);
                     }
                     else
                     {
@@ -1039,6 +1083,7 @@ public sealed class KeySource : IAnsiConsoleInput
                     try
                     {
                         e = _events.Read();
+                        NoteArrived(e);
                     }
                     catch (InvalidOperationException)
                     {
@@ -1225,17 +1270,8 @@ public sealed class KeySource : IAnsiConsoleInput
         }
         finally
         {
-            // The list does not outlive the watch; the draft does (the idle read draws it again).
-            editor?.CloseList();
-            // The buttons are left to the spinner's end (EndBusy lays the row out again): a turn's watch ends just before its spinner, and
-            // a refresh here would take the ☺ off only for that end to bring it back, a blink. A click on them meanwhile waits for the idle read.
-            Volatile.Write(ref _editor, previous);
-            if (previous is not null && !ReferenceEquals(previous, editor))
-            {
-                // An outer watch's live row handed back (2026-12-05, review #4: the load's wait under a turn, no editor of its own, hid the
-                // buttons at its start and left them hidden): they come back with it.
-                Mirror?.RefreshInputButtons();
-            }
+            // First (2026-12-08, review fix #34, reopening review #37): a throw from the row's calls below must never leave the watch standing,
+            // or an ask_user request posted after it would wait for a watcher that is gone.
             lock (_requestGate)
             {
                 // A request the watcher never reached is cancelled, never left for the next turn; so is a press (2026-11-12).
@@ -1244,6 +1280,24 @@ public sealed class KeySource : IAnsiConsoleInput
                 while (_requests.TryDequeue(out var request))
                 {
                     request.Done.TrySetCanceled();
+                }
+            }
+
+            try
+            {
+                // The list does not outlive the watch; the draft does (the idle read draws it again).
+                editor?.CloseList();
+            }
+            finally
+            {
+                // The buttons are left to the spinner's end (EndBusy lays the row out again): a turn's watch ends just before its spinner, and
+                // a refresh here would take the ☺ off only for that end to bring it back, a blink. A click on them meanwhile waits for the idle read.
+                Volatile.Write(ref _editor, previous);
+                if (previous is not null && !ReferenceEquals(previous, editor))
+                {
+                    // An outer watch's live row handed back (2026-12-05, review #4: the load's wait under a turn, no editor of its own, hid the
+                    // buttons at its start and left them hidden): they come back with it.
+                    Mirror?.RefreshInputButtons();
                 }
             }
         }

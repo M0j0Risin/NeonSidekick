@@ -278,12 +278,16 @@ public static partial class HfQuants
 
     /// <summary>
     /// The range a footer shows: <c>Q2_K–Q8_0 · BF16</c> (the low and high weight quants, then the full-precision ones). The low labels are taken
-    /// distinct (2026-12-06), so a repo of one shared label reads <c>NVFP4</c>, not <c>NVFP4–NVFP4</c>.
+    /// distinct (2026-12-06), so a repo of one shared label reads <c>NVFP4</c>, not <c>NVFP4–NVFP4</c>. The endpoints go by <see cref="Bits"/>
+    /// (2026-12-08, review fix #52: the list's order mixed exact bytes with a bits estimate, and a label with no bits sorted last as if 99 bits,
+    /// so it read as the high end); a label with no bits is never an endpoint, unless no label has bits.
     /// </summary>
     public static string Range(HfQuantSet set)
     {
         ArgumentNullException.ThrowIfNull(set);
-        var low = set.Quants.Where(q => !IsFull(q.Label)).Select(q => q.Label).Distinct(StringComparer.Ordinal).ToList();
+        var labels = set.Quants.Where(q => !IsFull(q.Label)).Select(q => q.Label).Distinct(StringComparer.Ordinal).ToList();
+        var known = labels.Where(l => Bits(l) is not null).OrderBy(l => Bits(l)!.Value).ToList();
+        var low = known.Count > 0 ? known : labels;
         var full = set.Quants.Where(q => IsFull(q.Label)).Select(q => q.Label).Distinct(StringComparer.Ordinal).ToList();
         var parts = new List<string>();
         if (low.Count == 1)

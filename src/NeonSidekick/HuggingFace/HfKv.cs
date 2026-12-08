@@ -43,12 +43,14 @@ public static class HfKv
 
     /// <summary>
     /// The cache's shape and the model's window from one header (2026-12-06, one reading for <c>hf_repo</c>'s and <c>/server</c>'s): <see cref="Of"/>
-    /// and its <c>context_length</c>; both null for a header with no architecture.
+    /// and its <c>context_length</c>; both null for a header with no architecture. The window is kept only in 1..<see cref="int.MaxValue"/>
+    /// (2026-12-08, review fix #19): a u64 past <see cref="long.MaxValue"/> reads negative, and <see cref="Context"/> handed it back as the
+    /// context of a model whose every layer slides.
     /// </summary>
     public static (HfKvShape? Shape, long? Window) FromHeader(GgufHeader header)
     {
         ArgumentNullException.ThrowIfNull(header);
-        return (Of(header), header.ArchNumber("context_length"));
+        return (Of(header), header.ArchNumber("context_length") is { } window and > 0 and <= int.MaxValue ? window : null);
     }
 
     /// <summary>The cache's shape for <paramref name="header"/>, or null.</summary>
@@ -70,7 +72,9 @@ public static class HfKv
         long? interval = header.ArchNumber("full_attention_interval");
         if (recurrent is not null || interval is not null || IntervalHybrids.Contains(arch))
         {
-            int every = (int)Math.Max(1, interval ?? DefaultFullAttentionInterval);
+            // Clamped to 1..layers before the cast (2026-12-08, review fix #18): a header's interval of 2^32 (or any multiple) cast to int read 0
+            // and divided by zero below, throwing out of hf_repo, the Files tab and /server's rows. Past the layer count it means "none full" anyway.
+            int every = (int)Math.Clamp(interval ?? DefaultFullAttentionInterval, 1, layers);
             for (int i = 0; i < layers; i++)
             {
                 holds[i] = i >= main || (recurrent is not null && i < recurrent.Length ? !recurrent[i] : (i + 1) % every == 0);
@@ -104,7 +108,8 @@ public static class HfKv
         long? valueLength = header.ArchNumber("attention.value_length");
         if (keyLength is null || valueLength is null)
         {
-            long maxHeads = heads?.Max() ?? 0;
+            // An empty head_count array gives no head count, not a throw from Max (2026-12-08, review fix #54).
+            long maxHeads = heads is { Length: > 0 } ? heads.Max() : 0;
             if (embedding is not > 0 || maxHeads <= 0)
             {
                 return null;
@@ -233,6 +238,25 @@ public static class HfKv
     }
 
     /// <summary>
+    /// Whether <paramref name="roomBytes"/> holds a set <c>Embedded context size</c> of <paramref name="setContext"/> at <paramref name="precision"/>:
+    /// the raw capacity (room − sliding) ÷ per token, both at the precision's factor, against the set size (2026-12-08, review fix #133). The set
+    /// path compared the size to <see cref="Context"/>'s answer, rounded down to a 1k step, floored and capped at the model's window, so a set
+    /// size that fits (or one past the window, which the launch passes as is) read <c>—</c> and turned the row's mark to 🐢 or 🚫.
+    /// </summary>
+    public static bool Holds(HfKvShape shape, long roomBytes, KvPrecision precision, long setContext)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        double factor = EmbeddedKvCache.Factor(precision);
+        double left = roomBytes - shape.SlidingBytes * factor;
+        if (left <= 0)
+        {
+            return false;
+        }
+
+        return shape.FullBytesPerToken <= 0 || left / (shape.FullBytesPerToken * factor) >= setContext;
+    }
+
+    /// <summary>
     /// The context a row shows, following its fit mark (2026-12-06, the user's ask: the mark and the column used two sums and could disagree):
     /// 🚫 <see cref="FitMark.WontFit"/> a pick with no context (<c>—</c>); 🐢 <see cref="FitMark.PartlyCpu"/> null (blank: llama.cpp moves layers
     /// to the CPU and keeps a context, so a GPU-room estimate means nothing there); ✅/⚠️ or no mark, <paramref name="pick"/>'s own. Shared by
@@ -272,15 +296,16 @@ public static class HfKv
         int set = EmbeddedContextSize.Effective(effective.EmbeddedContextSize);
         if (EmbeddedKvCache.Fixed(effective.EmbeddedKvCache) is { } fixedPrecision)
         {
-            long? got = Context(shape, roomBytes, fixedPrecision, modelContext);
-            return new HfContextPick(fixedPrecision, set > 0 ? got >= set ? set : null : got);
+            return new HfContextPick(fixedPrecision, set > 0
+                ? Holds(shape, roomBytes, fixedPrecision, set) ? set : null
+                : Context(shape, roomBytes, fixedPrecision, modelContext));
         }
 
         if (set > 0)
         {
             foreach (var precision in EmbeddedKvCache.FitOrder)
             {
-                if (Context(shape, roomBytes, precision, modelContext) >= set)
+                if (Holds(shape, roomBytes, precision, set))
                 {
                     return new HfContextPick(precision, set);
                 }

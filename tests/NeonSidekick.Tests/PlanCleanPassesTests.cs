@@ -25,6 +25,7 @@ public class PlanCleanPassesTests : IDisposable
     private readonly List<PlanPresentation> _presented = new();
     private PlanVerdict _verdict = new(PlanChoice.Refine);
     private readonly PresentPlanTool _tool;
+    private int _sizeLimit = PlanText.PlanSizeLimit;   // Plan size limit (2026-12-08): the tool reads it at each call
 
     // Steps with their Done when lines (2026-10-22): a clean pass on a plan with a structural problem is refused (PlanText.ShapeCleanResult).
     private const string Plan = "# Guide\n\n## Steps\n- [ ] Write it\n  Done when: guide.md exists\n";
@@ -41,7 +42,7 @@ public class PlanCleanPassesTests : IDisposable
         {
             _presented.Add(plan);
             return Task.FromResult(_verdict);
-        }, () => 5, () => 2);
+        }, () => 5, () => 2, sizeLimit: () => _sizeLimit);
     }
 
     public void Dispose()
@@ -1147,6 +1148,53 @@ public class PlanCleanPassesTests : IDisposable
         Assert.Equal(PlanText.OverCapResult(PlanDocument.CapChars(PlanDocument.SavedBody("Guide", Over(20)))), await _tool.InvokeAsync(PlanGapLoopTests.Args("Guide", Over(20), new[] { "More context" })));
     }
 
+    /// <summary>A plan whose body takes about <paramref name="chars"/> characters, its steps whole.</summary>
+    private static string Sized(int chars) => "# Guide\n\n## Context\n\n" + new string('x', chars) + "\n\n## Steps\n- [ ] Write it\n  Done when: guide.md exists\n- [ ] Test it\n  Done when: the guide's check passes\n";
+
+    /// <summary>The cap follows <c>Plan size limit</c> (2026-12-08, the user's ask): a raised one saves a revision the default would send back.</summary>
+    [Fact]
+    public async Task Tool_ARaisedSizeLimit_SavesARevisionOverTheDefault()
+    {
+        _sizeLimit = 30_000;
+        var loop = await PassOneAsync();
+        int chars = PlanDocument.CapChars(PlanDocument.SavedBody("Guide", Sized(25_000)));
+
+        object? saved = await _tool.InvokeAsync(PlanGapLoopTests.Args("Guide", Sized(25_000), new[] { "Add context" }));
+
+        Assert.Equal(2, _session.Revision);
+        Assert.True(loop.CapRefusalLeft);
+        Assert.Contains(PlanText.SizeSentence(chars, 30_000), (string)saved!);
+        Assert.Contains("under the 30,000 limit", (string)saved!);
+    }
+
+    [Fact]
+    public async Task Tool_ALoweredSizeLimit_SendsARevisionBackOnce()
+    {
+        _sizeLimit = 15_000;
+        var loop = await PassOneAsync();
+        int chars = PlanDocument.CapChars(PlanDocument.SavedBody("Guide", Sized(16_000)));
+
+        object? refused = await _tool.InvokeAsync(PlanGapLoopTests.Args("Guide", Sized(16_000), new[] { "Add context" }));
+
+        Assert.Equal(PlanText.OverCapResult(chars, 15_000), refused);
+        Assert.Contains("over the 15,000 limit", (string)refused!);
+        Assert.Equal(1, _session.Revision);
+        Assert.False(loop.CapRefusalLeft);
+        await _tool.InvokeAsync(PlanGapLoopTests.Args("Guide", Sized(16_000), new[] { "Add context" }));
+        Assert.Equal(2, _session.Revision);   // once a pass: the next call is saved
+    }
+
+    [Fact]
+    public void Tool_TheSchema_NamesTheLimitInForce()
+    {
+        string Markdown() => _tool.JsonSchema.GetProperty("properties").GetProperty("markdown").GetProperty("description").GetString()!;
+
+        Assert.StartsWith("The whole plan as Markdown, under 20,000 characters:", Markdown());
+        _sizeLimit = 45_000;
+        Assert.StartsWith("The whole plan as Markdown, under 45,000 characters:", Markdown());   // a change mid-session reaches the next request
+        Assert.Contains("under 12,000 characters", PresentPlanTool.SchemaFor(12_000).GetProperty("properties").GetProperty("markdown").GetProperty("description").GetString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Tool_ARevisionUnderTheCap_NeverSpendsTheRefusal()
     {
@@ -1175,8 +1223,8 @@ public class PlanCleanPassesTests : IDisposable
         Assert.DoesNotContain("on disk at", PlanText.GapPassMessage("p.md", 2, 5, PlanReviewer.Model, 0, null, 20_000));
         Assert.DoesNotContain("Each is a gap", PlanText.GapPassMessage("p.md", 2, 5, PlanReviewer.Model, 0, null, 20_500));   // a sentence of its own, not a measured gap
         string advisor = PlanText.GapReviewLines(new PlanGapState(2, 5, PlanReviewer.Advisor), advisorsOffered: true);
-        Assert.Contains("then close what they name. " + PlanText.AdvisorFitLine, advisor);
-        Assert.Equal("Fold what they name in within the 20,000 limit: trim restatement to make room.", PlanText.AdvisorFitLine);
+        Assert.Contains("then close what they name. " + PlanText.AdvisorFitLine(), advisor);
+        Assert.Equal("Fold what they name in within the 20,000 limit: trim restatement to make room.", PlanText.AdvisorFitLine());
     }
 
     // ── A clean report that changes steps never ends the review (2026-11-24) ─

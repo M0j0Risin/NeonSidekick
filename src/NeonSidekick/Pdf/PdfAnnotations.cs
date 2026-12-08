@@ -47,17 +47,29 @@ public static class PdfAnnotations
         var seen = new HashSet<PdfAnnotation>(ReferenceEqualityComparer.Instance);
 
         // The text an annotation covers with its group's members joined in, the members then seen: folded in, never listed again (review #22).
+        // 2026-12-08, review fix #115: the group walked whole, a member grouped to a member folded in too (breadth first, without recursion,
+        // each annotation once, so a cycle ends), never left listed as a stray mark with its text missing from the group.
         string Covered(PdfAnnotation a)
         {
             seen.Add(a);
-            string covered = a.Covered;
-            if (a.Id.Length > 0 && groups.TryGetValue(a.Id, out var members))
+            var parts = new List<string> { a.Covered };
+            var queue = new Queue<PdfAnnotation>([a]);
+            while (queue.Count > 0)
             {
-                covered = string.Join(" … ", new[] { covered }.Concat(members.Select(m => m.Covered)).Where(c => c.Length > 0));
-                seen.UnionWith(members);
+                var next = queue.Dequeue();
+                if (next.Id.Length == 0 || !groups.TryGetValue(next.Id, out var members))
+                {
+                    continue;
+                }
+
+                foreach (var member in members.Where(m => seen.Add(m)))
+                {
+                    parts.Add(member.Covered);
+                    queue.Enqueue(member);
+                }
             }
 
-            return covered;
+            return string.Join(" … ", parts.Where(c => c.Length > 0));
         }
 
         List<PdfAnnotation> Kids(PdfAnnotation a) => a.Id.Length > 0 && replies.TryGetValue(a.Id, out var list) ? [.. list.Where(k => !seen.Contains(k))] : [];

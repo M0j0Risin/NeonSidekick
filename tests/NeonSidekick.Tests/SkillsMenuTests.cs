@@ -53,6 +53,8 @@ public partial class SkillsMenuTests : IDisposable
     /// <summary>The scope page's project row's level (2026-11-23): the working folder unless a test hides the row; the bin a project skill's delete uses.</summary>
     private bool _projectTarget = true;
     private FakeRecycleBin? _bin;
+    /// <summary>Whether the menu gets the view seam (2026-12-08): every page's view row and the trust question's View; off for a menu built without it.</summary>
+    private bool _withView = true;
     private NeonSidekick.CustomCommands.CustomCommandRoots? _commandRoots;   // convert and clone as a command (2026-11-28, Item #14)
     private int _commandsChanged;
 
@@ -161,7 +163,7 @@ public partial class SkillsMenuTests : IDisposable
         var settings = Settings(pane, keys, menuPane);
         var menu = new SkillsMenu(Facts, _settings, settings, new TranscriptRenderer(pane), menuPane, new InputLine(pane, keys), OpenFile, _usage,
             versions: _versions, restore: _versions is null ? null : Restore, forget: _forget,
-            catalog: _projectSource is null ? null : _catalog, trust: _projectTrust, view: (label, tabs, _) => { _viewed.Add(label); _viewedContent.Add(tabs[^1].Content()); _viewedTabs.Add(tabs); _onView?.Invoke(label); return Task.CompletedTask; },
+            catalog: _projectSource is null ? null : _catalog, trust: _projectTrust, view: !_withView ? null : (label, tabs, _) => { _viewed.Add(label); _viewedContent.Add(tabs[^1].Content()); _viewedTabs.Add(tabs); _onView?.Invoke(label); return Task.CompletedTask; },
             bin: _bin is null ? null : () => _bin, session: _session,
             commandRoots: _commandRoots is null ? null : () => _commandRoots, commandsChanged: () => _commandsChanged++,
             draftReady: _draftReady, draft: _draft);   // new skill… (2026-11-30, Item #27)
@@ -317,7 +319,7 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, _) = PaneMenu();
         Push(Keys.Enter);                       // the scope page, on profile
-        Push(Keys.Down, Keys.Down, Keys.Enter); // global, then past the rule to move
+        Push(Keys.Down, Keys.Down, Keys.Enter); // global, then past the rule to view (2026-12-08): the page again after it
         Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -326,7 +328,9 @@ public partial class SkillsMenuTests : IDisposable
         int global = Array.FindLastIndex(lines, l => l.StartsWith("  global   ", StringComparison.Ordinal));
         Assert.True(global >= 0, Output);
         Assert.Equal(Rule(100), lines[global + 1]);
-        Assert.Contains(Markup.Remove(SkillsMenu.MoveRow), lines[global + 2]);
+        Assert.Contains(Markup.Remove(SkillsMenu.ViewRow), lines[global + 2]);   // view, the first act (2026-12-08)
+        Assert.Contains(Markup.Remove(SkillsMenu.MoveRow), lines[global + 3]);
+        Assert.Single(_viewed);
         Assert.DoesNotContain(SkillsMenu.MovePrompt("haiku", SkillScope.Profile, SkillScope.Global), Output);
     }
 
@@ -338,7 +342,7 @@ public partial class SkillsMenuTests : IDisposable
         _versions = _ => [];
         var (menu, _) = PaneMenu();
         Push(Keys.Enter);                                            // the scope page
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // revert
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // revert
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -365,7 +369,7 @@ public partial class SkillsMenuTests : IDisposable
         _versions = _ => kept;
         var (menu, _) = PaneMenu();
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // revert: the list
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // revert: the list
         Push(Keys.Enter, Keys.Enter);                                // the cursor's: the model's; No (asked since later on 2026-10-07): the list again
         Push(Keys.Enter, Keys.Down, Keys.Enter);                     // the model's again, Yes
         Push(Keys.Escape);
@@ -420,7 +424,7 @@ public partial class SkillsMenuTests : IDisposable
         var removing = kept[1];
         var (menu, _) = PaneMenu();
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // revert: the list, the cursor on v2 (the newest not current)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // revert: the list, the cursor on v2 (the newest not current)
         Push(Keys.Char('d'), Keys.Enter);                            // No: kept
         Push(Keys.Char('d'), Keys.Down, Keys.Enter);                 // Yes
         Push(Keys.Escape, Keys.Escape);
@@ -450,7 +454,7 @@ public partial class SkillsMenuTests : IDisposable
         var kept = ForgettableVersions(File.ReadAllText(Path.Combine(_roots.Profile, "haiku", SkillCatalog.FileName)));
         var (menu, _) = PaneMenu();
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // revert: the list, the cursor on v2 (the newest not current)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // revert: the list, the cursor on v2 (the newest not current)
         Push(Keys.Delete, Keys.Enter);                               // No: kept
         Push(Keys.Delete, Keys.Down, Keys.Enter);                    // Yes
         Push(Keys.Escape, Keys.Escape);
@@ -473,7 +477,7 @@ public partial class SkillsMenuTests : IDisposable
         var kept = ForgettableVersions(File.ReadAllText(Path.Combine(_roots.Profile, "haiku", SkillCatalog.FileName)));
         var (menu, _) = PaneMenu();
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);
         Push(Keys.Char('c'), Keys.Down, Keys.Enter);                 // Yes
         Push(Keys.Escape);
 
@@ -668,11 +672,11 @@ public partial class SkillsMenuTests : IDisposable
     /// <summary>The scope page's project row: down twice from profile (profile, global, project), then Yes.</summary>
     private void PushMoveToProject() => Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);
 
-    /// <summary>The project sub-tab's first skill's page, its delete row (edit, copy to profile, copy to global, disable, delete), then Yes or No.</summary>
+    /// <summary>The project sub-tab's first skill's page, its delete row (view since 2026-12-08, edit, copy to profile, copy to global, disable, delete), then Yes or No.</summary>
     private void PushDeleteFirstProjectSkill(bool yes = true)
     {
         // Untrust first under the heading (2026-11-23), so Down to the first skill, then its page's delete.
-        Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);
+        Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);
         Push(yes ? [Keys.Down, Keys.Enter] : [Keys.Enter]);
     }
 
@@ -885,7 +889,7 @@ public partial class SkillsMenuTests : IDisposable
         _bin = new FakeRecycleBin();
         var menu = DeleteMenu();
         PushDeleteFirstProjectSkill(yes: false);
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // the list again: the page, delete, Yes
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // the list again: the page, delete, Yes
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -1318,7 +1322,7 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        HeldRows.AssertContains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("▸ profile  " + _roots.Profile) + "\n" + Fitted("  global   " + _roots.Global) + "\n" + Rule(100) + "\n  move     send it to another profile's skills\n  copy     copy it into another profile's skills\n  rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", Rule(100) + "\n" + SkillsMenu.ScopeKeys + "\n", Output);   // delete always offered since 2026-09-23
+        HeldRows.AssertContains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("▸ profile  " + _roots.Profile) + "\n" + Fitted("  global   " + _roots.Global) + "\n" + Rule(100) + "\n  view     read its SKILL.md and its files\n  move     send it to another profile's skills\n  copy     copy it into another profile's skills\n  rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", Rule(100) + "\n" + SkillsMenu.ScopeKeys + "\n", Output);   // delete always offered since 2026-09-23
         HeldRows.AssertContains("\n" + Titled(SkillsMenu.MovePrompt("haiku", SkillScope.Profile, SkillScope.Global)) + "\n \n▸ No\n  Yes\n", Rule(100) + "\n" + SettingsMenu.ConfirmKeys + "\n", Output);
         Assert.Contains("\n" + Titled(Strip) + "\n" + Scopes + "\n  · " + SkillsMenu.MovedNotice("haiku", SkillScope.Global) + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n", Output);
         Assert.False(Exists(SkillScope.Profile, "haiku"));
@@ -1340,7 +1344,7 @@ public partial class SkillsMenuTests : IDisposable
         Directory.CreateDirectory(Profiles.Directory(_dir, "ada"));
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter);                            // the skill's page, the cursor on profile
-        Push(Keys.Down, Keys.Down, Keys.Enter);      // move
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);      // move
         Push(Keys.Down, Keys.Enter);                 // work, after ada
         Push(Keys.Down, Keys.Enter);                 // Yes
         Push(Keys.Escape);
@@ -1363,7 +1367,7 @@ public partial class SkillsMenuTests : IDisposable
     {
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // move: no other profile yet
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // move: no other profile yet
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -1373,14 +1377,14 @@ public partial class SkillsMenuTests : IDisposable
 
         string work = SkillsMenu.ProfileSkillsRoot(_dir, "work");
         Directory.CreateDirectory(Path.Combine(work, "haiku"));
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // move, work: taken
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // move, work: taken
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Contains("\n  ✗ " + SkillsMenu.ProfileExistsError("haiku", "haiku", "work") + "\n", Output);
         Assert.DoesNotContain(SkillsMenu.MoveToPrompt("haiku", "work"), Output);
 
         Directory.Delete(Path.Combine(work, "haiku"));
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Enter);   // move, work, No
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Enter);   // move, work, No
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Contains(SkillsMenu.MoveToPrompt("haiku", "work"), Output);
@@ -1399,7 +1403,7 @@ public partial class SkillsMenuTests : IDisposable
         SkillLock.Set(Path.Combine(_roots.Profile, "haiku"), true, DateTimeOffset.UnixEpoch);
         Directory.CreateDirectory(Profiles.Directory(_dir, "work"));
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // haiku (the profile skill sorts first): move, locked
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // haiku (the profile skill sorts first): move, locked
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -1428,7 +1432,7 @@ public partial class SkillsMenuTests : IDisposable
         Directory.CreateDirectory(Profiles.Directory(_dir, "work"));
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter);                                       // the skill's page, the cursor on profile
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);      // copy (past global and move)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);      // copy (past global and move)
         Push(Keys.Enter);                                       // work
         Push(Keys.Down, Keys.Enter);                            // Yes
         Push(Keys.Escape);
@@ -1451,7 +1455,7 @@ public partial class SkillsMenuTests : IDisposable
     {
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // copy: no other profile yet
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // copy: no other profile yet
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Contains("\n  · " + SkillsMenu.NoOtherProfileForCopyNotice + "\n", Output);
@@ -1459,7 +1463,7 @@ public partial class SkillsMenuTests : IDisposable
 
         string work = SkillsMenu.ProfileSkillsRoot(_dir, "work");
         Directory.CreateDirectory(Path.Combine(work, "haiku"));
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // copy, work: the folder's there
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // copy, work: the folder's there
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Contains("\n  ✗ " + SkillsMenu.CopyExistsError("haiku", "haiku", "work") + "\n", Output);
@@ -1468,14 +1472,14 @@ public partial class SkillsMenuTests : IDisposable
         Directory.Delete(Path.Combine(work, "haiku"));
         Directory.CreateDirectory(Path.Combine(work, "verse"));
         File.WriteAllText(Path.Combine(work, "verse", SkillCatalog.FileName), "---\nname: haiku\ndescription: d\n---\n\ni\n");
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // copy, work: a skill named haiku there
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // copy, work: a skill named haiku there
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Contains("\n  ✗ " + SkillsMenu.CopyExistsError("haiku", "haiku", "work", byName: true) + "\n", Output);
         Assert.DoesNotContain(SkillsMenu.CopyToPrompt("haiku", "work"), Output);
 
         Directory.Delete(Path.Combine(work, "verse"), recursive: true);
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Enter);   // copy, work, No
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Enter);   // copy, work, No
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Contains(SkillsMenu.CopyToPrompt("haiku", "work"), Output);
@@ -1528,6 +1532,7 @@ public partial class SkillsMenuTests : IDisposable
     public async Task AnExternalSkill_IsReadOnly()
     {
         Put(SkillScope.External, "pdf", "Extracts PDF text.");
+        _withView = false;   // neither the view (2026-12-08) nor the command seams: the page would have no rows
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter, Keys.Escape);
 
@@ -1548,15 +1553,15 @@ public partial class SkillsMenuTests : IDisposable
         File.WriteAllText(Path.Combine(_roots.Global, "haiku", "scripts", "run.py"), "p");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter);                                       // the scope page on global
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // delete (past rename, 2026-09-21, edit, 2026-09-23, lock, 2026-10-07, and disable, 2026-10-09)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // delete (past rename, 2026-09-21, edit, 2026-09-23, lock, 2026-10-07, and disable, 2026-10-09)
         Push(Keys.Enter);                                       // No: kept
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // delete again
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // delete again
         Push(Keys.Char('y'), Keys.Enter);                       // Yes by hotkey
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("  profile  " + _roots.Profile) + "\n" + Fitted("▸ global   " + _roots.Global) + "\n" + Rule(100) + "\n  rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", Output);
+        Assert.Contains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("  profile  " + _roots.Profile) + "\n" + Fitted("▸ global   " + _roots.Global) + "\n" + Rule(100) + "\n  view     read its SKILL.md and its files\n  rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", Output);
         Assert.Contains("\n" + Titled(SkillsMenu.DeletePrompt("haiku", SkillScope.Global)) + "\n \n▸ No\n  Yes\n", Output);
         Assert.Contains("\n  · " + SkillsMenu.KeptNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n", Output);
         Assert.Contains("\n" + Titled(Strip) + "\n  · " + SkillsMenu.DeletedNotice("haiku", SkillScope.Global) + "\n" + Fitted("▸ " + SkillsText.NewSkillRow) + "\n" + Fitted("  " + SkillsText.NoneNewLine) + "\n", Output);   // new skill… over the pane's none line (2026-11-30)
@@ -1571,7 +1576,7 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter);                                       // the scope page, the cursor on profile
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);      // edit (past global, move, copy, 2026-10-25, and rename)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);      // edit (past global, move, copy, 2026-10-25, and rename)
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -1591,7 +1596,7 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         _openFile = _ => throw new System.ComponentModel.Win32Exception("no editor");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // edit
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // edit
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -1635,11 +1640,11 @@ public partial class SkillsMenuTests : IDisposable
         string folder = Path.Combine(_roots.Profile, "haiku");
         var (menu, _) = PaneMenu();
         Push(Keys.Enter);                                            // the page, on profile
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // lock (past global, move, copy, rename, edit)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // lock (past global, move, copy, rename, edit)
         Push(Keys.Enter);                                            // the page again: now unlock
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);                      // rename: refused
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);                      // rename: refused
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // delete: refused (past disable, 2026-10-09)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // delete: refused (past disable, 2026-10-09)
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -1666,9 +1671,9 @@ public partial class SkillsMenuTests : IDisposable
         string folder = Path.Combine(_roots.Profile, "haiku");
         var (menu, _) = PaneMenu();
         Push(Keys.Enter);                                                       // the page, on profile
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // disable (past global, move, copy, rename, edit, lock)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // disable (past global, move, copy, rename, edit, lock)
         Push(Keys.Enter);                                                       // the page again: now enable
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // enable
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // enable
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -1692,7 +1697,7 @@ public partial class SkillsMenuTests : IDisposable
         var (menu, pane) = PaneMenu();
         int flow = pane.FlowRow;
         Push(Keys.Enter);                                       // the scope page, the cursor on profile
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);                 // rename: the slot with "haiku" in it
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);                 // rename: the slot with "haiku" in it
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("My Haiku!!");
         Push(Keys.Enter, Keys.Escape);
@@ -1716,17 +1721,17 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         Put(SkillScope.Global, "pdf", "Reads PDFs.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);     // rename
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);     // rename
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("PDF");                         // a global skill's name, kebab-cased
         Push(Keys.Enter);
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);     // rename again
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);     // rename again
         Push(Keys.Enter);                                       // the name it has
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);     // rename again
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);     // rename again
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("!!!");                         // nothing survives
         Push(Keys.Enter);
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);     // rename again
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);     // rename again
         Push(Keys.Escape);                                      // ESC on the slot: nothing said
         Push(Keys.Escape);
 
@@ -1905,7 +1910,7 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Global, "pdf", "Reads PDFs.");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter);                                                // the page, on profile
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);    // lock (past move, copy, rename, edit; no global row)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);    // lock (past move, copy, rename, edit; no global row)
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -1913,7 +1918,7 @@ public partial class SkillsMenuTests : IDisposable
         Assert.DoesNotContain("Reads PDFs.", Output);
         Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["profile"], 0, 100)[0]) + "\n", Output);
         Assert.DoesNotContain(Scopes, Output);
-        Assert.Contains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("▸ profile  " + _roots.Profile) + "\n" + Rule(100) + "\n  move     send it to another profile's skills\n", Output);
+        Assert.Contains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("▸ profile  " + _roots.Profile) + "\n" + Rule(100) + "\n  view     read its SKILL.md and its files\n  move     send it to another profile's skills\n", Output);
         Assert.True(SkillLock.IsLocked(Path.Combine(_roots.Profile, "haiku")));
         Assert.Equal([SkillScope.Profile], SkillsMenu.ScopeRowsFor(Roots));
         Assert.Equal([SkillScope.Profile, SkillScope.Global], SkillsMenu.ScopeRows);
@@ -2046,7 +2051,7 @@ public partial class SkillsMenuTests : IDisposable
         TrustRepo(repo);
         var (menu, _) = PaneMenu();
         Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter);   // foo's page, under untrust
-        Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);     // copy to profile, Yes
+        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);     // copy to profile, Yes
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2065,8 +2070,8 @@ public partial class SkillsMenuTests : IDisposable
         _openFile = path => File.AppendAllText(path, "\nMore steps.\n");
         _console.Profile.Width = 200;
         var (menu, _) = PaneMenu();
-        Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter, Keys.Enter);   // deploy's page, edit: the file changes, the list is as it was
-        Push(Keys.Enter, Keys.Down, Keys.Enter);                            // deploy's page, copy to profile
+        Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // deploy's page, edit (under view): the file changes, the list is as it was
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);                            // deploy's page, copy to profile
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2086,9 +2091,9 @@ public partial class SkillsMenuTests : IDisposable
         _openFile = path => File.AppendAllText(path, "\nMore steps.\n");
         _console.Profile.Width = 200;
         var (menu, _) = PaneMenu();
-        Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter, Keys.Enter);   // deploy's page, edit: the file changes
+        Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // deploy's page, edit (under view): the file changes
         Push(Keys.Enter);
-        Push([.. Enumerable.Repeat(Keys.Down, 1 + _roots.WritableScopes.Count)]);       // past edit and the copies: clone
+        Push([.. Enumerable.Repeat(Keys.Down, 2 + _roots.WritableScopes.Count)]);       // past edit and the copies: clone
         Push(Keys.Enter, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2113,7 +2118,7 @@ public partial class SkillsMenuTests : IDisposable
         _console.Profile.Width = 200;
         var (menu, _) = PaneMenu();
         Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter);
-        Push([.. Enumerable.Repeat(Keys.Down, 1 + _roots.WritableScopes.Count)]);
+        Push([.. Enumerable.Repeat(Keys.Down, 2 + _roots.WritableScopes.Count)]);
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // clone, Yes
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2214,7 +2219,7 @@ public partial class SkillsMenuTests : IDisposable
         File.WriteAllText(Path.Combine(_roots.Profile, "haiku", SkillCatalog.FileName), $"---\nname: haiku\ndescription: {LongDescription}\nlicense: MIT\n---\n\nWrite about $1 as $ARGUMENTS says.\n");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter);                                                   // the skill's page
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // clone (past global, move, copy, convert)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // clone (past global, move, copy, convert)
         Push(Keys.Enter);                                                   // where: the source's own scope (2026-11-30)
         Push(Keys.Down, Keys.Enter);                                        // Yes
         Push(Keys.Escape);
@@ -2244,7 +2249,7 @@ public partial class SkillsMenuTests : IDisposable
         _bin = new FakeRecycleBin();
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert
         Push(Keys.Enter);                                                   // where: the source's own scope (2026-11-30)
         Push(Keys.Down, Keys.Enter);                                                // Yes
         Push(Keys.Escape);
@@ -2266,7 +2271,7 @@ public partial class SkillsMenuTests : IDisposable
         var roots = UseCommands();
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // convert, where (its own scope), Yes
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // convert, where (its own scope), Yes
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -2289,7 +2294,7 @@ public partial class SkillsMenuTests : IDisposable
         _commandRoots = roots with { GlobalOn = false };
         Put(SkillScope.Global, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // clone (from the global row, past convert): no where page
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // clone (from the global row, past convert): no where page
         Push(Keys.Down, Keys.Enter);                          // Yes
         Push(Keys.Escape);
 
@@ -2314,7 +2319,7 @@ public partial class SkillsMenuTests : IDisposable
         _bin = new FakeRecycleBin();
         Put(SkillScope.Global, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Enter);   // convert (from the global row)
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // convert (from the global row)
         Push(Keys.Up, Keys.Enter);                  // where: profile
         Push(Keys.Down, Keys.Enter);                // Yes
         Push(Keys.Escape);
@@ -2363,8 +2368,8 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         File.WriteAllText(Path.Combine(_roots.Profile, "haiku", "data.csv"), "a,b\n");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert: refused
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Enter);   // clone, where (its own scope), No
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert: refused
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Enter);   // clone, where (its own scope), No
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2392,7 +2397,7 @@ public partial class SkillsMenuTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, "x\n");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert: refused
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert: refused
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2415,7 +2420,7 @@ public partial class SkillsMenuTests : IDisposable
         _bin = new FakeRecycleBin { ProbeAnswer = new RecycleResult(RecycleOutcome.NoBin) };
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // convert, where (its own scope), Yes
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // convert, where (its own scope), Yes
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -2439,7 +2444,7 @@ public partial class SkillsMenuTests : IDisposable
         _bin = new FakeRecycleBin { Answer = new RecycleResult(RecycleOutcome.NoBin) };
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter);   // convert, where, Yes
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter);   // convert, where, Yes
         Push(yes ? [Keys.Down, Keys.Enter] : [Keys.Enter]);                                                 // the second question
         Push(Keys.Escape);
 
@@ -2473,7 +2478,7 @@ public partial class SkillsMenuTests : IDisposable
         }
 
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // convert, where (its own scope), Yes
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // convert, where (its own scope), Yes
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -2494,8 +2499,8 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         SkillLock.Set(Path.Combine(_roots.Profile, "haiku"), true, DateTimeOffset.UnixEpoch);
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert: the lock's refusal
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter);   // clone, where, Yes
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert: the lock's refusal
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter);   // clone, where, Yes
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2517,7 +2522,7 @@ public partial class SkillsMenuTests : IDisposable
         File.WriteAllText(Path.Combine(roots.Profile, "haiku.md"), "Old.\n");
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // clone: the name is taken, the row's slot holds "haiku"
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // clone: the name is taken, the row's slot holds "haiku"
         Push(Keys.Enter);                                                   // where: the source's own scope (2026-11-30)
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("verse");
@@ -2560,7 +2565,7 @@ public partial class SkillsMenuTests : IDisposable
         var roots = UseCommands();
         Put(SkillScope.External, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // its page, clone, where (profile first: an external skill's own), Yes
+        Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // its page, clone (under view, 2026-12-08), where (profile first: an external skill's own), Yes
 
         await menu.ShowAsync(CancellationToken.None);
 

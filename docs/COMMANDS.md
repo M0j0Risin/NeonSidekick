@@ -32,7 +32,7 @@ Elsewhere:
 | `/help <words>` | Asks the model to look the words up in the app's manual (`neon_help`); with no model, or `neon_help` off, the manual answers. Waits during a reply. |
 | `/help <your command>` | Shows one of your [custom commands](#custom-commands): its description and file, or why a skipped file doesn't run. No model is asked; more words ask the manual (`/help about review`). |
 | `/about` | The version, runtime, folders, components, the embedded models' Hugging Face pages and the licenses. |
-| `/keycheck` | Lists the app's key chords and whether another program holds each (a held chord never reaches the app). On a Mac, also macOS shortcuts and an Option key that types characters. |
+| `/keycheck` | Lists the app's key chords and whether another program holds each (a held chord may not reach the app; one the app has received this session reads `held · passed`). On a Mac, also macOS shortcuts and an Option key that types characters. |
 | `/update` | Shows the newest release's notes, with Install and Later; Install downloads and checks it, and it installs when you quit. With one under way, offers to cancel it ([Updating](#updating)). |
 | `/update notes` | Prints the release notes of the version running. Works offline. |
 | `/update rollback` | Goes back to the earlier version when you quit, after checking its files. Warns what that can turn off and asks nothing; `/update cancel` takes it back. |
@@ -67,7 +67,7 @@ Elsewhere:
 | `/prompts <n>`, `/prompts save <text>`, `/prompts remove <n>` | Sends prompt *n* as if typed, saves the rest of the line (a pasted block too), or removes prompt *n*. |
 | `/prompts list [--clear]` | Prints the prompts, numbered; `--clear` removes them all after a yes. |
 | `/<name> [<words>]` | Sends one of your [custom commands](#custom-commands)' prompt, filled from the words. A built-in command's name always wins. |
-| `/commands` | Lists your custom commands, to use, move, copy, rename, edit, convert or clone as a skill, clone as a prompt, or delete; **new command…** starts one. |
+| `/commands` | Lists your custom commands, to use, view, move, copy, rename, edit, convert or clone as a skill, clone as a prompt, or delete; **+ New command…** starts one. |
 | `/commands new <name> [--global]` | Writes the template into the profile's `commands` folder (or the global one) and opens it in your editor. `--global` needs [*Global commands*](SETTINGS.md#custom-commands-commands). |
 | `/commands save <name> [--global]` | Saves the last message you typed (during a reply, the one it answers) as `/<name>`. A custom command's or the app's own message is refused. `--global` needs *Global commands*. |
 | `/sessions [<id>]` | Opens `/usage` on its Sessions tab, or restores a session with its pictures (`#12` works too). A session from another folder offers to switch to it, which becomes this profile's working folder. `/sessions` is the shortcut for `/usage sessions`, every form. |
@@ -81,7 +81,7 @@ Elsewhere:
 | `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
 | `/memory forget\|edit` | Forgets every memory after a yes, or opens `memory.json` in your editor. |
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
-| `/usage` | The Context tab: the model with its server and KV precision, what fills the window (the prompt, each tool group, the history, pictures, thinking), the replies' trend, the token table with its cache split, records and side runs. `~` marks an estimate. Its keys are in [Pane keys](INTERFACE.md#pane-keys). |
+| `/usage` | Opens on Context: the model, server and KV precision, what fills the window (the prompt, tool groups, history, pictures, thinking) and the token table. `~` marks an estimate; keys in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
 | `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. |
@@ -93,7 +93,7 @@ Elsewhere:
 
 | Command | What it does |
 |---|---|
-| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning, listed under Embedded, Self-hosted, Docker and Frontier. A word picks that kind; Docker servers are Windows only. |
+| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. |
 | `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
@@ -149,7 +149,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/shell doctor --try` | Runs `/cmd echo hi`, then the doctor. |
 | `/shell readfolders [<folder>]` | Opens *Shell isolation read folders*, or adds a read folder after a yes. Windows only. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
-| `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
+| `/skills` | Lists the skills, to view, move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
 | `/mcp` | Connects [MCP servers](INTERFACE.md#words-used-here) (outside programs offering the model more tools) and switches their tools on or off. |
@@ -174,7 +174,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/cmd <command>` | Runs a shell line yourself, in the *Shell default shell*, under the model's checks; the model sees it. See [Your own shell line](#your-own-shell-line). |
 | `/cmd --shell <shell> <command>` | The same in another shell: `powershell`, `cmd` or `bash` (on a Mac `zsh`, `bash` or `powershell`). |
 | `/cmd --bg <command>` | The same in the background; its output is shown when it ends. |
-| `/downloads [clear]` | Lists this run's downloads (models, voice, the update, the model's `download_file` and `docker_pull`) and the partials on disk: pause, resume, cancel, start now, the queue's order, delete. A second embedded model queues behind the first. `clear` takes the finished ones off. Keys: [INTERFACE.md](INTERFACE.md#pane-keys). |
+| `/downloads [clear]` | Lists this run's downloads and the partials on disk, to pause, resume, cancel, reorder or delete; a second embedded model queues, and ⏸ holds the queue. `clear` takes the finished ones off; keys in [Pane keys](INTERFACE.md#pane-keys). |
 | `/process`, `/process <id>` | Lists the running and kept processes, foreground and background, with live times; the band shows a running one's newest output. `<id>` opens one in the [process window](INTERFACE.md#the-process-window). |
 
 ### Pictures, camera and screen
@@ -418,7 +418,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
   * The model consults the relevant [advisors](#advisor) first when `neon_advisor` is offered, and with the web tools checks the APIs and versions the plan needs, naming its sources.
 * **The file:** `.neon/plans/<name>.md` in the working directory; 📝 shows while planning. The conversation's pictures are saved beside it (`<name>/ref-1.png`…, under `## References`) and go with a run's first message to a model that sees pictures (a Ralph pass gets its step's).
   * `plan-template.md` there is `/plan template`'s example, never opened or run as a plan.
-* **Steps:** `- [ ]` checkboxes under `## Steps`, each one change a fresh conversation can make and check, with an indented `Done when:` line (a command where possible). The plan stays under 20,000 characters.
+* **Steps:** `- [ ]` checkboxes under `## Steps`, each one change a fresh conversation can make and check, with an indented `Done when:` line (a command where possible). The plan stays under the [*Plan size limit*](SETTINGS.md#plans) (20,000 characters by default).
   * A boxed heading, a bare `[ ]` or a bold box under `## Steps` is saved as a `- [ ]` step; a `###` heading with no box groups steps.
   * A check only a person can make (seen in a real window or terminal) gets its own `Done when: By hand:` line, on a step with no sub-steps.
   * The header may carry a `verify:` command (run after each Ralph step) and a `final:` one (run once at the end).
@@ -436,7 +436,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 * **Your answers:** a question you skip is the pass's to settle, noted in `## Risks` as "Assumed (left to me):". One you decline becomes an "Open question (your call):", unless your note settles it.
 * **The plan's shape:** no clean end while a step lacks `Done when:`, one step is oversized, steps sit outside `## Steps` or a parent has a by-hand check. A plan too long for a Ralph pass to send whole is noted, not a gap.
   * A clean pass that drops unfinished steps, ticks or sections, or cuts much of the plan, is refused; a pass with gaps is told what it dropped.
-  * A plan over 20,000 characters is refused once in its pass and trimmed there, a minor fix; a clean pass that changed steps is checked by one more.
+  * A plan over the [*Plan size limit*](SETTINGS.md#plans) (20,000 characters by default) is refused once in its pass and trimmed there, a minor fix; a clean pass that changed steps is checked by one more.
 * **When it stops:** after the clean passes (the approval pane returns); when a pass changes nothing or repeats itself; on Esc; at the count given or *Gap review max passes*.
   * A server failure is tried once more; a pass that ends without `present_plan` is asked for it once.
   * A message (PC or Web UI) pauses it after the pass: `/plan gaps resume` goes on, `/plan show` says where it stands.
@@ -571,8 +571,8 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 | `-word` | whose id lacks the word |
 | `@owner` | of one owner |
 | `Q5`, `q4_k_m`, `IQ3`, `BF16`, `MXFP4` | with a matching quant; several mean any of them |
-| `catalog` | in the embedded catalog (📦), among the loaded results |
-| `installed` | installed here (✓) |
+| `catalog` | in the embedded catalog (📦), every catalog repo listed |
+| `installed` | installed here (✓), every installed catalog repo listed |
 | `27b`, `<32b`, `>7b`, `20-40b`, `500m` | of that parameter count (`27b` is within 10 %) |
 | `vision`, `tools`, `uncensored`, `drafter` | with that capability |
 | `128k+`, `32k+`, `1m+` | with at least that context |

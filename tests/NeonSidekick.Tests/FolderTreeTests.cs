@@ -446,6 +446,27 @@ public class FolderTreeTests
         Assert.Equal([C, "a", "b", "b1", "c"], Names(tree));
     }
 
+    /// <summary>
+    /// Reaching the cap with only empty folders left closes nothing (2026-12-08, review fix #71): the walk goes on opening nothing more, and the note
+    /// shows only for a closed folder with entries.
+    /// </summary>
+    [Fact]
+    public void ExpandAll_AtTheCap_EmptyFoldersLeftAreNoStop()
+    {
+        var folders = new FakeFolders().Root(C).Add(C, "a", "e1", "e2").Add(P(C, "a"), "a1");
+        var tree = new FolderTree(folders, withFiles: true);
+
+        var (_, stopped) = tree.ExpandAll(0, 5);
+
+        Assert.False(stopped);
+        Assert.Equal([C, "a", "a1", "e1", "e2"], Names(tree));
+
+        var more = new FakeFolders().Root(C).Add(C, "a", "e1", "full").Add(P(C, "a"), "a1").AddFiles(P(C, "full"), "x.md");
+        var second = new FolderTree(more, withFiles: true);
+        Assert.True(second.ExpandAll(0, 5).Stopped);   // full's file never fits: left closed, said
+        Assert.Equal([C, "a", "a1", "e1", "full"], Names(second));
+    }
+
     /// <summary>A big folder first stays closed, and the folders after it still open (2026-12-07, review #12); the note still shows.</summary>
     [Fact]
     public void ExpandAll_ABigFolderFirst_StillOpensTheOnesAfterIt()

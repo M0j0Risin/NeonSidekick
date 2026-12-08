@@ -155,6 +155,94 @@ public sealed class HfHub : IDisposable
         return HfParse.Repo(got.Value) is { } repo ? new HfOutcome<HfRepo>(repo) : HfOutcome<HfRepo>.Fail(HfFailure.Failed, HfText.Unreadable);
     }
 
+    /// <summary>The most single-repo reads <see cref="CatalogFillAsync"/> runs at once.</summary>
+    public const int CatalogFillParallel = 4;
+
+    /// <summary>
+    /// <c>catalog</c> and <c>installed</c> list every catalog repo, not just the loaded page's (2026-12-08, P8 Item #1, the user's find: the
+    /// filter ran over the top 100 by downloads alone, so Muse Glimmer 30B and others never showed). With either word on, the catalog's repos
+    /// (only the installed ones' with <c>installed</c>) that pass the search's id-only parts (<see cref="HfSearch.IdMatches"/>) and are neither in
+    /// <paramref name="loaded"/> nor in <paramref name="cache"/> are read one by one (<see cref="RepoAsync"/>, at most
+    /// <see cref="CatalogFillParallel"/> at once), each read kept in <paramref name="cache"/>. A failed read is skipped and logged; a 429 or a
+    /// refusal (which every other read would hear too) starts no more reads, and what was read still lands. A cancel propagates. Returns
+    /// <paramref name="loaded"/> then the added chat repos in catalog order; <see cref="HfSearch.Matches"/> applies the rest of the search.
+    /// </summary>
+    public async Task<IReadOnlyList<HfRepo>> CatalogFillAsync(
+        IReadOnlyList<HfRepo> loaded, HfQuery query, HfLocal local, IDictionary<string, HfRepo> cache, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(loaded);
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(local);
+        ArgumentNullException.ThrowIfNull(cache);
+        if (!query.Catalog && !query.Installed)
+        {
+            return loaded;
+        }
+
+        var have = new HashSet<string>(loaded.Select(r => r.Id), StringComparer.OrdinalIgnoreCase);
+        var ids = (query.Installed ? local.Catalog.Where(local.Installed) : local.Catalog)
+            .Select(m => m.Repository)
+            .Where(id => IsRepoId(id) && !have.Contains(id) && HfSearch.IdMatches(query, id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (ids.Count == 0)
+        {
+            return loaded;
+        }
+
+        // Read into a map of this call's own (the caller's cache may be a plain dictionary), then written to the cache on this thread.
+        var read = new System.Collections.Concurrent.ConcurrentDictionary<string, HfRepo>(StringComparer.OrdinalIgnoreCase);
+        int stopped = 0;
+        using (var gate = new SemaphoreSlim(CatalogFillParallel))
+        {
+            await Task.WhenAll(ids.Where(id => !cache.ContainsKey(id)).Select(async id =>
+            {
+                await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    if (Volatile.Read(ref stopped) != 0)
+                    {
+                        return;
+                    }
+
+                    var got = await RepoAsync(id, cancellationToken).ConfigureAwait(false);
+                    if (got.Ok)
+                    {
+                        read[id] = got.Value!;
+                        return;
+                    }
+
+                    if (got.Failure is HfFailure.RateLimited or HfFailure.Refused)
+                    {
+                        Volatile.Write(ref stopped, 1);
+                    }
+
+                    DiagnosticLog.Info(Category, $"catalog fill: {id} not read ({got.Failure})");
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            })).ConfigureAwait(false);
+        }
+
+        foreach (var (id, repo) in read)
+        {
+            cache[id] = repo;
+        }
+
+        var merged = loaded.ToList();
+        foreach (string id in ids)
+        {
+            if (cache.TryGetValue(id, out var repo) && repo.IsChat && have.Add(repo.Id))
+            {
+                merged.Add(repo);
+            }
+        }
+
+        return merged;
+    }
+
     /// <summary>
     /// The README, cut at <see cref="HfCard.MaxReadBytes"/> (<see cref="HfOutcome{T}.Cut"/> then, the cut backed up to a whole character, never a
     /// U+FFFD; a leading byte-order mark dropped, so the front matter's <c>---</c> is seen: 2026-12-06, review #8); <see cref="HfFailure.NotFound"/>
@@ -182,12 +270,21 @@ public sealed class HfHub : IDisposable
         return new string(chars, 0, count);
     }
 
-    /// <summary>The first <see cref="GgufHeader.ReadBytes"/> of a weight file, parsed; a ranged read, never the whole file.</summary>
+    /// <summary>
+    /// The first <see cref="GgufHeader.ReadBytes"/> of a weight file, parsed; a ranged read, never the whole file. A path is refused only for a
+    /// <c>.</c> or <c>..</c> segment, with its own sentence (2026-12-08, review fix #106: any <c>..</c> substring was refused, so a valid file
+    /// named <c>Model..Q4_K_M.gguf</c> read "Not a Hugging Face repo id").
+    /// </summary>
     public async Task<HfOutcome<GgufHeader>> HeaderAsync(string id, string path, CancellationToken cancellationToken)
     {
-        if (!IsRepoId(id) || string.IsNullOrWhiteSpace(path) || path.Contains("..", StringComparison.Ordinal))
+        if (!IsRepoId(id))
         {
             return HfOutcome<GgufHeader>.Fail(HfFailure.BadId);
+        }
+
+        if (!IsRepoPath(path))
+        {
+            return HfOutcome<GgufHeader>.Fail(HfFailure.BadId, HfText.BadPath);
         }
 
         string escaped = string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
@@ -199,6 +296,10 @@ public sealed class HfHub : IDisposable
 
         return GgufHeader.Parse(got.Value) is { } header ? new HfOutcome<GgufHeader>(header) : HfOutcome<GgufHeader>.Fail(HfFailure.Failed, HfText.NoGgufHeader);
     }
+
+    /// <summary>A file's path in a repo: not blank, and no segment is <c>.</c> or <c>..</c> (review fix #106).</summary>
+    public static bool IsRepoPath(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && path.Split('/').All(segment => segment is not ("." or ".."));
 
     /// <summary>The sentence a failure shows, in the pane's placeholder row and the tools' answers.</summary>
     public string Sentence<T>(HfOutcome<T> outcome, string? id = null)
@@ -212,7 +313,7 @@ public sealed class HfHub : IDisposable
             HfFailure.KeyRefused => HfText.KeyRefused,
             HfFailure.Gated => HfText.GatedCard,
             HfFailure.RateLimited => HfText.RateLimited(outcome.RetrySeconds, KeySet),
-            HfFailure.BadId => HfText.BadId,
+            HfFailure.BadId => outcome.Detail is { Length: > 0 } detail ? detail : HfText.BadId,   // a path's own sentence (review fix #106)
             _ => HfText.Failed(outcome.Detail),
         };
     }
@@ -331,7 +432,10 @@ public sealed class HfHub : IDisposable
         }
     }
 
-    /// <summary>The seconds a 429 says to wait: the <c>RateLimit</c> header's <c>t=</c> (<c>"api";r=0;t=42</c>), else <c>Retry-After</c>.</summary>
+    /// <summary>
+    /// The seconds a 429 says to wait: the <c>RateLimit</c> header's <c>t=</c> (<c>"api";r=0;t=42</c>), else <c>Retry-After</c>. Digits only
+    /// (<see cref="NumberStyles.None"/>, 2026-12-08, review fix #122: <c>t=-5</c> read "try again in -5 s").
+    /// </summary>
     public static int? RetrySeconds(HttpResponseMessage response)
     {
         ArgumentNullException.ThrowIfNull(response);
@@ -340,7 +444,7 @@ public sealed class HfHub : IDisposable
             foreach (string part in values.SelectMany(v => v.Split(';')))
             {
                 string p = part.Trim();
-                if (p.StartsWith("t=", StringComparison.Ordinal) && int.TryParse(p[2..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int t))
+                if (p.StartsWith("t=", StringComparison.Ordinal) && int.TryParse(p[2..], NumberStyles.None, CultureInfo.InvariantCulture, out int t))
                 {
                     return t;
                 }

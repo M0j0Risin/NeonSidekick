@@ -1232,6 +1232,33 @@ public class InputLineTests : IDisposable
         Assert.Equal("p" + (InputLine.HistoryCap + 4).ToString(CultureInfo.InvariantCulture), history[^1]);
     }
 
+    /// <summary>
+    /// One trim that drops private lines counts the regular ones after that drop (2026-12-08, review fix #25): lines tagged private past the cap go
+    /// first, oldest first, and the regular ones under the cap all stay.
+    /// </summary>
+    [Fact]
+    public void ATrimThatDropsPrivateLines_CountsTheRegularOnesAfterIt()
+    {
+        _line.ReplaceHistory(Earlier(InputLine.HistoryCap));
+        _line.IsPrivateNow = () => true;
+        foreach (int i in Enumerable.Range(0, InputLine.HistoryCap))
+        {
+            _line.Remember("p" + i.ToString(CultureInfo.InvariantCulture));
+        }
+
+        string last = "earlier " + (InputLine.HistoryCap - 1).ToString(CultureInfo.InvariantCulture);
+        string before = "earlier " + (InputLine.HistoryCap - 2).ToString(CultureInfo.InvariantCulture);
+        _line.TagAsPrivate([before, last]);   // the cap's private lines plus two
+        _line.Remember("q");
+
+        var history = _line.History;
+        Assert.Equal(Earlier(InputLine.HistoryCap - 2), history.Take(InputLine.HistoryCap - 2));
+        Assert.Equal(2 * InputLine.HistoryCap - 2, history.Count);
+        Assert.DoesNotContain(last, history);
+        Assert.DoesNotContain("p0", history);
+        Assert.Equal("q", history[^1]);
+    }
+
     /// <summary>A draft set aside before private and sent during it, at the cap, is a draft again after the end (2026-12-07).</summary>
     [Fact]
     public void ADraftSentWhilePrivate_AtTheCap_IsADraftAgainAfterTheEnd()

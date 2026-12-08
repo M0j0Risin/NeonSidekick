@@ -55,7 +55,7 @@ public static partial class HfParse
             : new List<string>();
         var files = e.TryGetProperty("siblings", out var s) && s.ValueKind == JsonValueKind.Array
             ? s.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && Text(x, "rfilename") is not null)
-                .Select(x => new HfFile(Text(x, "rfilename")!, Long(x, "size") is { } size ? size : x.TryGetProperty("lfs", out var lfs) && lfs.ValueKind == JsonValueKind.Object ? Long(lfs, "size") : null))
+                .Select(x => new HfFile(Text(x, "rfilename")!, Size(x, "size") is { } size ? size : x.TryGetProperty("lfs", out var lfs) && lfs.ValueKind == JsonValueKind.Object ? Size(lfs, "size") : null))
                 .ToList()
             : new List<HfFile>();
 
@@ -73,8 +73,9 @@ public static partial class HfParse
         var gguf = e.TryGetProperty("gguf", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
         string? arch = gguf.ValueKind == JsonValueKind.Object ? Text(gguf, "architecture") : null;
         bool header = arch is not null && !SideArchitectures.Contains(arch);
-        long? total = header ? Long(gguf, "total") : null;
-        long? context = header ? Long(gguf, "context_length") : null;
+        // Range-checked (2026-12-08, review fix #58): a negative or overflowed total or context read as the repo's size and window, and a wrong fit.
+        long? total = header && Long(gguf, "total") is long t0 and > 0 ? Math.Min(t0, MaxCount) : null;
+        long? context = header && Long(gguf, "context_length") is long c0 and > 0 and <= int.MaxValue ? c0 : null;
         string? template = header ? Text(gguf, "chat_template") : null;
         bool imatrixFile = gguf.ValueKind == JsonValueKind.Object && Text(gguf, "quantize_imatrix_file") is { Length: > 0 };
 
@@ -83,10 +84,10 @@ public static partial class HfParse
         bool useName = total is not > 0;
         bool gated = e.TryGetProperty("gated", out var gate) && (gate.ValueKind == JsonValueKind.String || gate.ValueKind == JsonValueKind.True);
 
-        return new HfRepo(
+        var repo = new HfRepo(
             id,
-            Long(e, "downloads") ?? 0,
-            Long(e, "likes") ?? 0,
+            Math.Max(0, Long(e, "downloads") ?? 0),
+            Math.Max(0, Long(e, "likes") ?? 0),
             Date(e, "lastModified"),
             Date(e, "createdAt"),
             Text(e, "pipeline_tag"),
@@ -105,6 +106,15 @@ public static partial class HfParse
                 || tags.Any(x => x.Equals("imatrix", StringComparison.OrdinalIgnoreCase)),
             useName && fromName is not null,
             header ? arch : null);
+
+        // A drafter's header under the main model's architecture (2026-12-08, P8 Item #2, the user's find): the API read
+        // HauhauCS/Qwen3.8-27B-…-MTP-GGUF's "…-FastMTP-32K.gguf", which sorts first, as architecture qwen35 with a total of 1.86B, so the 27B repo
+        // read 1.9B. SideArchitectures can't catch it (the drafter's architecture is the main model's). When the repo has a drafter, the name
+        // gives a size and the header's total is under half of it, the name's size is taken (marked "(from the name)"); the context and template
+        // are the main model's and stay. The drafter condition keeps a small distill named "0.6B … from 32B" on its own header's count.
+        return repo.Drafter && fromName is { } named && total is { } read && read < named / 2
+            ? repo with { Params = named, ParamsFromName = true }
+            : repo;
     }
 
     /// <summary>
@@ -196,8 +206,15 @@ public static partial class HfParse
 
     private static long? Long(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number
-            ? v.TryGetInt64(out long n) ? n : (long)v.GetDouble()
+            ? v.TryGetInt64(out long n) ? n : Saturate(v.GetDouble())
             : null;
+
+    /// <summary>A number past a long's range held at its ends (2026-12-08, review fix #58), never a wrapped one; NaN as 0.</summary>
+    private static long Saturate(double value) =>
+        double.IsNaN(value) ? 0 : value >= long.MaxValue ? long.MaxValue : value <= long.MinValue ? long.MinValue : (long)value;
+
+    /// <summary>A file's byte size: never negative (2026-12-08, review fix #58), a negative one read as unknown.</summary>
+    private static long? Size(JsonElement e, string name) => Long(e, name) is long size and >= 0 ? size : null;
 
     private static DateTimeOffset? Date(JsonElement e, string name) =>
         Text(e, name) is { } s && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d) ? d : null;

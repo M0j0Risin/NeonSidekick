@@ -1,13 +1,17 @@
 namespace NeonSidekick.Hotkeys;
 
-/// <summary>One chord's line on <c>/keycheck</c>: its label and meaning as <c>/help</c>'s Keys tab has them, and what the probe said.</summary>
-public sealed record KeyCheckRow(string Label, string Meaning, KeyChord Chord, HotkeyProbeResult Result);
+/// <summary>
+/// One chord's line on <c>/keycheck</c>: its label and meaning as <c>/help</c>'s Keys tab has them, and what the probe said. <paramref name="Reached"/>
+/// (2026-12-08, the user's ask and pick): the probe called it held, yet the chord reached the app this session, so the program that registered it passes it on.
+/// </summary>
+public sealed record KeyCheckRow(string Label, string Meaning, KeyChord Chord, HotkeyProbeResult Result, bool Reached = false);
 
 /// <summary>
 /// A <c>/keycheck</c> run: the rows, the held ones first, and how many are held; and since 2026-10-11 whether the probe speaks a Mac's
-/// words and the lines it had to add (the terminal's Option key).
+/// words and the lines it had to add (the terminal's Option key). Since 2026-12-08 <see cref="Held"/> counts only the held rows that have not
+/// reached the app, and <paramref name="Reached"/> the held ones that have.
 /// </summary>
-public sealed record KeyCheckReport(IReadOnlyList<KeyCheckRow> Rows, int Held, bool Mac = false, IReadOnlyList<string>? Notes = null);
+public sealed record KeyCheckReport(IReadOnlyList<KeyCheckRow> Rows, int Held, bool Mac = false, IReadOnlyList<string>? Notes = null, int Reached = 0);
 
 /// <summary>
 /// <c>/keycheck</c>'s pure part (2026-10-04): which of the app's keys to ask about, and the answers in order. The keys are
@@ -69,14 +73,24 @@ public static class KeyCheck
         }
     }
 
-    /// <summary>Each of <paramref name="rows"/>' chords asked of <paramref name="probe"/>: the held ones first, then the rest, each in its row's order.</summary>
-    public static KeyCheckReport Run(IEnumerable<(string Key, string Meaning)> rows, ConsoleKey? pushToTalk, IHotkeyProbe probe)
+    /// <summary>
+    /// Each of <paramref name="rows"/>' chords asked of <paramref name="probe"/>: the held ones first, then the held ones that reached the app
+    /// anyway (<paramref name="arrived"/>, 2026-12-08: the console delivered the chord this session; null asks nothing), then the rest, each in
+    /// its row's order.
+    /// </summary>
+    public static KeyCheckReport Run(IEnumerable<(string Key, string Meaning)> rows, ConsoleKey? pushToTalk, IHotkeyProbe probe, Func<KeyChord, bool>? arrived = null)
     {
         ArgumentNullException.ThrowIfNull(probe);
         var chords = Chords(rows, pushToTalk);
         var notes = probe.Begin();
-        var checkedRows = chords.Select(c => new KeyCheckRow(c.Label, c.Meaning, c.Chord, probe.Probe(c.Chord))).ToList();
-        var ordered = checkedRows.Where(r => r.Result.Status == HotkeyStatus.Held).Concat(checkedRows.Where(r => r.Result.Status != HotkeyStatus.Held)).ToList();
-        return new KeyCheckReport(ordered, checkedRows.Count(r => r.Result.Status == HotkeyStatus.Held), probe.Mac, notes);
+        var checkedRows = chords.Select(c =>
+        {
+            var result = probe.Probe(c.Chord);
+            return new KeyCheckRow(c.Label, c.Meaning, c.Chord, result, result.Status == HotkeyStatus.Held && arrived?.Invoke(c.Chord) == true);
+        }).ToList();
+        var held = checkedRows.Where(r => r.Result.Status == HotkeyStatus.Held && !r.Reached).ToList();
+        var reached = checkedRows.Where(r => r.Reached).ToList();
+        var ordered = held.Concat(reached).Concat(checkedRows.Where(r => r.Result.Status != HotkeyStatus.Held)).ToList();
+        return new KeyCheckReport(ordered, held.Count, probe.Mac, notes, reached.Count);
     }
 }

@@ -516,15 +516,15 @@ public class PlanTests : IDisposable
             + "## Files and areas, ## Risks, ## Verification. Use plain bullets outside ## Steps, never checkboxes.", PlanText.PlanShape);
         Assert.Equal("- If you have seen how this project checks itself (its README, CI file or scripts), pass present_plan a quick command as verify (it builds, or its tests pass) and, when there is one, a slower whole check as final, such as dotnet build, npm test, cargo test or pytest -q; leave both out rather than guess. The commands in a plan run under the app's path police: name no path outside the working folder (no temp, home or app-data folder); keep test output inside the project.", PlanText.VerifyLine);
         // Later on 2026-10-18 (the user's 170,000-character sample): the plan kept short, after the checks' bullet.
-        Assert.Equal("- Keep the plan short, under 20,000 characters: the decisions and how to carry them out, never how they were reached. No pass-by-pass notes, and a revision rewrites a passage rather than adding a correction beside it. A trim to fit is a minor fix, not a gap.", PlanText.PlanSizeLine);
+        Assert.Equal("- Keep the plan short, under 20,000 characters: the decisions and how to carry them out, never how they were reached. No pass-by-pass notes, and a revision rewrites a passage rather than adding a correction beside it. A trim to fit is a minor fix, not a gap.", PlanText.PlanSizeLine());
         string directive = PlanText.Directive("Add a guide", null, 0);
-        Assert.Contains("- When no open question is left, call present_plan with the whole plan as Markdown: " + PlanText.PlanShape + "\n" + PlanText.VerifyLine + "\n" + PlanText.PlanSizeLine + "\n- Never write", directive);
+        Assert.Contains("- When no open question is left, call present_plan with the whole plan as Markdown: " + PlanText.PlanShape + "\n" + PlanText.VerifyLine + "\n" + PlanText.PlanSizeLine() + "\n- Never write", directive);
         Assert.DoesNotContain("## References", directive);
         Assert.EndsWith(PlanText.PlanShape, PlanText.TalkingLine);
-        Assert.Contains(PlanText.PlanSizeLine, PlanText.Directive("", null, 0, null, null, null, new PlanTalk(Talking: true, Opening: false)));
+        Assert.Contains(PlanText.PlanSizeLine(), PlanText.Directive("", null, 0, null, null, null, new PlanTalk(Talking: true, Opening: false)));
 
         string pictures = PlanText.Directive("Add a guide", null, 0, null, null, null, default, ["ref-1", "ref-2"]);
-        Assert.Contains(PlanText.VerifyLine + "\n" + PlanText.PlanSizeLine + "\n" + PlanText.ReferencesLine(["ref-1", "ref-2"]) + "\n", pictures);
+        Assert.Contains(PlanText.VerifyLine + "\n" + PlanText.PlanSizeLine() + "\n" + PlanText.ReferencesLine(["ref-1", "ref-2"]) + "\n", pictures);
         Assert.Equal("- The pictures in this conversation are saved beside the plan as ref-1, ref-2: list each under ## References as - ref-N: what it shows, and name the ref-N a step relies on in that step, so whoever carries it out is shown the picture.", PlanText.ReferencesLine(["ref-1", "ref-2"]));
 
         var gap = new PlanGapState(1, 5, PlanReviewer.Model);

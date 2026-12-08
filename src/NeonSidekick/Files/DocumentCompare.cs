@@ -65,21 +65,22 @@ public static partial class DocumentCompare
                 continue;
             }
 
+            // 2026-12-08, review fix #91: only a link's text is unescaped (the reader escapes nothing else in a line), so a UNC path's
+            // backslashes and a literal "\[" stay as they are; a table row's cells are unescaped once, by Cells, never twice.
             if (Heading().Match(line) is { Success: true } heading)
             {
-                line = heading.Groups[1].Value.Trim();
-                where = CompareText.Heading(Unmark(line), fence);
+                line = LinkText(heading.Groups[1].Value.Trim());
+                where = CompareText.Heading(line, fence);
             }
             else if (line.StartsWith('|'))
             {
-                line = Cells(line);
+                line = Cells(Link().Replace(line, "$1"));
             }
             else
             {
-                line = ListMarker().Replace(line, "");
+                line = LinkText(ListMarker().Replace(line, ""));
             }
 
-            line = Unmark(Link().Replace(line, "$1"));
             pieces.Add(new Piece(line, where, paragraphs));
         }
 
@@ -106,8 +107,9 @@ public static partial class DocumentCompare
     {
         ArgumentNullException.ThrowIfNull(old);
         ArgumentNullException.ThrowIfNull(@new);
-        var a = new UnifiedDiff.Text([.. old.Select(u => u.Text)], true);
-        var b = new UnifiedDiff.Text([.. @new.Select(u => u.Text)], true);
+        // Diffed on each sentence's Key, shown as written (review fix #51): a line's text below is the side's own sentence, by its index.
+        var a = new UnifiedDiff.Text([.. old.Select(u => Key(u.Text))], true);
+        var b = new UnifiedDiff.Text([.. @new.Select(u => Key(u.Text))], true);
         if (UnifiedDiff.Hunks(a, b, Context) is not { } hunks)
         {
             return null;
@@ -129,19 +131,19 @@ public static partial class DocumentCompare
                     case ' ':
                         oldContext ??= WhereOf(old, i);
                         newContext ??= WhereOf(@new, j);
-                        lines.Add("  " + line[1..]);
+                        lines.Add("  " + TextOf(@new, j, line));
                         i++;
                         j++;
                         break;
                     case '-':
                         oldWhere ??= WhereOf(old, i);
-                        lines.Add("- " + line[1..]);
+                        lines.Add("- " + TextOf(old, i, line));
                         removed++;
                         i++;
                         break;
                     case '+':
                         newWhere ??= WhereOf(@new, j);
-                        lines.Add("+ " + line[1..]);
+                        lines.Add("+ " + TextOf(@new, j, line));
                         added++;
                         j++;
                         break;
@@ -154,6 +156,10 @@ public static partial class DocumentCompare
 
         return new Result(result, removed, added);
     }
+
+    // The sentence as its side wrote it, by its index; the diff line's own (the key) should the index ever fall outside.
+    private static string TextOf(IReadOnlyList<Unit> units, int index, string line) =>
+        index >= 0 && index < units.Count ? units[index].Text : line[1..];
 
     private static string WhereOf(IReadOnlyList<Unit> units, int index) =>
         units.Count == 0 ? CompareText.Start : units[Math.Clamp(index, 0, units.Count - 1)].Where;
@@ -292,6 +298,19 @@ public static partial class DocumentCompare
     /// <summary>A link's text's escapes undone (<c>\[</c>, <c>\]</c>, <c>\\</c>).</summary>
     private static string Unmark(string text) =>
         text.Replace("\\[", "[", StringComparison.Ordinal).Replace("\\]", "]", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal);
+
+    /// <summary>Each link in <paramref name="line"/> as its text, that text's escapes undone; the rest of the line as it is (review fix #91).</summary>
+    private static string LinkText(string line) => Link().Replace(line, m => Unmark(m.Groups[1].Value));
+
+    /// <summary>
+    /// A sentence as the diff compares it (2026-12-08, review fix #51): a hyphen between two letters dropped, so a compound one side joined
+    /// over a line's end (<c>self-</c> + <c>contained</c>, read <c>selfcontained</c>) matches the other's <c>self-contained</c>. Each side
+    /// is still shown as written.
+    /// </summary>
+    internal static string Key(string text) => IntraWordHyphen().Replace(text, "$1$2");
+
+    [GeneratedRegex(@"(\p{L})-(\p{L})", RegexOptions.CultureInvariant)]
+    private static partial Regex IntraWordHyphen();
 
     [GeneratedRegex(@"^#{1,6}\s+(.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Heading();

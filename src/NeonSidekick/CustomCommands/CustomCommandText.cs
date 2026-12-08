@@ -309,20 +309,59 @@ public static class CustomCommandText
 
     // ── The pane ────────────────────────────────────────────────────────────
 
-    public const string NewRow = "new command…";
+    /// <summary>
+    /// The list's first row (2026-12-08, the user's ask from two screenshots: it read "new command…" with no mark, directly on top of the first
+    /// command): "+ New command…", as <c>/skills</c>' <c>+ New skill…</c> and <c>/profile</c>'s <c>+ Add a profile…</c> read, a counted
+    /// <see cref="CommandsHeading"/> under it. Pinned.
+    /// </summary>
+    public const string NewRow = "+ New command…";
+
+    /// <summary>The band on <see cref="NewRow"/> (2026-12-08, the user's ask; <c>/skills</c>' <c>NewSkillFooter</c>): what its Enter does. Pinned.</summary>
+    public const string NewCommandFooter = "Make a command: type its name and pick where, then the template opens in your editor.";
+
+    /// <summary>The heading over the commands, counted (<c>── Commands · 4 ──</c>, 2026-12-08, as <c>/skills</c>' <c>Skills · 28</c>).</summary>
+    public const string CommandsHeading = "Commands";
 
     public const string ShadowedHeading = "Shadowed";
 
     public const string SkippedHeading = "Skipped";
 
-    public const string EmptyRow = "No custom commands yet: pick new command… or drop a .md file in a commands folder.";
+    public const string EmptyRow = "No custom commands yet: pick + New command… or drop a .md file in a commands folder.";
 
     public const string UseWord = "use";
+    public const string ViewWord = "view";
     public const string MoveWord = "move";
     public const string CopyWord = "copy";
     public const string RenameWord = "rename";
     public const string EditWord = "edit";
     public const string DeleteWord = "delete";
+
+    /// <summary>
+    /// The column a command page's words are padded to before their description (2026-12-08, the user's ask: the skill page's shape): the longest
+    /// word (<c>convert to skill</c>, <c>clone as prompt</c>) plus two. The skill page pads to nine, its words being short.
+    /// </summary>
+    public const int WordColumn = 18;
+
+    // What each act of a command's page does, dim after its word (2026-12-08, the user's ask, from the skills page beside it). Pinned.
+    public const string UseDoes = "put it on the input line to send";
+    public const string ViewDoes = "read it rendered or as source";
+    public const string MoveDoes = "send it to the global commands or another profile's";
+
+    /// <summary>The move's line when only other profiles are offered: the Shadowed page's move, <c>Global commands</c> off, or one folder for both.</summary>
+    public const string MoveToProfileDoes = "send it to another profile's commands";
+
+    public const string CopyDoes = "copy it into another profile's commands";
+    public const string RenameDoes = "give it a new name (a-z, 0-9, _ and -)";
+    public const string EditDoes = "open its .md file in your editor";
+
+    /// <summary>The delete's line: <paramref name="bin"/> false while deletes go for good (<c>File deletes to Recycle bin</c> off). A Mac reads "Trash".</summary>
+    public static string DeleteDoes(bool bin) => bin ? "send its file to the " + Files.FileText.RecycleBinName : "delete its file for good";
+
+    /// <summary>The view's info-pane label (2026-12-08, the user's ask): <c>🪄 Commands › /write-poem › view</c>.</summary>
+    public static string ViewTitle(string word) => PageTitle(word) + " › " + ViewWord;
+
+    /// <summary>The view's one tab when the file can't be shown: gone, not a regular file, over 64 KB, or refused. Pinned.</summary>
+    public const string ViewUnreadableText = "(this command's .md file couldn't be read: it is gone, over 64 KB, or not a regular file)";
 
     public const string ToGlobal = "to global";
     public const string ToThisProfile = "to this profile";

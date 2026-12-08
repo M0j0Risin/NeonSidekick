@@ -13,9 +13,9 @@ public sealed partial class ChatScreenTests
 {
     private string GlobalSkillFile(string name) => Path.Combine(_settings.GlobalSkillsDirectory, name, SkillCatalog.FileName);
 
-    private static readonly Action<ScriptedInput>[] ToCloneAsSkill = [.. Enumerable.Repeat(Key(Keys.Down), 6)];
+    private static readonly Action<ScriptedInput>[] ToCloneAsSkill = [.. Enumerable.Repeat(Key(Keys.Down), 7)];   // past view (2026-12-08)
 
-    private static readonly Action<ScriptedInput>[] ToConvertToSkill = [.. Enumerable.Repeat(Key(Keys.Down), 5)];
+    private static readonly Action<ScriptedInput>[] ToConvertToSkill = [.. Enumerable.Repeat(Key(Keys.Down), 6)];   // past view (2026-12-08)
 
     [Fact]
     public async Task CustomCommand_AGlobalCommand_WithGlobalSkillsOff_ClonesAsAProfileSkill_NoWherePage()

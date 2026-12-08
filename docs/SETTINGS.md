@@ -167,7 +167,7 @@ The banner at the top, under **Header**, the menus' height, under **Menus**, the
 | Menus max height | How much of the window a pane may take: `half`, `three-quarters` or `full`. Longer lists scroll. | `full` |
 | Hints bar | `auto` (its own bar over the status bar while there is a hint, held until the next send), `always`, or `off` (hints share the status bar). See [The hints bar](INTERFACE.md#the-hints-bar). | `auto` |
 | Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; KV cache, Model and Working directory pinned right |
-| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell policy, Shell police, Shell isolation, Files, Web, Advisors, path (19 of 52), with five dividers |
+| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell policy, Shell police, Shell isolation, Files, Web, Advisors, path (19 of 53), with five dividers |
 | Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (`l`) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (`h`) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, `led` |
 | Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
 | Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |
@@ -254,7 +254,7 @@ Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama
 | LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (llama.cpp's exact count; other servers fall back to `chars` on their own), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
 | LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
 | LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; only the Hugging Face API key goes with it. | off |
-| LLM sampling cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer): thinking or no thinking, by `/reasoning`. Your own values win. | on |
+| LLM sampling cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer) to a local server (embedded, Docker or llama.cpp): thinking or no thinking, by `/reasoning`. Your own values win. | on |
 
 #### Sampling per model
 
@@ -267,7 +267,7 @@ Until you set something, sampling is left to the server and the model.
   2. the model's Both
   3. `*`'s set for the mode
   4. `*`'s Both
-  5. the model card's values for the mode, while *LLM sampling cards* is on
+  5. the model card's values for the mode, while *LLM sampling cards* is on and the server is local (embedded, Docker or llama.cpp)
 * A blank row shows dim what would be sent and where from (`(from Both)`, `(from *)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
 * **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Gemma 4, Muse Glimmer and HauhauCS's Balanced builds are known. *apply card values* copies the card into Thinking and No thinking (Hugging Face's values into Both), asking first when it replaces yours.
 * **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off `*` lends nothing, and your values are kept.
@@ -373,10 +373,11 @@ Other profiles this one consults, each in a role you give it: `neon_advisor` for
 
 #### Plans
 
-Gap reviews, code audits and the Ralph loop: jobs the model runs pass after pass.
+A plan's size limit, then gap reviews, code audits and the Ralph loop: jobs the model runs pass after pass.
 
 | Setting | What it does | Default |
 |---|---|---|
+| Plan size limit | The most characters a plan should take (10,000–80,000). The model is asked to keep under it, a gap review trims past it, and a Ralph pass sends the whole plan up to 1.2× this. | 20,000 |
 | Gap review max passes | The most passes [plan mode](COMMANDS.md#plan-mode)'s **Close gaps…** review runs (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/plan gaps` overrides it. | 50 |
 | Gap review clean streak | Passes in a row with no gaps that end the review (1–5); a lower pass limit lowers it. `/plan gaps confirm` needs at least 2. | 1 |
 | Gap review ask user | Whether a pass may use `ask_user`, `camera_capture` and `screen_capture`. Off, or without `ask_user` (headless), a call only you can make goes into `## Risks`. | on |
@@ -770,8 +771,8 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 
 | Setting | What it does | Default |
 |---|---|---|
-| YouTube tools | Offers the [YouTube tools](TOOLS.md#youtube): search (needs an API key) and playback where *YouTube open links in* says (by id or link, no key). The [video window](INTERFACE.md#the-video-window) needs WebView2 on Windows, or macOS 14+. | off |
-| YouTube API key | A YouTube Data API v3 key, made in the [Google Cloud Console](https://console.cloud.google.com/) with *YouTube Data API v3* enabled. Search works without it; with it, searches are dependable (about 100 free a day), playlists can be listed, and every order and strict safe search work. Saved encrypted. | empty |
+| YouTube tools | Offers the [YouTube tools](TOOLS.md#youtube): search, and playback where *YouTube open links in* says. The [video window](INTERFACE.md#the-video-window) needs WebView2 on Windows, or macOS 14+. | off |
+| YouTube API key | A YouTube Data API v3 key from the [Google Cloud Console](https://console.cloud.google.com/). Search works without it; it adds playlists, the date, rating and title orders and strict safe search. Saved encrypted. | empty |
 | YouTube search max results | Results a search lists (1–20). | 8 |
 | YouTube search order | `relevance`, `date` (newest first), `views`, `rating` or `title`, unless a search names one. Without a key, `date`, `rating` and `title` sort by relevance, and the answer says so. | `relevance` |
 | YouTube safe search | How much restricted content a search leaves out: `none`, `moderate` or `strict`. | `moderate` |

@@ -215,24 +215,30 @@ public sealed class OpenAICompatibleChatClient : IChatClient
     }
 
     /// <summary>
-    /// The token count of <paramref name="thinking"/>: under <see cref="ReasoningEstimate.Tokenize"/> llama.cpp's
-    /// <c>POST /tokenize</c> on the server's root (the live URL for the embedded LLM, with the endpoint's key), without the
-    /// special tokens; else, or when that does not answer, the characters over <see cref="ConversationCompactor.CharsPerToken"/>,
-    /// rounded up. A <c>/tokenize</c> that failed once is not asked again by this client. <c>Exact</c> says the count is the tokenizer's
+    /// The token count of <paramref name="thinking"/>: under <see cref="ReasoningEstimate.Tokenize"/>, on the embedded server or one
+    /// detected as llama.cpp (<see cref="LlamaCpp"/>), llama.cpp's <c>POST /tokenize</c> on the server's root (the live URL for the embedded
+    /// LLM, with the endpoint's key), without the special tokens; else, or when that does not answer, the characters over
+    /// <see cref="ConversationCompactor.CharsPerToken"/>, rounded up. A <c>/tokenize</c> the server doesn't have (404, 405, 501, or a 2xx
+    /// without tokens) is not asked again by this client; a transient failure only this once. <c>Exact</c> says the count is the tokenizer's
     /// (2026-12-07): only the characters' guess is marked <c>~</c>.
     /// </summary>
     internal async Task<(long Count, bool Exact)> EstimateReasoningAsync(string thinking, ReasoningEstimate mode, CancellationToken cancellationToken)
     {
-        if (mode == ReasoningEstimate.Tokenize && !_tokenizeUnavailable)
+        // 2026-12-08, review fix #7 (the user's call: embedded and llama.cpp only): the thinking and the key go to /tokenize only on
+        // the embedded server or one detected as llama.cpp (LlamaCpp, set by the session from /props); any other server, hosted ones
+        // above all, gets the characters' guess and is never sent the text.
+        if (mode == ReasoningEstimate.Tokenize && !_tokenizeUnavailable && (EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(Endpoint.BaseUrl) || LlamaCpp))
         {
             var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "tokenize");
-            string? answer = await NativeRequest.TextAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", cancellationToken, TokenizeBody(thinking)).ConfigureAwait(false);
-            if (TokenCount(answer) is { } counted)
+            var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", cancellationToken, TokenizeBody(thinking)).ConfigureAwait(false);
+            if (TokenCount(reply.Text) is { } counted)
             {
                 return (counted, true);
             }
 
-            if (!cancellationToken.IsCancellationRequested)
+            // 2026-12-08, review fix #99: only a server that says it has no /tokenize (404, 405, 501) or answers a 2xx without tokens
+            // is never asked again; a timeout, a reset or a 503 is this call's characters alone, and the next asks again.
+            if (!cancellationToken.IsCancellationRequested && (reply.Status is 404 or 405 or 501 || reply.Status is >= 200 and < 300))
             {
                 _tokenizeUnavailable = true;
                 DiagnosticLog.Debug("Llm", $"{url} did not count the thinking; estimating it by its characters from now on.");
@@ -241,6 +247,18 @@ public sealed class OpenAICompatibleChatClient : IChatClient
 
         return (CharacterEstimate(thinking), false);
     }
+
+    /// <summary>
+    /// Whether the server is llama.cpp (2026-12-08, review fix #7): set by the session once <c>/props</c> answered as llama.cpp's
+    /// (<see cref="App.LlmSession"/>), so a reasoning estimate may ask its <c>/tokenize</c>. False until then; the embedded server needs none.
+    /// </summary>
+    public bool LlamaCpp
+    {
+        get => Volatile.Read(ref _llamaCpp);
+        set => Volatile.Write(ref _llamaCpp, value);
+    }
+
+    private bool _llamaCpp;
 
     /// <summary>The characters' estimate: the length over <see cref="ConversationCompactor.CharsPerToken"/>, rounded up.</summary>
     internal static long CharacterEstimate(string thinking) =>

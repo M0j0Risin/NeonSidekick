@@ -73,8 +73,24 @@ internal sealed partial class SettingsMenu
     /// <summary>The footer for <paramref name="field"/> as this profile has it: <see cref="FieldFooter(SettingsField)"/>, its last line noting a value that is not the default.</summary>
     internal MenuFooter FieldFooter(SettingsField field, AppSettingsData saved)
     {
-        var footer = WithClaudeFound(field, (field == SettingsField.AdvisorList ? AdvisorListFooter(saved) : null) ?? FieldFooter(field));
+        var footer = WithPlanWindow(field, saved, WithClaudeFound(field, (field == SettingsField.AdvisorList ? AdvisorListFooter(saved) : null) ?? FieldFooter(field)));
         return IsChanged(field, saved, _settings.ProfileDirectory) ? footer with { Last = footer.Last + ChangedNote } : footer;
+    }
+
+    /// <summary>
+    /// <paramref name="footer"/> with <c>Plan size limit</c>'s window line (2026-12-08, the user's mockup) for that row alone, through
+    /// <see cref="ModelWindow"/>: when the loaded model's context cuts what a Ralph pass sends whole under 1.2× the saved limit, it says so
+    /// (<see cref="Plans.PlanText.SizeLimitWindowLine"/>).
+    /// </summary>
+    private MenuFooter WithPlanWindow(SettingsField field, AppSettingsData saved, MenuFooter footer)
+    {
+        if (field != SettingsField.PlanSizeLimit || ModelWindow?.Invoke() is not { } window
+            || Plans.PlanText.SizeLimitWindowLine(window.Model, window.Tokens, Plans.PlanText.SizeLimitOf(saved)) is not { } line)
+        {
+            return footer;
+        }
+
+        return footer with { Text = footer.Text + " " + line };
     }
 
     /// <summary>
@@ -185,10 +201,34 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// <paramref name="footer"/> with <paramref name="value"/> whole on its first rows when the row cut it (wider than <see cref="FoundValueCap"/>,
-    /// 2026-12-07); as it is otherwise, and for a band that lists the value already (<see cref="MenuFooter.KeepLines"/>, Advisor list's).
+    /// 2026-12-07); as it is otherwise, and for a band that lists the value already (<see cref="MenuFooter.KeepLines"/>, Advisor list's). A
+    /// <paramref name="lead"/> the row cut too (the changed page's <c>Default: …</c>, 2026-12-08, review fix #16) goes whole on the next line of
+    /// those rows, in place of the band's last line, which cut it to one row.
     /// </summary>
-    private static MenuFooter? WithWholeValue(MenuFooter? footer, string value) =>
-        footer is null || footer.KeepLines || TextCells.Width(value) <= FoundValueCap ? footer : footer with { First = value };
+    internal static MenuFooter? WithWholeValue(MenuFooter? footer, string value, string? lead = null)
+    {
+        if (footer is null || footer.KeepLines)
+        {
+            return footer;
+        }
+
+        bool valueCut = TextCells.Width(value) > FoundValueCap;
+        bool leadCut = lead is not null && TextCells.Width(lead) > FoundValueCap;
+        if (!valueCut && !leadCut)
+        {
+            return footer;
+        }
+
+        if (!leadCut)
+        {
+            return footer with { First = value };
+        }
+
+        return footer with { First = valueCut ? value + "\n" + lead : lead, Last = null };
+    }
+
+    /// <summary>A changed row's lead, its default (<c>Default: …</c>), as the row and the band both show it.</summary>
+    private static string ChangedLead(HelpRow row) => DefaultLabel + HelpLocation.Default(row.Field);
 
     /// <summary>The pane label a <see cref="HelpRow.Pane"/> stands for, the glyph and its space as the crumbs have them (2026-11-24).</summary>
     internal static string PaneLabel(string pane) => pane switch
@@ -321,7 +361,7 @@ internal sealed partial class SettingsMenu
                 string? located = _locateBrowser("");
                 // A labeled heading per pane, in HelpLocation.Rows' order (2026-11-24, the user's pick), so each tail drops the pane; the
                 // columns aligned across the whole list. The cursor stays an item (a changed row); headings map to -1.
-                var found = FoundRows(changed, saved, located, r => DefaultLabel + HelpLocation.Default(r.Field), r => r.Place, _pane.Enabled);
+                var found = FoundRows(changed, saved, located, ChangedLead, r => r.Place, _pane.Enabled);
                 var rows = new List<string>();
                 var headings = new HashSet<int>();
                 var items = new List<int>();   // the changed row each page row is, -1 for a heading
@@ -360,7 +400,7 @@ internal sealed partial class SettingsMenu
                     Buttons = changed.Count > 0 ? [new MenuButton(ResetButton, ResetKey)] : null,
                     Placeholder = changed.Count == 0,
                     Headings = headings.Count > 0 ? headings : null,
-                    Footer = (_, row) => ItemOf(row) is >= 0 and var at ? WithWholeValue(WithClaudeFound(changed[at].Field, FieldFooter(changed[at].Field)), FoundValue(changed[at], saved, located)) : null,
+                    Footer = (_, row) => ItemOf(row) is >= 0 and var at ? WithWholeValue(WithClaudeFound(changed[at].Field, FieldFooter(changed[at].Field)), FoundValue(changed[at], saved, located), ChangedLead(changed[at])) : null,
                 };
                 int start = changed.Count == 0 ? 0 : items.IndexOf(Math.Clamp(cursor, 0, changed.Count - 1));
                 if (await _pane.PickAsync(page, start, cancellationToken).ConfigureAwait(false) is not { } pick)

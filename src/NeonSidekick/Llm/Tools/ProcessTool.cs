@@ -163,14 +163,31 @@ public sealed class ProcessTool : AIFunction
                 // The view streams from the lines the model hasn't polled, on its own cursor (2026-12-07): the model's PollCursor never moves here.
                 long cursor = session!.PollCursor;
                 IShellRunView? view = null;
-                void Draw() => view?.Lines(session.Output.Since(cursor, out cursor));
+                // Lines dropped from the buffer before a draw could show them are said, not passed over (2026-12-08, review fix #32); the last draw
+                // takes the streams' unfinished lines too, a prompt with no newline the model's answer shows (review fix #69).
+                void Draw(bool last = false)
+                {
+                    if (view is null)
+                    {
+                        return;
+                    }
+
+                    var lines = session.Output.Since(cursor, out cursor, out long skipped);
+                    if (skipped > 0)
+                    {
+                        view.Gap(skipped);
+                    }
+
+                    view.Lines(last ? [.. lines, .. session.Output.Unfinished()] : lines);
+                }
+
                 session.ModelWaiting = true;
                 try
                 {
                     view = Watching?.Invoke(session, cursor);
                     _ = view is null
                         ? await session.WaitAsync(TimeSpan.FromSeconds(wait), cancellationToken, match?.Found).ConfigureAwait(false)
-                        : await session.WatchAsync(TimeSpan.FromSeconds(wait), ProcessSession.DrawInterval, Draw, cancellationToken, match?.Found).ConfigureAwait(false);
+                        : await session.WatchAsync(TimeSpan.FromSeconds(wait), ProcessSession.DrawInterval, () => Draw(), cancellationToken, match?.Found).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -178,7 +195,7 @@ public sealed class ProcessTool : AIFunction
                     session.ModelWaiting = false;
                     if (view is not null)
                     {
-                        Draw();
+                        Draw(last: true);
                         view.Ended();
                     }
                 }

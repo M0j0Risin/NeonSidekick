@@ -553,6 +553,14 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        // 2026-12-08, review fix #56: the read (and below, the pick) can take a while; the chapters are id's, so a video that changed
+        // meanwhile (a playlist moved on, the Web UI's tab) is refused here and after the pick, never sought at the old one's chapter.
+        if (player.Snapshot?.VideoId != id)
+        {
+            Show(YouTubeText.ChapterVideoChanged, sink);
+            return;
+        }
+
         var list = chapters.Chapters;
         double position = player.Snapshot?.Position ?? current.Position;
         if (!_pane.Enabled)
@@ -578,6 +586,12 @@ internal sealed partial class ChatScreen
 
         if (picked is { } row)
         {
+            if (player.Snapshot?.VideoId != id)
+            {
+                Show(YouTubeText.ChapterVideoChanged, sink);
+                return;
+            }
+
             string number = list[row].Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
             ShowWatched(await WatchPlayerAsync(token => ControlVideoAsync(player, "chapter", number, token), spinner, cancellationToken).ConfigureAwait(false), sink, cancellationToken);
         }

@@ -160,8 +160,10 @@ public partial class SettingsMenuTests
         var e2b = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
         var backend = fake.Backend(effective).Backend;
         var shape = HuggingFace.HfKv.Of(HfTestData.Qwen35().Header())!;
-        string expected = HuggingFace.HfReport.ContextWords(HuggingFace.HfKv.Pick(shape, EmbeddedFit.Room(e2b, effective, TwelveGiB, backend)!.Value, 262144, effective), effective);
+        // No ctx in the cell since 2026-12-08 (P8 Item #8, the user's ask: the column says Context); the ~ and the precision stay.
+        string expected = HuggingFace.HfReport.ContextWords(HuggingFace.HfKv.Pick(shape, EmbeddedFit.Room(e2b, effective, TwelveGiB, backend)!.Value, 262144, effective), effective, ctxWord: false);
         Assert.StartsWith("~", expected);
+        Assert.DoesNotContain("ctx", expected);
 
         Push(Keys.Enter);                       // size: any, so the 31B (🚫 on 12 GiB) shows too
         Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
@@ -173,7 +175,8 @@ public partial class SettingsMenuTests
         int mark = Output.Length;
         Push(Keys.Enter);
         Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
-        Assert.Contains("4.3 GB  132k ctx", Output[mark..]);                    // its own, no ~
+        Assert.Contains("4.3 GB  132k  ", Output[mark..]);                      // its own, no ~ and no ctx (P8 Item #8)
+        Assert.DoesNotContain("132k ctx", Output[mark..]);
         Assert.DoesNotContain(expected, Output[mark..]);
 
         fake.Headers["gemma-4-e2b"] = [1, 2, 3];                                // garbage: no cell
@@ -182,7 +185,7 @@ public partial class SettingsMenuTests
         mark = Output.Length;
         Push(Keys.Enter);
         Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
-        Assert.DoesNotContain(" ctx", Output[mark..]);
+        Assert.DoesNotMatch(@"~\d+k", Output[mark..]);                       // no context cell (no ctx to look for since P8 Item #8)
         Assert.DoesNotContain("  — ", Output[mark..]);
         pane.Dispose();
     }
@@ -244,7 +247,7 @@ public partial class SettingsMenuTests
         string removed = EmbeddedLlmText.Removed(e2b);
         string after = Output[Output.LastIndexOf(removed, StringComparison.Ordinal)..];
         string e2bRow = after.Split('\n').Last(l => l.Contains(e2b.Display, StringComparison.Ordinal));
-        Assert.DoesNotContain(" ctx", e2bRow);
+        Assert.DoesNotMatch(@"~\d+k", e2bRow);   // no context cell (no ctx to look for since 2026-12-08, P8 Item #8)
         pane.Dispose();
     }
 

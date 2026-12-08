@@ -319,4 +319,92 @@ public sealed class HfToolsTests
         Assert.Equal("license [evil-license]", HfText.LicenseWords(repo, n => "[" + n + "]"));   // no ⚖️ since 2026-12-06
         Assert.Equal("no license given", HfText.LicenseWords(repo with { License = null }, n => n));
     }
+
+    /// <summary><c>hf_search catalog</c> lists a catalog repo the search's page lacks, as the pane does (2026-12-08, P8 Item #1).</summary>
+    [Fact]
+    public async Task Search_Catalog_ListsTheOffPageCatalogRepo()
+    {
+        const string muse = "unsloth/Muse-Glimmer-30B-GGUF";
+        var model = NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.Models[0];
+        var fit = HfTestData.Fit(local: new HfLocal([model with { Id = "muse", Repository = muse }], _ => false));
+        var stub = new StubHttpMessageHandler()
+            .Map(Api + "/" + muse, HttpStatusCode.OK, HfTestData.RepoJson(muse, ["Muse-Glimmer-30B-Q4_K_M.gguf"], total: 30_000_000_000))
+            .Map(Api, HttpStatusCode.OK, "[" + HfTestData.RepoJson("unsloth/Qwen3-8B-GGUF", ["Qwen3-8B-Q4_K_M.gguf"]) + "]");
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+        string answer = await RunAsync(new HfSearchTool(hub, () => fit), (HfSearchTool.QueryArgument, "catalog"));
+        Assert.Contains("- " + muse, answer);
+        Assert.Contains(HfText.InEmbeddedCatalog, answer);
+        Assert.DoesNotContain("Qwen3-8B", answer);
+        Assert.Contains("1 of 2 repos", answer);
+
+        // No embedded service: no fill, nothing read alone.
+        stub.Requests.Clear();
+        await RunAsync(new HfSearchTool(hub, () => HfTestData.NoService()), (HfSearchTool.QueryArgument, "catalog"));
+        Assert.DoesNotContain(stub.Requests, r => r.Uri.AbsoluteUri.Contains(muse, StringComparison.Ordinal));
+    }
+
+    /// <summary><c>repo</c> and <c>model</c> are sorts (2026-12-08, P8 Items #4 and #5): asked by downloads, ordered here; a bad word still refused.</summary>
+    [Fact]
+    public async Task Search_TheRepoAndModelSorts_AreAccepted_AndOrderTheList()
+    {
+        string json = "[" + string.Join(',',
+            HfTestData.RepoJson("unsloth/Qwen3-8B-GGUF", ["Qwen3-8B-Q4_K_M.gguf"]),
+            HfTestData.RepoJson("bartowski/Zeta-8B-GGUF", ["Zeta-8B-Q4_K_M.gguf"])) + "]";
+        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, json);
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+        var tool = new HfSearchTool(hub, () => HfTestData.NoService());
+
+        string byRepo = await RunAsync(tool, (HfSearchTool.QueryArgument, ""), (HfSearchTool.SortArgument, "repo"));
+        Assert.True(byRepo.IndexOf("bartowski/Zeta", StringComparison.Ordinal) < byRepo.IndexOf("unsloth/Qwen3", StringComparison.Ordinal));
+        Assert.Contains("sorted by repo", byRepo);
+        string byModel = await RunAsync(tool, (HfSearchTool.QueryArgument, ""), (HfSearchTool.SortArgument, "model"));
+        Assert.True(byModel.IndexOf("unsloth/Qwen3", StringComparison.Ordinal) < byModel.IndexOf("bartowski/Zeta", StringComparison.Ordinal));
+        Assert.All(stub.Requests, r => Assert.Contains("sort=downloads", r.Uri.AbsoluteUri));
+        Assert.Equal(HfText.BadSort, await RunAsync(tool, (HfSearchTool.QueryArgument, ""), (HfSearchTool.SortArgument, "id")));
+        Assert.EndsWith("repo, model.", HfText.BadSort);
+        string schema = tool.JsonSchema.GetRawText();
+        Assert.Contains("\"repo\"", schema);
+        Assert.Contains("\"model\"", schema);
+    }
+
+    /// <summary>
+    /// Past 20 matches the lead says "first 20 of N matching (M loaded)", never N over 20 lines (2026-12-08, review fix #87); at 20 or fewer the
+    /// lead is as before.
+    /// </summary>
+    [Fact]
+    public void SearchAnswer_TheLead_CountsWhatItLists()
+    {
+        var fit = HfTestData.NoService();
+        var many = Enumerable.Range(0, 25).Select(i => HfTestData.Repo("a/m" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-GGUF")).ToList();
+        string answer = HfReport.SearchAnswer("q", many, 40, "downloads", fit);
+        Assert.StartsWith("Hugging Face, first 20 of 25 matching (40 loaded) for ", answer);
+        Assert.Equal(20, answer.Split('\n').Count(l => l.StartsWith("- ", StringComparison.Ordinal)));
+
+        string few = HfReport.SearchAnswer("q", many.Take(3).ToList(), 40, "downloads", fit);
+        Assert.StartsWith("Hugging Face, 3 of 40 repos for ", few);
+        Assert.Contains("\n" + HfText.NoneListed, HfReport.SearchAnswer("q", [], 40, "downloads", fit));
+    }
+
+    /// <summary>The answers' words are HfText's (2026-12-08, review fixes #37, #78, #120 and #136), the lines as they read before.</summary>
+    [Fact]
+    public void TheAnswersWords_AreHfTexts()
+    {
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("a/b-GGUF", license: null, gated: true, downloads: 1500, likes: 7, files: [new HfFile("b-Q4_K_M.gguf", 5_000_000_000)]);
+        string line = HfReport.SearchAnswer("q", [repo], 1, "downloads", fit);
+        Assert.Contains(HfText.NoLicense, line);
+        Assert.Contains(HfText.GatedPart(contextGated: false), line);
+        Assert.Contains(HfText.DownloadsPart(1500), line);
+        Assert.Contains(HfText.QuantsPart("Q4_K_M"), line);
+        Assert.Equal("⬇ 1.5k", HfText.DownloadsPart(1500));
+        Assert.Equal("🔒 gated", HfText.GatedPart(contextGated: false));
+        Assert.Equal("🔒 gated: context needs the key", HfText.GatedPart(contextGated: true));
+        Assert.Equal("unsloth/X · 8B · ⬇ 1.5k", ChatScreen.HfPrintedLine(HfTestData.Repo("unsloth/X", parameters: 8_000_000_000, tools: false, downloads: 1500,
+            files: [new HfFile("x-Q4_K_M.gguf", 1)])));
+        Assert.Equal(HfText.NoFitMarks, HfReport.Legend(HfTestData.NoService()));
+        Assert.EndsWith(" · " + HfText.GpuPart(32L << 30) + "; " + HfText.EstimateNote, HfReport.Legend(fit));
+        string answer = HfReport.RepoAnswer(repo, fit, null, null, HfFailure.Gated);
+        Assert.Contains(HfText.DownloadsPart(1500) + " · " + HfText.LikesPart(7), answer);
+        Assert.Contains(HfText.GatedPart(contextGated: true), answer);
+    }
 }

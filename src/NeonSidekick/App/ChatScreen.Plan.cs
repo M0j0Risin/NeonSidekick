@@ -1388,9 +1388,9 @@ internal sealed partial class ChatScreen
         var reviewer = offered ? loop.PassReviewer : PlanReviewer.Model;
         // The plan on disk measured (2026-11-18, known problems up front): the pass is told its structural problems before it revises.
         var measured = body is null ? null : PlanFit.Structural(body);
-        // Over the 20,000 limit on disk (2026-11-24, the session log review): the pass is told to trim it, a minor fix.
+        // Over the plan size limit on disk (20,000 by default; 2026-11-24, the session log review): the pass is told to trim it, a minor fix.
         int? overCap = body is null ? null : PlanDocument.CapChars(body);
-        return new GapAfterTurn(PlanText.GapPassMessage(path, loop.Pass, loop.Limit, reviewer, loop.CleanStreak, measured, overCap), null);
+        return new GapAfterTurn(PlanText.GapPassMessage(path, loop.Pass, loop.Limit, reviewer, loop.CleanStreak, measured, overCap, PlanSizeLimit()), null);
     }
 
     /// <summary>

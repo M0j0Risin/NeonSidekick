@@ -137,4 +137,63 @@ public sealed class HfParseTests
         Assert.Equal(HfParse.MaxCount, HfParse.ActiveFromName("x-A99999999999999999999B"));
         Assert.Equal(HfParse.MaxCount, HfParse.Count(double.MaxValue, 1e9));
     }
+
+    /// <summary>
+    /// A drafter's header under the main model's architecture gives no size (2026-12-08, P8 Item #2, the user's find): the API read
+    /// HauhauCS's 27B MTP repo's <c>…-FastMTP-32K.gguf</c> (qwen35, 1.86B), so the row read 1.9B. The name's 27B now, marked as from the name,
+    /// the header's context kept.
+    /// </summary>
+    [Fact]
+    public void ADrafterHeader_UnderHalfTheNamesSize_GivesWayToTheName()
+    {
+        const string Id = "HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF";
+        string[] files = ["Qwen3.8-27B-FastMTP-32K.gguf", "Qwen3.8-27B-Q4_K_M.gguf"];
+        var repo = HfParse.Repo(HfTestData.RepoJson(Id, files, total: 1_863_907_840, arch: "qwen35", contextLength: 262_144))!;
+        Assert.True(repo.Drafter);
+        Assert.Equal(27_000_000_000, repo.Params);
+        Assert.True(repo.ParamsFromName);
+        Assert.Equal(262_144, repo.Context);
+        Assert.Equal("qwen35", repo.Architecture);
+
+        // A plausible header still wins over the name.
+        var real = HfParse.Repo(HfTestData.RepoJson(Id, files, total: 26_900_000_000, arch: "qwen35", contextLength: 262_144))!;
+        Assert.Equal(26_900_000_000, real.Params);
+        Assert.False(real.ParamsFromName);
+
+        // No size in the name: the header's small total stands.
+        var unnamed = HfParse.Repo(HfTestData.RepoJson("a/Tiny-MTP-GGUF", ["Tiny-Q4_K_M.gguf"], total: 1_863_907_840, arch: "qwen35"))!;
+        Assert.Equal(1_863_907_840, unnamed.Params);
+
+        // No drafter: a small model named for a bigger one ("0.6B … from 32B") keeps its header's count.
+        var distill = HfParse.Repo(HfTestData.RepoJson("a/Distill-from-32B-GGUF", ["Distill-Q4_K_M.gguf"], total: 600_000_000, arch: "qwen3"))!;
+        Assert.False(distill.Drafter);
+        Assert.Equal(600_000_000, distill.Params);
+        Assert.False(distill.ParamsFromName);
+    }
+
+    /// <summary>
+    /// The Hub's sizes are range-checked (2026-12-08, review fix #58): a negative or overflowed total, context or file size reads as unknown, a
+    /// total past <see cref="HfParse.MaxCount"/> is held to it, never a negative or wrapped figure.
+    /// </summary>
+    [Fact]
+    public void TheHubsSizes_OutOfRange_ReadAsUnknown_OrHeld()
+    {
+        var negative = HfParse.Repo(HfTestData.RepoJson("a/b-GGUF", ["b-Q4_K_M.gguf"], total: -5, contextLength: -1))!;
+        Assert.Null(negative.Context);
+        Assert.Null(negative.Params);   // no size in the name either
+
+        var huge = HfParse.Repo(HfTestData.RepoJson("a/b-GGUF", ["b-Q4_K_M.gguf"], total: long.MaxValue, contextLength: (long)int.MaxValue + 1))!;
+        Assert.Equal(HfParse.MaxCount, huge.Params);
+        Assert.Null(huge.Context);
+
+        string past = "{\"id\":\"a/c-GGUF\",\"downloads\":-3,\"likes\":1e30,\"siblings\":[{\"rfilename\":\"c-Q4_K_M.gguf\",\"size\":-10},"
+            + "{\"rfilename\":\"c-Q8_0.gguf\",\"lfs\":{\"size\":1e40}}],\"gguf\":{\"total\":1e40,\"architecture\":\"llama\",\"context_length\":1e40}}";
+        var wrapped = HfParse.Repo(past)!;
+        Assert.Equal(0, wrapped.Downloads);
+        Assert.Equal(long.MaxValue, wrapped.Likes);
+        Assert.Null(wrapped.Files[0].Bytes);
+        Assert.Equal(long.MaxValue, wrapped.Files[1].Bytes);
+        Assert.Equal(HfParse.MaxCount, wrapped.Params);
+        Assert.Null(wrapped.Context);
+    }
 }

@@ -339,6 +339,91 @@ public sealed class PdfReviewTests : IDisposable
         Assert.Single(Regex.Matches(text, "second"));
     }
 
+    /// <summary>#115: a member grouped to a member is folded into the group too, its text in it, never left listed as a stray mark.</summary>
+    [Fact]
+    public void ToMarks_AGroupOfAGroup_IsFoldedWhole()
+    {
+        var marks = PdfAnnotations.ToMarks(
+        [
+            new(1, "Highlight", "D", "Lead.", "first", "4R"),
+            new(1, "Highlight", "D", "", "second", "5R", "4R", "Group"),
+            new(1, "Highlight", "D", "", "third", "7R", "5R", "Group"),
+            new(1, "Highlight", "D", "", "loop", "8R", "9R", "Group"),
+            new(1, "Highlight", "D", "", "back", "9R", "8R", "Group"),
+        ]);
+
+        string text = ReviewMarks.Format(marks.Select(m => m.Mark));
+        Assert.Contains("- p. 1 · highlight · D: \"first … second … third\" — Lead.", text, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(text, "third"));
+        Assert.Single(Regex.Matches(text, "loop"));   // a group in a cycle is still listed, once
+    }
+
+    /// <summary>#90: a reply on a page asked, under a parent on a page not asked, is listed as a mark of its own.</summary>
+    [Fact]
+    public async Task Annotations_AReplyOnAPageAsked_UnderAParentNotAsked_IsListed()
+    {
+        Pages(3);
+        _browser.PdfAnnotations.Clear();
+        _browser.PdfAnnotations.AddRange(
+        [
+            new(1, "Highlight", "Ana", "Should this be 45?", "net 30 days", "12R"),
+            new(2, "Text", "Bo", "Agreed, 45.", "", "13R", "12R", "R"),
+        ]);
+
+        Assert.Equal("a.pdf: 1 comment or mark on 1 page\n- p. 2 · note · Bo: Agreed, 45.", await Read(("annotations", true), ("pages", "2")));
+    }
+
+    /// <summary>#126: no batch from the first page asked came back: an error, never "no comments" over a backwards range.</summary>
+    [Fact]
+    public async Task Annotations_NoBatchFromTheFirstPageAsked_IsAnError()
+    {
+        Reviewed();
+        _browser.PdfAnnotationsThrough = 2;
+
+        string answer = await Read(("annotations", true), ("pages", "3"));
+
+        Assert.Equal(PdfText.ReadFailed("a.pdf", PdfText.AnnotationsUnread), answer);
+        Assert.DoesNotContain("3–2", answer, StringComparison.Ordinal);
+    }
+
+    /// <summary>#134: from_char with an open range is refused at once (it once walked two billion pages), a single page still reads.</summary>
+    [Fact]
+    public async Task FromChar_AnOpenRange_IsRefusedAtOnce()
+    {
+        Pages(3, n => new string('x', 50) + n);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        Assert.Equal(PdfText.FromCharNeedsOnePage, await Read(("pages", "1-"), ("from_char", 10)));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), watch.Elapsed.ToString());
+        Assert.Equal(PdfText.FromCharNeedsOnePage, await Read(("pages", "1-2"), ("from_char", 10)));
+        Assert.Equal(PdfText.FromCharNeedsOnePage, await Read(("from_char", 10)));
+        Assert.NotEqual(PdfText.FromCharNeedsOnePage, await Read(("pages", "2,2"), ("from_char", 10)));
+        Assert.NotEqual(PdfText.FromCharNeedsOnePage, await Read(("pages", "2-2"), ("from_char", 10)));
+    }
+
+    /// <summary>#88: a number that is null (or text) skips its item instead of failing the read.</summary>
+    [Fact]
+    public void ReadItems_ANullNumber_SkipsTheItem()
+    {
+        using var items = JsonDocument.Parse("""{ "i": [ ["A", null, 2, 3, 4], ["B", 1, "2", 3, 4], ["C", 1, 2, 3, 4, null, "x"] ] }""");
+
+        Assert.Equal([new PdfTextItem("C", 1, 2, 3, 4, false, false)], BrowserPdfReader.ReadItems(items.RootElement)!);
+    }
+
+    /// <summary>#35: an unsure block is tried again from its next row, so a table under a caption that spans its columns is still found.</summary>
+    [Fact]
+    public void Tables_UnderAMisalignedCaption_AreStillFound()
+    {
+        var items = Statement();
+        items.Add(I("Account summary", 50, 714, 150));   // across Date and Description
+        items.Add(I("p. 1", 250, 714, 20));
+
+        var rebuilt = PdfTables.Rebuild(items);
+
+        Assert.Equal((1, 1), (rebuilt.Tables, rebuilt.Unsure));
+        Assert.Contains(StatementTable, rebuilt.Text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ToMarks_CutsALongAuthor()
     {

@@ -1445,6 +1445,7 @@ public sealed class TranscriptRenderer : INoticeSink
     private long _outputChars;
     private int _outputMax;
     private string? _outputCut;
+    private string? _outputGap;   // the dim row for lines dropped before they were drawn (2026-12-08, review fix #32)
     private bool _outputCutShown;
     private bool _outputShown;
     private bool _glyphAfterOutput;
@@ -1482,6 +1483,7 @@ public sealed class TranscriptRenderer : INoticeSink
         _outputChars = 0;
         _outputMax = Math.Max(1, maxChars);
         _outputCut = null;
+        _outputGap = null;
         _outputCutShown = false;
         _pendingCut = cut;
         _outputShown = false;
@@ -1564,7 +1566,7 @@ public sealed class TranscriptRenderer : INoticeSink
         var kept = _outputLines;
         long n = _partLines;
         var summary = _outputSummary!;
-        _pane!.SetLive(new ShellOutputBlock(_outputHeader(), kept, _outputCut, e => summary(n, e), ended: false));
+        _pane!.SetLive(new ShellOutputBlock(_outputHeader(), kept, _outputCut, e => summary(n, e), ended: false, _outputGap));
         if (_outputCut is not null)
         {
             _outputCutShown = true;
@@ -1607,7 +1609,7 @@ public sealed class TranscriptRenderer : INoticeSink
         _outputShown = false;
         using (_pane!.Batch())
         {
-            _pane.SetLive(new ShellOutputBlock(header(), _outputLines, _outputCut, e => e ? open : folded, ended: true));
+            _pane.SetLive(new ShellOutputBlock(header(), _outputLines, _outputCut, e => e ? open : folded, ended: true, _outputGap));
             _pane.CommitLive();
             if (_glyphAfterOutput)
             {
@@ -1623,7 +1625,21 @@ public sealed class TranscriptRenderer : INoticeSink
         }
 
         _outputLines = ImmutableList<(string Text, bool IsError)>.Empty;
+        _outputGap = null;   // said once, in the part it came with
         _skipLeadingWhitespace = true;
+    }
+
+    /// <summary>
+    /// The watched run's lines before the next ones were dropped before they could be drawn (2026-12-08, review fix #32): <paramref name="text"/>
+    /// is the dim row the block shows under its header from the next draw on (the view's words, <c>ShellText.OutputGap</c>).
+    /// </summary>
+    public void ShellOutputGap(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (_outputHeader is not null)
+        {
+            _outputGap = text;
+        }
     }
 
     /// <summary>

@@ -344,26 +344,27 @@ public static class PlanText
     /// <see cref="PlanFit.Structural"/>; null or empty: as before), so a pass closes them in its one revision instead of hearing of them after it.
     /// Since 2026-11-24 (the session log review) a plan on disk over <see cref="PlanSizeLimit"/> adds <see cref="OverCapOnDiskSentence"/> (<paramref name="overCapChars"/>,
     /// its <see cref="PlanDocument.CapChars"/>; null: under), a sentence of its own since <see cref="MeasuredOnDiskSentence"/> calls each a gap.
+    /// <paramref name="sizeLimit"/> (2026-12-08, the user's ask: <c>Plan size limit</c>) is the setting's, <see cref="SizeLimitOf"/>.
     /// </summary>
-    public static string GapPassMessage(string path, int pass, int limit, PlanReviewer reviewer, int cleanSoFar = 0, IReadOnlyList<string>? measured = null, int? overCapChars = null) => (cleanSoFar > 0
+    public static string GapPassMessage(string path, int pass, int limit, PlanReviewer reviewer, int cleanSoFar = 0, IReadOnlyList<string>? measured = null, int? overCapChars = null, int sizeLimit = PlanSizeLimit) => (cleanSoFar > 0
         ? $"Gap review pass {PassOf(pass, limit)} for the plan in {path} (reviewer: {ReviewerWord(reviewer)}): the last pass found no gaps; review it again, close any you find, then call present_plan."
         : $"Gap review pass {PassOf(pass, limit)} for the plan in {path} (reviewer: {ReviewerWord(reviewer)}): find and close its gaps, then call present_plan.")
         + (measured is { Count: > 0 } m ? " " + MeasuredOnDiskSentence(m) : "")
-        + (overCapChars is { } over && over > PlanSizeLimit ? " " + OverCapOnDiskSentence(over) : "");
+        + (overCapChars is { } over && over > sizeLimit ? " " + OverCapOnDiskSentence(over, sizeLimit) : "");
 
     /// <summary>
     /// What a pass's message says of a plan on disk over <see cref="PlanSizeLimit"/> (2026-11-24, the session log review: a third of a 21-pass review
     /// was spent trimming, each trim counted a gap): trimmed in this pass, a minor fix. Pinned.
     /// </summary>
-    public static string OverCapOnDiskSentence(int chars) =>
-        $"The app counted the plan on disk at {RalphText.Count(chars)} characters, over the {RalphText.Count(PlanSizeLimit)} limit: trim it to fit in this pass, as a minor fix.";
+    public static string OverCapOnDiskSentence(int chars, int limit = PlanSizeLimit) =>
+        $"The app counted the plan on disk at {RalphText.Count(chars)} characters, over the {RalphText.Count(limit)} limit: trim it to fit in this pass, as a minor fix.";
 
     /// <summary>
     /// A pass's revision over <see cref="PlanSizeLimit"/>, sent back before it is saved (2026-11-24, the session log review), once a pass
     /// (<see cref="PlanGapLoop.TakeCapRefusal"/>), gap and clean reports alike; the pass's next call is saved as it is. Pinned.
     /// </summary>
-    public static string OverCapResult(int chars) =>
-        $"Error: nothing was saved: the body is {RalphText.Count(chars)} characters, over the {RalphText.Count(PlanSizeLimit)} limit; cut restatement and send the whole plan again in this pass.";
+    public static string OverCapResult(int chars, int limit = PlanSizeLimit) =>
+        $"Error: nothing was saved: the body is {RalphText.Count(chars)} characters, over the {RalphText.Count(limit)} limit; cut restatement and send the whole plan again in this pass.";
 
     /// <summary>
     /// What a pass's message says of the plan on disk when the app measured a structural problem in it (2026-11-18, known problems up front): each is a
@@ -856,7 +857,15 @@ public static class PlanText
     /// <paramref name="references"/> (2026-10-18, plan reference pictures): the <c>ref-N</c> names the conversation's pictures are saved as beside the
     /// plan, named by <see cref="ReferencesLine"/>; null or none, no such bullet. Pinned.
     /// </summary>
-    public static string Directive(string requirement, string? path, int revision, IReadOnlyList<Settings.AdvisorEntry>? advisors, PlanGapState? gap, IReadOnlyList<string>? research, PlanTalk talk, IReadOnlyList<string>? references)
+    public static string Directive(string requirement, string? path, int revision, IReadOnlyList<Settings.AdvisorEntry>? advisors, PlanGapState? gap, IReadOnlyList<string>? research, PlanTalk talk, IReadOnlyList<string>? references) =>
+        Directive(requirement, path, revision, advisors, gap, research, talk, references, PlanSizeLimit);
+
+    /// <summary>
+    /// <see cref="Directive(string, string?, int, IReadOnlyList{Settings.AdvisorEntry}?, PlanGapState?, IReadOnlyList{string}?, PlanTalk, IReadOnlyList{string}?)"/>
+    /// with <paramref name="sizeLimit"/> (2026-12-08, the user's ask: <c>Plan size limit</c>, <see cref="SizeLimitOf"/>), which
+    /// <see cref="PlanSizeLine(int)"/> and the gap review's lines name. Pinned.
+    /// </summary>
+    public static string Directive(string requirement, string? path, int revision, IReadOnlyList<Settings.AdvisorEntry>? advisors, PlanGapState? gap, IReadOnlyList<string>? research, PlanTalk talk, IReadOnlyList<string>? references, int sizeLimit)
     {
         ArgumentNullException.ThrowIfNull(requirement);
         bool offered = advisors is { Count: > 0 };
@@ -885,12 +894,12 @@ public static class PlanText
                 ? TalkingLine + "\n"
                 : "- When no open question is left, call present_plan with the whole plan as Markdown: " + PlanShape + "\n") +
             VerifyLine + "\n" +
-            PlanSizeLine + "\n" +
+            PlanSizeLine(sizeLimit) + "\n" +
             (references is { Count: > 0 } pictures ? ReferencesLine(pictures) + "\n" : "") +
             "- Never write the plan only in your reply: call present_plan with it.\n" +
             "- present_plan shows the plan to the user for approval; follow its result.\n" +
             (offered && gap?.Who is not PlanReviewer.Model ? AdvisorsLine(advisors!) + (gap is null ? "" : " " + PassAdvisorSentence) + "\n" : "") +
-            (gap is { } review ? GapReviewLines(review, offered, web) + "\n" : "") +
+            (gap is { } review ? GapReviewLines(review, offered, web, sizeLimit) + "\n" : "") +
             state;
     }
 
@@ -959,11 +968,12 @@ public static class PlanText
 
     /// <summary>
     /// The plan's length bullet, after <see cref="VerifyLine"/> (later on 2026-10-18, the user's sample plan: ~170,000 characters, its pass-by-pass
-    /// history in ## Context and "correction:" notes beside the passages they corrected). 20,000 sits under <see cref="RalphText.InlinePlanChars"/>
-    /// with room for a pass's own text; a smaller window's lower limit is caught by <see cref="PlanFit"/>, not said here. Pinned.
+    /// history in ## Context and "correction:" notes beside the passages they corrected). The plan size limit (20,000 by default) sits under a Ralph
+    /// pass's inline limit (1.2× it, <see cref="RalphText.InlineLimit(int, int)"/>) with room for a pass's own text; a smaller window's lower limit is
+    /// caught by <see cref="PlanFit"/>, not said here. A function of <paramref name="limit"/> since 2026-12-08 (<c>Plan size limit</c>). Pinned.
     /// </summary>
-    public const string PlanSizeLine =
-        "- Keep the plan short, under 20,000 characters: the decisions and how to carry them out, never how they were reached. " +
+    public static string PlanSizeLine(int limit = PlanSizeLimit) =>
+        "- Keep the plan short, under " + RalphText.Count(limit) + " characters: the decisions and how to carry them out, never how they were reached. " +
         "No pass-by-pass notes, and a revision rewrites a passage rather than adding a correction beside it. A trim to fit is a minor fix, not a gap.";
 
     /// <summary>
@@ -1019,7 +1029,7 @@ public static class PlanText
     /// The advisor bullets' tail (2026-11-24, the session log review: advisor passes grew the plan past the limit, and a third of the passes
     /// trimmed it back). No count: the pass message says it when the plan on disk is over (<see cref="OverCapOnDiskSentence"/>). Pinned.
     /// </summary>
-    public const string AdvisorFitLine = "Fold what they name in within the 20,000 limit: trim restatement to make room.";
+    public static string AdvisorFitLine(int limit = PlanSizeLimit) => "Fold what they name in within the " + RalphText.Count(limit) + " limit: trim restatement to make room.";
 
     /// <summary>
     /// <see cref="GapReviewLines(PlanGapState, bool)"/> with the web offered (2026-10-17): an API, specification or version the plan
@@ -1028,7 +1038,7 @@ public static class PlanText
     /// (<see cref="ConfirmFocuses"/>), the last bullet asks for <c>minor</c> and <c>checked</c>, and the reviewer's sentence follows the
     /// pass's reviewer (<see cref="PlanGapState.Who"/>), an advisor's on a confirming pass naming the focus.
     /// </summary>
-    public static string GapReviewLines(PlanGapState gap, bool advisorsOffered, bool web)
+    public static string GapReviewLines(PlanGapState gap, bool advisorsOffered, bool web, int sizeLimit = PlanSizeLimit)
     {
         ArgumentNullException.ThrowIfNull(gap);
         bool confirming = gap.CleanSoFar > 0;
@@ -1040,8 +1050,8 @@ public static class PlanText
         {
             PlanReviewer.Model => "- Review it yourself; do not consult advisors on this pass.",
             _ when !advisorsOffered => "- No advisors are offered: review it yourself.",
-            PlanReviewer.Advisor when confirming => "- Ask at least one advisor with " + NeonSidekick.Llm.Tools.NeonAdvisorTool.ToolName + ", the one whose role fits best, to find the gaps: put the plan's text and this pass's focus in the question, then close what they name. " + AdvisorFitLine,
-            PlanReviewer.Advisor => "- Ask at least one advisor with " + NeonSidekick.Llm.Tools.NeonAdvisorTool.ToolName + ", the one whose role fits best, to find the gaps: put the plan's text in the question, then close what they name. " + AdvisorFitLine,
+            PlanReviewer.Advisor when confirming => "- Ask at least one advisor with " + NeonSidekick.Llm.Tools.NeonAdvisorTool.ToolName + ", the one whose role fits best, to find the gaps: put the plan's text and this pass's focus in the question, then close what they name. " + AdvisorFitLine(sizeLimit),
+            PlanReviewer.Advisor => "- Ask at least one advisor with " + NeonSidekick.Llm.Tools.NeonAdvisorTool.ToolName + ", the one whose role fits best, to find the gaps: put the plan's text in the question, then close what they name. " + AdvisorFitLine(sizeLimit),
             _ => "",
         };
         return
@@ -1055,7 +1065,7 @@ public static class PlanText
             // The fit (later on 2026-10-18): a step one fresh pass cannot finish, a plan too long to send whole, and a Done when: only a person can judge.
             ", a step with no Done when: line, a risk with no answer, no way to verify (a Done when: only a person can judge where a command could tell, or one only a person can judge that does not start with By hand:), " +
             "a step too big for one fresh session to do and check, or a plan carrying its review's history. The commands in a plan run under the app's path police: name no path outside the working folder (no temp, home or app-data folder); keep test output inside the project. A command that does is a gap. " +
-            "Trimming a plan past 20,000 characters to fit is a minor fix, not a gap. Wording and style are not gaps.\n" +
+            "Trimming a plan past " + RalphText.Count(sizeLimit) + " characters to fit is a minor fix, not a gap. Wording and style are not gaps.\n" +
             (web
                 ? "- Research what you need with the read-only tools, and on the web for whatever the plan rests on from outside the working directory. " + decision + "\n"
                 : "- Research what you need with the read-only tools. " + decision + "\n") +
@@ -1143,23 +1153,54 @@ public static class PlanText
     /// <summary>
     /// The plan length the gap definition and <see cref="PlanSizeLine"/> name (2026-10-21): since 2026-11-24 a pass's revision past it is sent back
     /// once (<see cref="OverCapResult"/>) and a trim to fit is a minor fix, not a gap; every gap pass's result says the body's count against it
-    /// (<see cref="SizeSentence"/>, measured by <see cref="PlanDocument.CapChars"/>). Both strings spell it as <c>20,000</c>; a test holds them to this.
+    /// (<see cref="SizeSentence"/>, measured by <see cref="PlanDocument.CapChars"/>). Since 2026-12-08 (the user's ask) the default of the
+    /// <c>Plan size limit</c> setting (<see cref="Settings.AppSettingsData.PlanSizeLimit"/>, read through <see cref="SizeLimitOf"/>); every string
+    /// spells the limit it is given, and a test holds them to it at this default and another.
     /// </summary>
     public const int PlanSizeLimit = 20_000;
+
+    /// <summary>
+    /// <c>Plan size limit</c>'s band line when the loaded model's window cuts a Ralph pass's inline limit under 1.2× the setting (2026-12-08, the user's
+    /// mockup, said as what the app does: the pass sends the headings and the plan's path instead, <see cref="RalphText.PassMessage"/>). Null when it
+    /// doesn't: the window unknown (0) or its quarter at least 1.2× <paramref name="limit"/>. Pinned.
+    /// </summary>
+    public static string? SizeLimitWindowLine(string? model, int windowTokens, int limit)
+    {
+        int windowChars = windowTokens * Llm.ConversationCompactor.CharsPerToken;
+        int inline = RalphText.InlineLimit(windowChars, limit);
+        if (windowTokens <= 0 || inline >= limit * 6 / 5)
+        {
+            return null;
+        }
+
+        string k = (windowTokens / 1000).ToString(System.Globalization.CultureInfo.InvariantCulture) + "k";
+        string whose = model is { Length: > 0 } name ? name + "'s " + k + " context" : "a " + k + " context";
+        return $"On {whose}, a Ralph pass sends a plan whole only up to {RalphText.Count(inline)} characters; a longer one is read from its file.";
+    }
+
+    /// <summary>
+    /// The plan size limit in force (2026-12-08): <see cref="Settings.AppSettingsData.PlanSizeLimit"/> clamped to its range, as <see cref="PlanGapLoop"/>
+    /// clamps the clean passes, so a hand-edited 0 in profile.json can't refuse every plan. Pure.
+    /// </summary>
+    public static int SizeLimitOf(Settings.AppSettingsData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return Math.Clamp(data.PlanSizeLimit, Settings.AppSettingsData.MinPlanSizeLimit, Settings.AppSettingsData.MaxPlanSizeLimit);
+    }
 
     /// <summary>
     /// A gap-closing pass's revision saved (2026-10-13): the pane is not shown, the next pass starts by itself; its minor fixes since 2026-10-17. Pinned.
     /// <paramref name="tooLong"/> (2026-10-22, <see cref="PlanFit.TooLong"/>) is said after the gaps measured, as no gap (<see cref="LengthSentence"/>).
     /// </summary>
-    public static string GapPassResult(string path, int revision, int gaps, int minor = 0, IReadOnlyList<string>? measured = null, int? bodyChars = null, string? tooLong = null) =>
-        $"Revision {N(revision)} of {path} is saved with {Gaps(gaps)} closed{MinorAnd(minor)}. Reply with one short line and call no more tools; the next review pass starts by itself." + Size(bodyChars) + Measured(measured) + Length(tooLong);
+    public static string GapPassResult(string path, int revision, int gaps, int minor = 0, IReadOnlyList<string>? measured = null, int? bodyChars = null, string? tooLong = null, int sizeLimit = PlanSizeLimit) =>
+        $"Revision {N(revision)} of {path} is saved with {Gaps(gaps)} closed{MinorAnd(minor)}. Reply with one short line and call no more tools; the next review pass starts by itself." + Size(bodyChars, sizeLimit) + Measured(measured) + Length(tooLong);
 
     /// <summary>
     /// A clean report that would have ended the review but changed the steps (2026-11-24, the session log review, <see cref="PlanGapLoop.PassHeld"/>):
     /// it counts clean, and one more pass reviews the change. Pinned.
     /// </summary>
-    public static string CleanHeldResult(string path, int revision, int minor = 0, int? bodyChars = null, string? tooLong = null) =>
-        $"No gaps found in this pass of {path} (revision {N(revision)}){MinorWith(minor)}, but it changed the steps; one more pass reviews the change. Reply with one short line and call no more tools; the next review pass starts by itself." + Size(bodyChars) + Length(tooLong);
+    public static string CleanHeldResult(string path, int revision, int minor = 0, int? bodyChars = null, string? tooLong = null, int sizeLimit = PlanSizeLimit) =>
+        $"No gaps found in this pass of {path} (revision {N(revision)}){MinorWith(minor)}, but it changed the steps; one more pass reviews the change. Reply with one short line and call no more tools; the next review pass starts by itself." + Size(bodyChars, sizeLimit) + Length(tooLong);
 
     /// <summary>
     /// A clean pass that does not end the review (2026-10-17): no pane, the streak said, the next pass starts by itself. Pinned. Since later on
@@ -1167,19 +1208,19 @@ public static class PlanText
     /// since 2026-10-21 with the body's count first (<paramref name="bodyChars"/>, <see cref="SizeSentence"/>; null: none). Since 2026-10-22 a clean pass
     /// has no structural problem (<see cref="ShapeCleanResult"/> refuses one), so only <paramref name="tooLong"/> follows.
     /// </summary>
-    public static string CleanPassResult(string path, int revision, int clean, int needed, int minor = 0, int? bodyChars = null, string? tooLong = null) =>
-        $"No gaps found in this pass of {path} (revision {N(revision)}){MinorWith(minor)}, {N(clean)} of {CleanPassesWord(needed)} in a row. Reply with one short line and call no more tools; the next review pass starts by itself." + Size(bodyChars) + Length(tooLong);
+    public static string CleanPassResult(string path, int revision, int clean, int needed, int minor = 0, int? bodyChars = null, string? tooLong = null, int sizeLimit = PlanSizeLimit) =>
+        $"No gaps found in this pass of {path} (revision {N(revision)}){MinorWith(minor)}, {N(clean)} of {CleanPassesWord(needed)} in a row. Reply with one short line and call no more tools; the next review pass starts by itself." + Size(bodyChars, sizeLimit) + Length(tooLong);
 
     /// <summary>
     /// The body's length as the app counts it, said after every gap pass (2026-10-21, the user's log of a 70-pass review on a hello-world plan:
-    /// the app said nothing between 20,000 and <see cref="RalphText.InlinePlanChars"/>, so the model measured the file's bytes, header and
+    /// the app said nothing between the plan size limit (20,000 by default) and <see cref="RalphText.InlinePlanChars"/>, so the model measured the file's bytes, header and
     /// multi-byte punctuation in, and spent about 20 presentations trimming a body that was already under the limit). Characters of the body the
     /// file holds, the header left out: what <see cref="PlanFit"/> and a Ralph pass measure. Pinned.
     /// </summary>
-    public static string SizeSentence(int bodyChars) =>
-        $"The app counted the plan's body at {RalphText.Count(bodyChars)} characters (its header left out), {(bodyChars > PlanSizeLimit ? "over" : "under")} the {RalphText.Count(PlanSizeLimit)} limit; go by this count, not the file's size in bytes.";
+    public static string SizeSentence(int bodyChars, int limit = PlanSizeLimit) =>
+        $"The app counted the plan's body at {RalphText.Count(bodyChars)} characters (its header left out), {(bodyChars > limit ? "over" : "under")} the {RalphText.Count(limit)} limit; go by this count, not the file's size in bytes.";
 
-    private static string Size(int? bodyChars) => bodyChars is { } chars ? " " + SizeSentence(chars) : "";
+    private static string Size(int? bodyChars, int limit) => bodyChars is { } chars ? " " + SizeSentence(chars, limit) : "";
 
     /// <summary>
     /// The facts a gap pass's result carries (later on 2026-10-18): a reviewing model gets the plan's measured fit, not only the rules. Since 2026-10-22
@@ -1196,7 +1237,7 @@ public static class PlanText
 
     /// <summary>
     /// A plan longer than a Ralph pass sends whole (2026-10-22, the user's call after a review: <see cref="RalphText.InlineLimit"/> follows the model's window,
-    /// so it can sit under the 20,000 the same result names, and calling it a gap kept a review from converging on a plan under that limit): said, never a
+    /// so it can sit under the plan size limit the same result names (20,000 by default), and calling it a gap kept a review from converging on a plan under that limit): said, never a
     /// gap. Pinned.
     /// </summary>
     public static string LengthSentence(string tooLong)

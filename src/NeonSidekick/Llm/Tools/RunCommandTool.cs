@@ -358,7 +358,8 @@ public sealed class RunCommandTool : AIFunction
         bool detached = false;
         IShellRunView? view = null;
         long cursor = 0;
-        void Draw() => view?.Lines(session.Output.Since(cursor, out cursor));
+        // The last draw takes the streams' unfinished lines too (2026-12-08, review fix #69): a prompt with no newline the result shows.
+        void Draw(bool last = false) => view?.Lines(last ? [.. session.Output.Since(cursor, out cursor), .. session.Output.Unfinished()] : session.Output.Since(cursor, out cursor));
         try
         {
             session.CloseInput();
@@ -368,7 +369,7 @@ public sealed class RunCommandTool : AIFunction
             {
                 exited = view is null
                     ? await session.WaitAsync(timeout, cancellationToken, session.Detached).ConfigureAwait(false)
-                    : await session.WatchAsync(timeout, ProcessSession.DrawInterval, Draw, cancellationToken, session.Detached).ConfigureAwait(false);
+                    : await session.WatchAsync(timeout, ProcessSession.DrawInterval, () => Draw(), cancellationToken, session.Detached).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -421,11 +422,13 @@ public sealed class RunCommandTool : AIFunction
             // draw (a timeout's kill grace) drawn first; on a move to the background, what came so far (the rest is /process's).
             if (view is not null)
             {
-                Draw();
+                Draw(last: true);
                 view.Ended();
             }
 
-            if (!detached)
+            // Disposed only while nothing moved it (2026-12-08, review fix #118): a throw other than a cancel after the registry's move left the
+            // local flag unset, and the run the registry owns was disposed. The claim also shuts out a move landing from here on.
+            if (!detached && session.TryClaimEnd())
             {
                 await session.DisposeAsync().ConfigureAwait(false);
             }

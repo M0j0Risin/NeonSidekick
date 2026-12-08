@@ -903,6 +903,21 @@ public sealed class AppSettingsData
     public const int DefaultPlanGapPasses = 50;
 
     /// <summary>
+    /// The most characters a plan should take (2026-12-08, the user's ask and mockup: 20,000 characters is about 5,000 tokens, tight on a large
+    /// context, and the plan that asked for this was 41,770): plan mode's prompt asks the model to keep under it, <c>present_plan</c>'s schema names
+    /// it, a gap pass's revision over it is sent back once and a trim to fit is a minor fix, and a Ralph pass sends a plan whole up to 1.2× it
+    /// (<see cref="Plans.RalphText.InlineLimit(int, int)"/>, still a quarter of the model's window at most). Read through
+    /// <see cref="Plans.PlanText.SizeLimitOf"/>, which clamps it to <see cref="MinPlanSizeLimit"/>–<see cref="MaxPlanSizeLimit"/>, so a hand-edited 0
+    /// can't refuse every plan. The constant <see cref="Plans.PlanText.PlanSizeLimit"/> until then; first on <c>/settings</c> › Agents › Plans, under a
+    /// Plan heading of its own. No variable.
+    /// </summary>
+    public int PlanSizeLimit { get; set; } = DefaultPlanSizeLimit;
+
+    public const int MinPlanSizeLimit = 10_000;
+    public const int MaxPlanSizeLimit = 80_000;
+    public const int DefaultPlanSizeLimit = Plans.PlanText.PlanSizeLimit;
+
+    /// <summary>
     /// How many passes in a row must find no gaps before plan mode's gap-closing loop ends (2026-10-17, the user's report: a pass
     /// sometimes answered "0 gaps" when the next review would still find plenty, and one such pass ended the review). 1, the first
     /// clean pass ending it, is the default again since 2026-11-19 (GapBench's one-clean bench: about 30% fewer tokens and no planted
@@ -1222,7 +1237,7 @@ public sealed class AppSettingsData
     /// inside the profile and a free-form extra body, the user's calls). Keyed by the model id as the server reports it
     /// (compared ignoring case), or <see cref="Llm.LlmSampling.AnyModel"/> (<c>*</c>) for every model without a value
     /// of its own: a field resolves from the model's entry, then <c>*</c>, else it is not sent and the server's own
-    /// default stands (<see cref="Llm.LlmSampling.Resolve"/>). So a <c>/model</c> switch picks up the other model's
+    /// default stands (<see cref="Llm.LlmSampling.Resolve(AppSettingsData, string?, bool)"/>). So a <c>/model</c> switch picks up the other model's
     /// values by itself. temperature, top_p and the two OpenAI penalties go out as the standard fields; top_k, min_p,
     /// the repetition penalty (as <c>repetition_penalty</c> for vLLM and SGLang and <c>repeat_penalty</c> for llama.cpp
     /// and LM Studio, both every time) and the extra body as extra top-level fields a server that does not know them
@@ -1245,7 +1260,7 @@ public sealed class AppSettingsData
     /// <summary>
     /// Whether a model the built-in card table knows (<see cref="Llm.SamplingCards"/>) gets its card's sampling for the mode in force each
     /// turn (2026-12-07, the user's pick: "card by default"): the thinking set while <c>/reasoning</c> is low to xhigh, the no-thinking set
-    /// under none, field by field below your own values (<see cref="Llm.LlmSampling.Resolve"/>). On by default; a <c>profile.json</c>
+    /// under none, field by field below your own values (<see cref="Llm.LlmSampling.Resolve(AppSettingsData, string?, bool)"/>). On by default; a <c>profile.json</c>
     /// without it reads as on. Off, no card value is ever sent (the embedded launch keeps its card defaults). No reconnect, no variable.
     /// </summary>
     public bool LlmSamplingCards { get; set; } = true;

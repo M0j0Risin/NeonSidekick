@@ -998,6 +998,45 @@ public static class SkillsText
     /// </summary>
     public const string FilesChangedViewNote = "SKILL.md is the same as when you trusted it; only its bundled files changed";
 
+    // ── A skill's view (2026-12-08, the user's ask and picks): its SKILL.md rendered and as source, and its bundled files ──
+
+    /// <summary>The project page's view row, padded to sixteen as <see cref="ProjectEditRow"/>. Escaped.</summary>
+    public static string ProjectViewRow => Markup.Escape(ViewWord.PadRight(16)) + Theme.DimMarkup("read its SKILL.md and its files, as they are now");
+
+    /// <summary>The view's one tab when the SKILL.md can't be shown: missing, too big for a repo's skill, or a failed read. Pinned.</summary>
+    public const string ViewUnreadableText = "(this skill's SKILL.md couldn't be read)";
+
+    /// <summary>The view's tab of bundled files (left out when the skill has none), and its first sub-tab: the list. Pinned.</summary>
+    public const string FilesTab = "Files";
+
+    public const string FileListTab = "list";
+
+    /// <summary>How many bundled text files get a sub-tab of their own; the rest are only listed.</summary>
+    public const int MaxViewedFiles = 10;
+
+    /// <summary>The list's line under a cut list (<c>SkillCatalog.MaxResources</c>). Pinned.</summary>
+    public const string ViewFilesMore = "… and more";
+
+    /// <summary>Why a listed file has no sub-tab of its own. Pinned.</summary>
+    public const string ViewFileBinaryNote = "binary, not shown";
+
+    public const string ViewFileTooBigNote = "too big to show";
+
+    public static string ViewFilePastNote => "past the first " + MaxViewedFiles.ToString(System.Globalization.CultureInfo.InvariantCulture) + " text files, not shown";
+
+    public const string ViewFileUnreadNote = "couldn't be read";
+
+    /// <summary>Over a file cut at the read's cap. Pinned.</summary>
+    public static string ViewFileCutNote(int chars) => "(only its first " + chars.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " characters are shown)";
+
+    /// <summary>One row of the Files tab's list: the path, its size dim (none when it couldn't be read), why it has no sub-tab dim. Escaped.</summary>
+    public static string ViewFileRow(string path, string? size, string? note)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        string tail = string.Join(" · ", new[] { size, note }.Where(p => p is { Length: > 0 }));
+        return Markup.Escape(path) + (tail.Length > 0 ? "  " + Theme.DimMarkup(tail) : "");
+    }
+
     /// <summary>Trusted (2026-11-23). Pinned.</summary>
     public static string TrustedNotice(string label, int count) =>
         $"({NoticeGlyphs.Skill}trusted: {label}'s skills, {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} of them)";

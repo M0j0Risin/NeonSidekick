@@ -943,7 +943,7 @@ public sealed partial class WordReader
                 string author = OfficeXml.Plain(_x.Attr(reader, "author", OfficeXml.W) ?? "");
                 var texts = new List<string>();
                 Blocks(reader, (t, _) => texts.Add(t), nested: true);
-                lines.Add("- " + (author.Length > 0 ? author + ": " : "") + string.Join(" ", texts));
+                lines.Add("- " + (author.Length > 0 ? author + ": " : "") + Flatten(string.Join(" ", texts)));
             }
             else
             {
@@ -971,7 +971,7 @@ public sealed partial class WordReader
                 var texts = new List<string>();
                 _lastParaId = null;
                 Blocks(reader, (t, _) => texts.Add(t), nested: true);
-                comments.Add((id, author, string.Join(" ", texts), _lastParaId));
+                comments.Add((id, author, Flatten(string.Join(" ", texts)), _lastParaId));
             }
             else
             {
@@ -1182,13 +1182,19 @@ public sealed partial class WordReader
         }
         else if (_openRanges.Remove(id, out var open))
         {
-            _ranges[id] = (open.Text.ToString().Trim(), open.Heading);
+            _ranges[id] = (Flatten(open.Text.ToString()), open.Heading);
         }
         else if (_fullRanges.Remove(id, out var full))
         {
             _ranges[id] = full;
         }
     }
+
+    /// <summary>
+    /// A comment's or its covered text on one line (2026-12-08, review fix #79): a <c>w:br</c>'s or <c>w:cr</c>'s line break and a tab each
+    /// a space (<see cref="OfficeXml.Plain"/>), so the review-mark list keeps one mark to its lines.
+    /// </summary>
+    private static string Flatten(string text) => OfficeXml.Plain(text.Replace('\t', ' '));
 
     /// <summary>
     /// Text written into the paragraph, kept for every comment range still filling around it; a range that fills moves to
@@ -1199,13 +1205,11 @@ public sealed partial class WordReader
         List<string>? filled = null;
         foreach (var (id, open) in _openRanges)
         {
+            // 2026-12-08, review fix #81: the cut never splits a surrogate pair; a cut short of the room fills the range all the same.
             int room = MaxCoveredChars - open.Text.Length;
-            if (room > 0)
-            {
-                open.Text.Append(text[..Math.Min(text.Length, room)]);
-            }
-
-            if (open.Text.Length >= MaxCoveredChars)
+            int take = room > 0 ? TextCut.SafeLength(text, room) : 0;
+            open.Text.Append(text[..take]);
+            if (open.Text.Length >= MaxCoveredChars || take < text.Length)
             {
                 (filled ??= []).Add(id);
             }
@@ -1240,7 +1244,7 @@ public sealed partial class WordReader
         {
             if (_openRanges.Remove(id, out var open))
             {
-                _fullRanges[id] = (open.Text.ToString().Trim(), open.Heading);
+                _fullRanges[id] = (Flatten(open.Text.ToString()), open.Heading);
             }
         }
     }
@@ -1732,7 +1736,10 @@ public sealed partial class WordReader
 
             _spaceNext = false;
             var added = text.AsSpan(0, Math.Min(text.Length, Math.Max(Left, 0)));
-            if (owner._openRanges.Count > 0)
+
+            // 2026-12-08, review fix #65: deleted text (changes: true writes it inside its mark) is never covered text, so a range reads
+            // the document as it stands, not its old words mixed with the new.
+            if (owner._openRanges.Count > 0 && !owner._inDeletion)
             {
                 owner.Capture(added);
             }

@@ -11783,7 +11783,20 @@ public partial class ChatScreenTests : IDisposable
         _geometry = new ScreenGeometry(() => null);
         string name = "abcdefghijklmnopqrstuvwxyz012345";   // the 32-character maximum
         _chat.EnqueueText("Hello there.");
-        LinesWhenIdle("hi", "/profile add " + name, "/exit");
+        // With the pane a forced title comes on its tick (2026-12-08, review fix #8): the launch's and the switch's, each waited for.
+        string switched = ChatScreen.WindowTitle(name, Emojis.AvatarRules.DefaultAvatar);
+        StepsWhenIdle(
+            input => _ = Task.Run(async () =>
+            {
+                await TicksAsync(() => LastTitle() == Profiles.DefaultName);
+                PushLine(input, "hi");
+            }),
+            Line("/profile add " + name),
+            input => _ = Task.Run(async () =>
+            {
+                await TicksAsync(() => LastTitle() == switched);
+                PushLine(input, "/exit");
+            }));
 
         string output = await RunAsync();
 
@@ -12884,7 +12897,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("⚙️ 🚀", ChatScreen.ToolbarStripFor(Items("cmdlist", "settings"), CommandPolicyMode.Yolo, true));   // strip order, not the list's
         Assert.Equal("🚫 👮", ChatScreen.ToolbarStripFor(Items("cmdlist", "police"), CommandPolicyMode.Off, true));   // drawn under off since 2026-11-23 (the user's ask); 🚫 in the dark lock's place since 2026-12-01 (the user's pick)
         Assert.Equal("", ChatScreen.ToolbarStripFor(Items("path"), CommandPolicyMode.Ask, true));
-        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 🦋 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 🤗 last (2026-12-05); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
+        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 🦋 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 📥 last (2026-12-08); 🤗 last (2026-12-05); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
         Assert.Equal("🌐", ChatScreen.ToolbarStripFor(Items("web", "shell"), CommandPolicyMode.Off, true));   // the switches always drawn; a saved 🐚 dropped since it went (2026-12-01)
         Assert.Equal("🪪 📄", ChatScreen.ToolbarStripFor(Items("log", "profile"), CommandPolicyMode.Ask, true));   // strip order (later on 2026-09-29; the rising chart's pair until 2026-10-14)
     }
@@ -13005,7 +13018,7 @@ public partial class ChatScreenTests : IDisposable
         // 2026-09-29; the ID card and the rising chart later that day; the tool switches, the log and the viewers in the user's
         // order, the rising chart behind the log, 2026-10-03, and behind the viewers later that day.
         const string Panes = "⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊";   // 🧮 Themes 2026-10-04; 📱 the Web UI 2026-10-14; 🪄 the custom commands 2026-11-01; 🎭 after 🪄 until it went, 2026-11-07; 🎹 MIDI 2026-11-12
-        const string Rest = "📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗";   // 🤗 last, 2026-12-05; 🐚 first until it went, 2026-12-01; 💖 after 🪟, 2026-11-29; 📈 last until it was retired (2026-10-14); 🛢️ SQL (🪟 until then) and 🪟 the Comfy thumb viewer, 2026-10-04; 🛒 the shopping list after 📺, 2026-10-11
+        const string Rest = "📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥";   // 📥 last, 2026-12-08 (/downloads); 🤗 last, 2026-12-05; 🐚 first until it went, 2026-12-01; 💖 after 🪟, 2026-11-29; 📈 last until it was retired (2026-10-14); 🛢️ SQL (🪟 until then) and 🪟 the Comfy thumb viewer, 2026-10-04; 🛒 the shopping list after 📺, 2026-10-11
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 " + Rest, ChatScreen.ToolbarStrip);   // the disk always drawn since later on 2026-10-03 (the user's ask); 🙋 after it, 2026-10-09; 📣 after the disk since 2026-10-14
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false));   // 🚫 and the ninja under off (2026-12-01, the user's pick; the closed lock from 2026-11-23)
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false));   // the ninja while the police is off (2026-10-02, the user's ask)
@@ -13086,7 +13099,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Null(ChatScreen.ToolbarWord(ChatScreen.TtsGlyph));
         Assert.Null(ChatScreen.ToolbarWord(""));
         string[] glyphs = ChatScreen.ToolbarStrip.Split(' ');
-        Assert.Equal(46, glyphs.Length);   // 🤗 2026-12-05 (/hf); 🐚 gone 2026-12-01 (the policy slot says off, ask and yolo); 💖 2026-11-29 (the favorites); 🎹 2026-11-12 (MIDI); 🎭 gone 2026-11-07 (its tabs went to /usage); 🪄 2026-11-01 (the custom commands); 🦆 2026-10-25 (the DuckDB tools); 📡 🧩 📅 🏢 later still on 2026-10-15 (the admin-tools plan); 🪵 2026-10-15 (the event logs); 📱 2026-10-14 (the Web UI); 📈 gone 2026-10-14 (the performance item retired); 📣 later still on 2026-10-13 (the saved prompts); ⭐ later on 2026-10-13 (the saved links); ⏳ 2026-10-13 (the queue); 🛒 2026-10-11 (the shopping list); ✴️ gone later on 2026-10-10 (the Claude Code advisor tool retired); 🦉 2026-10-10 (the advisors); 🪶 SQLite and 🐘 PostgreSQL since 2026-10-04, 🧮 and 🪟 later that day, ⚡ 2026-10-05, 🙋 2026-10-09, 🌄 2026-10-10
+        Assert.Equal(47, glyphs.Length);   // 📥 2026-12-08 (/downloads); 🤗 2026-12-05 (/hf); 🐚 gone 2026-12-01 (the policy slot says off, ask and yolo); 💖 2026-11-29 (the favorites); 🎹 2026-11-12 (MIDI); 🎭 gone 2026-11-07 (its tabs went to /usage); 🪄 2026-11-01 (the custom commands); 🦆 2026-10-25 (the DuckDB tools); 📡 🧩 📅 🏢 later still on 2026-10-15 (the admin-tools plan); 🪵 2026-10-15 (the event logs); 📱 2026-10-14 (the Web UI); 📈 gone 2026-10-14 (the performance item retired); 📣 later still on 2026-10-13 (the saved prompts); ⭐ later on 2026-10-13 (the saved links); ⏳ 2026-10-13 (the queue); 🛒 2026-10-11 (the shopping list); ✴️ gone later on 2026-10-10 (the Claude Code advisor tool retired); 🦉 2026-10-10 (the advisors); 🪶 SQLite and 🐘 PostgreSQL since 2026-10-04, 🧮 and 🪟 later that day, ⚡ 2026-10-05, 🙋 2026-10-09, 🌄 2026-10-10
         for (int i = 0; i < glyphs.Length; i++)
         {
             Assert.Equal(2, TextCells.Width(glyphs[i]));
@@ -25542,9 +25555,9 @@ public partial class ChatScreenTests : IDisposable
                         step++;
                         PushLine(input, "/skills");
                         input.Push(Keys.Enter);   // clock-check's page
-                        for (int i = 0; i < 9; i++)
+                        for (int i = 0; i < 10; i++)
                         {
-                            input.Push(Keys.Down);   // profile, global, project (2026-11-23), move (2026-10-13), copy (2026-10-25), convert, clone (2026-11-28), rename, edit, revert
+                            input.Push(Keys.Down);   // profile, global, project (2026-11-23), view (2026-12-08), move (2026-10-13), copy (2026-10-25), convert, clone (2026-11-28), rename, edit, revert
                         }
 
                         input.Push(Keys.Enter);   // the version list
@@ -25559,9 +25572,9 @@ public partial class ChatScreenTests : IDisposable
                     {
                         step++;
                         input.Push(Keys.Enter);   // the page again
-                        for (int i = 0; i < 9; i++)
+                        for (int i = 0; i < 10; i++)
                         {
-                            input.Push(Keys.Down);   // the revert row again (past copy since 2026-10-25, project since 2026-11-23, convert and clone since 2026-11-28)
+                            input.Push(Keys.Down);   // the revert row again (past copy since 2026-10-25, project since 2026-11-23, convert and clone since 2026-11-28, view since 2026-12-08)
                         }
 
                         input.Push(Keys.Enter);   // the list: the model's text kept as a revert's version

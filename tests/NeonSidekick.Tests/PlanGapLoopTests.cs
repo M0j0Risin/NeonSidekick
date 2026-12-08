@@ -489,7 +489,7 @@ public class PlanGapLoopTests : IDisposable
         Assert.Equal(PlanDocument.Body(System.IO.File.ReadAllText(System.IO.Path.Combine(_files.Root, _session.Path!))).Length, body);
         Assert.Equal("The app counted the plan's body at 19,999 characters (its header left out), under the 20,000 limit; go by this count, not the file's size in bytes.", PlanText.SizeSentence(19_999));
         Assert.Equal("The app counted the plan's body at 20,001 characters (its header left out), over the 20,000 limit; go by this count, not the file's size in bytes.", PlanText.SizeSentence(20_001));
-        Assert.Contains("under 20,000 characters", PlanText.PlanSizeLine);   // the limit the rules name is the one the result counts against
+        Assert.Contains("under 20,000 characters", PlanText.PlanSizeLine());   // the limit the rules name is the one the result counts against
         Assert.Contains(PlanText.PlanSizeLimit.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), PlanText.GapReviewLines(new PlanGapState(1, 5, PlanReviewer.Model), advisorsOffered: false));
     }
 

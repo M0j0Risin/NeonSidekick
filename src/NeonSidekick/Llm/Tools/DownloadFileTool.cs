@@ -301,11 +301,11 @@ public sealed class DownloadFileTool : AIFunction
                 throw;
             }
 
-            row.End(saved.Ok && (expected is null || string.Equals(saved.Digest, expected.Hex, StringComparison.Ordinal)), saved.Ok ? WebText.HashMismatchShort : saved.Error);
             // Marked as from the internet, as a browser marks its downloads (2026-10-23, the Mac pass, the user's call): Gatekeeper, SmartScreen
             // and Office's Protected View look at what the model fetched, and unzip carries the mark to what is inside.
             if (!saved.Ok)
             {
+                row.End(false, saved.Error);
                 return (saved.Error, null);
             }
 
@@ -313,12 +313,25 @@ public sealed class DownloadFileTool : AIFunction
             // it, and a file there under overwrite stays as it was.
             if (expected is not null && !string.Equals(saved.Digest, expected.Hex, StringComparison.Ordinal))
             {
+                row.End(false, WebText.HashMismatchShort);
                 return (WebText.HashMismatch(expected.Name, expected.Hex, saved.Digest ?? "", opened.Url, opened.FinalUrl, opened.ContentEncoding, begun.Replaced), null);
             }
 
+            // The row ends from the commit's own outcome (2026-12-08, review #46): it read Done before the commit, which can still fail.
             string from = opened.FinalUrl.Length > 0 ? opened.FinalUrl : opened.Url;
-            var written = pending.Commit(MarkOfTheWeb.ForDownload(from, _web.Time.GetUtcNow()));
+            Files.WriteResult written;
+            try
+            {
+                written = pending.Commit(MarkOfTheWeb.ForDownload(from, _web.Time.GetUtcNow()));
+            }
+            catch (Exception ex)
+            {
+                row.End(false, ex.Message);
+                throw;
+            }
+
             string text = WebText.Downloaded(written, opened.Url, opened.MediaType, expected is not null && written.Outcome == Files.FileOutcome.Ok ? WebText.Verified(expected.Name) : "");
+            row.End(written.Outcome == Files.FileOutcome.Ok, text);
             // The file saved, named as the answer names it, for the 📥 under the reply (2026-11-15, the web-tools plan's §2). The address asked,
             // not the one it ended at (2026-11-16, the web-tools review's #43): a redirect's signed URL carries its key, and stays in the mark.
             return (text, written.Outcome == Files.FileOutcome.Ok ? new WebSource(WebSourceKind.Download, opened.Url, Path.GetFileName(written.Relative)) : null);

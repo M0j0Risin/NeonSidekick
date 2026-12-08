@@ -332,7 +332,9 @@ internal sealed partial class ChatScreen
 
         if (_windowComfyInputs.TryDequeue(out string? comfy))
         {
-            return new KeySource.RowWork.Phase(() => ComfyInputAsync(comfy, Path.GetFileName(comfy), _flow, CancellationToken.None));
+            // The mid-turn panes' token, read as the phase runs (2026-12-08, review fix #100): the reply's end, the exit or a profile switch closes
+            // the picker as it closes every pane opened under a reply; None left it open for good.
+            return new KeySource.RowWork.Phase(() => ComfyInputAsync(comfy, Path.GetFileName(comfy), _flow, _paneClose?.Token ?? CancellationToken.None));
         }
 
         return null;

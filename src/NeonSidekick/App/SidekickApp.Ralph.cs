@@ -458,7 +458,7 @@ public sealed partial class SidekickApp
         RalphLog.SetHead(files, path, RalphStart.Head(snapshot, _time.GetLocalNow()));
         if (stored is null
             && PlanFit.Problems(body, new PlanChecks(verify, final), snapshot.Reviewer != RalphReviewer.Off,
-                RalphText.InlineLimit((context.Session.ContextLength?.Tokens ?? 0) * Llm.ConversationCompactor.CharsPerToken), Audits.AuditTicks.OpenIdsOfPlan(files, path)) is { Count: > 0 } problems)
+                RalphText.InlineLimit((context.Session.ContextLength?.Tokens ?? 0) * Llm.ConversationCompactor.CharsPerToken, PlanText.SizeLimitOf(EffectiveSettings)), Audits.AuditTicks.OpenIdsOfPlan(files, path)) is { Count: > 0 } problems)
         {
             await HeadlessNoticeLineAsync("[notice] " + RalphText.FitNotice(problems)).ConfigureAwait(false);
         }
@@ -590,7 +590,7 @@ public sealed partial class SidekickApp
             int windowChars = (context.Session.ContextLength?.Tokens ?? 0) * Llm.ConversationCompactor.CharsPerToken;
             string message = step is null
                 ? RalphText.FinalFixMessage(path, snapshot.FinalCheck ?? "", finalTail ?? "")
-                : RalphText.PassMessage(path, body, index, total, step.Text, step.DoneWhen, windowChars);
+                : RalphText.PassMessage(path, body, index, total, step.Text, step.DoneWhen, windowChars, PlanText.SizeLimitOf(EffectiveSettings));
             IReadOnlyList<ImageAttachment> images = [];
             if (!loop.DropPicturesNext)
             {

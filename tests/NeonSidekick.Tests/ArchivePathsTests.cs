@@ -26,6 +26,25 @@ public class ArchivePathsTests
         Assert.False(ArchivePaths.IsSafePath("s/a:b"));
     }
 
+    /// <summary>2026-12-08, review fix #123: the console names, COM0/LPT0 and the superscript ports are device names too.</summary>
+    [Theory]
+    [InlineData("s/CONIN$")]
+    [InlineData("s/conout$.txt")]
+    [InlineData("COM0")]
+    [InlineData("s/lpt0.log")]
+    [InlineData("COM¹.txt")]
+    [InlineData("s/COM³")]
+    [InlineData("LPT²")]
+    public void IsSafePath_RefusesTheOtherDeviceNames(string path) => Assert.False(ArchivePaths.IsSafePath(path));
+
+    [Fact]
+    public void IsSafePath_KeepsNamesThatOnlyLookLikeThem()
+    {
+        Assert.True(ArchivePaths.IsSafePath("COM10.txt"));
+        Assert.True(ArchivePaths.IsSafePath("s/CONINx"));
+        Assert.True(ArchivePaths.IsSafePath("LPT⁴"));
+    }
+
     [Fact]
     public void CopyCapped_CopiesUpToTheLimit_AndRefusesOneBytePast()
     {

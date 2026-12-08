@@ -148,9 +148,10 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task HuggingFace_ArrowsMoveTheCaret_F6StepsTheSort_FiveTimesBackToDownloads()
+    public async Task HuggingFace_ArrowsMoveTheCaret_F6StepsTheSort_SevenTimesBackToDownloads()
     {
-        // 2026-12-06, the user's asks: ←/→ move in the search (no longer the sort), F6 steps the sort and wraps.
+        // 2026-12-06, the user's asks: ←/→ move in the search (no longer the sort), F6 steps the sort and wraps; repo and model after updated
+        // since 2026-12-08 (P8 Items #4 and #5).
         HfFixture();
         HfSteps(
             (null, Line("/hf qwen")),
@@ -162,6 +163,8 @@ public partial class ChatScreenTests
             ("sorted by likes", Key(Keys.Key(ConsoleKey.F6))),
             ("sorted by new", Key(Keys.Key(ConsoleKey.F6))),
             ("sorted by updated", Key(Keys.Key(ConsoleKey.F6))),
+            ("sorted by repo", Key(Keys.Key(ConsoleKey.F6))),
+            ("sorted by model", Key(Keys.Key(ConsoleKey.F6))),   // back to downloads
             (null, Key(Keys.Escape)),   // the search
             (null, Key(Keys.Escape)),   // the list
             (null, Line("/exit")));
@@ -169,6 +172,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(HfText.HintTyped, output);
+        Assert.Contains("sorted by model", output);
         var sorts = _http.Requests.Select(r => r.Uri.AbsoluteUri).Where(u => u.StartsWith(HfApi + "?", StringComparison.Ordinal)).ToList();
         Assert.Contains(sorts, u => u.Contains("sort=trendingScore", StringComparison.Ordinal) && u.Contains("qwxen", StringComparison.Ordinal));
         Assert.Contains(sorts, u => u.Contains("sort=createdAt", StringComparison.Ordinal));
@@ -288,5 +292,178 @@ public partial class ChatScreenTests
 
         Assert.Contains(HfText.SearchCut(App.HfMenu.FilterMaxLength), output);
         Assert.Contains(_http.Requests, r => r.Uri.AbsoluteUri.Contains("search=" + new string('q', App.HfMenu.FilterMaxLength) + "&", StringComparison.Ordinal));
+    }
+
+    // ── The catalog fill, the local sorts and the opening sign (2026-12-08, P8 Items #1, #4 and #5; review fix #112) ──
+
+    private const string HfMuseId = "unsloth/Muse-Glimmer-30B-GGUF";
+
+    /// <summary>Steps each run once its condition holds (a count of requests, not only drawn text).</summary>
+    private void HfStepsWhen(params (Func<bool> Ready, Action<ScriptedInput> Step)[] steps)
+    {
+        var input = Scripted();
+        int next = 0;
+        input.OnWait = () =>
+        {
+            if (next < steps.Length && _keys is not { PendingLine.IsCompleted: false } && steps[next].Ready())
+            {
+                steps[next++].Step(input);
+            }
+        };
+    }
+
+    private int HfReads(string id) => _http.Requests.Count(r => r.Uri.AbsoluteUri == HfApi + "/" + id + "?blobs=true");
+
+    /// <summary>A catalog of two repos, Muse off the search's page and Qwen on it, with Muse's single-repo answer.</summary>
+    private void HfCatalogFixture(params string[] installed)
+    {
+        HfFixture();
+        var model = NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.Models[0];
+        UseEmbedded(new FakeEmbeddedLlm
+        {
+            Catalog = [model with { Id = "muse", Repository = HfMuseId }, model with { Id = "qwen", Repository = HfRepoId }],
+        }.Installed(installed));
+        _http.Map(HfApi + "/" + HfMuseId, HttpStatusCode.OK, HfTestData.RepoJson(HfMuseId, ["Muse-Glimmer-30B-Q4_K_M.gguf"], total: 30_000_000_000));
+    }
+
+    /// <summary><c>catalog</c> lists a catalog repo the loaded page lacks (P8 Item #1, the user's find), read once; F5 reads it again.</summary>
+    [Fact]
+    public async Task HuggingFace_Catalog_ListsACatalogRepoOffThePage_AndF5ReadsItAgain()
+    {
+        HfCatalogFixture();
+        var f5 = new ConsoleKeyInfo('\0', ConsoleKey.F5, shift: false, alt: false, control: false);
+        HfStepsWhen(
+            (() => true, Line("/hf catalog")),
+            (() => _console.Output.Contains(HfMuseId + " ", StringComparison.Ordinal), Key(f5)),
+            (() => HfReads(HfMuseId) == 2 && HfSearches == 2, Key(Keys.Escape)),   // the search
+            (() => true, Key(Keys.Escape)),   // the list
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfMuseId, output);
+        Assert.Contains("2 of 3", output);   // the merged list counted: Qwen and gemma loaded, Muse added
+        Assert.Equal(2, HfReads(HfMuseId));
+        Assert.Equal(0, HfReads(HfRepoId));   // on the page already: never read alone
+    }
+
+    /// <summary><c>installed</c> lists an installed catalog repo that's off the page, and no catalog repo that isn't installed (P8 Item #1).</summary>
+    [Fact]
+    public async Task HuggingFace_Installed_ListsAnInstalledRepoOffThePage()
+    {
+        HfCatalogFixture("muse");
+        HfStepsWhen(
+            (() => true, Line("/hf installed")),
+            (() => _console.Output.Contains(HfMuseId + " ", StringComparison.Ordinal), Key(Keys.Escape)),
+            (() => true, Key(Keys.Escape)),
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains("1 of 3", output);
+        Assert.Equal(1, HfReads(HfMuseId));
+    }
+
+    /// <summary>Without the pane, <c>/hf catalog</c> prints the off-page catalog repo too (P8 Item #1).</summary>
+    [Fact]
+    public async Task HuggingFace_WithoutThePane_CatalogPrintsTheOffPageRepo()
+    {
+        HfCatalogFixture();
+        _geometry = null;
+        PushLine("/hf catalog");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · " + HfMuseId, output);
+        Assert.Contains("  · " + HfRepoId, output);
+        Assert.Equal(1, HfReads(HfMuseId));
+    }
+
+    /// <summary>The <c>repo</c> sort lists A→Z by id (P8 Item #4), asking the server by downloads.</summary>
+    [Fact]
+    public async Task HuggingFace_TheRepoSort_ListsAToZ()
+    {
+        HfFixture();
+        HfStepsWhen(
+            (() => true, Line("/hf")),
+            (() => _console.Output.Contains(HfRepoId + " ", StringComparison.Ordinal), Key(Keys.Key(ConsoleKey.F6))),
+            (() => HfSearches == 2, Key(Keys.Key(ConsoleKey.F6))),
+            (() => HfSearches == 3, Key(Keys.Key(ConsoleKey.F6))),
+            (() => HfSearches == 4, Key(Keys.Key(ConsoleKey.F6))),
+            (() => HfSearches == 5, Key(Keys.Key(ConsoleKey.F6))),   // updated → repo
+            (() => RepoOrdered(_console.Output), Key(Keys.Escape)),
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.True(RepoOrdered(output));
+        Assert.Contains("sort=downloads", _http.Requests.Last(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal)).Uri.AbsoluteUri);
+    }
+
+    // After the last "sorted by repo" drawn, bartowski's row comes before unsloth's (the answer lists unsloth first).
+    private static bool RepoOrdered(string output)
+    {
+        int at = output.LastIndexOf("sorted by repo", StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return false;
+        }
+
+        string after = output[at..];
+        int bartowski = after.IndexOf("bartowski/gemma-3-12b-GGUF", StringComparison.Ordinal);
+        int unsloth = after.IndexOf(HfRepoId, StringComparison.Ordinal);
+        return bartowski >= 0 && unsloth > bartowski;
+    }
+
+    /// <summary>While a repo's page is read, the list's title says so (2026-12-08, review fix #112); Esc there goes back to the list.</summary>
+    [Fact]
+    public async Task HuggingFace_WhileARepoOpens_TheTitleSaysSo_EscGoesBack()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+        var release = new TaskCompletionSource();
+        const string slow = "unsloth/Slow-8B-GGUF";
+        _http.Map(HfApi + "/" + slow, async (_, token) =>
+        {
+            await release.Task.WaitAsync(token);
+            return StubHttpMessageHandler.Json(HttpStatusCode.OK, HfTestData.RepoJson(slow, ["Slow-8B-Q4_K_M.gguf"]));
+        });
+        _http.Map(HfApi + "?search=slow", HttpStatusCode.OK, "[" + HfTestData.RepoJson(slow, ["Slow-8B-Q4_K_M.gguf"]) + "]");
+        HfStepsWhen(
+            (() => true, Line("/hf slow")),
+            (() => _console.Output.Contains(slow + " ", StringComparison.Ordinal), Key(Keys.Enter)),
+            (() => _console.Output.Contains(HfText.OpeningTitle, StringComparison.Ordinal), Key(Keys.Escape)),   // stops the read
+            (() => true, Key(Keys.Escape)),   // the search
+            (() => true, Key(Keys.Escape)),   // the list
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfText.OpeningTitle, output);
+        Assert.DoesNotContain(HfText.Title + " · " + slow, output);   // the page never opened
+    }
+
+    /// <summary>A search cut at the cap never leaves half an emoji (2026-12-08, review fix #36: cut by UTF-16 index, a lone surrogate was sent).</summary>
+    [Fact]
+    public async Task HuggingFace_ASearchCutAtAnEmoji_DropsItWhole()
+    {
+        HfFixture(pane: false);
+        string q = new('q', App.HfMenu.FilterMaxLength - 1);
+        // Typed key by key: TestConsoleInput's PushText takes no character past 255 as a key.
+        foreach (char c in "/hf " + q + "😀 tail")
+        {
+            _console.Input.PushKey(new ConsoleKeyInfo(c, char.IsAscii(c) ? (ConsoleKey)char.ToUpperInvariant(c) : 0, shift: false, alt: false, control: false));
+        }
+
+        _console.Input.PushKey(Keys.Enter);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfText.SearchCut(App.HfMenu.FilterMaxLength), output);
+        Assert.Contains(_http.Requests, r => r.Uri.AbsoluteUri.Contains("search=" + q + "&", StringComparison.Ordinal));
     }
 }

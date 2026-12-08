@@ -498,16 +498,24 @@ public static partial class BrowserPdfReader
             return null;
         }
 
+        // 2026-12-08, review fix #88: each number's kind checked before TryGet (a JSON null, NaN's stand-in, throws there), so one odd item
+        // is skipped instead of failing the whole tables read.
+        static bool Number(JsonElement e, out double value)
+        {
+            value = 0;
+            return e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out value);
+        }
+
         var items = new List<PdfTextItem>();
         foreach (var item in list.EnumerateArray())
         {
             if (item.ValueKind != JsonValueKind.Array || item.GetArrayLength() < 5 || item[0].ValueKind != JsonValueKind.String
-                || !item[1].TryGetDouble(out double x) || !item[2].TryGetDouble(out double y) || !item[3].TryGetDouble(out double w) || !item[4].TryGetDouble(out double h))
+                || !Number(item[1], out double x) || !Number(item[2], out double y) || !Number(item[3], out double w) || !Number(item[4], out double h))
             {
                 continue;
             }
 
-            bool Flag(int index) => item.GetArrayLength() > index && item[index].TryGetInt32(out int f) && f != 0;
+            bool Flag(int index) => item.GetArrayLength() > index && item[index].ValueKind == JsonValueKind.Number && item[index].TryGetInt32(out int f) && f != 0;
             items.Add(new PdfTextItem(item[0].GetString() ?? "", x, y, w, h, Flag(5), Flag(6)));
         }
 

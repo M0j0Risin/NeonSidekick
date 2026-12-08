@@ -62,6 +62,56 @@ public sealed class OfficeExtrasTests
         Assert.Contains(OfficeText.CommentsHeading + "\n- under \"Terms\" · comment · Ana Ruiz: \"within 30 days\" — Too short?\n  - reply · Bo Chen: Agreed.", answer, StringComparison.Ordinal);
     }
 
+    /// <summary>A document whose one comment, by Ana Ruiz with <paramref name="comment"/>'s runs, covers <paramref name="covered"/> (body runs).</summary>
+    private static byte[] CommentedDocx(string covered, string comment)
+    {
+        var d = Transitional;
+        string body = "<w:p><w:r><w:t xml:space=\"preserve\">Pay </w:t></w:r><w:commentRangeStart w:id=\"0\"/>" + covered + "<w:commentRangeEnd w:id=\"0\"/>" +
+            "<w:r><w:commentReference w:id=\"0\"/></w:r></w:p>";
+        return Docx(body,
+            parts: [("word/comments.xml", $"<w:comments xmlns:w=\"{d.W}\"><w:comment w:id=\"0\" w:author=\"Ana Ruiz\"><w:p>{comment}</w:p></w:comment></w:comments>")],
+            rels: [("rIdC", "comments", "comments.xml")]);
+    }
+
+    /// <summary>#65: with changes: true, a range's covered text is the document as it stands, never its deleted words.</summary>
+    [Fact]
+    public void Word_CoveredText_LeavesTheDeletedWordsOut()
+    {
+        var file = CommentedDocx("<w:r><w:t xml:space=\"preserve\">within </w:t></w:r><w:del w:id=\"5\" w:author=\"Bo\"><w:r><w:delText>30</w:delText></w:r></w:del>" +
+            "<w:ins w:id=\"6\" w:author=\"Bo\"><w:r><w:t>45</w:t></w:r></w:ins><w:r><w:t xml:space=\"preserve\"> days</w:t></w:r>", "<w:r><w:t>Ok?</w:t></w:r>");
+
+        string answer = Read(file, "doc.docx", new OfficeRequest(Extras: true, Changes: true));
+
+        Assert.Contains("· comment · Ana Ruiz: \"within 45 days\" — Ok?", answer, StringComparison.Ordinal);
+    }
+
+    /// <summary>#79: a line break or tab in a comment or what it covers is a space, so each mark stays one line.</summary>
+    [Fact]
+    public void Word_ABreakOrTab_InACommentOrItsRange_IsASpace()
+    {
+        var file = CommentedDocx("<w:r><w:t>within</w:t><w:br/><w:t>30</w:t><w:tab/><w:t>days</w:t></w:r>", "<w:r><w:t>Too</w:t><w:br/><w:t>short?</w:t><w:cr/><w:t>Really.</w:t></w:r>");
+
+        string answer = Read(file, "doc.docx", new OfficeRequest(Extras: true));
+        Assert.Contains("· comment · Ana Ruiz: \"within 30 days\" — Too short? Really.", answer, StringComparison.Ordinal);
+
+        Assert.Contains("\n- Ana Ruiz: Too short? Really.", Read(file, "doc.docx", new OfficeRequest()), StringComparison.Ordinal);
+    }
+
+    /// <summary>#81: covered text cut at its cap never splits a surrogate pair.</summary>
+    [Fact]
+    public void Word_CoveredTextAtItsCap_NeverSplitsAnEmoji()
+    {
+        string run = new string('a', WordReader.MaxCoveredChars - 1) + "😀 tail";
+        var file = CommentedDocx("<w:r><w:t xml:space=\"preserve\">" + run + "</w:t></w:r>", "<w:r><w:t>Long.</w:t></w:r>");
+
+        string answer = Read(file, "doc.docx", new OfficeRequest(Extras: true));
+
+        Assert.DoesNotContain("\ud83d\"", answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("\ud83d…", answer, StringComparison.Ordinal);
+        Assert.Contains(new string('a', 20), answer, StringComparison.Ordinal);
+        Assert.False(answer.Where((c, i) => char.IsHighSurrogate(c) && (i + 1 >= answer.Length || !char.IsLowSurrogate(answer[i + 1]))).Any(), "a lone high surrogate");
+    }
+
     [Fact]
     public void Word_WithoutExtras_ReadsAsBefore()
     {
@@ -353,6 +403,43 @@ public sealed class OfficeExtrasTests
         Assert.Contains("  - reply: " + OfficeText.MoreReplies(10), thread, StringComparison.Ordinal);
         Assert.DoesNotContain(new string('t', UntrustedText.MaxValueChars), thread, StringComparison.Ordinal);
         Assert.Equal("(and 10 more replies)", OfficeText.MoreReplies(10));
+    }
+
+    /// <summary>#80: whole columns or rows asked, their notes past the used range are named too; an explicit block's are its own.</summary>
+    [Fact]
+    public void Excel_WholeColumnsAsked_NameTheirNotesPastTheUsedRange()
+    {
+        var d = Transitional;
+        string notes = $"<comments xmlns=\"{d.S}\"><authors><author>Ann Lee</author></authors><commentList>" +
+            "<comment ref=\"A9\" authorId=\"0\"><text><t>Down the column.</t></text></comment>" +
+            "<comment ref=\"D9\" authorId=\"0\"><text><t>Another column.</t></text></comment></commentList></comments>";
+        string rows = "<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>2</v></c></row>";
+        var book = Xlsx([new SheetSpec("S", SheetData(rows, "A1:B1"), Notes: notes)]);
+
+        string columns = Read(book, "book.xlsx", new OfficeRequest(Sheet: "S", Range: "A:B", Extras: true));
+        Assert.Contains(OfficeText.CommentsOutside(1, ["A9"], 0), columns, StringComparison.Ordinal);   // D9 is outside the ask
+
+        string block = Read(book, "book.xlsx", new OfficeRequest(Sheet: "S", Range: "A1:B1", Extras: true));
+        Assert.DoesNotContain("past the used range", block, StringComparison.Ordinal);
+    }
+
+    /// <summary>#137: a legacy note's bold "Author:" run naming its own author is left out, so the author isn't said twice.</summary>
+    [Fact]
+    public void Excel_ALegacyNote_DropsItsOwnAuthorRun()
+    {
+        var d = Transitional;
+        string notes = $"<comments xmlns=\"{d.S}\"><authors><author>Ann Lee</author></authors><commentList>" +
+            "<comment ref=\"A1\" authorId=\"0\"><text><r><rPr><b/></rPr><t>Ann Lee:</t></r><r><t xml:space=\"preserve\">\nCheck the name.</t></r></text></comment>" +
+            "<comment ref=\"B1\" authorId=\"0\"><text><t>Bo Chen: says hi.</t></text></comment></commentList></comments>";
+        string rows = "<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>2</v></c></row>";
+
+        string answer = Read(Xlsx([new SheetSpec("S", SheetData(rows, "A1:B1"), Notes: notes)]), "book.xlsx", new OfficeRequest(Sheet: "S", Extras: true));
+
+        Assert.Contains("- A1 · note · Ann Lee: Check the name.", answer, StringComparison.Ordinal);
+        Assert.Contains("- B1 · note · Ann Lee: Bo Chen: says hi.", answer, StringComparison.Ordinal);   // another name is the note's own words
+        Assert.Equal("Check.", OfficeComments.WithoutAuthor("ann lee: Check.", "Ann Lee"));
+        Assert.Equal("Ann Lee:", OfficeComments.WithoutAuthor("Ann Lee:", "Ann Lee"));   // nothing after it: kept
+        Assert.Equal("x", OfficeComments.WithoutAuthor("x", ""));
     }
 
     [Fact]

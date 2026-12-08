@@ -770,6 +770,29 @@ public sealed class SkillCatalog
     }
 
     /// <summary>
+    /// <paramref name="skill"/>'s SKILL.md whole, front matter and all, for <c>/skills</c>' view (2026-12-08, the user's ask), read by
+    /// <see cref="ReadWhole"/>'s rules but never parsed: a project skill's file over <see cref="ProjectSkillTrust.MaxSkillFileBytes"/> isn't read,
+    /// the bytes go through <see cref="WorkingDirectory.Decode"/>. Null when it's missing, too big or the read failed.
+    /// </summary>
+    public static string? ReadSource(Skill skill)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        try
+        {
+            if (!File.Exists(skill.FilePath) || (skill.Scope == SkillScope.Project && new FileInfo(skill.FilePath).Length > ProjectSkillTrust.MaxSkillFileBytes))
+            {
+                return null;
+            }
+
+            return WorkingDirectory.Decode(File.ReadAllBytes(skill.FilePath), out _);
+        }
+        catch (Exception ex) when (IsFileFailure(ex))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Whether a file right in a skill's folder is the app's, never the skill's own (shared since 2026-11-29): the SKILL.md, the sidecar
     /// the retired <c>/skills add</c> wrote (2026-09-26 to 2026-12-06, <see cref="SkillMarker"/>), the lock (2026-10-07) and the disable (2026-10-09).
     /// </summary>

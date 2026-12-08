@@ -579,10 +579,21 @@ internal sealed partial class ChatScreen
             UpdateStagePhase.Downloading downloading => new UpdateScreenState.Downloading(version, downloading.Percent),
             _ => new UpdateScreenState.Checking(version),
         }));
-        // The /downloads row's ✕ is /update cancel itself (2026-12-07), started without waiting: a bare stop of the work would leave the 📦 marker at
-        // Downloading and the newer parts on disk.
+        // The /downloads row's ✕ is /update cancel itself (2026-12-07): a bare stop of the work would leave the 📦 marker at Downloading and the newer
+        // parts on disk. Never fired and forgotten (2026-12-08, review #96: its spinner and lines came from a pool thread under a reply or the pane):
+        // posted to the turn task under a reply, else left for the idle line, which the idle pane runs at once (its Settle).
         var outerOwner = Downloads.DownloadRegistry.Owner;
-        Downloads.DownloadRegistry.Owner = () => _ = CancelUpdateFromDownloadsAsync(updater);
+        Downloads.DownloadRegistry.Owner = () =>
+        {
+            if (_turnRunning)
+            {
+                Post(() => CancelUpdateFromDownloadsAsync(updater));
+            }
+            else
+            {
+                _downloadActs.Enqueue(() => CancelUpdateFromDownloadsAsync(updater));
+            }
+        };
         try
         {
             _updateWork = Task.Run(() => RunUpdateStageAsync(updater, release, progress, stop.Token), CancellationToken.None);
@@ -597,7 +608,7 @@ internal sealed partial class ChatScreen
     {
         try
         {
-            await UpdateCancelAsync(updater, _flow, onWatcher: false).ConfigureAwait(false);
+            await UpdateCancelAsync(updater, _flow, onWatcher: true).ConfigureAwait(false);   // no spinner: a pane may be open over the row
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

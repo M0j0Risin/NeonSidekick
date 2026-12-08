@@ -2237,6 +2237,44 @@ public class MenuPaneTests : IDisposable
         menu.Close();
     }
 
+    /// <summary>
+    /// An emoji typed one short of the cap (2026-12-08, review fix #127): its high half would fit and the low half not, so the pair is refused
+    /// whole, at the end and at a caret; one more unit of room takes both halves.
+    /// </summary>
+    [Fact]
+    public void MenuFilter_AnEmojiOneShortOfTheCap_IsRefusedWhole()
+    {
+        string thumbs = "👍";
+        var high = new ConsoleKeyInfo(thumbs[0], 0, false, false, false);
+        var low = new ConsoleKeyInfo(thumbs[1], 0, false, false, false);
+        Assert.Null(MenuFilter.Edit("abc", high, spaceToggles: false, maxLength: 4));
+        Assert.Null(MenuFilter.EditAt("abc", 1, high, spaceToggles: false, maxLength: 4));
+        string? first = MenuFilter.Edit("ab", high, spaceToggles: false, maxLength: 4);
+        Assert.Equal("ab" + thumbs, MenuFilter.Edit(first!, low, spaceToggles: false, maxLength: 4));
+        var at = MenuFilter.EditAt("ab", 1, high, spaceToggles: false, maxLength: 4);
+        Assert.Equal(("a" + thumbs + "b", 3), MenuFilter.EditAt(at!.Value.Filter, at.Value.Caret, low, spaceToggles: false, maxLength: 4));
+    }
+
+    /// <summary>
+    /// The band's whole value (<see cref="MenuFooter.First"/>): it leaves the brief a row and takes none when the slab has one row or fewer
+    /// (2026-12-08, review fix #15), and wraps by cells, its own runs of blanks kept (review fix #86).
+    /// </summary>
+    [Fact]
+    public void FooterLines_TheWholeValue_LeavesTheBriefARow_AndKeepsItsSpacing()
+    {
+        var footer = new MenuFooter("brief", "Default: x") { First = "a  bcdef  g" };
+        Assert.Equal(["a  bcde", "f  g", "brief", "Defaul…"], MenuPane.FooterLines(footer, 7, slabRows: 4));
+        Assert.Equal(["brief", "Defaul…"], MenuPane.FooterLines(footer, 7, slabRows: 2));   // one row for the text: the value gives way
+        Assert.Equal(["Defaul…"], MenuPane.FooterLines(footer, 7, slabRows: 1));
+        Assert.Equal(["brief"], MenuPane.FooterLines(footer with { Last = null }, 7, slabRows: 1));
+        Assert.Equal(["a  bcd…", "brief", "Defaul…"], MenuPane.FooterLines(footer, 7, slabRows: 3));   // more than its row: the ellipsis
+
+        Assert.Equal(["abcd", "ef", "xy"], MenuPane.CellRows("abcdef\nxy", 4, 5));
+        Assert.Equal(["ab  ", "  cd"], MenuPane.CellRows("ab    cd", 4, 5));
+        Assert.Empty(MenuPane.CellRows("abc", 0, 5));
+        Assert.Empty(MenuPane.CellRows("abc", 4, 0));
+    }
+
     [Fact]
     public void MenuFilter_MatchesNameOrDescription_EditsByTheKey_AndTheWordingIsPinned()
     {

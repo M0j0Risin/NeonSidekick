@@ -130,6 +130,44 @@ public sealed class ModelStoreDownloadsTests : IDisposable
         Assert.Equal(bin.Length + rt.Length, row.Received);
     }
 
+    /// <summary>
+    /// Review #107 (2026-12-08): a part already whole on disk (a stopped download's) is credited to the set's row, so the next part's bytes count
+    /// on top of it and the band reads "file 2 of 2".
+    /// </summary>
+    [Fact]
+    public async Task AnArchiveSet_CreditsAPartAlreadyOnDisk()
+    {
+        const string binUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b1/llama-bin.zip";
+        const string rtUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b1/cudart.zip";
+        var bin = FakeModelFiles.Zip(("llama-server.exe", "server"));
+        var rt = FakeModelFiles.Zip(("cudart64_13.dll", "runtime"));
+        Serve(binUrl, bin);
+        Serve(rtUrl, rt);
+        string path = Path.Combine(_dir, "llama", "b1-cuda");
+        Directory.CreateDirectory(ModelStore.PartsPath(path));
+        File.WriteAllBytes(Path.Combine(ModelStore.PartsPath(path), "llama-bin.zip"), bin);
+        var spec = new ArchiveSetSpec("llama.cpp runtime", path,
+            [new ArchivePart("llama-bin.zip", new Uri(binUrl), bin.Length, FakeModelFiles.Sha256(bin)), new ArchivePart("cudart.zip", new Uri(rtUrl), rt.Length, FakeModelFiles.Sha256(rt))],
+            ["llama-server.exe", "cudart64_13.dll"]);
+        long firstSeen = -1;
+        string? detail = null;
+        var watching = new CallbackProgress(_ =>
+        {
+            if (firstSeen < 0 && _registry.Snapshot() is [{ } row])
+            {
+                firstSeen = row.Received;
+                detail = row.Detail;
+            }
+        });
+
+        var result = await Store().EnsureArchiveSetAsync(spec, watching, null, null, CancellationToken.None);
+
+        Assert.True(result.Ok, result.Detail);
+        Assert.DoesNotContain(_http.Requests, r => r.Uri.AbsoluteUri == binUrl);   // only the part not there
+        Assert.True(firstSeen >= bin.Length, firstSeen + " < " + bin.Length);
+        Assert.Equal(DownloadText.FileOf(2, 2, "cudart.zip"), detail);
+    }
+
     [Fact]
     public async Task TheDiskCheck_CountsWhatAnotherDownloadStillWrites_AndNamesIt()
     {

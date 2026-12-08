@@ -681,10 +681,12 @@ public sealed class MenuPane : INoticeSink
         ArgumentNullException.ThrowIfNull(footer);
         int room = footer.Last is null ? slabRows : slabRows - 1;
         var rows = new List<string>();
-        if (footer.First is { } first)
+        if (footer.First is { } first && room > 1)
         {
-            // The whole value first (2026-12-07), leaving the brief a row at least.
-            rows.AddRange(CaptionRows(first, width, Math.Max(1, room - 1)));
+            // The whole value first (2026-12-07), leaving the brief a row at least: none at all when the slab has no row to spare (2026-12-08,
+            // review fix #15: at one row it pushed the brief out, at none it left the text a negative count). Wrapped by cells, never by words, so
+            // a value's own spacing shows as it is (review fix #86: the word wrap read runs of blanks as one).
+            rows.AddRange(CellRows(first, width, room - 1));
             room -= rows.Count;
         }
 
@@ -1249,32 +1251,7 @@ public sealed class MenuPane : INoticeSink
 
             // A word wider than a row is broken across rows, never cut (2026-10-20, a review: a task's command line with no spaces lost its
             // tail in the approval's caption); the rows past the most still end on the ellipsis below.
-            string rest = word;
-            while (TextCells.Width(rest) > width)
-            {
-                int take = 0, taken = 0;
-                while (take < rest.Length)
-                {
-                    int w = TextCells.ElementWidth(rest, take, out int length);
-                    if (taken + w > width)
-                    {
-                        break;
-                    }
-
-                    taken += w;
-                    take += length;
-                }
-
-                if (take == 0)
-                {
-                    TextCells.ElementWidth(rest, 0, out int first);
-                    take = Math.Max(1, first);
-                }
-
-                rows.Add(rest[..take]);
-                rest = rest[take..];
-            }
-
+            string rest = BreakByCells(word, width, rows);
             line.Append(rest);
             used = TextCells.Width(rest);
         }
@@ -1291,6 +1268,71 @@ public sealed class MenuPane : INoticeSink
             rows.Add(ScreenPane.Fit(rest, width));
         }
 
+        return rows;
+    }
+
+    /// <summary>
+    /// Adds <paramref name="text"/>'s leading rows of exactly what fits <paramref name="width"/> cells to <paramref name="rows"/> while it is wider,
+    /// a wide character never split (one alone wider than the row still takes a row), and returns the rest, which fits. Pure but for the list.
+    /// </summary>
+    private static string BreakByCells(string text, int width, List<string> rows)
+    {
+        string rest = text;
+        while (TextCells.Width(rest) > width)
+        {
+            int take = 0, taken = 0;
+            while (take < rest.Length)
+            {
+                int w = TextCells.ElementWidth(rest, take, out int length);
+                if (taken + w > width)
+                {
+                    break;
+                }
+
+                taken += w;
+                take += length;
+            }
+
+            if (take == 0)
+            {
+                TextCells.ElementWidth(rest, 0, out int first);
+                take = Math.Max(1, first);
+            }
+
+            rows.Add(rest[..take]);
+            rest = rest[take..];
+        }
+
+        return rest;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> wrapped by cells, not words (2026-12-08, review fix #86: <see cref="MenuFooter.First"/>, a setting's whole value, whose
+    /// runs of blanks the word wrap read as one): each line on rows of its own, its spacing kept, at most <paramref name="maxRows"/> rows, the last
+    /// ending on an ellipsis when more would follow. Empty for no room. Pure.
+    /// </summary>
+    public static IReadOnlyList<string> CellRows(string text, int width, int maxRows)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var all = new List<string>();
+        if (width <= 0 || maxRows <= 0)
+        {
+            return all;
+        }
+
+        foreach (string line in text.ReplaceLineEndings("\n").Split('\n'))
+        {
+            all.Add(BreakByCells(line, width, all));
+        }
+
+        if (all.Count <= maxRows)
+        {
+            return all;
+        }
+
+        // The last row says more follows: its own text and an ellipsis, cut to the width.
+        var rows = all.Take(maxRows - 1).ToList();
+        rows.Add(ScreenPane.Fit(all[maxRows - 1] + "…", width));
         return rows;
     }
 
@@ -2073,8 +2115,16 @@ public sealed class MenuPane : INoticeSink
     /// <summary>The indices of the tabs that are <see cref="MenuTab.Off"/> (2026-10-16): the strip draws their titles dim and italic.</summary>
     private static HashSet<int> Offs(IReadOnlyList<MenuTab> tabs) => Enumerable.Range(0, tabs.Count).Where(i => tabs[i].Off).ToHashSet();
 
-    /// <summary>The indices of the buttons that are <see cref="MenuButton.On"/>: the strip draws them highlighted (later on 2026-09-29).</summary>
-    private static HashSet<int> Lit(IReadOnlyList<MenuButton> buttons) => Enumerable.Range(0, buttons.Count).Where(i => buttons[i].On && !buttons[i].Hidden).ToHashSet();
+    /// <summary>
+    /// The indices (among the drawn ones, as <see cref="Titles(IReadOnlyList{MenuButton})"/> counts them) of the buttons that are <see cref="MenuButton.On"/>:
+    /// the strip draws them highlighted (later on 2026-09-29). Counted over the shown ones since 2026-12-08 (review fix #53): a hidden button
+    /// before a lit one shifted the highlight onto its neighbor.
+    /// </summary>
+    private static HashSet<int> Lit(IReadOnlyList<MenuButton> buttons)
+    {
+        var shown = buttons.Where(b => !b.Hidden).ToList();
+        return Enumerable.Range(0, shown.Count).Where(i => shown[i].On).ToHashSet();
+    }
 
     /// <summary>The indices (among the drawn ones) of the buttons that start a group (<see cref="MenuButton.GroupStart"/>, 2026-12-07): a legend row draws │ before them.</summary>
     private static HashSet<int> Breaks(IReadOnlyList<MenuButton> buttons)

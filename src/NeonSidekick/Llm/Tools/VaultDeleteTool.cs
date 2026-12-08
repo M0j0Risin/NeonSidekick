@@ -28,11 +28,17 @@ public sealed class VaultDeleteTool : VaultTool
         """);
 
     private readonly PrivateDeleteHooks? _private;
+    private readonly Favorites.FavoriteFileHooks? _favorites;
 
     /// <param name="privateDeletes">A private conversation's <c>Private deletes</c> (2026-12-03): for good, or a card first; null, never private.</param>
-    public VaultDeleteTool(ObsidianVault vault, Func<AppSettingsData> effective, PrivateDeleteHooks? privateDeletes = null) : base(vault, effective)
+    /// <param name="favorites">
+    /// The favorites' guard (2026-12-08, review fix #109): a favorite in the vault is refused, as <c>delete</c>, <c>/delete</c> and the panes' Del
+    /// refuse it; null (a bot, a test) leaves the tool as it was.
+    /// </param>
+    public VaultDeleteTool(ObsidianVault vault, Func<AppSettingsData> effective, PrivateDeleteHooks? privateDeletes = null, Favorites.FavoriteFileHooks? favorites = null) : base(vault, effective)
     {
         _private = privateDeletes;
+        _favorites = favorites;
     }
 
     public override string Name => ToolName;
@@ -65,23 +71,29 @@ public sealed class VaultDeleteTool : VaultTool
 
         string note = ReadNote(arguments);
         var mode = _private?.Mode();
-        if (mode is null or PrivateDeletesMode.Bin)
+        if ((mode is null or PrivateDeletesMode.Bin) && _favorites is null)
         {
             return OffThread(() => Vault.Delete(note, cancellationToken), cancellationToken);
         }
 
-        return PrivateDeleteAsync(note, mode.Value, cancellationToken);
+        return CheckedDeleteAsync(note, mode ?? PrivateDeletesMode.Bin, cancellationToken);
     }
 
-    // A private conversation (2026-12-03, Private deletes): the checks under the vault's lock, off the turn's thread; the card (always under ask: the
-    // bin or the vault's .trash keeps every delete, D15) outside the lock; then the delete, off the thread again.
-    private async ValueTask<object?> PrivateDeleteAsync(string note, PrivateDeletesMode mode, CancellationToken cancellationToken)
+    // A private conversation (2026-12-03, Private deletes) or the favorites' guard (2026-12-08, review fix #109): the checks under the vault's lock,
+    // off the turn's thread; a favorite refused; the card (always under ask: the bin or the vault's .trash keeps every delete, D15) outside the lock;
+    // then the delete, off the thread again.
+    private async ValueTask<object?> CheckedDeleteAsync(string note, PrivateDeletesMode mode, CancellationToken cancellationToken)
     {
         VaultDeletePlan? plan = null;
         string? refused = await Task.Run(() => Vault.DeleteCheck(note, out plan, cancellationToken), cancellationToken).ConfigureAwait(false);
         if (refused is not null || plan is null)
         {
             return refused;
+        }
+
+        if (_favorites?.DeleteRefusal(plan.Full) is { } favorite)
+        {
+            return Favorites.FavoritesText.ToolError + favorite;
         }
 
         bool forGood = mode == PrivateDeletesMode.Delete;

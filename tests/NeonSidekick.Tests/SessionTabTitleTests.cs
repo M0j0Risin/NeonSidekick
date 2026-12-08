@@ -92,6 +92,52 @@ public class SessionTabTitleTests
         }
     }
 
+    /// <summary>
+    /// A name with control characters (2026-12-08, review fix #11): ESC and BEL would end the terminal's title escape early, so the name is one line of
+    /// printable text, its breaks and tabs spaces.
+    /// </summary>
+    [Fact]
+    public void WindowTitle_FlattensTheName()
+    {
+        Assert.Equal("neon · a b c[2Jd", ChatScreen.WindowTitle("neon", null, "a\r\nb\tc\u001b[2J\u0007d", TabTitleMode.ProfileSession));
+        Assert.Equal("neon", ChatScreen.WindowTitle("neon", null, "\u001b\u0007\n", TabTitleMode.Session));   // nothing printable: the profile
+    }
+
+    /// <summary>
+    /// The title the app found is put back at its end (2026-12-08, review fix #85): Windows reads it back at the first set; a Mac pushes the
+    /// terminal's title stack then and pops it; once, and nothing when no title was set.
+    /// </summary>
+    [Fact]
+    public void TitleKeeper_PutsBackTheTitleItFound()
+    {
+        var set = new List<string>();
+        int reads = 0;
+        var windows = new TitleKeeper(set.Add, read: () => { reads++; return "pwsh"; });
+        windows.Restore();
+        Assert.Empty(set);   // nothing set, nothing put back
+        Assert.True(windows.TrySet("neon"));
+        Assert.True(windows.TrySet("neon · HELLO"));
+        Assert.Equal(1, reads);   // kept at the first set alone
+        Assert.Equal("neon · HELLO", windows.Last);
+        windows.Restore();
+        windows.Restore();
+        Assert.Equal(["neon", "neon · HELLO", "pwsh"], set);
+
+        var mac = new List<string>();
+        var escapes = new List<string>();
+        var keeper = new TitleKeeper(mac.Add, escape: escapes.Add);
+        Assert.True(keeper.TrySet("neon"));
+        keeper.Restore();
+        Assert.Equal([ConsoleTitle.PushTitle, ConsoleTitle.PopTitle], escapes);
+        Assert.Equal("\u001b[22;0t", ConsoleTitle.PushTitle);
+        Assert.Equal("\u001b[23;0t", ConsoleTitle.PopTitle);
+        Assert.Equal(["neon"], mac);
+
+        var failing = new TitleKeeper(_ => throw new IOException("no console"), read: () => throw new IOException("no console"));
+        Assert.False(failing.TrySet("neon"));
+        failing.Restore();   // never throws
+    }
+
     /// <summary>A long name is cut first, so the profile always shows in <c>profile-session</c>; every title within the cap.</summary>
     [Fact]
     public void WindowTitle_CutsTheNameFirst()

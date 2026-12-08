@@ -269,6 +269,20 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Equal(0, files.BytesToDownload(b));
     }
 
+    /// <summary>
+    /// Review #23 and #64 (2026-12-08): with <c>Embedded drafter</c> off the size and the file count leave the drafter out, as the install does.
+    /// </summary>
+    [Fact]
+    public void TheSizeAndFileCount_FollowTheDrafterSwitch()
+    {
+        var (a, _, files, _, _) = TwoBuilds();
+
+        Assert.Equal(EmbeddedModelCatalog.TotalBytes(a), files.BytesToDownload(a, drafter: true));
+        Assert.Equal(EmbeddedModelCatalog.TotalBytes(a) - a.Drafter!.Bytes, files.BytesToDownload(a, drafter: false));
+        Assert.Equal(3, files.FilesToDownload(a, drafter: true));
+        Assert.Equal(2, files.FilesToDownload(a, drafter: false));
+    }
+
     [Fact]
     public async Task Remove_KeepsTheSharedFiles_WhileAnotherBuildHoldsThem()
     {

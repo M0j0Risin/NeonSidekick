@@ -312,7 +312,8 @@ public sealed class ExcelReader
 
         // A whole sheet read: the comments on empty cells past the used range, which no page of it reaches, are counted and named (review #30).
         // The line is built first and its room taken off the table's and the comments' (2026-12-07, review #37), so the answer keeps its budget.
-        string outsideLine = asked is null && all.Where(m => !In(bound, m.Column, m.Row)).Select(m => m.Mark.Where).ToList() is { Count: > 0 } outside
+        // 2026-12-08, review fix #80: whole rows or columns asked too, their notes past the used range (inside the ask, outside its bound).
+        string outsideLine = (asked is null || !cells) && all.Where(m => (asked is null || In(asked, m.Column, m.Row)) && !In(bound, m.Column, m.Row)).Select(m => m.Mark.Where).ToList() is { Count: > 0 } outside
             ? "\n" + OfficeText.CommentsOutside(outside.Count, outside.Take(MaxOutsideNamed), outside.Count - MaxOutsideNamed)
             : "";
         string table = Table(sheet, bound, formulas, budget - reserve - outsideLine.Length, int.MaxValue, out var shown, out var next, out var columns);

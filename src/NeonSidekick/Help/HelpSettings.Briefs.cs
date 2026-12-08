@@ -147,7 +147,7 @@ public static partial class HelpSettings
         SettingsField.LlmReasoningEstimate => "Fills in /usage's Thinking count when the server doesn't count thinking: tokenize asks llama.cpp for the exact count, chars estimates from its length, off shows —.",
         SettingsField.LlmSampling => "Sampling overrides per model (temperature, top_p, top_k and more). The row lists the models that have some; Enter opens the /sampling pane, where Space switches a model's off, keeping its values.",
         SettingsField.LlmSamplingFromHuggingFace => "Shows a model's recommended sampling from its Hugging Face model card when the server reports none. For display only; only the Hugging Face API key goes with it.",
-        SettingsField.LlmSamplingCards => "Sends a known model's card sampling, the thinking or no-thinking values by /reasoning, where you set none.",
+        SettingsField.LlmSamplingCards => "Sends a known model's card sampling, the thinking or no-thinking values by /reasoning, where you set none, to local servers only.",
 
         // /settings › Local › Docker
         SettingsField.DockerServers => "Offers the chosen Docker containers as LLM servers in /server. Turning it off stops this run's containers at the reconnect.",
@@ -188,6 +188,7 @@ public static partial class HelpSettings
         SettingsField.AdvisorEmbedded => "For an advisor whose profile names another embedded model: parent-server answers on the running model; multi-server starts an extra server for it (more memory).",
 
         // /settings › Agents › Plans
+        SettingsField.PlanSizeLimit => "The most characters a plan should take (10,000–80,000). The model is asked to keep under it, and a gap review trims past it. A Ralph pass gets the whole plan, up to 1.2× this.",
         SettingsField.PlanGapPasses => "The most passes plan mode's Close gaps review may run before the plan goes back to the approval pane (0–100; 0 = no cap).",
         SettingsField.PlanGapCleanPasses => "The passes in a row that must find no gaps before plan mode's Close gaps review ends (1–5).",
         SettingsField.PlanGapAskUser => "Lets a Close gaps pass ask you questions, take a photo or capture the screen. Off, decisions only you can make go into the plan as open questions.",

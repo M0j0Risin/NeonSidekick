@@ -1463,6 +1463,12 @@ public enum SettingsField
     /// 2026-12-07, the user's ask). The Sessions tab under Titles, after <see cref="SessionShowName"/>; no reconnect (read as the pane ticks). Last in the enum, as every newcomer.
     /// </summary>
     SessionTabTitle,
+
+    /// <summary>
+    /// Typed: the most characters a plan should take, 10,000 to 80,000 (<see cref="Settings.AppSettingsData.PlanSizeLimit"/>, 2026-12-08, the user's ask
+    /// and mockup). First on Agents › Plans, under a Plan heading of its own; no reconnect (read at each turn and pass). Last in the enum, as every newcomer.
+    /// </summary>
+    PlanSizeLimit,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, LLM, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans, Botchat since 2026-12-07 — Botchat a root tab after Agents, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -1823,6 +1829,10 @@ internal sealed partial class SettingsMenu
     public static readonly string RalphLoopTokenBudgetRangeError =
         "must be a whole number of tokens from " + AppSettingsData.MinRalphLoopTokenBudget.ToString(CultureInfo.InvariantCulture) + " to " + AppSettingsData.MaxRalphLoopTokenBudget.ToString(CultureInfo.InvariantCulture) + " (0 for no budget)";
 
+    /// <summary>The settings-menu wording for a bad <see cref="SettingsField.PlanSizeLimit"/> (2026-12-08). Pinned.</summary>
+    public static readonly string PlanSizeLimitRangeError =
+        "must be " + Plans.RalphText.Count(AppSettingsData.MinPlanSizeLimit) + " to " + Plans.RalphText.Count(AppSettingsData.MaxPlanSizeLimit) + " characters";
+
     /// <summary>The settings-menu wording for a bad <see cref="SettingsField.PlanGapCleanPasses"/> (2026-10-17). Pinned.</summary>
     public static readonly string PlanGapCleanPassesRangeError =
         "must be " + AppSettingsData.MinPlanGapCleanPasses.ToString(CultureInfo.InvariantCulture) + " to " + AppSettingsData.MaxPlanGapCleanPasses.ToString(CultureInfo.InvariantCulture) + " passes";
@@ -2059,7 +2069,8 @@ internal sealed partial class SettingsMenu
         [SettingsField.Advisors, SettingsField.AdvisorList,
          SettingsField.AdvisorContext, SettingsField.AdvisorCallsPerTurn, SettingsField.AdvisorMaxToolIterations, SettingsField.AdvisorConfirm,
          SettingsField.AdvisorThreadPairs, SettingsField.AdvisorEmbedded],
-        [SettingsField.PlanGapPasses, SettingsField.PlanGapCleanPasses, SettingsField.PlanGapAskUser, SettingsField.PlanGapStopTone,   // Plans: Gap review, Code audit, Gap reviews and audits, Ralph loop (2026-12-05, the user's order; the Ralph loop second until then)
+        [SettingsField.PlanSizeLimit,   // Plans: Plan first (2026-12-08, the user's ask and mockup: Plan size limit under a heading of its own)
+         SettingsField.PlanGapPasses, SettingsField.PlanGapCleanPasses, SettingsField.PlanGapAskUser, SettingsField.PlanGapStopTone,   // then Gap review, Code audit, Gap reviews and audits, Ralph loop (2026-12-05, the user's order; the Ralph loop second until then)
          SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone,
          SettingsField.ConfirmFocusByChange,
          SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone],
@@ -2322,6 +2333,12 @@ internal sealed partial class SettingsMenu
     /// <see cref="Claude.ClaudeExecutable.Locate"/> over the machine's PATH. Null (the tests unless one sets a fake) is no Found line.
     /// </summary>
     public Func<string?, string?>? LocateClaude { get; set; }
+
+    /// <summary>
+    /// The loaded model's name and context window in tokens (0 unknown), for <c>Plan size limit</c>'s band (2026-12-08, the user's mockup: whether the
+    /// window cuts what a Ralph pass sends whole); the screen's, read at each draw. Null: no such line (headless, tests unless one sets it).
+    /// </summary>
+    public Func<(string? Model, int Tokens)>? ModelWindow { get; set; }
 
     /// <summary>The visit's lookup (2026-12-05): the value it ran for and what it found, so the band looks once per value, not per draw.</summary>
     private (string? Value, string? Found)? _claudeFound;
@@ -2773,6 +2790,7 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmPictureKeep => "LLM max images",
         SettingsField.LlmPictureMegabytes => "LLM max images (MB)",
         SettingsField.LlmMaxToolIterations => "LLM max tool iterations",
+        SettingsField.PlanSizeLimit => "Plan size limit",   // 2026-12-08, the user's ask
         SettingsField.PlanGapPasses => "Gap review max passes",   // the Gap review heading's own prefix ("Plan gap …" until 2026-12-05, the user's ask), as the Ralph loop's and Code audit's rows
         SettingsField.PlanGapCleanPasses => "Gap review clean streak",   // "Plan gap clean passes" until 2026-12-05 (the user's ask): reads as Code audit low keeps streak does
         SettingsField.PlanGapAskUser => "Gap review ask user",
@@ -3201,6 +3219,7 @@ internal sealed partial class SettingsMenu
             SettingsField.LlmMaxToolIterations => RoundTrips(data.LlmMaxToolIterations),
             SettingsField.PlanGapPasses => GapPasses(data.PlanGapPasses),
             SettingsField.PlanGapCleanPasses => GapPasses(data.PlanGapCleanPasses),
+            SettingsField.PlanSizeLimit => PlanSizeValue(data.PlanSizeLimit),
             SettingsField.PlanGapAskUser => OnOff(data.PlanGapAskUser),
             SettingsField.PlanGapStopTone => Timers.TimerTones.Normalize(data.PlanGapStopTone),
             SettingsField.RalphLoopReviewer => Plans.RalphReviewerMode.TryParse(data.RalphLoopReviewer, out var ralphReviewer) ? Plans.RalphReviewerMode.Name(ralphReviewer) : data.RalphLoopReviewer,
@@ -4758,6 +4777,7 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmMaxToolIterations => data.LlmMaxToolIterations.ToString(CultureInfo.InvariantCulture),
         SettingsField.PlanGapPasses => data.PlanGapPasses.ToString(CultureInfo.InvariantCulture),
         SettingsField.PlanGapCleanPasses => data.PlanGapCleanPasses.ToString(CultureInfo.InvariantCulture),
+        SettingsField.PlanSizeLimit => data.PlanSizeLimit.ToString(CultureInfo.InvariantCulture),
         SettingsField.RalphLoopCheckpoint => data.RalphLoopCheckpoint.ToString(CultureInfo.InvariantCulture),
         SettingsField.RalphLoopPasses => data.RalphLoopPasses.ToString(CultureInfo.InvariantCulture),
         SettingsField.RalphLoopPassesPerStep => data.RalphLoopPassesPerStep.ToString(CultureInfo.InvariantCulture),
@@ -7273,6 +7293,18 @@ internal sealed partial class SettingsMenu
                 });
                 return true;
             }
+
+            case SettingsField.PlanSizeLimit:
+                // Typed with or without its commas (2026-12-08): the row shows "20,000 characters".
+                if (!int.TryParse(text.Replace(" characters", "", StringComparison.OrdinalIgnoreCase).Trim(), NumberStyles.Integer | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out int planSize)
+                    || planSize < AppSettingsData.MinPlanSizeLimit || planSize > AppSettingsData.MaxPlanSizeLimit)
+                {
+                    Sink.Error($"{FieldName(field)} {PlanSizeLimitRangeError}; keeping {EditableValue(field, saved)}.");
+                    return false;
+                }
+
+                Apply(field, d => d.PlanSizeLimit = planSize);
+                return true;
 
             case SettingsField.PlanGapCleanPasses:
                 if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int clean) || clean < AppSettingsData.MinPlanGapCleanPasses || clean > AppSettingsData.MaxPlanGapCleanPasses)
@@ -9852,7 +9884,7 @@ internal sealed partial class SettingsMenu
         SettingsField.TranscriptCommandOutput => on ? "a running command's output shown in chat" : "a running command's output not shown in chat",
         SettingsField.LlmPreserveThinking => on ? "every turn's thinking goes back to the server" : "only the current turn's thinking goes back to the server",
         SettingsField.LlmSamplingFromHuggingFace => on ? "the model card's defaults when the server names none (huggingface.co)" : "only the server's own defaults, nothing fetched",
-        SettingsField.LlmSamplingCards => on ? "a known model's card values for thinking or no thinking, under your own" : "no card values sent",
+        SettingsField.LlmSamplingCards => on ? "a known model's card values by mode, under your own; local servers only" : "no card values sent",
         SettingsField.SessionSaveThinking => on ? "thinking is saved with the session" : "thinking is not saved with the session",
         SettingsField.TtsOutput => on ? "replies are read aloud" : "replies are text only",
         SettingsField.TtsVoicePreview => on ? "the voice pickers speak the highlighted voice" : "the voice pickers are silent",
@@ -10066,7 +10098,7 @@ internal sealed partial class SettingsMenu
         while (true)
         {
             // Every row laid out over the whole catalog, so a filter does not move the columns.
-            var labels = EmbeddedModelLabels(embedded.Catalog, embedded.State, embedded.BytesToDownload, marks.Fit,
+            var labels = EmbeddedModelLabels(embedded.Catalog, embedded.State, m => embedded.BytesToDownload(m, EffectiveNow().EmbeddedDrafter), marks.Fit,
                 marks.Context is { } cell ? m => cell(EmbeddedCatalogRow(m)) : null);
             var shown = filter.Arrange(Enumerable.Range(0, embedded.Catalog.Count).Where(i => filter.Matches(embedded.Catalog[i], embedded.State(embedded.Catalog[i]).IsInstalled, marks.Fit)).ToList(), i => embedded.Catalog[i]);
             var page = new MenuPage(Crumb(FieldName(SettingsField.EmbeddedModels)), FilteredRows(labels, shown), EmbeddedModelsKeys) { Placeholder = shown.Count == 0, Caption = marks.Caption, CaptionKeepLines = true, CaptionNote = marks.Note, CaptionGap = true };   // the gap: 2026-12-04, as /server's
@@ -10113,7 +10145,7 @@ internal sealed partial class SettingsMenu
                 continue;
             }
 
-            string install = InstallRow(model, embedded.RuntimeBytesToDownload(EffectiveNow()), embedded.BytesToDownload(model));
+            string install = InstallRow(model, embedded.RuntimeBytesToDownload(EffectiveNow()), embedded.BytesToDownload(model, EffectiveNow().EmbeddedDrafter));
             bool partial = state.Kind == NeonSidekick.EmbeddedLlm.EmbeddedModelStateKind.Partial;
             var choices = partial ? new[] { Markup.Escape(install), Markup.Escape(RemovePartialRow), BackRow } : new[] { Markup.Escape(install), BackRow };
             int? choice = await PickAsync(new MenuPage(crumb, choices, PickKeys), 0, cancellationToken).ConfigureAwait(false);
@@ -10278,9 +10310,10 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// An embedded row's context cell (2026-12-06, the user's ask and answer: <c>/hf</c>'s estimate on <c>/server</c>, never the network): the
-    /// running model's real context (<c>132k ctx</c>, no <c>~</c>); else, for an installed model whose header on disk gives a KV shape, the
-    /// estimate by its fit mark (<see cref="NeonSidekick.HuggingFace.HfKv.ForMark"/>: 🚫 <c>—</c>, 🐢 nothing) in <c>/hf</c>'s words; else null
-    /// (not installed, no marks, a header that can't be read or a shape it doesn't know). With it the row's mark (2026-12-07, review #23),
+    /// running model's real context (<c>132k</c>, no <c>~</c>); else, for an installed model whose header on disk gives a KV shape, the
+    /// estimate by its fit mark (<see cref="NeonSidekick.HuggingFace.HfKv.ForMark"/>: 🚫 <c>—</c>, 🐢 nothing) in <c>/hf</c>'s Files-tab words
+    /// (<c>~256k 16-bit</c>); else null (not installed, no marks, a header that can't be read or a shape it doesn't know). No <c>ctx</c> in either
+    /// since 2026-12-08 (P8 Item #8, the user's ask: the column says Context). With it the row's mark (2026-12-07, review #23),
     /// reconciled with the context the shape gives (<see cref="NeonSidekick.HuggingFace.HfKv.Reconcile"/>); <paramref name="mark"/> as given
     /// when no shape was read.
     /// </summary>
@@ -10289,7 +10322,7 @@ internal sealed partial class SettingsMenu
     {
         if (running is { } live && string.Equals(live.ModelId, model.Id, StringComparison.OrdinalIgnoreCase))
         {
-            return (mark, NeonSidekick.HuggingFace.HfRepo.ContextLabel(live.Tokens) + NeonSidekick.HuggingFace.HfText.CtxSuffix);
+            return (mark, NeonSidekick.HuggingFace.HfRepo.ContextLabel(live.Tokens));
         }
 
         if (gpu is null || !embedded.State(model).IsInstalled || embedded.HeaderBytes(model) is not { } bytes
@@ -10304,7 +10337,7 @@ internal sealed partial class SettingsMenu
             : null;
         var reconciled = NeonSidekick.HuggingFace.HfKv.Reconcile(mark, raw, NeonSidekick.EmbeddedLlm.EmbeddedFit.CanBePartlyCpu(effective));
         var pick = NeonSidekick.HuggingFace.HfKv.ForMark(reconciled, () => raw);
-        return (reconciled, pick is null ? null : NeonSidekick.HuggingFace.HfReport.ContextWords(pick, effective));
+        return (reconciled, pick is null ? null : NeonSidekick.HuggingFace.HfReport.ContextWords(pick, effective, ctxWord: false));
     }
 
     /// <summary>
@@ -12718,6 +12751,9 @@ internal sealed partial class SettingsMenu
     public static string RoundTrips(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " round trip" : " round trips");
 
     /// <summary><c>5 passes</c>, <c>1 pass</c>, <see cref="NoCapLabel"/> for 0: <see cref="AppSettingsData.PlanGapPasses"/> as the row shows it (2026-10-13).</summary>
+    /// <summary><c>Plan size limit</c>'s value (2026-12-08): <c>20,000 characters</c>.</summary>
+    public static string PlanSizeValue(int value) => Plans.RalphText.Count(value) + " characters";
+
     public static string GapPasses(int value) => value <= 0 ? NoCapLabel : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " pass" : " passes");
 
     /// <summary>The Ralph loop's automatic cap (2026-10-18): three a remaining step.</summary>

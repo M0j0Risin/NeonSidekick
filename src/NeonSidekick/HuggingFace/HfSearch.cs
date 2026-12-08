@@ -313,10 +313,7 @@ public static partial class HfSearch
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(repo);
-        string id = repo.Id;
-        if (query.Words.Any(w => !id.Contains(w, StringComparison.OrdinalIgnoreCase))
-            || query.Excludes.Any(w => id.Contains(w, StringComparison.OrdinalIgnoreCase))
-            || (query.Owner is { } owner && !string.Equals(repo.Owner, owner, StringComparison.OrdinalIgnoreCase)))
+        if (!IdMatches(query, repo.Id))
         {
             return false;
         }
@@ -345,6 +342,47 @@ public static partial class HfSearch
             && (!query.Gated || repo.Gated)
             && (!query.Catalog || local?.InCatalog(repo) == true)
             && (!query.Installed || local?.IsInstalled(repo) == true);
+    }
+
+    /// <summary>
+    /// The search's id-only parts against <paramref name="id"/>: every word contained in it, no exclusion contained, and the owner equal (case
+    /// ignored). <see cref="Matches"/>' first test, and the catalog fill's (2026-12-08, P8 Item #1: <c>/hf qwen catalog</c> fetches no Gemma
+    /// repo, <c>@HauhauCS catalog</c> only HauhauCS's). Pure.
+    /// </summary>
+    public static bool IdMatches(HfQuery query, string id)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(id);
+        int slash = id.IndexOf('/', StringComparison.Ordinal);
+        string owner = id[..Math.Max(0, slash)];
+        return !query.Words.Any(w => !id.Contains(w, StringComparison.OrdinalIgnoreCase))
+            && !query.Excludes.Any(w => id.Contains(w, StringComparison.OrdinalIgnoreCase))
+            && (query.Owner is not { } wanted || string.Equals(owner, wanted, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// <paramref name="rows"/> in the order of the sort titled <paramref name="sortTitle"/>, after the catalog fill merged the fetched repos in
+    /// (2026-12-08, P8 Items #1, #4 and #5, the user's asks). <c>downloads</c>, <c>likes</c>, <c>new</c> and <c>updated</c> sort descending on
+    /// <see cref="HfRepo.Downloads"/>, <see cref="HfRepo.Likes"/>, <see cref="HfRepo.Created"/> and <see cref="HfRepo.Updated"/> (a null date
+    /// last); <c>trending</c>, with no field to sort on, keeps the order given (the server's rows, then the added ones in catalog order).
+    /// <see cref="HfText.RepoSort"/> is A→Z by the whole id, <see cref="HfText.ModelSort"/> A→Z by the name after the slash, then the owner;
+    /// both ignore case and break a last tie ordinally (the Hub's own <c>sort=id</c> leads with junk ids, checked live, so both ask by
+    /// downloads and sort here). Stable: ties keep their order. Pure.
+    /// </summary>
+    public static IReadOnlyList<HfRepo> SortLocally(IReadOnlyList<HfRepo> rows, string sortTitle)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return sortTitle switch
+        {
+            "downloads" => [.. rows.OrderByDescending(r => r.Downloads)],
+            "likes" => [.. rows.OrderByDescending(r => r.Likes)],
+            "new" => [.. rows.OrderBy(r => r.Created is null).ThenByDescending(r => r.Created)],
+            "updated" => [.. rows.OrderBy(r => r.Updated is null).ThenByDescending(r => r.Updated)],
+            HfText.RepoSort => [.. rows.OrderBy(r => r.Id, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Id, StringComparer.Ordinal)],
+            HfText.ModelSort => [.. rows.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Owner, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(r => r.Id, StringComparer.Ordinal)],
+            _ => rows,
+        };
     }
 
     /// <summary>A quant word matches a label equal to it or starting with it then <c>_</c>: <c>Q5</c> is <c>Q5_K_M</c> and <c>Q5_0</c>, never <c>Q50</c>.</summary>
@@ -391,13 +429,19 @@ public static partial class HfSearch
         return new Uri(ApiRoot + "?" + string.Join('&', parts));
     }
 
-    /// <summary>The server's part of a search, to tell whether a changed search needs a new request.</summary>
+    /// <summary>
+    /// The server's part of a search, to tell whether a changed search needs a new request. It carries the catalog fill's words too (2026-12-08,
+    /// P8 Item #1): <c>catalog</c> and <c>installed</c> fetch repos the loaded page lacks, so turning one on while another local word already
+    /// asks for 100 repos still runs a new search.
+    /// </summary>
     public static string ServerKey(HfQuery query) =>
         string.Join('|', string.Join(' ', query.Words), query.Owner ?? "", query.MinParams?.ToString(CultureInfo.InvariantCulture) ?? "",
-            query.MaxParams?.ToString(CultureInfo.InvariantCulture) ?? "", query.AppliesLocally ? "100" : "50");
+            query.MaxParams?.ToString(CultureInfo.InvariantCulture) ?? "", query.AppliesLocally ? "100" : "50",
+            (query.Catalog ? "c" : "") + (query.Installed ? "i" : ""));
 
     /// <summary>
-    /// The caption's reading line: how the search was read, so a word taken as a keyword is never a surprise. Empty for plain words alone.
+    /// The caption's reading line: how the search was read, so a word taken as a keyword is never a surprise. Empty for plain words alone. Its
+    /// words are <see cref="HfText"/>'s (2026-12-08, review fix #93).
     /// </summary>
     public static string Reading(HfQuery query)
     {
@@ -410,18 +454,18 @@ public static partial class HfSearch
         var parts = new List<string>();
         if (query.Words.Count > 0)
         {
-            parts.Add("words " + string.Join(' ', query.Words));
+            parts.Add(HfText.ReadingWords(query.Words));
         }
 
-        parts.AddRange(query.Excludes.Select(w => "not " + w));
+        parts.AddRange(query.Excludes.Select(HfText.ReadingNot));
         if (query.Owner is { } owner)
         {
-            parts.Add("owner " + owner);
+            parts.Add(HfText.ReadingOwner(owner));
         }
 
         if (query.Quants.Count > 0)
         {
-            parts.Add("quant " + string.Join(" or ", query.Quants));
+            parts.Add(HfText.ReadingQuants(query.Quants));
         }
 
         if (query.Catalog)
@@ -436,42 +480,42 @@ public static partial class HfSearch
 
         if (query.SizeWord is { } size)
         {
-            parts.Add(size + " parameters");
+            parts.Add(HfText.ReadingSize(size));
         }
 
         if (query.Vision)
         {
-            parts.Add(EmbeddedLlm.EmbeddedLlmText.VisionGlyph + " vision");
+            parts.Add(HfText.CapabilityTitle("vision"));
         }
 
         if (query.Tools)
         {
-            parts.Add(EmbeddedLlm.EmbeddedLlmText.ToolsGlyph + " tools");
+            parts.Add(HfText.CapabilityTitle("tools"));
         }
 
         if (query.Uncensored)
         {
-            parts.Add(EmbeddedLlm.EmbeddedLlmText.UncensoredGlyph + " uncensored");
+            parts.Add(HfText.CapabilityTitle("uncensored"));
         }
 
         if (query.Drafter)
         {
-            parts.Add(EmbeddedLlm.EmbeddedLlmText.DrafterGlyph + " drafter");
+            parts.Add(HfText.CapabilityTitle("drafter"));
         }
 
         if (query.ContextWord is { } context)
         {
-            parts.Add(context + " context");
+            parts.Add(HfText.ReadingContext(context));
         }
 
         if (query.Open)
         {
-            parts.Add("open license");
+            parts.Add(HfText.OpenLicenseWords);
         }
 
         if (query.Gated)
         {
-            parts.Add(HfText.GatedGlyph + " gated");
+            parts.Add(HfText.CapabilityTitle("gated"));
         }
 
         return string.Join(" · ", parts);

@@ -94,7 +94,7 @@ public static class HfReport
         var first = new List<string> { repo.Id };
         if (repo.Updated is { } updated)
         {
-            first.Add("updated " + updated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            first.Add(HfText.UpdatedPart(updated));
         }
 
         if (repo.Pipeline is { } pipeline)
@@ -106,17 +106,17 @@ public static class HfReport
         var second = new List<string>();
         if (HfQuants.Range(repo.Quants) is { Length: > 0 } range)
         {
-            second.Add("quants " + range);
+            second.Add(HfText.QuantsPart(range));
         }
 
         if (local.InCatalog(repo))
         {
-            second.Add(local.IsInstalled(repo) ? "in the embedded catalog · installed" : "in the embedded catalog");
+            second.Add(HfText.FooterHere(local.IsInstalled(repo)));
         }
 
         if (repo.Gated)
         {
-            second.Add(HfText.GatedGlyph + " gated");
+            second.Add(HfText.GatedPart(contextGated: false));
         }
 
         return string.Join(" · ", first) + (second.Count > 0 ? "\n" + string.Join(" · ", second) : "");
@@ -125,18 +125,19 @@ public static class HfReport
     /// <summary>
     /// <c>hf_search</c>'s answer: a lead line, then up to <see cref="MaxToolRows"/> repos (id · sizes · quant range · capabilities · license ·
     /// downloads). No best fit or fit legend since 2026-12-07 (the user's call, as the pane's list: the list's fit was an estimate); <c>hf_repo</c>
-    /// gives a repo's quants, real sizes and fit.
+    /// gives a repo's quants, real sizes and fit. Past <see cref="MaxToolRows"/> matches the lead says "first 20 of N matching (M loaded)"
+    /// (2026-12-08, review fix #87: it said "N of M repos" over 20 lines), N counting the catalog fill's merged list; every word is
+    /// <see cref="HfText"/>'s (review fixes #37, #78 and #136).
     /// </summary>
     public static string SearchAnswer(string query, IReadOnlyList<HfRepo> shown, int loaded, string sort, HfFit fit)
     {
         ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(fit);
         var text = new StringBuilder();
-        text.Append("Hugging Face, ").Append(shown.Count.ToString(CultureInfo.InvariantCulture)).Append(" of ").Append(loaded.ToString(CultureInfo.InvariantCulture))
-            .Append(" repos for ").Append(UntrustedText.Fenced(UntrustedText.OneLine(query))).Append(", sorted by ").Append(sort).Append(':').Append('\n');
+        text.Append(HfText.SearchLead(Math.Min(shown.Count, MaxToolRows), shown.Count, loaded, UntrustedText.Fenced(UntrustedText.OneLine(query)), sort)).Append('\n');
         if (shown.Count == 0)
         {
-            text.Append("(none)\n");
+            text.Append(HfText.NoneListed).Append('\n');
         }
 
         foreach (var repo in shown.Take(MaxToolRows))
@@ -149,7 +150,7 @@ public static class HfReport
 
             if (HfQuants.Range(repo.Quants) is { Length: > 0 } range)
             {
-                parts.Add("quants " + range);
+                parts.Add(HfText.QuantsPart(range));
             }
 
             if (CapabilityWords(repo) is { Length: > 0 } words)
@@ -157,18 +158,18 @@ public static class HfReport
                 parts.Add(words);
             }
 
-            parts.Add(repo.OpenLicense ? "open license" : repo.License is null ? "no license given" : "license terms");
+            parts.Add(repo.OpenLicense ? HfText.OpenLicenseWords : repo.License is null ? HfText.NoLicense : HfText.LicenseTerms);
             if (repo.Gated)
             {
-                parts.Add(HfText.GatedGlyph + " gated");
+                parts.Add(HfText.GatedPart(contextGated: false));
             }
 
             if (fit.Local.InCatalog(repo))
             {
-                parts.Add(fit.Local.IsInstalled(repo) ? "installed here" : "in the embedded catalog");
+                parts.Add(fit.Local.IsInstalled(repo) ? HfText.InstalledHere : HfText.InEmbeddedCatalog);
             }
 
-            parts.Add("⬇ " + HfRepo.CountLabel(repo.Downloads));
+            parts.Add(HfText.DownloadsPart(repo.Downloads));
             text.Append("- ").Append(string.Join(" · ", parts)).Append('\n');
         }
 
@@ -181,10 +182,10 @@ public static class HfReport
         ArgumentNullException.ThrowIfNull(fit);
         if (!fit.Service)
         {
-            return "No fit marks: there is no embedded model support here.";
+            return HfText.NoFitMarks;
         }
 
-        return fit.WhyNone is { } why ? EmbeddedLlmText.FitNoneCaption(why) : fit.MarksLegend + " · GPU " + HfText.Gib(fit.GpuBytes ?? 0) + "; " + HfText.EstimateNote;
+        return fit.WhyNone is { } why ? EmbeddedLlmText.FitNoneCaption(why) : HfText.FitLegend(fit.MarksLegend, fit.GpuBytes ?? 0, estimateNote: true);
     }
 
     /// <summary>
@@ -199,7 +200,7 @@ public static class HfReport
             return Legend(fit);
         }
 
-        return fit.MarksLegend + " · GPU " + HfText.Gib(fit.GpuBytes ?? 0);   // no 🐢 under VRAM only (2026-12-07)
+        return HfText.FitLegend(fit.MarksLegend, fit.GpuBytes ?? 0, estimateNote: false);   // no 🐢 under VRAM only (2026-12-07)
     }
 
     /// <summary>
@@ -222,29 +223,30 @@ public static class HfReport
 
         if (repo.Params is { } p)
         {
-            head.Add(HfRepo.ParamsLabel(p) + " parameters" + (repo.ParamsFromName ? " (from the name)" : ""));
+            head.Add(HfText.ParamsPart(p, repo.ParamsFromName));
         }
 
         if (repo.ActiveParams is { } a)
         {
-            head.Add(HfRepo.ParamsLabel(a) + " active");
+            head.Add(HfText.ActivePart(a));
         }
 
         if ((headerContext ?? repo.Context) is { } c)
         {
-            head.Add("context " + c.ToString("N0", CultureInfo.InvariantCulture));
+            head.Add(HfText.ContextPart(c));
         }
 
         head.Add(HfText.LicenseWords(repo, name => UntrustedText.Fenced(UntrustedText.OneLine(name))));
         if (repo.BaseModel is { } baseModel)
         {
-            head.Add("base " + baseModel);
+            head.Add(HfText.BasePart(baseModel));
         }
 
-        head.Add("⬇ " + HfRepo.CountLabel(repo.Downloads) + " · ♥ " + HfRepo.CountLabel(repo.Likes));
+        head.Add(HfText.DownloadsPart(repo.Downloads));
+        head.Add(HfText.LikesPart(repo.Likes));
         if (repo.Gated)
         {
-            head.Add(HfText.GatedGlyph + " gated" + (contextFailure == HfFailure.Gated ? " (" + HfText.GatedContext + ")" : ""));
+            head.Add(HfText.GatedPart(contextFailure == HfFailure.Gated));
         }
 
         var catalog = fit.Local.CatalogFor(repo);
@@ -350,15 +352,19 @@ public static class HfReport
         return string.Join(" · ", parts);
     }
 
-    /// <summary>A pick's words: <c>~110k ctx</c>, with the precision under <c>fit</c> (<c>~110k ctx 8-bit</c>), <c>—</c> when none fits.</summary>
-    public static string ContextWords(HfContextPick pick, HfFit fit)
+    /// <summary>
+    /// A pick's words: <c>~110k ctx</c>, with the precision under <c>fit</c> (<c>~110k ctx 8-bit</c>), <c>—</c> when none fits. With
+    /// <paramref name="ctxWord"/> false, no <see cref="HfText.CtxSuffix"/> (<c>~110k 8-bit</c>): a cell under a Context heading, the Files tab's
+    /// and <c>/server</c>'s (2026-12-08, P8 Item #8, the user's ask: the heading already says Context); <c>hf_repo</c>'s line keeps it.
+    /// </summary>
+    public static string ContextWords(HfContextPick pick, HfFit fit, bool ctxWord = true)
     {
         ArgumentNullException.ThrowIfNull(fit);
-        return ContextWords(pick, fit.Effective);
+        return ContextWords(pick, fit.Effective, ctxWord);
     }
 
-    /// <summary><see cref="ContextWords(HfContextPick, HfFit)"/> under <paramref name="effective"/> alone (2026-12-06, <c>/server</c>'s rows, which have no <see cref="HfFit"/>).</summary>
-    public static string ContextWords(HfContextPick pick, Settings.AppSettingsData effective)
+    /// <summary><see cref="ContextWords(HfContextPick, HfFit, bool)"/> under <paramref name="effective"/> alone (2026-12-06, <c>/server</c>'s rows, which have no <see cref="HfFit"/>).</summary>
+    public static string ContextWords(HfContextPick pick, Settings.AppSettingsData effective, bool ctxWord = true)
     {
         ArgumentNullException.ThrowIfNull(pick);
         ArgumentNullException.ThrowIfNull(effective);
@@ -368,7 +374,7 @@ public static class HfReport
         }
 
         bool fitWalk = EmbeddedKvCache.Fixed(effective.EmbeddedKvCache) is null;
-        return "~" + HfRepo.ContextLabel(context) + HfText.CtxSuffix + (fitWalk ? " " + EmbeddedKvCache.Word(pick.Precision) : "");
+        return "~" + HfRepo.ContextLabel(context) + (ctxWord ? HfText.CtxSuffix : "") + (fitWalk ? " " + EmbeddedKvCache.Word(pick.Precision) : "");
     }
 
     /// <summary>

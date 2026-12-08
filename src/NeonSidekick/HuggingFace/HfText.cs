@@ -12,6 +12,12 @@ public static class HfText
     public const string Title = "🤗 Hugging Face";
 
     /// <summary>
+    /// The list's title while a repo's page is read (2026-12-08, review fix #112: the "Opening …" line went 2026-12-07, and the pane looked
+    /// frozen): the sign sits in the title's row, so it takes none of the list's. Pinned.
+    /// </summary>
+    public const string OpeningTitle = Title + " · opening…";
+
+    /// <summary>
     /// The list's one tab, holding the sorts (2026-12-06, the user's call: the pane searches GGUF chat models alone; GGUF │ All until then). Its
     /// title is left off the strip (<c>MenuPage.HideLoneTab</c>), so it is never seen.
     /// </summary>
@@ -20,7 +26,9 @@ public static class HfText
     /// <summary>
     /// The sorts, in the order F6 and a click on <c>sorted by …</c> step them (the user's OK, 2026-12-05; hidden sub-tabs on ←/→ until
     /// 2026-12-06), and their names on the wire. The first is the default: downloads since 2026-12-07 (the user's call: the rows show the
-    /// downloads count, so the order matches the figure; trending until then). Pinned.
+    /// downloads count, so the order matches the figure; trending until then). <see cref="RepoSort"/> and <see cref="ModelSort"/> came last on
+    /// 2026-12-08 (P8 Items #4 and #5, the user's asks): A→Z by the id and by the name after the slash, both asking the server by downloads and
+    /// sorted here (<see cref="HfSearch.SortLocally"/>), since the Hub's own <c>sort=id</c> leads with junk ids. Seven sorts. Pinned.
     /// </summary>
     public static readonly IReadOnlyList<(string Title, string Wire)> Sorts =
     [
@@ -29,7 +37,15 @@ public static class HfText
         ("likes", "likes"),
         ("new", "createdAt"),
         ("updated", "lastModified"),
+        (RepoSort, "downloads"),
+        (ModelSort, "downloads"),
     ];
+
+    /// <summary>The sort A→Z by the whole id, owner first (2026-12-08, P8 Item #4, the user's ask). Pinned.</summary>
+    public const string RepoSort = "repo";
+
+    /// <summary>The sort A→Z by the name after the slash, so one model's builds sit together across owners (2026-12-08, P8 Item #5). Pinned.</summary>
+    public const string ModelSort = "model";
 
     /// <summary>
     /// The <c>pipeline_tag</c>s the pane and <c>hf_search</c> without <c>all</c> leave out (2026-12-05, the user's OK): speech, pictures, video, audio and embeddings. A closed list, so a
@@ -110,7 +126,7 @@ public static class HfText
     /// <summary>An answer with no repos (2026-12-06: no hidden count since the pane searches GGUF chat models alone, the user's call).</summary>
     public static string NothingMatches(string words) => "Nothing on Hugging Face matches \"" + words + "\".";
 
-    /// <summary><c>hf_search</c>'s sort outside the five (review #7: inline in the tool until 2026-12-06). Pinned.</summary>
+    /// <summary><c>hf_search</c>'s sort outside the seven (review #7: inline in the tool until 2026-12-06). Pinned.</summary>
     public static string BadSort => "sort must be one of: " + string.Join(", ", Sorts.Select(s => s.Title)) + ".";
 
     /// <summary>The list's ⟳ button (a click; F5 its key).</summary>
@@ -174,6 +190,9 @@ public static class HfText
 
     public const string BadId = "Not a Hugging Face repo id: use owner/name, letters, digits, '.', '_' and '-'.";
 
+    /// <summary>A weight file's path with a <c>.</c> or <c>..</c> part (2026-12-08, review fix #106: it read <see cref="BadId"/>). Pinned.</summary>
+    public const string BadPath = "Not a file in the repo: a path may not have a '.' or '..' part.";
+
     public const string GatedCard = "Gated: accept its terms on huggingface.co and set the Hugging Face API key to read its card.";
 
     public const string GatedContext = "gated: context needs the key";
@@ -193,9 +212,46 @@ public static class HfText
     /// <summary>A search cut at the box's length.</summary>
     public static string SearchCut(int max) => "The search was cut to " + max.ToString(CultureInfo.InvariantCulture) + " characters.";
 
+    // The reading line's parts (2026-12-08, review fix #93: inline in HfSearch.Reading until then). Pinned by HfSearchTests.
+
+    /// <summary>The plain words: <c>words qwen coder</c>.</summary>
+    public static string ReadingWords(IEnumerable<string> words) => "words " + string.Join(' ', words);
+
+    /// <summary>An exclusion: <c>not abliterated</c>.</summary>
+    public static string ReadingNot(string word) => "not " + word;
+
+    /// <summary>The owner: <c>owner unsloth</c>.</summary>
+    public static string ReadingOwner(string owner) => "owner " + owner;
+
+    /// <summary>The quant words: <c>quant Q4 or Q5_K_M</c>.</summary>
+    public static string ReadingQuants(IEnumerable<string> quants) => "quant " + string.Join(" or ", quants);
+
+    /// <summary>The size word: <c>20-40b parameters</c>.</summary>
+    public static string ReadingSize(string size) => size + " parameters";
+
+    /// <summary>The context word: <c>128k+ context</c>.</summary>
+    public static string ReadingContext(string context) => context + " context";
+
+    /// <summary>
+    /// The <c>open</c> word's reading, and <c>hf_search</c>'s line for an open license (one string for both, 2026-12-08, review fixes #93 and #136).
+    /// </summary>
+    public const string OpenLicenseWords = "open license";
+
+    /// <summary>A capability's legend title by its word (<c>vision</c> → <c>👁️ vision</c>): the reading line names it as the legend does.</summary>
+    public static string CapabilityTitle(string word) => CapabilityLegendItems.First(i => i.Word == word).Title;
+
     // ── Completion ─────────────────────────────────────────────────────────
 
     public const string CompleteLead = "Tab = complete";
+
+    /// <summary>A completion's count note (2026-12-08, review fix #93: inline in HfComplete): <c>in 1 row</c>, <c>in 31 rows</c>.</summary>
+    public static string InRows(int count) => "in " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " row" : " rows");
+
+    /// <summary>A quant label's count note: <c>in 1 repo</c>, <c>in 12 repos</c> (review fix #93).</summary>
+    public static string InRepos(int count) => "in " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " repo" : " repos");
+
+    /// <summary>A context form's note (<c>128k+  context</c>; review fix #93).</summary>
+    public const string ContextNote = "context";
 
     /// <summary>The keywords the completion offers, with their notes (<c>fits</c> and <c>nofit</c> gone on 2026-12-07, the user's call).</summary>
     public static readonly IReadOnlyList<(string Word, string Note)> Keywords =
@@ -224,8 +280,9 @@ public static class HfText
     public const string InstalledPart = InstalledGlyph + " installed";
 
     /// <summary>
-    /// A context figure's suffix (2026-12-07, reviews #6 and #50: one string for <c>hf_repo</c>'s lines, the Running line and <c>/server</c>'s
-    /// embedded rows, whose cell is /hf's estimate in /hf's words): <c>132k ctx</c>. Pinned.
+    /// A context figure's suffix (2026-12-07, reviews #6 and #50): <c>132k ctx</c>, on <c>hf_repo</c>'s lines and the Running line alone, which
+    /// have no Context heading over them. The Files tab's column and <c>/server</c>'s embedded rows dropped it on 2026-12-08 (P8 Item #8, the
+    /// user's ask: the heading already says Context). Pinned.
     /// </summary>
     public const string CtxSuffix = " ctx";
 
@@ -417,6 +474,55 @@ public static class HfText
     /// <summary>The page's parameters part: <c>27B parameters</c>, <c>(from the name)</c> after a count read off the repo's name (review #7).</summary>
     public static string ParamsPart(long count, bool fromName) => HfRepo.ParamsLabel(count) + " parameters" + (fromName ? " (from the name)" : "");
 
+    /// <summary><c>hf_search</c>'s and the footer's quant range part: <c>quants Q4_K_M–Q8_0</c> (2026-12-08, review fix #78: inline until then).</summary>
+    public static string QuantsPart(string range) => "quants " + range;
+
+    /// <summary><c>hf_repo</c>'s base model part: <c>base Qwen/Qwen3-8B</c> (review fix #136).</summary>
+    public static string BasePart(string baseModel) => "base " + baseModel;
+
+    /// <summary>The fit legend with no embedded service (2026-12-08, review fix #120: inline in HfReport.Legend). Pinned.</summary>
+    public const string NoFitMarks = "No fit marks: there is no embedded model support here.";
+
+    /// <summary>The fit legend's GPU part: <c>GPU 31.5 GiB</c> (review fix #120).</summary>
+    public static string GpuPart(long bytes) => "GPU " + Gib(bytes);
+
+    /// <summary>
+    /// The fit legend: the marks, the GPU, and <see cref="EstimateNote"/> after a semicolon when <paramref name="estimateNote"/> (<c>hf_repo</c>'s
+    /// line; the Files tab has it as a row of its own). Review fix #120.
+    /// </summary>
+    public static string FitLegend(string marks, long gpuBytes, bool estimateNote) =>
+        marks + " · " + GpuPart(gpuBytes) + (estimateNote ? "; " + EstimateNote : "");
+
+    /// <summary>
+    /// <c>hf_search</c>'s lead (2026-12-08, review fixes #87 and #136): <c>Hugging Face, 14 of 100 repos for «q», sorted by downloads:</c>, or
+    /// past <see cref="HfReport.MaxToolRows"/> <c>Hugging Face, first 20 of 64 matching (100 loaded) for «q», sorted by downloads:</c>, so the
+    /// count never claims more lines than follow. <paramref name="query"/> comes fenced. Pinned.
+    /// </summary>
+    public static string SearchLead(int listed, int matching, int loaded, string query, string sort) =>
+        "Hugging Face, " + (listed < matching
+            ? "first " + listed.ToString(CultureInfo.InvariantCulture) + " of " + matching.ToString(CultureInfo.InvariantCulture) + " matching ("
+                + loaded.ToString(CultureInfo.InvariantCulture) + " loaded)"
+            : matching.ToString(CultureInfo.InvariantCulture) + " of " + loaded.ToString(CultureInfo.InvariantCulture) + " repos")
+        + " for " + query + ", sorted by " + sort + ":";
+
+    /// <summary><c>hf_search</c>'s line under a lead with no repos (review fix #136). Pinned.</summary>
+    public const string NoneListed = "(none)";
+
+    /// <summary><c>hf_search</c>'s line for a license that isn't open (review fix #136).</summary>
+    public const string LicenseTerms = "license terms";
+
+    /// <summary>A license the card doesn't give: <c>hf_search</c>'s line and <see cref="LicenseWords"/> (review fix #136: written twice).</summary>
+    public const string NoLicense = "no license given";
+
+    /// <summary><c>hf_search</c>'s line for an installed catalog repo (review fix #136).</summary>
+    public const string InstalledHere = "installed here";
+
+    /// <summary><c>hf_search</c>'s and the footer's line for a catalog repo (review fix #136).</summary>
+    public const string InEmbeddedCatalog = "in the embedded catalog";
+
+    /// <summary>The footer's catalog part: <c>in the embedded catalog</c>, with <c> · installed</c> when installed (review fix #136).</summary>
+    public static string FooterHere(bool installed) => InEmbeddedCatalog + (installed ? " · installed" : "");
+
     /// <summary>The page's active parameters part.</summary>
     public static string ActivePart(long count) => HfRepo.ParamsLabel(count) + " active";
 
@@ -430,8 +536,11 @@ public static class HfText
 
     public static string UpdatedPart(DateTimeOffset updated) => "updated " + updated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    /// <summary>The page's gated part, with the header read's note when the context needs the key.</summary>
-    public static string GatedPart(bool contextGated) => GatedGlyph + " gated" + (contextGated ? ": " + GatedContext : "");
+    /// <summary>
+    /// The gated part, with the header read's note when the context needs the key: <c>🔒 gated</c>, <c>🔒 gated: context needs the key</c> (the
+    /// page, <c>hf_repo</c>, <c>hf_search</c> and the footer since 2026-12-08, review fix #136; "gated" said twice until then).
+    /// </summary>
+    public static string GatedPart(bool contextGated) => GatedGlyph + (contextGated ? " " + GatedContext : " gated");
 
     /// <summary>
     /// A license as the page names it: <c>license apache-2.0 (open)</c>, <c>license qwen-community-1.0</c>, <c>no license given</c> (no ⚖️ since
@@ -442,7 +551,7 @@ public static class HfText
         ArgumentNullException.ThrowIfNull(repo);
         if (repo.License is null)
         {
-            return "no license given";
+            return NoLicense;
         }
 
         if (repo.OpenLicense)

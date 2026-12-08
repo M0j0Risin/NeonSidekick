@@ -6,11 +6,13 @@ namespace NeonSidekick.Files;
 /// </summary>
 internal static class ArchivePaths
 {
+    // 2026-12-08, review fix #123: the console's CONIN$ and CONOUT$, COM0 and LPT0, and the superscript ports (COM¹-³, LPT¹-³) Windows
+    // reserves too.
     private static readonly string[] ReservedNames =
     [
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+        "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³",
+        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³",
     ];
 
     /// <summary>A relative path every segment of which a Windows folder may hold: no <c>.</c> / <c>..</c>, no drive or colon, no invalid character, no reserved device name, no trailing dot or space. Pure.</summary>

@@ -1148,6 +1148,7 @@ public sealed class AppSettings : IDisposable
         LlmMidTurnUsage = source.LlmMidTurnUsage,
         LlmMaxToolIterations = source.LlmMaxToolIterations,
         PlanGapPasses = source.PlanGapPasses,
+        PlanSizeLimit = source.PlanSizeLimit,   // 2026-12-08
         PlanGapCleanPasses = source.PlanGapCleanPasses,
         ConfirmFocusByChange = source.ConfirmFocusByChange,
         PlanGapAskUser = source.PlanGapAskUser,

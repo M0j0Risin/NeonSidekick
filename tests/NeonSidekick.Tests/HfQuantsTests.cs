@@ -221,4 +221,16 @@ public sealed class HfQuantsTests
         Assert.False(HfQuants.TakesImatrix("Q8_0"));
         Assert.False(HfQuants.TakesImatrix("BF16"));
     }
+
+    /// <summary>
+    /// The range's ends go by bits per weight (2026-12-08, review fix #52): the list's order mixed an exact byte count with a bits estimate, so a
+    /// tiny exact Q8_0 sorted before an unsized Q2_K and the range read backwards.
+    /// </summary>
+    [Fact]
+    public void Range_TheEndsGoByBits_NotTheListsMixedOrder()
+    {
+        var set = HfQuants.Group([new HfFile("X-Q8_0.gguf", 1), new HfFile("X-Q2_K.gguf", null), new HfFile("X-Q4_K_M.gguf", null)]);
+        Assert.Equal("Q8_0", set.Quants[0].Label);   // the list's own order: the exact byte first
+        Assert.Equal("Q2_K–Q8_0", HfQuants.Range(set));
+    }
 }

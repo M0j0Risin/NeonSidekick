@@ -174,6 +174,12 @@ public static class PdfText
     public static string AnnotationsHeader(string path, int marks, int pages) =>
         $"{path}: " + (marks == 1 ? "1 comment or mark" : marks.ToString("N0", CultureInfo.InvariantCulture) + " comments and marks") + " on " + Pages(pages);
 
+    /// <summary>
+    /// The detail when no batch of marks came back from the first page asked (2026-12-08, review fix #126), for <see cref="ReadFailed"/>:
+    /// never read as "no comments". Pinned.
+    /// </summary>
+    public const string AnnotationsUnread = "its comments and marks could not be read; try again, or ask for fewer pages";
+
     /// <summary>No marks on the pages asked (2026-12-05, Item #22). Pinned.</summary>
     public static string NoAnnotations(string path) => $"{path}: no comments or marks on these pages";
 

@@ -44,7 +44,8 @@ internal sealed partial class ChatScreen
     private KeyCheckReport RunKeyCheck(IHotkeyProbe probe)
     {
         var rows = KeyRows(_voice.Enabled, _voice.PushToTalk, _voice.WakeReady, _voice.WakePhrase);
-        return KeyCheck.Run(rows.Select(r => r.Pair), _voice.Enabled ? _voice.PushToTalk : null, probe);
+        // The chords the console delivered this session (2026-12-08, the user's pick): a held one that arrived reads "held · passed".
+        return KeyCheck.Run(rows.Select(r => r.Pair), _voice.Enabled ? _voice.PushToTalk : null, probe, _keys.Arrived);
     }
 
     /// <summary>
@@ -68,11 +69,13 @@ internal sealed partial class ChatScreen
         {
             var status = row.Result.Status switch
             {
+                // A held chord that reached the app is no problem (2026-12-08, the user's ask): free's green, never the warning.
+                HotkeyStatus.Held when row.Reached => new Style(Theme.Good),
                 HotkeyStatus.Held => new Style(Theme.Warn),
                 HotkeyStatus.Free => new Style(Theme.Good),
                 _ => new Style(Theme.Dim),
             };
-            grid.AddRow(new Text(row.Label, Theme.AccentSecondary), new Text(KeyCheckText.Status(row.Result), status), new Text(row.Meaning, Theme.Body));
+            grid.AddRow(new Text(row.Label, Theme.AccentSecondary), new Text(KeyCheckText.Status(row.Result, row.Reached), status), new Text(row.Meaning, Theme.Body));
         }
 
         var lines = new List<IRenderable>

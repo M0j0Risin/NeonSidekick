@@ -146,6 +146,75 @@ public class KeyCheckTests
         Assert.False(report.Mac);
     }
 
+    /// <summary>
+    /// A held chord the console delivered this session (2026-12-08, the user's ask and pick): reached, out of the held count, after the held ones and
+    /// before the rest; a free one that arrived is just free.
+    /// </summary>
+    [Fact]
+    public void Run_AHeldChordThatArrived_IsReached_AfterTheHeld_BeforeTheRest()
+    {
+        var probe = new FakeHotkeyProbe();
+        probe.Held.Add(CtrlAlt(ConsoleKey.S));
+        probe.Held.Add(Ctrl(ConsoleKey.A));
+        (string, string)[] rows = [("Ctrl+E", "explore"), ("Ctrl+Alt+S", "skills"), ("Ctrl+A", "select all")];
+        var arrived = new HashSet<KeyChord> { CtrlAlt(ConsoleKey.S), Ctrl(ConsoleKey.E) };
+
+        var report = KeyCheck.Run(rows, null, probe, arrived.Contains);
+
+        Assert.Equal(1, report.Held);
+        Assert.Equal(1, report.Reached);
+        Assert.Equal(["Ctrl+A", "Ctrl+Alt+S", "Ctrl+E"], report.Rows.Select(r => r.Label));
+        Assert.Equal([false, true, false], report.Rows.Select(r => r.Reached));
+    }
+
+    /// <summary>With nothing told of what arrived, the check is as before: every held chord held.</summary>
+    [Fact]
+    public void Run_WithoutArrived_EveryHeldChordIsHeld()
+    {
+        var probe = new FakeHotkeyProbe();
+        probe.Held.Add(CtrlAlt(ConsoleKey.S));
+
+        var report = KeyCheck.Run([("Ctrl+Alt+S", "skills"), ("Ctrl+E", "explore")], null, probe);
+
+        Assert.Equal(1, report.Held);
+        Assert.Equal(0, report.Reached);
+        Assert.All(report.Rows, r => Assert.False(r.Reached));
+    }
+
+    /// <summary>The three headers (2026-12-08): held and not seen, every held one passed on (is/are), and none held.</summary>
+    [Fact]
+    public void TheHeaders_HeldPassedAndFree_SingularAndPlural()
+    {
+        Assert.Equal("2 of 40 chords registered by another program, which may take those keys before the app sees them.", KeyCheckText.Header(2, 40, reached: 1));
+        Assert.Equal("All 40 chords reach the app; 1 registered by another program is passed on.", KeyCheckText.Header(0, 40, reached: 1));
+        Assert.Equal("All 40 chords reach the app; 2 registered by another program are passed on.", KeyCheckText.Header(0, 40, reached: 2));
+        Assert.Equal("All 40 chords are free: no other program holds them.", KeyCheckText.Header(0, 40));
+        Assert.Equal("All 40 chords reach the app; 1 taken by macOS, another app or the terminal is passed on.", KeyCheckText.MacHeader(0, 40, reached: 1));
+        Assert.Equal("All 40 chords reach the app; 3 taken by macOS, another app or the terminal are passed on.", KeyCheckText.MacHeader(0, 40, reached: 3));
+        Assert.Equal("2 of 40 chords taken: macOS, another app or the terminal may keep those keys from the app.", KeyCheckText.MacHeader(2, 40, reached: 3));
+        var held = new HotkeyProbeResult(HotkeyStatus.Held);
+        Assert.Equal("passed", KeyCheckText.PassedWord);
+        Assert.Equal("held · passed", KeyCheckText.Status(held, reached: true));
+        Assert.Equal("macOS shortcut · passed", KeyCheckText.Status(new HotkeyProbeResult(HotkeyStatus.Held, 0, HotkeyCause.System), reached: true));
+        Assert.Equal("free", KeyCheckText.Status(new HotkeyProbeResult(HotkeyStatus.Free), reached: true));   // only a held word takes it
+    }
+
+    /// <summary>The lines pad the status column to the longer word, and the reached-only header leads them.</summary>
+    [Fact]
+    public void TheLines_PadToHeldPassed()
+    {
+        var probe = new FakeHotkeyProbe();
+        probe.Held.Add(CtrlAlt(ConsoleKey.S));
+        var lines = KeyCheckText.Lines(KeyCheck.Run([("Ctrl+E", "explore"), ("Ctrl+Alt+S", "skills")], null, probe, c => c == CtrlAlt(ConsoleKey.S)));
+        Assert.Equal(
+        [
+            "All 2 chords reach the app; 1 registered by another program is passed on.",
+            KeyCheckText.Caveat,
+            "  held · passed  Ctrl+Alt+S  skills",
+            "  free           Ctrl+E      explore",
+        ], lines);
+    }
+
     /// <summary>A Mac's report (2026-10-11): the probe's words and notes ride on it, and the lines carry them under the caveat.</summary>
     [Fact]
     public void AMacProbe_GivesTheReportItsWords_AndItsNotes()
@@ -195,7 +264,7 @@ public class KeyCheckTests
     public void TheWording_HeaderStatusAndLines()
     {
         Assert.Equal("All 3 chords are free: no other program holds them.", KeyCheckText.Header(0, 3));
-        Assert.Equal("1 of 39 chords held by another program: those keys never reach the app.", KeyCheckText.Header(1, 39));
+        Assert.Equal("1 of 39 chords registered by another program, which may take those keys before the app sees them.", KeyCheckText.Header(1, 39));
         Assert.Equal("free", KeyCheckText.Status(new HotkeyProbeResult(HotkeyStatus.Free)));
         Assert.Equal("held", KeyCheckText.Status(new HotkeyProbeResult(HotkeyStatus.Held)));
         Assert.Equal("unknown (error 5)", KeyCheckText.Status(new HotkeyProbeResult(HotkeyStatus.Unknown, 5)));

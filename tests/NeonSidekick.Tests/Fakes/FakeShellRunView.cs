@@ -22,4 +22,9 @@ public sealed class FakeShellRunView : IShellRunView
     }
 
     void IShellRunView.Ended() => Ended++;
+
+    /// <summary>The lines the views were told were dropped before they were shown (2026-12-08, review fix #32), summed.</summary>
+    public long Gaps { get; private set; }
+
+    void IShellRunView.Gap(long lines) => Gaps += lines;
 }

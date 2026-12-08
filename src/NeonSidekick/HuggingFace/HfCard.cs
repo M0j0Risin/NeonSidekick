@@ -51,7 +51,11 @@ public static partial class HfCard
     [GeneratedRegex(@"<!--.*?-->", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex Comment();
 
-    /// <summary>The README without its <c>---</c> front matter.</summary>
+    /// <summary>
+    /// The README without its <c>---</c> front matter. The closing fence is searched from index 3, so an empty front matter
+    /// (<c>---\n---\n</c>) closes at once, and it must be a whole <c>---</c> line (trailing blanks allowed), so a <c>----</c> rule or a
+    /// <c>---x</c> line inside the YAML doesn't close it (2026-12-08, review fix #103: from index 4 an empty one cut the card at its next rule).
+    /// </summary>
     public static string WithoutFrontMatter(string readme)
     {
         string text = (readme ?? "").Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -60,14 +64,17 @@ public static partial class HfCard
             return text;
         }
 
-        int end = text.IndexOf("\n---", 4, StringComparison.Ordinal);
-        if (end < 0)
+        for (int end = text.IndexOf("\n---", 3, StringComparison.Ordinal); end >= 0; end = text.IndexOf("\n---", end + 1, StringComparison.Ordinal))
         {
-            return text;
+            int after = text.IndexOf('\n', end + 4);
+            string rest = after < 0 ? text[(end + 4)..] : text[(end + 4)..after];
+            if (rest.Trim(' ', '\t').Length == 0)
+            {
+                return after < 0 ? "" : text[(after + 1)..];
+            }
         }
 
-        int after = text.IndexOf('\n', end + 4);
-        return after < 0 ? "" : text[(after + 1)..];
+        return text;
     }
 
     /// <summary>

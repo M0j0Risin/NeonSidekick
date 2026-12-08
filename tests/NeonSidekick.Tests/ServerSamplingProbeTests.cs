@@ -242,6 +242,41 @@ public class ServerSamplingProbeTests
         Assert.Equal(3, stub.Requests.Count);   // a reconnect forgets
     }
 
+    /// <summary>
+    /// 2026-12-08, review fixes #13 and #7: a connect asks /props once; llama.cpp's answer turns the cards on (the card goes out from the
+    /// first turn) and lets the client ask /tokenize; any other server stays without cards. The pane's own /props read marks it too.
+    /// </summary>
+    [Fact]
+    public async Task Session_ALlamaCppServer_TakesTheCards_AnotherDoesNot()
+    {
+        var settings = new AppSettingsData { LlmReasoning = "low", LlmContextLength = 8192 };   // a configured window: the context probe asks nothing
+        var llama = new StubHttpMessageHandler().Map(Root + "/props", HttpStatusCode.OK, PropsNested);
+        using (var session = Session(llama, Probe(llama)))
+        {
+            Assert.True(await session.ConnectAsync(settings, Llama("qwen3-8b"), CancellationToken.None));
+            Assert.True(session.LlamaCpp);
+            Assert.True(session.CardsApply);
+            Assert.Equal("Qwen3", session.Assistant!.Sampling!.Card);
+            Assert.Single(llama.Requests, r => r.Uri.AbsolutePath == "/props");
+        }
+
+        var other = new StubHttpMessageHandler().Map(Root + "/props", HttpStatusCode.NotFound, "{}");
+        using (var session = Session(other, Probe(other)))
+        {
+            Assert.True(await session.ConnectAsync(settings, Llama("qwen3-8b"), CancellationToken.None));
+            Assert.False(session.LlamaCpp);
+            Assert.False(session.CardsApply);
+            Assert.Same(LlmSampling.None, session.Assistant!.Sampling);
+        }
+
+        using var paned = Session(llama, Probe(llama));
+        paned.Connect(settings, Llama("qwen3-8b"));
+        Assert.False(paned.CardsApply);
+        await paned.ServerSamplingAsync(settings, CancellationToken.None);
+        Assert.True(paned.CardsApply);
+        Assert.Equal("Qwen3", paned.Assistant!.Sampling!.Card);
+    }
+
     [Fact]
     public async Task Session_TheClaudeApi_OrNoProbe_AsksNothing()
     {

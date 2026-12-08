@@ -16,6 +16,16 @@ public sealed record PartialFile(string Name, string Path, long Bytes, long? Siz
     /// <summary>How far it got, when its size is known.</summary>
     public double? Fraction => Size is > 0 ? Math.Clamp(Bytes / (double)Size.Value, 0, 1) : null;
 
+    /// <summary>
+    /// The target of the download it resumes: the model's folder (its weights' or a shared file's), the runtime's install folder; empty for an
+    /// orphan. A paused row of this run whose target this is shows once, as the partial (2026-12-08, review fix #22: told apart by name, a
+    /// runtime's "Cuda" and "cuda" showed twice).
+    /// </summary>
+    public string Resumes { get; init; } = "";
+
+    /// <summary>A runtime partial's own backend, which ▶ resumes (2026-12-08, review fix #44: it resumed the backend in force now).</summary>
+    public LlamaBackend? Backend { get; init; }
+
     /// <summary>As a Paused row of the pane: its name, bytes and note.</summary>
     public DownloadEntry Entry(int id) => new(id, Name, Runtime ? DownloadKind.Runtime : Model is null ? DownloadKind.File : DownloadKind.Model, DownloadState.Paused)
     {
@@ -61,6 +71,34 @@ public static class DownloadPartials
     /// <summary>The bytes the partials hold, orphans included (the caption's disk line).</summary>
     public static long Bytes(IEnumerable<PartialFile> partials) => partials.Sum(p => p.Bytes);
 
+    /// <summary>
+    /// Whether <paramref name="partial"/> is what <paramref name="entry"/> left: by target (2026-12-08, review fix #22), never by name. The row's
+    /// target holds the partial (a model's folder its weights, an install folder its <c>.parts</c>), or is the target the partial resumes.
+    /// </summary>
+    public static bool SameDownload(DownloadEntry entry, PartialFile partial)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(partial);
+        if (partial.Orphan || entry.Target.Length == 0)
+        {
+            return false;
+        }
+
+        return DownloadRegistry.Covers(entry.Target, partial.Path) || (partial.Resumes.Length > 0 && PathsEqual(entry.Target, partial.Resumes));
+    }
+
+    /// <summary>
+    /// This run's rows with the partials on disk as Paused rows (ids <c>-1</c>, <c>-2</c>, … in <paramref name="partials"/>' order): a paused row a
+    /// partial stands for shows once, as the partial (the file on disk is what resumes). The pane's list and the lines without it both start here.
+    /// </summary>
+    public static IReadOnlyList<DownloadEntry> Merge(IReadOnlyList<DownloadEntry> entries, IReadOnlyList<PartialFile> partials)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(partials);
+        return [.. entries.Where(e => !(e.State == DownloadState.Paused && partials.Any(p => SameDownload(e, p)))),
+            .. partials.Select((p, i) => p.Entry(-(i + 1)))];
+    }
+
     private static void ScanModels(string modelsDirectory, IReadOnlyList<EmbeddedModel> catalog, Func<string, bool> running, List<PartialFile> found)
     {
         if (string.IsNullOrEmpty(modelsDirectory) || !Directory.Exists(modelsDirectory))
@@ -84,13 +122,15 @@ public static class DownloadPartials
                 long bytes = ModelStore.PartialBytes(target);
                 if (isShared && SharedOwner(modelsDirectory, catalog, target) is { } owner)
                 {
-                    string part = owner.File.Name.Contains("mmproj", StringComparison.OrdinalIgnoreCase) ? "projector" : "drafter";
+                    // The owner's own projector by reference, never "mmproj" sniffed in a name (2026-12-08, review fix #105).
+                    string part = ReferenceEquals(owner.File, owner.Model.Mmproj) ? DownloadText.ProjectorWord : DownloadText.DrafterWord;
                     found.Add(new PartialFile(DownloadText.ModelName(owner.Model.Display, owner.Model.Quant), target, bytes, owner.File.Bytes, DownloadText.PartOf(part, owner.File.Bytes > 0 ? bytes / (double)owner.File.Bytes : null),
-                        owner.Model, false, files));
+                        owner.Model, false, files) { Resumes = EmbeddedModelCatalog.Folder(modelsDirectory, owner.Model) });
                 }
                 else if (model is not null && PathsEqual(EmbeddedModelCatalog.WeightsSpec(modelsDirectory, model).Path, target))
                 {
-                    found.Add(new PartialFile(DownloadText.ModelName(model.Display, model.Quant), target, bytes, model.Model.Bytes, null, model, false, files));
+                    found.Add(new PartialFile(DownloadText.ModelName(model.Display, model.Quant), target, bytes, model.Model.Bytes, null, model, false, files)
+                        { Resumes = EmbeddedModelCatalog.Folder(modelsDirectory, model) });
                 }
                 else
                 {
@@ -127,8 +167,10 @@ public static class DownloadPartials
                 string build = Path.GetFileName(install);
                 bool pinned = build.StartsWith(LlamaRelease.Tag + "-", StringComparison.Ordinal);
                 string backend = pinned ? build[(LlamaRelease.Tag.Length + 1)..] : build;
-                found.Add(new PartialFile(pinned ? DownloadText.RuntimeName(backend) : DownloadText.RuntimeName(build), folder, FolderBytes(folder), null,
-                    pinned ? null : DownloadText.OldRuntimeNote, null, pinned, [folder]));
+                var known = pinned ? BackendNamed(backend) : null;
+                found.Add(new PartialFile(DownloadText.RuntimeName(backend), folder, FolderBytes(folder), null,
+                    known is not null ? null : DownloadText.OldRuntimeNote, null, known is not null, [folder])
+                    { Resumes = known is not null ? install : "", Backend = known });
             }
             else if (Path.GetFileName(folder).EndsWith(ModelStore.ExtractingPattern[1..], StringComparison.OrdinalIgnoreCase) && !running(folder))
             {
@@ -181,16 +223,44 @@ public static class DownloadPartials
         return files;
     }
 
+    /// <summary>
+    /// The model a shared partial is named for: of the catalog models that use the file, the first whose weights are on disk, whole or in part,
+    /// else the first in catalog order (2026-12-08, review fix #4: always the first, so ▶ resumed a whole install of a model nobody had started,
+    /// when the file was another build's).
+    /// </summary>
     private static (EmbeddedModel Model, EmbeddedFile File)? SharedOwner(string modelsDirectory, IReadOnlyList<EmbeddedModel> catalog, string target)
     {
+        (EmbeddedModel, EmbeddedFile)? first = null;
         foreach (var model in catalog)
         {
             foreach (var file in EmbeddedModelCatalog.SharedFiles(model))
             {
-                if (PathsEqual(EmbeddedModelCatalog.SharedPath(modelsDirectory, file), target))
+                if (!PathsEqual(EmbeddedModelCatalog.SharedPath(modelsDirectory, file), target))
+                {
+                    continue;
+                }
+
+                string weights = EmbeddedModelCatalog.WeightsSpec(modelsDirectory, model).Path;
+                if (File.Exists(weights) || ModelStore.PartialBytes(weights) > 0)
                 {
                     return (model, file);
                 }
+
+                first ??= (model, file);
+            }
+        }
+
+        return first;
+    }
+
+    // A pinned runtime folder's backend, by LlamaRelease's own lowercase name; null for a name it doesn't make.
+    private static LlamaBackend? BackendNamed(string name)
+    {
+        foreach (var backend in Enum.GetValues<LlamaBackend>())
+        {
+            if (string.Equals(LlamaRelease.Name(backend), name, StringComparison.OrdinalIgnoreCase))
+            {
+                return backend;
             }
         }
 

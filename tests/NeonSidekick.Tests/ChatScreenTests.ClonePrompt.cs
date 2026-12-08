@@ -12,7 +12,7 @@ namespace NeonSidekick.Tests;
 public sealed partial class ChatScreenTests
 {
     // The command page's walk to clone as prompt: use, move, copy, rename, edit, convert to skill, clone as skill, clone as prompt.
-    private static readonly Action<ScriptedInput>[] ToCloneAsPrompt = [.. Enumerable.Repeat(Key(Keys.Down), 7)];
+    private static readonly Action<ScriptedInput>[] ToCloneAsPrompt = [.. Enumerable.Repeat(Key(Keys.Down), 8)];   // past view (2026-12-08) to clone as prompt
 
     private IReadOnlyList<string> SavedPromptTexts() => new SavedPrompts(_settings.ProfileDirectory).List().Select(p => p.Text).ToList();
 

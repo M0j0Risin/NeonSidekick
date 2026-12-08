@@ -181,10 +181,13 @@ public sealed class HfSearchTests
     [Fact]
     public void TheSorts_AreTheWireNames_DownloadsFirst()
     {
-        // Downloads first, the default, since 2026-12-07 (the user's call); trending until then.
+        // Downloads first, the default, since 2026-12-07 (the user's call); trending until then. repo and model last (2026-12-08, P8 Items #4
+        // and #5), both asking by downloads and sorted here.
         Assert.Equal(
-            [("downloads", "downloads"), ("trending", "trendingScore"), ("likes", "likes"), ("new", "createdAt"), ("updated", "lastModified")],
+            [("downloads", "downloads"), ("trending", "trendingScore"), ("likes", "likes"), ("new", "createdAt"), ("updated", "lastModified"),
+             ("repo", "downloads"), ("model", "downloads")],
             HfText.Sorts);
+        Assert.Equal("downloads", HfText.Sorts[0].Title);
     }
 
     [Fact]
@@ -199,5 +202,100 @@ public sealed class HfSearchTests
         var size = HfSearch.Parse("99999999999999999999b");
         Assert.True(size.MinParams > 0 && size.MaxParams > 0);
         Assert.True(HfSearch.Parse("<99999999999999999999b").MaxParams > 0);
+    }
+
+    // ── The local sorts and the catalog fill's id test (2026-12-08, P8 Items #1, #4 and #5) ──
+
+    private static HfRepo Dated(string id, long downloads = 0, long likes = 0, int? created = null, int? updated = null) =>
+        HfTestData.Repo(id, downloads: downloads, likes: likes) with
+        {
+            Created = created is { } c ? new DateTimeOffset(2026, 1, c, 0, 0, 0, TimeSpan.Zero) : null,
+            Updated = updated is { } u ? new DateTimeOffset(2026, 1, u, 0, 0, 0, TimeSpan.Zero) : null,
+        };
+
+    [Fact]
+    public void SortLocally_TheServersFields_Descending_ANullDateLast_TrendingAsGiven()
+    {
+        IReadOnlyList<HfRepo> rows =
+        [
+            Dated("a/one", downloads: 10, likes: 5, created: 3, updated: null),
+            Dated("a/two", downloads: 30, likes: 1, created: null, updated: 9),
+            Dated("a/three", downloads: 20, likes: 9, created: 7, updated: 2),
+        ];
+        Assert.Equal(["a/two", "a/three", "a/one"], HfSearch.SortLocally(rows, "downloads").Select(r => r.Id));
+        Assert.Equal(["a/three", "a/one", "a/two"], HfSearch.SortLocally(rows, "likes").Select(r => r.Id));
+        Assert.Equal(["a/three", "a/one", "a/two"], HfSearch.SortLocally(rows, "new").Select(r => r.Id));
+        Assert.Equal(["a/two", "a/three", "a/one"], HfSearch.SortLocally(rows, "updated").Select(r => r.Id));
+        Assert.Equal(["a/one", "a/two", "a/three"], HfSearch.SortLocally(rows, "trending").Select(r => r.Id));
+
+        // Stable: ties keep their order.
+        IReadOnlyList<HfRepo> ties = [Dated("a/x", downloads: 5), Dated("a/y", downloads: 5), Dated("a/z", downloads: 5)];
+        Assert.Equal(["a/x", "a/y", "a/z"], HfSearch.SortLocally(ties, "downloads").Select(r => r.Id));
+    }
+
+    [Fact]
+    public void SortLocally_Repo_IsAToZByTheWholeId_CaseIgnored()
+    {
+        IReadOnlyList<HfRepo> rows =
+        [
+            Dated("unsloth/Qwen3.8-27B-GGUF"),
+            Dated("TrevorJS/Muse-Glimmer-30B-uncensored-GGUF"),
+            Dated("esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF"),
+            Dated("HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF"),
+        ];
+        Assert.Equal(
+            ["esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF", "HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF", "TrevorJS/Muse-Glimmer-30B-uncensored-GGUF",
+             "unsloth/Qwen3.8-27B-GGUF"],
+            HfSearch.SortLocally(rows, HfText.RepoSort).Select(r => r.Id));
+    }
+
+    [Fact]
+    public void SortLocally_Model_GroupsOneModelsBuildsAcrossOwners_TheOwnerBreaksATie()
+    {
+        IReadOnlyList<HfRepo> rows =
+        [
+            Dated("unsloth/Qwen3.8-27B-GGUF"),
+            Dated("TrevorJS/Muse-Glimmer-30B-uncensored-GGUF"),
+            Dated("unsloth/Muse-Glimmer-30B-GGUF"),
+            Dated("HauhauCS/Gemma-4-E2B-Uncensored-GGUF"),
+            Dated("unsloth/gemma-4-12b-it-GGUF"),
+            Dated("zeta/Muse-Glimmer-30B-GGUF"),
+            Dated("Alpha/Muse-Glimmer-30B-GGUF"),
+        ];
+        Assert.Equal(
+            ["unsloth/gemma-4-12b-it-GGUF", "HauhauCS/Gemma-4-E2B-Uncensored-GGUF", "Alpha/Muse-Glimmer-30B-GGUF", "unsloth/Muse-Glimmer-30B-GGUF",
+             "zeta/Muse-Glimmer-30B-GGUF", "TrevorJS/Muse-Glimmer-30B-uncensored-GGUF", "unsloth/Qwen3.8-27B-GGUF"],
+            HfSearch.SortLocally(rows, HfText.ModelSort).Select(r => r.Id));
+    }
+
+    [Fact]
+    public void RepoAndModel_AskTheServerByDownloads()
+    {
+        foreach (string title in new[] { HfText.RepoSort, HfText.ModelSort })
+        {
+            string wire = HfText.Sorts.Single(s => s.Title == title).Wire;
+            Assert.Contains("sort=downloads&", HfSearch.ServerQuery(HfQuery.Empty, wire, ggufOnly: true).AbsoluteUri);
+        }
+    }
+
+    [Fact]
+    public void IdMatches_TheWords_TheExclusions_AndTheOwner()
+    {
+        Assert.True(HfSearch.IdMatches(HfSearch.Parse("qwen 27b catalog"), "unsloth/Qwen3.8-27B-GGUF"));   // 27b is a size, applied by Matches
+        Assert.True(HfSearch.IdMatches(HfSearch.Parse("qwen catalog"), "unsloth/Qwen3.8-27B-GGUF"));
+        Assert.False(HfSearch.IdMatches(HfSearch.Parse("qwen catalog"), "unsloth/gemma-4-12b-it-GGUF"));
+        Assert.False(HfSearch.IdMatches(HfSearch.Parse("-qwen"), "unsloth/Qwen3.8-27B-GGUF"));
+        Assert.True(HfSearch.IdMatches(HfSearch.Parse("@hauhaucs"), "HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF"));
+        Assert.False(HfSearch.IdMatches(HfSearch.Parse("@HauhauCS"), "unsloth/Qwen3.8-27B-GGUF"));
+    }
+
+    [Fact]
+    public void ServerKey_DiffersWithCatalogOrInstalledOn()
+    {
+        // gated already asks for 100 repos; catalog then still needs its own search (the fill).
+        string gated = HfSearch.ServerKey(HfSearch.Parse("qwen gated"));
+        Assert.NotEqual(gated, HfSearch.ServerKey(HfSearch.Parse("qwen gated catalog")));
+        Assert.NotEqual(HfSearch.ServerKey(HfSearch.Parse("qwen gated catalog")), HfSearch.ServerKey(HfSearch.Parse("qwen gated installed")));
+        Assert.Equal(gated, HfSearch.ServerKey(HfSearch.Parse("qwen gated vision")));
     }
 }

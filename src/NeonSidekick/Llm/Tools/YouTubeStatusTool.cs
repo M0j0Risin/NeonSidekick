@@ -73,8 +73,11 @@ public sealed class YouTubeStatusTool : AIFunction
         string status = YouTubeText.StatusOrHandoff(snapshot, _handoff?.Invoke());
         if (_chapters is not null && snapshot is { VideoId: { } id, Duration: > 0, Held: null, State: not VideoState.Failed })
         {
+            // 2026-12-08, review fix #76: the chapter playing is judged at the position after the read (it may take seconds), from a
+            // fresh snapshot; a video that changed meanwhile gets no chapters, never the old one's.
             var read = await _chapters(id, cancellationToken).ConfigureAwait(false);
-            if (YouTubeText.ChapterStatus(read, snapshot.Position, snapshot.Duration, fenced: true) is { Length: > 0 } part)
+            if (_player.Snapshot is { VideoId: { } still } fresh && still == id
+                && YouTubeText.ChapterStatus(read, fresh.Position, fresh.Duration, fenced: true) is { Length: > 0 } part)
             {
                 status += "\n" + part;
             }

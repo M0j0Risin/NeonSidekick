@@ -31,6 +31,34 @@ public partial class ChatScreenTests
         Assert.Equal(["neon"], _titles);
     }
 
+    /// <summary>
+    /// With the pane the launch's title waits for the pane's tick (2026-12-08, review fix #8): set under the pane's lock, it never lands between two
+    /// writes of a frame.
+    /// </summary>
+    [Fact]
+    public async Task TabTitle_WithThePane_TheLaunchsTitle_ComesOnTheTick()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        int beforeTick = -1;
+        StepsWhenIdle(input => _ = Task.Run(async () =>
+        {
+            lock (_titles)
+            {
+                beforeTick = _titles.Count;
+            }
+
+            await TicksAsync(() => LastTitle() == "neon");
+            PushLine(input, "/exit");
+        }));
+
+        await RunAsync();
+
+        Assert.Equal(0, beforeTick);
+        Assert.Equal(["neon"], _titles);
+    }
+
     /// <summary><c>profile-session</c> with the pane: the tick sets the tab when the name lands, moves or goes.</summary>
     [Fact]
     public async Task TabTitle_ProfileSession_FollowsARestoreARenameAndNew_OnTheTick()
@@ -42,6 +70,7 @@ public partial class ChatScreenTests
         StepsWhenIdle(
             input => _ = Task.Run(async () =>
             {
+                await TicksAsync(() => LastTitle() == "neon");   // the launch's title, on the tick (review fix #8)
                 PushLine(input, "/sessions " + id);
                 await TicksAsync(() => LastTitle().StartsWith("neon · How do I wire", StringComparison.Ordinal));
                 PushLine(input, "/rename HELLO");

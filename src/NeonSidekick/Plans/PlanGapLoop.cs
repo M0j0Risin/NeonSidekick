@@ -448,7 +448,7 @@ public sealed class PlanGapLoop
     private bool _capRefused;
 
     /// <summary>
-    /// Whether this pass may still send a revision over <see cref="PlanText.PlanSizeLimit"/> back (2026-11-24, the session log review: a third of a
+    /// Whether this pass may still send a revision over the plan size limit (20,000 by default, <see cref="PlanText.SizeLimitOf"/>) back (2026-11-24, the session log review: a third of a
     /// 21-pass review trimmed to the limit, a pass each; <see cref="PlanText.OverCapResult"/>): once a pass, gap and clean reports alike, so a model that
     /// can't fit it never loops; its next call is saved as before and its result says the count.
     /// </summary>

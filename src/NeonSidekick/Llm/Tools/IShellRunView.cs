@@ -15,4 +15,12 @@ public interface IShellRunView
 
     /// <summary>The run ended (an exit, a timeout, a cancel, a move to the background), or the wait on it did: the view folds, before the tool's result returns.</summary>
     void Ended();
+
+    /// <summary>
+    /// <paramref name="lines"/> more lines were dropped from the run's buffer before the view could be shown them (2026-12-08, review fix #32:
+    /// a waited run's backlog past the buffer's keep); the view says so. Nothing by default.
+    /// </summary>
+    void Gap(long lines)
+    {
+    }
 }

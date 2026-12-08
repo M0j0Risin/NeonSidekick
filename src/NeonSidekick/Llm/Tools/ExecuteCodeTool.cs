@@ -355,7 +355,8 @@ public sealed class ExecuteCodeTool : AIFunction
                 // The view (2026-12-06, Item #9) folds in its own finally, inside the session's block, so ahead of its disposal and the result.
                 var view = Watching?.Invoke(session);
                 long cursor = 0;
-                void Draw() => view?.Lines(session.Output.Since(cursor, out cursor));
+                // The last draw takes the streams' unfinished lines too (2026-12-08, review fix #69): a prompt with no newline the result shows.
+                void Draw(bool last = false) => view?.Lines(last ? [.. session.Output.Since(cursor, out cursor), .. session.Output.Unfinished()] : session.Output.Since(cursor, out cursor));
                 try
                 {
                     session.CloseInput();
@@ -364,7 +365,7 @@ public sealed class ExecuteCodeTool : AIFunction
                     {
                         exited = view is null
                             ? await session.WaitAsync(timeout, cancellationToken).ConfigureAwait(false)
-                            : await session.WatchAsync(timeout, ProcessSession.DrawInterval, Draw, cancellationToken).ConfigureAwait(false);
+                            : await session.WatchAsync(timeout, ProcessSession.DrawInterval, () => Draw(), cancellationToken).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException)
                     {
@@ -393,7 +394,7 @@ public sealed class ExecuteCodeTool : AIFunction
                 {
                     if (view is not null)
                     {
-                        Draw();
+                        Draw(last: true);
                         view.Ended();
                     }
                 }

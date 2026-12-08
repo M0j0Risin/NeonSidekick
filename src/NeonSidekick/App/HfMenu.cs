@@ -85,7 +85,7 @@ internal sealed record HfQuantColumns(int Label, int Context, bool Running)
 }
 
 /// <summary>
-/// <c>/hf</c>'s pane (2026-12-05, the user's idea): Hugging Face browsed and searched, nothing downloaded. The list (one tab of five sorts, GGUF
+/// <c>/hf</c>'s pane (2026-12-05, the user's idea): Hugging Face browsed and searched, nothing downloaded. The list (one tab of seven sorts, GGUF
 /// chat models alone since 2026-12-06) where typing is the search: the loaded rows filter at once, Hugging Face is asked again after a pause; Tab
 /// completes the last word while a ghost shows; the legend's items are filters, a click toggling their word in the search (2026-12-06). Enter
 /// opens a repo's page (Files │ Card; the Quants tab went 2026-12-06) on the info pane: ↑/↓ a quant, Enter copies its reference,
@@ -146,6 +146,11 @@ internal sealed class HfMenu
     private CancellationTokenSource? _search;
     private CancellationTokenSource? _redraw;
     private CancellationToken _outer;
+
+    // The catalog fill's single-repo reads for the pane's life (2026-12-08, P8 Item #1), so a search that turns catalog or installed back on reads
+    // none again; F5 and ⟳ forget them. Concurrent: a superseded search's fill may still be writing while a newer one reads (Search cancels it
+    // but doesn't await it).
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, HfRepo> _catalogRepos = new(StringComparer.OrdinalIgnoreCase);
 
     // A Tab's completion, while a second Tab would swap in the next match: the text before the word, the offer, the match put in.
     private (string Before, HfOffer Offer, int Index)? _cycle;
@@ -279,25 +284,29 @@ internal sealed class HfMenu
     }
 
     /// <summary>
-    /// One list row: the id, the sizes (parameters, active, context), the capability columns, the gate and here marks, downloads and likes (the
-    /// best fit's quant and size went on 2026-12-07, the user's call: with no fit it was only the parameters in another unit). Every column is set to
-    /// its exact width (<see cref="TextCells.Cell"/>, 2026-12-06, the user's ask: a cut id pushed the rest a cell right), the gaps two spaces. On a
-    /// narrow window ♥ goes first, then ⬇, then the capability columns; the id is cut last, with an ellipsis. Every part escaped. Pure.
+    /// One list row: the id, the sizes (parameters, active, context), the here marks (📦 ✓), the capability columns, the gate mark, downloads and
+    /// likes (the best fit's quant and size went on 2026-12-07, the user's call: with no fit it was only the parameters in another unit). 📦 ✓ sit
+    /// before ⚡ since 2026-12-08 (P8 Item #3, the user's ask: the legend leads with them), in the fixed part, so a narrow window keeps them; 🔒
+    /// after the capabilities. Every column is set to its exact width (<see cref="TextCells.Cell"/>, 2026-12-06, the user's ask: a cut id pushed
+    /// the rest a cell right), the gaps two spaces. On a narrow window ♥ goes first, then ⬇, then the capability columns; the id is cut last,
+    /// with an ellipsis. Every part escaped. Pure.
     /// </summary>
     public static string RowMarkup(HfRepo repo, HfFit fit, int width, HfColumns columns)
     {
         ArgumentNullException.ThrowIfNull(repo);
         ArgumentNullException.ThrowIfNull(fit);
         ArgumentNullException.ThrowIfNull(columns);
-        // The parts in their own columns (2026-12-06, the user's asks): the sizes right-aligned.
+        // The parts in their own columns (2026-12-06, the user's asks): the sizes right-aligned. One space after them: Here's slots each lead with
+        // one, so the gap before 📦 is two cells (P8 Item #3).
         var (p, a, c) = HfReport.SizeParts(repo);
-        string sizes = Right(p, columns.Params) + "  " + Right(a, columns.Active) + "  " + Right(c, columns.Context) + "  ";
+        string sizes = Right(p, columns.Params) + "  " + Right(a, columns.Active) + "  " + Right(c, columns.Context) + " ";
+        string here = HfReport.Here(repo, fit.Local);
         string caps = HfReport.Capabilities(repo);
-        string marks = HfReport.Marks(repo) + HfReport.Here(repo, fit.Local);
+        string gate = HfReport.Marks(repo);
         string downloads = "  ⬇ " + HfRepo.CountLabel(repo.Downloads).PadLeft(7);
         string likes = "  ♥ " + HfRepo.CountLabel(repo.Likes).PadLeft(5);
         var optional = new List<string> { caps, downloads, likes };
-        int Fixed() => TextCells.Width(sizes) + TextCells.Width(marks) + optional.Sum(TextCells.Width) + 2;
+        int Fixed() => TextCells.Width(sizes) + TextCells.Width(here) + TextCells.Width(gate) + optional.Sum(TextCells.Width) + 2;
         // ♥ first, then ⬇, then the capability columns.
         while (optional.Count > 0 && width - Fixed() < MinIdCells)
         {
@@ -307,7 +316,7 @@ internal sealed class HfMenu
         string id = TextCells.Cell(repo.Id, Math.Max(8, width - Fixed())) + "  ";
         string capsShown = optional.Count > 0 ? optional[0] : "";
         string rest = string.Concat(optional.Skip(1));
-        return Markup.Escape(id) + Markup.Escape(sizes) + Markup.Escape(capsShown) + Markup.Escape(marks) + Theme.DimMarkup(rest);
+        return Markup.Escape(id) + Markup.Escape(sizes) + Markup.Escape(here) + Markup.Escape(capsShown) + Markup.Escape(gate) + Theme.DimMarkup(rest);
     }
 
     // A text right-aligned in its cells (the sizes' parts, ASCII).
@@ -353,8 +362,12 @@ internal sealed class HfMenu
         {
             var fit = _fit();
             HfListView view;
+            // The redraw's source made before the snapshot and set under the same lock (2026-12-08, review fix #124): set under a second lock, a
+            // search landing between the two cancelled nothing, and the list stayed on "Searching…" until a key.
+            using var redraw = new CancellationTokenSource();
             lock (_gate)
             {
+                _redraw = redraw;
                 // The completion only with the caret at the end (2026-12-06): the word being completed is the last one.
                 bool atEnd = _caret >= _text.Length;
                 HfOffer? offer = !atEnd ? null : _cycle is { } c ? c.Offer : HfComplete.For(_text, _loaded ?? []);
@@ -363,12 +376,6 @@ internal sealed class HfMenu
             }
 
             var (page, shown) = ListPage(view);
-            using var redraw = new CancellationTokenSource();
-            lock (_gate)
-            {
-                _redraw = redraw;
-            }
-
             var picked = await _pane.PickAsync(page, cursor, cancellationToken, stale: redraw.Token).ConfigureAwait(false);
             lock (_gate)
             {
@@ -419,6 +426,7 @@ internal sealed class HfMenu
 
             if (pick.Button is RefreshIndex or F5Index)
             {
+                _catalogRepos.Clear();   // a refresh reads the catalog's repos again too (P8 Item #1)
                 Search(TimeSpan.Zero);
                 continue;
             }
@@ -465,7 +473,7 @@ internal sealed class HfMenu
             }
 
             cursor = pick.Row;
-            if (await RepoAsync(shown[pick.Row].Id, cancellationToken).ConfigureAwait(false) is { } draft)
+            if (await RepoAsync(shown[pick.Row].Id, page, cursor, cancellationToken).ConfigureAwait(false) is { } draft)
             {
                 return draft;
             }
@@ -544,6 +552,7 @@ internal sealed class HfMenu
         string text = _text;
         int sort = _sort;
         string key = KeyOf(text, sort);
+        var fit = _fit();   // read on the loop's thread, as the list's is
         CancellationTokenSource cts;
         lock (_gate)
         {
@@ -553,10 +562,16 @@ internal sealed class HfMenu
             _pendingKey = key;
         }
 
-        _ = RunSearchAsync(text, sort, key, delay, cts);
+        _ = RunSearchAsync(text, sort, key, delay, fit, cts);
     }
 
-    private async Task RunSearchAsync(string text, int sort, string key, TimeSpan delay, CancellationTokenSource cts)
+    /// <summary>
+    /// One search: Hugging Face's answer, then (with the embedded service) the catalog fill (2026-12-08, P8 Item #1: <c>catalog</c> and
+    /// <c>installed</c> list every catalog repo, not just the loaded page's), then the sort's local order over the merged list (P8 Items #1, #4 and
+    /// #5: the added repos placed by the sort's field; <c>repo</c> and <c>model</c> asked by downloads and sorted here). The merged list lands, so
+    /// the counts' <c>N of M</c> counts it.
+    /// </summary>
+    private async Task RunSearchAsync(string text, int sort, string key, TimeSpan delay, HfFit fit, CancellationTokenSource cts)
     {
         var token = cts.Token;
         try
@@ -568,7 +583,14 @@ internal sealed class HfMenu
 
             var query = HfSearch.Parse(text);
             var outcome = await _hub.SearchAsync(query, HfText.Sorts[sort].Wire, ggufOnly: true, token).ConfigureAwait(false);
-            Land(cts, key, outcome.Ok ? [.. outcome.Value!.Where(r => r.IsChat)] : null, outcome.Ok ? null : _hub.Sentence(outcome));
+            if (!outcome.Ok)
+            {
+                Land(cts, key, null, _hub.Sentence(outcome));
+                return;
+            }
+
+            var rows = fit.Service ? await _hub.CatalogFillAsync(outcome.Value!, query, fit.Local, _catalogRepos, token).ConfigureAwait(false) : outcome.Value!;
+            Land(cts, key, HfSearch.SortLocally([.. rows.Where(r => r.IsChat)], HfText.Sorts[sort].Title), null);
         }
         catch (OperationCanceledException)
         {
@@ -643,14 +665,16 @@ internal sealed class HfMenu
     /// <summary>
     /// A repo's page: read first (the files and sizes), then shown while the header and the card land. The ask's draft, or null. Its loads run on
     /// the page's own token, cancelled on every way out (2026-12-06, review #21: Esc left them running against the pane's, a source of 429s);
-    /// the one nobody awaits then ends Canceled, never faulted.
+    /// the one nobody awaits then ends Canceled, never faulted. While the read runs, <paramref name="list"/> shows again with
+    /// <see cref="HfText.OpeningTitle"/> as its title (2026-12-08, review fix #112: with the "Opening …" line gone the pane looked frozen); Esc
+    /// then stops the read and goes back to the list.
     /// </summary>
-    private async Task<string?> RepoAsync(string id, CancellationToken cancellationToken)
+    private async Task<string?> RepoAsync(string id, MenuPage list, int cursor, CancellationToken cancellationToken)
     {
         using var pageToken = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
-            return await RepoPageAsync(id, pageToken.Token).ConfigureAwait(false);
+            return await RepoPageAsync(id, list, cursor, pageToken.Token).ConfigureAwait(false);
         }
         finally
         {
@@ -658,10 +682,18 @@ internal sealed class HfMenu
         }
     }
 
-    private async Task<string?> RepoPageAsync(string id, CancellationToken cancellationToken)
+    private async Task<string?> RepoPageAsync(string id, MenuPage list, int cursor, CancellationToken cancellationToken)
     {
-        // No "Opening <repo>…" notice (2026-12-07, the user's ask: it stayed over the list and took a row); the page itself is the feedback.
-        var read = await _hub.RepoAsync(id, cancellationToken).ConfigureAwait(false);
+        // No "Opening <repo>…" notice (2026-12-07, the user's ask: it stayed over the list and took a row); the title says it (review fix #112).
+        var reading = _hub.RepoAsync(id, cancellationToken);
+        if (!await WhileOpeningAsync(reading, list, cursor, cancellationToken).ConfigureAwait(false))
+        {
+            // Esc while it opened: the list again; RepoAsync's finally stops the read, which nobody awaits now (observed, never left faulted).
+            _ = reading.ContinueWith(t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return null;
+        }
+
+        var read = await reading.ConfigureAwait(false);
         if (!read.Ok)
         {
             _pane.Error(_hub.Sentence(read, id));
@@ -698,6 +730,34 @@ internal sealed class HfMenu
 
             return _draft;
         }
+    }
+
+    /// <summary>
+    /// The list shown again under <see cref="HfText.OpeningTitle"/> until <paramref name="reading"/> ends (review fix #112): the sign sits in the
+    /// title's row, so it takes none of the list's. Esc gives false (the caller stops the read and shows the list as it was): the pane's own Esc,
+    /// or the cleared search an Esc makes while a search is typed, which isn't applied. Other keys wait. True once the read ends.
+    /// </summary>
+    private async Task<bool> WhileOpeningAsync(Task reading, MenuPage list, int cursor, CancellationToken cancellationToken)
+    {
+        if (reading.IsCompleted)
+        {
+            return true;
+        }
+
+        using var landed = new CancellationTokenSource();
+        _ = reading.ContinueWith(_ => Cancel(landed), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        var opening = list with { Title = HfText.OpeningTitle };
+        while (!reading.IsCompleted)
+        {
+            var pick = await _pane.PickAsync(opening, cursor, cancellationToken, stale: landed.Token).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (pick is null || pick.Value is { Refresh: false, Filter.Length: 0 })
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private IReadOnlyList<InfoTab> Tabs(RepoPage state, HfQuery query)
@@ -768,9 +828,11 @@ internal sealed class HfMenu
             state.HeaderContext = context;
             state.ContextGated = failure == HfFailure.Gated;
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // no column, no error line
+            // No column, no error line; every failure caught, as LoadCardAsync's (2026-12-08, review fix #117: a header parse throw faulted the
+            // loads task nobody awaits, an unobserved-task error in the crash log).
+            DiagnosticLog.Info(HfHub.Category, "header: " + ex.Message);
         }
         finally
         {
@@ -981,7 +1043,7 @@ internal sealed class HfMenu
     }
 
     private static string ContextOf(HfRepo repo, HfQuantFit q, HfFit fit, HfKvShape? shape, long? modelContext) =>
-        q.ForkOnly ? HfText.ForkOnlyNote : fit.RowFor(repo, q, shape, modelContext).Pick is { } pick ? HfReport.ContextWords(pick, fit) : "";
+        q.ForkOnly ? HfText.ForkOnlyNote : fit.RowFor(repo, q, shape, modelContext).Pick is { } pick ? HfReport.ContextWords(pick, fit, ctxWord: false) : "";   // no ctx under Context (P8 Item #8)
 
     /// <summary>The table's heading, its cells set to <see cref="QuantRow"/>'s widths. Pure.</summary>
     public static string HeadingRow(HfQuantColumns columns, string? context)
@@ -1034,7 +1096,7 @@ internal sealed class HfMenu
             // A fork-only quant's cell names why it has neither a mark nor a context (2026-12-07), dim.
             cells.Add(q.ForkOnly
                 ? (TextCells.Cell(HfText.ForkOnlyNote, columns.Context) + " ", false, true)
-                : (TextCells.Cell(pick is null ? "" : HfReport.ContextWords(pick, fit), columns.Context) + " ", false, false));
+                : (TextCells.Cell(pick is null ? "" : HfReport.ContextWords(pick, fit, ctxWord: false), columns.Context) + " ", false, false));   // P8 Item #8
         }
 
         var entry = fit.Local.EntryFor(repo, q.Quant);

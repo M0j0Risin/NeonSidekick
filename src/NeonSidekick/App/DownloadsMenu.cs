@@ -6,7 +6,9 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// What the <c>/downloads</c> pane asks of the screen (2026-12-07): the partials on disk, the free space, the embedded queue's order and acts, a
-/// resume, a delete. Funcs, so the tests hand it fakes.
+/// resume, a delete. Funcs, so the tests hand it fakes. Since 2026-12-08 (the review): whether a delete goes to the bin (#72, null: it does), the
+/// acts the screen left for the idle line run after each act at the idle pane (#96, null: none), and 🧹's clear with the Paused rows nothing can
+/// resume (#22, null: the finished alone).
 /// </summary>
 internal sealed record DownloadsHost(
     Func<IReadOnlyList<PartialFile>> ScanPartials,
@@ -17,12 +19,15 @@ internal sealed record DownloadsHost(
     Func<int, bool> Unqueue,
     Func<int, int, bool> Move,
     Func<int, CancellationToken, Task<bool>> StartNowAsync,
-    Func<PartialFile, string?> Delete);
+    Func<PartialFile, string?> Delete,
+    Func<bool>? DeletesToBin = null,
+    Func<Task>? Settle = null,
+    Func<IReadOnlyList<PartialFile>, int>? Clear = null);
 
 /// <summary>
 /// The <c>/downloads</c> pane (2026-12-07, the user's ask): every download of this run (<see cref="DownloadRegistry"/>) and the partials on disk,
 /// under Running, Queued, Paused and Finished headings, live as <c>/process</c> is (built again every <see cref="Tick"/>, or as a row changes,
-/// at most every <see cref="DownloadRegistry.ProgressThrottle"/>). The title row's buttons are the cursor's row's own: ⏸ pause or ▶ resume, ✕ cancel,
+/// at most every <see cref="DownloadRegistry.ProgressThrottle"/>). The title row's buttons are the cursor's row's own: ⏸  pause or ▶ resume, ✕ cancel,
 /// ⏵ start now (a queued pick), 🗑️ delete (a partial), then 🧹 clear and 🗑️ purge orphans while there are any. Shift+↑/↓ move a queued pick. The band
 /// under the list is the row's host, target, current file and error; the caption the models drive's free space and what the partials hold.
 /// </summary>
@@ -70,8 +75,9 @@ internal sealed class DownloadsMenu
     // ── Pure ───────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The list: the registry's rows and the partials under their headings. A paused registry row whose name a partial carries shows once, as the
-    /// partial (the file on disk is what resumes); the queued rows in the line's order (<paramref name="queued"/>). Pure.
+    /// The list: the registry's rows and the partials under their headings (<see cref="DownloadPartials.Merge"/>, then
+    /// <see cref="DownloadText.Sections"/>, as the lines without the pane are built). A paused registry row a partial stands for, by target, shows
+    /// once, as the partial (the file on disk is what resumes); the queued rows in the line's order (<paramref name="queued"/>). Pure.
     /// </summary>
     public static IReadOnlyList<Line> Lines(IReadOnlyList<DownloadEntry> entries, IReadOnlyList<PartialFile> partials, IReadOnlyList<int> queued)
     {
@@ -79,25 +85,12 @@ internal sealed class DownloadsMenu
         ArgumentNullException.ThrowIfNull(partials);
         ArgumentNullException.ThrowIfNull(queued);
         var lines = new List<Line>();
-        void Section(string heading, IEnumerable<Line> rows)
+        foreach (var (heading, rows) in DownloadText.Sections(DownloadPartials.Merge(entries, partials), queued))
         {
-            var list = rows.ToList();
-            if (list.Count > 0)
-            {
-                lines.Add(new Line(heading, null, null));
-                lines.AddRange(list);
-            }
+            lines.Add(new Line(heading, null, null));
+            lines.AddRange(rows.Select(e => new Line(null, e, e.Id < 0 ? partials[-e.Id - 1] : null)));
         }
 
-        Section(DownloadText.RunningHeading, entries.Where(e => e.Active).Select(e => new Line(null, e, null)));
-        var waiting = entries.Where(e => e.State == DownloadState.Queued)
-            .OrderBy(e => queued.ToList().IndexOf(e.Id) is var at && at >= 0 ? at : int.MaxValue).ThenBy(e => e.Id);
-        Section(DownloadText.QueuedHeading, waiting.Select(e => new Line(null, e, null)));
-        var partialNames = partials.Where(p => !p.Orphan).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
-        var paused = entries.Where(e => e.State == DownloadState.Paused && !partialNames.Contains(e.Name)).Select(e => new Line(null, e, null))
-            .Concat(partials.Select((p, i) => new Line(null, p.Entry(-(i + 1)), p)));
-        Section(DownloadText.PausedHeading, paused);
-        Section(DownloadText.FinishedHeading, entries.Where(e => e.Finished).Reverse().Select(e => new Line(null, e, null)));
         return lines;
     }
 
@@ -202,7 +195,7 @@ internal sealed class DownloadsMenu
                 var lines = Lines(entries, partials, _host.QueuedRows());
                 int cursor = CursorOf(lines, key);
                 var under = cursor >= 0 && cursor < lines.Count ? lines[cursor] : null;
-                var acts = ActsFor(under, under?.Entry is { } ue && _host.CanResume(ue, under.Partial), entries.Any(e => e.Finished), partials.Any(p => p.Orphan));
+                var acts = ActsFor(under, under?.Entry is { } ue && _host.CanResume(ue, under.Partial), AnyToClear(entries, partials), partials.Any(p => p.Orphan));
                 var page = PageOf(lines, acts, partials);
                 var picked = await PickLiveAsync(page, Math.Max(0, cursor), lines, cancellationToken).ConfigureAwait(false);
                 if (picked is not { } pick)
@@ -226,6 +219,11 @@ internal sealed class DownloadsMenu
                 if (pick.Button >= 0 && pick.Button < acts.Count)
                 {
                     await DoAsync(acts[pick.Button], at, partials, cancellationToken).ConfigureAwait(false);
+                    if (_host.Settle is { } settle)
+                    {
+                        await settle().ConfigureAwait(false);
+                    }
+
                     partials = _host.ScanPartials();
                     scannedAt = Fingerprint(_registry.Snapshot());
                 }
@@ -338,8 +336,34 @@ internal sealed class DownloadsMenu
         }
     }
 
+    // 🧹 shows while a row is finished, or a Paused row of this run has nothing left to resume (no partial stands for it, ▶ can't start it).
+    private bool AnyToClear(IReadOnlyList<DownloadEntry> entries, IReadOnlyList<PartialFile> partials) =>
+        entries.Any(e => e.Finished)
+        || (_host.Clear is not null && entries.Any(e => e.State == DownloadState.Paused && !_host.CanResume(e, null) && !partials.Any(p => DownloadPartials.SameDownload(e, p))));
+
+    private bool ToBin => _host.DeletesToBin?.Invoke() ?? true;
+
+    /// <summary>
+    /// One act on the row it was picked for. A registry row is read again first and the act checked against what it takes now (2026-12-08, review
+    /// #75: a key typed ahead after ↓ ran the act the old row offered on the new one, a ▶ on a running download picking it twice); gone, or no
+    /// longer offering it, nothing happens.
+    /// </summary>
     private async Task DoAsync(Act act, Line? line, IReadOnlyList<PartialFile> partials, CancellationToken cancellationToken)
     {
+        if (line?.Entry is { Id: > 0 } listed && act is Act.Pause or Act.Resume or Act.Cancel or Act.StartNow)
+        {
+            if (_registry.Find(listed.Id)?.Entry() is not { } fresh)
+            {
+                return;
+            }
+
+            line = line with { Entry = fresh };
+            if (!ActsFor(line, _host.CanResume(fresh, line.Partial), anyFinished: false, anyOrphans: false).Contains(act))
+            {
+                return;
+            }
+        }
+
         var entry = line?.Entry;
         switch (act)
         {
@@ -360,7 +384,7 @@ internal sealed class DownloadsMenu
                 await _host.StartNowAsync(entry.Id, cancellationToken).ConfigureAwait(false);
                 break;
             case Act.Delete when line?.Partial is { } partial:
-                if (await ConfirmAsync(DownloadText.DeletePrompt(partial.Name, partial.Bytes), cancellationToken).ConfigureAwait(false))
+                if (await ConfirmAsync(DownloadText.DeletePrompt(partial.Name, partial.Bytes, ToBin), cancellationToken).ConfigureAwait(false))
                 {
                     Said(partial.Name, _host.Delete(partial));
                 }
@@ -371,7 +395,7 @@ internal sealed class DownloadsMenu
 
                 break;
             case Act.Clear:
-                Sink.Notice(DownloadText.Cleared(_registry.ClearFinished()));
+                Sink.Notice(DownloadText.Cleared(_host.Clear is { } clear ? clear(partials) : _registry.ClearFinished()));
                 break;
             case Act.Purge:
                 await PurgeAsync(partials, cancellationToken).ConfigureAwait(false);
@@ -421,7 +445,7 @@ internal sealed class DownloadsMenu
     private async Task PurgeAsync(IReadOnlyList<PartialFile> partials, CancellationToken cancellationToken)
     {
         var orphans = partials.Where(p => p.Orphan).ToList();
-        if (orphans.Count == 0 || !await ConfirmAsync(DownloadText.PurgePrompt(orphans.Count, DownloadPartials.Bytes(orphans)), cancellationToken).ConfigureAwait(false))
+        if (orphans.Count == 0 || !await ConfirmAsync(DownloadText.PurgePrompt(orphans.Count, DownloadPartials.Bytes(orphans), ToBin), cancellationToken).ConfigureAwait(false))
         {
             Sink.Notice(ChatScreen.KeptNotice);
             return;

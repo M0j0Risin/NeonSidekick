@@ -12,8 +12,11 @@ public static class DownloadText
     /// <summary>The pane's title. Pinned.</summary>
     public const string Title = "📥 Downloads";
 
-    /// <summary>The pane's hint row. Pinned; fits 119 cells.</summary>
-    public const string Keys = "p = pause/resume · x = cancel · s = start now · Shift+↑/↓ = move · c = clear finished · Esc = close";
+    /// <summary>
+    /// The pane's hint row. Pinned; fits 119 cells. <c>d</c> and <c>o</c> named too (2026-12-08, review fix #73: the delete and the purge had
+    /// buttons but no word here); <c>c</c> reads "clear" and <c>o</c> "purge" to keep the row in the cells (the buttons say the rest).
+    /// </summary>
+    public const string Keys = "p = pause/resume · x = cancel · s = start now · Shift+↑/↓ = move · d = delete · o = purge · c = clear · Esc = close";
 
     /// <summary><c>/downloads</c>' one argument and its completion note. Pinned.</summary>
     public const string ClearWord = "clear";
@@ -40,7 +43,12 @@ public static class DownloadText
 
     // ── The title row's buttons, each shown only where it applies to the cursor's row ──
 
-    public const string PauseButton = "⏸ pause";
+    /// <summary>
+    /// ⏸ with two spaces (2026-12-08, the user's ask, as <c>/hf</c>'s "⧉  copy"): Windows Terminal draws U+23F8 two cells wide where
+    /// <c>TextCells</c> counts one, so a single space was drawn over and the title row read "⏸pause". <c>TextCells</c> stays as it is: this is
+    /// the one place it's drawn. Pinned.
+    /// </summary>
+    public const string PauseButton = "⏸  pause";
 
     public const string ResumeButton = "▶ resume";
 
@@ -104,7 +112,10 @@ public static class DownloadText
     /// </summary>
     public static string ModelName(string display, string quant) => display + " " + quant;
 
-    /// <summary>The llama.cpp runtime's row name (a partial of it resumed): <c>llama.cpp (Cuda)</c>. Pinned.</summary>
+    /// <summary>
+    /// The llama.cpp runtime's row name, from <c>LlamaRelease.Name</c>: <c>llama.cpp (cuda)</c>. Pinned. The pick's row, the partials scan and
+    /// the pane all name it this one way (2026-12-08, review fix #22: "Cuda" against "cuda" kept a paused row and its partial apart).
+    /// </summary>
     public static string RuntimeName(string backend) => "llama.cpp (" + backend + ")";
 
     /// <summary>An install-only download ended whole. Pinned.</summary>
@@ -113,11 +124,26 @@ public static class DownloadText
     /// <summary>The lower rule's 📥 count of the other running downloads: <c>+2</c>. Pinned.</summary>
     public static string More(int count) => "+" + count.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>A cancel under way.</summary>
-    public const string Cancelling = "cancelling…";
+    /// <summary>A cancel under way. American spelling (2026-12-08, review fix #30), as every cancel word here.</summary>
+    public const string Cancelling = "canceling…";
 
     /// <summary>✕ on a download that ran: stopped, its partial deleted. Pinned.</summary>
-    public static string Cancelled(string name) => "📥 " + name + ": download cancelled; its partial deleted";
+    public static string Cancelled(string name) => "📥 " + name + ": download canceled; its partial deleted";
+
+    /// <summary>
+    /// ✕ on a download whose partial wasn't all deleted (2026-12-08, review fix #82): a file another download writes or shares, or none of its
+    /// own yet (a cancel while it waited). Pinned.
+    /// </summary>
+    public static string CancelledKept(string name) => "📥 " + name + ": download canceled";
+
+    /// <summary>🗑️ on a partial a download writes now (2026-12-08, review fix #68): refused before anything goes. Pinned.</summary>
+    public const string DownloadingNow = "it is downloading now";
+
+    /// <summary>▶ or ⏵ under a reply (2026-12-08, review fixes #95 and #97): it starts at the idle line, never on the reply's watch. Pinned.</summary>
+    public static string AfterTheReply(string name) => "📥 " + name + " starts when the reply ends";
+
+    /// <summary>▶ on the runtime while a runtime download runs or waits already (2026-12-08, review fix #75). Pinned.</summary>
+    public static string AlreadyInLine(string name) => "📥 " + name + " is downloading or queued already";
 
     /// <summary>✕ on a queued one: taken out of the line. Pinned.</summary>
     public static string Unqueued(string name) => "📥 " + name + " taken out of the queue";
@@ -134,20 +160,28 @@ public static class DownloadText
         : count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " finished download cleared" : " finished downloads cleared");
 
     /// <summary>A model's tool call stopped from the pane. Pinned.</summary>
-    public const string CancelledByUser = "Error: the download was cancelled by the user in /downloads.";
+    public const string CancelledByUser = "Error: the download was canceled by the user in /downloads.";
 
     /// <summary><c>docker_pull</c> stopped from the pane: the engine may go on. Pinned.</summary>
-    public const string PullCancelledByUser = "Error: the pull was cancelled by the user in /downloads; the engine may still finish it on its own.";
+    public const string PullCancelledByUser = "Error: the pull was canceled by the user in /downloads; the engine may still finish it on its own.";
+
+    /// <summary><c>docker_pull</c>'s audit outcome when the pane stopped it. Pinned.</summary>
+    public const string PullCancelledAudit = "canceled in /downloads";
 
     /// <summary>✕'s yes/no. Pinned.</summary>
     public static string CancelPrompt(string name) => "Cancel " + name + " and delete what it downloaded?";
 
-    /// <summary>🗑️'s yes/no on a partial or an orphan. Pinned.</summary>
-    public static string DeletePrompt(string name, long bytes) => "Delete " + name + " (" + ModelStore.SizeLabel(bytes) + ")? It goes to the Recycle Bin.";
+    /// <summary>
+    /// 🗑️'s yes/no on a partial or an orphan. Pinned. <paramref name="toBin"/> (2026-12-08, review fix #72): the bin by its own name (the Trash
+    /// on a Mac) when the delete goes there, "deleted for good" when <c>File deletes to Recycle bin</c> is off.
+    /// </summary>
+    public static string DeletePrompt(string name, long bytes, bool toBin) =>
+        "Delete " + name + " (" + ModelStore.SizeLabel(bytes) + ")? " + (toBin ? "It goes to the " + Files.FileText.RecycleBinName + "." : "It is deleted for good.");
 
-    /// <summary>The purge's yes/no. Pinned.</summary>
-    public static string PurgePrompt(int count, long bytes) =>
-        "Delete " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " orphaned partial" : " orphaned partials") + " (" + ModelStore.SizeLabel(bytes) + ")? They go to the Recycle Bin.";
+    /// <summary>The purge's yes/no, worded as <see cref="DeletePrompt"/>. Pinned.</summary>
+    public static string PurgePrompt(int count, long bytes, bool toBin) =>
+        "Delete " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " orphaned partial" : " orphaned partials") + " (" + ModelStore.SizeLabel(bytes) + ")? "
+        + (toBin ? "They go to the " + Files.FileText.RecycleBinName + "." : "They are deleted for good.");
 
     /// <summary>A delete done. Pinned.</summary>
     public static string Deleted(string name) => "🗑️ " + name + " deleted";
@@ -172,6 +206,11 @@ public static class DownloadText
     /// <summary>A queue emptied (the switch off, a profile switch): how many paused or dropped. Pinned.</summary>
     public static string QueueEmptied(int count) =>
         "📥 " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " queued download" : " queued downloads") + " stopped; " + Word + " lists what's paused";
+
+    /// <summary>A shared partial's words: the model's projector or its drafter (2026-12-08, review fix #105). Pinned.</summary>
+    public const string ProjectorWord = "projector";
+
+    public const string DrafterWord = "drafter";
 
     /// <summary>A shared file's or drafter's partial under a model's name: <c>drafter · 40%</c>.</summary>
     public static string PartOf(string part, double? fraction) =>
@@ -267,7 +306,7 @@ public static class DownloadText
             case DownloadState.Done:
                 return head + ModelStore.SizeLabel(entry.Total ?? entry.Received) + " · " + Clock((entry.Ended ?? entry.Started) - entry.Started) + " · done";
             case DownloadState.Cancelled:
-                return head + sizes + " · cancelled";
+                return head + sizes + " · canceled";
             default:
                 return head + sizes + " · failed";
         }
@@ -307,8 +346,11 @@ public static class DownloadText
         return word.Length > 0 ? ["[error] " + Usage] : Lines(registry.Snapshot());
     }
 
-    /// <summary>Headless's and the pane-less screen's lines: a heading per section with rows, <see cref="NoneYet"/> for none.</summary>
-    public static IReadOnlyList<string> Lines(IReadOnlyList<DownloadEntry> entries)
+    /// <summary>
+    /// Headless's and the pane-less screen's lines: a heading per section with rows, <see cref="NoneYet"/> for none; the queued rows in the line's
+    /// order (<paramref name="queued"/>, the pick queue's row ids), as the pane has them.
+    /// </summary>
+    public static IReadOnlyList<string> Lines(IReadOnlyList<DownloadEntry> entries, IReadOnlyList<int>? queued = null)
     {
         ArgumentNullException.ThrowIfNull(entries);
         if (entries.Count == 0)
@@ -318,7 +360,7 @@ public static class DownloadText
 
         int cells = NameCells(entries);
         var lines = new List<string>();
-        foreach (var (heading, rows) in Sections(entries))
+        foreach (var (heading, rows) in Sections(entries, queued ?? []))
         {
             lines.Add(heading + ":");
             lines.AddRange(rows.Select(e => "  " + Row(e, cells)));
@@ -330,24 +372,42 @@ public static class DownloadText
     /// <summary>The name column's width: the widest name, at most 32 cells.</summary>
     public static int NameCells(IEnumerable<DownloadEntry> entries) => Math.Min(32, entries.Select(e => UI.TextCells.Width(e.Name)).DefaultIfEmpty(8).Max());
 
-    /// <summary>The entries under their headings, in the pane's order: Running (Verifying with it), Queued, Paused, Finished; empty sections left out.</summary>
-    public static IReadOnlyList<(string Heading, IReadOnlyList<DownloadEntry> Rows)> Sections(IReadOnlyList<DownloadEntry> entries)
+    /// <summary>
+    /// The entries under their headings, in the pane's order: Running (Verifying with it), Queued in the line's order (<paramref name="queued"/>;
+    /// a row it doesn't hold after, by id), Paused, Finished newest first; empty sections left out. The pane's list and the lines without it are
+    /// both built from this (2026-12-08, review fix #108: the lines had the queue by id and the finished oldest first).
+    /// </summary>
+    public static IReadOnlyList<(string Heading, IReadOnlyList<DownloadEntry> Rows)> Sections(IReadOnlyList<DownloadEntry> entries, IReadOnlyList<int> queued)
     {
         ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(queued);
         var sections = new List<(string, IReadOnlyList<DownloadEntry>)>();
-        void Add(string heading, Func<DownloadEntry, bool> keep)
+        void Add(string heading, IEnumerable<DownloadEntry> rows)
         {
-            var rows = entries.Where(keep).ToList();
-            if (rows.Count > 0)
+            var list = rows.ToList();
+            if (list.Count > 0)
             {
-                sections.Add((heading, rows));
+                sections.Add((heading, list));
             }
         }
 
-        Add(RunningHeading, e => e.Active);
-        Add(QueuedHeading, e => e.State == DownloadState.Queued);
-        Add(PausedHeading, e => e.State == DownloadState.Paused);
-        Add(FinishedHeading, e => e.Finished);
+        Add(RunningHeading, entries.Where(e => e.Active));
+        Add(QueuedHeading, entries.Where(e => e.State == DownloadState.Queued).OrderBy(e => IndexIn(queued, e.Id)).ThenBy(e => e.Id));
+        Add(PausedHeading, entries.Where(e => e.State == DownloadState.Paused));
+        Add(FinishedHeading, entries.Where(e => e.Finished).Reverse());
         return sections;
+    }
+
+    private static int IndexIn(IReadOnlyList<int> queued, int id)
+    {
+        for (int i = 0; i < queued.Count; i++)
+        {
+            if (queued[i] == id)
+            {
+                return i;
+            }
+        }
+
+        return int.MaxValue;
     }
 }

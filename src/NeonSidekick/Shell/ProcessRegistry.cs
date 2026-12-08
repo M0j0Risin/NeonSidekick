@@ -389,7 +389,8 @@ public sealed class ProcessRegistry : IDisposable
                 case ForegroundOwner.ExecuteCode:
                     return BackgroundOutcome.Script;
                 case null:
-                    return BackgroundOutcome.AlreadyBackground;
+                    // A background run that has left the list (evicted once it ended) has ended, not stayed in the background (2026-12-08, review fix #66).
+                    return session.HasExited ? BackgroundOutcome.Ended : BackgroundOutcome.AlreadyBackground;
             }
 
             if (session.HasExited || !_runner.InForeground(session))

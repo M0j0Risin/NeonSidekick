@@ -142,10 +142,11 @@ public static class YouTubeCommand
         ("--playlists", "find playlists", []),
         ("--channels", "find channels", []),
         ("--order", "the order: relevance, date, views, rating, title (date, rating and title need the key)", YouTubeSearchFilters.Orders),
-        ("--length", "videos short (under 4 min), medium or long (over 20)", YouTubeSearchFilters.Lengths),
+        // 2026-12-08, review fix #131: the keyless page splits at 3 minutes, the key's API at 4; the note names both.
+        ("--length", "videos short (under 4 min, 3 without the key), medium or long (over 20)", YouTubeSearchFilters.Lengths),
         ("--since", "published since today, week, month, year or a date", YouTubeSearchFilters.Recent.Select(r => r.Word).ToList()),
         ("--region", "a two-letter country code (US, GB)", []),
-        ("--lang", "a language code to favor (en, es)", []),
+        ("--lang", "a language code to favor (en, es; needs the key)", []),
         ("--live", "live broadcasts only", []),
         ("--captions", "videos with captions only", []),
         ("--safe", "safe search: none, moderate, strict (strict needs the key)", YouTubeSearchFilters.SafeSearches),

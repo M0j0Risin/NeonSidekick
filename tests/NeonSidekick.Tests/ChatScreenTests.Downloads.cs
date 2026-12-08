@@ -100,11 +100,11 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// ⏵ start now on the queued row: the running download pauses (its paused notice), the queued one starts at once, installs and switches; the
-    /// paused one isn't queued again.
+    /// ⏵ start now on the queued row: the running download pauses, the queued one starts at once, installs and switches; the paused one goes
+    /// back in the line behind it (2026-12-08, review #45: it was dropped, its switch lost), then installs without switching back to itself.
     /// </summary>
     [Fact]
-    public async Task Downloads_StartNow_PausesTheRunningOne_AndStartsTheQueued()
+    public async Task Downloads_StartNow_PausesTheRunningOne_StartsTheQueued_AndQueuesThePausedOneAgain()
     {
         _settings.Update(d => d.TtsOutput = false);
         UsePane();
@@ -153,6 +153,155 @@ public partial class ChatScreenTests
                     input.Push(Keys.Escape);                   // the ends and the switch run at the idle line
                     break;
                 case 6:
+                    if (embedded.Starts.Count > 0 && embedded.Installs.Count == 3)
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        string output = await RunAsync();
+
+        Assert.Contains(DownloadText.Queued(Named(first), Named(second)), output);   // back in the line, behind the one started
+        Assert.DoesNotContain(EmbeddedLlmText.PausedNotice, output);
+        Assert.Equal([first.Id, second.Id, first.Id], embedded.Installs);
+        Assert.Equal([second.Id], embedded.Starts);
+        Assert.Equal(second.Id, _settings.Current.LlmModel);
+        var rows = DownloadRegistry.Current.Snapshot();
+        Assert.Equal(DownloadState.Done, rows.Single(e => e.Name == Named(first)).State);   // one row each: the paused one gave way to its queued one
+        Assert.Equal(DownloadState.Done, rows.Single(e => e.Name == Named(second)).State);
+    }
+
+    /// <summary>
+    /// ⏸ on the running download holds the line (2026-12-08, the user's call on review #49): it ends paused and the queued one doesn't start.
+    /// </summary>
+    [Fact]
+    public async Task Downloads_PauseOnTheRunningOne_HoldsTheQueue()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        UsePane();
+        var input = Scripted();
+        var embedded = UseEmbedded(new FakeEmbeddedLlm());
+        var (first, second) = (EmbeddedModelCatalog.Models[0], EmbeddedModelCatalog.Models[1]);
+        bool idle = false;
+        embedded.InstallGate = async ct =>
+        {
+            bool held = embedded.Installs.Count == 1;
+            StepPastTheGrace(() => Volatile.Read(ref idle));
+            if (held)
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+        };
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0:
+                    step++;
+                    InstallFromTheCatalog(input, 0);
+                    break;
+                case 1:
+                    step++;
+                    Volatile.Write(ref idle, true);
+                    InstallFromTheCatalog(input, 1);
+                    break;
+                case 2:
+                    if (Output.Contains(DownloadText.Queued(Named(second), Named(first)), StringComparison.Ordinal))
+                    {
+                        step++;
+                        PushLine(input, DownloadText.Word);
+                    }
+
+                    break;
+                case 3:
+                    if (Output.Contains(DownloadText.Title, StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Char(DownloadText.PauseKey));   // the running row, under the cursor
+                    }
+
+                    break;
+                case 4:
+                    if (Output.Contains(DownloadText.Pausing(Named(first)), StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Escape);   // its end is said at the idle line
+                    }
+
+                    break;
+                case 5:
+                    if (Output.Contains(EmbeddedLlmText.PausedNotice, StringComparison.Ordinal))
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        await RunAsync();
+
+        Assert.Equal([first.Id], embedded.Installs);   // the queued one never started
+        var rows = DownloadRegistry.Current.Snapshot();
+        Assert.Equal(DownloadState.Paused, rows.Single(e => e.Name == Named(first)).State);
+        Assert.Equal(DownloadState.Queued, rows.Single(e => e.Name == Named(second)).State);
+    }
+
+    /// <summary>
+    /// A pick made after the running one's work finished but before its end was handled (2026-12-08, review #20: the job's slot was already free,
+    /// so the pick started and its start dropped the first one's end) queues behind it: the first says installed, then the second runs and switches.
+    /// </summary>
+    [Fact]
+    public async Task Downloads_APickBeforeTheFirstsEndIsHandled_StillQueues_AndTheFirstSaysInstalled()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        UsePane();
+        var input = Scripted();
+        var embedded = UseEmbedded(new FakeEmbeddedLlm());
+        var (first, second) = (EmbeddedModelCatalog.Models[0], EmbeddedModelCatalog.Models[1]);
+        var release = new TaskCompletionSource();
+        bool idle = false;
+        HoldTheFirstInstall(embedded, release, () => Volatile.Read(ref idle));
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0:
+                    step++;
+                    InstallFromTheCatalog(input, 0);
+                    break;
+                case 1:
+                    step++;
+                    Volatile.Write(ref idle, true);
+                    PushLine(input, "/settings");
+                    input.Push(Enumerable.Repeat(Keys.Right, (int)SettingsTab.Embedded).ToArray());
+                    input.Push(Keys.Down, Keys.Enter);   // the catalog, on the first model
+                    input.Push(Keys.Down);               // the second
+                    break;
+                case 2:
+                {
+                    step += 2;
+                    // The first's work ends while the pane holds the screen, so its end waits for the loop's top; the slot frees meanwhile.
+                    release.SetResult();
+                    var deadline = DateTime.UtcNow.AddSeconds(10);
+                    while (!DownloadRegistry.Current.Snapshot().Any(e => e.Name == Named(first) && e.State == DownloadState.Done) && DateTime.UtcNow < deadline)
+                    {
+                        Thread.Sleep(5);
+                    }
+
+                    Thread.Sleep(200);
+                    input.Push(Keys.Enter, Keys.Enter);   // the second's page, Install
+                    break;
+                }
+
+                case 4:
                     if (embedded.Starts.Count > 0)
                     {
                         step++;
@@ -165,13 +314,171 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(EmbeddedLlmText.PausedNotice, output);
+        Assert.Contains(DownloadText.Queued(Named(second), Named(first)), output);
+        Assert.Contains(EmbeddedLlmText.Installed(first), output);
+        Assert.Equal([first.Id, second.Id], embedded.Installs);
+        Assert.Equal([second.Id], embedded.Starts);
+    }
+
+    /// <summary>
+    /// A queued pick whose newer pick was taken out of the line switches when it ends (2026-12-08, review #63: the all-time serial said a newer one
+    /// existed, so it installed and never switched).
+    /// </summary>
+    [Fact]
+    public async Task Downloads_ThePickLeftAfterANewerOneIsUnqueued_Switches()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        UsePane();
+        var input = Scripted();
+        var embedded = UseEmbedded(new FakeEmbeddedLlm());
+        var (first, second, third) = (EmbeddedModelCatalog.Models[0], EmbeddedModelCatalog.Models[1], EmbeddedModelCatalog.Models[2]);
+        var release = new TaskCompletionSource();
+        bool idle = false;
+        HoldTheFirstInstall(embedded, release, () => Volatile.Read(ref idle));
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0:
+                    step++;
+                    InstallFromTheCatalog(input, 0);
+                    break;
+                case 1:
+                    step++;
+                    Volatile.Write(ref idle, true);
+                    InstallFromTheCatalog(input, 1);
+                    break;
+                case 2:
+                    if (Output.Contains(DownloadText.Queued(Named(second), Named(first)), StringComparison.Ordinal))
+                    {
+                        step++;
+                        InstallFromTheCatalog(input, 2);
+                    }
+
+                    break;
+                case 3:
+                    if (Output.Contains(DownloadText.Queued(Named(third), Named(first)), StringComparison.Ordinal))
+                    {
+                        step++;
+                        PushLine(input, DownloadText.Word);
+                    }
+
+                    break;
+                case 4:
+                    if (Output.Contains(DownloadText.Title, StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Down);   // the running row, then the first queued (second)
+                    }
+
+                    break;
+                case 5:
+                    step++;
+                    input.Push(Keys.Down);       // the third
+                    break;
+                case 6:
+                    step++;
+                    input.Push(Keys.Char(DownloadText.CancelKey));   // out of the line
+                    break;
+                case 7:
+                    if (Output.Contains(DownloadText.Unqueued(Named(third)), StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Escape);
+                        release.SetResult();
+                    }
+
+                    break;
+                case 8:
+                    if (embedded.Starts.Count > 0)
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        await RunAsync();
+
         Assert.Equal([first.Id, second.Id], embedded.Installs);
         Assert.Equal([second.Id], embedded.Starts);
         Assert.Equal(second.Id, _settings.Current.LlmModel);
-        var rows = DownloadRegistry.Current.Snapshot();
-        Assert.Equal(DownloadState.Paused, rows.Single(e => e.Name == Named(first)).State);
-        Assert.Equal(DownloadState.Done, rows.Single(e => e.Name == Named(second)).State);
+    }
+
+    /// <summary>
+    /// ▶ from the pane under a reply waits for the idle line (2026-12-08, review #95 and #97): said so on the pane, nothing installs under the
+    /// reply, and it runs once the reply ends.
+    /// </summary>
+    [Fact]
+    public async Task Downloads_ResumeUnderAReply_WaitsForTheIdleLine()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.EmbeddedLlmServer = true; });   // ▶ only while the switch is on
+        UsePane();
+        var input = Scripted();
+        var model = EmbeddedModelCatalog.Models[0];
+        var embedded = UseEmbedded(new FakeEmbeddedLlm().Partial(model.Id, 10));
+        var paused = DownloadRegistry.Current.Begin(Named(model), DownloadKind.Model, EmbeddedModelCatalog.Folder(embedded.ModelsDirectory, model), 100, resumable: true);
+        paused.End(DownloadState.Paused);
+        int installsUnderTheReply = -1;
+        _chat.EnqueueText("One ", "two.");
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (i == 0 && installsUnderTheReply < 0)
+            {
+                // Under the reply: /downloads, ▶ on the paused row, which waits for the idle line and says so; then the pane closes.
+                PushLine(input, DownloadText.Word);
+                await UntilAsync(() => Output.Contains(DownloadText.Title, StringComparison.Ordinal), ct);
+                input.Push(Keys.Char(DownloadText.PauseKey));
+                await UntilAsync(() => Output.Contains(DownloadText.AfterTheReply(Named(model)), StringComparison.Ordinal), ct);
+                installsUnderTheReply = embedded.Installs.Count;
+                input.Push(Keys.Escape);
+                await UntilAsync(() => input.Queued == 0, ct);
+            }
+        };
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0:
+                    step++;
+                    PushLine(input, "hello");
+                    break;
+                case 1:
+                    if (embedded.Installs.Count > 0)
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        await RunAsync();
+
+        Assert.Equal(0, installsUnderTheReply);
+        Assert.Equal([model.Id], embedded.Installs);
+    }
+
+    /// <summary>📥 on the Tool bar (2026-12-08, the user's ask): a double-click opens <c>/downloads</c>.</summary>
+    [Fact]
+    public async Task Downloads_TheToolbarsItem_OpensThePane()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ToolbarItems = [ToolbarItems.Downloads]; });
+        UsePane();   // an empty line: row 100, the rule 101, the hint row 102, the toolbar 103
+        StepsWhenIdle(
+            input => { input.PushClick(0, 103); input.PushClick(0, 103); },   // 📥
+            Key(Keys.Escape),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(DownloadText.Title, output);
+        Assert.Contains(DownloadText.NoneYet, output);
     }
 
     /// <summary>

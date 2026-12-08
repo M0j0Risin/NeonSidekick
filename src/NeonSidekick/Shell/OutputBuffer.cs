@@ -244,11 +244,18 @@ public sealed class OutputBuffer
     }
 
     /// <summary>The kept lines numbered after <paramref name="cursor"/> (a line count seen so far), and the count to pass next time.</summary>
-    public IReadOnlyList<OutputLine> Since(long cursor, out long next)
+    public IReadOnlyList<OutputLine> Since(long cursor, out long next) => Since(cursor, out next, out _);
+
+    /// <summary>
+    /// <see cref="Since(long, out long)"/>, and how many lines after <paramref name="cursor"/> were <paramref name="skipped"/>: dropped before this
+    /// read could return them (2026-12-08, review fix #32), from the same look under the lock.
+    /// </summary>
+    public IReadOnlyList<OutputLine> Since(long cursor, out long next, out long skipped)
     {
         lock (_lock)
         {
             next = _dropped + _lines.Count;
+            skipped = Math.Max(0, _dropped - Math.Max(0, cursor));
             long skip = Math.Max(0, cursor - _dropped);
             return skip >= _lines.Count ? [] : _lines.Skip((int)skip).ToList();
         }

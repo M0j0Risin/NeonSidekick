@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.Downloads;
 using NeonSidekick.EmbeddedLlm;
@@ -11,38 +12,71 @@ namespace NeonSidekick.App;
 /// row of <see cref="DownloadRegistry.Current"/> from Queued through Running to its end, so the queue moves rows, not files, and the
 /// <c>/downloads</c> pane lists the line. Only the newest pick switches the LLM when it ends (<see cref="EmbeddedPick.Serial"/>, with the LLM
 /// generation it was picked under); earlier ones only install. A resume from the pane is install-only and takes no number.
+/// <para>The line moves on when a pick ends, but for a ⏸ the user asked of the running one (2026-12-08, the user's call on review #49): that
+/// holds the queue until something is started again. A ✕, a removal, ⏵ start now and the switch-off or a profile switch all move it on (the
+/// last two empty it first). Whether a pick runs is <see cref="_runningPick"/>, set as it starts and cleared only at its end's handling, never
+/// the job's slot, which frees before its end is drained (review #20).</para>
+/// <para>From the pane under a reply (review #95, #97), ▶ and ⏵ wait for the idle line (<see cref="_downloadActs"/>), so no job starts on the
+/// pane's token and nothing is written from the reply's watch; every pick's job runs on the screen's own token (<see cref="_lifetime"/>).</para>
 /// </summary>
 internal sealed partial class ChatScreen
 {
     /// <summary>
-    /// One embedded pick, queued or running. <paramref name="Model"/> null is the llama.cpp runtime alone (a partial of the pinned tag resumed);
-    /// <paramref name="Serial"/> 0 an install-only resume, which never switches; <paramref name="Generation"/> the LLM generation at the pick.
+    /// One embedded pick, queued or running. <paramref name="Model"/> null is the llama.cpp runtime alone (a partial resumed), of
+    /// <paramref name="Backend"/> (the partial's own, 2026-12-08, review #44); <paramref name="Serial"/> 0 an install-only resume, which never
+    /// switches; <paramref name="Generation"/> the LLM generation at the pick.
     /// </summary>
-    private sealed record EmbeddedPick(string Name, EmbeddedModel? Model, Func<Task>? Installed, long Serial, long Generation, DownloadHandle Row);
+    private sealed record EmbeddedPick(string Name, EmbeddedModel? Model, Func<Task>? Installed, long Serial, long Generation, DownloadHandle Row, LlamaBackend? Backend = null);
 
     private readonly object _pickGate = new();
     private readonly List<EmbeddedPick> _embeddedQueue = [];
     private EmbeddedPick? _runningPick;
     private long _embeddedPickSerial;
 
+    // The highest serial that switched (2026-12-08, review #45): a pick ⏵ start now paused and queued again ends after the newer one, and must
+    // not switch back to itself.
+    private long _switchedSerial;
+
+    // The running pick ⏵ start now paused (2026-12-08, review #45): its end queues it again, behind the one started, rather than dropping it.
+    private EmbeddedPick? _preempted;
+
+    // The pane's acts under a reply and the update row's ✕ at the idle line (2026-12-08, review #95, #96, #97), run at the loop's top or by the
+    // idle pane's Settle.
+    private readonly ConcurrentQueue<Func<Task>> _downloadActs = new();
+
+    // The screen's own token (RunAsync's), the one every pick's job runs on (2026-12-08, review #95: a job started on a pane's token was
+    // cancelled by the pane's close).
+    private CancellationToken _lifetime;
+
     /// <summary>Whether <paramref name="model"/> is downloading now or waits in the queue.</summary>
     private bool DownloadingOrQueued(EmbeddedModel model)
     {
         lock (_pickGate)
         {
-            return (_jobs.Running(BackgroundJobKind.EmbeddedDownload) && string.Equals(_downloading?.Id, model.Id, StringComparison.Ordinal))
+            return string.Equals(_runningPick?.Model?.Id, model.Id, StringComparison.Ordinal)
                 || _embeddedQueue.Exists(p => string.Equals(p.Model?.Id, model.Id, StringComparison.Ordinal));
         }
     }
 
-    // The pick's row, queued until its work starts: its total the catalog's sizes for what it will fetch, the runtime's included.
+    // A queued row's ✕ takes it out of the line (2026-12-08, review #3: with no owner its ✕ was never offered); its job's cancel replaces it at
+    // the start.
+    private DownloadHandle QueuedRow(string name, DownloadKind kind, string target, long total, string host = "")
+    {
+        var row = DownloadRegistry.Current.Begin(name, kind, target, total, resumable: true, host, queued: true);
+        row.SetOwner(() => UnqueuePick(row.Id));
+        return row;
+    }
+
+    // The pick's row, queued until its work starts: its total the catalog's sizes for what it will fetch, the runtime's included (taken again at
+    // the start, RunEmbeddedPickAsync).
     private EmbeddedPick NewPick(IEmbeddedLlm embedded, EmbeddedModel model, Func<Task>? installed, long serial)
     {
-        long total = embedded.BytesToDownload(model) + embedded.RuntimeBytesToDownload(_effective());
+        var effective = _effective();
+        long total = embedded.BytesToDownload(model, effective.EmbeddedDrafter) + embedded.RuntimeBytesToDownload(effective);
         var weights = EmbeddedModelCatalog.WeightsSpec(embedded.ModelsDirectory, model);
-        var row = DownloadRegistry.Current.Begin(DownloadText.ModelName(model.Display, model.Quant), DownloadKind.Model, EmbeddedModelCatalog.Folder(embedded.ModelsDirectory, model), total,
-            resumable: true, weights.DownloadUrl?.Host ?? "", queued: true);
-        return new EmbeddedPick(DownloadText.ModelName(model.Display, model.Quant), model, installed, serial, _llmGeneration, row);
+        string name = DownloadText.ModelName(model.Display, model.Quant);
+        var row = QueuedRow(name, DownloadKind.Model, EmbeddedModelCatalog.Folder(embedded.ModelsDirectory, model), total, weights.DownloadUrl?.Host ?? "");
+        return new EmbeddedPick(name, model, installed, serial, _llmGeneration, row);
     }
 
     /// <summary>
@@ -53,13 +87,48 @@ internal sealed partial class ChatScreen
     {
         var pick = NewPick(embedded, model, installed, installOnly ? 0 : Interlocked.Increment(ref _embeddedPickSerial));
         _embeddedDownloads++;
+        await QueueOrRunAsync(pick).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The runtime's partial resumed from the pane: install-only, queued as a model's would be, of <paramref name="backend"/> (the partial's own),
+    /// else the one in force. Refused while a runtime pick already runs or waits (2026-12-08, review #75).
+    /// </summary>
+    private async Task PickRuntimeDownloadAsync(IEmbeddedLlm embedded, LlamaBackend? backend)
+    {
+        var chosen = backend ?? embedded.Backend(_effective()).Backend;
+        string name = DownloadText.RuntimeName(LlamaRelease.Name(chosen));
+        bool already;
+        lock (_pickGate)
+        {
+            already = _runningPick is { Model: null } || _embeddedQueue.Exists(p => p.Model is null);
+        }
+
+        if (already)
+        {
+            _transcript.Notice(DownloadText.AlreadyInLine(name));
+            return;
+        }
+
+        // Its target the backend's own install folder (2026-12-08, review #47: the whole llama folder hid every other runtime's partial).
+        var row = QueuedRow(name, DownloadKind.Runtime, LlamaRelease.Folder(embedded.LlamaDirectory, chosen), embedded.RuntimeBytesToDownload(chosen));
+        await QueueOrRunAsync(new EmbeddedPick(name, null, null, 0, _llmGeneration, row, chosen)).ConfigureAwait(false);
+    }
+
+    // Behind a running pick it waits; else it runs now, taken as running under the same lock so a second pick can't slip past it.
+    private async Task QueueOrRunAsync(EmbeddedPick pick)
+    {
         EmbeddedPick? ahead;
         lock (_pickGate)
         {
-            ahead = _jobs.Running(BackgroundJobKind.EmbeddedDownload) ? _runningPick : null;
+            ahead = _runningPick;
             if (ahead is not null)
             {
                 _embeddedQueue.Add(pick);
+            }
+            else
+            {
+                _runningPick = pick;
             }
         }
 
@@ -69,40 +138,23 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        await RunEmbeddedPickAsync(pick, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>The pinned runtime's partial resumed from the pane: install-only, queued as a model's would be.</summary>
-    private async Task PickRuntimeDownloadAsync(IEmbeddedLlm embedded, CancellationToken cancellationToken)
-    {
-        var effective = _effective();
-        string name = DownloadText.RuntimeName(embedded.Backend(effective).Backend.ToString());
-        var row = DownloadRegistry.Current.Begin(name, DownloadKind.Runtime, embedded.LlamaDirectory, embedded.RuntimeBytesToDownload(effective), resumable: true, queued: true);
-        var pick = new EmbeddedPick(name, null, null, 0, _llmGeneration, row);
-        EmbeddedPick? ahead;
-        lock (_pickGate)
-        {
-            ahead = _jobs.Running(BackgroundJobKind.EmbeddedDownload) ? _runningPick : null;
-            if (ahead is not null)
-            {
-                _embeddedQueue.Add(pick);
-            }
-        }
-
-        if (ahead is not null)
-        {
-            _transcript.Notice(DownloadText.Queued(name, ahead.Name));
-            return;
-        }
-
-        await RunEmbeddedPickAsync(pick, cancellationToken).ConfigureAwait(false);
+        await RunEmbeddedPickAsync(pick).ConfigureAwait(false);
     }
 
     // The pick's job: its row the ambient parent, so every file of the install reports into it, and started with the job's own cancel as its owner.
-    private async Task RunEmbeddedPickAsync(EmbeddedPick pick, CancellationToken cancellationToken)
+    // Its total and file count are taken again here (2026-12-08, review #64): the pick ahead may have brought the runtime or a shared file.
+    private async Task RunEmbeddedPickAsync(EmbeddedPick pick)
     {
         if (_session.Embedded is not { } embedded)
         {
+            lock (_pickGate)
+            {
+                if (ReferenceEquals(_runningPick, pick))
+                {
+                    _runningPick = null;
+                }
+            }
+
             DownloadRegistry.Current.Remove(pick.Row.Id);
             return;
         }
@@ -112,6 +164,16 @@ internal sealed partial class ChatScreen
         lock (_pickGate)
         {
             _runningPick = pick;
+        }
+
+        if (pick.Model is { } picked)
+        {
+            pick.Row.SetTotal(embedded.BytesToDownload(picked, effective.EmbeddedDrafter) + embedded.RuntimeBytesToDownload(effective));
+            pick.Row.SetFiles(embedded.FilesToDownload(picked, effective.EmbeddedDrafter));
+        }
+        else
+        {
+            pick.Row.SetTotal(embedded.RuntimeBytesToDownload(pick.Backend ?? embedded.Backend(effective).Backend));
         }
 
         _downloading = pick.Model;
@@ -127,7 +189,7 @@ internal sealed partial class ChatScreen
                 {
                     result = pick.Model is { } model
                         ? await embedded.InstallAsync(model, effective, phase, token).ConfigureAwait(false)
-                        : await embedded.EnsureRuntimeAsync(effective, phase, token).ConfigureAwait(false);
+                        : await embedded.EnsureRuntimeAsync(effective, phase, token, pick.Backend).ConfigureAwait(false);
                     pick.Row.End(result.Ok, result.Detail);
                 }
                 catch (OperationCanceledException)
@@ -145,22 +207,30 @@ internal sealed partial class ChatScreen
                     DownloadRegistry.Parent = outer;
                 }
             },
-            outcome => EmbeddedPickEndedAsync(pick, outcome, result, cancellationToken),
-            cancellationToken).ConfigureAwait(false);
+            outcome => EmbeddedPickEndedAsync(pick, outcome, result),
+            _lifetime).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// A pick's end, at the loop top: a ✕ from <c>/downloads</c> says <see cref="DownloadText.Cancelled"/> (its partial deleted), any other stop
+    /// A pick's end, at the loop top: a ✕ from <c>/downloads</c> says <see cref="DownloadText.Cancelled"/> (its partial deleted, else
+    /// <see cref="DownloadText.CancelledKept"/>), a ⏵ start now's pause queues it again behind the one started, any other stop
     /// <see cref="EmbeddedLlmText.PausedNotice"/>; installed, the switch only for the newest pick picked under the LLM generation still in force.
-    /// The next queued pick starts either way.
+    /// The next queued pick starts, but after the user's own ⏸, which holds the queue (2026-12-08, review #49).
     /// </summary>
-    private async Task EmbeddedPickEndedAsync(EmbeddedPick pick, JobOutcome outcome, ModelResult result, CancellationToken cancellationToken)
+    private async Task EmbeddedPickEndedAsync(EmbeddedPick pick, JobOutcome outcome, ModelResult result)
     {
+        bool preempted;
         lock (_pickGate)
         {
             if (ReferenceEquals(_runningPick, pick))
             {
                 _runningPick = null;
+            }
+
+            preempted = ReferenceEquals(_preempted, pick);
+            if (preempted)
+            {
+                _preempted = null;
             }
         }
 
@@ -169,17 +239,25 @@ internal sealed partial class ChatScreen
         if (outcome.End == JobEnd.Cancelled)
         {
             pick.Row.End(DownloadState.Paused);
-            if (pick.Row.Entry().State == DownloadState.Cancelled)
+            var state = pick.Row.Entry().State;
+            if (state == DownloadState.Cancelled)
             {
-                DropPickPartials(pick);
-                _transcript.Notice(DownloadText.Cancelled(pick.Name));
+                _transcript.Notice(DropPickPartials(pick) ? DownloadText.Cancelled(pick.Name) : DownloadText.CancelledKept(pick.Name));
+            }
+            else if (preempted)
+            {
+                Requeue(pick);
             }
             else
             {
                 _transcript.Notice(EmbeddedLlmText.PausedNotice);
+                if (pick.Row.PauseAsked)
+                {
+                    return;   // the user's ⏸ holds the line (review #49)
+                }
             }
 
-            await StartNextEmbeddedAsync(cancellationToken).ConfigureAwait(false);
+            await StartNextEmbeddedAsync().ConfigureAwait(false);
             return;
         }
 
@@ -188,7 +266,7 @@ internal sealed partial class ChatScreen
             string error = outcome.Error?.Message ?? result.Detail;
             pick.Row.End(false, error);
             _transcript.Error(error);
-            await StartNextEmbeddedAsync(cancellationToken).ConfigureAwait(false);
+            await StartNextEmbeddedAsync().ConfigureAwait(false);
             return;
         }
 
@@ -196,57 +274,140 @@ internal sealed partial class ChatScreen
         if (pick.Model is not { } model)
         {
             _transcript.Notice(DownloadText.Installed(pick.Name));
-            await StartNextEmbeddedAsync(cancellationToken).ConfigureAwait(false);
+            await StartNextEmbeddedAsync().ConfigureAwait(false);
             return;
         }
 
         _transcript.Notice(NoticeGlyphs.Llm + EmbeddedLlmText.Installed(model));
-        bool switches = pick.Serial != 0 && pick.Installed is not null
-            && pick.Serial == Interlocked.Read(ref _embeddedPickSerial) && pick.Generation == _llmGeneration;
+        // The newest pick switches: no newer one waits in the line (2026-12-08, review #63: the all-time serial left a pick whose newer one was
+        // unqueued never switching), none switched already, and the LLM generation unchanged.
+        bool switches;
+        lock (_pickGate)
+        {
+            switches = pick.Serial != 0 && pick.Installed is not null && pick.Serial > _switchedSerial
+                && !_embeddedQueue.Exists(p => p.Serial > pick.Serial) && pick.Generation == _llmGeneration;
+            if (switches)
+            {
+                _switchedSerial = pick.Serial;
+            }
+        }
+
         if (!switches && pick.Serial != 0)
         {
             _transcript.Notice(BackgroundJobText.InstalledNotSwitched(model));
         }
 
-        await StartNextEmbeddedAsync(cancellationToken).ConfigureAwait(false);
+        await StartNextEmbeddedAsync().ConfigureAwait(false);
         if (switches)
         {
             await pick.Installed!().ConfigureAwait(false);
         }
     }
 
-    // A ✕'s delete, for what the stopped work left that its own drop didn't reach (a cancel during the gate's wait or the merge). Never a file
-    // another download writes.
-    private void DropPickPartials(EmbeddedPick pick)
+    // A pick ⏵ start now paused goes back in the line, second, behind the one started (2026-12-08, review #45): the same pick (its serial and its
+    // switch), a fresh queued row in place of its paused one, so it shows once.
+    private void Requeue(EmbeddedPick pick)
     {
-        if (pick.Model is not { } model || _session.Embedded is not { } embedded)
+        var entry = pick.Row.Entry();
+        var row = QueuedRow(pick.Name, pick.Row.Kind, pick.Row.Target, entry.Total ?? 0, pick.Row.Host);
+        DownloadRegistry.Current.Remove(pick.Row.Id);
+        EmbeddedPick? head;
+        lock (_pickGate)
         {
-            return;
+            int at = Math.Min(1, _embeddedQueue.Count);
+            _embeddedQueue.Insert(at, pick with { Row = row });
+            head = at == 1 ? _embeddedQueue[0] : null;
         }
 
-        var paths = new List<string> { EmbeddedModelCatalog.WeightsSpec(embedded.ModelsDirectory, model).Path, EmbeddedModelCatalog.MmprojSpec(embedded.ModelsDirectory, model).Path };
-        if (EmbeddedModelCatalog.DrafterSpec(embedded.ModelsDirectory, model) is { } drafter)
+        if (head is not null)
         {
-            paths.Add(drafter.Path);
-        }
-
-        foreach (string path in paths.Where(p => !DownloadRegistry.Current.IsRunning(p)))
-        {
-            try
-            {
-                ModelStore.DropPartials(path);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                DiagnosticLog.Warn("Downloads", "Couldn't delete the partial of " + path + ": " + ex.Message);
-            }
+            _transcript.Notice(DownloadText.Queued(pick.Name, head.Name));
         }
     }
 
-    /// <summary>The queue's next pick, when the slot is free and the screen isn't ending.</summary>
-    private async Task StartNextEmbeddedAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// What a pick writes: a model's weights, projector and drafter (each with its catalog file, null for the weights), or the runtime's
+    /// <c>.parts</c> folder. The partials scan keeps away from them while the pick runs or waits (2026-12-08, review #21: a running install's own
+    /// projector partial, not yet begun, was listed as deletable).
+    /// </summary>
+    private static List<(string Path, EmbeddedFile? File)> PickPaths(IEmbeddedLlm embedded, EmbeddedPick pick)
     {
-        if (cancellationToken.IsCancellationRequested || _jobs.Running(BackgroundJobKind.EmbeddedDownload))
+        if (pick.Model is not { } model)
+        {
+            return [(ModelStore.PartsPath(LlamaRelease.Folder(embedded.LlamaDirectory, pick.Backend ?? LlamaBackend.Cpu)), null)];
+        }
+
+        var paths = new List<(string, EmbeddedFile?)> { (EmbeddedModelCatalog.WeightsSpec(embedded.ModelsDirectory, model).Path, null) };
+        foreach (var file in EmbeddedModelCatalog.SharedFiles(model))
+        {
+            paths.Add((EmbeddedModelCatalog.SharedPath(embedded.ModelsDirectory, file), file));
+        }
+
+        return paths;
+    }
+
+    /// <summary>
+    /// A ✕'s delete, for what the stopped work left that its own drop didn't reach (a cancel during the gate's wait or the merge). Never a file
+    /// another download writes, nor a shared file another model in the line, installed or part-way uses (2026-12-08, review #5). A runtime pick's
+    /// <c>.parts</c> folder too (review #82). True when everything went.
+    /// </summary>
+    private bool DropPickPartials(EmbeddedPick pick)
+    {
+        if (_session.Embedded is not { } embedded)
+        {
+            return false;
+        }
+
+        bool all = true;
+        foreach (var (path, file) in PickPaths(embedded, pick))
+        {
+            if (DownloadRegistry.Current.IsRunning(path) || (file is not null && SharedElsewhere(embedded, pick, file)))
+            {
+                all = false;
+                continue;
+            }
+
+            try
+            {
+                if (pick.Model is null)
+                {
+                    if (Directory.Exists(path))
+                    {
+                        Directory.Delete(path, recursive: true);
+                    }
+                }
+                else
+                {
+                    ModelStore.DropPartials(path);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                all = false;
+                DiagnosticLog.Warn("Downloads", "Couldn't delete the partial of " + path + ": " + ex.Message);
+            }
+        }
+
+        return all;
+    }
+
+    // Whether another model uses this shared file and needs what's on disk of it: one in the line or running, installed, or part-way.
+    private bool SharedElsewhere(IEmbeddedLlm embedded, EmbeddedPick pick, EmbeddedFile file)
+    {
+        List<string> picked;
+        lock (_pickGate)
+        {
+            picked = [.. _embeddedQueue.Append(_runningPick).Where(p => p is not null && !ReferenceEquals(p, pick) && p.Model is not null).Select(p => p!.Model!.Id)];
+        }
+
+        return embedded.Catalog.Any(m => !string.Equals(m.Id, pick.Model?.Id, StringComparison.Ordinal) && EmbeddedModelCatalog.Uses(m, file)
+            && (picked.Contains(m.Id, StringComparer.Ordinal) || embedded.State(m).Kind is EmbeddedModelStateKind.Installed or EmbeddedModelStateKind.Partial));
+    }
+
+    /// <summary>The queue's next pick, when none runs and the screen isn't ending.</summary>
+    private async Task StartNextEmbeddedAsync()
+    {
+        if (_lifetime.IsCancellationRequested)
         {
             return;
         }
@@ -254,21 +415,22 @@ internal sealed partial class ChatScreen
         EmbeddedPick next;
         lock (_pickGate)
         {
-            if (_embeddedQueue.Count == 0)
+            if (_runningPick is not null || _embeddedQueue.Count == 0)
             {
                 return;
             }
 
             next = _embeddedQueue[0];
             _embeddedQueue.RemoveAt(0);
+            _runningPick = next;
         }
 
-        await RunEmbeddedPickAsync(next, cancellationToken).ConfigureAwait(false);
+        await RunEmbeddedPickAsync(next).ConfigureAwait(false);
     }
 
     /// <summary>
     /// The queue emptied where the running download is paused (the embedded switch off, a profile switch): each queued pick with a partial on disk
-    /// goes to Paused, the rest are dropped, said in one notice. The running one's stop is the caller's.
+    /// goes to Paused, the rest are dropped, said in one notice. The running one's stop is the caller's, and a start now's pause won't queue it again.
     /// </summary>
     private void EmptyEmbeddedQueue()
     {
@@ -277,6 +439,7 @@ internal sealed partial class ChatScreen
         {
             dropped = [.. _embeddedQueue];
             _embeddedQueue.Clear();
+            _preempted = null;
         }
 
         foreach (var pick in dropped)
@@ -297,7 +460,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>A queued pick of <paramref name="name"/>'s row taken out of the line (the pane's ✕, a removal); true when it was there.</summary>
+    /// <summary>A queued pick's row taken out of the line (the pane's ✕, a removal); true when it was there.</summary>
     private bool UnqueuePick(int rowId)
     {
         EmbeddedPick? found;
@@ -339,10 +502,10 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// ⏵ start now on a queued pick: it goes to the head of the line and the running one is paused, so the end's start takes it. Nothing runs: it
-    /// starts at once.
+    /// ⏵ start now on a queued pick: it goes to the head of the line and the running one is paused, remembered so its end queues it again behind
+    /// (review #45). Nothing runs: it starts at once. False when the pick isn't queued, or the running one can't pause.
     /// </summary>
-    private async Task<bool> StartQueuedNowAsync(int rowId, CancellationToken cancellationToken)
+    private async Task<bool> StartQueuedNowAsync(int rowId)
     {
         EmbeddedPick? running;
         lock (_pickGate)
@@ -356,19 +519,30 @@ internal sealed partial class ChatScreen
             var pick = _embeddedQueue[at];
             _embeddedQueue.RemoveAt(at);
             _embeddedQueue.Insert(0, pick);
-            running = _jobs.Running(BackgroundJobKind.EmbeddedDownload) ? _runningPick : null;
+            running = _runningPick;
+            _preempted = running;
         }
 
         if (running is null)
         {
-            await StartNextEmbeddedAsync(cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            DownloadRegistry.Current.Pause(running.Row.Id);
+            await StartNextEmbeddedAsync().ConfigureAwait(false);
+            return true;
         }
 
-        return true;
+        if (DownloadRegistry.Current.Pause(running.Row.Id))
+        {
+            return true;
+        }
+
+        lock (_pickGate)
+        {
+            if (ReferenceEquals(_preempted, running))
+            {
+                _preempted = null;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -379,7 +553,7 @@ internal sealed partial class ChatScreen
     {
         if (string.Equals(args.Trim(), DownloadText.ClearWord, StringComparison.OrdinalIgnoreCase))
         {
-            sink.Notice(DownloadText.Cleared(DownloadRegistry.Current.ClearFinished()));
+            sink.Notice(DownloadText.Cleared(ClearDownloads(ScanPartials())));
             return;
         }
 
@@ -391,35 +565,111 @@ internal sealed partial class ChatScreen
 
         if (_pane.Enabled && !FromWebNow)
         {
-            await new DownloadsMenu(DownloadRegistry.Current, DownloadsHostNow(), sink, _menuPane, _pane.Time).ShowAsync(cancellationToken).ConfigureAwait(false);
+            await new DownloadsMenu(DownloadRegistry.Current, DownloadsHostNow(sink), sink, _menuPane, _pane.Time).ShowAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        var partials = ScanPartials();
-        var entries = DownloadRegistry.Current.Snapshot().Where(e => !(e.State == DownloadState.Paused && partials.Any(p => !p.Orphan && p.Name == e.Name)))
-            .Concat(partials.Select((p, i) => p.Entry(-(i + 1)))).ToList();
-        foreach (string line in DownloadText.Lines(entries))
+        foreach (string line in DownloadText.Lines(DownloadPartials.Merge(DownloadRegistry.Current.Snapshot(), ScanPartials()), QueuedPickRows()))
         {
             sink.Notice(line);
         }
     }
 
+    /// <summary>
+    /// 🧹 and <c>/downloads clear</c>: the finished rows off, and the Paused ones with nothing left to resume (no partial on disk stands for them and
+    /// ▶ can't start them again; 2026-12-08, review #22). How many went.
+    /// </summary>
+    private int ClearDownloads(IReadOnlyList<PartialFile> partials) =>
+        DownloadRegistry.Current.ClearFinished()
+        + DownloadRegistry.Current.RemoveWhere(e => e.State == DownloadState.Paused && !CanResume(e, null) && !partials.Any(p => DownloadPartials.SameDownload(e, p)));
+
     // The pane's seams over this screen.
-    private DownloadsHost DownloadsHostNow() => new(
+    private DownloadsHost DownloadsHostNow(INoticeSink sink) => new(
         ScanPartials,
         () => _session.Embedded is { } embedded ? ModelStore.FreeBytesOn(embedded.ModelsDirectory) : null,
         QueuedPickRows,
         CanResume,
-        ResumeDownloadAsync,
+        (entry, partial, _) => ResumeFromPaneAsync(entry, partial, sink),
         UnqueuePick,
         MoveQueuedPick,
-        StartQueuedNowAsync,
-        DeletePartial);
+        (rowId, _) => StartNowFromPaneAsync(rowId, sink),
+        DeletePartial,
+        DeletesToBin,
+        () => _turnRunning ? Task.CompletedTask : DrainDownloadActsAsync(),
+        ClearDownloads);
 
-    /// <summary>The partials on disk now, none while nothing embedded is here.</summary>
+    // ▶ from the pane: under a reply it waits for the idle line (review #95, #97), said so; else it runs now, on the screen's task.
+    private Task ResumeFromPaneAsync(DownloadEntry entry, PartialFile? partial, INoticeSink sink)
+    {
+        if (!_turnRunning)
+        {
+            return ResumeDownloadAsync(entry, partial);
+        }
+
+        _downloadActs.Enqueue(() => ResumeDownloadAsync(entry, partial));
+        sink.Notice(DownloadText.AfterTheReply(entry.Name));
+        return Task.CompletedTask;
+    }
+
+    // ⏵ from the pane, the same way.
+    private Task<bool> StartNowFromPaneAsync(int rowId, INoticeSink sink)
+    {
+        if (!_turnRunning)
+        {
+            return StartQueuedNowAsync(rowId);
+        }
+
+        string? name;
+        lock (_pickGate)
+        {
+            name = _embeddedQueue.Find(p => p.Row.Id == rowId)?.Name;
+        }
+
+        if (name is null)
+        {
+            return Task.FromResult(false);
+        }
+
+        _downloadActs.Enqueue(() => StartQueuedNowAsync(rowId));
+        sink.Notice(DownloadText.AfterTheReply(name));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>The acts the pane left for the idle line, run in order (its top, or the idle pane's Settle). A failing one is a log line.</summary>
+    private async Task DrainDownloadActsAsync()
+    {
+        while (_downloadActs.TryDequeue(out var act))
+        {
+            try
+            {
+                await act().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                DiagnosticLog.Error("Downloads", "A downloads act failed: " + Llm.Assistant.Explain(ex), ex);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The partials on disk now, none while nothing embedded is here. A path counts as running while a download writes it, or a pick that runs or
+    /// waits will (review #21).
+    /// </summary>
     private IReadOnlyList<PartialFile> ScanPartials() => _session.Embedded is { } embedded
-        ? DownloadPartials.Scan(embedded.ModelsDirectory, embedded.LlamaDirectory, embedded.Catalog, DownloadRegistry.Current.IsRunning)
+        ? DownloadPartials.Scan(embedded.ModelsDirectory, embedded.LlamaDirectory, embedded.Catalog, RunningCheck(embedded))
         : [];
+
+    // Whether a path is written now or will be by a pick in the line: the registry's rows, then each pick's own paths.
+    private Func<string, bool> RunningCheck(IEmbeddedLlm embedded)
+    {
+        List<string> picked;
+        lock (_pickGate)
+        {
+            picked = [.. _embeddedQueue.Append(_runningPick).Where(p => p is not null).SelectMany(p => PickPaths(embedded, p!)).Select(p => p.Path)];
+        }
+
+        return path => DownloadRegistry.Current.IsRunning(path) || picked.Exists(p => DownloadRegistry.Covers(p, path) || DownloadRegistry.Covers(path, p));
+    }
 
     // ▶ on a partial of a catalog model or the pinned runtime, or on a paused row that names a catalog model; never while the embedded switch is
     // off (a resume is an install, and nothing is downloaded to be used then).
@@ -430,8 +680,8 @@ internal sealed partial class ChatScreen
     private static EmbeddedModel? ModelNamed(IEmbeddedLlm embedded, string name) =>
         embedded.Catalog.FirstOrDefault(m => string.Equals(DownloadText.ModelName(m.Display, m.Quant), name, StringComparison.Ordinal));
 
-    /// <summary>▶: an install-only pick of the model (or the runtime), queued behind a running one as any pick is.</summary>
-    private async Task ResumeDownloadAsync(DownloadEntry entry, PartialFile? partial, CancellationToken cancellationToken)
+    /// <summary>▶: an install-only pick of the model (or the runtime, of the partial's own backend), queued behind a running one as any pick is.</summary>
+    private async Task ResumeDownloadAsync(DownloadEntry entry, PartialFile? partial)
     {
         if (_session.Embedded is not { } embedded)
         {
@@ -440,7 +690,7 @@ internal sealed partial class ChatScreen
 
         if (partial is { Runtime: true })
         {
-            await PickRuntimeDownloadAsync(embedded, cancellationToken).ConfigureAwait(false);
+            await PickRuntimeDownloadAsync(embedded, partial.Backend).ConfigureAwait(false);
             return;
         }
 
@@ -461,20 +711,27 @@ internal sealed partial class ChatScreen
             DownloadRegistry.Current.Remove(entry.Id);
         }
 
-        await PickEmbeddedDownloadAsync(embedded, model, installed: null, installOnly: true, cancellationToken).ConfigureAwait(false);
+        await PickEmbeddedDownloadAsync(embedded, model, installed: null, installOnly: true, _lifetime).ConfigureAwait(false);
     }
 
-    /// <summary>🗑️: a partial's files to the Recycle Bin (the Trash), as every app delete under <c>File deletes to Recycle bin</c>; null when they went.</summary>
+    // The test DeletePartial goes by: the bin when File deletes to Recycle bin is on and there is one (the prompts say so, review #72).
+    private bool DeletesToBin() => _effective().FileDeletesToRecycleBin && _recycleBin is not null;
+
+    /// <summary>
+    /// 🗑️: a partial's files to the Recycle Bin (the Trash), as every app delete under <c>File deletes to Recycle bin</c>; null when they went.
+    /// Refused whole while any of them is being written (2026-12-08, review #68: those were skipped and the rest said "deleted").
+    /// </summary>
     private string? DeletePartial(PartialFile partial)
     {
-        var bin = _effective().FileDeletesToRecycleBin ? _recycleBin : null;
+        var running = _session.Embedded is { } embedded ? RunningCheck(embedded) : DownloadRegistry.Current.IsRunning;
+        if (running(partial.Path) || partial.Files.Any(running))
+        {
+            return DownloadText.DownloadingNow;
+        }
+
+        var bin = DeletesToBin() ? _recycleBin : null;
         foreach (string path in partial.Files)
         {
-            if (DownloadRegistry.Current.IsRunning(path))
-            {
-                continue;
-            }
-
             try
             {
                 var moved = bin?.Move(Path.GetFullPath(path));

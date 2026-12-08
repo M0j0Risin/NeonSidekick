@@ -50,6 +50,18 @@ public sealed record LlmSampling
     /// <summary>The card's name when one of its values is in this sampling (2026-12-07, <see cref="SamplingCards"/>), else null.</summary>
     public string? Card { get; init; }
 
+    /// <summary>
+    /// The same model's sampling for No thinking (2026-12-08, review fix #38), beside a Thinking or Both resolve: what a request sent with
+    /// thinking off carries (<see cref="For"/>). Null when this one is already No thinking's, or was resolved for one mode alone.
+    /// </summary>
+    public LlmSampling? WhenNoThinking { get; init; }
+
+    /// <summary>
+    /// The sampling a request with <paramref name="effort"/> carries (2026-12-08, review fix #38): <see cref="WhenNoThinking"/> when the
+    /// effort is <see cref="ReasoningEffort.None"/> and there is one, else this.
+    /// </summary>
+    public LlmSampling For(ReasoningEffort? effort) => effort == ReasoningEffort.None && WhenNoThinking is { } side ? side : this;
+
     /// <summary>True when nothing is set.</summary>
     public bool IsEmpty => SamplingField.All.All(f => Value(f.Key) is null) && Extra.Count == 0;
 
@@ -96,13 +108,38 @@ public sealed record LlmSampling
     /// <see cref="SamplingModes.For"/>: <c>/reasoning</c> none is No thinking, the rest Thinking): field by field, the first with a value of
     /// the model's mode set, the model's Both (its entry's own fields; its key compared ignoring case), <see cref="AnyModel"/>'s mode set,
     /// <see cref="AnyModel"/>'s Both, then the card's set for the mode (<see cref="SamplingCards.For"/>, only while <c>LLM sampling cards</c>
-    /// is on), else nothing (the server's own). The extra body merges <c>*</c> Both, <c>*</c> mode, model Both, model mode, the later
+    /// is on, and only on a local server: <paramref name="local"/>), else nothing (the server's own). The extra body merges <c>*</c> Both, <c>*</c> mode, model Both, model mode, the later
     /// winning a key. A saved value out of its field's range, or an extra key <see cref="ExtraProblem"/> refuses — only a hand-edited
     /// profile holds one — warns and is skipped (the next layer's value, or none, stands); never clamped. An off model entry is
     /// <see cref="None"/>, the card's values too, and an off <see cref="AnyModel"/> entry lends nothing (2026-11-27, the off switch) while
     /// the card still applies. A model with a card and no entries gets the card's (2026-12-07: until then no map was no sampling).
     /// </summary>
-    public static LlmSampling Resolve(AppSettingsData effective, string? modelId)
+    /// <param name="local">Whether the server is one the cards are for (2026-12-08, review fix #13, the user's call): the embedded server, a
+    /// Docker server, or a self-hosted server detected as llama.cpp (<c>LlmSession.CardsApply</c>). False, a hosted or other server gets no
+    /// card values, only your own.</param>
+    /// <remarks>
+    /// 2026-12-08, review fix #38: the result carries <see cref="WhenNoThinking"/>, the same model's sampling resolved for No thinking, so a
+    /// side request sent with thinking off (a summary, a compaction, a title) carries that mode's values, not the turn's Thinking card.
+    /// </remarks>
+    public static LlmSampling Resolve(AppSettingsData effective, string? modelId, bool local)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        var mode = SamplingModes.For(effective);
+        var inForce = Resolve(effective, modelId, local, mode);
+        if (mode == SamplingMode.NoThinking)
+        {
+            return inForce;
+        }
+
+        var side = Resolve(effective, modelId, local, SamplingMode.NoThinking);
+        return ReferenceEquals(inForce, None) && ReferenceEquals(side, None) ? None : inForce with { WhenNoThinking = side };
+    }
+
+    /// <summary>
+    /// The sampling for <paramref name="modelId"/> in <paramref name="mode"/>, whatever <c>/reasoning</c> says (2026-12-08, review fix #38):
+    /// <see cref="Resolve(AppSettingsData, string?, bool)"/>'s rules for that one mode, with no <see cref="WhenNoThinking"/>.
+    /// </summary>
+    public static LlmSampling Resolve(AppSettingsData effective, string? modelId, bool local, SamplingMode mode)
     {
         ArgumentNullException.ThrowIfNull(effective);
         var map = effective.LlmSampling is { Count: > 0 } saved ? saved : null;
@@ -114,13 +151,12 @@ public sealed record LlmSampling
         }
 
         var any = map is not null && KeyFor(map, AnyModel) is { } anyKey && map[anyKey] is { Off: false } anyEntry ? anyEntry : null;
-        var card = effective.LlmSamplingCards ? SamplingCards.For(modelId) : null;
+        var card = effective.LlmSamplingCards && local ? SamplingCards.For(modelId) : null;
         if (model is null && any is null && card is null)
         {
             return None;
         }
 
-        var mode = SamplingModes.For(effective);
         var cardSet = card?.For(mode);
         bool fromCard = false;
         var values = new double?[SamplingField.All.Count];

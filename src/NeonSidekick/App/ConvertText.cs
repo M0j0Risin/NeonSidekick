@@ -49,6 +49,16 @@ public static class ConvertText
     public static string SkillConvertRow(bool bin) => Markup.Escape(ConvertWord.PadRight(9))
         + Theme.DimMarkup(bin ? "make it a /command; the skill goes to the " + FileText.RecycleBinName : "make it a /command; the skill is deleted");
 
+    /// <summary>
+    /// The command page's convert, clone and clone-as-prompt lines, dim after the word (2026-12-08, the user's ask: descriptions on <c>/commands</c>'
+    /// pages, as the skill page has them); <paramref name="bin"/> false while deletes go for good. Pinned.
+    /// </summary>
+    public static string CommandConvertDoes(bool bin) => bin ? "make it a skill; the command goes to the " + FileText.RecycleBinName : "make it a skill; the command is deleted";
+
+    public const string CommandCloneDoes = "clone it as a skill; the command stays";
+
+    public const string CommandCloneAsPromptDoes = "add its text to /prompts; the command stays";
+
     /// <summary>The skill page's clone row (the user's wording: the row's word, not "copy", which the row above uses for another profile).</summary>
     public static string SkillCloneRow => Markup.Escape(CloneWord.PadRight(9)) + Theme.DimMarkup("clone it as a /command; the skill stays");
 

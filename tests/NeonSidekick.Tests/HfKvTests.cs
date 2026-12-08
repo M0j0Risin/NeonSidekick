@@ -309,6 +309,96 @@ public sealed class HfKvTests
             HfKv.Pick(shape, 256L << 20, 262_144, HfTestData.Effective(d => d.EmbeddedContextSize = 250_000)));
     }
 
+    /// <summary>
+    /// A set size is held against the raw capacity (2026-12-08, review fix #133): not the 1k-rounded, floored and window-capped context, so a
+    /// size that fits reads as set, and one past the model's window (which the launch passes as is) too.
+    /// </summary>
+    [Fact]
+    public void Pick_ASetSize_IsHeldByTheRawCapacity_NotTheRoundedOrCappedContext()
+    {
+        var shape = new HfKvShape(4096, 0);
+        long room = 65_500L * 4096;   // 65,500 tokens at 16-bit: Context reads 64,512 (whole k)
+        Assert.Equal(64_512, HfKv.Context(shape, room, KvPrecision.Sixteen, 262_144));
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 65_000),
+            HfKv.Pick(shape, room, 262_144, HfTestData.Effective(d => d.EmbeddedContextSize = 65_000)));
+        // Past the model's 32k window: Context caps at 32,768, the set size still holds.
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 40_000),
+            HfKv.Pick(shape, room, 32_768, HfTestData.Effective(d => d.EmbeddedContextSize = 40_000)));
+        // A fixed precision takes the same test.
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 65_000),
+            HfKv.Pick(shape, room, 262_144, HfTestData.Effective(d => { d.EmbeddedContextSize = 65_000; d.EmbeddedKvCache = EmbeddedKvCache.Sixteen; })));
+        Assert.True(HfKv.Holds(shape, room, KvPrecision.Sixteen, 65_500));
+        Assert.False(HfKv.Holds(shape, room, KvPrecision.Sixteen, 65_501));
+        Assert.False(HfKv.Holds(new HfKvShape(4096, room), room, KvPrecision.Sixteen, 1));   // the sliding layers take it all
+        Assert.True(HfKv.Holds(new HfKvShape(0, 1024), room, KvPrecision.Sixteen, 1_000_000));   // every layer slides: no cost a token
+    }
+
+    /// <summary>A full-attention interval of 2^32 cast to int read 0 and divided by zero (2026-12-08, review fix #18): clamped to the layers now.</summary>
+    [Fact]
+    public void Hybrid_AnIntervalPastTheLayers_NeverDividesByZero()
+    {
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "qwen35")
+            .U32("qwen35.block_count", 32)
+            .U32("qwen35.attention.head_count_kv", 4)
+            .U32("qwen35.attention.key_length", 256)
+            .U32("qwen35.attention.value_length", 256)
+            .U64("qwen35.full_attention_interval", 1UL << 32)
+            .Header();
+        // Clamped to 32: the last layer alone is full attention, 4 heads × 512 × 2.
+        Assert.Equal(new HfKvShape(4096, 0), HfKv.Of(header));
+    }
+
+    /// <summary>An empty head_count array with no key length gives no shape, not a throw from Max (2026-12-08, review fix #54).</summary>
+    [Fact]
+    public void AnEmptyHeadCountArray_GivesNoShape_NeverThrows()
+    {
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "llama")
+            .U32("llama.block_count", 4)
+            .U32("llama.embedding_length", 4096)
+            .U32s("llama.attention.head_count")
+            .U32("llama.attention.head_count_kv", 8)
+            .Header();
+        Assert.Null(HfKv.Of(header));
+    }
+
+    /// <summary>A window past int's range (a u64 that reads negative) is no window (2026-12-08, review fix #19).</summary>
+    [Fact]
+    public void FromHeader_AWindowOutOfRange_IsNone()
+    {
+        Assert.Equal(262_144, HfKv.FromHeader(HfTestData.Qwen35().Header()).Window);
+        var wrapped = new HfTestData.Gguf()
+            .Str("general.architecture", "llama")
+            .U32("llama.block_count", 4)
+            .U32("llama.embedding_length", 4096)
+            .U32("llama.attention.head_count", 32)
+            .U64("llama.context_length", ulong.MaxValue)
+            .Header();
+        Assert.Null(HfKv.FromHeader(wrapped).Window);
+        var huge = new HfTestData.Gguf()
+            .Str("general.architecture", "llama")
+            .U32("llama.block_count", 4)
+            .U32("llama.embedding_length", 4096)
+            .U32("llama.attention.head_count", 32)
+            .U64("llama.context_length", (ulong)int.MaxValue + 1)
+            .Header();
+        Assert.Null(HfKv.FromHeader(huge).Window);
+    }
+
+    /// <summary>The cell under a Context heading drops ctx (2026-12-08, P8 Item #8): the ~ and the precision word stay; hf_repo's line keeps it.</summary>
+    [Fact]
+    public void ContextWords_WithoutTheCtxWord_KeepsTheTildeAndThePrecision()
+    {
+        var pick = new HfContextPick(KvPrecision.Eight, 110L * 1024);
+        var effective = HfTestData.Effective();
+        Assert.Equal("~110k ctx 8-bit", HfReport.ContextWords(pick, effective));
+        Assert.Equal("~110k 8-bit", HfReport.ContextWords(pick, effective, ctxWord: false));
+        Assert.Equal("—", HfReport.ContextWords(pick with { Context = null }, effective, ctxWord: false));
+        var fixedEight = HfTestData.Effective(d => d.EmbeddedKvCache = EmbeddedKvCache.Eight);
+        Assert.Equal("~110k", HfReport.ContextWords(pick, fixedEight, ctxWord: false));
+    }
+
     [Fact]
     public void Swa_APatternOfZero_MakesEveryLayerSlide()
     {

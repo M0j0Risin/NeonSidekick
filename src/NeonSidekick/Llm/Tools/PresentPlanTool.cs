@@ -42,14 +42,18 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
     public const string VerifyArgument = "verify";
     public const string FinalArgument = "final";
 
-    private static readonly JsonElement Schema = ToolSchema.Parse(
+    /// <summary>
+    /// The schema's text, the plan size limit in its markdown description as <c>{limit}</c> (2026-12-08, the user's ask: <c>Plan size limit</c>), filled
+    /// by <see cref="SchemaFor"/>.
+    /// </summary>
+    private const string SchemaText =
         """
         {
           "type": "object",
           "properties": {
             "title": { "type": "string", "description": "A short title for the plan, a few words." },
             "name": { "type": "string", "description": "A short kebab-case file name saying what the plan does, like add-contributing-guide. Optional: the title is used when it is missing. Ignored after the first presentation, which fixes the file." },
-            "markdown": { "type": "string", "description": "The whole plan as Markdown, under 20,000 characters: # title, ## Goal, ## Context, ## Steps (- [ ] checkboxes, each small enough for a fresh session to do and check in one sitting, each with an indented Done when: line), ## Files and areas, ## Risks, ## Verification." },
+            "markdown": { "type": "string", "description": "The whole plan as Markdown, under {limit} characters: # title, ## Goal, ## Context, ## Steps (- [ ] checkboxes, each small enough for a fresh session to do and check in one sitting, each with an indented Done when: line), ## Files and areas, ## Risks, ## Verification." },
             "gaps": { "type": "array", "items": { "type": "string" }, "description": "Only during a gap review: one short line for each gap this revision closed, each starting with [high], [medium] or [low]; empty when none is left." },
             "checked": { "type": "array", "items": { "type": "string" }, "description": "Only during a gap review, with gaps empty: one short line for each part of the plan you checked this pass." },
             "minor": { "type": "array", "items": { "type": "string" }, "description": "Only during a gap review: one short line for each small fix this revision made that is not a gap (wording, formatting, a clarification nobody would stop over)." },
@@ -58,7 +62,16 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
           },
           "required": ["title", "markdown"]
         }
-        """);
+        """;
+
+    /// <summary>The schema for a plan size limit of <paramref name="limit"/> characters (2026-12-08). Pure.</summary>
+    public static JsonElement SchemaFor(int limit) => ToolSchema.Parse(SchemaText.Replace("{limit}", RalphText.Count(limit), StringComparison.Ordinal));
+
+    // The schema parsed for the limit in force, kept until the limit changes: the screen builds the tool once, so a setting changed mid-session
+    // reaches the model's next request. A reference, so a request on another thread reads a whole pair.
+    private KeptSchema? _schema;
+
+    private sealed record KeptSchema(int Limit, JsonElement Schema);
 
     private readonly PlanSession _session;
     private readonly WorkingDirectory _files;
@@ -70,6 +83,7 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
     private readonly Func<bool>? _focusByChange;
     private readonly Func<string, string, string>? _references;
     private readonly Func<int> _inlineLimit;
+    private readonly Func<int> _sizeLimit;
     private readonly Action<PlanGapLoop>? _converged;
 
     /// <param name="review">Shows the saved plan and waits for the user's verdict; the token is the turn's.</param>
@@ -83,13 +97,18 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
     /// The most characters of a plan a Ralph pass sends whole (later on 2026-10-18, <see cref="RalphText.InlineLimit"/> over the session's window), read
     /// for each gap pass's measure (<see cref="PlanFit.Read"/>, <see cref="PlanFit.TooLong"/>); null for <see cref="RalphText.InlinePlanChars"/>.
     /// </param>
+    /// <param name="sizeLimit">
+    /// The plan size limit (2026-12-08, the user's ask: <c>Plan size limit</c>, <see cref="PlanText.SizeLimitOf"/>), read at each call for the schema, the
+    /// over-limit refusal and each gap pass's count; null for <see cref="PlanText.PlanSizeLimit"/>.
+    /// </param>
     /// <param name="converged">
     /// Called once as a gap review converges, before its approval pane opens (2026-10-21, the screen's <c>Gap review stop tone</c>: the pane waits
     /// inside the turn, and the review's end is said only once it is answered), with the loop, whose <see cref="PlanGapLoop.TakeRing"/> says the ring
     /// is taken (2026-10-22); null for none (headless, the tests).
     /// </param>
-    public PresentPlanTool(PlanSession session, WorkingDirectory files, TimeProvider time, Func<PlanPresentation, CancellationToken, Task<PlanVerdict>> review, Func<int>? gapLimit = null, Func<int>? cleanPasses = null, Func<string, string, string>? references = null, Func<int>? inlineLimit = null, Action<PlanGapLoop>? converged = null, Func<bool>? focusByChange = null)
+    public PresentPlanTool(PlanSession session, WorkingDirectory files, TimeProvider time, Func<PlanPresentation, CancellationToken, Task<PlanVerdict>> review, Func<int>? gapLimit = null, Func<int>? cleanPasses = null, Func<string, string, string>? references = null, Func<int>? inlineLimit = null, Action<PlanGapLoop>? converged = null, Func<bool>? focusByChange = null, Func<int>? sizeLimit = null)
     {
+        _sizeLimit = sizeLimit ?? (() => PlanText.PlanSizeLimit);
         _focusByChange = focusByChange;
         _converged = converged;
         _references = references;
@@ -106,7 +125,21 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
 
     public override string Description => PlanText.ToolDescription;
 
-    public override JsonElement JsonSchema => Schema;
+    public override JsonElement JsonSchema
+    {
+        get
+        {
+            int limit = _sizeLimit();
+            var kept = _schema;
+            if (kept is null || kept.Limit != limit)
+            {
+                kept = new KeptSchema(limit, SchemaFor(limit));
+                _schema = kept;
+            }
+
+            return kept.Schema;
+        }
+    }
 
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
@@ -210,12 +243,12 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
                 return PlanText.ShapeGapResult(shape);
             }
 
-            // A revision over the 20,000 limit (2026-11-24, the session log review: a third of a 21-pass review trimmed to it, a pass each): sent back
+            // A revision over the plan size limit (20,000 by default; 2026-11-24, the session log review: a third of a 21-pass review trimmed to it, a pass each): sent back
             // once a pass, gap and clean reports alike, so the trim happens in this pass as a minor fix. Taken last, as the shape refusal is; the
             // pass's next call is saved as it is and its result says the count.
-            if (PlanDocument.CapChars(PlanDocument.SavedBody(title, markdown)) is var capChars && capChars > PlanText.PlanSizeLimit && loop.TakeCapRefusal())
+            if (PlanDocument.CapChars(PlanDocument.SavedBody(title, markdown)) is var capChars && capChars > _sizeLimit() && loop.TakeCapRefusal())
             {
-                return PlanText.OverCapResult(capChars);
+                return PlanText.OverCapResult(capChars, _sizeLimit());
             }
         }
 
@@ -250,7 +283,7 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
         {
             // The body as the file holds it (2026-10-22, a review: headless saves with no references seam, and the count left out the # title line the
             // file has, below what the fit and a Ralph pass measure).
-            // Since 2026-11-24 the count said against the 20,000 limit leaves the app's ## References out (PlanDocument.CapChars), as the check
+            // Since 2026-11-24 the count said against the plan size limit (20,000 by default) leaves the app's ## References out (PlanDocument.CapChars), as the check
             // before the save does; the inline limit still measures the whole body.
             int bodyChars = PlanDocument.CapChars(saved.Markdown);
             string? tooLong = PlanFit.TooLong(saved.Markdown.Length, _inlineLimit());
@@ -259,7 +292,7 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
                 loop.Record(gaps, minor);
                 NoteShadow(loop, gaps);
                 var reading = PlanFit.Read(saved.Markdown, null, reviewed: true, _inlineLimit());
-                string result = PlanText.GapPassResult(path, saved.Revision, gaps.Count, minor.Count, reading.Structural, bodyChars, tooLong);
+                string result = PlanText.GapPassResult(path, saved.Revision, gaps.Count, minor.Count, reading.Structural, bodyChars, tooLong, _sizeLimit());
                 // A gap revision is saved whatever it removed (2026-11-17), the loss logged for GapBench. Until 2026-11-19 its result also told
                 // the model what went, to put it back; over 13 benches all 55 such sentences read on a rewritten step, never a lost one (the
                 // steps pair by wording), so the model was told something false. The clean report's refusal (LossCleanResult) stays.
@@ -279,7 +312,7 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
                 // trim to fit may reword a Done when line.
                 loop.MarkClean(@checked, minor, held: true);
                 NoteShadow(loop, []);
-                return PlanText.CleanHeldResult(path, saved.Revision, minor.Count, bodyChars, tooLong);
+                return PlanText.CleanHeldResult(path, saved.Revision, minor.Count, bodyChars, tooLong, _sizeLimit());
             }
 
             if (!loop.WouldConverge)
@@ -288,7 +321,7 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
                 int clean = loop.CleanCount;
                 loop.MarkClean(@checked, minor);
                 NoteShadow(loop, []);
-                return PlanText.CleanPassResult(path, saved.Revision, clean, loop.CleanPasses, minor.Count, bodyChars, tooLong);
+                return PlanText.CleanPassResult(path, saved.Revision, clean, loop.CleanPasses, minor.Count, bodyChars, tooLong, _sizeLimit());
             }
 
             int streak = loop.CleanCount;

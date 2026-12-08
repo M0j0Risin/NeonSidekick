@@ -132,7 +132,8 @@ public static class ProcessWindowText
     /// <summary>
     /// The tail of a footer's facts (2026-12-05): who waits on a running foreground run (<c> · the model's run_command waits on it</c>), that it was
     /// moved to the background, or that you started it; empty for none. The model's <c>process wait</c> on a running background run comes
-    /// first (2026-12-07, the user's ask: <c> · the model's process wait waits on it</c>). Pinned.
+    /// first (2026-12-07, the user's ask: <c> · the model's process wait waits on it</c>). A moved run that has ended says what the model knows of
+    /// it (2026-12-08, review fix #135): it read the ending (<see cref="ProcessSession.ExitSeen"/>), or hears of it at its next turn. Pinned.
     /// </summary>
     public static string Clause(ProcessSession session)
     {
@@ -144,7 +145,10 @@ public static class ProcessWindowText
 
         if (session.Moved)
         {
-            return session.Mine ? " · moved to the background by you" : " · moved to the background; the model hears when it ends";
+            return session.Mine ? " · moved to the background by you"
+                : !session.HasExited ? " · moved to the background; the model hears when it ends"
+                : session.ExitSeen ? " · moved to the background; the model read its end"
+                : " · moved to the background; the model hears of it next turn";
         }
 
         if (session.Mine)

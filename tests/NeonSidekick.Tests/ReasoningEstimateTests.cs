@@ -35,8 +35,12 @@ public class ReasoningEstimateTests
 
     private readonly StubHttpMessageHandler _http = new();
 
-    private OpenAICompatibleChatClient Client(ReasoningEstimate? mode, LlmEndpoint? endpoint = null) =>
-        new(endpoint ?? new LlmEndpoint(new Uri("http://127.0.0.1:1234"), "my-model", "k", "test"), TimeSpan.FromSeconds(5), new HttpClient(_http), mode is { } m ? () => m : null);
+    // A server detected as llama.cpp unless said otherwise (2026-12-08, review fix #7: /tokenize is asked only there or on the embedded LLM).
+    private OpenAICompatibleChatClient Client(ReasoningEstimate? mode, LlmEndpoint? endpoint = null, bool llamaCpp = true) =>
+        new(endpoint ?? new LlmEndpoint(new Uri("http://127.0.0.1:1234"), "my-model", "k", "test"), TimeSpan.FromSeconds(5), new HttpClient(_http), mode is { } m ? () => m : null)
+        {
+            LlamaCpp = llamaCpp,
+        };
 
     private static async Task<TokenUsage> Turn(IChatClient client)
     {
@@ -173,13 +177,48 @@ public class ReasoningEstimateTests
         Assert.Equal(1, TokenizeRequests);
     }
 
+    /// <summary>#7: a server not detected as llama.cpp (LM Studio, vLLM, a hosted API) is never sent the thinking; the characters stand in.</summary>
+    [Fact]
+    public async Task Tokenize_OnAServerNotDetectedAsLlamaCpp_IsNeverAsked()
+    {
+        _http.Map(ChatUrl, HttpStatusCode.OK, Stream(), "text/event-stream");
+        _http.Map(TokenizeUrl, HttpStatusCode.OK, "{\"tokens\":[1,2,3]}");
+        using var client = Client(ReasoningEstimate.Tokenize, llamaCpp: false);
+
+        var usage = await Turn(client);
+
+        Assert.Equal(4, usage.Reasoning);
+        Assert.True(usage.ReasoningEstimated);
+        Assert.Equal(0, TokenizeRequests);
+    }
+
+    /// <summary>#99: a transient failure is that call's characters alone and the next asks again; a missing /tokenize or one without tokens stops asking.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "{\"error\":\"loading\"}", 2)]
+    [InlineData(HttpStatusCode.InternalServerError, "{\"error\":\"x\"}", 2)]
+    [InlineData(HttpStatusCode.MethodNotAllowed, "", 1)]
+    [InlineData(HttpStatusCode.NotImplemented, "", 1)]
+    [InlineData(HttpStatusCode.OK, "{\"count\":3}", 1)]
+    public async Task Tokenize_OnlyAMissingEndpoint_StopsTheAsking(HttpStatusCode status, string body, int asked)
+    {
+        _http.Map(ChatUrl, HttpStatusCode.OK, Stream(), "text/event-stream");
+        _http.Map(TokenizeUrl, status, body);
+        using var client = Client(ReasoningEstimate.Tokenize);
+
+        var first = await Turn(client);
+        var second = await Turn(client);
+
+        Assert.Equal((4L, 4L), (first.Reasoning!.Value, second.Reasoning!.Value));
+        Assert.Equal(asked, TokenizeRequests);
+    }
+
     [Fact]
     public async Task Tokenize_OnTheEmbeddedLlm_GoesToItsLivePort()
     {
         _http.Map("http://127.0.0.1:5555/v1/chat/completions", HttpStatusCode.OK, Stream(), "text/event-stream");
         _http.Map("http://127.0.0.1:5555/tokenize", HttpStatusCode.OK, "{\"tokens\":[7,8,9,10,11]}");
         var embedded = new LlmEndpoint(EmbeddedLlm.EmbeddedEndpoint.BaseUrl, "gemma-4-e2b", "per-start-key", "embedded") { LiveUrl = new Uri("http://127.0.0.1:5555/v1") };
-        using var client = Client(ReasoningEstimate.Tokenize, embedded);
+        using var client = Client(ReasoningEstimate.Tokenize, embedded, llamaCpp: false);   // the embedded LLM needs no detection (#7)
 
         var usage = await Turn(client);
         Assert.Equal(5, usage.Reasoning);

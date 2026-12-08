@@ -30,11 +30,11 @@ public static class HelpCommands
 
     /// <summary>The <c>/commands</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
     internal static string CommandsForm(bool mac) =>
-        "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. A tab per scope (`all` only while there is more than one); **new command…** starts one, and Enter on a command offers use, move, copy, rename, edit, convert to skill, clone as skill (each asks profile or global while *Global skills* is on), clone as prompt (its text alone) and delete (" + ConvertDeletes("the file", mac) + "). Type to filter. The Options tab holds *Global commands*: off, the home's commands are hidden and nothing is written there. Works while a reply runs.";
+        "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. A tab per scope (`all` only while there is more than one); **+ New command…** starts one, and Enter on a command offers use, view (rendered or as source), move, copy, rename, edit, convert to skill, clone as skill (each asks profile or global while *Global skills* is on), clone as prompt (its text alone) and delete (" + ConvertDeletes("the file", mac) + "). Type to filter. The Options tab holds *Global commands*: off, the home's commands are hidden and nothing is written there. Works while a reply runs.";
 
     /// <summary>The <c>/skills</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
     internal static string SkillsForm(bool mac) =>
-        "Open the Skills pane: the skills on Offered, then the Reflection and Options settings. **+ New skill…** makes one. Enter on a skill opens its page: move it (between the profile and global skills while *Global skills* is on, or to another profile), copy it to another profile, convert or clone it as a `/command` (profile or global while *Global commands* is on; " + ConvertDeletes("the skill", mac) + "), rename, edit, revert to a kept version, lock, disable or delete it, each change after a yes. A locked skill cannot be changed by the model or a reflection until it is unlocked; a disabled one (⛔, its row dim) stays in its folder but is never offered to the model. The project tab lists a repo's own skills: Enter on a folder's trust row reviews and trusts them, and a trusted one can be edited, copied to your skills, cloned as a command or disabled. On Offered, typing narrows the list; Backspace erases, Esc clears it, a second Esc closes.";
+        "Open the Skills pane: the skills on Offered, then the Reflection and Options settings. **+ New skill…** makes one. Enter on a skill opens its page: view it (its SKILL.md rendered or as source, and its files), move it (between the profile and global skills while *Global skills* is on, or to another profile), copy it to another profile, convert or clone it as a `/command` (profile or global while *Global commands* is on; " + ConvertDeletes("the skill", mac) + "), rename, edit, revert to a kept version, lock, disable or delete it, each change after a yes. A locked skill cannot be changed by the model or a reflection until it is unlocked; a disabled one (⛔, its row dim) stays in its folder but is never offered to the model. The project tab lists a repo's own skills: Enter on a folder's trust row reviews and trusts them, and a trusted one can be edited, copied to your skills, cloned as a command or disabled. On Offered, typing narrows the list; Backspace erases, Esc clears it, a second Esc closes.";
 
     /// <summary>The forms as written here, every system's but where <see cref="HelpMac.Forms"/> has a Mac text.</summary>
     internal static readonly IReadOnlyList<CommandHelp> AsWritten =
@@ -187,7 +187,7 @@ public static class HelpCommands
         ]),
         new("/downloads",
         [
-            new("/downloads", "List this run's downloads and the partials on disk on a live pane: Running, Queued, Paused and Finished, each with its bar, size, speed and time left. The buttons are the highlighted row's: **pause** or **resume** (`p`), **cancel** (`x`, asks, and deletes what it got), **start now** (`s`, a queued model), **delete** (`d`, a partial, asks); **clear** (`c`) and **purge orphans** (`o`) when there are any. Shift+↑/↓ move a queued model. A double-click on 📥 under the input line opens it."),
+            new("/downloads", "List this run's downloads and the partials on disk on a live pane: Running, Queued, Paused and Finished, each with its bar, size, speed and time left. The buttons are the highlighted row's: **pause** (`p`; the queue waits until something starts again) or **resume**, **cancel** (`x`, asks, and deletes what it got), **start now** (`s`, a queued model), **delete** (`d`, a partial, asks); **clear** (`c`) and **purge orphans** (`o`) when there are any. Shift+↑/↓ move a queued model. A double-click on 📥 under the input line opens it."),
             new("/downloads clear", "Take the finished downloads off the list."),
         ]),
         new("/draft",
@@ -286,7 +286,7 @@ public static class HelpCommands
         ]),
         new("/keycheck",
         [
-            new("/keycheck", "List the app's key chords and whether another program holds each as a global hotkey, the held ones first; `/help`'s Keys tab shows this list too. A held chord never reaches the app: free it in the program that holds it, such as a graphics card's overlay. Only hotkeys registered with the system show; a keyboard hook or a terminal key binding can still take a key."),
+            new("/keycheck", "List the app's key chords and whether another program holds each as a global hotkey, the held ones first; `/help`'s Keys tab shows this list too. A held chord may not reach the app (one it has received this session reads `held · passed`): free it in the program that holds it, such as a graphics card's overlay. Only hotkeys registered with the system show; a keyboard hook or a terminal key binding can still take a key."),
         ]),
         new("/learn",
         [

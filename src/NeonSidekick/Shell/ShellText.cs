@@ -1097,6 +1097,13 @@ public static partial class ShellText
     public static string CmdOutputCutWaited(int maxChars) =>
         $"(output over {Count(maxChars)} characters: not shown from here; /process keeps it)";
 
+    /// <summary>
+    /// The dim row atop a waited run's streamed output when lines the model hadn't polled were dropped from the run's buffer before the wait
+    /// could draw them (2026-12-08, review fix #32): the fold counts them, so the block says why it shows fewer. Pinned.
+    /// </summary>
+    public static string OutputGap(long lines) =>
+        "(" + (lines == 1 ? "1 earlier line" : Count(lines) + " earlier lines") + " not shown: the run's buffer dropped them first)";
+
     /// <summary><c>cancelled after 2.1 s (powershell, killed): ping -n 30 127.0.0.1</c>: a line ESC stopped. Pinned.</summary>
     public static string CmdCancelledHeader(string kind, TimeSpan elapsed, string label) =>
         $"canceled after {Elapsed(elapsed)} ({kind}, killed): {label}";

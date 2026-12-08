@@ -34,6 +34,12 @@ public static class KeyCheckText
     public const string FreeWord = "free";
     public const string HeldWord = "held";
 
+    /// <summary>
+    /// Added to a held row's word when the chord reached the app this session (2026-12-08, the user's word and pick): <c>held · passed</c>, a Mac's
+    /// <c>macOS shortcut · passed</c>. Pinned.
+    /// </summary>
+    public const string PassedWord = "passed";
+
     /// <summary>A Mac's words for a held chord, by who holds it, and for a key a Mac keyboard has no code for. Pinned.</summary>
     public const string SystemWord = "macOS shortcut";
     public const string OtherAppWord = "held by an app";
@@ -45,8 +51,11 @@ public static class KeyCheckText
 
     public static string UnknownWord(int error) => "unknown (error " + error.ToString(CultureInfo.InvariantCulture) + ")";
 
-    /// <summary>A row's status as the pane and the lines write it.</summary>
-    public static string Status(HotkeyProbeResult result) => result.Status switch
+    /// <summary>A row's status as the pane and the lines write it; a held one that <paramref name="reached"/> the app ends on <c> · </c><see cref="PassedWord"/>.</summary>
+    public static string Status(HotkeyProbeResult result, bool reached = false) =>
+        reached && result.Status == HotkeyStatus.Held ? Word(result) + " · " + PassedWord : Word(result);
+
+    private static string Word(HotkeyProbeResult result) => result.Status switch
     {
         HotkeyStatus.Free => FreeWord,
         HotkeyStatus.Held => result.Cause switch
@@ -59,25 +68,35 @@ public static class KeyCheckText
         _ => result.Cause == HotkeyCause.NoKeyCode ? NotCheckedWord : result.Error == MacHotkeyRules.MainThreadBusy ? BusyWord : UnknownWord(result.Error),
     };
 
-    /// <summary>The first line: how many of the chords another program holds.</summary>
-    public static string Header(int held, int total) => held == 0
-        ? $"All {N(total)} chords are free: no other program holds them."
-        : $"{N(held)} of {N(total)} chords held by another program: those keys never reach the app.";
+    /// <summary>
+    /// The first line: how many of the chords another program registered. "May" since 2026-12-08 (the user's report: Ctrl+Alt+S showed held,
+    /// yet has always opened <c>/skills</c>; a registered chord proves only the registration, and some programs pass the key on). With none
+    /// held that the app has not seen, the line says how many <paramref name="reached"/> it all the same.
+    /// </summary>
+    public static string Header(int held, int total, int reached = 0) => held > 0
+        ? $"{N(held)} of {N(total)} chords registered by another program, which may take those keys before the app sees them."
+        : reached > 0
+            ? $"All {N(total)} chords reach the app; {N(reached)} registered by another program {IsAre(reached)} passed on."
+            : $"All {N(total)} chords are free: no other program holds them.";
 
     /// <summary>
     /// A Mac's first line (2026-10-11): "may", since a macOS shortcut the list calls on is not always one that eats the key in a
-    /// terminal (the probe called Ctrl+Enter's free while the list had it on).
+    /// terminal (the probe called Ctrl+Enter's free while the list had it on). The same reached-only line as <see cref="Header"/> (2026-12-08).
     /// </summary>
-    public static string MacHeader(int held, int total) => held == 0
-        ? $"All {N(total)} chords are free: no macOS shortcut, exclusive app hotkey or terminal setting takes them."
-        : $"{N(held)} of {N(total)} chords taken: macOS, another app or the terminal may keep those keys from the app.";
+    public static string MacHeader(int held, int total, int reached = 0) => held > 0
+        ? $"{N(held)} of {N(total)} chords taken: macOS, another app or the terminal may keep those keys from the app."
+        : reached > 0
+            ? $"All {N(total)} chords reach the app; {N(reached)} taken by macOS, another app or the terminal {IsAre(reached)} passed on."
+            : $"All {N(total)} chords are free: no macOS shortcut, exclusive app hotkey or terminal setting takes them.";
 
     /// <summary>The header for <paramref name="report"/>: a Mac's or Windows'.</summary>
     public static string HeaderFor(KeyCheckReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
-        return report.Mac ? MacHeader(report.Held, report.Rows.Count) : Header(report.Held, report.Rows.Count);
+        return report.Mac ? MacHeader(report.Held, report.Rows.Count, report.Reached) : Header(report.Held, report.Rows.Count, report.Reached);
     }
+
+    private static string IsAre(int count) => count == 1 ? "is" : "are";
 
     /// <summary>What the check cannot see (the user's call: global hotkeys only). Pinned.</summary>
     public const string Caveat =
@@ -131,10 +150,10 @@ public static class KeyCheckText
         var lines = new List<string> { HeaderFor(report), CaveatFor(report) };
         lines.AddRange(report.Notes ?? []);
         int label = report.Rows.Select(r => r.Label.Length).DefaultIfEmpty(0).Max();
-        int status = report.Rows.Select(r => Status(r.Result).Length).DefaultIfEmpty(0).Max();
+        int status = report.Rows.Select(r => Status(r.Result, r.Reached).Length).DefaultIfEmpty(0).Max();
         foreach (var row in report.Rows)
         {
-            lines.Add("  " + Status(row.Result).PadRight(status) + "  " + row.Label.PadRight(label) + "  " + row.Meaning);
+            lines.Add("  " + Status(row.Result, row.Reached).PadRight(status) + "  " + row.Label.PadRight(label) + "  " + row.Meaning);
         }
 
         return lines;

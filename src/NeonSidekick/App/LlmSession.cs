@@ -1202,6 +1202,8 @@ internal sealed partial class LlmSession : IDisposable
             _detectedContextLength = await _contextProbe.DetectAsync(endpoint.WireUrl, endpoint.ModelId, KeyFor(endpoint), cancellationToken).ConfigureAwait(false);
         }
 
+        await DetectLlamaCppAsync(effective, endpoint, cancellationToken).ConfigureAwait(false);
+
         DiagnosticLog.Info(Category, ContextLength is { } window
             ? $"Context window: {window.Tokens.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} tokens ({window.Source})."
             : "Context window: unknown; /usage shows no percentage.");
@@ -1347,7 +1349,7 @@ internal sealed partial class LlmSession : IDisposable
                 _client = new UseTracker(_client, _use);   // its requests are the idle unload's use (2026-11-16, #44)
             }
 
-            Assistant = new Assistant(_client, History, Timeouts, time: _time, reasoning: ReasoningLevel.Resolve(effective)) { Meter = Meter, Sampling = LlmSampling.Resolve(effective, endpoint.ModelId), ProjectFileAsk = ProjectFileAsk, ResultCut = ResultCut, PublishSentEstimate = true };
+            Assistant = new Assistant(_client, History, Timeouts, time: _time, reasoning: ReasoningLevel.Resolve(effective)) { Meter = Meter, Sampling = ResolveSampling(effective), ProjectFileAsk = ProjectFileAsk, ResultCut = ResultCut, PublishSentEstimate = true };
             IdleFromNow();
             return true;
         }
@@ -1508,7 +1510,14 @@ internal sealed partial class LlmSession : IDisposable
                 }
             }
 
-            return (new BotLink(client, endpoint, timeouts, ReasoningLevel.Resolve(profile), LlmSampling.Resolve(profile, endpoint.ModelId)) { SharedEmbedded = shared }, null);
+            // The cards only on a local server (2026-12-08, review fix #13): the link's own URL, llama.cpp as detected when it is the main connection's server.
+            bool llama = LlamaCpp && Endpoint is { } mainEndpoint && mainEndpoint.WireUrl == endpoint.WireUrl;
+            if (llama && client is OpenAICompatibleChatClient linkClient)
+            {
+                linkClient.LlamaCpp = true;   // review fix #7: its reasoning estimate may ask /tokenize too
+            }
+
+            return (new BotLink(client, endpoint, timeouts, ReasoningLevel.Resolve(profile), LlmSampling.Resolve(profile, endpoint.ModelId, CardsApplyTo(endpoint.BaseUrl, llama))) { SharedEmbedded = shared }, null);
         }
         catch (Exception ex)
         {
@@ -1894,6 +1903,73 @@ internal sealed partial class LlmSession : IDisposable
         _client = null;
         _detectedContextLength = null;
         _serverSampling = null;
+        LlamaCpp = false;
+    }
+
+    /// <summary>
+    /// Whether the connected server was detected as llama.cpp (2026-12-08, review fixes #13 and #7): its <c>/props</c> answered as
+    /// llama.cpp's (<see cref="ServerSamplingSource.LlamaProps"/>, asked once at the connect, or read with the context window's
+    /// <see cref="ContextLengthProbe.LlamaPropsSource"/> or the <c>/sampling</c> pane's server defaults). False until then and after a reconnect.
+    /// </summary>
+    public bool LlamaCpp { get; private set; }
+
+    /// <summary>
+    /// Whether the built-in sampling cards apply to the connected server (2026-12-08, review fix #13, the user's call: local servers only):
+    /// <see cref="CardsApplyTo"/> over the endpoint and <see cref="LlamaCpp"/>.
+    /// </summary>
+    public bool CardsApply => Endpoint is { } endpoint && CardsApplyTo(endpoint.BaseUrl, LlamaCpp);
+
+    /// <summary>
+    /// Whether the cards apply on <paramref name="baseUrl"/> (2026-12-08, review fix #13): the embedded server and a Docker server always
+    /// (the app started both, the user's own models), a self-hosted server only when <paramref name="llamaCpp"/>; a hosted API never.
+    /// </summary>
+    public static bool CardsApplyTo(Uri? baseUrl, bool llamaCpp) =>
+        baseUrl is not null && (EmbeddedEndpoint.IsEmbedded(baseUrl) || DockerEndpoint.IsDocker(baseUrl)
+            || (llamaCpp && !ApiKeys.IsHostedApi(baseUrl) && !ClaudeCliEndpoint.IsClaudeCli(baseUrl)));
+
+    /// <summary>The connected model's sampling under <paramref name="effective"/>, the cards only where <see cref="CardsApply"/> (2026-12-08, review fix #13).</summary>
+    public LlmSampling ResolveSampling(AppSettingsData effective) => LlmSampling.Resolve(effective, Endpoint?.ModelId, CardsApply);
+
+    // The llama.cpp check of a connect (2026-12-08, review fixes #13 and #7): a self-hosted server whose context window came from /props
+    // is llama.cpp already; else /props is asked once (the sampling probe's tier). A hit re-resolves the sampling, so the card goes out
+    // from the first turn, and lets the client ask /tokenize.
+    private async Task DetectLlamaCppAsync(AppSettingsData effective, LlmEndpoint endpoint, CancellationToken cancellationToken)
+    {
+        if (EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) || DockerEndpoint.IsDocker(endpoint.BaseUrl) || ApiKeys.IsHostedApi(endpoint.BaseUrl)
+            || ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl))
+        {
+            return;
+        }
+
+        bool llama = _detectedContextLength?.Source == ContextLengthProbe.LlamaPropsSource
+            || (_samplingProbe is { } probe && await probe.IsLlamaCppAsync(endpoint.WireUrl, KeyFor(endpoint), cancellationToken).ConfigureAwait(false));
+        if (llama && Endpoint == endpoint)
+        {
+            MarkLlamaCpp(effective);
+        }
+    }
+
+    // The server reads as llama.cpp: the session, its client and its assistant's sampling follow.
+    private void MarkLlamaCpp(AppSettingsData effective)
+    {
+        if (LlamaCpp)
+        {
+            return;
+        }
+
+        LlamaCpp = true;
+        DiagnosticLog.Debug(Category, "The server is llama.cpp (/props): the sampling cards apply and /tokenize may count the thinking.");
+        if (_client is OpenAICompatibleChatClient client)
+        {
+            client.LlamaCpp = true;
+        }
+
+        if (Assistant is { } assistant)
+        {
+            var next = ResolveSampling(effective);
+            LogSamplingChange(assistant.Sampling, next);
+            assistant.Sampling = next;
+        }
     }
 
     /// <summary>
@@ -1928,6 +2004,11 @@ internal sealed partial class LlmSession : IDisposable
             _serverSampling = (key, found);
         }
 
+        if (found is { Source: ServerSamplingSource.LlamaProps } && Endpoint == endpoint)
+        {
+            MarkLlamaCpp(effective);   // 2026-12-08, review fix #13: the pane's /props read says llama.cpp too
+        }
+
         return found;
     }
 
@@ -1948,16 +2029,26 @@ internal sealed partial class LlmSession : IDisposable
         return "Sampling" + (head.Length > 0 ? " (" + head + ")" : "") + ": " + sampling.Describe();
     }
 
+    /// <summary>The log line when the sampling is cleared to nothing (2026-12-08, review fix #41): every field the server's again. Pinned.</summary>
+    public const string SamplingClearedLogLine = "Sampling: the server's defaults";
+
     /// <summary>
     /// Logs <see cref="SamplingLogLine"/> for <paramref name="next"/> when it reads differently from <paramref name="previous"/>'s
     /// (2026-12-07: a <c>/sampling</c> save, the cards' switch, a turn's resolve); compared as text, since the extra body's dictionary
-    /// compares by reference. An empty sampling logs nothing, as at the connect.
+    /// compares by reference. An empty sampling logs nothing, as at the connect, unless it clears one that held values
+    /// (<see cref="SamplingClearedLogLine"/>, 2026-12-08).
     /// </summary>
     public static void LogSamplingChange(LlmSampling? previous, LlmSampling next)
     {
         ArgumentNullException.ThrowIfNull(next);
         if (next.IsEmpty)
         {
+            // 2026-12-08, review fix #41: a sampling cleared to nothing says so once, so the log never leaves the old values standing.
+            if (previous is { IsEmpty: false })
+            {
+                DiagnosticLog.Info(Category, SamplingClearedLogLine);
+            }
+
             return;
         }
 
