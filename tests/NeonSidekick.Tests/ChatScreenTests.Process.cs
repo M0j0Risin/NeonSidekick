@@ -401,6 +401,44 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// A background run the model's process wait holds the turn on streams too (2026-12-07, the user's ask): from the lines it hasn't polled,
+    /// cut with the note that names /process (it spills nothing), folded to the lines printed since before the reply's next words.
+    /// </summary>
+    [WindowsFact]
+    public async Task TranscriptCommandOutput_AWaitedBackgroundRun_StreamsAndFolds()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "yolo"; d.TranscriptCommandOutput = true; d.ShellOutputMaxChars = NeonSidekick.Settings.AppSettingsData.MinShellOutputMaxChars; });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        _chat.Enqueue(FakeChatClient.Call("c1", RunCommandTool.ToolName, new Dictionary<string, object?> { ["command"] = "for /L %i in (1,1,300) do @echo line %i", ["shell"] = "cmd", ["background"] = true }));
+        _chat.Enqueue(FakeChatClient.Call("c2", ProcessTool.ToolName, new Dictionary<string, object?> { ["action"] = "wait", ["session_id"] = "proc_", ["timeout"] = 60 }));
+        _chat.EnqueueText("Counted.");
+        var steps = new (Func<bool> Ready, Action<ScriptedInput> Act)[]
+        {
+            (() => true, Line("count")),
+            (() => Output.Contains("Counted.", StringComparison.Ordinal), Line("/exit")),
+        };
+        var input = Scripted();
+        int next = 0;
+        input.OnWait = () =>
+        {
+            if (next < steps.Length && steps[next].Ready())
+            {
+                steps[next++].Act(input);
+            }
+        };
+
+        string output = await RunAsync();
+
+        Assert.Contains(ShellText.CmdOutputCutWaited(NeonSidekick.Settings.AppSettingsData.MinShellOutputMaxChars), output);
+        string fold = ShellText.OutputFoldSummary(300, "cmd", expanded: false);
+        int folded = output.IndexOf(fold, StringComparison.Ordinal);
+        Assert.True(folded >= 0, output);
+        Assert.True(output.IndexOf("Counted.", folded, StringComparison.Ordinal) > folded);
+        Assert.DoesNotContain("A mid-turn command failed", output);
+    }
+
+    /// <summary>
     /// The list card and the argument list read both lists at once (2026-12-07, review #41): every run once, the foreground first.
     /// </summary>
     [WindowsFact]

@@ -123,7 +123,7 @@ internal static class HelpToolCatalog
         // Shell
         T(RunCommandTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Runs a command line in a shell on the user's computer and gives back its exit code and output.",
             setup: "each line passes *Shell policy* (ask, allowed list or yolo) and the shell police (*Shell police*), and runs isolated while *Shell isolation* is on"),
-        T(ProcessTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Lists, polls, reads, feeds or ends the background processes `run_command` started."),
+        T(ProcessTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Lists, polls, waits on, reads, feeds or ends the background processes `run_command` started."),
         T(ExecuteCodeTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Runs a script in a fresh process in the working directory and gives back what it printed.",
             setup: "needs an interpreter for one of the languages *Shell code languages* names; each script asks once or for the session; a headless run refuses it unless it has --allow code; runs isolated while *Shell isolation* is on"),
         // Obsidian

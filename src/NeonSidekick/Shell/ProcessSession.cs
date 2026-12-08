@@ -61,7 +61,10 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
 
     public OutputBuffer Output { get; }
 
-    /// <summary>Whether the user (and the model) are told when it exits; the registry's flag.</summary>
+    /// <summary>
+    /// Whether the user (and the model) are told when it exits; the registry's flag. The model's seeded poll is skipped when it already read
+    /// the ending (<see cref="ExitSeen"/>, 2026-12-07).
+    /// </summary>
     public bool Notify { get; set; }
 
     /// <summary>
@@ -144,6 +147,24 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
 
     /// <summary>The streams' unfinished lines that poll showed as it set <see cref="PollCursor"/> (2026-10-19, the second shell review): what <c>wait</c>'s <c>until</c> passes over.</summary>
     public IReadOnlyList<OutputLine> ShownUnfinished { get; set; } = [];
+
+    /// <summary>
+    /// The model read its whole ending (2026-12-07, <see cref="ProcessRegistry.Seen"/>): no seeded poll repeats it. Set and read under the
+    /// registry's lock, so an exit racing the read can't add the note after it was taken back.
+    /// </summary>
+    public bool ExitSeen { get; internal set; }
+
+    /// <summary>
+    /// The model's <c>process wait</c> holds its turn on this run (2026-12-07, the user's ask): <c>/process</c>' footer says so while it runs.
+    /// Set for the wait's span, cleared before the wait's result is built.
+    /// </summary>
+    public bool ModelWaiting
+    {
+        get => Volatile.Read(ref _modelWaiting);
+        internal set => Volatile.Write(ref _modelWaiting, value);
+    }
+
+    private bool _modelWaiting;
 
     /// <summary>Whether <see cref="Kill"/> ended it (a timeout, a <c>kill</c>, the app's exit) rather than its own exit.</summary>
     public bool Killed { get; private set; }

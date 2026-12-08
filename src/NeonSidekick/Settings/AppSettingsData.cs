@@ -1178,7 +1178,8 @@ public sealed class AppSettingsData
     /// <summary>
     /// Whether a model's foreground <c>run_command</c> and <c>execute_code</c> stream their output into the transcript (2026-12-06, the user's
     /// ask and name): the run's header and its last five lines under it as they print, folded to <c>▸ ⌸ N lines of output (powershell)</c>
-    /// when it ends (a click, Ctrl+O or <c>/expand</c> unfolds it), on the styled path only, as <see cref="LlmShowThinking"/>. Display only: the
+    /// when it ends (a click, Ctrl+O or <c>/expand</c> unfolds it), on the styled path only, as <see cref="LlmShowThinking"/>. A background run
+    /// streams the same way while the model's <c>process wait</c> holds the turn on it (2026-12-07, the user's ask). Display only: the
     /// tool's answer to the model is the same either way, and <c>/process</c> shows the output live on or off. Off by default (2026-12-06, the
     /// user's call). No variable.
     /// </summary>

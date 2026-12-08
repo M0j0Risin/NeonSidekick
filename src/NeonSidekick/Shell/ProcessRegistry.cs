@@ -66,7 +66,8 @@ public enum FindOutcome
 /// <c>poll</c> / <c>log</c> until <c>close</c> or eviction. A session started with <c>notify</c>
 /// queues a <see cref="ProcessAlert"/> when it exits and calls <c>signal</c> (the screen's, which
 /// ends an idle read; never writes) — the shape of the timer board — and its id waits in
-/// <see cref="TakeNotes"/> for the next turn's seeded poll. Thread-safe: exits land from the pool.
+/// <see cref="TakeNotes"/> for the next turn's seeded poll, unless the model already read the ending (<see cref="Seen"/>, 2026-12-07).
+/// Thread-safe: exits land from the pool.
 /// </summary>
 public sealed class ProcessRegistry : IDisposable
 {
@@ -233,7 +234,8 @@ public sealed class ProcessRegistry : IDisposable
         {
             // Closed (or disposed) before it exited: nothing to tell. The user's own run is always told, to the user alone (no seeded poll).
             tell = (session.Notify || session.Mine) && !_disposed && _sessions.Contains(session);
-            if (tell && !session.Mine)
+            // An ending the model already read (Seen, 2026-12-07) seeds no poll; the user's alert still comes.
+            if (tell && !session.Mine && !session.ExitSeen)
             {
                 _notes.Add(session.Id);
             }
@@ -288,7 +290,8 @@ public sealed class ProcessRegistry : IDisposable
     /// <summary>
     /// The user's own stop (2026-10-05, Ctrl+K twice in <c>/process</c>'s window): the session marked <see cref="ProcessSession.StoppedByUser"/>
     /// and notified whatever the model asked, then killed, so its exit goes the way of every notified one — an alert line in the
-    /// chat and a seeded poll on the next turn that tells the model. Called on the window's thread: it never writes, the alert's
+    /// chat and a seeded poll on the next turn that tells the model, unless the model already read the ending (<see cref="Seen"/>, 2026-12-07:
+    /// a stop under the model's <c>wait</c> is read there). Called on the window's thread: it never writes, the alert's
     /// <c>signal</c> wakes the screen. False when it is not this registry's, or has exited already — the child gone on its own while
     /// its pumps still drain too (2026-10-05, the code review: the kill was a no-op there, yet the session was notified, so the model
     /// got an alert it never asked for whose poll said "exited N" under the menu's "stopping"). The kill is sent under the lock and the
@@ -461,6 +464,23 @@ public sealed class ProcessRegistry : IDisposable
     }
 
     public bool TryTakeAlert(out ProcessAlert alert) => _alerts.TryDequeue(out alert);
+
+    /// <summary>
+    /// The model read <paramref name="session"/>'s whole ending, its exit and every unread line (2026-12-07, the user's call: a notified run the
+    /// model waited out in its turn was told again by the next turn's seeded poll): marked <see cref="ProcessSession.ExitSeen"/> and its note
+    /// taken back, so no seeded poll repeats it. Under the lock, and <see cref="WatchAsync"/> reads the mark under it too: the exit task can
+    /// complete before <see cref="WatchAsync"/>'s continuation adds the note, so a bare removal here could run first and miss it. Only for
+    /// a session that has exited (<c>process</c>' <c>poll</c> and <c>wait</c>); the user's alert line is untouched.
+    /// </summary>
+    public void Seen(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        lock (_lock)
+        {
+            session.ExitSeen = true;
+            _notes.Remove(session.Id);
+        }
+    }
 
     /// <summary>The ids of notified exits not yet carried to the model, oldest first, at most <see cref="MaxNotesPerTurn"/>; taken once.</summary>
     public IReadOnlyList<string> TakeNotes()

@@ -86,11 +86,19 @@ public sealed class ProcessTool : AIFunction
         _effective = effective ?? throw new ArgumentNullException(nameof(effective));
     }
 
+    /// <summary>
+    /// The view a background run streams into while <c>wait</c> holds the turn on it (2026-12-07, the user's ask: with <c>Transcript command
+    /// output</c> on, a waited run showed nothing until the wait ended), given the session and the view's start cursor (<see cref="ProcessSession.PollCursor"/>
+    /// as the wait begins: the lines the model hasn't polled). Its own delegate, not <see cref="RunCommandTool.Watching"/>'s: a moved run keeps
+    /// its foreground owner, so the screen couldn't tell a waited run from a foreground one. Null (headless, the tests) waits as before.
+    /// </summary>
+    public Func<ProcessSession, long, IShellRunView?>? Watching { get; init; }
+
     public override string Name => ToolName;
 
     public override string Description =>
         "The background processes run_command started: list them, poll or wait for one, read its log, send it input, kill it or forget it. " +
-        "poll returns only what arrived since your last poll; log a numbered window of its lines.";
+        "wait holds your turn until it exits (until for a ready line); poll returns only what arrived since your last poll; log a numbered window of its lines.";
 
     public override JsonElement JsonSchema => Schema;
 
@@ -152,7 +160,29 @@ public sealed class ProcessTool : AIFunction
                 int wait = seconds ?? DefaultWaitSeconds;
                 string until = ToolArguments.ReadString(arguments, UntilArgument).Trim();
                 using var match = until.Length == 0 ? null : new UntilMatch(session!, until);
-                await session!.WaitAsync(TimeSpan.FromSeconds(wait), cancellationToken, match?.Found).ConfigureAwait(false);
+                // The view streams from the lines the model hasn't polled, on its own cursor (2026-12-07): the model's PollCursor never moves here.
+                long cursor = session!.PollCursor;
+                IShellRunView? view = null;
+                void Draw() => view?.Lines(session.Output.Since(cursor, out cursor));
+                session.ModelWaiting = true;
+                try
+                {
+                    view = Watching?.Invoke(session, cursor);
+                    _ = view is null
+                        ? await session.WaitAsync(TimeSpan.FromSeconds(wait), cancellationToken, match?.Found).ConfigureAwait(false)
+                        : await session.WatchAsync(TimeSpan.FromSeconds(wait), ProcessSession.DrawInterval, Draw, cancellationToken, match?.Found).ConfigureAwait(false);
+                }
+                finally
+                {
+                    // Cleared before the result is built (2026-12-07): /process' footer stops naming the wait as its answer goes back.
+                    session.ModelWaiting = false;
+                    if (view is not null)
+                    {
+                        Draw();
+                        view.Ended();
+                    }
+                }
+
                 if (session.HasExited)
                 {
                     return Poll(session, maxChars);
@@ -309,10 +339,23 @@ public sealed class ProcessTool : AIFunction
         }
     }
 
-    private static string Poll(ProcessSession session, int maxChars)
+    /// <summary>
+    /// <c>poll</c>'s answer, and <c>wait</c>'s on an exited run. An exited run's answer is its whole ending, the exit and every unread line,
+    /// so the registry marks it read (<see cref="ProcessRegistry.Seen"/>, 2026-12-07): no seeded poll repeats it next turn. The exit is read
+    /// once, before the answer is built: one landing between the header (which reads it too) and a later check would be marked read under a
+    /// "running" header, and the model would never hear of it. Read false, the seeded poll stays, as before.
+    /// </summary>
+    private string Poll(ProcessSession session, int maxChars)
     {
+        bool ended = session.HasExited;
         var fresh = Fresh(session);
-        return ShellText.Background(ShellText.PollHeader(session, fresh.Count), fresh, maxChars);
+        string answer = ShellText.Background(ShellText.PollHeader(session, fresh.Count), fresh, maxChars);
+        if (ended)
+        {
+            _registry.Seen(session);
+        }
+
+        return answer;
     }
 
     /// <summary>

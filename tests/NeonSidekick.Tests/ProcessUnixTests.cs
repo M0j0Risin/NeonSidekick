@@ -284,6 +284,55 @@ public sealed class ProcessUnixTests : IDisposable
         }
     }
 
+    /// <summary>The Unix twin of <see cref="ProcessToolTests.Wait_StreamsFromThePollCursor_WithoutMovingIt"/> (2026-12-07): <c>sleep</c> for cmd's <c>ping</c>.</summary>
+    [UnixFact]
+    public async Task Wait_StreamsFromThePollCursor_WithoutMovingIt_Unix()
+    {
+        var session = Start("echo one; sleep 1; echo two; echo three");
+        while (session.Output.TotalLines == 0)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.Contains("one", await Invoke(("action", "poll"), ("session_id", session.Id)));
+        var view = new FakeShellRunView();
+        var calls = new List<(long Start, bool Waiting)>();
+        var tool = new ProcessTool(_registry, _files, () => _settings, _gate) { Watching = (s, start) => { calls.Add((start, s.ModelWaiting)); return view; } };
+        string waited = (string)(await tool.InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 60))))!;
+
+        Assert.Equal([(1L, true)], calls);
+        Assert.Equal(["two", "three"], view.Lines);
+        Assert.Equal(1, view.Ended);
+        Assert.False(view.LinesAfterEnd);
+        Assert.Equal(["two", "three"], waited.Split('\n').Skip(1));
+        Assert.False(session.ModelWaiting);
+    }
+
+    /// <summary>The Unix twin of <see cref="ProcessToolTests.ASeenEnding_SeedsNoPoll_AndOneNotReadWhole_StillDoes"/> (2026-12-07).</summary>
+    [UnixFact]
+    public async Task ASeenEnding_SeedsNoPoll_AndOneNotReadWhole_StillDoes_Unix()
+    {
+        var waited = Start("echo w; exit 2", notify: true);
+        Assert.StartsWith(waited.Id + " exited 2", await Invoke(("action", "wait"), ("session_id", waited.Id), ("timeout", 60)));
+        await Exit(waited);
+        Assert.Empty(_registry.TakeNotes());
+        Assert.True(_registry.TryTakeAlert(out _));
+
+        var logged = Start("echo l", notify: true);
+        await Exit(logged);
+        await Invoke(("action", "log"), ("session_id", logged.Id));
+        var killed = Start(Sleeper, notify: true);
+        Assert.StartsWith("killed " + killed.Id, await Invoke(("action", "kill"), ("session_id", killed.Id)));
+        await Exit(killed);
+        Assert.Equal([logged.Id, killed.Id], _registry.TakeNotes());
+
+        var raced = Start(Sleeper, notify: true);
+        _registry.Seen(raced);
+        raced.Kill();
+        await Exit(raced);
+        Assert.Empty(_registry.TakeNotes());
+    }
+
     // ── ProcessRegistry.StopByUser ──────────────────────────────────────────
 
     [UnixFact]

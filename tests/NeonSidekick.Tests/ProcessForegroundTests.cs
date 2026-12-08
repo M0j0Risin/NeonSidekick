@@ -185,7 +185,7 @@ public sealed class ProcessForegroundTests : IDisposable
         Assert.Equal("(⚡ run_7c1e09 kept in the foreground)", ProcessMenu.KeptForegroundNotice("run_7c1e09"));
         Assert.Equal("stopped by the user after 1.2 s (powershell): dotnet test", ShellText.UserStoppedHeader("powershell", TimeSpan.FromSeconds(1.2), "dotnet test"));
         Assert.Equal(
-            "moved to the background by the user after 52.0 s as run_7c1e09 (powershell, pid 18244): dotnet test\nIt keeps running; you will be told when it ends. Use process (poll, log or kill) with session_id \"run_7c1e09\".",
+            "moved to the background by the user after 52.0 s as run_7c1e09 (powershell, pid 18244): dotnet test\nIt keeps running; you will be told when it ends if your turn ends first. Use process (wait, poll, log or kill) with session_id \"run_7c1e09\".",
             ShellText.MovedToBackground("run_7c1e09", "powershell", TimeSpan.FromSeconds(52), 18244, "dotnet test"));
     }
 
@@ -211,6 +211,28 @@ public sealed class ProcessForegroundTests : IDisposable
         Assert.True(_registry.StopByUser(run));
         await run.Watched.WaitAsync(TimeSpan.FromSeconds(60));
         Assert.True(_registry.HasAlerts);   // its end is told
+    }
+
+    /// <summary>
+    /// The model's process wait on a running background run (2026-12-07, the user's ask): named ahead of the move, on the pid line too; gone
+    /// with the wait, and never on an ended run.
+    /// </summary>
+    [WindowsFact]
+    public async Task TheFooter_NamesTheModelsWait_AheadOfTheMove()
+    {
+        var run = Foreground("ping -n 30 127.0.0.1 >nul", ForegroundOwner.RunCommand);
+        Assert.Equal(BackgroundOutcome.Moved, _registry.Background(run));
+
+        run.ModelWaiting = true;
+        Assert.Equal(" · the model's process wait waits on it", ProcessWindowText.Clause(run));
+        Assert.Equal("pid " + run.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture) + " · the model's process wait waits on it", ProcessWindowText.PidLine(run));
+        run.ModelWaiting = false;
+        Assert.Equal(" · moved to the background; the model hears when it ends", ProcessWindowText.Clause(run));
+
+        run.ModelWaiting = true;
+        Assert.True(_registry.StopByUser(run));
+        await run.Watched.WaitAsync(TimeSpan.FromSeconds(60));
+        Assert.Equal(" · moved to the background; the model hears when it ends", ProcessWindowText.Clause(run));   // ended: the wait is not named
     }
 
     [WindowsFact]

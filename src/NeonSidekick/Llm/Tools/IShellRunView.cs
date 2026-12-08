@@ -4,13 +4,15 @@ namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
 /// A view of a foreground run's output as it prints (2026-12-06, Item #9, the user's ask: a model's <c>run_command</c> and <c>execute_code</c>
-/// stream into the transcript, folded when they end): the screen's transcript block. Called on the tool's own flow, never a pump thread.
+/// stream into the transcript, folded when they end): the screen's transcript block. A background run streams too while the model's
+/// <c>process wait</c> holds the turn on it (2026-12-07, the user's ask; <see cref="ProcessTool.Watching"/>), from the lines it hasn't polled,
+/// and folds when the wait ends. Called on the tool's own flow, never a pump thread.
 /// </summary>
 public interface IShellRunView
 {
     /// <summary>The lines printed since the last call; none on a tick, so a header's time is drawn again.</summary>
     void Lines(IReadOnlyList<OutputLine> lines);
 
-    /// <summary>The run ended (an exit, a timeout, a cancel, a move to the background): the view folds, before the tool's result returns.</summary>
+    /// <summary>The run ended (an exit, a timeout, a cancel, a move to the background), or the wait on it did: the view folds, before the tool's result returns.</summary>
     void Ended();
 }

@@ -14,7 +14,8 @@ namespace NeonSidekick.Llm.Tools;
 /// (<see cref="ShellText.Result"/>) — or, with <c>background</c> (or a <c>timeout</c> over the
 /// foreground cap, which promotes the call rather than refusing it), started under the
 /// <see cref="ProcessRegistry"/> and answered at once with its id for the <c>process</c> tool; with
-/// <c>notify</c> the user sees an alert when it exits and the model a seeded poll at its next turn. It starts in the working directory (or a folder under it —
+/// <c>notify</c> the user sees an alert when it exits and the model a seeded poll at its next turn, unless the model already read the ending
+/// (<see cref="ProcessRegistry.Seen"/>, 2026-12-07). It starts in the working directory (or a folder under it —
 /// <c>workdir</c> goes through the sandbox's judge) but is not confined to it: the sandbox is where
 /// a command begins, and the guard is the gate (<see cref="CommandGate"/>) — under the default
 /// policy the user approves a command whose prefixes are not on the allow list before it runs,
@@ -196,7 +197,7 @@ public sealed class RunCommandTool : AIFunction
                 "shell": { "type": "string", "enum": [{{names}}], "description": "The shell that runs it; leave it out for the user's default ({{defaultShell}})." },
                 "workdir": { "type": "string", "description": "A folder relative to the working directory to run in; leave it out for the working directory itself." },
                 "timeout": { "type": "integer", "description": "Seconds to wait before the command is stopped, {{N(minTimeout)}} to {{N(maxTimeout)}}; leave it out for the user's default. Over {{N(cap)}} the command runs in the background instead." },
-                "background": { "type": "boolean", "description": "true starts it and returns a session id at once (a server, a watcher, a long build); read it with the process tool." },
+                "background": { "type": "boolean", "description": "true starts it and returns a session id at once (a server, a watcher, a long build); read it with the process tool, whose wait holds your turn until it exits (until for a ready line)." },
                 "notify": { "type": "boolean", "description": "With background: true tells the user and you when it exits." }
               },
               "required": ["command"]
@@ -328,8 +329,8 @@ public sealed class RunCommandTool : AIFunction
                 var started = _registry.Start(launch, notify);
                 DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, ShellText.Tagged("started " + started.Id + " in the background", started.Isolated), 0));
                 return promoted
-                    ? ShellText.Promoted(started.Id, request.Kind, started.Pid, command, timeoutSeconds!.Value, cap, notify)
-                    : ShellText.Started(started.Id, request.Kind, started.Pid, command, notify);
+                    ? ShellText.Promoted(started.Id, request.Kind, started.Pid, command, timeoutSeconds!.Value, cap, notify, ProcessTool.MaxWaitSeconds)
+                    : ShellText.Started(started.Id, request.Kind, started.Pid, command, notify, ProcessTool.MaxWaitSeconds);
             }
             catch (ShellStartException ex)
             {

@@ -311,8 +311,8 @@ public class AssistantTests
             "(shell picks powershell, cmd or bash when the user's default will not do; workdir a folder under the working directory); " +
             "it runs in the working directory and may only name paths under it (relative, or absolute under it), and the user approves each command before it runs and may deny it — " +
             "never retry or work around a denied or refused command, and say what you ran. " +
-            "For a server or a long job pass background and use process to poll, read, wait for, write to or kill it; " +
-            "with notify you are told at your next turn when it exits. " +
+            "For a server or a long job pass background and use process to wait for it (your turn holds until it exits, or until a line you name), poll, read, write to or kill it; " +
+            "with notify you are told at your next turn if it exits after your turn ends. " +
             "For a task with several steps, execute_code runs a python, node or powershell script and returns what it printed.",
             Assistant.ShellRule);
         // The shell tools alone carry the rule; execute_code's sentence is the script on its own (since 2026-10-23, the tool bridge retired).
@@ -335,8 +335,8 @@ public class AssistantTests
             "(shell picks powershell, cmd or bash when the user's default will not do; workdir a folder under the working directory); " +
             "it starts in the working directory, and the user approves each command before it runs and may deny it — " +
             "never retry or work around a denied command, and say what you ran. " +
-            "For a server or a long job pass background and use process to poll, read, wait for, write to or kill it; " +
-            "with notify you are told at your next turn when it exits. ";
+            "For a server or a long job pass background and use process to wait for it (your turn holds until it exits, or until a line you name), poll, read, write to or kill it; " +
+            "with notify you are told at your next turn if it exits after your turn ends. ";
         Assert.Equal(Unpoliced + "For a task with several steps, execute_code runs a python, node or powershell script and returns what it printed.", Assistant.ShellRuleUnpoliced);
         foreach (string rule in new[] { Assistant.ShellRule, Assistant.ShellRuleUnpoliced })
         {

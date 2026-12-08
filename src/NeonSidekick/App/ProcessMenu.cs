@@ -12,7 +12,7 @@ namespace NeonSidekick.App;
 /// double-click opens the highlighted one in the process window, the pane kept open; the <see cref="KillButton"/> on the title
 /// row (a click, or <see cref="KillKey"/>) stops it after a yes/no kept under the list (the cursor on No), through
 /// <see cref="ProcessRegistry.StopByUser"/> as the window's Ctrl+K twice does — so its exit is the chat's "stopped by you" line
-/// and a seeded poll, as there. The <see cref="QueueMenu"/> shape: it opens under a reply too (a <c>Pane</c>-class command),
+/// and a seeded poll, as there (none if the model's <c>wait</c> already read the ending, <see cref="ProcessRegistry.Seen"/>, 2026-12-07). The <see cref="QueueMenu"/> shape: it opens under a reply too (a <c>Pane</c>-class command),
 /// where both acts are safe — the window is its own thread and the stop writes nothing to the screen. Without the pane the screen
 /// prints the lines instead (<c>ChatScreen.ListProcessesAsync</c>).
 /// <para>The state filter (2026-10-11, the user's ask: the running ones were lost among the finished): after the kill button, a radio

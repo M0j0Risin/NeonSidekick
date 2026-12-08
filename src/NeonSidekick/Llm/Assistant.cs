@@ -519,10 +519,14 @@ public sealed class Assistant
         "it starts in the working directory, and the user approves each command before it runs and may deny it — " +
         "never retry or work around a denied command, and say what you ran. " + ShellRuleProcess;
 
-    /// <summary>What every head closes with: the background job and <c>process</c>.</summary>
+    /// <summary>
+    /// What every head closes with: the background job and <c>process</c>. <c>wait</c> first (2026-12-07, the user's call: "told at your
+    /// next turn when it exits" invited ending the turn on a job the model meant to wait for).
+    /// </summary>
     private const string ShellRuleProcess =
-        "For a server or a long job pass " + NeonSidekick.Llm.Tools.RunCommandTool.BackgroundArgument + " and use " + NeonSidekick.Llm.Tools.ProcessTool.ToolName + " to poll, read, wait for, write to or kill it; " +
-        "with " + NeonSidekick.Llm.Tools.RunCommandTool.NotifyArgument + " you are told at your next turn when it exits. ";
+        "For a server or a long job pass " + NeonSidekick.Llm.Tools.RunCommandTool.BackgroundArgument + " and use " + NeonSidekick.Llm.Tools.ProcessTool.ToolName +
+        " to wait for it (your turn holds until it exits, or until a line you name), poll, read, write to or kill it; " +
+        "with " + NeonSidekick.Llm.Tools.RunCommandTool.NotifyArgument + " you are told at your next turn if it exits after your turn ends. ";
 
     /// <summary>What every shell rule closes with: the <c>execute_code</c> sentence.</summary>
     private const string ShellRulePlainTail =

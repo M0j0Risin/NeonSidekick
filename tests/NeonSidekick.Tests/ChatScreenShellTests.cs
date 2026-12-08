@@ -555,7 +555,7 @@ public partial class ChatScreenTests
 
         string started = ToolResult(_chat.Requests[1], "c1");
         Assert.Matches("^started proc_[0-9a-f]{6} \\(cmd, pid [0-9]+\\): echo bg\n", started);
-        Assert.EndsWith("; you will be told when it exits.", started);
+        Assert.EndsWith("; you will be told when it exits if your turn ends first.", started);
         string id = started.Substring(8, 11);
         Assert.Contains("🛠️ started " + id + " (cmd, pid ", output);
         Assert.Contains("  ⚡ " + id + " exited 0 after ", output);
@@ -621,7 +621,7 @@ public partial class ChatScreenTests
 
         string started = ToolResult(_chat.Requests[1], "c1");
         Assert.Matches("^started proc_[0-9a-f]{6} \\(zsh, pid [0-9]+\\): echo bg\n", started);
-        Assert.EndsWith("; you will be told when it exits.", started);
+        Assert.EndsWith("; you will be told when it exits if your turn ends first.", started);
         string id = started.Substring(8, 11);
         Assert.Contains("🛠️ started " + id + " (zsh, pid ", output);
         Assert.Contains("  ⚡ " + id + " exited 0 after ", output);

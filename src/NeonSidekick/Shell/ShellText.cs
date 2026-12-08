@@ -220,23 +220,30 @@ public static partial class ShellText
     // ── Background processes (phase B, 2026-09-21) ───────────────────────────
 
     /// <summary><c>started proc_3f2a1b (powershell, pid 1234): npm run dev</c>, then the poll hint; with notify, the second line says the exit will be told. Pinned.</summary>
-    public static string Started(string id, string kind, int pid, string label, bool notify) =>
-        $"started {id} ({kind}, pid {N(pid)}): {label}\n" + PollHint(id, notify);
+    public static string Started(string id, string kind, int pid, string label, bool notify, int maxWait) =>
+        $"started {id} ({kind}, pid {N(pid)}): {label}\n" + PollHint(id, notify, maxWait);
 
     /// <summary><c>started proc_… in the background (timeout 900 s is over the 600 s foreground cap): …</c>. Pinned.</summary>
-    public static string Promoted(string id, string kind, int pid, string label, int timeout, int cap, bool notify) =>
-        $"started {id} in the background (timeout {N(timeout)} s is over the {N(cap)} s foreground cap; {kind}, pid {N(pid)}): {label}\n" + PollHint(id, notify);
+    public static string Promoted(string id, string kind, int pid, string label, int timeout, int cap, bool notify, int maxWait) =>
+        $"started {id} in the background (timeout {N(timeout)} s is over the {N(cap)} s foreground cap; {kind}, pid {N(pid)}): {label}\n" + PollHint(id, notify, maxWait);
 
-    public static string PollHint(string id, bool notify) =>
-        $"poll it with process(action: \"poll\", session_id: \"{id}\")" + (notify ? "; you will be told when it exits." : ".");
+    /// <summary>
+    /// The second line of a background start: <c>wait</c> first (2026-12-07, the user's call: the model was steered to <c>poll</c>, a turn a look,
+    /// and a notified run read as "end the turn and be told"), its ceiling a call (<paramref name="maxWait"/>, <c>process</c>' own), then <c>poll</c>
+    /// for a look; with notify, the exit is told only if the turn ends first. Pinned.
+    /// </summary>
+    public static string PollHint(string id, bool notify, int maxWait) =>
+        $"wait for it with process(action: \"wait\", session_id: \"{id}\") (up to {N(maxWait)} s a call) or poll it with process(action: \"poll\", session_id: \"{id}\")"
+        + (notify ? "; you will be told when it exits if your turn ends first." : ".");
 
     /// <summary>
     /// A foreground <c>run_command</c> the user moved to the background (2026-12-05, the user's ask: <c>/process</c>'s <c>b</c>, the window's B twice):
-    /// the model's result, returned at once with the output so far, the alert and its poll to come. Pinned.
+    /// the model's result, returned at once with the output so far, the alert and its poll to come (2026-12-07: only if the turn ends first,
+    /// and <c>wait</c> named first, as <see cref="PollHint"/>). Pinned.
     /// </summary>
     public static string MovedToBackground(string id, string kind, TimeSpan elapsed, int pid, string label) =>
         $"moved to the background by the user after {Elapsed(elapsed)} as {id} ({kind}, pid {N(pid)}): {label}\n"
-        + $"It keeps running; you will be told when it ends. Use process (poll, log or kill) with session_id \"{id}\".";
+        + $"It keeps running; you will be told when it ends if your turn ends first. Use process (wait, poll, log or kill) with session_id \"{id}\".";
 
     /// <summary><c>2 processes (1 running)</c>, <c>0 processes</c>. Pinned.</summary>
     public static string ListHeader(int count, int running) =>
@@ -1082,6 +1089,13 @@ public static partial class ShellText
     public static string CmdOutputCut(int maxChars, bool movable) =>
         $"(output over {Count(maxChars)} characters: not shown from here; the whole output goes to {SpillFolderName}{Path.DirectorySeparatorChar} when it ends"
         + (movable ? "; a run moved to the background keeps it in /process)" : ")");
+
+    /// <summary>
+    /// <see cref="CmdOutputCut"/> for a background run the model's <c>process wait</c> streams (2026-12-07): it spills nothing, <c>/process</c>
+    /// keeps its output. Pinned.
+    /// </summary>
+    public static string CmdOutputCutWaited(int maxChars) =>
+        $"(output over {Count(maxChars)} characters: not shown from here; /process keeps it)";
 
     /// <summary><c>cancelled after 2.1 s (powershell, killed): ping -n 30 127.0.0.1</c>: a line ESC stopped. Pinned.</summary>
     public static string CmdCancelledHeader(string kind, TimeSpan elapsed, string label) =>

@@ -1341,7 +1341,7 @@ public sealed partial class SidekickApp
             return new Disposer(() => { });
         }
 
-        // The background processes (2026-09-21): nothing to signal headless (the next line is read when it is read); the exits print as notices at the loop top and ride the next turn as seeded polls.
+        // The background processes (2026-09-21): nothing to signal headless (the next line is read when it is read); the exits print as notices at the loop top and ride the next turn as seeded polls (not one the model already read, ProcessRegistry.Seen, 2026-12-07).
         using var processes = new Shell.ProcessRegistry(runner, Random.Shared, () => { });
         // Kept (2026-09-26): what it refused is the run's summary notice and exit code 3 at the end.
         var gate = new Shell.CommandGate(() => EffectiveSettings, allowList, null, _headlessAllowances.ScriptRefused);

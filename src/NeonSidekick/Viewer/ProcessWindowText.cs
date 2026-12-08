@@ -131,11 +131,17 @@ public static class ProcessWindowText
 
     /// <summary>
     /// The tail of a footer's facts (2026-12-05): who waits on a running foreground run (<c> · the model's run_command waits on it</c>), that it was
-    /// moved to the background, or that you started it; empty for none. Pinned.
+    /// moved to the background, or that you started it; empty for none. The model's <c>process wait</c> on a running background run comes
+    /// first (2026-12-07, the user's ask: <c> · the model's process wait waits on it</c>). Pinned.
     /// </summary>
     public static string Clause(ProcessSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
+        if (session.ModelWaiting && !session.HasExited)
+        {
+            return " · the model's process wait waits on it";
+        }
+
         if (session.Moved)
         {
             return session.Mine ? " · moved to the background by you" : " · moved to the background; the model hears when it ends";

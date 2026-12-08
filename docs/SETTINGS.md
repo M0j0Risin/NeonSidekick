@@ -56,7 +56,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Paste preview lines | Lines of a long paste shown dim under its `[Pasted text #n]` placeholder (0–200). | 25 |
 | Transcript markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
 | Transcript thinking | Streams thinking as a dim block, folded to one line when the answer starts (click it, Ctrl+O or `/expand`). Thinking is never spoken or logged. | off |
-| Transcript command output | Streams a running command's last lines under its header, folded to `▸ ⌸ N lines of output` when it ends (a line written meanwhile folds the part before it). [`/process`](COMMANDS.md) shows output live either way. | off |
+| Transcript command output | Streams a running command's last lines, or a background one's while the model waits on it, folded to `▸ ⌸ N lines of output` when it ends. [`/process`](COMMANDS.md) shows output live either way. | off |
 | Transcript thumbnails | `off`, or the thumbnails' size in columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. For pictures you send, a tool fetches or makes, or `/botchat` and `/imagine` draw; `/view` and the 📹 camera chip show theirs either way. | `small` |
 | Reply footer | A dim line under each reply: time, tokens, speed, tool calls, model, and a tool's time from 2 s (not counting time you spent answering; PC only). | off |
 | Web footer | A dim 📚 line under a reply listing the pages and files it read and its searches, as links; also on the Web UI and in loaded sessions. | off |

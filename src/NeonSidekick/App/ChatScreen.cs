@@ -1724,7 +1724,7 @@ internal sealed partial class ChatScreen
         _processes = new ProcessRegistry(_runner, _random, SignalAlert);
         _allowList = new CommandAllowList(() => _effective().ShellCommandAllowed, allowed => _settings.Update(d => d.ShellCommandAllowed = [.. allowed]));
         _gate = new CommandGate(_effective, _allowList, ApproveCommandAsync);
-        _shellTools = ShellTools(_runner, _processes, _files, _gate, _interpreters, _effective, _random, spilled: _private.TrackSpill, container: shellContainer, preparing: ShellPreparingFor, watching: ShellWatchingFor);
+        _shellTools = ShellTools(_runner, _processes, _files, _gate, _interpreters, _effective, _random, spilled: _private.TrackSpill, container: shellContainer, preparing: ShellPreparingFor, watching: ShellWatchingFor, waiting: ShellWaitingFor);
         // The skills read the live roots too: the profile's folder moves with a switch, the
         // project file with the sandbox's root.
         string external = externalSkills ?? SkillRoots.DefaultExternalDirectory();
@@ -8775,10 +8775,11 @@ internal sealed partial class ChatScreen
     /// <param name="container">Shell isolation's Windows side (2026-11-30), which prepares an isolated start's container; null where there is none.</param>
     /// <param name="preparing">The status held while a prepare has real work: the screen's lower rule, headless's grants notice; null for none.</param>
     /// <param name="watching">The view a foreground run streams into (2026-12-06, Item #9): the screen's transcript block; null (headless) for none.</param>
-    public static IReadOnlyList<AIFunction> ShellTools(ShellRunner runner, ProcessRegistry processes, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random, string? runsFolder = null, Action<string>? spilled = null, ShellContainer? container = null, Func<string, IDisposable>? preparing = null, Func<ProcessSession, IShellRunView?>? watching = null) => new AIFunction[]
+    /// <param name="waiting">The view a background run streams into while <c>process wait</c> holds the turn on it (2026-12-07), given its start cursor; null (headless) for none.</param>
+    public static IReadOnlyList<AIFunction> ShellTools(ShellRunner runner, ProcessRegistry processes, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random, string? runsFolder = null, Action<string>? spilled = null, ShellContainer? container = null, Func<string, IDisposable>? preparing = null, Func<ProcessSession, IShellRunView?>? watching = null, Func<ProcessSession, long, IShellRunView?>? waiting = null) => new AIFunction[]
     {
         new RunCommandTool(runner, processes, files, gate, interpreters, effective, random) { Spilled = spilled, Container = container, Preparing = preparing, Watching = watching },
-        new ProcessTool(processes, files, effective, gate),
+        new ProcessTool(processes, files, effective, gate) { Watching = waiting },
         new ExecuteCodeTool(runner, files, gate, interpreters, effective, random, runsFolder) { Spilled = spilled, Container = container, Preparing = preparing, Watching = watching },
     };
 
@@ -8787,7 +8788,23 @@ internal sealed partial class ChatScreen
     /// styled path draws a reply, the run's header and last lines stream under it, folded to its line count when it ends; null otherwise (the
     /// tool waits as before). Read at each run, so the setting needs no reconnect.
     /// </summary>
-    private IShellRunView? ShellWatchingFor(ProcessSession session)
+    private IShellRunView? ShellWatchingFor(ProcessSession session) =>
+        // execute_code's runs never move to the background (ProcessRegistry.Background refuses them), so only the others are told where a moved run's output goes.
+        ShellViewFor(session, 0, maxChars => ShellText.CmdOutputCut(maxChars, movable: session.Owner != ForegroundOwner.ExecuteCode));
+
+    /// <summary>
+    /// The transcript's view of a background run the model's <c>process wait</c> holds the turn on (2026-12-07, the user's ask), as
+    /// <see cref="ShellWatchingFor"/>'s: from <paramref name="start"/> (the lines the model hasn't polled), folded to the lines printed since,
+    /// its cut note naming <c>/process</c> (a background run spills nothing).
+    /// </summary>
+    private IShellRunView? ShellWaitingFor(ProcessSession session, long start) =>
+        ShellViewFor(session, start, ShellText.CmdOutputCutWaited);
+
+    /// <summary>
+    /// The view both share: null while <c>Transcript command output</c> is off or the styled path doesn't draw, else the block begun under the
+    /// reply with <paramref name="cut"/>'s note at the cap.
+    /// </summary>
+    private NeonShellRunView? ShellViewFor(ProcessSession session, long start, Func<int, string> cut)
     {
         var effective = _effective();
         if (!effective.TranscriptCommandOutput)
@@ -8803,24 +8820,24 @@ internal sealed partial class ChatScreen
         }
 
         int maxChars = Math.Clamp(effective.ShellOutputMaxChars, AppSettingsData.MinShellOutputMaxChars, AppSettingsData.MaxShellOutputMaxChars);
-        // execute_code's runs never move to the background (ProcessRegistry.Background refuses them), so only the others are told where a moved run's output goes.
-        string cut = ShellText.CmdOutputCut(maxChars, movable: session.Owner != ForegroundOwner.ExecuteCode);
+        string note = cut(maxChars);
         Post(() =>
         {
             _transcript.BeginShellOutput(
                 () => ShellText.OutputLiveHeader(session.Kind, session.Elapsed, session.Label),
                 (lines, expanded) => ShellText.OutputFoldSummary(lines, session.Kind, expanded),
                 maxChars,
-                cut);
+                note);
         });
-        return new NeonShellRunView(this, session);
+        return new NeonShellRunView(this, session, start);
     }
 
     /// <summary>
     /// The transcript block a model's run streams into (Item #9): its lines and its fold, read on the tool's flow and posted to the turn task
-    /// (2026-12-07, review #1), the fold's count read once at the end.
+    /// (2026-12-07, review #1), the fold's count read once at the end: the lines printed since <paramref name="start"/> (0 for a foreground
+    /// run, the wait's start cursor for a waited one, 2026-12-07).
     /// </summary>
-    private sealed class NeonShellRunView(ChatScreen screen, ProcessSession session) : IShellRunView
+    private sealed class NeonShellRunView(ChatScreen screen, ProcessSession session, long start) : IShellRunView
     {
         public void Lines(IReadOnlyList<OutputLine> lines)
         {
@@ -8830,7 +8847,7 @@ internal sealed partial class ChatScreen
 
         public void Ended()
         {
-            long total = session.Output.TotalLines;
+            long total = Math.Max(0, session.Output.TotalLines - start);
             screen.Post(() => screen._transcript.EndShellOutput(final: true, total));
         }
     }
@@ -8854,7 +8871,8 @@ internal sealed partial class ChatScreen
     /// The seeded polls for the notified exits since the last turn (2026-09-21): one <c>process poll</c>
     /// call/result pair each at the next turn's start (<see cref="Assistant.PendingCalls"/>), so the model
     /// learns what ended without being asked — taken only while the process tool is among
-    /// <paramref name="offered"/>, else they wait (the user saw the alert line either way).
+    /// <paramref name="offered"/>, else they wait (the user saw the alert line either way). None for an exit the model already read
+    /// (<see cref="ProcessRegistry.Seen"/>, 2026-12-07).
     /// </summary>
     public static IReadOnlyList<Assistant.OpeningCall> PendingProcessPolls(ProcessRegistry processes, IReadOnlyList<AIFunction> offered)
     {
@@ -9204,7 +9222,8 @@ internal sealed partial class ChatScreen
         }
 
         assistant.OpeningCalls = opening;
-        // The notified exits since the last turn ride in as seeded polls (2026-09-21), on every turn, while process is offered.
+        // The notified exits since the last turn ride in as seeded polls (2026-09-21), on every turn, while process is offered; not one the model
+        // already read (ProcessRegistry.Seen, 2026-12-07).
         assistant.PendingCalls = processes is null ? [] : PendingProcessPolls(processes, assistant.Tools);
         var r = set.Rules;
         // The folder from the memory tools when recall_memory isn't offered (2026-11-22, the review's #2): the prompt keeps this folder's memories.
@@ -14417,7 +14436,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The exits of notified background processes as lines (2026-09-21), never spoken: the model hears of them through the next turn's
-    /// seeded poll. The user's own <c>/cmd --bg</c> runs (2026-10-11) are held instead for <see cref="ReportCmdRuns"/> at the idle loop top.
+    /// seeded poll, unless it already read the ending (<see cref="ProcessRegistry.Seen"/>, 2026-12-07). The user's own <c>/cmd --bg</c> runs (2026-10-11) are held instead for <see cref="ReportCmdRuns"/> at the idle loop top.
     /// </summary>
     private void PrintProcessAlerts()
     {

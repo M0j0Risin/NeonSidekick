@@ -75,12 +75,14 @@ public partial class ChatScreenTests
     public async Task UsagePane_SpaceOnShell_SaysItHasMoreThanOnAndOff_AndChangesNothing()
     {
         UsagePane();
+        // Skills off, so it isn't listed (2026-12-07): its size and Shell's are a few tokens apart, and Shell's follows the shells installed, so
+        // their order could flip from one machine to the next.
+        _settings.Update(d => d.AgentSkills = false);
         var before = _settings.Current.ShellCommandPolicy;
         PushLine("/usage");
         _console.Input.PushKey(Keys.Down);
         _console.Input.PushKey(Keys.Down);
-        _console.Input.PushKey(Keys.Down);
-        _console.Input.PushKey(Keys.Down);   // Files, GitLib, Web, Skills, Shell
+        _console.Input.PushKey(Keys.Down);   // Files, GitLib, Web, Shell
         _console.Input.PushKey(Keys.Char(' '));
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");

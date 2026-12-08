@@ -216,7 +216,7 @@ public sealed class RunCommandUnixTests : IDisposable
     [UnixFact]
     public async Task Background_AnswersTheIdAtOnce_AndATimeoutOverTheCapPromotesToIt()
     {
-        Assert.Matches("^started proc_[0-9a-f]{6} \\(zsh, pid [0-9]+\\): echo bg\npoll it with process", await Invoke(("command", "echo bg"), ("background", true)));
+        Assert.Matches("^started proc_[0-9a-f]{6} \\(zsh, pid [0-9]+\\): echo bg\nwait for it with process", await Invoke(("command", "echo bg"), ("background", true)));
         var session = Assert.Single(_registry.List());
         await session.Exited.WaitAsync(TimeSpan.FromSeconds(60));
         Assert.Equal(["bg"], session.Output.Lines().Select(l => l.Text));

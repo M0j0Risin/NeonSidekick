@@ -1521,4 +1521,21 @@ public sealed class ShellTests
         Assert.Equal("  ▸ ⌸ 1,200 lines of output (cmd)", ShellText.OutputFoldSummary(1_200, "cmd", expanded: false));
         Assert.EndsWith("…", ShellText.OutputLiveHeader("cmd", TimeSpan.Zero, new string('x', 400)));
     }
+
+    /// <summary>
+    /// process wait named first (2026-12-07, the user's call): the background start's hint with the wait's ceiling, the notify tail only if the
+    /// turn ends first, and a waited run's cut note naming /process. Pinned.
+    /// </summary>
+    [Fact]
+    public void WaitWords_ArePinned()
+    {
+        Assert.Equal(
+            "wait for it with process(action: \"wait\", session_id: \"proc_3f2a1b\") (up to 600 s a call) or poll it with process(action: \"poll\", session_id: \"proc_3f2a1b\").",
+            ShellText.PollHint("proc_3f2a1b", notify: false, 600));
+        Assert.EndsWith("\"proc_3f2a1b\"); you will be told when it exits if your turn ends first.", ShellText.PollHint("proc_3f2a1b", notify: true, 600));
+        Assert.Equal(
+            "started proc_3f2a1b (powershell, pid 1234): npm run dev\n" + ShellText.PollHint("proc_3f2a1b", notify: false, 600),
+            ShellText.Started("proc_3f2a1b", "powershell", 1234, "npm run dev", notify: false, 600));
+        Assert.Equal("(output over 8,000 characters: not shown from here; /process keeps it)", ShellText.CmdOutputCutWaited(8000));
+    }
 }

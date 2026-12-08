@@ -38,24 +38,6 @@ public sealed class RunCommandToolTests : IDisposable
         _tool = App.ChatScreen.ShellTools(runner, _registry, _files, _gate, _interpreters, () => _settings, new Random(1)).OfType<RunCommandTool>().Single();
     }
 
-    /// <summary>A view that records what it was shown (2026-12-06, Item #9).</summary>
-    private sealed class RecordingView : IShellRunView
-    {
-        public List<string> Lines { get; } = [];
-
-        public int Ended { get; private set; }
-
-        public bool LinesAfterEnd { get; private set; }
-
-        void IShellRunView.Lines(IReadOnlyList<OutputLine> lines)
-        {
-            LinesAfterEnd |= Ended > 0 && lines.Count > 0;
-            Lines.AddRange(lines.Select(l => l.Text));
-        }
-
-        void IShellRunView.Ended() => Ended++;
-    }
-
     /// <summary>
     /// A foreground run streams into a view (2026-12-06, Item #9): its lines in order, the view ended once, before the result comes back; with
     /// none the tool waits as before.
@@ -63,7 +45,7 @@ public sealed class RunCommandToolTests : IDisposable
     [WindowsFact]
     public async Task AWatchedRun_StreamsItsLines_AndEndsTheViewBeforeTheResult()
     {
-        var view = new RecordingView();
+        var view = new FakeShellRunView();
         var tool = new RunCommandTool(_runner, _registry, _files, _gate, _interpreters, () => _settings, new Random(1)) { Watching = _ => view };
         string result = (string)(await tool.InvokeAsync(Args(("command", "echo one& echo two& echo three"))))!;
 
@@ -515,7 +497,7 @@ public sealed class RunCommandToolTests : IDisposable
     {
         string result = await Invoke(("command", "echo bg"), ("background", true));
 
-        Assert.Matches("^started proc_[0-9a-f]{6} \\(cmd, pid [0-9]+\\): echo bg\n" + "poll it with process\\(action: \"poll\", session_id: \"proc_[0-9a-f]{6}\"\\)\\.$", result);
+        Assert.Matches("^started proc_[0-9a-f]{6} \\(cmd, pid [0-9]+\\): echo bg\n" + "wait for it with process\\(action: \"wait\", session_id: \"(proc_[0-9a-f]{6})\"\\) \\(up to 600 s a call\\) or poll it with process\\(action: \"poll\", session_id: \"\\1\"\\)\\.$", result);
         var session = Assert.Single(_registry.List());
         Assert.False(session.Notify);
         await session.Exited.WaitAsync(TimeSpan.FromSeconds(60));
@@ -524,7 +506,7 @@ public sealed class RunCommandToolTests : IDisposable
         Assert.Empty(_registry.TakeNotes());
 
         string notified = await Invoke(("command", "echo done"), ("background", "true"), ("notify", true));
-        Assert.EndsWith("; you will be told when it exits.", notified);
+        Assert.EndsWith("; you will be told when it exits if your turn ends first.", notified);
         var second = _registry.List().Single(s => s.Label == "echo done");
         Assert.True(second.Notify);
         await second.Exited.WaitAsync(TimeSpan.FromSeconds(60));

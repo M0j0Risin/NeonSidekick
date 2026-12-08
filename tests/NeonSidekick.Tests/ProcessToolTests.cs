@@ -107,7 +107,7 @@ public sealed class ProcessToolTests : IDisposable
     public void Name_Schema_AndDescription_ArePinned()
     {
         Assert.Equal("process", _tool.Name);
-        Assert.Equal("The background processes run_command started: list them, poll or wait for one, read its log, send it input, kill it or forget it. poll returns only what arrived since your last poll; log a numbered window of its lines.", _tool.Description);
+        Assert.Equal("The background processes run_command started: list them, poll or wait for one, read its log, send it input, kill it or forget it. wait holds your turn until it exits (until for a ready line); poll returns only what arrived since your last poll; log a numbered window of its lines.", _tool.Description);
         var schema = _tool.JsonSchema;
         Assert.Equal(["action", "session_id", "data", "timeout", "until", "offset", "limit"], schema.GetProperty("properties").EnumerateObject().Select(p => p.Name));
         Assert.Equal(["action"], schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()));
@@ -385,6 +385,115 @@ public sealed class ProcessToolTests : IDisposable
         Assert.Equal(ProcessRegistry.MaxNotesPerTurn, _registry.PeekNotes().Count);
         Assert.Equal(_registry.PeekNotes(), _registry.TakeNotes());
         Assert.Single(_registry.PeekNotes());
+    }
+
+    /// <summary>A tool whose wait streams into <paramref name="view"/>, noting the start cursor it was given and whether the footer's flag was up.</summary>
+    private ProcessTool Watched(FakeShellRunView view, List<(long Start, bool Waiting)> calls) =>
+        new(_registry, _files, () => _settings, _gate) { Watching = (session, start) => { calls.Add((start, session.ModelWaiting)); return view; } };
+
+    /// <summary>
+    /// process wait streams into a view (2026-12-07, the user's ask): from the lines the model hasn't polled, on the view's own cursor (the
+    /// model's answer still holds them), the view ended once before the result, the footer's flag up for the wait alone.
+    /// </summary>
+    [WindowsFact]
+    public async Task Wait_StreamsFromThePollCursor_WithoutMovingIt()
+    {
+        var session = Start("echo one& ping -n 2 127.0.0.1 >nul& echo two& echo three");
+        while (session.Output.TotalLines == 0)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.Contains("one", await Invoke(("action", "poll"), ("session_id", session.Id)));
+        var view = new FakeShellRunView();
+        var calls = new List<(long Start, bool Waiting)>();
+        string waited = (string)(await Watched(view, calls).InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 60))))!;
+
+        Assert.Equal([(1L, true)], calls);
+        Assert.Equal(["two", "three"], view.Lines.Select(l => l.Trim()));
+        Assert.Equal(1, view.Ended);
+        Assert.False(view.LinesAfterEnd);
+        Assert.StartsWith(session.Id + " exited 0", waited);
+        Assert.Equal(["two", "three"], waited.Split('\n').Skip(1).Select(l => l.Trim()));   // the model's cursor never moved with the view's
+        Assert.False(session.ModelWaiting);
+    }
+
+    /// <summary>A wait's view ends, and the footer's flag drops, on a timeout, an until match and a cancel too (2026-12-07); the run keeps going.</summary>
+    [WindowsFact]
+    public async Task Wait_EndsItsViewAndItsFlag_OnTimeoutUntilAndCancel()
+    {
+        var session = Start("echo ready& ping -n 60 127.0.0.1 >nul");
+        var view = new FakeShellRunView();
+        var calls = new List<(long Start, bool Waiting)>();
+        var tool = Watched(view, calls);
+
+        Assert.Contains("'ready' seen", (string)(await tool.InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 60), ("until", "ready"))))!);
+        Assert.Equal(1, view.Ended);
+        Assert.False(session.ModelWaiting);
+
+        var timed = tool.InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 5)));
+        await Task.Delay(100);
+        Assert.True(session.ModelWaiting);
+        Assert.Equal(" · the model's process wait waits on it", NeonSidekick.Viewer.ProcessWindowText.Clause(session));
+        _time.Advance(TimeSpan.FromSeconds(6));
+        Assert.StartsWith(session.Id + " still running after 5 s", (string)(await timed.AsTask().WaitAsync(TimeSpan.FromSeconds(30)))!);
+        Assert.Equal(2, view.Ended);
+        Assert.False(session.ModelWaiting);
+
+        using var esc = new CancellationTokenSource();
+        var cancelled = tool.InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 60)), esc.Token);
+        await Task.Delay(100);
+        esc.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.AsTask().WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal(3, view.Ended);
+        Assert.False(session.ModelWaiting);
+        Assert.False(session.HasExited);
+        Assert.False(view.LinesAfterEnd);
+        session.Kill();
+    }
+
+    /// <summary>
+    /// An ending the model read whole, through wait or poll, seeds no poll next turn (2026-12-07, the user's call); the user's alert still comes.
+    /// One met only through log, its own kill or a write's error is still seeded: those answers don't carry the exit and every unread line.
+    /// </summary>
+    [WindowsFact]
+    public async Task ASeenEnding_SeedsNoPoll_AndOneNotReadWhole_StillDoes()
+    {
+        var waited = Start("echo w& exit /b 2", notify: true);
+        Assert.StartsWith(waited.Id + " exited 2", await Invoke(("action", "wait"), ("session_id", waited.Id), ("timeout", 60)));
+        await Exit(waited);
+        Assert.True(waited.ExitSeen);
+        Assert.Empty(_registry.TakeNotes());
+        Assert.True(_registry.TryTakeAlert(out var alert));
+        Assert.Equal(waited.Id, alert.Id);
+
+        var polled = Start("echo p", notify: true);
+        await Exit(polled);
+        Assert.Equal([polled.Id], _registry.PeekNotes());
+        Assert.StartsWith(polled.Id + " exited 0", await Invoke(("action", "poll"), ("session_id", polled.Id)));
+        Assert.Empty(_registry.TakeNotes());
+
+        var logged = Start("echo l", notify: true);
+        await Exit(logged);
+        await Invoke(("action", "log"), ("session_id", logged.Id));
+        var written = Start("echo x", notify: true);
+        await Exit(written);
+        Assert.StartsWith("Error: ", await Invoke(("action", "write"), ("session_id", written.Id), ("data", "y")));
+        var killed = Start("ping -n 30 127.0.0.1 >nul", notify: true);
+        Assert.StartsWith("killed " + killed.Id, await Invoke(("action", "kill"), ("session_id", killed.Id)));
+        await Exit(killed);
+        Assert.Equal([logged.Id, written.Id, killed.Id], _registry.TakeNotes());
+
+        // A running poll reads nothing as seen.
+        var running = Start("ping -n 30 127.0.0.1 >nul", notify: true);
+        await Invoke(("action", "poll"), ("session_id", running.Id));
+        Assert.False(running.ExitSeen);
+
+        // Seen ahead of the watch's note (the race: the exit task can complete before the watch adds it): the note never comes.
+        _registry.Seen(running);
+        running.Kill();
+        await Exit(running);
+        Assert.Empty(_registry.TakeNotes());
     }
 
     [WindowsFact]
