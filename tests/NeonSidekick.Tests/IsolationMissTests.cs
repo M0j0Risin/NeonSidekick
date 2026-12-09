@@ -103,6 +103,32 @@ public sealed class IsolationMissTests
         Assert.Contains("Convert-Path", ShellText.IsolationWorkDriveHint, StringComparison.Ordinal);
     }
 
+    /// <summary>pwsh 7's ConciseView block, as an isolated run printed it (2026-12-09, pwsh 7.7.1 from its zip).</summary>
+    private static string[] Pwsh7Block(string cmdlet, string message) =>
+        [cmdlet + ": ", "Line |", "   7 |  " + cmdlet + " -Force p1.txt", "     |  ~~~~~~~~~~~~~~~~~~~~~~~~~", "     | " + message];
+
+    [Theory]
+    [InlineData("Remove-Item")]
+    [InlineData("Move-Item")]
+    [InlineData("Rename-Item")]
+    public void Hint_Pwsh7sDriveRootRefusal_SaysToGiveTheRealPath(string cmdlet)
+    {
+        var good = new ShellProgramVerdict(ShellMark.Good, "");
+
+        Assert.Equal(ShellText.IsolationWorkDriveHint, IsolationMiss.Hint(Pwsh7Block(cmdlet, "Access to the path 'D:\\' is denied."), _ => null, _ => good));
+    }
+
+    [Fact]
+    public void Hint_Pwsh7sOtherFailures_AreNoWorkDriveRefusal()
+    {
+        var good = new ShellProgramVerdict(ShellMark.Good, "");
+
+        Assert.Null(IsolationMiss.Hint(Pwsh7Block("Remove-Item", "Cannot find path 'Work:\\nothere.txt' because it does not exist."), _ => null, _ => good));
+        Assert.Null(IsolationMiss.Hint(Pwsh7Block("Remove-Item", "Access to the path 'D:\\w\\x.txt' is denied."), _ => null, _ => good));   // a file's own refusal
+        Assert.Null(IsolationMiss.Hint(Pwsh7Block("Set-Location", "Access to the path 'D:\\' is denied."), _ => null, _ => good));
+        Assert.Null(IsolationMiss.Hint([.. Pwsh7Block("Remove-Item", "Cannot find path 'x'."), .. Pwsh7Block("Get-Item", "Access to the path 'D:\\' is denied.")], _ => null, _ => good));   // the head is the block's own
+    }
+
     [Fact]
     public void Hint_APathNamedFailure_IsNoWorkDriveRefusal()
     {

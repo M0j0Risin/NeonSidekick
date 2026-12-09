@@ -185,8 +185,9 @@ public static partial class ShellText
         $"Isolation: {name} is installed at {path}, but isolated commands can't reach it; {note}" + (under is null ? "" : "\n" + under);
 
     /// <summary>
-    /// After a failed isolated command whose Windows PowerShell said a bare "Remove-Item : Access is denied" (or Move-Item's, Rename-Item's):
-    /// those three can't work through the location line's <c>Work:</c> drive, but can given the real path (2026-12-09, measured isolated).
+    /// After a failed isolated command whose PowerShell refused Remove-Item, Move-Item or Rename-Item through the location line's <c>Work:</c>
+    /// drive (5.1's bare "Remove-Item : Access is denied", pwsh 7's "Access to the path 'D:\' is denied."): those three work given the real
+    /// path (2026-12-09, measured isolated in both).
     /// Added once by <see cref="IsolationMiss.Hint"/>, after any program's sentence. For the model and the user. Pinned.
     /// </summary>
     public const string IsolationWorkDriveHint = "Isolation: PowerShell can't remove, move or rename through its Work:\\ drive here; give Remove-Item, Move-Item and Rename-Item the real path, as in Remove-Item -LiteralPath (Convert-Path x).";

@@ -11,9 +11,10 @@ namespace NeonSidekick.Shell;
 /// app's PATH, outside the container, and judged as <c>/shell doctor</c> judges a tool (<see cref="ShellDoctor.JudgeProgram"/>); one that is
 /// there but out of reach gets a sentence with its fix, for the model and the user. Only on a failure, at most <see cref="MaxNames"/> names,
 /// and nothing for a program that isn't installed or that isolation can reach (the failure is something else then). A Mac's Seatbelt leaves
-/// reads open, so a program it can't find really isn't there. Since 2026-12-09 (measured isolated) also Windows PowerShell's bare
-/// "Remove-Item : Access is denied" (Move-Item's, Rename-Item's): those three fail through the <c>Work:</c> drive, so the hint says to give
-/// them the real path (<see cref="ShellText.IsolationWorkDriveHint"/>). Pure over the lookups.
+/// reads open, so a program it can't find really isn't there. Since 2026-12-09 (measured isolated) also the Work: drive's refusal of
+/// Remove-Item, Move-Item and Rename-Item: Windows PowerShell 5.1's bare "Remove-Item : Access is denied", and pwsh 7's "Remove-Item:" with
+/// "Access to the path 'D:\' is denied." (the drive's root) a few lines later; the hint says to give them the real path
+/// (<see cref="ShellText.IsolationWorkDriveHint"/>). Pure over the lookups.
 /// </summary>
 public static partial class IsolationMiss
 {
@@ -29,10 +30,43 @@ public static partial class IsolationMiss
     private static partial Regex CmdMiss();
 
     // Windows PowerShell 5.1's line for the three cmdlets that can't work through the Work: drive (2026-12-09, measured isolated): the bare
-    // form, naming no path. A real permission failure names it ("Access to the path '…' is denied"), so it doesn't match. pwsh 7 prints
-    // "Remove-Item: " and the message on a later line; left out until measured isolated (the Store's pwsh runs as 5.1 there).
+    // form, naming no path. A real permission failure names it ("Access to the path '…' is denied"), so it doesn't match.
     [GeneratedRegex(@"^(?:Remove|Move|Rename)-Item : Access is denied\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex WorkDriveRefusal();
+
+    // pwsh 7's form of the same refusal (2026-12-09, measured isolated with pwsh 7.7.1 from its zip; ConciseView, as the wrapper prints an
+    // error): the cmdlet's name alone on a line ("Remove-Item: "), then "Line |", the command, and "     | Access to the path 'D:\' is
+    // denied.", naming the drive's root, the folder the location's walk can't read. A file's own refusal names the file, so it doesn't match.
+    [GeneratedRegex(@"^([A-Za-z]+-[A-Za-z]+):$", RegexOptions.CultureInvariant)]
+    private static partial Regex Pwsh7ErrorHead();
+
+    [GeneratedRegex(@"^\|\s*Access to the path '[A-Za-z]:\\' is denied\.$", RegexOptions.CultureInvariant)]
+    private static partial Regex Pwsh7DriveRootRefusal();
+
+    /// <summary>Whether <paramref name="lines"/> hold the Work: drive's refusal of Remove-Item, Move-Item or Rename-Item, in 5.1's or pwsh 7's form.</summary>
+    private static bool WorkDriveRefused(IEnumerable<string> lines)
+    {
+        string? head = null;   // pwsh 7: the cmdlet whose error block this line is in
+        foreach (string line in lines)
+        {
+            string text = line.Trim();
+            if (WorkDriveRefusal().IsMatch(text))
+            {
+                return true;
+            }
+
+            if (Pwsh7ErrorHead().Match(text) is { Success: true } start)
+            {
+                head = start.Groups[1].Value;
+            }
+            else if (head is "Remove-Item" or "Move-Item" or "Rename-Item" && Pwsh7DriveRootRefusal().IsMatch(text))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// The program names the shell said it couldn't find, in order, each once (ignoring case), at most <see cref="MaxNames"/>; a name holding a
@@ -97,7 +131,7 @@ public static partial class IsolationMiss
             }
         }
 
-        if (all.Any(line => WorkDriveRefusal().IsMatch(line.Trim())))
+        if (WorkDriveRefused(all))
         {
             sentences.Add(ShellText.IsolationWorkDriveHint);
         }
