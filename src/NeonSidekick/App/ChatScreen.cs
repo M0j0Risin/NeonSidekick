@@ -8964,7 +8964,8 @@ internal sealed partial class ChatScreen
                 () => ShellText.OutputLiveHeader(session.Kind, session.Elapsed, session.Label),
                 (lines, expanded) => ShellText.OutputFoldSummary(lines, session.Kind, expanded),
                 maxChars,
-                note);
+                note,
+                ShellText.OutputGap);
         });
         return new NeonShellRunView(this, session, start);
     }
@@ -8976,15 +8977,8 @@ internal sealed partial class ChatScreen
     /// </summary>
     private sealed class NeonShellRunView(ChatScreen screen, ProcessSession session, long start) : IShellRunView
     {
-        // The lines dropped before they were drawn, so far (2026-12-08, review fix #32): the block's dim row says how many.
-        private long _gap;
-
-        public void Gap(long lines)
-        {
-            _gap += lines;
-            string text = ShellText.OutputGap(_gap);
-            screen.Post(() => screen._transcript.ShellOutputGap(text));
-        }
+        // The lines dropped before they were drawn (2026-12-08, review fix #32): the block counts them per part (review #35) and says how many.
+        public void Gap(long lines) => screen.Post(() => screen._transcript.ShellOutputGap(lines));
 
         public void Lines(IReadOnlyList<OutputLine> lines)
         {
@@ -8992,9 +8986,10 @@ internal sealed partial class ChatScreen
             screen.Post(() => screen._transcript.AppendShellOutput(copy));
         }
 
-        public void Ended()
+        // The fold counts the unfinished lines the last draw showed too (2026-12-08, review #13): a prompt with no newline is a line on screen.
+        public void Ended(int unfinished)
         {
-            long total = Math.Max(0, session.Output.TotalLines - start);
+            long total = Math.Max(0, session.Output.TotalLines - start) + unfinished;
             screen.Post(() => screen._transcript.EndShellOutput(final: true, total));
         }
     }
@@ -13794,10 +13789,13 @@ internal sealed partial class ChatScreen
                     _toolsOfferedDirty = false;
                     _noToolsOffered = NoToolsOfferedNow();
                 }
-                // The downloads pane's ▶ and ⏵ under a reply, the update row's ✕ (2026-12-08, review #95, #96, #97): here, before the jobs' ends.
-                await DrainDownloadActsAsync().ConfigureAwait(false);
-                // The jobs behind the line that ended (2026-09-29): their lines, an embedded model's connect — here, never under a reply.
+                // The embedded downloads' ends, then the downloads pane's ▶ and ⏵ under a reply and the update row's ✕ (2026-12-08, review #95,
+                // #96, #97), then the line's next pick: ends before acts (review #65), so an act never reads a running pick that already ended.
+                await AdvanceEmbeddedAsync().ConfigureAwait(false);
+                // The jobs behind the line that ended (2026-09-29): their lines — here, never under a reply.
                 await _jobs.DrainAsync().ConfigureAwait(false);
+                // An installed pick's switch, parked by its end wherever that was handled (review #64, #66): an embedded model's connect, here.
+                await RunParkedSwitchAsync().ConfigureAwait(false);
                 if (await AnnounceAlertsAsync(cancellationToken).ConfigureAwait(false))
                 {
                     return 0;
@@ -15694,31 +15692,37 @@ internal sealed partial class ChatScreen
             UnqueuePick(row);
         }
 
-        if (_jobs.Running(BackgroundJobKind.EmbeddedDownload) && string.Equals(_downloading?.Id, model.Id, StringComparison.Ordinal))
+        // Keyed on the pick, not the job's slot (2026-12-08, review #67): a pick that finished before its end was handled still holds the line,
+        // and its queued end (a switch to the model being removed) is dropped by the stop. A parked switch to it goes too.
+        EmbeddedPick? running;
+        lock (_pickGate)
         {
-            EmbeddedPick? running;
-            lock (_pickGate)
+            running = string.Equals(_runningPick?.Model?.Id, model.Id, StringComparison.Ordinal) ? _runningPick : null;
+            if (running is not null)
             {
-                running = _runningPick;
                 _runningPick = null;
             }
 
+            if (string.Equals(_parkedSwitch?.Model?.Id, model.Id, StringComparison.Ordinal))
+            {
+                _parkedSwitch = null;
+            }
+        }
+
+        if (running is not null)
+        {
             await _jobs.StopAsync(BackgroundJobKind.EmbeddedDownload).ConfigureAwait(false);
             _downloading = null;
-            if (running is not null)
-            {
-                Downloads.DownloadRegistry.Current.Remove(running.Row.Id);
-            }
-
-            await StartNextEmbeddedAsync().ConfigureAwait(false);
+            Downloads.DownloadRegistry.Current.Remove(running.Row.Id);
         }
+
+        // The held model's removal lets go of the line (review #68); either way the next queued pick starts.
+        await ReleaseHoldAsync(held => string.Equals(held.Model?.Id, model.Id, StringComparison.Ordinal)).ConfigureAwait(false);
 
         // Its Paused rows of this run go too (2026-12-08, review #121): ▶ on one restarted the removed model from nothing, showing the old percent.
         if (_session.Embedded is { } embedded)
         {
-            string folder = Path.GetFullPath(EmbeddedLlm.EmbeddedModelCatalog.Folder(embedded.ModelsDirectory, model)).TrimEnd('\\', '/');
-            Downloads.DownloadRegistry.Current.RemoveWhere(e => e.State == Downloads.DownloadState.Paused && e.Kind == Downloads.DownloadKind.Model
-                && e.Target.Length > 0 && string.Equals(Path.GetFullPath(e.Target).TrimEnd('\\', '/'), folder, StringComparison.OrdinalIgnoreCase));
+            DropPausedRows(Downloads.DownloadKind.Model, EmbeddedLlm.EmbeddedModelCatalog.Folder(embedded.ModelsDirectory, model));
         }
     }
 
@@ -21130,7 +21134,16 @@ internal sealed partial class ChatScreen
                     DiagnosticLog.Debug(SessionsCategory, $"Session {SessionText.Id(id)} titled by the model: {title}");
                     if (_sessionId == id)
                     {
-                        RefreshSessionTitle();   // the rule follows at the pane's next tick; a conversation cleared meanwhile keeps nothing
+                        // The rule follows at the pane's next tick; a conversation cleared meanwhile keeps nothing. Posted to the turn task under a
+                        // turn, as the /usage Sessions tab's change is (2026-12-08, review #11), so the summary is written where the turn writes it.
+                        if (_turnRunning)
+                        {
+                            Post(RefreshSessionTitle);
+                        }
+                        else
+                        {
+                            RefreshSessionTitle();
+                        }
                     }
                 }
             }

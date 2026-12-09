@@ -951,6 +951,26 @@ public sealed class ObsidianVault
         DeleteCheck(target, out var plan, cancellationToken) ?? Delete(plan!, forGood: false);
 
     /// <summary>
+    /// <see cref="Delete(string, CancellationToken)"/> with a last word on the file (2026-12-08, review #34: the favorites' guard ran between the
+    /// check and the delete, outside the lock, so a rename in that gap deleted a file it never judged): the check, <paramref name="refuse"/> on the
+    /// file's full path and the delete, all under one hold of the vault's lock (it is reentrant). <paramref name="refuse"/>'s text, when it gives
+    /// one, is the answer and nothing moves.
+    /// </summary>
+    public string Delete(string target, Func<string, string?> refuse, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(refuse);
+        lock (_gate)
+        {
+            if (DeleteCheck(target, out var plan, cancellationToken) is { } refused)
+            {
+                return refused;
+            }
+
+            return refuse(plan!.Full) ?? Delete(plan, forGood: false);
+        }
+    }
+
+    /// <summary>
     /// <see cref="Delete(string, CancellationToken)"/>'s checks alone, under the lock and nothing moved (2026-12-03, <c>Private deletes</c>: the card
     /// can't wait inside the lock, and asks only for a delete that will go ahead): the refusal's text, or null with the <paramref name="plan"/>
     /// for <see cref="Delete(VaultDeletePlan, bool)"/>.

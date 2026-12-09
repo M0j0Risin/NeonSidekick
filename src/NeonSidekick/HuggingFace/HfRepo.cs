@@ -95,15 +95,19 @@ public sealed partial record HfRepo(
         return (b >= 10 ? Math.Round(b).ToString("0", CultureInfo.InvariantCulture) : Math.Round(b, 1).ToString("0.#", CultureInfo.InvariantCulture)) + "B";
     }
 
-    /// <summary>A context as a row shows it: <c>1M</c>, <c>256k</c>, <c>40k</c>.</summary>
+    /// <summary>
+    /// A context as a row shows it: <c>1M</c>, <c>256k</c>, <c>40k</c>, <c>1.5M</c>; the unit picked after the rounding (2026-12-08, review #63:
+    /// 1,048,000 tokens read <c>1023k</c>, a token more <c>1024k</c>), as <see cref="CountLabel"/> does.
+    /// </summary>
     public static string ContextLabel(long tokens)
     {
-        if (tokens >= 1 << 20 && tokens % (1 << 20) == 0)
+        double k = Math.Round(tokens / 1024.0);
+        if (k < 1024)
         {
-            return (tokens >> 20).ToString(CultureInfo.InvariantCulture) + "M";
+            return k.ToString("0", CultureInfo.InvariantCulture) + "k";
         }
 
-        return Math.Round(tokens / 1024.0).ToString("0", CultureInfo.InvariantCulture) + "k";
+        return Math.Round(tokens / (double)(1 << 20), 1).ToString("0.#", CultureInfo.InvariantCulture) + "M";
     }
 
     /// <summary>

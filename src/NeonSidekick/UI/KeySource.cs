@@ -81,6 +81,17 @@ public sealed class KeySource : IAnsiConsoleInput
     }
 
     /// <summary>
+    /// The source's next event, noted for <see cref="Arrived"/> (2026-12-08, review #33): every raw read goes through here, so a chord read by
+    /// <see cref="TakeQueued"/>, <see cref="ReadKey"/> or a drop of typed keys still counts as having reached the app.
+    /// </summary>
+    private InputEvent? ReadSource()
+    {
+        var e = _events.Read();
+        NoteArrived(e);
+        return e;
+    }
+
+    /// <summary>
     /// Notes a console event for <see cref="Arrived"/>: a key with Ctrl or Alt held, or a bare key that can be push-to-talk
     /// (<see cref="App.SettingsMenu.PushToTalkKeys"/>), the only keys the check asks about. Called where the console's events are read:
     /// <see cref="ReadInputAsync"/> and <see cref="WatchAsync"/>.
@@ -183,7 +194,7 @@ public sealed class KeySource : IAnsiConsoleInput
 
         try
         {
-            while (_events.IsAvailable && _events.Read() is { } queued)
+            while (_events.IsAvailable && ReadSource() is { } queued)
             {
                 if (!IsPress(queued))
                 {
@@ -750,6 +761,25 @@ public sealed class KeySource : IAnsiConsoleInput
     /// <summary>The MIDI lines queued and not yet taken (the tests wait on it).</summary>
     internal int PendingCommands => _commands.Count;
 
+    /// <summary>
+    /// The live row's text under a reply, null with none (2026-12-08, review #21: a test waits for an attach to land on it, never a fixed delay).
+    /// Read off the row's thread, so a read that races an edit gives null rather than throw.
+    /// </summary>
+    internal string? LiveRowTextForTests
+    {
+        get
+        {
+            try
+            {
+                return Volatile.Read(ref _editor)?.Text;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IndexOutOfRangeException)
+            {
+                return null;
+            }
+        }
+    }
+
     /// <summary>A MIDI line as a pane or the watcher takes it to run (the screen flashes it); the idle line's flashes from its <c>Shortcut</c>.</summary>
     public Action<string>? MidiTaken { get; set; }
 
@@ -768,7 +798,7 @@ public sealed class KeySource : IAnsiConsoleInput
             while (true)
             {
                 bool buffered = _buffer.Count > 0;
-                var e = buffered ? _buffer.Peek() : _events.IsAvailable ? _events.Read() : null;
+                var e = buffered ? _buffer.Peek() : _events.IsAvailable ? ReadSource() : null;
                 if (e is null)
                 {
                     return null;
@@ -895,7 +925,7 @@ public sealed class KeySource : IAnsiConsoleInput
         while (true)
         {
             DropMouse();
-            var e = _events.Read();
+            var e = ReadSource();
             if (!SpentOnHook(e))
             {
                 return e is InputEvent.Key key ? key.Info : null;
@@ -984,8 +1014,14 @@ public sealed class KeySource : IAnsiConsoleInput
         OnWatch?.Invoke();
         cancel ??= IsTurnCancel;
         bool accepted = false;
+        // An outer watch this one runs inside (2026-12-08, review #10: the load's wait under a turn): its state comes back at the end, so a
+        // request posted after the inner one ended still finds a watcher.
+        bool outerWatching;
+        bool outerEscCancels;
         lock (_requestGate)
         {
+            outerWatching = _watching;
+            outerEscCancels = _watchEscCancels;
             _watching = true;
             _watchEscCancels = cancel(s_escape);
             _pressed = false;
@@ -1082,8 +1118,7 @@ public sealed class KeySource : IAnsiConsoleInput
                     InputEvent? e;
                     try
                     {
-                        e = _events.Read();
-                        NoteArrived(e);
+                        e = ReadSource();
                     }
                     catch (InvalidOperationException)
                     {
@@ -1274,10 +1309,12 @@ public sealed class KeySource : IAnsiConsoleInput
             // or an ask_user request posted after it would wait for a watcher that is gone.
             lock (_requestGate)
             {
-                // A request the watcher never reached is cancelled, never left for the next turn; so is a press (2026-11-12).
-                _watching = false;
+                // A request the watcher never reached is cancelled, never left for the next turn; so is a press (2026-11-12). Under an outer
+                // watch (review #10) both stay for it, and its state comes back.
+                _watching = outerWatching;
+                _watchEscCancels = outerEscCancels;
                 _pressed = false;
-                while (_requests.TryDequeue(out var request))
+                while (!outerWatching && _requests.TryDequeue(out var request))
                 {
                     request.Done.TrySetCanceled();
                 }

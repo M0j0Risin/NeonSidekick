@@ -87,6 +87,25 @@ public sealed class DownloadsMenuTests : IDisposable
     /// The delete and purge questions say where the files go (2026-12-08, review #72): the bin by its own name with <c>File deletes to Recycle
     /// bin</c> on, "deleted for good" with it off.
     /// </summary>
+    /// <summary>
+    /// Review #45 (2026-12-08): the cursor follows its row by key; else the same download in its new shape (a fresh id, same kind and target);
+    /// else the nearest row that isn't a heading at the old place.
+    /// </summary>
+    [Fact]
+    public void TheCursor_FollowsTheRow_ThenTheSameDownload_ThenTheNearestRow()
+    {
+        var a = new DownloadEntry(1, "A", DownloadKind.Model, DownloadState.Running) { Target = "C:/models/a" };
+        var b = new DownloadEntry(2, "B", DownloadKind.Model, DownloadState.Queued) { Target = "C:/models/b" };
+        var lines = new List<DownloadsMenu.Line> { new("Running", null, null), new(null, a, null), new("Queued", null, null), new(null, b, null) };
+
+        Assert.Equal(3, DownloadsMenu.CursorOf(lines, "r:2"));
+        var oldB = new DownloadsMenu.Line(null, b with { Id = 7, State = DownloadState.Paused }, null);
+        Assert.Equal(3, DownloadsMenu.CursorOf(lines, oldB.Key, oldB, lastRow: 1));   // id 7 is gone; B by its kind and target
+        var gone = new DownloadsMenu.Line(null, new DownloadEntry(9, "C", DownloadKind.Voice, DownloadState.Done) { Target = "C:/voices" }, null);
+        Assert.Equal(3, DownloadsMenu.CursorOf(lines, gone.Key, gone, lastRow: 2));   // the heading at 2: the nearest row after it
+        Assert.Equal(1, DownloadsMenu.CursorOf(lines, gone.Key, gone, lastRow: 0));
+    }
+
     [Fact]
     public void TheDeleteQuestions_SayWhereTheFilesGo()
     {
@@ -94,7 +113,9 @@ public sealed class DownloadsMenuTests : IDisposable
         Assert.Equal("Delete Muse (400 B)? It goes to the " + bin + ".", DownloadText.DeletePrompt("Muse", 400, toBin: true));
         Assert.Equal("Delete Muse (400 B)? It is deleted for good.", DownloadText.DeletePrompt("Muse", 400, toBin: false));
         Assert.Equal("Delete 2 orphaned partials (800 B)? They go to the " + bin + ".", DownloadText.PurgePrompt(2, 800, toBin: true));
-        Assert.Equal("Delete 1 orphaned partial (400 B)? They are deleted for good.", DownloadText.PurgePrompt(1, 400, toBin: false));
+        Assert.Equal("Delete 1 orphaned partial (400 B)? It is deleted for good.", DownloadText.PurgePrompt(1, 400, toBin: false));
+        Assert.Equal("Delete 1 orphaned partial (400 B)? It goes to the " + bin + ".", DownloadText.PurgePrompt(1, 400, toBin: true));
+        Assert.Equal("Delete 2 orphaned partials (800 B)? They are deleted for good.", DownloadText.PurgePrompt(2, 800, toBin: false));
     }
 
     /// <summary>

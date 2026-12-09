@@ -164,22 +164,8 @@ public sealed class ProcessTool : AIFunction
                 long cursor = session!.PollCursor;
                 IShellRunView? view = null;
                 // Lines dropped from the buffer before a draw could show them are said, not passed over (2026-12-08, review fix #32); the last draw
-                // takes the streams' unfinished lines too, a prompt with no newline the model's answer shows (review fix #69).
-                void Draw(bool last = false)
-                {
-                    if (view is null)
-                    {
-                        return;
-                    }
-
-                    var lines = session.Output.Since(cursor, out cursor, out long skipped);
-                    if (skipped > 0)
-                    {
-                        view.Gap(skipped);
-                    }
-
-                    view.Lines(last ? [.. lines, .. session.Output.Unfinished()] : lines);
-                }
+                // takes the streams' unfinished lines too, a prompt with no newline the model's answer shows (review fix #69). ShellRunDraw's.
+                int Draw(bool last = false) => ShellRunDraw.Draw(view, session.Output, ref cursor, last);
 
                 session.ModelWaiting = true;
                 try
@@ -195,8 +181,7 @@ public sealed class ProcessTool : AIFunction
                     session.ModelWaiting = false;
                     if (view is not null)
                     {
-                        Draw(last: true);
-                        view.Ended();
+                        view.Ended(Draw(last: true));
                     }
                 }
 

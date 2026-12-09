@@ -63,8 +63,8 @@ public static class DownloadPartials
             Diagnostics.DiagnosticLog.Warn("Downloads", "The partials scan stopped: " + ex.Message);
         }
 
-        // One row per model: a shared partial of several models is named for the first in catalog order, and a model's weights and its shared
-        // partials stay separate rows only when they are different files.
+        // One row per model: a shared partial of several models is named for the first of them with its weights on disk, else the first in
+        // catalog order (SharedOwner), and a model's weights and its shared partials stay separate rows only when they are different files.
         return [.. found.Where(p => !p.Orphan), .. found.Where(p => p.Orphan)];
     }
 

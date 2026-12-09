@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using NeonSidekick.UI;
@@ -65,7 +64,9 @@ public sealed partial class BackgroundJobs
 
     private readonly Job?[] _slots = new Job?[Kinds.Length];
     // The job with its end (2026-12-03, the review's #52): a stop after the end was queued (its slot already free) drops it here, never delivered.
-    private readonly ConcurrentQueue<(Job Job, JobOutcome Outcome)> _done = new();
+    // A list under its own lock, not a queue (2026-12-08, review #64): DrainAsync(kind) takes one kind's ends out and keeps the rest in order.
+    private readonly List<(Job Job, JobOutcome Outcome)> _done = [];
+    private readonly Lock _doneGate = new();
     private readonly Action _signal;
     private readonly TimeProvider _time;
 
@@ -195,13 +196,44 @@ public sealed partial class BackgroundJobs
     }
 
     /// <summary>Whether an end waits for <see cref="DrainAsync"/>: the idle read's arm-time check, so one queued before the read armed is not lost.</summary>
-    public bool HasCompletions => !_done.IsEmpty;
+    public bool HasCompletions
+    {
+        get
+        {
+            lock (_doneGate)
+            {
+                return _done.Count > 0;
+            }
+        }
+    }
 
     /// <summary>Runs the queued ends on the caller's thread (the loop), oldest first.</summary>
-    public async Task DrainAsync()
+    public Task DrainAsync() => DrainWhereAsync(null);
+
+    /// <summary>
+    /// Runs only <paramref name="kind"/>'s queued ends, oldest first, the others left in order for the loop top (2026-12-08, review #64: the
+    /// downloads pane moves the embedded line on while it holds the screen).
+    /// </summary>
+    public Task DrainAsync(BackgroundJobKind kind) => DrainWhereAsync(kind);
+
+    // One end taken under the lock per round, its OnDone run outside it.
+    private async Task DrainWhereAsync(BackgroundJobKind? kind)
     {
-        while (_done.TryDequeue(out var done))
+        while (true)
         {
+            (Job Job, JobOutcome Outcome) done;
+            lock (_doneGate)
+            {
+                int at = kind is { } only ? _done.FindIndex(d => d.Job.Kind == only) : (_done.Count > 0 ? 0 : -1);
+                if (at < 0)
+                {
+                    return;
+                }
+
+                done = _done[at];
+                _done.RemoveAt(at);
+            }
+
             if (done.Job.Dropped)
             {
                 continue;
@@ -296,11 +328,14 @@ public sealed partial class BackgroundJobs
     public async Task StopAsync(BackgroundJobKind kind)
     {
         // An end already queued for this kind is dropped too (2026-12-03, the review's #52): Complete frees the slot right after queueing it.
-        foreach (var (queued, _) in _done)
+        lock (_doneGate)
         {
-            if (queued.Kind == kind)
+            foreach (var (queued, _) in _done)
             {
-                queued.Dropped = true;
+                if (queued.Kind == kind)
+                {
+                    queued.Dropped = true;
+                }
             }
         }
 
@@ -344,7 +379,11 @@ public sealed partial class BackgroundJobs
 
         LogEnd(job, outcome.End, dropped: false);
         job.Cts.Dispose();
-        _done.Enqueue((job, outcome));
+        lock (_doneGate)
+        {
+            _done.Add((job, outcome));
+        }
+
         Interlocked.CompareExchange(ref _slots[(int)job.Kind], null, job);
         _signal();
     }

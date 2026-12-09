@@ -55,7 +55,8 @@ public static class OfficeComments
     /// <summary>
     /// How many comments a read of the sheet lists, counted by streaming its parts with no DOM and no persons (2026-12-06, review #31: the
     /// overview parsed every part of every sheet whole): the threaded comments with no parent and a cell, plus the notes whose cell holds no
-    /// threaded comment (those are its placeholders), as <see cref="OfSheet"/> lists them.
+    /// threaded comment (those are its placeholders), as <see cref="OfSheet"/> lists them. A part counts only when it reads whole (2026-12-08,
+    /// review #39: one that failed half-way counted what it held before the fault, which <see cref="OfSheet"/>'s whole load never lists).
     /// </summary>
     public static int Count(OfficePackage package, string sheetPart)
     {
@@ -64,26 +65,36 @@ public static class OfficeComments
         int count = 0;
         foreach (string part in PartNames(package, sheetPart, "threadedComment"))
         {
-            Stream(package, part, reader =>
+            int found = 0;
+            var cells = new List<(int, int)>();
+            if (Stream(package, part, reader =>
             {
                 if (reader.LocalName == "threadedComment" && reader.GetAttribute("parentId") is not { Length: > 0 }
                     && CellReference.TryParseCell(reader.GetAttribute("ref"), out int column, out int row))
                 {
-                    count++;
-                    threadedCells.Add((column, row));
+                    found++;
+                    cells.Add((column, row));
                 }
-            });
+            }))
+            {
+                count += found;
+                threadedCells.UnionWith(cells);
+            }
         }
 
         foreach (string part in PartNames(package, sheetPart, "comments"))
         {
-            Stream(package, part, reader =>
+            int found = 0;
+            if (Stream(package, part, reader =>
             {
                 if (reader.LocalName == "comment" && CellReference.TryParseCell(reader.GetAttribute("ref"), out int column, out int row) && !threadedCells.Contains((column, row)))
                 {
-                    count++;
+                    found++;
                 }
-            });
+            }))
+            {
+                count += found;
+            }
         }
 
         return count;
@@ -246,12 +257,15 @@ public static class OfficeComments
     private static IEnumerable<string> PartNames(OfficePackage package, string part, string kind) =>
         package.Rels(part).Where(r => !r.External && r.Is(kind) && package.Has(r.Target)).Select(r => r.Target);
 
-    /// <summary>A part's elements streamed to <paramref name="element"/>, start tags only; a part that won't read stops where it fails, as <see cref="Load"/> passes it over.</summary>
-    private static void Stream(OfficePackage package, string part, Action<XmlReader> element)
+    /// <summary>
+    /// A part's elements streamed to <paramref name="element"/>, start tags only; true when it read whole. A part that won't read stops where it
+    /// fails and gives false, so the caller drops what it saw, as <see cref="Load"/> passes such a part over (review #39).
+    /// </summary>
+    private static bool Stream(OfficePackage package, string part, Action<XmlReader> element)
     {
         try
         {
-            OfficePackage.Guard(part, () =>
+            return OfficePackage.Guard(part, () =>
             {
                 using var reader = package.Whole(part);
                 while (reader.Read())
@@ -267,7 +281,7 @@ public static class OfficeComments
         }
         catch (Exception ex) when (ex is OfficeReadException or XmlException or IOException or InvalidDataException)
         {
-            // A part that won't read counts what it held before the fault: comments never make a sheet damaged.
+            return false;   // comments never make a sheet damaged
         }
     }
 

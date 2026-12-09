@@ -178,6 +178,8 @@ internal sealed class DownloadsMenu
     {
         var partials = _host.ScanPartials();
         string? key = null;
+        Line? last = null;
+        int lastRow = -1;
         string scannedAt = Fingerprint(_registry.Snapshot());
         try
         {
@@ -193,7 +195,7 @@ internal sealed class DownloadsMenu
                 }
 
                 var lines = Lines(entries, partials, _host.QueuedRows());
-                int cursor = CursorOf(lines, key);
+                int cursor = CursorOf(lines, key, last, lastRow);
                 var under = cursor >= 0 && cursor < lines.Count ? lines[cursor] : null;
                 var acts = ActsFor(under, under?.Entry is { } ue && _host.CanResume(ue, under.Partial), AnyToClear(entries, partials), partials.Any(p => p.Orphan));
                 var page = PageOf(lines, acts, partials);
@@ -205,20 +207,36 @@ internal sealed class DownloadsMenu
 
                 var at = pick.Row >= 0 && pick.Row < lines.Count ? lines[pick.Row] : null;
                 key = at?.Key ?? key;
+                last = at ?? last;
+                lastRow = pick.Row;
                 if (pick.Refresh)
                 {
+                    // Each tick moves the embedded line on where the user is (2026-12-08, review #64): a pick's end no longer waits for the pane's Esc.
+                    if (_host.Settle is { } tick)
+                    {
+                        await tick().ConfigureAwait(false);
+                    }
+
                     continue;
                 }
 
                 if (pick.Move != 0 && at?.Entry is { State: DownloadState.Queued } moved)
                 {
-                    _host.Move(moved.Id, Math.Sign(pick.Move));
+                    // Shift/Alt+Home/End to the top or the bottom of the line (2026-12-08, review #47), a step at a time until the host says no.
+                    int step = Math.Sign(pick.Move);
+                    int steps = pick.Move is int.MinValue or int.MaxValue ? lines.Count : 1;
+                    for (int i = 0; i < steps && _host.Move(moved.Id, step); i++)
+                    {
+                    }
+
                     continue;
                 }
 
-                if (pick.Button >= 0 && pick.Button < acts.Count)
+                // Del (review #47): ✕ on a queued pick, 🗑️ on a partial, asking as those do.
+                var act = pick.Remove ? RemoveAct(at) : pick.Button >= 0 && pick.Button < acts.Count ? acts[pick.Button] : (Act?)null;
+                if (act is { } chosen)
                 {
-                    await DoAsync(acts[pick.Button], at, partials, cancellationToken).ConfigureAwait(false);
+                    await DoAsync(chosen, at, partials, cancellationToken).ConfigureAwait(false);
                     if (_host.Settle is { } settle)
                     {
                         await settle().ConfigureAwait(false);
@@ -262,9 +280,19 @@ internal sealed class DownloadsMenu
         };
     }
 
-    // The row the key names, else the first row that isn't a heading.
-    private static int CursorOf(IReadOnlyList<Line> lines, string? key)
+    // Del's act on a row: ✕ for a queued pick, 🗑️ for a partial; none for anything else.
+    private static Act? RemoveAct(Line? line) =>
+        line?.Partial is not null ? Act.Delete : line?.Entry is { State: DownloadState.Queued } ? Act.Cancel : null;
+
+    /// <summary>
+    /// Where the cursor goes on a rebuild (2026-12-08, review #45): the row <paramref name="key"/> names; else the same download in its new shape
+    /// (a paused row now its partial on disk, a partial now resuming as a row, a row given a fresh id: <see cref="DownloadPartials.SameDownload"/>
+    /// both ways, or the same kind and target); else the nearest row that isn't a heading at <paramref name="lastRow"/>, as <c>/process</c> does;
+    /// else the first such row. Pure.
+    /// </summary>
+    internal static int CursorOf(IReadOnlyList<Line> lines, string? key, Line? last = null, int lastRow = -1)
     {
+        ArgumentNullException.ThrowIfNull(lines);
         if (key is not null)
         {
             for (int i = 0; i < lines.Count; i++)
@@ -272,6 +300,34 @@ internal sealed class DownloadsMenu
                 if (lines[i].Key == key)
                 {
                     return i;
+                }
+            }
+        }
+
+        if (last?.Entry is { } was)
+        {
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (lines[i].Entry is { } now && SameThing(was, last.Partial, now, lines[i].Partial))
+                {
+                    return i;
+                }
+            }
+        }
+
+        if (lastRow >= 0 && lines.Count > 0)
+        {
+            int at = Math.Clamp(lastRow, 0, lines.Count - 1);
+            for (int d = 0; d < lines.Count; d++)
+            {
+                if (at + d < lines.Count && lines[at + d].Heading is null)
+                {
+                    return at + d;
+                }
+
+                if (at - d >= 0 && lines[at - d].Heading is null)
+                {
+                    return at - d;
                 }
             }
         }
@@ -286,6 +342,16 @@ internal sealed class DownloadsMenu
 
         return 0;
     }
+
+    // One download in two shapes: a row and the partial it left (either way round), or two rows of one kind and target.
+    private static bool SameThing(DownloadEntry was, PartialFile? wasPartial, DownloadEntry now, PartialFile? nowPartial) =>
+        (wasPartial, nowPartial) switch
+        {
+            (null, { } p) => DownloadPartials.SameDownload(was, p),
+            ({ } p, null) => DownloadPartials.SameDownload(now, p),
+            (null, null) => was.Kind == now.Kind && was.Target.Length > 0 && string.Equals(was.Target, now.Target, StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
 
     // What a rescan follows: each row's id and state.
     private static string Fingerprint(IReadOnlyList<DownloadEntry> entries) =>
@@ -346,7 +412,7 @@ internal sealed class DownloadsMenu
     /// <summary>
     /// One act on the row it was picked for. A registry row is read again first and the act checked against what it takes now (2026-12-08, review
     /// #75: a key typed ahead after ↓ ran the act the old row offered on the new one, a ▶ on a running download picking it twice); gone, or no
-    /// longer offering it, nothing happens.
+    /// longer offering it, nothing happens. A partial's row is checked the same way (review #62: a ✕ typed ahead onto a partial).
     /// </summary>
     private async Task DoAsync(Act act, Line? line, IReadOnlyList<PartialFile> partials, CancellationToken cancellationToken)
     {
@@ -362,6 +428,11 @@ internal sealed class DownloadsMenu
             {
                 return;
             }
+        }
+        else if (line?.Entry is { Id: < 0 } partialRow && act is Act.Pause or Act.Resume or Act.Cancel or Act.StartNow or Act.Delete
+            && !ActsFor(line, _host.CanResume(partialRow, line.Partial), anyFinished: false, anyOrphans: false).Contains(act))
+        {
+            return;
         }
 
         var entry = line?.Entry;
@@ -454,12 +525,8 @@ internal sealed class DownloadsMenu
         int deleted = 0;
         foreach (var orphan in orphans)
         {
-            // Checked again right before each delete: a download may have started writing it since the scan.
-            if (_registry.IsRunning(orphan.Path))
-            {
-                continue;
-            }
-
+            // The host checks again right before each delete (a download may have started writing it since the scan) and refuses with
+            // DownloadText.DownloadingNow, said as any failure (2026-12-08, review #22: it was skipped without a word).
             if (_host.Delete(orphan) is { } failure)
             {
                 Sink.Error(DownloadText.DeleteFailed(orphan.Name, failure));

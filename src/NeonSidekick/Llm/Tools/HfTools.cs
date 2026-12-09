@@ -67,10 +67,10 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
             return _hub.Sentence(outcome);
         }
 
-        // catalog/installed list every catalog repo, as the pane does (2026-12-08, P8 Item #1), with a cache of this call's own; then the sort's
-        // local order over the merged list (P8 Items #1, #4 and #5: repo and model ask by downloads and sort here).
+        // catalog/installed list every catalog repo, as the pane does (2026-12-08, P8 Item #1), with the hub's catalog cache (review #29); then the
+        // sort's local order over the merged list (P8 Items #1, #4 and #5: repo and model ask by downloads and sort here).
         var rows = fit.Service
-            ? await _hub.CatalogFillAsync(outcome.Value!, query, fit.Local, new Dictionary<string, HfRepo>(StringComparer.OrdinalIgnoreCase), cancellationToken).ConfigureAwait(false)
+            ? await _hub.CatalogFillAsync(outcome.Value!, query, fit.Local, _hub.CatalogCache(), cancellationToken).ConfigureAwait(false)
             : outcome.Value!;
         var loaded = HfSearch.SortLocally(rows.Where(r => !gguf || r.IsChat).ToList(), sort.Title);
         var shown = loaded.Where(r => HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).ToList();

@@ -21,7 +21,14 @@ public sealed class FakeShellRunView : IShellRunView
         Lines.AddRange(lines.Select(l => l.Text));
     }
 
-    void IShellRunView.Ended() => Ended++;
+    void IShellRunView.Ended(int unfinished)
+    {
+        Ended++;
+        Unfinished += unfinished;
+    }
+
+    /// <summary>The unfinished lines the last draws showed, as each end reported them (2026-12-08, review #13), summed.</summary>
+    public int Unfinished { get; private set; }
 
     /// <summary>The lines the views were told were dropped before they were shown (2026-12-08, review fix #32), summed.</summary>
     public long Gaps { get; private set; }

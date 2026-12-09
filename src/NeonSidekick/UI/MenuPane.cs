@@ -126,6 +126,13 @@ public sealed record MenuFooter(string Text, string? Last = null)
     /// in its row, and the band shows it whole above the brief); null for none. The text takes the rows it leaves.
     /// </summary>
     public string? First { get; init; }
+
+    /// <summary>
+    /// A line laid out after <see cref="First"/>, wrapped by cells on its own rows (2026-12-08, review #12: the changed page's whole
+    /// <c>Default: …</c>, which rode at the end of <see cref="First"/> and was the part a long value's rows pushed out). Its rows are kept before
+    /// <see cref="First"/> takes what is left, so it always shows; null for none.
+    /// </summary>
+    public string? Lead { get; init; }
 }
 
 /// <summary>
@@ -300,15 +307,6 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     /// pane too; <c>Button</c> is a page button's index (a hidden one). A row cut too short to hold it has no link. Null (every other page): none.
     /// </summary>
     public (string Text, int Button)? CaptionLink { get; init; }
-
-    /// <summary>
-    /// Dim lines under the list (2026-12-07, the user's ask: <c>/hf</c>'s fit legend under <c>▲ n–m of N</c>, as <c>/server</c>'s is under its grid,
-    /// with an empty row between them): after the rows and the more row, one empty row, then one row per line, each cut with an ellipsis (never
-    /// wrapped, so the count holds), indented as the more row is. They give way first on a short window (<see cref="MenuPane.NoteFits"/>): with
-    /// fewer than <see cref="MenuPane.CaptionKeepRows"/> list rows left under them (or the list's own count, when shorter), neither the empty row
-    /// nor the lines are drawn. No click lands on them. Null (every other page): none, and no empty row.
-    /// </summary>
-    public string? ListNote { get; init; }
 
     /// <summary>
     /// A caret in the <see cref="Filter"/> (2026-12-06, the user's ask: <c>/hf</c>'s ←/→ move in its search): its index in the text, on for this
@@ -681,14 +679,18 @@ public sealed class MenuPane : INoticeSink
         ArgumentNullException.ThrowIfNull(footer);
         int room = footer.Last is null ? slabRows : slabRows - 1;
         var rows = new List<string>();
-        if (footer.First is { } first && room > 1)
+        // The lead's rows kept first (2026-12-08, review #12), leaving the brief a row at least, so a long First can't push it out.
+        var leadRows = footer.Lead is { } lead && room > 1 ? CellRows(lead, width, room - 1) : [];
+        if (footer.First is { } first && room - leadRows.Count > 1)
         {
             // The whole value first (2026-12-07), leaving the brief a row at least: none at all when the slab has no row to spare (2026-12-08,
             // review fix #15: at one row it pushed the brief out, at none it left the text a negative count). Wrapped by cells, never by words, so
             // a value's own spacing shows as it is (review fix #86: the word wrap read runs of blanks as one).
-            rows.AddRange(CellRows(first, width, room - 1));
-            room -= rows.Count;
+            rows.AddRange(CellRows(first, width, room - 1 - leadRows.Count));
         }
+
+        rows.AddRange(leadRows);
+        room -= rows.Count;
 
         string text = footer.Layout?.Invoke(room) ?? footer.Text;
         rows.AddRange(footer.KeepLines ? KeptLines(text, width, room) : CaptionRows(text, width, room));
@@ -772,27 +774,6 @@ public sealed class MenuPane : INoticeSink
     /// </summary>
     public static int CaptionRoom(int contentRows, int stripRows, int statusRows, int footerRows, int listRows) =>
         Math.Max(CaptionMaxRows, contentRows - stripRows - statusRows - footerRows - Math.Min(Math.Max(0, listRows), CaptionKeepRows));
-
-    /// <summary>
-    /// The rows a page's <see cref="MenuPage.ListNote"/> takes, its empty row and its lines; 0 for none (2026-12-07). Pure.
-    /// </summary>
-    public static int NoteRows(MenuPage page)
-    {
-        ArgumentNullException.ThrowIfNull(page);
-        return page.ListNote is { } note ? 1 + note.Split('\n').Length : 0;
-    }
-
-    /// <summary>
-    /// Whether the <see cref="MenuPage.ListNote"/> is drawn in <paramref name="capacity"/> list rows (2026-12-07): only while it leaves the list
-    /// <see cref="SlabRows"/>' own keep (three rows and the more row, or the list's count when shorter), so on a short window the note gives way
-    /// first, as the fit legend did as the caption's first cut. Pure.
-    /// </summary>
-    public static bool NoteFits(MenuPage page, int capacity)
-    {
-        ArgumentNullException.ThrowIfNull(page);
-        int keep = Math.Min(Math.Max(1, page.Rows.Count), CaptionKeepRows);
-        return NoteRows(page) > 0 && capacity - NoteRows(page) >= keep;
-    }
 
     /// <summary>The window height assumed when the console reports none (the mention list sizes by it too).</summary>
     public const int DefaultHeight = 24;
@@ -2414,12 +2395,10 @@ public sealed class MenuPane : INoticeSink
 
         // A grid tab (2026-10-10) is as tall as its lines. A page that keeps its caption's lines (2026-12-06, /hf: blank rows and a note of two
         // lines) is measured as CaptionLayout draws it, the note and its blank too, so its height doesn't jump between sorts.
-        // A note under the list (2026-12-07, MenuPage.ListNote) is measured with it: its empty row and its lines.
         int Body(MenuTab tab) => (tab.Caption is { } text
                 ? page.CaptionKeepLines ? CaptionLayout(page with { Caption = text }, width, captionMaxRows).Count : CaptionRows(text, width, captionMaxRows).Count
                 : 0)
-            + (page.Grid is { } grid ? MenuGrid.Lay(tab.Rows.Count, tab.Headings, r => tab.Rows[r].Length == 0, grid.Columns(width)).Count : tab.Rows.Count)
-            + NoteRows(page);
+            + (page.Grid is { } grid ? MenuGrid.Lay(tab.Rows.Count, tab.Headings, r => tab.Rows[r].Length == 0, grid.Columns(width)).Count : tab.Rows.Count);
     }
 
     /// <summary>
@@ -2467,9 +2446,6 @@ public sealed class MenuPane : INoticeSink
         int slab = page.Footer is null ? 0 : SlabRows(page, content, header);
         footer = page.Footer is null ? 0 : FooterRuleRows + slab;
         int capacity = content - header - footer;
-        // The note under the list (2026-12-07, MenuPage.ListNote) gives way first: drawn only while it leaves the list its keep.
-        int noteRows = NoteFits(page, capacity) ? NoteRows(page) : 0;
-        capacity -= noteRows;
         bool more;
         if (page.Grid is { } grid)
         {
@@ -2504,14 +2480,14 @@ public sealed class MenuPane : INoticeSink
         }
         _moreShown = more;
         // The second strip (2026-10-10) is drawn in the header but counts in the tab's body height: the padding is the less by it.
-        int pad = Math.Min(TabBodyRows(page, Width, captionMax) - _subRows, _captionRows + Math.Max(0, capacity) + noteRows)
-            - (_captionRows + _shown + (more ? 1 : 0) + noteRows);
+        int pad = Math.Min(TabBodyRows(page, Width, captionMax) - _subRows, _captionRows + Math.Max(0, capacity))
+            - (_captionRows + _shown + (more ? 1 : 0));
         if (_sideWidth > 0)
         {
             // The side column's rows under the title, at least SideMinRows within the cap: a short list is padded to them. A page's own SideRows
             // (2026-11-24) counts the footer band, which sits outside body and room, so the band is taken off it.
-            int body = header - _stripRows + _shown + (more ? 1 : 0) + noteRows + Math.Max(0, pad);
-            int room = header - _stripRows + Math.Max(0, capacity) + noteRows;
+            int body = header - _stripRows + _shown + (more ? 1 : 0) + Math.Max(0, pad);
+            int room = header - _stripRows + Math.Max(0, capacity);
             int want = Math.Max(SideMinRows, page.SideRows - footer);
             pad = Math.Max(0, pad) + Math.Clamp(want - body, 0, Math.Max(0, room - body));
         }
@@ -2561,17 +2537,6 @@ public sealed class MenuPane : INoticeSink
         else if (more)
         {
             lines.Add(new Markup(Theme.DimMarkup(NoPointer + MoreHint(_first, _shown, page.Rows.Count))));
-        }
-
-        if (noteRows > 0)
-        {
-            // The note under the list (2026-12-07): one empty row (a space, as the spacer: an empty Text collapses), then its lines, dim, each
-            // one row cut with an ellipsis. No click lands here: the more row's click is the row right under the shown ones, and only while shown.
-            lines.Add(new Text(" "));
-            foreach (var line in page.ListNote!.Split('\n'))
-            {
-                lines.Add(new Markup(Theme.DimMarkup(NoPointer + line)).Overflow(Overflow.Ellipsis));
-            }
         }
 
         if (footer > 0)

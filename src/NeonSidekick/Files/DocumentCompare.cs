@@ -102,7 +102,12 @@ public static partial class DocumentCompare
         return Split(pieces);
     }
 
-    /// <summary>The changes turning <paramref name="old"/> into <paramref name="new"/>: empty when their sentences are the same, null when too different to compare.</summary>
+    /// <summary>
+    /// The changes turning <paramref name="old"/> into <paramref name="new"/>: empty when their sentences are the same, null when too different to
+    /// compare. The diff runs on each sentence's <see cref="Key"/>, which drops the hyphens a line's end may have made or taken; a pair the keys
+    /// call the same but whose words differ by a hyphen is still a change (2026-12-08, review #4: <c>re-sign</c> to <c>resign</c> read as no
+    /// change), unless one side's word was joined over a line's end (its <see cref="SoftHyphen"/>), which is all the key forgives.
+    /// </summary>
     public static Result? Compare(IReadOnlyList<Unit> old, IReadOnlyList<Unit> @new)
     {
         ArgumentNullException.ThrowIfNull(old);
@@ -117,8 +122,25 @@ public static partial class DocumentCompare
 
         var result = new List<Hunk>(hunks.Count);
         int removed = 0, added = 0;
+        int pi = 0, pj = 0;
+
+        // The pairs between the hunks, the same by their keys: one whose words differ by a hyphen is a hunk of its own.
+        void Between(int oldEnd, int newEnd)
+        {
+            for (; pi < oldEnd && pj < newEnd; pi++, pj++)
+            {
+                if (HyphenChange(old, pi, @new, pj))
+                {
+                    result.Add(new Hunk(WhereOf(old, pi), WhereOf(@new, pj), ["- " + TextOf(old, pi, ""), "+ " + TextOf(@new, pj, "")]));
+                    removed++;
+                    added++;
+                }
+            }
+        }
+
         foreach (var hunk in hunks)
         {
+            Between(hunk.OldStart - 1, hunk.NewStart - 1);
             int i = hunk.OldStart - 1;
             int j = hunk.NewStart - 1;
             string? oldWhere = null, newWhere = null;
@@ -128,6 +150,16 @@ public static partial class DocumentCompare
             {
                 switch (line[0])
                 {
+                    case ' ' when HyphenChange(old, i, @new, j):
+                        oldWhere ??= WhereOf(old, i);
+                        newWhere ??= WhereOf(@new, j);
+                        lines.Add("- " + TextOf(old, i, line));
+                        lines.Add("+ " + TextOf(@new, j, line));
+                        removed++;
+                        added++;
+                        i++;
+                        j++;
+                        break;
                     case ' ':
                         oldContext ??= WhereOf(old, i);
                         newContext ??= WhereOf(@new, j);
@@ -152,14 +184,29 @@ public static partial class DocumentCompare
 
             // A side with nothing removed (or added) is placed by its context sentence, else where the change falls.
             result.Add(new Hunk(oldWhere ?? oldContext ?? WhereOf(old, hunk.OldStart - 1), newWhere ?? newContext ?? WhereOf(@new, hunk.NewStart - 1), lines));
+            pi = i;
+            pj = j;
         }
 
+        Between(old.Count, @new.Count);
         return new Result(result, removed, added);
     }
 
-    // The sentence as its side wrote it, by its index; the diff line's own (the key) should the index ever fall outside.
+    /// <summary>
+    /// What a join over a line's end leaves in place of the hyphen it dropped (2026-12-08, review #4): the sentence keeps the mark that a hyphen
+    /// was there, the key and the shown text drop it. A source's own soft hyphen means the same, and counts as a join.
+    /// </summary>
+    public const char SoftHyphen = '\u00AD';
+
+    // Two sentences the keys match whose words still differ by a hyphen, neither joined over a line's end (review #4).
+    private static bool HyphenChange(IReadOnlyList<Unit> old, int i, IReadOnlyList<Unit> @new, int j) =>
+        i >= 0 && i < old.Count && j >= 0 && j < @new.Count
+        && !old[i].Text.Contains(SoftHyphen) && !@new[j].Text.Contains(SoftHyphen)
+        && !string.Equals(old[i].Text, @new[j].Text, StringComparison.Ordinal);
+
+    // The sentence as its side wrote it, by its index, a join's mark left out; the diff line's own (the key) should the index ever fall outside.
     private static string TextOf(IReadOnlyList<Unit> units, int index, string line) =>
-        index >= 0 && index < units.Count ? units[index].Text : line[1..];
+        index >= 0 && index < units.Count ? units[index].Text.Replace(SoftHyphen.ToString(), "", StringComparison.Ordinal) : line.Length > 0 ? line[1..] : "";
 
     private static string WhereOf(IReadOnlyList<Unit> units, int index) =>
         units.Count == 0 ? CompareText.Start : units[Math.Clamp(index, 0, units.Count - 1)].Where;
@@ -199,7 +246,7 @@ public static partial class DocumentCompare
                 }
                 else if (sb.Length >= 2 && sb[^1] == '-' && char.IsLetter(sb[^2]) && char.IsLower(text[0]))
                 {
-                    sb.Length--;   // a word hyphenated over a page's or a line's end
+                    sb[^1] = SoftHyphen;   // a word hyphenated over a page's or a line's end, the join marked (review #4)
                 }
                 else
                 {
@@ -270,7 +317,7 @@ public static partial class DocumentCompare
         }
 
         string normalized = text.IsNormalized(NormalizationForm.FormC) ? text : text.Normalize(NormalizationForm.FormC);
-        normalized = Hyphenated().Replace(normalized, "$1$2");
+        normalized = Hyphenated().Replace(normalized, "$1" + SoftHyphen + "$2");
         return Spaces().Replace(normalized, " ").Trim();
     }
 
@@ -304,12 +351,13 @@ public static partial class DocumentCompare
 
     /// <summary>
     /// A sentence as the diff compares it (2026-12-08, review fix #51): a hyphen between two letters dropped, so a compound one side joined
-    /// over a line's end (<c>self-</c> + <c>contained</c>, read <c>selfcontained</c>) matches the other's <c>self-contained</c>. Each side
-    /// is still shown as written.
+    /// over a line's end (<c>self-</c> + <c>contained</c>, read <c>selfcontained</c>) matches the other's <c>self-contained</c>; a join's
+    /// <see cref="SoftHyphen"/> dropped too. Every such hyphen, a run of them included (review #3: <c>a-b-c</c> read <c>ab-c</c>, the matches
+    /// overlapping). Each side is still shown as written.
     /// </summary>
-    internal static string Key(string text) => IntraWordHyphen().Replace(text, "$1$2");
+    internal static string Key(string text) => IntraWordHyphen().Replace(text.Replace(SoftHyphen.ToString(), "", StringComparison.Ordinal), "");
 
-    [GeneratedRegex(@"(\p{L})-(\p{L})", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<=\p{L})-(?=\p{L})", RegexOptions.CultureInvariant)]
     private static partial Regex IntraWordHyphen();
 
     [GeneratedRegex(@"^#{1,6}\s+(.*)$", RegexOptions.CultureInvariant)]

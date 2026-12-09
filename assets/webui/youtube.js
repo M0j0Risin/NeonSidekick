@@ -119,8 +119,8 @@ window.addEventListener('pagehide', () => { seen(true); });
 
 function send(message) {
   if (message.ev === 'state') {
-    if (message.id && message.id !== playingId) { playingId = message.id; if (chapters && chapters.videoId !== playingId) dropChapters(); }
-    if (typeof message.position === 'number') lightChapter(message.position);
+    if (message.id && message.id !== playingId) { playingId = message.id; lastPosition = -1; if (chapters && chapters.videoId !== playingId) dropChapters(); }
+    if (typeof message.position === 'number') { lastPosition = message.position; lightChapter(message.position); }
     // The phone's autoplay rules (2026-10-16): muted for want of a tap, the sound comes with one.
     tapHint = message.gesture && message.muted ? (words && words.tapForSound) || '' : '';
     if (message.state === 1 || message.state === 3) draw();
@@ -231,6 +231,8 @@ const chapterListEl = document.getElementById('chapter-list');
 let chapters = null;      // { videoId, chapters: [{ number, start, title }] }
 let playingId = null;     // the YouTube video the last load or report named
 let litChapter = -1;
+// The last position the player reported (2026-12-08, review #51): chapters that land after it are lit at once, not at the next report.
+let lastPosition = -1;
 
 function timeText(t) {
   const s = Math.max(0, Math.floor(t));
@@ -268,6 +270,7 @@ function drawChapters() {
     chapterListEl.appendChild(li);
   }
   chaptersEl.classList.remove('hidden');
+  if (lastPosition >= 0) lightChapter(lastPosition);
 }
 
 // The chapter the position is in: the last whose start it has reached.

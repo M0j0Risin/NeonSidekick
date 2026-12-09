@@ -322,11 +322,15 @@ public partial class ChatScreenTests
         {
             if (_chat.Requests.Count == 1 && i == 1)
             {
+                // 2026-12-08, review #21: waits on the live row holding each picture (a paste is one private-use token there), never a
+                // fixed delay (an empty attach queue only says the row work was taken, not done).
+                int Pasted() => (_keys!.LiveRowTextForTests ?? "").Count(c => c is >= '\uE000' and <= '\uF8FF');
                 _running!.AttachPicture(first);
-                await Task.Delay(300, CancellationToken.None);
+                await WaitUntilAsync(() => Pasted() == 1);
                 _running!.AttachPicture(second);
                 _running!.PrintPicture(first);
-                await Task.Delay(300, CancellationToken.None);
+                await WaitUntilAsync(() => Pasted() == 2);
+                Assert.Equal(2, Pasted());
                 printedUnderTheReply = _printSpooler.Jobs.Count;
                 foreach (char c in "what are these?")
                 {
@@ -417,14 +421,13 @@ public partial class ChatScreenTests
                     _scripted!.Push(Keys.Char(c));
                 }
 
-                await WaitUntilAsync(() => _scripted!.Queued == 0);
-                await Task.Delay(60, CancellationToken.None);
+                // 2026-12-08, review #57: each step waits on what the screen shows, never a fixed delay.
+                await WaitUntilAsync(() => _scripted!.Queued == 0 && Output.Contains("a cat", StringComparison.Ordinal));
                 _running!.ComfyInputPicture(picture);
-                await WaitUntilAsync(() => _keys is { PendingLine.IsCompleted: false });
-                await Task.Delay(100, CancellationToken.None);
+                await WaitUntilAsync(() => Output.Contains(NeonSidekick.Favorites.FavoritesText.ComfyPickTitle("cat.png"), StringComparison.Ordinal));
+                Assert.Contains(NeonSidekick.Favorites.FavoritesText.ComfyPickTitle("cat.png"), Output, StringComparison.Ordinal);
                 _scripted!.Push(Keys.Down, Keys.Enter);   // the second workflow
-                await WaitUntilAsync(() => _keys is { PendingLine.IsCompleted: true });
-                await Task.Delay(60, CancellationToken.None);
+                await WaitUntilAsync(() => Output.Contains("/imagine remix", StringComparison.Ordinal));
             }
 
             await Task.Delay(40, CancellationToken.None);

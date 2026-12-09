@@ -1446,6 +1446,8 @@ public sealed class TranscriptRenderer : INoticeSink
     private int _outputMax;
     private string? _outputCut;
     private string? _outputGap;   // the dim row for lines dropped before they were drawn (2026-12-08, review fix #32)
+    private long _outputGapLines;   // how many, in this part (review #35: the count ran on across parts while the row was per part)
+    private Func<long, string>? _outputGapText;
     private bool _outputCutShown;
     private bool _outputShown;
     private bool _glyphAfterOutput;
@@ -1465,7 +1467,7 @@ public sealed class TranscriptRenderer : INoticeSink
     /// once. Nothing is drawn until the first line (<see cref="AppendShellOutput"/>). False, and nothing is watched, on the plain path or outside a
     /// reply: the caller waits as before then.
     /// </summary>
-    public bool BeginShellOutput(Func<string> header, Func<long, bool, string> summary, int maxChars, string cut)
+    public bool BeginShellOutput(Func<string> header, Func<long, bool, string> summary, int maxChars, string cut, Func<long, string>? gap = null)
     {
         ArgumentNullException.ThrowIfNull(header);
         ArgumentNullException.ThrowIfNull(summary);
@@ -1484,6 +1486,8 @@ public sealed class TranscriptRenderer : INoticeSink
         _outputMax = Math.Max(1, maxChars);
         _outputCut = null;
         _outputGap = null;
+        _outputGapLines = 0;
+        _outputGapText = gap;
         _outputCutShown = false;
         _pendingCut = cut;
         _outputShown = false;
@@ -1626,19 +1630,21 @@ public sealed class TranscriptRenderer : INoticeSink
 
         _outputLines = ImmutableList<(string Text, bool IsError)>.Empty;
         _outputGap = null;   // said once, in the part it came with
+        _outputGapLines = 0;
         _skipLeadingWhitespace = true;
     }
 
     /// <summary>
-    /// The watched run's lines before the next ones were dropped before they could be drawn (2026-12-08, review fix #32): <paramref name="text"/>
-    /// is the dim row the block shows under its header from the next draw on (the view's words, <c>ShellText.OutputGap</c>).
+    /// <paramref name="lines"/> more of the watched run's lines were dropped before they could be drawn (2026-12-08, review fix #32): counted in
+    /// this part (review #35) and shown as the dim row under its header from the next draw on, in the words <see cref="BeginShellOutput"/> was
+    /// given (<c>ShellText.OutputGap</c>); none given, no row.
     /// </summary>
-    public void ShellOutputGap(string text)
+    public void ShellOutputGap(long lines)
     {
-        ArgumentNullException.ThrowIfNull(text);
-        if (_outputHeader is not null)
+        if (_outputHeader is not null && _outputGapText is { } text && lines > 0)
         {
-            _outputGap = text;
+            _outputGapLines += lines;
+            _outputGap = text(_outputGapLines);
         }
     }
 

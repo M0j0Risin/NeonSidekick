@@ -176,6 +176,161 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// Review #64 (2026-12-08): ⏵ with the pane left open starts the queued one there, the paused one's end handled on the pane's tick, never
+    /// held for the idle line.
+    /// </summary>
+    [Fact]
+    public async Task Downloads_StartNow_WithThePaneLeftOpen_StartsTheQueuedOneThere()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        UsePane();
+        var input = Scripted();
+        var embedded = UseEmbedded(new FakeEmbeddedLlm());
+        var (first, second) = (EmbeddedModelCatalog.Models[0], EmbeddedModelCatalog.Models[1]);
+        var release = new TaskCompletionSource();
+        bool idle = false;
+        HoldTheFirstInstall(embedded, release, () => Volatile.Read(ref idle));
+        bool startedUnderThePane = false;
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0:
+                    step++;
+                    InstallFromTheCatalog(input, 0);
+                    break;
+                case 1:
+                    step++;
+                    Volatile.Write(ref idle, true);
+                    InstallFromTheCatalog(input, 1);
+                    break;
+                case 2:
+                    if (Output.Contains(DownloadText.Queued(Named(second), Named(first)), StringComparison.Ordinal))
+                    {
+                        step++;
+                        PushLine(input, DownloadText.Word);
+                    }
+
+                    break;
+                case 3:
+                    if (Output.Contains(DownloadText.Title, StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Down);                 // the queued row
+                    }
+
+                    break;
+                case 4:
+                    step++;
+                    input.Push(Keys.Char(DownloadText.StartNowKey));
+                    break;
+                case 5:
+                    _time.Advance(ScreenPane.Tick);            // the pane's ticks, no Esc
+                    if (embedded.Installs.Count >= 2)
+                    {
+                        step++;
+                        startedUnderThePane = true;
+                        input.Push(Keys.Escape);
+                    }
+
+                    break;
+                case 6:
+                    if (embedded.Starts.Count > 0 && embedded.Installs.Count == 3)
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        await RunAsync();
+
+        Assert.True(startedUnderThePane);
+        Assert.Equal([first.Id, second.Id, first.Id], embedded.Installs);
+        Assert.Equal([second.Id], embedded.Starts);
+    }
+
+    /// <summary>
+    /// Review #69/#41 (2026-12-08): picking a paused model again leaves it one row, the paused one given way to the new pick, not a Paused row
+    /// beside a Done one.
+    /// </summary>
+    [Fact]
+    public async Task Downloads_PickingAPausedModelAgain_LeavesOneRow()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        UsePane();
+        var input = Scripted();
+        var embedded = UseEmbedded(new FakeEmbeddedLlm());
+        var model = EmbeddedModelCatalog.Models[0];
+        bool idle = false;
+        embedded.InstallGate = async ct =>
+        {
+            bool held = embedded.Installs.Count == 1;
+            StepPastTheGrace(() => Volatile.Read(ref idle));
+            if (held)
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+        };
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0:
+                    step++;
+                    InstallFromTheCatalog(input, 0);
+                    break;
+                case 1:
+                    step++;
+                    Volatile.Write(ref idle, true);
+                    PushLine(input, DownloadText.Word);
+                    break;
+                case 2:
+                    if (Output.Contains(DownloadText.Title, StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Char(DownloadText.PauseKey));
+                    }
+
+                    break;
+                case 3:
+                    if (Output.Contains(DownloadText.Pausing(Named(model)), StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Escape);
+                    }
+
+                    break;
+                case 4:
+                    if (Output.Contains(EmbeddedLlmText.PausedNotice, StringComparison.Ordinal))
+                    {
+                        step++;
+                        InstallFromTheCatalog(input, 0);
+                    }
+
+                    break;
+                case 5:
+                    if (embedded.Installs.Count == 2 && DownloadRegistry.Current.Snapshot().Any(e => e.Name == Named(model) && e.State == DownloadState.Done))
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        await RunAsync();
+
+        var row = Assert.Single(DownloadRegistry.Current.Snapshot(), e => e.Name == Named(model));
+        Assert.Equal(DownloadState.Done, row.State);
+    }
+
+    /// <summary>
     /// ⏸ on the running download holds the line (2026-12-08, the user's call on review #49): it ends paused and the queued one doesn't start.
     /// </summary>
     [Fact]
@@ -296,7 +451,13 @@ public partial class ChatScreenTests
                         Thread.Sleep(5);
                     }
 
-                    Thread.Sleep(200);
+                    deadline = DateTime.UtcNow.AddSeconds(10);
+                    while (_running!.JobRunningForTests(BackgroundJobKind.EmbeddedDownload) && DateTime.UtcNow < deadline)
+                    {
+                        Thread.Sleep(5);
+                    }
+
+                    Assert.False(_running!.JobRunningForTests(BackgroundJobKind.EmbeddedDownload));   // the slot freed (review #57)
                     input.Push(Keys.Enter, Keys.Enter);   // the second's page, Install
                     break;
                 }

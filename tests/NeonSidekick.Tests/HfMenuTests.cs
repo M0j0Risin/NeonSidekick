@@ -60,7 +60,6 @@ public sealed class HfMenuTests
         Assert.Equal("\n" + HfText.SearchRow("qwen") + "\n\n" + HfText.Counts(1, 2, false, "downloads"), page.Caption);
         // 2026-12-07 (the user's asks): no fit cycle and no fit legend under the list; at 160 columns the two legends are one row, split by │.
         Assert.Equal(HfText.HereLegend() + " │ " + HfText.ListLegendTail, page.CaptionNote);
-        Assert.Null(page.ListNote);
         var row = Assert.Single(page.CaptionButtons!);
         Assert.Equal(["📦 catalog", "✓ installed", .. HfText.CapabilityLegendItems.Select(i => i.Title)], row!.Select(b => b.Title));
         Assert.Equal([false, false, true, false, false, false, false], row!.Select(b => b.GroupStart));   // the capabilities start their group
@@ -179,7 +178,6 @@ public sealed class HfMenuTests
         Assert.Equal(["drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(HfTestData.NoService()));
         var (why, _) = HfMenu.ListPage(View(loaded: Loaded, fit: noMarks));
         Assert.Equal(["📦 catalog", "✓ installed", .. HfText.CapabilityLegendItems.Select(i => i.Title)], Assert.Single(why.CaptionButtons!)!.Select(b => b.Title));
-        Assert.Null(why.ListNote);   // the reason stays on the Files tab (2026-12-07)
         Assert.Equal("The search is at its 120 characters: take a word out first.", HfText.SearchFull(120));
     }
 
@@ -252,7 +250,6 @@ public sealed class HfMenuTests
         var (page, _) = HfMenu.ListPage(View(loaded: Loaded, fit: HfTestData.NoService()));
         Assert.Equal(HfText.ListLegendTail, page.CaptionNote);
         Assert.Single(page.CaptionButtons!);
-        Assert.Null(page.ListNote);   // no marks, no legend under the list (2026-12-07)
         Assert.DoesNotContain("✅", page.Rows[0]);
     }
 

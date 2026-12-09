@@ -571,11 +571,19 @@ public static class HfText
     /// <summary>Binary GiB as the fit marks' VRAM line shows it: <c>31.5 GiB</c>.</summary>
     public static string Gib(long bytes) => (bytes / (double)(1L << 30)).ToString("0.0", CultureInfo.InvariantCulture) + " GiB";
 
-    /// <summary>A small size: <c>24 KB</c>, <c>1.2 MB</c>, else GB.</summary>
-    public static string Size(long bytes) => bytes switch
+    /// <summary>
+    /// A small size: <c>24 KB</c>, <c>1.2 MB</c>, else GB; the unit picked after the rounding (2026-12-08, review #63: 999,600 bytes read
+    /// <c>1000 KB</c>, 999.97 MB <c>1000.0 MB</c>).
+    /// </summary>
+    public static string Size(long bytes)
     {
-        < 1_000_000 => Math.Max(1, (long)Math.Round(bytes / 1e3)).ToString(CultureInfo.InvariantCulture) + " KB",
-        < 1_000_000_000 => (bytes / 1e6).ToString("0.0", CultureInfo.InvariantCulture) + " MB",
-        _ => Gb(bytes),
-    };
+        long kb = Math.Max(1, (long)Math.Round(bytes / 1e3));
+        if (kb < 1000)
+        {
+            return kb.ToString(CultureInfo.InvariantCulture) + " KB";
+        }
+
+        string mb = (bytes / 1e6).ToString("0.0", CultureInfo.InvariantCulture);
+        return mb.Length <= "999.9".Length ? mb + " MB" : Gb(bytes);
+    }
 }

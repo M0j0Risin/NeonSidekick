@@ -1318,7 +1318,7 @@ public sealed partial class WordReader
             return;
         }
 
-        line.Mark(inserted ? OfficeText.InsertClose : OfficeText.DeleteClose, out _);
+        line.Mark(inserted ? OfficeText.InsertClose : OfficeText.DeleteClose, out _, closing: true);
         if (_part == _main)
         {
             _changes.Add(new TrackedChange(author, inserted, text, _heading));
@@ -1764,15 +1764,25 @@ public sealed partial class WordReader
 
         /// <summary>
         /// A tracked change's mark (2026-12-05, Item #23), written as it is: never escaped, never kept as covered text. Where it was written
-        /// from, so an empty change can be taken back, and <paramref name="spaced"/> when it wrote the pending space before it.
+        /// from, so an empty change can be taken back, and <paramref name="spaced"/> when it wrote the pending space before it. A
+        /// <paramref name="closing"/> mark is written past the paragraph's cap too (2026-12-08, review #37: a change that filled the paragraph was
+        /// left open): its change had text, so its open mark was written. A hidden run open is closed first (review #38), so the mark never sits
+        /// inside it; the next hidden text opens it again.
         /// </summary>
-        public int Mark(string mark, out bool spaced)
+        public int Mark(string mark, out bool spaced, bool closing = false)
         {
             int at = _text.Length;
             spaced = false;
-            if (owner.InFieldCode || Left == 0)
+            if (owner.InFieldCode || (Left == 0 && !closing))
             {
                 return at;
+            }
+
+            if (_hidden)
+            {
+                _text.Append(OfficeText.HiddenClose);
+                _hidden = false;
+                at = _text.Length;
             }
 
             if (_spaceNext && _text.Length > 0 && !char.IsWhiteSpace(_text[^1]))

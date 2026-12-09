@@ -648,6 +648,7 @@ internal sealed class SamplingMenu
         bool openAIApi = endpoint is not null && Llm.OpenAIPlatform.OpenAIApi.IsOpenAIApi(endpoint.BaseUrl);
         int tab = 0;
         int cursor = 0;
+        string? tabKey = null;   // the tab's model, found again by name after each rebuild (2026-12-08, review #43)
         var subs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);   // each tab's sub-tab, kept across the visit (2026-12-07)
         try
         {
@@ -656,7 +657,22 @@ internal sealed class SamplingMenu
                 var map = _settings.Current.LlmSampling;
                 var view = View.Of(_effective(), _cardsApply());
                 var keys = TabKeys(map, model);
-                tab = Math.Clamp(tab, 0, keys.Count - 1);
+                // A clear that took an extra model's tab away left the index on the next one's tab with the old cursor: the model's tab by name,
+                // else the nearest tab from its top.
+                int found = tabKey is null ? -1 : keys.ToList().IndexOf(tabKey);
+                if (found >= 0)
+                {
+                    tab = found;
+                }
+                else
+                {
+                    tab = Math.Clamp(tab, 0, keys.Count - 1);
+                    if (tabKey is not null)
+                    {
+                        cursor = 0;
+                    }
+                }
+
                 var subList = keys.Select(k => subs.GetValueOrDefault(k)).ToList();
                 var page = Page(map, keys, tab, claudeApi, server, openAIApi, subList, view);
                 if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
@@ -667,6 +683,7 @@ internal sealed class SamplingMenu
                 tab = pick.Tab;
                 cursor = pick.Row;
                 string key = keys[tab];
+                tabKey = key;
                 int subIndex = Math.Max(0, pick.Sub);
                 subs[key] = subIndex;
                 var sub = SamplingText.SubModes[Math.Clamp(subIndex, 0, SamplingText.SubModes.Count - 1)];

@@ -22,12 +22,14 @@ public partial class ChatScreenTests
             input => _ = Task.Run(async () =>
             {
                 PushLine(input, "/rename HELLO");
+                await WaitUntilAsync(() => Output.Contains(SessionsMenu.RenamedNotice("HELLO"), StringComparison.Ordinal));   // the rename landed (review #59)
                 await TicksAsync(() => false, rounds: 20);
                 PushLine(input, "/exit");
             }));
 
         await RunAsync();
 
+        Assert.Contains(SessionsMenu.RenamedNotice("HELLO"), Output, StringComparison.Ordinal);
         Assert.Equal(["neon"], _titles);
     }
 

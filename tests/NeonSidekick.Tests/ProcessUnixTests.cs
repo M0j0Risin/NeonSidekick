@@ -308,6 +308,63 @@ public sealed class ProcessUnixTests : IDisposable
         Assert.False(session.ModelWaiting);
     }
 
+    /// <summary>
+    /// The Unix twin of <see cref="ProcessToolTests.Wait_DrawsTheUnfinishedPrompt_AndTellsTheViewOfDroppedLines"/> (2026-12-08, review #58):
+    /// <c>printf</c> for <c>set /p</c>, <c>seq</c> for the <c>for /L</c> loop.
+    /// </summary>
+    [UnixFact]
+    public async Task Wait_DrawsTheUnfinishedPrompt_AndTellsTheViewOfDroppedLines_Unix()
+    {
+        var session = Start("printf 'ready? '; sleep 60");
+        var view = new FakeShellRunView();
+        var tool = new ProcessTool(_registry, _files, () => _settings, _gate) { Watching = (_, _) => view };
+        Assert.Contains("'ready?' seen", (string)(await tool.InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 60), ("until", "ready?"))))!);
+        Assert.Equal(["ready?"], view.Lines.Select(l => l.Trim()));
+        Assert.Equal(0, view.Gaps);
+        session.Kill();
+
+        var chatty = Start("seq 1 " + (OutputBuffer.DefaultMaxLines + 50).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await chatty.Exited.WaitAsync(TimeSpan.FromSeconds(120));
+        var dropped = new FakeShellRunView();
+        var reader = new ProcessTool(_registry, _files, () => _settings, _gate) { Watching = (_, _) => dropped };
+        await reader.InvokeAsync(Args(("action", "wait"), ("session_id", chatty.Id), ("timeout", 5)));
+        Assert.Equal(chatty.Output.FirstKeptLine - 1, dropped.Gaps);
+        Assert.True(dropped.Gaps >= 50);
+        Assert.Equal(OutputBuffer.DefaultMaxLines, dropped.Lines.Count);
+    }
+
+    /// <summary>The Unix twin of <see cref="ProcessToolTests.Wait_EndsItsViewAndItsFlag_OnTimeoutUntilAndCancel"/> (2026-12-08, review #58).</summary>
+    [UnixFact]
+    public async Task Wait_EndsItsViewAndItsFlag_OnTimeoutUntilAndCancel_Unix()
+    {
+        var session = Start("echo ready; sleep 60");
+        var view = new FakeShellRunView();
+        var tool = new ProcessTool(_registry, _files, () => _settings, _gate) { Watching = (_, _) => view };
+
+        Assert.Contains("'ready' seen", (string)(await tool.InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 60), ("until", "ready"))))!);
+        Assert.Equal(1, view.Ended);
+        Assert.False(session.ModelWaiting);
+
+        var timed = tool.InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 5)));
+        await Task.Delay(100);
+        Assert.True(session.ModelWaiting);
+        _time.Advance(TimeSpan.FromSeconds(6));
+        Assert.StartsWith(session.Id + " still running after 5 s", (string)(await timed.AsTask().WaitAsync(TimeSpan.FromSeconds(30)))!);
+        Assert.Equal(2, view.Ended);
+        Assert.False(session.ModelWaiting);
+
+        using var esc = new CancellationTokenSource();
+        var cancelled = tool.InvokeAsync(Args(("action", "wait"), ("session_id", session.Id), ("timeout", 60)), esc.Token);
+        await Task.Delay(100);
+        esc.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.AsTask().WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal(3, view.Ended);
+        Assert.False(session.ModelWaiting);
+        Assert.False(session.HasExited);
+        Assert.False(view.LinesAfterEnd);
+        session.Kill();
+    }
+
     /// <summary>The Unix twin of <see cref="ProcessToolTests.ASeenEnding_SeedsNoPoll_AndOneNotReadWhole_StillDoes"/> (2026-12-07).</summary>
     [UnixFact]
     public async Task ASeenEnding_SeedsNoPoll_AndOneNotReadWhole_StillDoes_Unix()

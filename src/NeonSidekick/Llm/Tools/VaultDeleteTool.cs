@@ -71,9 +71,12 @@ public sealed class VaultDeleteTool : VaultTool
 
         string note = ReadNote(arguments);
         var mode = _private?.Mode();
-        if ((mode is null or PrivateDeletesMode.Bin) && _favorites is null)
+        if (mode is null or PrivateDeletesMode.Bin)
         {
-            return OffThread(() => Vault.Delete(note, cancellationToken), cancellationToken);
+            // The favorites' guard inside the vault's lock with the check and the delete (2026-12-08, review #34); no card to wait for here.
+            return _favorites is null
+                ? OffThread(() => Vault.Delete(note, cancellationToken), cancellationToken)
+                : OffThread(() => Vault.Delete(note, full => _favorites.DeleteRefusal(full) is { } favorite ? Favorites.FavoritesText.ToolError + favorite : null, cancellationToken), cancellationToken);
         }
 
         return CheckedDeleteAsync(note, mode ?? PrivateDeletesMode.Bin, cancellationToken);

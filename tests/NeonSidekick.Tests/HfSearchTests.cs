@@ -7,6 +7,28 @@ namespace NeonSidekick.Tests;
 /// <summary><c>/hf</c>'s search language (2026-12-05): every kind of word, the local filter, the server query and the reading line.</summary>
 public sealed class HfSearchTests
 {
+    /// <summary>Review #17 (2026-12-08): a quoted exclusion excludes each of its words, its quotes gone.</summary>
+    [Fact]
+    public void Parse_AQuotedExclusion_ExcludesEachWord()
+    {
+        var q = HfSearch.Parse("qwen -\"abliterated uncensored\"");
+        Assert.Equal(["abliterated", "uncensored"], q.Excludes);
+        Assert.Equal(["qwen"], q.Words);
+    }
+
+    /// <summary>Review #63 (2026-12-08): the unit is picked after the rounding, so no 1024k and no 1000 KB.</summary>
+    [Fact]
+    public void ContextAndSize_PickTheUnitAfterRounding()
+    {
+        Assert.Equal("1M", HfRepo.ContextLabel(1_048_575));
+        Assert.Equal("128k", HfRepo.ContextLabel(131_072));
+        Assert.Equal("40k", HfRepo.ContextLabel(40_960));
+        Assert.Equal("1.5M", HfRepo.ContextLabel(1_572_864));
+        Assert.Equal("24 KB", HfText.Size(24_000));
+        Assert.Equal("1.0 MB", HfText.Size(999_600));
+        Assert.Equal("1.0 GB", HfText.Size(999_970_000));
+    }
+
     [Fact]
     public void Parse_ReadsEveryKindOfWord()
     {

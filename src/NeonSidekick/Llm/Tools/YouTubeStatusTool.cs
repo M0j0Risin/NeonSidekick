@@ -24,16 +24,25 @@ public sealed class YouTubeStatusTool : AIFunction
     private readonly Func<YouTubeOpenLinksInKind>? _target;
     private readonly Func<string?>? _videoPointer;
     private readonly Func<string, CancellationToken, Task<YouTubeChapterRead>>? _chapters;
+    private readonly TimeSpan _chaptersWait;
+
+    /// <summary>
+    /// The most the status waits for a video's chapters (2026-12-08, review #27: a slow watch page held the whole answer for up to its timeout):
+    /// past it the status says <see cref="YouTubeText.ChaptersUnread"/>, and the read goes on for the next call.
+    /// </summary>
+    public static readonly TimeSpan ChaptersWait = TimeSpan.FromSeconds(3);
 
     /// <param name="handoff">The video last sent to a browser (the router's <see cref="RoutedVideoPlayer.LastHandoff"/>); null for none.</param>
     /// <param name="target">Where a play goes now, for the description; null is the video window.</param>
     /// <param name="videoPointer"><c>video_control</c>'s name when it is offered this turn (2026-11-12), for the file-open answer; null names none.</param>
     /// <param name="chapters">A video's chapters by id (the screen's <see cref="YouTubeChapterBook.ReadAsync"/>, 2026-12-07); null for none.</param>
+    /// <param name="chaptersWait">How long the status waits on a chapters read (<see cref="ChaptersWait"/> by default; the tests' shorter).</param>
     public YouTubeStatusTool(IVideoPlayer player, Func<VideoHandoff?>? handoff = null, Func<YouTubeOpenLinksInKind>? target = null, Func<string?>? videoPointer = null,
-        Func<string, CancellationToken, Task<YouTubeChapterRead>>? chapters = null)
+        Func<string, CancellationToken, Task<YouTubeChapterRead>>? chapters = null, TimeSpan? chaptersWait = null)
     {
         _videoPointer = videoPointer;
         _chapters = chapters;
+        _chaptersWait = chaptersWait ?? ChaptersWait;
         _player = player ?? throw new ArgumentNullException(nameof(player));
         _handoff = handoff;
         _target = target;
@@ -75,7 +84,20 @@ public sealed class YouTubeStatusTool : AIFunction
         {
             // 2026-12-08, review fix #76: the chapter playing is judged at the position after the read (it may take seconds), from a
             // fresh snapshot; a video that changed meanwhile gets no chapters, never the old one's.
-            var read = await _chapters(id, cancellationToken).ConfigureAwait(false);
+            YouTubeChapterRead read;
+            using (var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                wait.CancelAfter(_chaptersWait);
+                try
+                {
+                    read = await _chapters(id, wait.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    return UntrustedText.WithNote(status + "\n" + YouTubeText.ChaptersUnread);   // the wait's own end, not the caller's
+                }
+            }
+
             if (_player.Snapshot is { VideoId: { } still } fresh && still == id
                 && YouTubeText.ChapterStatus(read, fresh.Position, fresh.Duration, fenced: true) is { Length: > 0 } part)
             {

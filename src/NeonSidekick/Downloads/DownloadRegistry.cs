@@ -275,23 +275,23 @@ public sealed class DownloadRegistry
     public long PendingBytesOn(string root, DownloadHandle? except = null)
     {
         ArgumentNullException.ThrowIfNull(root);
-        lock (_gate)
-        {
-            return _rows.Where(r => !ReferenceEquals(r, except) && !ReferenceEquals(r, except?.Root))
-                .Select(r => r.Entry())
-                .Where(e => e.Active && e.Total is > 0 && SameRoot(e.Target, root))
-                .Sum(e => Math.Max(0, e.Total!.Value - e.Received));
-        }
+        return ActiveOn(root, except).Sum(e => Math.Max(0, e.Total!.Value - e.Received));
     }
 
     /// <summary>The name of a running download on <paramref name="root"/>'s volume, but <paramref name="except"/>'s, for a disk refusal to name.</summary>
-    public string? OtherOn(string root, DownloadHandle? except = null)
+    public string? OtherOn(string root, DownloadHandle? except = null) => ActiveOn(root, except).FirstOrDefault()?.Name;
+
+    // The running rows with a total on root's volume, but except's: copied under the lock, the volumes worked out outside it (2026-12-08, review
+    // #30: SameRoot reads the drive, a network share's slowly, and every row's progress waited on it).
+    private List<DownloadEntry> ActiveOn(string root, DownloadHandle? except)
     {
+        List<DownloadEntry> active;
         lock (_gate)
         {
-            return _rows.Where(r => !ReferenceEquals(r, except) && !ReferenceEquals(r, except?.Root)).Select(r => r.Entry())
-                .FirstOrDefault(e => e.Active && e.Total is > 0 && SameRoot(e.Target, root))?.Name;
+            active = [.. _rows.Where(r => !ReferenceEquals(r, except) && !ReferenceEquals(r, except?.Root)).Select(r => r.Entry()).Where(e => e.Active && e.Total is > 0)];
         }
+
+        return active.FindAll(e => SameRoot(e.Target, root));
     }
 
     /// <summary>
@@ -706,13 +706,19 @@ public sealed class DownloadHandle
         Registry.Raise(force: false);
     }
 
-    /// <summary>A queued row starts: running, stopped from now on by <paramref name="owner"/>.</summary>
+    /// <summary>
+    /// A queued row starts: running, stopped from now on by <paramref name="owner"/>. A stop asked of it while queued is forgotten (2026-12-08,
+    /// review #2): it was the queue's, and the running work starts with ⏸ and ✕ free.
+    /// </summary>
     public void Start(Action? owner)
     {
         lock (_gate)
         {
             _state = DownloadState.Running;
             _owner = owner ?? _owner;
+            _stopping = false;
+            _pauseAsked = false;
+            _cancelAsked = false;
         }
 
         Registry.Raise(force: true);

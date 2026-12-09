@@ -136,7 +136,6 @@ public sealed class DownloadRegistryTests
 
         Assert.Equal(2, registry.ClearFinished());
         Assert.Equal("running", Assert.Single(registry.Snapshot()).Name);
-        Assert.Equal(DownloadText.Cleared(2), DownloadText.Cleared(2));
     }
 
     [Fact]

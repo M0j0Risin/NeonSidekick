@@ -25,11 +25,21 @@ public sealed class HfLiveTests
         Assert.NotNull(first.Params);
 
         var repo = await hub.RepoAsync(first.Id, CancellationToken.None);
+        if (repo.Failure == HfFailure.RateLimited)
+        {
+            return;   // review #60: the Hub's limit, not a failure
+        }
+
         Assert.True(repo.Ok, hub.Sentence(repo, first.Id));
         Assert.All(repo.Value!.Quants.Quants, q => Assert.NotNull(q.Bytes));
 
         var smallest = repo.Value.Quants.Quants[0];
         var header = await hub.HeaderAsync(first.Id, smallest.Paths[0], CancellationToken.None);
+        if (header.Failure == HfFailure.RateLimited)
+        {
+            return;
+        }
+
         Assert.True(header.Ok, hub.Sentence(header));
         Assert.False(string.IsNullOrEmpty(header.Value!.Architecture));
     }

@@ -167,6 +167,29 @@ public class YouTubePageTests
         Assert.Equal("https://www.youtube.com/results?search_query=lofi&sp=EgIQAQ%3D%3D&hl=en&gl=MX", YouTubePage.SearchUrl("lofi", YouTubeSearchFilters.None with { Language = "es", Region = "MX" }, Now).AbsoluteUri);   // always English (#10)
     }
 
+    /// <summary>Review #16 (2026-12-08): safe search off isn't applied without a key, and the note says so; moderate needs no note.</summary>
+    [Fact]
+    public void Keyless_SafeSearchNone_IsNoted_AndSearchedModerate()
+    {
+        var (filters, note, refusal) = YouTubeSearchRouter.Keyless(YouTubeSearchFilters.None with { SafeSearch = "none" });
+        Assert.Null(refusal);
+        Assert.Equal("moderate", filters!.SafeSearch);
+        Assert.Equal(YouTubeText.SafeSearchNotAppliedNote, note);
+        Assert.Null(YouTubeSearchRouter.Keyless(YouTubeSearchFilters.None with { SafeSearch = "moderate" }).Note);
+    }
+
+    /// <summary>Review #28 (2026-12-08): a page past the cap isn't read, however well it would parse.</summary>
+    [Fact]
+    public async Task APageOverTheCap_ReadsAsPageChanged()
+    {
+        string padded = Fixture("results-videos.html") + new string(' ', YouTubePage.MaxPageBytes);
+        var stub = new StubHttpMessageHandler().Map("https://www.youtube.com/results", HttpStatusCode.OK, padded, "text/html");
+
+        var outcome = await Page(stub).SearchAsync("lofi", 5, YouTubeSearchFilters.None, Now, CancellationToken.None);
+
+        Assert.Equal(YouTubeFailure.PageChanged, outcome.Failure);
+    }
+
     [Fact]
     public void Keyless_ASavedOrderFallsBackWithANote_AnAskedOneAndStrictRefuse()
     {

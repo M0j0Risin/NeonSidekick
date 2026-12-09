@@ -271,6 +271,30 @@ public sealed class HfHubTests
 
     private static HfRepo Loaded(string id) => HfTestData.Repo(id);
 
+    /// <summary>
+    /// Review #29 (2026-12-08): one catalog cache for every caller, the same dictionary each time, emptied when it is older than its age and by
+    /// <see cref="HfHub.ClearCatalogCache"/>.
+    /// </summary>
+    [Fact]
+    public void CatalogCache_IsShared_AndEmptiedByAgeOrClear()
+    {
+        var time = new ManualTimeProvider();
+        using var hub = new HfHub(new HttpClient(new StubHttpMessageHandler()), () => null, time: time);
+        var cache = hub.CatalogCache();
+        cache["unsloth/a"] = Loaded("unsloth/a");
+        Assert.Same(cache, hub.CatalogCache());
+        Assert.Single(hub.CatalogCache());
+
+        time.Advance(HfHub.CatalogCacheAge - TimeSpan.FromSeconds(1));
+        Assert.Single(hub.CatalogCache());
+        time.Advance(TimeSpan.FromSeconds(2));
+        Assert.Empty(hub.CatalogCache());
+
+        hub.CatalogCache()["unsloth/b"] = Loaded("unsloth/b");
+        hub.ClearCatalogCache();
+        Assert.Empty(hub.CatalogCache());
+    }
+
     private static Dictionary<string, HfRepo> Cache() => new(StringComparer.OrdinalIgnoreCase);
 
     [Fact]

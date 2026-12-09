@@ -13,8 +13,11 @@ public interface IShellRunView
     /// <summary>The lines printed since the last call; none on a tick, so a header's time is drawn again.</summary>
     void Lines(IReadOnlyList<OutputLine> lines);
 
-    /// <summary>The run ended (an exit, a timeout, a cancel, a move to the background), or the wait on it did: the view folds, before the tool's result returns.</summary>
-    void Ended();
+    /// <summary>
+    /// The run ended (an exit, a timeout, a cancel, a move to the background), or the wait on it did: the view folds, before the tool's result
+    /// returns. <paramref name="unfinished"/> is how many unfinished lines the last draw showed (2026-12-08, review #13): the fold counts them.
+    /// </summary>
+    void Ended(int unfinished);
 
     /// <summary>
     /// <paramref name="lines"/> more lines were dropped from the run's buffer before the view could be shown them (2026-12-08, review fix #32:

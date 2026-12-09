@@ -85,10 +85,21 @@ public sealed class HfHub : IDisposable
     private readonly HttpClient _client;
     private readonly Func<string?> _key;
     private readonly TimeSpan _timeout;
+    private readonly TimeProvider _time;
+
+    /// <summary>
+    /// How long the catalog's repos read for <c>catalog</c>/<c>installed</c> are kept (2026-12-08, review #29: the pane, <c>/hf</c> without it and
+    /// <c>hf_search</c> each kept their own, two of them per call, so every search read every catalog repo again).
+    /// </summary>
+    public static readonly TimeSpan CatalogCacheAge = TimeSpan.FromMinutes(10);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, HfRepo> _catalogRepos = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lock _catalogGate = new();
+    private long _catalogSince;
 
     /// <param name="http">The app's gated client.</param>
     /// <param name="key">The key in force at each request (<see cref="Key"/> over the effective settings), so a key set in <c>/tools</c> applies at the next one.</param>
-    public HfHub(HttpClient http, Func<string?> key, TimeSpan? timeout = null)
+    public HfHub(HttpClient http, Func<string?> key, TimeSpan? timeout = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(key);
@@ -99,6 +110,36 @@ public sealed class HfHub : IDisposable
         };
         _key = key;
         _timeout = timeout ?? DefaultTimeout;
+        _time = time ?? TimeProvider.System;
+        _catalogSince = _time.GetTimestamp();
+    }
+
+    /// <summary>
+    /// The catalog repos' cache every <see cref="CatalogFillAsync"/> caller shares (review #29), emptied first when it was started more than
+    /// <see cref="CatalogCacheAge"/> ago: one age for the whole cache, never one per entry.
+    /// </summary>
+    public IDictionary<string, HfRepo> CatalogCache()
+    {
+        lock (_catalogGate)
+        {
+            if (_time.GetElapsedTime(_catalogSince) > CatalogCacheAge)
+            {
+                _catalogRepos.Clear();
+                _catalogSince = _time.GetTimestamp();
+            }
+        }
+
+        return _catalogRepos;
+    }
+
+    /// <summary>The catalog repos' cache emptied (the pane's ⟳ and F5): the next fill reads them again.</summary>
+    public void ClearCatalogCache()
+    {
+        lock (_catalogGate)
+        {
+            _catalogRepos.Clear();
+            _catalogSince = _time.GetTimestamp();
+        }
     }
 
     /// <summary>The <c>Hugging Face API key</c> under <paramref name="effective"/>, decrypted at use (<c>BuiltInMetaSearch.BraveKey</c>'s shape); null with none.</summary>
@@ -316,6 +357,57 @@ public sealed class HfHub : IDisposable
             HfFailure.BadId => outcome.Detail is { Length: > 0 } detail ? detail : HfText.BadId,   // a path's own sentence (review fix #106)
             _ => HfText.Failed(outcome.Detail),
         };
+    }
+
+    /// <summary>
+    /// One file's text for <c>/sampling</c>'s card read (2026-12-08, review #26: it went over a plain client, past the network mode and with no
+    /// cap): over the gated client and its hops, out of the cookie jar, under <see cref="MaxResponseBytes"/>. <paramref name="withKey"/> sends the
+    /// key in force, to huggingface.co alone. The text (null on any failure, a capped body included), the status and the Hub's
+    /// <c>X-Error-Message</c>, so the caller can tell a refused key (<see cref="InvalidCredentials"/>) and ask again without it. Never throws.
+    /// </summary>
+    public async Task<(string? Text, int? Status, string? ErrorMessage)> FileTextAsync(Uri url, bool withKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        try
+        {
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            budget.CancelAfter(_timeout);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Options.Set(WebHttp.NoCookiesKey, true);
+            request.Headers.TryAddWithoutValidation("Accept", "*/*");
+            request.Headers.TryAddWithoutValidation("User-Agent", App.SidekickApp.UserAgent());
+            if (withKey && string.Equals(url.Host, Host, StringComparison.OrdinalIgnoreCase) && _key() is { } key)
+            {
+                request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+            }
+
+            using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
+            int status = (int)response.StatusCode;
+            if (!response.IsSuccessStatusCode)
+            {
+                return (null, status, HeaderOf(response, "X-Error-Message"));
+            }
+
+            using var stream = await response.Content.ReadAsStreamAsync(budget.Token).ConfigureAwait(false);
+            var (data, capped) = await Files.StreamCap.ReadAsync(stream, (int)MaxResponseBytes, budget.Token).ConfigureAwait(false);
+            if (capped)
+            {
+                DiagnosticLog.Info(Category, $"{url.AbsolutePath}: over {MaxResponseBytes / (1024 * 1024)} MB, not read");
+                return (null, status, null);
+            }
+
+            return (Decode(data, cut: false), status, null);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            DiagnosticLog.Info(Category, $"{url.AbsolutePath}: timed out");
+            return (null, null, null);
+        }
+        catch (HttpRequestException ex)
+        {
+            DiagnosticLog.Info(Category, $"{url.AbsolutePath}: {ex.Message}");
+            return (null, null, null);
+        }
     }
 
     private async Task<HfOutcome<string>> GetTextAsync(Uri url, bool api, CancellationToken cancellationToken)

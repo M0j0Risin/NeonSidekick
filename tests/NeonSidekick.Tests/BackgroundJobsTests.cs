@@ -34,6 +34,32 @@ public sealed class BackgroundJobsTests
         return await start;
     }
 
+    /// <summary>
+    /// Review #64 (2026-12-08): one kind's ends drained alone, in order, the other kinds' left for the loop's top; the plain drain takes the rest.
+    /// </summary>
+    [Fact]
+    public async Task DrainOfAKind_RunsOnlyItsEnds_TheRestWait()
+    {
+        var jobs = Jobs();
+        var ends = new List<string>();
+        var download = new Held();
+        var voice = new Held();
+        await StartBehindAsync(jobs, BackgroundJobKind.EmbeddedDownload, download.Work, _ => { ends.Add("download"); return Task.CompletedTask; });
+        await StartBehindAsync(jobs, BackgroundJobKind.Voice, voice.Work, _ => { ends.Add("voice"); return Task.CompletedTask; });
+        voice.Done.SetResult();
+        Assert.True(SpinWait.SpinUntil(() => !jobs.Running(BackgroundJobKind.Voice), TimeSpan.FromSeconds(5)));
+        download.Done.SetResult();
+        Assert.True(SpinWait.SpinUntil(() => !jobs.Running(BackgroundJobKind.EmbeddedDownload), TimeSpan.FromSeconds(5)));
+
+        await jobs.DrainAsync(BackgroundJobKind.EmbeddedDownload);
+        Assert.Equal(["download"], ends);
+        Assert.True(jobs.HasCompletions);
+
+        await jobs.DrainAsync();
+        Assert.Equal(["download", "voice"], ends);
+        Assert.False(jobs.HasCompletions);
+    }
+
     [Fact]
     public async Task AJobDoneWithinTheGrace_EndsInLine()
     {

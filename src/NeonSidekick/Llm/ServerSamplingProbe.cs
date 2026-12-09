@@ -50,12 +50,19 @@ public sealed class ServerSamplingProbe
     public const string HuggingFaceBase = "https://huggingface.co/";
 
     private readonly HttpClient _http;
+    private readonly Func<Uri, bool, CancellationToken, Task<(string? Text, int? Status, string? ErrorMessage)>>? _card;
 
     /// <param name="http">The transport; tests pass one over a stub handler.</param>
     /// <param name="timeout">Per-call ceiling; defaults to <see cref="LlmEndpointProbe.DefaultTimeout"/>.</param>
-    public ServerSamplingProbe(HttpClient http, TimeSpan? timeout = null)
+    /// <param name="card">
+    /// How the model card's <c>generation_config.json</c> is read (2026-12-08, review #26): the app's <see cref="HuggingFace.HfHub.FileTextAsync"/>,
+    /// over the gated client (the network mode, the LAN policy, a size cap), its bool sending the Hugging Face key; null reads it over
+    /// <paramref name="http"/>, as before (the tests' stub).
+    /// </param>
+    public ServerSamplingProbe(HttpClient http, TimeSpan? timeout = null, Func<Uri, bool, CancellationToken, Task<(string? Text, int? Status, string? ErrorMessage)>>? card = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
+        _card = card;
         Timeout = timeout ?? LlmEndpointProbe.DefaultTimeout;
         if (Timeout <= TimeSpan.Zero)
         {
@@ -88,11 +95,11 @@ public sealed class ServerSamplingProbe
             // A stale key's 401 (2026-12-06, review #17) is asked once more without it, so a public repo still reads, and the refusal logged
             // when that works. Only the Hub's invalid-credentials 401 (2026-12-07, review #31, the rule of review #8): a timeout or a missing
             // generation_config.json is never asked twice.
-            var reply = await NativeRequest.ReadAsync(_http, card, apiKey: huggingFaceKey, Timeout, Category, cancellationToken).ConfigureAwait(false);
+            var reply = await ReadCardAsync(card, huggingFaceKey, cancellationToken).ConfigureAwait(false);
             string? text = reply.Text;
             if (text is null && !string.IsNullOrEmpty(huggingFaceKey) && reply.Status == 401 && reply.ErrorMessage == HuggingFace.HfHub.InvalidCredentials)
             {
-                text = await NativeRequest.TextAsync(_http, card, apiKey: null, Timeout, Category, cancellationToken).ConfigureAwait(false);
+                text = (await ReadCardAsync(card, null, cancellationToken).ConfigureAwait(false)).Text;
                 if (text is not null)
                 {
                     DiagnosticLog.Info(Category, $"The Hugging Face API key was refused for {modelId}'s card; it was read without the key.");
@@ -106,6 +113,18 @@ public sealed class ServerSamplingProbe
             ? $"Server sampling defaults for {modelId}: {server.Describe()} ({SourceWord(server.Source)})."
             : $"Server sampling defaults for {modelId}: none found.");
         return found;
+    }
+
+    // The card's file: through the hub when the app gave one (review #26), its key sent only when one is to be; else over the plain client.
+    private async Task<(string? Text, int? Status, string? ErrorMessage)> ReadCardAsync(Uri card, string? key, CancellationToken cancellationToken)
+    {
+        if (_card is { } read)
+        {
+            return await read(card, !string.IsNullOrEmpty(key), cancellationToken).ConfigureAwait(false);
+        }
+
+        var reply = await NativeRequest.ReadAsync(_http, card, apiKey: key, Timeout, Category, cancellationToken).ConfigureAwait(false);
+        return (reply.Text, reply.Status, reply.ErrorMessage);
     }
 
     /// <summary>

@@ -42,6 +42,9 @@ public static class PdfTables
         var tablesAt = new Dictionary<int, List<string>>();
         var inTable = new HashSet<int>();
         int tables = 0, unsure = 0, unsureThrough = 0;
+        // Whether the last unsure block's count still stands to be withdrawn (2026-12-08, review #32): a table found inside it was that block's
+        // answer, so it isn't unsure after all, once, however many tables it holds.
+        bool blockOpen = false;
         for (int i = 0; i < rows.Count;)
         {
             if (Table(rows, i, line, out int end, out var table) is { } found)
@@ -53,6 +56,7 @@ public static class PdfTables
                     if (i >= unsureThrough)
                     {
                         unsure++;
+                        blockOpen = true;
                     }
 
                     unsureThrough = Math.Max(unsureThrough, end);
@@ -61,6 +65,12 @@ public static class PdfTables
                 }
 
                 tables++;
+                if (i < unsureThrough && blockOpen)
+                {
+                    unsure--;
+                    blockOpen = false;
+                }
+
                 var indexes = rows.Skip(i).Take(end - i).SelectMany(r => r.Items).ToList();
                 inTable.UnionWith(indexes);
                 tablesAt[indexes.Min()] = table!;

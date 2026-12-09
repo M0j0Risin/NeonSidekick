@@ -618,10 +618,6 @@ public class EmbeddedModelsTests : IDisposable
     }
 
     /// <summary>
-    /// One extra stopped by its model (2026-12-05, the extras' idle unload): every owner's hold dropped; not running → nothing; a start holding the
-    /// extras' gate → busy at once, never a wait (the screen's idle line calls it).
-    /// </summary>
-    /// <summary>
     /// The idle stop off the screen (2026-12-07, review #61): a stop held open doesn't hold up <c>StopExtra</c>'s return; a start of the same
     /// model meanwhile waits for it and then starts afresh, never on the dying server; a dispose meanwhile ends after the stop, before the host goes.
     /// </summary>
@@ -669,9 +665,13 @@ public class EmbeddedModelsTests : IDisposable
         await disposing;
         Assert.True(hosts[0].Disposed);
         Assert.True(hosts[0].StoppedBeforeDispose);
-        Assert.Equal(2, hosts[0].Stops);
+        Assert.Equal(2, hosts[0].StopsAtDispose);   // the held stop landed before the dispose, not after it
     }
 
+    /// <summary>
+    /// One extra stopped by its model (2026-12-05, the extras' idle unload): every owner's hold dropped; not running → nothing; a start holding the
+    /// extras' gate → busy at once, never a wait (the screen's idle line calls it).
+    /// </summary>
     [Fact]
     public async Task StopExtra_StopsThatModelsExtra_WhoeverHoldsIt_AndNeverWaitsOnAStart()
     {

@@ -213,7 +213,13 @@ public static partial class HfSearch
             }
 
             string lower = word.ToLowerInvariant();
-            if (lower.Length > 1 && lower[0] == '-')
+            if (lower.Length > 2 && lower[0] == '-' && lower[1] == '"')
+            {
+                // A quoted exclusion (2026-12-08, review #17: its quotes stayed in the word, so it excluded nothing): each word in it excluded, as a
+                // quoted search's words are each searched.
+                excludes.AddRange(lower[1..].Trim('"').Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            }
+            else if (lower.Length > 1 && lower[0] == '-')
             {
                 excludes.Add(lower[1..]);
             }

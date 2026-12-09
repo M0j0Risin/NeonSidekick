@@ -150,7 +150,6 @@ internal sealed class HfMenu
     // The catalog fill's single-repo reads for the pane's life (2026-12-08, P8 Item #1), so a search that turns catalog or installed back on reads
     // none again; F5 and ⟳ forget them. Concurrent: a superseded search's fill may still be writing while a newer one reads (Search cancels it
     // but doesn't await it).
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, HfRepo> _catalogRepos = new(StringComparer.OrdinalIgnoreCase);
 
     // A Tab's completion, while a second Tab would swap in the next match: the text before the word, the offer, the match put in.
     private (string Before, HfOffer Offer, int Index)? _cycle;
@@ -361,20 +360,10 @@ internal sealed class HfMenu
         while (true)
         {
             var fit = _fit();
-            HfListView view;
             // The redraw's source made before the snapshot and set under the same lock (2026-12-08, review fix #124): set under a second lock, a
             // search landing between the two cancelled nothing, and the list stayed on "Searching…" until a key.
             using var redraw = new CancellationTokenSource();
-            lock (_gate)
-            {
-                _redraw = redraw;
-                // The completion only with the caret at the end (2026-12-06): the word being completed is the last one.
-                bool atEnd = _caret >= _text.Length;
-                HfOffer? offer = !atEnd ? null : _cycle is { } c ? c.Offer : HfComplete.For(_text, _loaded ?? []);
-                string? ghost = !atEnd ? null : _cycle is { } cycling ? HfText.CycleGhost(cycling.Offer.Matches[(cycling.Index + 1) % cycling.Offer.Matches.Count].Word) : offer?.Ghost;
-                view = new HfListView(_text, _sort, _loaded, _failure, _pendingKey is not null, fit, offer, ghost, _width() - 4, _caret);
-            }
-
+            var view = ViewNow(fit, redraw);
             var (page, shown) = ListPage(view);
             var picked = await _pane.PickAsync(page, cursor, cancellationToken, stale: redraw.Token).ConfigureAwait(false);
             lock (_gate)
@@ -387,6 +376,9 @@ internal sealed class HfMenu
                 return null;
             }
 
+            // Where the pane left the cursor (2026-12-08, review #42: a caret move, a landing search or F5 put it back on the row it had at the
+            // page's build); PickAsync clamps it, and the resets below stay.
+            cursor = pick.Row;
             if (pick.Refresh)
             {
                 continue;
@@ -426,7 +418,7 @@ internal sealed class HfMenu
 
             if (pick.Button is RefreshIndex or F5Index)
             {
-                _catalogRepos.Clear();   // a refresh reads the catalog's repos again too (P8 Item #1)
+                _hub.ClearCatalogCache();   // a refresh reads the catalog's repos again too (P8 Item #1; the hub's cache since review #29)
                 Search(TimeSpan.Zero);
                 continue;
             }
@@ -477,6 +469,25 @@ internal sealed class HfMenu
             {
                 return draft;
             }
+        }
+    }
+
+    // The list's view now, the redraw's source set with it under the same lock (null: none, the opening page's, which a landing search doesn't
+    // redraw).
+    private HfListView ViewNow(HfFit fit, CancellationTokenSource? redraw)
+    {
+        lock (_gate)
+        {
+            if (redraw is not null)
+            {
+                _redraw = redraw;
+            }
+
+            // The completion only with the caret at the end (2026-12-06): the word being completed is the last one.
+            bool atEnd = _caret >= _text.Length;
+            HfOffer? offer = !atEnd ? null : _cycle is { } c ? c.Offer : HfComplete.For(_text, _loaded ?? []);
+            string? ghost = !atEnd ? null : _cycle is { } cycling ? HfText.CycleGhost(cycling.Offer.Matches[(cycling.Index + 1) % cycling.Offer.Matches.Count].Word) : offer?.Ghost;
+            return new HfListView(_text, _sort, _loaded, _failure, _pendingKey is not null, fit, offer, ghost, _width() - 4, _caret);
         }
     }
 
@@ -589,7 +600,7 @@ internal sealed class HfMenu
                 return;
             }
 
-            var rows = fit.Service ? await _hub.CatalogFillAsync(outcome.Value!, query, fit.Local, _catalogRepos, token).ConfigureAwait(false) : outcome.Value!;
+            var rows = fit.Service ? await _hub.CatalogFillAsync(outcome.Value!, query, fit.Local, _hub.CatalogCache(), token).ConfigureAwait(false) : outcome.Value!;
             Land(cts, key, HfSearch.SortLocally([.. rows.Where(r => r.IsChat)], HfText.Sorts[sort].Title), null);
         }
         catch (OperationCanceledException)
@@ -735,7 +746,9 @@ internal sealed class HfMenu
     /// <summary>
     /// The list shown again under <see cref="HfText.OpeningTitle"/> until <paramref name="reading"/> ends (review fix #112): the sign sits in the
     /// title's row, so it takes none of the list's. Esc gives false (the caller stops the read and shows the list as it was): the pane's own Esc,
-    /// or the cleared search an Esc makes while a search is typed, which isn't applied. Other keys wait. True once the read ends.
+    /// or the cleared search an Esc makes while a search is typed, which isn't applied (an Esc's pick carries no caret, an edit's does). The
+    /// cursor moves as the pane leaves it, and an edit of the search is kept and searched (2026-12-08, review #46: typed keys were lost), shown
+    /// on this page and on the list after the repo's page; Enter and the buttons are ignored here. True once the read ends.
     /// </summary>
     private async Task<bool> WhileOpeningAsync(Task reading, MenuPage list, int cursor, CancellationToken cancellationToken)
     {
@@ -751,10 +764,37 @@ internal sealed class HfMenu
         {
             var pick = await _pane.PickAsync(opening, cursor, cancellationToken, stale: landed.Token).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            if (pick is null || pick.Value is { Refresh: false, Filter.Length: 0 })
+            if (pick is null || pick.Value is { Refresh: false, Filter.Length: 0, FilterCaret: null })
             {
                 return false;
             }
+
+            cursor = pick.Value.Row;
+            if (pick.Value.FilterCaret is not int caret)
+            {
+                continue;
+            }
+
+            _cycle = null;
+            if (pick.Value.Filter is { } typed)
+            {
+                _text = typed;
+                _caret = caret;
+                if (typed.Length == 0)
+                {
+                    Search(TimeSpan.Zero);
+                }
+                else
+                {
+                    SearchIfChanged();
+                }
+            }
+            else
+            {
+                _caret = caret;
+            }
+
+            opening = ListPage(ViewNow(_fit(), redraw: null)).Page with { Title = HfText.OpeningTitle };
         }
 
         return true;

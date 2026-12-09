@@ -203,7 +203,7 @@ internal sealed partial class SettingsMenu
     /// <paramref name="footer"/> with <paramref name="value"/> whole on its first rows when the row cut it (wider than <see cref="FoundValueCap"/>,
     /// 2026-12-07); as it is otherwise, and for a band that lists the value already (<see cref="MenuFooter.KeepLines"/>, Advisor list's). A
     /// <paramref name="lead"/> the row cut too (the changed page's <c>Default: …</c>, 2026-12-08, review fix #16) goes whole on the next line of
-    /// those rows, in place of the band's last line, which cut it to one row.
+    /// those rows (<see cref="MenuFooter.Lead"/>, whose rows are kept first, review #12), in place of the band's last line, which cut it to one row.
     /// </summary>
     internal static MenuFooter? WithWholeValue(MenuFooter? footer, string value, string? lead = null)
     {
@@ -224,7 +224,7 @@ internal sealed partial class SettingsMenu
             return footer with { First = value };
         }
 
-        return footer with { First = valueCut ? value + "\n" + lead : lead, Last = null };
+        return footer with { First = valueCut ? value : null, Lead = lead, Last = null };
     }
 
     /// <summary>A changed row's lead, its default (<c>Default: …</c>), as the row and the band both show it.</summary>

@@ -6561,8 +6561,8 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Same(footer, SettingsMenu.WithWholeValue(footer, "on", SettingsMenu.DefaultLabel + "off"));
         Assert.Equal(footer with { First = longValue }, SettingsMenu.WithWholeValue(footer, longValue, SettingsMenu.DefaultLabel + "off"));
-        Assert.Equal(footer with { First = longLead, Last = null }, SettingsMenu.WithWholeValue(footer, "on", longLead));
-        Assert.Equal(footer with { First = longValue + "\n" + longLead, Last = null }, SettingsMenu.WithWholeValue(footer, longValue, longLead));
+        Assert.Equal(footer with { Lead = longLead, Last = null }, SettingsMenu.WithWholeValue(footer, "on", longLead));
+        Assert.Equal(footer with { First = longValue, Lead = longLead, Last = null }, SettingsMenu.WithWholeValue(footer, longValue, longLead));
         Assert.Equal(footer with { First = longValue }, SettingsMenu.WithWholeValue(footer, longValue));   // the search: no lead
         var kept = footer with { KeepLines = true };
         Assert.Same(kept, SettingsMenu.WithWholeValue(kept, longValue, longLead));   // a band that lists the value itself

@@ -315,6 +315,22 @@ public class YouTubeChaptersTests
         Assert.Equal(sent, _player.Commands.Count);
     }
 
+    /// <summary>Review #27 (2026-12-08): a chapters read slower than the status's wait answers "not read yet", never holds the status.</summary>
+    [Fact]
+    public async Task Status_ASlowChaptersRead_SaysNotReadYet_AfterItsWait()
+    {
+        await Call(new YouTubePlayTool(_player, () => new Settings.AppSettingsData { YouTubeTools = true }, _time), ("video", Bunny));
+        var slow = new YouTubeStatusTool(_player, chapters: async (_, token) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return YouTubeChapterRead.Unread;
+        }, chaptersWait: TimeSpan.FromMilliseconds(50));
+
+        string status = await Call(slow).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Contains("\n" + YouTubeText.ChaptersUnread, status, StringComparison.Ordinal);
+    }
+
     /// <summary>#76: the chapter playing is judged at the position after the read; a changed video gets no chapters.</summary>
     [Fact]
     public async Task Status_TheChapterPlaying_IsFromAfterTheRead()

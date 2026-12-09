@@ -115,13 +115,39 @@ public sealed class DocumentCompareTests
     {
         var pdf = DocumentCompare.FromPages([(1, "The unit is self-\ncontained and small. It ships today.")]);
         var word = DocumentCompare.FromMarkdown("The unit is self-contained and small. It ships tomorrow.", paragraphs: false);
-        Assert.Equal("The unit is selfcontained and small.", pdf[0].Text);
+        Assert.Equal("The unit is self" + DocumentCompare.SoftHyphen + "contained and small.", pdf[0].Text);   // the join marked (review #4)
 
         var hunk = Assert.Single(Diff(pdf, word).Hunks);
 
         Assert.Equal(["  The unit is self-contained and small.", "- It ships today.", "+ It ships tomorrow."], hunk.Lines);
         Assert.Equal("selfcontained", DocumentCompare.Key("self-contained"));
         Assert.Equal("a - b 3-4", DocumentCompare.Key("a - b 3-4"));   // a dash between words or digits stays
+    }
+
+    /// <summary>Review #3 (2026-12-08): every hyphen of a run of letters goes from the key, not every other one.</summary>
+    [Fact]
+    public void Key_DropsEveryHyphenOfAChain()
+    {
+        Assert.Equal("abc", DocumentCompare.Key("a-b-c"));
+        Assert.Equal("stateoftheart", DocumentCompare.Key("state-of-the-art"));
+        Assert.Equal(DocumentCompare.Key("selfcontained"), DocumentCompare.Key("self" + DocumentCompare.SoftHyphen + "contained"));
+    }
+
+    /// <summary>
+    /// Review #4 (2026-12-08): a hyphen written on both sides of the same key is a change when neither side was joined over a line's end
+    /// ("re-sign" is not "resign"); a line-broken compound still matches its hyphenated self.
+    /// </summary>
+    [Fact]
+    public void AHyphenWrittenOrNot_IsAChange_UnlessALineEndJoinedIt()
+    {
+        var before = DocumentCompare.FromMarkdown("Please re-sign the form. It ships today.", paragraphs: false);
+        var after = DocumentCompare.FromMarkdown("Please resign the form. It ships today.", paragraphs: false);
+        var hunk = Assert.Single(Diff(before, after).Hunks);
+        Assert.Contains("- Please re-sign the form.", hunk.Lines);
+        Assert.Contains("+ Please resign the form.", hunk.Lines);
+
+        var joined = DocumentCompare.FromPages([(1, "Please re-\nsign the form. It ships today.")]);
+        Assert.Empty(Diff(joined, before).Hunks);
     }
 
     [Fact]

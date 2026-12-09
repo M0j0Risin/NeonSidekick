@@ -396,8 +396,6 @@ public sealed partial class SidekickApp
         _embeddedLlm = embeddedLlm;
         // The printers (2026-09-28): winspool and GDI in the app on Windows; none in tests, so nothing reaches a real printer.
         _printSpooler = printSpooler ?? Printing.NullPrintSpooler.Instance;
-        // The /sampling pane's server defaults (2026-09-28): a real HttpClient in the app, like the context probe; tests pass one over a stub.
-        _samplingProbe = samplingProbe ?? new ServerSamplingProbe(new HttpClient());
         // The picture viewer (2026-09-27): PictureWindow.Open in the app on Windows, null in tests and elsewhere.
         _openViewer = openViewer;
         // A double-clicked picture in that viewer (later on 2026-09-27): PictureWindow.OpenAt in the app on Windows, null in tests and elsewhere.
@@ -449,6 +447,11 @@ public sealed partial class SidekickApp
         _time = time ?? TimeProvider.System;
         // The web tools' client and browser, one for the app: the screen and headless share the page cache.
         _web = web ?? WebAccess.Create(() => Web.NetworkMode.Resolve(EffectiveSettings), _time);
+        // The /sampling pane's server defaults (2026-09-28): a real HttpClient in the app, like the context probe; tests pass one over a stub.
+        // The model card's file over a hub of the app's own (2026-12-08, review #26): the gated client, so the network mode holds and the size is
+        // capped; built here, after the web client, and living as long as the app.
+        _samplingProbe = samplingProbe ?? new ServerSamplingProbe(new HttpClient(),
+            card: new HuggingFace.HfHub(_web.Http, () => HuggingFace.HfHub.Key(EffectiveSettings)).FileTextAsync);
     }
 
     /// <summary>The models directory: <see cref="AppSettings.ModelsDirectory"/>, the folder <c>/about</c> names.</summary>

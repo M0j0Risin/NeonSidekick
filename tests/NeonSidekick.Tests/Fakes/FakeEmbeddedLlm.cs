@@ -467,6 +467,9 @@ public sealed class FakeLlamaServerHost : ILlamaServerHost
     /// <summary>Whether <see cref="Stop"/> had landed when the host was disposed.</summary>
     public bool StoppedBeforeDispose { get; private set; }
 
+    /// <summary>How many stops had landed when the host was disposed (2026-12-08, review #53: a stop after the dispose read the same).</summary>
+    public int StopsAtDispose { get; private set; } = -1;
+
     public void Stop()
     {
         StopGate?.Invoke().GetAwaiter().GetResult();
@@ -500,6 +503,7 @@ public sealed class FakeLlamaServerHost : ILlamaServerHost
     public ValueTask DisposeAsync()
     {
         StoppedBeforeDispose = Stops > 0;
+        StopsAtDispose = Stops;
         Disposed = true;
         return ValueTask.CompletedTask;
     }

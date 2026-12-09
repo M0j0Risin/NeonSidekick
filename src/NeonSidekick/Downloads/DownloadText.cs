@@ -178,10 +178,12 @@ public static class DownloadText
     public static string DeletePrompt(string name, long bytes, bool toBin) =>
         "Delete " + name + " (" + ModelStore.SizeLabel(bytes) + ")? " + (toBin ? "It goes to the " + Files.FileText.RecycleBinName + "." : "It is deleted for good.");
 
-    /// <summary>The purge's yes/no, worded as <see cref="DeletePrompt"/>. Pinned.</summary>
+    /// <summary>The purge's yes/no, worded as <see cref="DeletePrompt"/>, "it" for one (2026-12-08, review #56). Pinned.</summary>
     public static string PurgePrompt(int count, long bytes, bool toBin) =>
         "Delete " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " orphaned partial" : " orphaned partials") + " (" + ModelStore.SizeLabel(bytes) + ")? "
-        + (toBin ? "They go to the " + Files.FileText.RecycleBinName + "." : "They are deleted for good.");
+        + (count == 1
+            ? (toBin ? "It goes to the " + Files.FileText.RecycleBinName + "." : "It is deleted for good.")
+            : (toBin ? "They go to the " + Files.FileText.RecycleBinName + "." : "They are deleted for good."));
 
     /// <summary>A delete done. Pinned.</summary>
     public static string Deleted(string name) => "🗑️ " + name + " deleted";
@@ -394,7 +396,8 @@ public static class DownloadText
         Add(RunningHeading, entries.Where(e => e.Active));
         Add(QueuedHeading, entries.Where(e => e.State == DownloadState.Queued).OrderBy(e => IndexIn(queued, e.Id)).ThenBy(e => e.Id));
         Add(PausedHeading, entries.Where(e => e.State == DownloadState.Paused));
-        Add(FinishedHeading, entries.Where(e => e.Finished).Reverse());
+        // The latest end first (2026-12-08, review #9): rows end out of their start order, so the reversed list wasn't it.
+        Add(FinishedHeading, entries.Where(e => e.Finished).OrderByDescending(e => e.Ended ?? e.Started).ThenByDescending(e => e.Id));
         return sections;
     }
 

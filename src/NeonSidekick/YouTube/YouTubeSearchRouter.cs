@@ -67,7 +67,8 @@ public sealed class YouTubeSearchRouter : IYouTubeSearch
     /// <summary>
     /// <paramref name="filters"/> held to what the page can do (2026-12-07): an order it can't sort by is refused when asked for (its pinned
     /// sentence as the refusal) and falls back to relevance with a note when saved; strict safe search is refused whether asked for or
-    /// saved, never quietly searched unfiltered; a set language is dropped with a note (the page reads in English). Pure; pinned.
+    /// saved, never quietly searched unfiltered; a set language is dropped with a note (the page reads in English), and so is safe search off
+    /// (the page's own filter stands, 2026-12-08, review #16). Pure; pinned.
     /// </summary>
     public static (YouTubeSearchFilters? Filters, string? Note, string? Refusal) Keyless(YouTubeSearchFilters filters)
     {
@@ -95,6 +96,14 @@ public sealed class YouTubeSearchRouter : IYouTubeSearch
         {
             notes.Add(YouTubeText.LanguageNotAppliedNote(filters.Language));
             filters = filters with { Language = "" };
+        }
+
+        // Safe search off, asked for or saved (2026-12-08, review #16): the page filters as moderate whatever is asked, so it says so; moderate
+        // itself is the page's own behavior and the default, and needs no note.
+        if (filters.SafeSearch == "none")
+        {
+            notes.Add(YouTubeText.SafeSearchNotAppliedNote);
+            filters = filters with { SafeSearch = "moderate" };
         }
 
         return (filters, notes.Count > 0 ? string.Join(" ", notes) : null, null);

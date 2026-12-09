@@ -42,6 +42,12 @@ public static class YouTubeText
     /// </summary>
     public static string LanguageNotAppliedNote(string language) => "Language " + language + " not applied: it needs the YouTube API key.";
 
+    /// <summary>
+    /// Safe search off with no key (2026-12-08, review #16): the results page filters as YouTube does by default, so turning it off needs the
+    /// key, and the note says so rather than leaving it quietly applied. Pinned.
+    /// </summary>
+    public const string SafeSearchNotAppliedNote = "Safe search none not applied: it needs the YouTube API key.";
+
     /// <summary>An asked-for order the page can't sort by, with no key (2026-12-07). Pinned.</summary>
     public static string OrderNeedsKey(string order) => "sorting by " + order + " needs the YouTube API key; leave the order out, or use relevance or views";
 

@@ -1283,7 +1283,7 @@ Under *MCP servers enabled*. An MCP (Model Context Protocol) server is an outsid
 * **Server text is untrusted:** each text a tool returns reaches the model fenced (`⟪ ⟫`); a failed call starts `Error:`. A server's tool descriptions aren't fenced: trusting a server is your choice in `mcp.json`.
 * **Pictures a tool returns** (a browser screenshot, say) reach a model that sees pictures, at most four a call, and show in the transcript and the Web UI. A model that can't see them gets a note instead.
 * **A server that refuses pictures** gets the request again without them, and the model gets none for the rest of the session.
-* **Saved sessions leave those pictures out** unless *MCP keep in sessions* is on ([SETTINGS.md](SETTINGS.md#mcp-servers)): a screenshot can hold anything on the page.
+* **Saved sessions leave those pictures out** unless *MCP keep in sessions* is on ([SETTINGS.md](SETTINGS.md#mcp-servers-mcp)): a screenshot can hold anything on the page.
 * **Resources in a result:** an embedded text reaches the model fenced, cut at 32,000 characters; a resource link or any other file is named, never fetched on its own.
 * **Calls ask first** (Deny, Allow once, Allow for this session) unless the server marks the tool read-only and not destructive. An allow lasts until `/new`, `/clear`, `/resume`, a profile switch, or a change to that server's settings.
 * **A server you don't fully trust:** its marks are its own word, so give it `"ask": "always"` (in `mcp.json`, or `a` on `/mcp` › Servers) and `"instructions": false`. `"never"` asks none; every call that asks is logged.

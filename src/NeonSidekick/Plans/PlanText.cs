@@ -1173,7 +1173,8 @@ public static class PlanText
             return null;
         }
 
-        string k = (windowTokens / 1000).ToString(System.Globalization.CultureInfo.InvariantCulture) + "k";
+        // In the units the rows use (2026-12-08, review #36: 131,072 read "131k" here and "128k" everywhere else); a window under 1k in tokens.
+        string k = windowTokens < 1024 ? RalphText.Count(windowTokens) + "-token" : HuggingFace.HfRepo.ContextLabel(windowTokens);
         string whose = model is { Length: > 0 } name ? name + "'s " + k + " context" : "a " + k + " context";
         return $"On {whose}, a Ralph pass sends a plan whole only up to {RalphText.Count(inline)} characters; a longer one is read from its file.";
     }

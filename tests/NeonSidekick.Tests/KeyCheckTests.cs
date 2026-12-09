@@ -181,6 +181,16 @@ public class KeyCheckTests
         Assert.All(report.Rows, r => Assert.False(r.Reached));
     }
 
+    /// <summary>Review #40 (2026-12-08): with some chords unanswered, "All" counts the checked ones, never every chord.</summary>
+    [Fact]
+    public void TheHeaders_CountTheCheckedChords_WhenSomeWentUnanswered()
+    {
+        Assert.Equal("All 38 checked chords are free: no other program holds them.", KeyCheckText.Header(0, 40, checkedCount: 38));
+        Assert.Equal("All 38 checked chords reach the app; 1 registered by another program is passed on.", KeyCheckText.Header(0, 40, reached: 1, checkedCount: 38));
+        Assert.Equal("All 40 chords are free: no other program holds them.", KeyCheckText.Header(0, 40, checkedCount: 40));
+        Assert.StartsWith("All 39 checked chords are free", KeyCheckText.MacHeader(0, 40, checkedCount: 39), StringComparison.Ordinal);
+    }
+
     /// <summary>The three headers (2026-12-08): held and not seen, every held one passed on (is/are), and none held.</summary>
     [Fact]
     public void TheHeaders_HeldPassedAndFree_SingularAndPlural()

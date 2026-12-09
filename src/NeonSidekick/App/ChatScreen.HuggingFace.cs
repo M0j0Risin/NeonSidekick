@@ -149,11 +149,13 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Every catalog repo under catalog/installed, not just the loaded page's (2026-12-08, P8 Item #1), with a cache of this call's own.
+        // Every catalog repo under catalog/installed, not just the loaded page's (2026-12-08, P8 Item #1), with the hub's catalog cache (review
+        // #29); then the sort's local order over the merged list, as hf_search and the pane do (review #15: the catalog's repos came after the page's).
         var rows = fit.Service
-            ? await _hfHub.CatalogFillAsync(outcome.Value!, query, fit.Local, new Dictionary<string, HfRepo>(StringComparer.OrdinalIgnoreCase), cancellationToken).ConfigureAwait(false)
+            ? await _hfHub.CatalogFillAsync(outcome.Value!, query, fit.Local, _hfHub.CatalogCache(), cancellationToken).ConfigureAwait(false)
             : outcome.Value!;
-        var shown = rows.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).Take(HfPrintedRows).ToList();
+        var shown = HfSearch.SortLocally([.. rows.Where(r => r.IsChat)], HfText.Sorts[0].Title)
+            .Where(r => HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).Take(HfPrintedRows).ToList();
         if (shown.Count == 0)
         {
             sink.Notice(HfText.NothingMatches(search));

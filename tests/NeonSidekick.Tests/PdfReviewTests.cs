@@ -410,7 +410,10 @@ public sealed class PdfReviewTests : IDisposable
         Assert.Equal([new PdfTextItem("C", 1, 2, 3, 4, false, false)], BrowserPdfReader.ReadItems(items.RootElement)!);
     }
 
-    /// <summary>#35: an unsure block is tried again from its next row, so a table under a caption that spans its columns is still found.</summary>
+    /// <summary>
+    /// #35: an unsure block is tried again from its next row, so a table under a caption that spans its columns is still found; the block then
+    /// isn't counted unsure (2026-12-08, review #32: its table was its answer), and a block with no table under it still is.
+    /// </summary>
     [Fact]
     public void Tables_UnderAMisalignedCaption_AreStillFound()
     {
@@ -420,7 +423,7 @@ public sealed class PdfReviewTests : IDisposable
 
         var rebuilt = PdfTables.Rebuild(items);
 
-        Assert.Equal((1, 1), (rebuilt.Tables, rebuilt.Unsure));
+        Assert.Equal((1, 0), (rebuilt.Tables, rebuilt.Unsure));
         Assert.Contains(StatementTable, rebuilt.Text, StringComparison.Ordinal);
     }
 

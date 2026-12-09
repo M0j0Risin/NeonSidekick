@@ -222,7 +222,9 @@ public sealed class ModelStore
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            if (spec.Resumable && row.DeletesPartial)
+            // Only a download of its own (2026-12-08, review #25): under an install the screen's DropPickPartials decides, since a shared file
+            // may be another model's too.
+            if (spec.Resumable && row.DeletesPartial && !row.IsChild)
             {
                 DropPartials(path);
             }
@@ -617,7 +619,9 @@ public sealed class ModelStore
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            if (row.DeletesPartial)
+            // A set of its own only (review #25): under a model's install the runtime's parts are kept, every model needing the runtime; they
+            // show in /downloads as its partial, to resume or delete.
+            if (row.DeletesPartial && !row.IsChild)
             {
                 Files.WorkingDirectory.DeleteDirectoryQuietly(partsPath);
             }

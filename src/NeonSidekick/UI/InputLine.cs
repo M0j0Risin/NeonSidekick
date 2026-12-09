@@ -278,7 +278,10 @@ public sealed partial class InputLine
         return removed;
     }
 
-    /// <summary>The most entries the history holds: the stored history's cap, so the two never drift apart (2026-10-17).</summary>
+    /// <summary>
+    /// The most entries of each kind the history holds, the private conversation's and the rest (twice this in all, 2026-12-07): the stored
+    /// history's cap, so the two never drift apart (2026-10-17).
+    /// </summary>
     public const int HistoryCap = Sessions.SessionStore.CommandHistoryCap;
     private readonly Lock _historyGate = new();
     private readonly PasteBlocks _pastes = new();

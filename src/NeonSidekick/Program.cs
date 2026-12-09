@@ -491,6 +491,8 @@ void GiveBackTerminal()
         {
             app.GiveBackTerminal();
             frames.Settle();
+            // The terminal's own title back here too (2026-12-08, review #31): a crash or a signal ends the process before the normal exit's.
+            ConsoleTitle.Restore();
             unixInput?.Restore();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

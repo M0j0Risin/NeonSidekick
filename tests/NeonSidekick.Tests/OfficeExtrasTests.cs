@@ -228,6 +228,17 @@ public sealed class OfficeExtrasTests
         Assert.Contains("- at the start · comment · Late: Past the cap.", answer, StringComparison.Ordinal);
     }
 
+    /// <summary>Review #38 (2026-12-08): hidden text inside a change closes before the change's mark, never around it.</summary>
+    [Fact]
+    public void Word_HiddenTextInAChange_ClosesBeforeTheChangesMark()
+    {
+        string body = "<w:p><w:r><w:t xml:space=\"preserve\">Pay </w:t></w:r><w:ins w:id=\"1\" w:author=\"Ana Ruiz\"><w:r><w:rPr><w:vanish/></w:rPr><w:t>soon</w:t></w:r></w:ins>" +
+            "<w:r><w:t xml:space=\"preserve\"> now.</w:t></w:r></w:p>";
+        string answer = Read(Docx(body), "doc.docx", new OfficeRequest(Changes: true));
+
+        Assert.Contains(OfficeText.InsertOpen + OfficeText.HiddenOpen + "soon" + OfficeText.HiddenClose + OfficeText.InsertClose, answer, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Word_AWholeBlockChange_MarksInsideTheHeadingsHashes_AndATableWhole()
     {
@@ -350,6 +361,20 @@ public sealed class OfficeExtrasTests
         string plain = Read(CommentedXlsx(), "book.xlsx", new OfficeRequest());
         Assert.DoesNotContain("comments", plain, StringComparison.Ordinal);
         Assert.DoesNotContain("Source?", Read(CommentedXlsx(), "book.xlsx", new OfficeRequest(Sheet: "Costs")), StringComparison.Ordinal);
+    }
+
+    /// <summary>Review #39 (2026-12-08): a comments part that breaks half-way counts none, as the sheet's read lists none from it.</summary>
+    [Fact]
+    public void Excel_Overview_ABrokenCommentsPart_CountsNone()
+    {
+        var d = Transitional;
+        string notes = $"<comments xmlns=\"{d.S}\"><authors><author>Ann Lee</author></authors><commentList>" +
+            "<comment ref=\"A2\" authorId=\"0\"><text><t>Check the name.</t></text></comment><comment ref=\"A1\" <<broken";
+        string rows = "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Item</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>Paper</t></is></c></row>";
+        string answer = Read(Xlsx([new SheetSpec("Costs", SheetData(rows, "A1:A2"), Notes: notes)]), "book.xlsx", new OfficeRequest(Extras: true));
+
+        Assert.Contains("1. Costs: A1:A2", answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("1 comment", answer, StringComparison.Ordinal);
     }
 
     [Fact]

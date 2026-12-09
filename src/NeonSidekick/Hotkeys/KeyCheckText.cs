@@ -71,29 +71,37 @@ public static class KeyCheckText
     /// <summary>
     /// The first line: how many of the chords another program registered. "May" since 2026-12-08 (the user's report: Ctrl+Alt+S showed held,
     /// yet has always opened <c>/skills</c>; a registered chord proves only the registration, and some programs pass the key on). With none
-    /// held that the app has not seen, the line says how many <paramref name="reached"/> it all the same.
+    /// held that the app has not seen, the line says how many <paramref name="reached"/> it all the same. <paramref name="checkedCount"/> is how many
+    /// got an answer (null: all): under <paramref name="total"/>, "all" names the checked ones only (2026-12-08, review #40: a chord the probe
+    /// couldn't ask read as free).
     /// </summary>
-    public static string Header(int held, int total, int reached = 0) => held > 0
+    public static string Header(int held, int total, int reached = 0, int? checkedCount = null) => held > 0
         ? $"{N(held)} of {N(total)} chords registered by another program, which may take those keys before the app sees them."
         : reached > 0
-            ? $"All {N(total)} chords reach the app; {N(reached)} registered by another program {IsAre(reached)} passed on."
-            : $"All {N(total)} chords are free: no other program holds them.";
+            ? $"{All(total, checkedCount)} reach the app; {N(reached)} registered by another program {IsAre(reached)} passed on."
+            : $"{All(total, checkedCount)} are free: no other program holds them.";
 
     /// <summary>
     /// A Mac's first line (2026-10-11): "may", since a macOS shortcut the list calls on is not always one that eats the key in a
     /// terminal (the probe called Ctrl+Enter's free while the list had it on). The same reached-only line as <see cref="Header"/> (2026-12-08).
     /// </summary>
-    public static string MacHeader(int held, int total, int reached = 0) => held > 0
+    public static string MacHeader(int held, int total, int reached = 0, int? checkedCount = null) => held > 0
         ? $"{N(held)} of {N(total)} chords taken: macOS, another app or the terminal may keep those keys from the app."
         : reached > 0
-            ? $"All {N(total)} chords reach the app; {N(reached)} taken by macOS, another app or the terminal {IsAre(reached)} passed on."
-            : $"All {N(total)} chords are free: no macOS shortcut, exclusive app hotkey or terminal setting takes them.";
+            ? $"{All(total, checkedCount)} reach the app; {N(reached)} taken by macOS, another app or the terminal {IsAre(reached)} passed on."
+            : $"{All(total, checkedCount)} are free: no macOS shortcut, exclusive app hotkey or terminal setting takes them.";
 
-    /// <summary>The header for <paramref name="report"/>: a Mac's or Windows'.</summary>
+    // "All 12 chords", or "All 10 checked chords" when some went unanswered (review #40).
+    private static string All(int total, int? checkedCount) => checkedCount is { } c && c < total
+        ? $"All {N(c)} checked chords"
+        : $"All {N(total)} chords";
+
+    /// <summary>The header for <paramref name="report"/>: a Mac's or Windows', counting the rows that got an answer (not Unknown).</summary>
     public static string HeaderFor(KeyCheckReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
-        return report.Mac ? MacHeader(report.Held, report.Rows.Count, report.Reached) : Header(report.Held, report.Rows.Count, report.Reached);
+        int answered = report.Rows.Count(r => r.Result.Status != HotkeyStatus.Unknown);
+        return report.Mac ? MacHeader(report.Held, report.Rows.Count, report.Reached, answered) : Header(report.Held, report.Rows.Count, report.Reached, answered);
     }
 
     private static string IsAre(int count) => count == 1 ? "is" : "are";

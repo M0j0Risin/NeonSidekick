@@ -860,7 +860,8 @@ public sealed class WebVideoPlayer : IVideoPlayer, IVideoTakeover, IWebVideo, ID
 
     // A YouTube video's chapters for the page that plays it (2026-12-07, feature idea #52): a cached answer is sent at once, behind the load; a
     // read on its way is sent when it lands, under the lock, only while that video is still loaded into that same stream. None, or a read that
-    // failed, sends nothing (the page lists no chapters).
+    // failed, sends nothing (the page lists no chapters), and the ask is forgotten (2026-12-08, review #20: it stood, so the video's chapters were
+    // never asked for again in that load); a re-ask before the book's RetryAfter just gets its cached answer.
     private void ReadChapters(PageStream owner, string videoId)
     {
         if (_chapters is null)
@@ -868,7 +869,8 @@ public sealed class WebVideoPlayer : IVideoPlayer, IVideoTakeover, IWebVideo, ID
             return;
         }
 
-        _chaptersAsked = (owner.Load, videoId);
+        var asked = (owner.Load, videoId);
+        _chaptersAsked = asked;
 
         Task<YouTubeChapterRead> read;
         try
@@ -878,6 +880,7 @@ public sealed class WebVideoPlayer : IVideoPlayer, IVideoTakeover, IWebVideo, ID
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             DiagnosticLog.Warn(Category, WebUiText.ChaptersFailedLogLine(videoId, ex.Message));
+            ForgetAsked(asked);
             return;
         }
 
@@ -888,23 +891,45 @@ public sealed class WebVideoPlayer : IVideoPlayer, IVideoTakeover, IWebVideo, ID
                 SendChapters(owner, videoId, read.Result);
             }
 
+            if (!Answered(read))
+            {
+                ForgetAsked(asked);
+            }
+
             return;
         }
 
         _ = read.ContinueWith(done =>
         {
-            if (done.IsCompletedSuccessfully)
+            lock (_gate)
             {
-                lock (_gate)
+                if (done.IsCompletedSuccessfully)
                 {
                     SendChapters(owner, videoId, done.Result);
                 }
-            }
-            else if (done.Exception is { } failed)
-            {
-                DiagnosticLog.Warn(Category, WebUiText.ChaptersFailedLogLine(videoId, failed.GetBaseException().Message));
+                else if (done.Exception is { } failed)
+                {
+                    DiagnosticLog.Warn(Category, WebUiText.ChaptersFailedLogLine(videoId, failed.GetBaseException().Message));
+                }
+
+                if (!Answered(done))
+                {
+                    ForgetAsked(asked);
+                }
             }
         }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    // A read that gave chapters; anything else (unread, none, a throw or a fault) leaves the video to be asked again.
+    private static bool Answered(Task<YouTubeChapterRead> read) => read.IsCompletedSuccessfully && read.Result is { Read: true, Chapters.Count: > 0 };
+
+    // The ask forgotten while it still names this load and video (under _gate: the sync branches run under it already, the continuation takes it).
+    private void ForgetAsked((string Load, string VideoId) asked)
+    {
+        if (_chaptersAsked == asked)
+        {
+            _chaptersAsked = null;
+        }
     }
 
     // Sent only to the stream the video is still loaded into, the page that plays it; a late answer for a video gone is dropped.

@@ -358,8 +358,9 @@ public sealed class RunCommandTool : AIFunction
         bool detached = false;
         IShellRunView? view = null;
         long cursor = 0;
-        // The last draw takes the streams' unfinished lines too (2026-12-08, review fix #69): a prompt with no newline the result shows.
-        void Draw(bool last = false) => view?.Lines(last ? [.. session.Output.Since(cursor, out cursor), .. session.Output.Unfinished()] : session.Output.Since(cursor, out cursor));
+        // The last draw takes the streams' unfinished lines too (2026-12-08, review fix #69): a prompt with no newline the result shows; lines the
+        // buffer dropped before a draw are said (review #5). ShellRunDraw's.
+        int Draw(bool last = false) => ShellRunDraw.Draw(view, session.Output, ref cursor, last);
         try
         {
             session.CloseInput();
@@ -422,8 +423,7 @@ public sealed class RunCommandTool : AIFunction
             // draw (a timeout's kill grace) drawn first; on a move to the background, what came so far (the rest is /process's).
             if (view is not null)
             {
-                Draw(last: true);
-                view.Ended();
+                view.Ended(Draw(last: true));
             }
 
             // Disposed only while nothing moved it (2026-12-08, review fix #118): a throw other than a cancel after the registry's move left the

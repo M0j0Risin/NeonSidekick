@@ -438,6 +438,74 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("A mid-turn command failed", output);
     }
 
+    /// <summary>The Unix twin of <see cref="TranscriptCommandOutput_AModelRun_IsPostedToTheTurnTask_AndFoldsBeforeTheReply"/> (2026-12-08, review #58): zsh's loop.</summary>
+    [UnixFact]
+    public async Task TranscriptCommandOutput_AModelRun_IsPostedToTheTurnTask_AndFoldsBeforeTheReply_Unix()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "yolo"; d.TranscriptCommandOutput = true; });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        _chat.Enqueue(FakeChatClient.Call("c1", RunCommandTool.ToolName, new Dictionary<string, object?> { ["command"] = "for i in {1..300}; do echo line $i; done", ["shell"] = "zsh" }));
+        _chat.EnqueueText("Counted.");
+        var steps = new (Func<bool> Ready, Action<ScriptedInput> Act)[]
+        {
+            (() => true, Line("count")),
+            (() => Output.Contains("Counted.", StringComparison.Ordinal), Line("/exit")),
+        };
+        var input = Scripted();
+        int next = 0;
+        input.OnWait = () =>
+        {
+            if (next < steps.Length && steps[next].Ready())
+            {
+                steps[next++].Act(input);
+            }
+        };
+
+        string output = await RunAsync();
+
+        string fold = ShellText.OutputFoldSummary(300, "zsh", expanded: false);
+        int folded = output.IndexOf(fold, StringComparison.Ordinal);
+        Assert.True(folded >= 0, output);
+        Assert.True(output.IndexOf("Counted.", folded, StringComparison.Ordinal) > folded);
+        Assert.DoesNotContain("A mid-turn command failed", output);
+    }
+
+    /// <summary>The Unix twin of <see cref="TranscriptCommandOutput_AWaitedBackgroundRun_StreamsAndFolds"/> (2026-12-08, review #58).</summary>
+    [UnixFact]
+    public async Task TranscriptCommandOutput_AWaitedBackgroundRun_StreamsAndFolds_Unix()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "yolo"; d.TranscriptCommandOutput = true; d.ShellOutputMaxChars = NeonSidekick.Settings.AppSettingsData.MinShellOutputMaxChars; });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        _chat.Enqueue(FakeChatClient.Call("c1", RunCommandTool.ToolName, new Dictionary<string, object?> { ["command"] = "for i in {1..300}; do echo line $i; done", ["shell"] = "zsh", ["background"] = true }));
+        _chat.Enqueue(FakeChatClient.Call("c2", ProcessTool.ToolName, new Dictionary<string, object?> { ["action"] = "wait", ["session_id"] = "proc_", ["timeout"] = 60 }));
+        _chat.EnqueueText("Counted.");
+        var steps = new (Func<bool> Ready, Action<ScriptedInput> Act)[]
+        {
+            (() => true, Line("count")),
+            (() => Output.Contains("Counted.", StringComparison.Ordinal), Line("/exit")),
+        };
+        var input = Scripted();
+        int next = 0;
+        input.OnWait = () =>
+        {
+            if (next < steps.Length && steps[next].Ready())
+            {
+                steps[next++].Act(input);
+            }
+        };
+
+        string output = await RunAsync();
+
+        Assert.Contains(ShellText.CmdOutputCutWaited(NeonSidekick.Settings.AppSettingsData.MinShellOutputMaxChars), output);
+        string fold = ShellText.OutputFoldSummary(300, "zsh", expanded: false);
+        int folded = output.IndexOf(fold, StringComparison.Ordinal);
+        Assert.True(folded >= 0, output);
+        Assert.True(output.IndexOf("Counted.", folded, StringComparison.Ordinal) > folded);
+        Assert.DoesNotContain("A mid-turn command failed", output);
+    }
+
     /// <summary>
     /// The list card and the argument list read both lists at once (2026-12-07, review #41): every run once, the foreground first.
     /// </summary>
@@ -446,6 +514,27 @@ public partial class ChatScreenTests
     {
         var interpreters = new Interpreters(_ => null);
         ProcessLaunch Launch() => ShellCommandLine.For(ShellKind.Cmd, "ping -n 30 127.0.0.1 >nul", interpreters.Locate(ShellKind.Cmd)!, Path.GetTempPath());
+        var runner = new ShellRunner(TimeProvider.System);
+        using var registry = new ProcessRegistry(runner, new Random(5), () => { });
+        await using var foreground = runner.Start(Launch(), "run_0a0b0c", owner: ForegroundOwner.RunCommand);
+        var background = registry.Start(Launch(), notify: false);
+        try
+        {
+            Assert.Equal(new[] { foreground, background }, ChatScreen.ListedRuns(registry));
+        }
+        finally
+        {
+            registry.StopByUser(background);
+            foreground.Kill();
+        }
+    }
+
+    /// <summary>The Unix twin of <see cref="Process_ListedRuns_NamesEachRunOnce_TheForegroundFirst"/> (2026-12-08, review #58): zsh's <c>sleep</c>.</summary>
+    [UnixFact]
+    public async Task Process_ListedRuns_NamesEachRunOnce_TheForegroundFirst_Unix()
+    {
+        var interpreters = new Interpreters(_ => null);
+        ProcessLaunch Launch() => ShellCommandLine.For(ShellKind.Zsh, "sleep 30", interpreters.Locate(ShellKind.Zsh)!, Path.GetTempPath());
         var runner = new ShellRunner(TimeProvider.System);
         using var registry = new ProcessRegistry(runner, new Random(5), () => { });
         await using var foreground = runner.Start(Launch(), "run_0a0b0c", owner: ForegroundOwner.RunCommand);

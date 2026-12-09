@@ -662,6 +662,27 @@ public class TranscriptRendererTests : IDisposable
         s.T.EndAssistant();
     }
 
+    /// <summary>Review #35 (2026-12-08): the dropped lines are counted per part, so a part after a pause names only its own.</summary>
+    [Fact]
+    public void ShellOutput_TheGapIsCountedPerPart()
+    {
+        using var s = new Styled();
+        s.T.BeginAssistant(markdown: true);
+        s.T.BeginShellOutput(() => "HDR", OutputSummary, 100_000, "CUT", gap: n => "GAP " + n.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        s.T.ShellOutputGap(5);
+        s.T.AppendShellOutput([("one", false)]);
+        s.Tick();
+        s.T.Notice("meanwhile");
+        s.T.ShellOutputGap(2);
+        s.T.AppendShellOutput([("two", false)]);
+        s.Tick();
+        s.T.EndShellOutput(final: true, total: 9);
+        s.T.EndAssistant();
+
+        InOrder(s.Output, "GAP 5", "meanwhile", "GAP 2");
+        Assert.DoesNotContain("GAP 7", s.Output);
+    }
+
     /// <summary>A streaming block the pane flushes on a flow write keeps every line, not only the tail it draws (review #3).</summary>
     [Fact]
     public void ShellOutput_AFlowWriteMidRun_CommitsEveryLine()

@@ -35,6 +35,9 @@ public sealed partial class YouTubePage
     /// <summary>The consent cookie sent with every page (2026-12-07): YouTube's "reject all", so no consent page stands in the way.</summary>
     public const string ConsentCookie = "SOCS=CAI";
 
+    /// <summary>The most of a page read (2026-12-08, review #28): a results or watch page runs about 1–2 MB.</summary>
+    public const int MaxPageBytes = 8 * 1024 * 1024;
+
     private const string Category = "YouTube";
     private readonly HttpClient _http;
     private readonly Func<BrowserIdentity> _identity;
@@ -122,8 +125,7 @@ public sealed partial class YouTubePage
             // 2026-12-08, review fix #27: out of the web tools' shared cookie jar; the consent header above is all YouTube gets, and
             // nothing it sets lands in the jar the other web tools send.
             request.Options.Set(WebHttp.NoCookiesKey, true);
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, budget.Token).ConfigureAwait(false);
-            string body = await response.Content.ReadAsStringAsync(budget.Token).ConfigureAwait(false);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
 
             // 2026-12-08, review fix #26: the web client follows no redirects itself, so the consent page comes as a 3xx whose
             // Location is consent.youtube.com: that's PageChanged as before; any other redirect is reported with where it pointed.
@@ -141,9 +143,21 @@ public sealed partial class YouTubePage
                 return (null, YouTubeSearchOutcome.Failed(YouTubeFailure.Failed, ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + " " + response.ReasonPhrase + where));
             }
 
-            return response.IsSuccessStatusCode
-                ? (body, null)
-                : (null, YouTubeSearchOutcome.Failed(YouTubeFailure.Failed, ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + " " + response.ReasonPhrase));
+            if (!response.IsSuccessStatusCode)
+            {
+                return (null, YouTubeSearchOutcome.Failed(YouTubeFailure.Failed, ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + " " + response.ReasonPhrase));
+            }
+
+            // Read under a cap (2026-12-08, review #28: the whole body was buffered, however large): a page past it isn't one YouTube serves.
+            using var stream = await response.Content.ReadAsStreamAsync(budget.Token).ConfigureAwait(false);
+            var (data, capped) = await Files.StreamCap.ReadAsync(stream, MaxPageBytes, budget.Token).ConfigureAwait(false);
+            if (capped)
+            {
+                DiagnosticLog.Info(Category, $"{url.AbsolutePath}: over {MaxPageBytes / (1024 * 1024)} MB, not read.");
+                return (null, YouTubeSearchOutcome.Failed(YouTubeFailure.PageChanged));
+            }
+
+            return (System.Text.Encoding.UTF8.GetString(data), null);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

@@ -1343,7 +1343,8 @@ public partial class KeySourceTests
 
     /// <summary>
     /// A throw from the row's calls at a watch's end (here the buttons' refresh as the outer live row comes back) still ends the watch: the request
-    /// cleanup runs first (2026-12-08, review fix #34), so no ask_user request is left waiting on a watcher that is gone.
+    /// cleanup runs first (2026-12-08, review fix #34), so no ask_user request is left waiting on a watcher that is gone. The outer watch is still
+    /// there (2026-12-08, review #10/#54): it watches again and serves a request; only its own end leaves nothing watching.
     /// </summary>
     [Fact]
     public async Task AWatchsEnd_ThatThrows_StillEndsTheWatch()
@@ -1373,11 +1374,15 @@ public partial class KeySourceTests
         innerStop.Cancel();
         await Assert.ThrowsAsync<InvalidOperationException>(() => inner.WaitAsync(TimeSpan.FromSeconds(10)));
 
-        Assert.False(keys.Watching);   // the watch ended though its last call threw
-        Assert.True(keys.RequestPaneAsync(() => Task.CompletedTask).IsCanceled);
+        Assert.True(keys.Watching);   // the inner watch ended though its last call threw; the outer one watches again
         boom = false;
+        bool served = false;
+        await keys.RequestPaneAsync(() => { served = true; return Task.CompletedTask; }).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(served);   // the outer watch serves it, not cancelled
         outerStop.Cancel();
         await outer.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(keys.Watching);
+        Assert.True(keys.RequestPaneAsync(() => Task.CompletedTask).IsCanceled);
     }
 
     /// <summary>
