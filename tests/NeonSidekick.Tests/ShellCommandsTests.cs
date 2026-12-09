@@ -1366,6 +1366,37 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(2, set.Count);
     }
 
+    /// <summary>Isolated on Windows (2026-12-09): PYTHONPATH among the container's variables, Python's startup folder first and yours after it.</summary>
+    [Fact]
+    public void Env_Isolated_ShowsPythonPath()
+    {
+        string sep = Path.DirectorySeparatorChar.ToString();
+        string mine = Path.Combine(_base, "mylib");
+        var report = ShellEnvironmentView.Build("powershell", [], isolated: true, Path.Combine(_base, "AC"), Path.Combine(_base, "work"),
+            new Dictionary<string, string> { [ChildEnvironment.PythonPathVariable] = mine });
+
+        var row = Assert.Single(report.Lines, line => line.Plain.Contains(ChildEnvironment.PythonPathVariable, StringComparison.Ordinal));
+        Assert.Contains("…" + sep + "AC" + sep + IsolatedToolFolders.PerFolder + sep, row.Plain);
+        Assert.EndsWith(sep + IsolatedPythonStartup.Subfolder + Path.PathSeparator + mine, row.Plain, StringComparison.Ordinal);
+    }
+
+    /// <summary>A Mac's sandbox doesn't hit Python's temp folders: no PYTHONPATH there.</summary>
+    [Fact]
+    public void Env_IsolatedOnAMac_HasNoPythonPath() =>
+        Assert.DoesNotContain(ChildEnvironment.PythonPathVariable, Plain(ShellEnvironmentView.Build("zsh", [], isolated: true, null, Path.Combine(_base, "work"),
+            new Dictionary<string, string>(), seatbeltTemp: Path.Combine(_base, "tmp"))));
+
+    /// <summary>The containment's snapshot takes your PYTHONPATH too (2026-12-09), for <c>/shell env</c>'s row.</summary>
+    [Fact]
+    public void ToolVariables_SnapshotYourPythonPath()
+    {
+        var host = WindowsHost with { Variable = name => name == ChildEnvironment.PythonPathVariable ? "lib" : null };
+
+        var set = ShellContainment.ToolVariablesOf(host);
+
+        Assert.Equal("lib", Assert.Single(set).Value);
+    }
+
     /// <summary>
     /// A failed tool's note (later on 2026-12-03, the user's hand run: npm's read <c>node:fs:2745</c>): the line naming the error, else the first;
     /// null for nothing.

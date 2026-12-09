@@ -6,7 +6,7 @@ namespace NeonSidekick.Shell;
 /// <c>/shell env</c> (2026-12-01, the user's ask and picks: what a shell command's environment holds, one variable a line in every group, one
 /// value column sized to the longest name): the app's secret variables set now and withheld (names only, values never shown), the variables
 /// every child gets (<see cref="ChildEnvironment.Overrides"/>), and on Windows with isolation on the ones the container's folder supplies
-/// (TEMP and TMP, git's two, <c>NODE_OPTIONS</c> with <see cref="IsolatedNodeOptions"/>' flags, <see cref="IsolatedToolFolders"/>'), the container's folder shortened to <c>…\AC</c> and spelled once below, with a
+/// (TEMP and TMP, git's two, <c>NODE_OPTIONS</c> with <see cref="IsolatedNodeOptions"/>' flags, <c>PYTHONPATH</c> with <see cref="IsolatedPythonStartup"/>'s folder first, <see cref="IsolatedToolFolders"/>'), the container's folder shortened to <c>…\AC</c> and spelled once below, with a
 /// tool folder of your own inside the working folder kept; on a Mac (2026-12-03, the review's #101) the private temp's TMPDIR and TMP and the
 /// tool folders under it. Nothing starts and no environment is read here: the caller hands in the withheld names
 /// (<see cref="ChildEnvironment.WithheldForIsolated"/> under isolation, else <see cref="ChildEnvironment.WithheldForMcp"/>' keys) and the
@@ -47,6 +47,9 @@ public static class ShellEnvironmentView
                 isolatedVariables.Add(new("TMP", temp));
                 isolatedVariables.AddRange(IsolatedGitConfig.Paths(baseFolder).OrderBy(pair => pair.Key == IsolatedGitConfig.GlobalVariable ? 0 : 1));
                 isolatedVariables.Add(new(IsolatedNodeOptions.Variable, IsolatedNodeOptions.For(toolVariables.GetValueOrDefault(IsolatedNodeOptions.Variable))));   // Node's flags (later on 2026-12-03)
+                // Python's startup folder, then yours, as a command gets it (2026-12-09).
+                isolatedVariables.Add(new(ChildEnvironment.PythonPathVariable, IsolatedPythonStartup.PathFor(IsolatedPythonStartup.Folder(baseFolder, workingFolder),
+                    toolVariables.GetValueOrDefault(ChildEnvironment.PythonPathVariable))));
             }
             else
             {

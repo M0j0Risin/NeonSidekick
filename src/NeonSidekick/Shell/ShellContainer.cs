@@ -562,6 +562,29 @@ public sealed class ShellContainer : IDisposable
     /// </summary>
     public ShellPurgeResult Purge(string profileFolder) => Forget(profileFolder, writeBack: true);
 
+    /// <summary>
+    /// The container's package folder, which deleting the profile can leave (2026-12-09, the isolated pip run: failed builds left temp folders only
+    /// your account could open, so <c>%LOCALAPPDATA%\Packages\neonsidekick.shell.&lt;id&gt;</c> stayed with its caches; the user's call: the purge
+    /// takes it out). Only when <paramref name="acFolder"/> is <c>…\&lt;name&gt;\AC</c>, so a strange path never deletes anything else; never
+    /// a refusal (the container is gone already): what stays is logged.
+    /// </summary>
+    private static void DeletePackageFolder(string name, string acFolder)
+    {
+        string trimmed = Path.TrimEndingDirectorySeparator(acFolder);
+        string? parent = Path.GetDirectoryName(trimmed);
+        if (parent is null || !string.Equals(Path.GetFileName(trimmed), "AC", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(Path.GetFileName(parent), name, StringComparison.OrdinalIgnoreCase))
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, $"isolation: {acFolder} isn't container {name}'s folder; left alone");
+            return;
+        }
+
+        if (ContainerLinks.DeleteTree(parent) > 0)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, $"isolation: container {name}'s folder {parent} couldn't be removed whole");
+        }
+    }
+
     private ShellPurgeResult Forget(string profileFolder, bool writeBack)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
@@ -593,11 +616,17 @@ public sealed class ShellContainer : IDisposable
             }
 
             string name = NamePrefix + id;
+            // Its folder, read before the delete: it can't be once the profile is gone (2026-12-09).
+            var (_, acFolder, _) = _system.Find(name);
             string? leftover = null;
             if (_system.Delete(name) is not null && _system.Delete(name) is { } error)
             {
                 DiagnosticLog.Warn(ShellKinds.Category, $"isolation: container {name} left behind: {error}");
                 leftover = name;
+            }
+            else if (acFolder is not null)
+            {
+                DeletePackageFolder(name, acFolder);
             }
 
             lock (_state)

@@ -281,6 +281,12 @@ public sealed class ShellRunner
                     // Node's flags (later on 2026-12-03, the user's hand run): no container may read C:\, where Node's loader starts a script's real path.
                     variables[IsolatedNodeOptions.Variable] = IsolatedNodeOptions.For(variables.TryGetValue(IsolatedNodeOptions.Variable, out string? launchOwn) ? launchOwn
                         : containment.Isolation?.ToolVariables?.GetValueOrDefault(IsolatedNodeOptions.Variable));
+                    // Python's startup file first on PYTHONPATH (2026-12-09, the user's call): tempfile's folders inherit the container Temp's entries.
+                    if (IsolatedPythonStartup.Write(prepared.ContainerFolder, containment.Isolation?.WorkingFolder ?? "") is { } pythonFolder)
+                    {
+                        variables[ChildEnvironment.PythonPathVariable] = IsolatedPythonStartup.PathFor(pythonFolder, variables.GetValueOrDefault(ChildEnvironment.PythonPathVariable));
+                    }
+
                     started = launch with { Environment = variables };
                     (container, string containerError) = ContainerStart.For(prepared.Sid, prepared.Network);
                     if (container is null)

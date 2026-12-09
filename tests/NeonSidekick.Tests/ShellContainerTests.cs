@@ -177,6 +177,71 @@ public sealed class ShellContainerTests : IDisposable
         Assert.Equal(2, _system.Deleted.Count);
     }
 
+    /// <summary>
+    /// 2026-12-09 (the isolated pip run): deleting the profile left its package folder, with temp folders the container couldn't open; the purge
+    /// takes the whole <c>&lt;name&gt;</c> folder out, a read-only file too.
+    /// </summary>
+    [Fact]
+    public async Task Purge_RemovesTheContainersFolder_TheProfileDeleteLeft()
+    {
+        string acFolder = (await PrepareAsync()).Prepared!.ContainerFolder;
+        string stuck = Path.Combine(acFolder, "Temp", "pip-x");
+        Directory.CreateDirectory(stuck);
+        string readOnly = Path.Combine(stuck, "f.txt");
+        File.WriteAllText(readOnly, "x");
+        File.SetAttributes(readOnly, FileAttributes.ReadOnly);
+
+        Assert.True(_container.Purge(_profile).Removed);
+
+        Assert.False(Directory.Exists(Path.GetDirectoryName(acFolder)));
+    }
+
+    /// <summary>A container still there (both deletes failed) keeps its folder.</summary>
+    [Fact]
+    public async Task Purge_ThatCouldntDelete_KeepsTheFolder()
+    {
+        string acFolder = (await PrepareAsync()).Prepared!.ContainerFolder;
+        Directory.CreateDirectory(Path.Combine(acFolder, "Temp"));
+        _system.FailDeletes = -1;
+
+        _container.Purge(_profile);
+
+        Assert.True(Directory.Exists(Path.Combine(acFolder, "Temp")));
+    }
+
+    /// <summary>A folder not named <c>…\&lt;name&gt;\AC</c> is never deleted.</summary>
+    [Fact]
+    public async Task Purge_AFolderNotTheContainers_IsLeftAlone()
+    {
+        await PrepareAsync();
+        string other = Path.Combine(_base, "elsewhere", "AC");
+        Directory.CreateDirectory(other);
+        File.WriteAllText(Path.Combine(other, "keep.txt"), "x");
+        _system.FolderOverride = other;
+
+        Assert.True(_container.Purge(_profile).Removed);
+
+        Assert.True(File.Exists(Path.Combine(other, "keep.txt")));
+    }
+
+    /// <summary>A junction the container planted is taken out, never followed: what it points at stays.</summary>
+    [WindowsFact]
+    public async Task Purge_NeverFollowsALink()
+    {
+        string acFolder = (await PrepareAsync()).Prepared!.ContainerFolder;
+        string outside = Path.Combine(_base, "outside");
+        Directory.CreateDirectory(outside);
+        string precious = Path.Combine(outside, "precious.txt");
+        File.WriteAllText(precious, "x");
+        Directory.CreateDirectory(Path.Combine(acFolder, "Temp"));
+        Junction.Make(Path.Combine(acFolder, "Temp", "link"), outside);
+
+        Assert.True(_container.Purge(_profile).Removed);
+
+        Assert.False(Directory.Exists(Path.GetDirectoryName(acFolder)));
+        Assert.True(File.Exists(precious));
+    }
+
     private ShellIsolationWant Want(string work)
     {
         var files = new WorkingDirectory(() => work, TimeProvider.System) { ProfileDirectory = () => _profile };

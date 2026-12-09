@@ -53,8 +53,11 @@ internal sealed class FakeShellContainerSystem(string packages) : IShellContaine
             return (null, null, "no such container");
         }
 
-        return (sid, FolderOf(sid).Folder, "");
+        return (sid, FolderOverride ?? FolderOf(sid).Folder, "");
     }
+
+    /// <summary>A folder <see cref="Find"/> reports in place of the container's own (2026-12-09: a purge never deletes one not named for it).</summary>
+    public string? FolderOverride { get; set; }
 
     public string? Delete(string name)
     {
