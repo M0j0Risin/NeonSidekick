@@ -11,7 +11,9 @@ namespace NeonSidekick.Shell;
 /// app's PATH, outside the container, and judged as <c>/shell doctor</c> judges a tool (<see cref="ShellDoctor.JudgeProgram"/>); one that is
 /// there but out of reach gets a sentence with its fix, for the model and the user. Only on a failure, at most <see cref="MaxNames"/> names,
 /// and nothing for a program that isn't installed or that isolation can reach (the failure is something else then). A Mac's Seatbelt leaves
-/// reads open, so a program it can't find really isn't there. Pure over the lookups.
+/// reads open, so a program it can't find really isn't there. Since 2026-12-09 (measured isolated) also Windows PowerShell's bare
+/// "Remove-Item : Access is denied" (Move-Item's, Rename-Item's): those three fail through the <c>Work:</c> drive, so the hint says to give
+/// them the real path (<see cref="ShellText.IsolationWorkDriveHint"/>). Pure over the lookups.
 /// </summary>
 public static partial class IsolationMiss
 {
@@ -25,6 +27,12 @@ public static partial class IsolationMiss
     // cmd: "'python' is not recognized as an internal or external command,".
     [GeneratedRegex(@"^'([^'\r\n]+)' is not recognized as an internal or external command", RegexOptions.CultureInvariant)]
     private static partial Regex CmdMiss();
+
+    // Windows PowerShell 5.1's line for the three cmdlets that can't work through the Work: drive (2026-12-09, measured isolated): the bare
+    // form, naming no path. A real permission failure names it ("Access to the path '…' is denied"), so it doesn't match. pwsh 7 prints
+    // "Remove-Item: " and the message on a later line; left out until measured isolated (the Store's pwsh runs as 5.1 there).
+    [GeneratedRegex(@"^(?:Remove|Move|Rename)-Item : Access is denied\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex WorkDriveRefusal();
 
     /// <summary>
     /// The program names the shell said it couldn't find, in order, each once (ignoring case), at most <see cref="MaxNames"/>; a name holding a
@@ -65,14 +73,17 @@ public static partial class IsolationMiss
 
     /// <summary>
     /// The hint for <paramref name="lines"/> (a failed isolated command's output): a sentence per program the shell couldn't find that
-    /// <paramref name="find"/> places on the app's PATH and <paramref name="judge"/> says isolation can't run, joined by new lines; null when none.
+    /// <paramref name="find"/> places on the app's PATH and <paramref name="judge"/> says isolation can't run, then
+    /// <see cref="ShellText.IsolationWorkDriveHint"/> once when a line is the Work: drive's refusal; joined by new lines; null when none.
     /// </summary>
     public static string? Hint(IEnumerable<string> lines, Func<string, string?> find, Func<string, ShellProgramVerdict> judge)
     {
+        ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(find);
         ArgumentNullException.ThrowIfNull(judge);
+        var all = lines as IReadOnlyCollection<string> ?? lines.ToList();
         var sentences = new List<string>();
-        foreach (string name in NotFound(lines))
+        foreach (string name in NotFound(all))
         {
             if (find(name) is not { } path)
             {
@@ -84,6 +95,11 @@ public static partial class IsolationMiss
             {
                 sentences.Add(ShellText.IsolationMissHint(name, path, verdict.Note, verdict.Under));
             }
+        }
+
+        if (all.Any(line => WorkDriveRefusal().IsMatch(line.Trim())))
+        {
+            sentences.Add(ShellText.IsolationWorkDriveHint);
         }
 
         return sentences.Count == 0 ? null : string.Join("\n", sentences);

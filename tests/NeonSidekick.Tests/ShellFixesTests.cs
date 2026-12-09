@@ -58,6 +58,33 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Empty(SqlitePolice.MissingScripts("python job && touch c.sh", _root, _root));
     }
 
+    /// <summary>
+    /// The not-there-yet check reads a statement's start (2026-12-09, an isolated hand run: the <c>.</c> of <c>Convert-Path .</c> read as
+    /// dot-sourcing <c>w6.txt</c>): <c>.</c>, <c>source</c> and <c>call</c> run the next word only there, and a <c>./x</c> word only there or
+    /// after a runner; every other runner still runs the word after it anywhere.
+    /// </summary>
+    [Fact]
+    public void AMissingScript_IsOneALineRuns_NotOneItNamesOrMakes()
+    {
+        string dot = OperatingSystem.IsWindows() ? ".\\" : "./";   // off Windows "\" is no separator
+        IReadOnlyList<string> Missing(string line) => SqlitePolice.MissingScripts(line, _root, _root);
+
+        Assert.Empty(Missing("Move-Item -LiteralPath (Convert-Path w2.txt) -Destination (Join-Path (Convert-Path .) w6.txt)"));
+        Assert.Empty(Missing("Set-Content ./notes.txt hi"));
+        Assert.Empty(Missing("git diff source target"));
+        Assert.Empty(Missing("echo call me.py"));
+
+        Assert.Equal(["a.ps1"], Missing(". " + dot + "a.ps1"));
+        Assert.Equal(["b.ps1"], Missing("x; . " + dot + "b.ps1"));
+        Assert.Equal(["c.ps1"], Missing("(. " + dot + "c.ps1)"));
+        Assert.Equal(["d.ps1"], Missing("$r = . " + dot + "d.ps1"));
+        Assert.Equal(["e.bat"], Missing("cmd /c call e.bat"));
+        Assert.Equal(["f.ps1"], Missing("& " + dot + "f.ps1"));
+        Assert.Equal(["g.sh"], Missing("source ./g.sh"));
+        Assert.Equal(["h.ps1"], Missing("Get-Item x | ForEach-Object { . " + dot + "h.ps1 }"));
+        Assert.Equal(["i.py"], Missing("echo hi > log.txt; Write-Output x && python i.py"));
+    }
+
     [Fact]
     public void AMissingScript_PassesOnlyWhenAsked_AndEveryOtherCheckStillRuns()
     {

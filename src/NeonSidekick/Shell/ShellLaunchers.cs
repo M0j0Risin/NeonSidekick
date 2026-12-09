@@ -19,6 +19,13 @@ public static class ShellLaunchers
         "fish", "tclsh", "wish", "awk", "gawk", "julia", "ts-node", "tsx", "csi", "scriptcs", "osascript", "groovy", "kotlin", "elixir", "swift",
     };
 
+    /// <summary>
+    /// The runners that run the next word only at a statement's start (2026-12-09, an isolated hand run: the <c>.</c> of
+    /// <c>Convert-Path .</c> read as dot-sourcing the word after it, and <c>echo call me.py</c> would read the same). Read by
+    /// <see cref="SqlitePolice.MissingScripts"/>; every other runner runs the word after it wherever it stands.
+    /// </summary>
+    public static readonly IReadOnlySet<string> StatementRunners = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".", "source", "call" };
+
     /// <summary>The runners' options whose next word is code or a module, never a script file (<c>-c</c>, <c>-e</c>, <c>-m</c>, <c>-Command</c>).</summary>
     public static readonly IReadOnlySet<string> InlineOptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {

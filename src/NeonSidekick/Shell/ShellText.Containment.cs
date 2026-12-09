@@ -106,9 +106,11 @@ public static partial class ShellText
     /// container): cmd's <c>dir</c>, <c>vol</c> and <c>tree</c> read the drive's root, which a container can't open, and <c>ping</c> needs
     /// ICMP, which a container can't send; Git Bash's runtime (MSYS2) doesn't start in one at all (2026-12-01, the second hand run). Told so the
     /// model reaches for what works instead. Its last sentence (2026-12-01, gap review 9): Windows PowerShell's location line may name the
-    /// working folder <c>Work:\</c>, a drive no native program can read. Windows only. Pinned.
+    /// working folder <c>Work:\</c>, a drive no native program can read. Its very last (2026-12-09, measured isolated): through <c>Work:</c>,
+    /// Remove-Item, Move-Item and Rename-Item fail with a bare "Access is denied" while New-Item, Set-Content and Copy-Item work; given the real
+    /// path (<c>-LiteralPath (Convert-Path x)</c>) all three work. Windows only. Pinned.
     /// </summary>
-    public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, WMI cmdlets such as Test-NetConnection and Get-CimInstance, and bash (Git Bash) fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe. PowerShell may name the working directory Work:\\; give other programs relative paths, or the real path from Convert-Path .";
+    public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, WMI cmdlets such as Test-NetConnection and Get-CimInstance, and bash (Git Bash) fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe. PowerShell may name the working directory Work:\\; give other programs relative paths, or the real path from Convert-Path . Remove-Item, Move-Item and Rename-Item need that real path there: -LiteralPath (Convert-Path x).";
 
     /// <summary>The lower rule's glyph while an isolated start sets up its container. Pinned.</summary>
     public const string IsolationRuleGlyph = "🛡️";
@@ -181,6 +183,13 @@ public static partial class ShellText
     /// </summary>
     public static string IsolationMissHint(string name, string path, string note, string? under) =>
         $"Isolation: {name} is installed at {path}, but isolated commands can't reach it; {note}" + (under is null ? "" : "\n" + under);
+
+    /// <summary>
+    /// After a failed isolated command whose Windows PowerShell said a bare "Remove-Item : Access is denied" (or Move-Item's, Rename-Item's):
+    /// those three can't work through the location line's <c>Work:</c> drive, but can given the real path (2026-12-09, measured isolated).
+    /// Added once by <see cref="IsolationMiss.Hint"/>, after any program's sentence. For the model and the user. Pinned.
+    /// </summary>
+    public const string IsolationWorkDriveHint = "Isolation: PowerShell can't remove, move or rename through its Work:\\ drive here; give Remove-Item, Move-Item and Rename-Item the real path, as in Remove-Item -LiteralPath (Convert-Path x).";
 
     /// <summary>The refusal for a program installed from the Store (an app execution alias). Pinned.</summary>
     public static string IsolationStoreApp(string name) =>

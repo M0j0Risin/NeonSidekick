@@ -275,6 +275,7 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Contains("Test-NetConnection", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // WMI is closed to a container (2026-12-01, the hand run)
         Assert.Contains("Git Bash", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // MSYS2 doesn't start in one (the second hand run)
         Assert.Contains("Work:\\", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // Windows PowerShell's location line (gap review 9)
+        Assert.Contains("-LiteralPath (Convert-Path x)", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // Remove/Move/Rename-Item through Work: (2026-12-09)
     }
 
     /// <summary>

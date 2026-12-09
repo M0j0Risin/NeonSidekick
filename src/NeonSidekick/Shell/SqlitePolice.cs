@@ -309,6 +309,14 @@ public static partial class SqlitePolice
     /// <summary>
     /// The scripts <paramref name="command"/> runs (after an interpreter, or as <c>./x</c>, <c>.\x</c>) that are not there to read (review L4:
     /// a script the same line writes, <c>echo … &gt; a.sh &amp;&amp; bash a.sh</c>, was judged before it existed). Inside the root only.
+    /// <para>
+    /// Since 2026-12-09 (an isolated hand run: <c>Move-Item -LiteralPath (Convert-Path w2.txt) -Destination (Join-Path (Convert-Path .) w6.txt)</c>
+    /// was refused as running <c>w6.txt</c>, the <c>.</c> of <c>Convert-Path .</c> read as dot-sourcing) it reads a statement's start: the
+    /// line's start, after a break (<c>;</c>, <c>|</c>, <c>&amp;</c>), after <c>=</c>, at an opener (<c>(</c>, <c>{</c>, <c>$(</c>, <c>@(</c>)
+    /// and after <c>cmd</c> and its flags. <see cref="ShellLaunchers.StatementRunners"/> (<c>.</c>, <c>source</c>, <c>call</c>) run the next
+    /// word only there, and a <c>./x</c> word runs only there or after a runner (<c>Set-Content ./notes.txt hi</c> makes the file, it
+    /// doesn't run it). <see cref="ScriptWords"/> is left as it is: it only picks files that exist to read, and reading one more is the safe side.
+    /// </para>
     /// </summary>
     public static IReadOnlyList<string> MissingScripts(string command, string workdir, string root)
     {
@@ -317,18 +325,34 @@ public static partial class SqlitePolice
         ArgumentNullException.ThrowIfNull(root);
         var missing = new List<string>();
         bool afterInterpreter = false;
+        bool atStart = true;
         foreach (Match token in Token().Matches(command))
         {
-            string word = token.Value.Trim('"', '\'', '`', '(', ')', ';', ',', '&', '|');
-            if (word.Length == 0)
+            string raw = token.Value;
+            string word = raw.Trim('"', '\'', '`', '(', ')', ';', ',', '&', '|', '{', '}');
+            bool breaks = raw is "&&" or "||" or ";" or "|" or "&" || raw.EndsWith(';') || raw.EndsWith('|') || raw.EndsWith('&');
+            bool opensOnly = raw is "(" or "{" or "$(" or "@(";
+            if (word.Length == 0 || opensOnly)
             {
+                if (breaks || opensOnly)
+                {
+                    atStart = true;   // a bare break or opener: a statement starts next
+                    afterInterpreter = false;
+                }
+
                 continue;
             }
 
-            bool runs = (afterInterpreter && !word.StartsWith('-') && !(word.StartsWith('/') && word.Length == 2))
-                || word.StartsWith("./", StringComparison.Ordinal) || word.StartsWith(".\\", StringComparison.Ordinal);
+            bool starts = atStart || raw.StartsWith('(') || raw.StartsWith('{')
+                || raw.StartsWith("$(", StringComparison.Ordinal) || raw.StartsWith("@(", StringComparison.Ordinal);
+            bool flag = word.StartsWith('-') || (word.StartsWith('/') && word.Length == 2);
+            bool dotPath = word.StartsWith("./", StringComparison.Ordinal) || word.StartsWith(".\\", StringComparison.Ordinal);
+            bool runs = (afterInterpreter && !flag) || (dotPath && starts);
             string program = Path.GetFileNameWithoutExtension(word.Replace('\\', '/').Split('/')[^1]);
-            afterInterpreter = !runs && (ShellLaunchers.Runners.Contains(program) || ShellLaunchers.Runners.Contains(word));
+            bool cmd = !runs && program.Equals("cmd", StringComparison.OrdinalIgnoreCase);
+            afterInterpreter = !runs && (ShellLaunchers.Runners.Contains(program) || ShellLaunchers.Runners.Contains(word))
+                && (starts || !ShellLaunchers.StatementRunners.Contains(word));
+            atStart = breaks || cmd || (flag && starts) || raw.EndsWith('=');   // cmd /c call x.bat: what follows cmd and its flags is a command
             if (!runs || word.Contains('$') || word.Contains('%'))
             {
                 continue;

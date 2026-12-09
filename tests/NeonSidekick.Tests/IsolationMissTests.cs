@@ -88,4 +88,39 @@ public sealed class IsolationMissTests
 
         Assert.Equal(2, hint!.Split('\n').Length);
     }
+
+    // ── the Work: drive's three cmdlets (2026-12-09, measured isolated) ──
+
+    [Theory]
+    [InlineData("Remove-Item : Access is denied")]
+    [InlineData("Move-Item : Access is denied")]
+    [InlineData("  Rename-Item : Access is denied  ")]
+    public void Hint_TheWorkDrivesBareRefusal_SaysToGiveTheRealPath(string line)
+    {
+        var good = new ShellProgramVerdict(ShellMark.Good, "");
+
+        Assert.Equal(ShellText.IsolationWorkDriveHint, IsolationMiss.Hint(["At line:1 char:1", line], _ => null, _ => good));
+        Assert.Contains("Convert-Path", ShellText.IsolationWorkDriveHint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Hint_APathNamedFailure_IsNoWorkDriveRefusal()
+    {
+        var good = new ShellProgramVerdict(ShellMark.Good, "");
+
+        Assert.Null(IsolationMiss.Hint(["Remove-Item : Cannot find path 'Work:\\x' because it does not exist."], _ => null, _ => good));
+        Assert.Null(IsolationMiss.Hint(["Remove-Item : Access to the path 'D:\\w\\x' is denied."], _ => null, _ => good));
+        Assert.Null(IsolationMiss.Hint(["Get-Item : Access is denied"], _ => null, _ => good));
+    }
+
+    [Fact]
+    public void Hint_AProgramAndTheWorkDrive_BothSentences_TheProgramFirst_TheRefusalOnce()
+    {
+        var bad = new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsFolder);
+
+        string? hint = IsolationMiss.Hint(["Remove-Item : Access is denied", PowerShell51, "Move-Item : Access is denied"],
+            name => name == "python" ? "C:\\Py\\python.exe" : null, _ => bad);
+
+        Assert.Equal(ShellText.IsolationMissHint("python", "C:\\Py\\python.exe", ShellText.DoctorNeedsFolder, null) + "\n" + ShellText.IsolationWorkDriveHint, hint);
+    }
 }
