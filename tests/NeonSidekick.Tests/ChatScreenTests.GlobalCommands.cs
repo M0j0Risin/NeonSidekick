@@ -58,7 +58,7 @@ public sealed partial class ChatScreenTests
         _settings.Update(d => d.GlobalCommands = false);
         CommandsPane();
         SavePrompts("Summarize the diff.");
-        var steps = new List<Action<ScriptedInput>> { Line("/prompts"), Key(Keys.Char(SavedPromptText.AsCommandKey)) };
+        var steps = new List<Action<ScriptedInput>> { Line("/prompts"), Key(Keys.Alt(SavedPromptText.AsCommandKey)) };
         steps.AddRange("sum".Select(c => Key(Keys.Char(c))));
         steps.AddRange([Key(Keys.Enter), Key(Keys.Escape), Line("/exit")]);   // the name; no scope page; the pane closed
         StepsWhenIdle([.. steps]);

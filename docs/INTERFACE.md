@@ -123,7 +123,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
 * **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
 * **Find** on the read-only panes (`/help`, `/usage`, `/about`, `/docker logs --pane`…): type to mark every match; Enter or F3 goes to the next, Shift+Enter or Shift+F3 back.
-* **Lettered buttons** (`/webui`, an `/ad` card, `/help`'s key check…): a letter presses its button; Shift+letter starts the filter or the find.
+* **Lettered buttons:** where you can type to filter or find (`/docker`, `/webui`, an `/ad` card, `/help`…), Alt+letter presses a button and every letter types; elsewhere the letter alone presses it.
 * **Pasting** into a filter or a find (Ctrl+V or a right-click) adds its first line, up to 40 characters.
 * **Asking first:** a remove asks, with No highlighted; `y` or `n` answers.
 * **Mouse:** the row under the pointer is marked. A click moves the cursor, a double-click picks a row or tab, a click on the `▲▼` row pages. The × at the top right is Esc; a double-click outside a pane closes it.
@@ -132,7 +132,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 
 ### Pane keys
 
-* **In every list** ↑/↓ move, Enter or a double-click picks, Esc closes; key letters act at once.
+* **In every list** ↑/↓ move, Enter or a double-click picks, Esc closes; key letters act at once (with Alt where the pane filters or finds).
 * **Where rows can be removed**, Del removes the highlighted one, asking where that list asks. So do the settings' lists: the Docker server match words, the Network host lists, the connection lists, the *Advisor list*, your own advisor templates.
 
 | Pane | Keys |
@@ -143,7 +143,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/rewind` | Enter rewinds to before the message |
 | `/rewind`'s files question | `f` conversation and files · `c` conversation only · Enter chooses · Esc cancels |
 | Files changed since (`/undo`, `/rewind … files`) | `r` restore over them (yours to the Recycle bin first) · `s` skip them · Esc cancels |
-| `/plan open` | Enter opens (with `--chat`, to talk it through) · `o` open · `c` talk it through · `l` [Ralph loop](COMMANDS.md#ralph-loop) (outside plan mode) · type to filter |
+| `/plan open` | Enter opens (with `--chat`, to talk it through) · Alt+O open · Alt+C talk it through · Alt+L [Ralph loop](COMMANDS.md#ralph-loop) (outside plan mode) · type to filter |
 | `/plan edit` | Enter opens the file in its default app · type to filter |
 | The plan approval pane | `a` approve & run · `f` clear context & run · `l` Ralph loop · `r` keep refining · `g` close gaps · `c` cancel plan · Esc keeps refining |
 | Close gaps: who reviews? (after `g`, while advisors are offered) | `m` the model · `a` an advisor finds the gaps · `y` any (the model asks an advisor where one fits) · `c` the model, an advisor confirms · Esc back |
@@ -156,33 +156,33 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | Info panes (`/help`, `/usage`, `/about`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
 | `/usage` › Sessions | ↑/↓ the sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
-| `/usage` › Automata › Prompt, Project | Rendered as Markdown · `s` shows the exact text sent, and back |
-| `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · r or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
+| `/usage` › Automata › Prompt, Project | Rendered as Markdown · Alt+S shows the exact text sent, and back |
+| `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |
 | `/update`, with one under way | `c` cancel update · `k` keep · Esc keeps. Typing finds nothing here. |
 | `/update` or `/update rollback` checking, under a reply | Esc stops it. |
-| `/help` › Keys | `k` **⌨ key check**: swaps in `/keycheck`'s list; pressed again, shows the keys |
+| `/help` › Keys | Alt+K **⌨ key check**: swaps in `/keycheck`'s list; pressed again, shows the keys |
 | **Saved lists** | |
-| `/eventlog` | ←/→ logs · Enter opens the event (`c` copy, `a` ask, Esc back to the list) · `r` refresh · `m` more · `c` computer · type to filter |
-| `/services` | ←/→ states · Enter opens the service (`c` copy, `a` ask, and on a readwrite computer `s` start, `x` stop, `r` restart, `t` start type, each asking) · `r` refresh · `c` computer · type to filter |
-| `/tasks` | ←/→ states · Enter opens the task (`c` copy, `a` ask, `h` history, and as allowed `r` run, `e` end, `n` enable, `d` disable, each asking) · `r` refresh · `c` computer · `f` folder · `w` Windows' own · type to filter |
-| `/ad` card | Long columns cut to the pane · a double-click on a row (member, result, group, manager or owner) opens its card, Esc back · `c` copy the card · `a` ask · Shift+letter finds |
-| `/ad` card, on a group or a locked user | on a group, `n` nested or direct, `u` users only or all · on a locked user, **Search 4740** opens the PDC emulator's lockout events on `/eventlog` · a name several accounts share opens as a card of them |
-| `/ad` card, on a user, group or computer, and an account's groups | `g` opens every group it is in, at any depth · on that card, `n` switches to the direct groups and back (each read kept) · a picked candidate of an ambiguous `/ad memberof` opens its groups |
+| `/eventlog` | ←/→ logs · Enter opens the event (Alt+C copy, Alt+A ask, Esc back to the list) · Alt+R refresh · Alt+M more · Alt+C computer · type to filter |
+| `/services` | ←/→ states · Enter opens the service (Alt+C copy, Alt+A ask, and on a readwrite computer Alt+S start, Alt+X stop, Alt+R restart, Alt+T start type, each asking) · Alt+R refresh · Alt+C computer · type to filter |
+| `/tasks` | ←/→ states · Enter opens the task (Alt+C copy, Alt+A ask, Alt+H history, and as allowed Alt+R run, Alt+E end, Alt+N enable, Alt+D disable, each asking) · Alt+R refresh · Alt+C computer · Alt+F folder · Alt+W Windows' own · type to filter |
+| `/ad` card | Long columns cut to the pane · a double-click on a row (member, result, group, manager or owner) opens its card, Esc back · Alt+C copy the card · Alt+A ask · type to find |
+| `/ad` card, on a group or a locked user | on a group, Alt+N nested or direct, Alt+U users only or all · on a locked user, **Search 4740** opens the PDC emulator's lockout events on `/eventlog` · a name several accounts share opens as a card of them |
+| `/ad` card, on a user, group or computer, and an account's groups | Alt+G opens every group it is in, at any depth · on that card, Alt+N switches to the direct groups and back (each read kept) · a picked candidate of an ambiguous `/ad memberof` opens its groups |
 | `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
-| `/hf` | type to search, ←/→ move in it · F6 sort (or click `sorted by …`) · Tab completes while a word is offered · F5 refresh · Esc clears the search, then closes · Enter opens the repo's page: ↑/↓ a quant, Enter copies it · `a` ask · `o` open on huggingface.co |
-| `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the set buttons act on All or a category's tab only · Shift+Del clears it (asks) · type to filter |
+| `/hf` | type to search, ←/→ move in it · F6 sort (or click `sorted by …`) · Tab completes while a word is offered · F5 refresh · Esc clears the search, then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+V VRAM only, Alt+B VRAM budget to compare (never saved) · type to find |
+| `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the set buttons (Alt+letter) act on All or a category's tab only · Shift+Del clears it (asks) · type to filter |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
-| `/prompts` | Enter sends (queued during a reply) · `a` add · `e` edit (a long one in the draft editor) · `r` or Del removes, `c` or Shift+Del clears all (both ask) · `f` adds the draft · `t` to the draft line · `m` save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
-| `/browser links` | Enter opens in the [Browser window](#the-browser-window) · `a` add · `n` name · `e` address |
-| `/youtube`, `/youtube list`, `/browser links` | `d` or Del removes (asks) · `c` or Shift+Del clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
+| `/prompts` | Enter sends (queued during a reply) · Alt+A add · Alt+E edit (a long one in the draft editor) · Alt+R or Del removes, Alt+C or Shift+Del clears all (both ask) · Alt+F adds the draft · Alt+T to the draft line · Alt+M save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
+| `/browser links` | Enter opens in the [Browser window](#the-browser-window) · Alt+A add · Alt+N name · Alt+E address |
+| `/youtube`, `/youtube list`, `/browser links` | Alt+D or Del removes (asks) · Alt+C or Shift+Del clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | **Tools and safety** | |
 | `/tools` › Offered | Enter or Space switches a tool · Space on a heading switches its group, Enter opens its settings · type to filter |
-| *Shell allowed commands* | top row adds (a command; its prefixes are saved) · Enter or Del removes (asks; a *This session* row is forgotten for the session) · `c` or Shift+Del clears all (asks) · type to filter |
+| *Shell allowed commands* | top row adds (a command; its prefixes are saved) · Enter or Del removes (asks; a *This session* row is forgotten for the session) · Alt+C or Shift+Del clears all (asks) · type to filter |
 | *Shell isolation* | `p` or 🗑️ purge removes the profile's container and its caches (asks; Windows, while isolation is off, one exists and no other copy holds it); the container, its grants and the network show under the choices |
 | *Shell police forbidden* | top row adds · Enter or Del removes (asks) · `r` restore defaults (asks) |
 | `/tools web` | `m` *Web browser mode* · `o` opens the Browser window (Windows, macOS 14+) |
@@ -203,11 +203,13 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | An MCP call's approval | `d` deny · `o` once · `s` session · `v` the arguments · Esc denies |
 | The project file's approval | `d` deny · `o` once · `s` session · Esc denies: the model's change to `NEON.md`, `AGENTS.md` or `CLAUDE.md` |
 | **Servers and processes** | |
-| `/server`, `/model` | Enter chooses · type to filter · `s` size · `o` sort · `x` uncensored (when one is installed; on `/server`'s Embedded section) |
-| *Embedded models* | `s` size · `i` installed or not · `o` sort · `d` drafter · `x` uncensored |
+| `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+V VRAM only · Alt+B VRAM budget · Alt+C opens the catalog (Esc back) · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · with none installed, Enter on the Embedded row opens the catalog |
+| *Embedded models* | type to filter (name, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+V VRAM only · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X uncensored |
+| Model page (*Embedded models*, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download* (keeps the partial), *Forget* (yours), the link to the other view, *Copy file name* (`/hf`) |
+| `/hf` install page | Enter changes a row (name, weights, vision, drafter, sampling) · I installs · Esc cancels, nothing written |
 | `/downloads` | `p` pause (the queue waits) or resume · `x` cancel (a resumable download asks; a queued one leaves the queue) · `s` start a queued one now · Shift+↑/↓ move a queued one · `d` delete a partial (asks) · `c` clear finished · `o` purge orphans (asks) |
 | `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `b` moves a foreground run to the background (asks) · `f` running, ended, all (opens on running while any runs) |
-| `/docker` | Enter opens · `r` refresh · `l` LLM servers only · type to filter |
+| `/docker` | Enter opens · Alt+R refresh · Alt+L LLM servers only · type to filter |
 | **Skills** | |
 | `/skills` › + New skill… | Enter: type the name, then the description (Esc goes back a step) · choose save empty draft or draft with the model (Esc stops a draft) |
 | `/skills` › a skill | Enter on a row: view (its SKILL.md rendered and as source, and its files), move (asks), copy (asks), convert or clone as a command (profile or global; asks), rename, edit, revert, lock/unlock, disable/enable, delete (asks) · an external skill: view · clone as command (asks) |
@@ -434,6 +436,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 🔒 / 🚀 / 🚫 | *Shell policy* `ask` / `yolo` / `off` | `/shell policy` |
 | 👮 / 🥷 / 🕵️ | *Shell police* `patrol` / `off` / `detective` (Windows only); dark while the policy is `off` | `/shell police` |
 | 🫧 / 🦋 | *Shell isolation* `on` / `off`; dark while the policy is `off` | `/shell isolation` |
+| 🧱 / 🌍 / 🏡 / 🌉 | *Shell isolation network* (what an isolated command may reach); dark while the policy is `off` or isolation is off | `/shell isolation network` |
 | 📁 🖼️ 🌐 🦉 🐳 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ | dark while off | `/tools files`, `image`, `web`, `advisors`, `docker`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print` |
 | 🪵 | dark while off, or where there are no event logs to read | `/tools eventlog` |
 | 📡 | dark while off | `/tools network` |
@@ -883,12 +886,12 @@ With *Web UI commands* on (off by default), the page sends slash commands too. T
 
 | Kind | Commands | On the page |
 |---|---|---|
-| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code-audit …`, `/project-init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/msgclear`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/monitor use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
+| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code-audit …`, `/project-init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/msgclear`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/monitor use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
 | List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code-audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitor list`, bare `/monitor use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy status`, `/comfy offered` | A card with the lines; Close |
 | Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/downloads`, `/settings export\|import`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
 | Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens the [queue and prompts sheet](#queue-prompts-history-and-memory) on its Prompts or Queue tab, or the 🗂️ sheet on its Sessions tab (the sheets' buttons do too, even with *Web UI commands* off) |
-| Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, `/advisor list`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
+| Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, bare `/compact auto`, `/advisor list`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
 
 * **A Ralph loop:** its confirm, checkpoint and by-hand check ask on both sides; the status row shows 🔁 (🔎 for an audit, ⟳ for a `/loop`), and Stop ends the loop.
 * **`/loop`** runs as at the PC (a looped `/read` is refused).

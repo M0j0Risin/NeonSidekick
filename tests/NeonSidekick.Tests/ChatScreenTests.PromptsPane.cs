@@ -21,8 +21,8 @@ public sealed partial class ChatScreenTests
         Assert.Equal('t', SavedPromptText.ToDraftKey);
         Assert.Equal(ConsoleKey.Delete, SavedPromptsMenu.Buttons[3].NamedKey);
         Assert.Equal(ConsoleModifiers.Shift, SavedPromptsMenu.Buttons[3].NamedModifiers);
-        Assert.Equal("Enter = send · e = edit · r = remove · f = from draft · t = to draft · " + MenuFilter.TypeOrShiftAndCloseKeys, SavedPromptText.PaneKeys);
-        Assert.Equal("No prompts yet: a adds one, and f adds the draft.", SavedPromptText.EmptyRow);
+        Assert.Equal("Enter = send · Alt + e edit · r remove · f from draft · t to draft · " + MenuFilter.TypeAndCloseKeys, SavedPromptText.PaneKeys);
+        Assert.Equal("No prompts yet: Alt+A adds one, and Alt+F adds the draft.", SavedPromptText.EmptyRow);
         Assert.Equal("📣 Prompts", SavedPromptText.PaneTitle);
     }
 

@@ -910,7 +910,7 @@ public class UsageContextTests
         // Enter by whether the row opens (2026-11-29, the review's #5): an emptied group switched off from the tab opens, a prompt with no parts doesn't.
         Assert.Equal(S + sep + UsageText.KeyExpand, UsageText.StopKeysFor(GroupRow(SettingsField.FileTools, off: true, emptied: true), false, false));
         Assert.Equal("", UsageText.StopKeysFor(KindRow(ContextRowKind.Prompt, expandable: false), false, false));
-        Assert.Equal("- = collapse all", UsageText.KeyCollapseAll);
+        Assert.Equal("Alt + - collapse all", UsageText.KeyCollapseAll);   // Alt since 2026-12-09 (Item #11)
     }
 
     /// <summary>The collapse-all part is dropped exactly when the whole hint would pass 119 cells.</summary>

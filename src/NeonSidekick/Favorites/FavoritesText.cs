@@ -202,14 +202,14 @@ public static class FavoritesText
     /// word — copy y, collage o, album b, remove missing x, suggest g — and the other seven start with theirs after the glyph. The clear
     /// button's Shift+Del is a named key, which no title shows, so the hint names it.
     /// </summary>
-    public const string PaneKeys = "Enter = actions · Del = remove · Shift+Del = clear · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string PaneKeys = "Enter = actions · Alt+letter = button · Del = remove · Shift+Del = clear · " + UI.MenuFilter.TypeAndCloseKeys;
 
     /// <summary>A category tab's hint: its order moves too.</summary>
-    public const string CategoryKeys = "Enter = actions · Shift+↑↓ = order · Del = remove · Shift+Del = clear · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string CategoryKeys = "Enter = actions · Shift+↑↓ = order · Alt+letter = button · Del = remove · Shift+Del = clear · " + UI.MenuFilter.TypeAndCloseKeys;
 
-    public const string DuplicatesKeys = "Enter = keep this one · Del = remove · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string DuplicatesKeys = "Enter = keep this one · Alt+letter = button · Del = remove · " + UI.MenuFilter.TypeAndCloseKeys;
 
-    public const string MoreKeys = "Enter = its pictures · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string MoreKeys = "Enter = its pictures · Alt+letter = button · " + UI.MenuFilter.TypeAndCloseKeys;
 
     public const string FoldedKeys = "Enter = actions · Esc = back";
 

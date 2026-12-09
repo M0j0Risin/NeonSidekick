@@ -17,7 +17,7 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null);
         File.WriteAllText(Path.Combine(_settings.ProfileDirectory, "persona.md"), "# Neon Heading\n\n- short answers\n");
         PushLine("/usage prompt");
-        _console.Input.PushKey(Keys.Char(UsageText.SourceToggleKey));
+        _console.Input.PushKey(Keys.Alt(UsageText.SourceToggleKey));
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
 
@@ -26,6 +26,6 @@ public partial class ChatScreenTests
         int rendered = output.IndexOf("Neon Heading", StringComparison.Ordinal);
         int source = output.IndexOf("# Neon Heading", StringComparison.Ordinal);
         Assert.True(rendered >= 0 && source > rendered, "the rendered persona first, then its source after s");
-        Assert.Contains(UsageText.SourceToggleKey + " = " + UsageText.SourceToggleWord, output, StringComparison.Ordinal);
+        Assert.Contains("Alt + " + UsageText.SourceToggleKey + " " + UsageText.SourceToggleWord, output, StringComparison.Ordinal);   // Alt since 2026-12-09 (Item #11)
     }
 }

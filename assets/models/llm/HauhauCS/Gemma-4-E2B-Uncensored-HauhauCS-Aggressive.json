@@ -1,0 +1,23 @@
+{
+  "repository": "HauhauCS/Gemma-4-E2B-Uncensored-HauhauCS-Aggressive",
+  "revision": "da8593c3e407afcd3e7da94ff2d69d77e2a28a48",
+  "display": "Gemma 4 E2B Uncensored",
+  "card": "Gemma 4",
+  "mmproj": {
+    "name": "mmproj-Gemma-4-E2B-Uncensored-HauhauCS-Aggressive-f16.gguf",
+    "bytes": 985570240,
+    "sha256": "628b7e999f89beef70b32396ae84f59c096e867747d7901f0134064ff672e290"
+  },
+  "notes": "No drafter shipped. Sampling: Gemma 4's card (HauhauCS's card the same). Q4_K_P is HauhauCS's own profile name; standard GGUF tensor types.",
+  "builds": [
+    {
+      "id": "gemma-4-e2b-uncensored",
+      "quant": "Q4_K_P",
+      "file": {
+        "name": "Gemma-4-E2B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf",
+        "bytes": 3450277824,
+        "sha256": "aa866c1e514468f3d0f33971679d63c11b7c9c47acddd1cc5785fc467e52c21d"
+      }
+    }
+  ]
+}

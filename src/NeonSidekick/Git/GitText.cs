@@ -12,7 +12,24 @@ namespace NeonSidekick.Git;
 /// </summary>
 public static class GitText
 {
-    public const string Legend = "A added · M modified · D deleted · R renamed · T type changed · ? untracked · U conflict";
+    /// <summary>
+    /// The status codes and their words, in the legend's order. Since 2026-12-09 (Item #8, the user's pick: fewer tokens a call) a result names only
+    /// the codes it lists (<see cref="LegendFor"/>); every one of the seven until then. Pinned.
+    /// </summary>
+    public static readonly IReadOnlyList<(char Code, string Word)> Legend =
+        [('A', "added"), ('M', "modified"), ('D', "deleted"), ('R', "renamed"), ('T', "type changed"), ('?', "untracked"), ('U', "conflict")];
+
+    /// <summary>
+    /// The legend line for <paramref name="entries"/>: the codes among them in <see cref="Legend"/>'s order, <c>M modified · ? untracked</c>; null when
+    /// none of theirs is in the list (a code not in it is left out rather than guessed). Pure.
+    /// </summary>
+    public static string? LegendFor(IEnumerable<GitEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var codes = entries.Select(e => e.Code).ToHashSet();
+        var shown = Legend.Where(pair => codes.Contains(pair.Code)).Select(pair => pair.Code + " " + pair.Word).ToList();
+        return shown.Count == 0 ? null : string.Join(" · ", shown);
+    }
     /// <summary>
     /// <c>gitlib_discard</c> given a <c>paths</c> that names nothing (2026-11-15, the tool-arguments review's #50): read as "everything" it
     /// hard-reset the tree.
@@ -321,7 +338,11 @@ public static class GitText
         Section(sb, "staged", report.Staged);
         Section(sb, "unstaged", report.Unstaged);
         Section(sb, "untracked", report.Untracked);
-        sb.Append('\n').Append(Legend);
+        if (LegendFor(report.Conflicts.Concat(report.Staged).Concat(report.Unstaged).Concat(report.Untracked)) is { } legend)
+        {
+            sb.Append('\n').Append(legend);
+        }
+
         return sb.ToString();
     }
 

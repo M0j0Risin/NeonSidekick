@@ -62,15 +62,51 @@ public sealed class EmbeddedModels
         ModelsDirectory = embeddedModelsDirectory;
         LlamaDirectory = llamaDirectory;
         _store = new ModelStore(embeddedModelsDirectory, http, Category);
-        Catalog = catalog ?? EmbeddedModelCatalog.ForThisMachine;
+        _builtIn = catalog ?? EmbeddedModelCatalog.ForThisMachine;
+        _catalog = _builtIn;
+        _readsYours = catalog is null;
         _runtime = runtime ?? (backend => LlamaRelease.Spec(llamaDirectory, backend));
+        if (_readsYours)
+        {
+            ReloadCatalog();
+        }
+    }
+
+    // The built-ins and, for the app's own (no catalog given), your catalog read from disk (2026-12-09, Item #18).
+    private readonly IReadOnlyList<EmbeddedModel> _builtIn;
+    private readonly bool _readsYours;
+    private volatile IReadOnlyList<EmbeddedModel> _catalog;
+
+    /// <summary>
+    /// Reads your catalog again (2026-12-09, Item #18: after an install from <c>/hf</c> or a Forget): the built-ins and yours, by name then size.
+    /// A catalog given to the constructor (a test's) reads yours too only when <paramref name="force"/>.
+    /// </summary>
+    public void ReloadCatalog(bool force = false)
+    {
+        if (!_readsYours && !force)
+        {
+            return;
+        }
+
+        var yours = EmbeddedCatalogFile.LoadYours(ModelsDirectory, _builtIn)
+            .Where(m => !(OperatingSystem.IsMacOS() && m.Nvfp4)).ToList();
+        if (_readsYours)
+        {
+            EmbeddedModelCatalog.SetYours(yours);
+        }
+
+        _catalog = yours.Count == 0 ? _builtIn : [.. _builtIn.Concat(yours).OrderBy(m => m.Display, StringComparer.Ordinal).ThenBy(m => m.Model.Bytes)];
     }
 
     public string ModelsDirectory { get; }
 
     public string LlamaDirectory { get; }
 
-    public IReadOnlyList<EmbeddedModel> Catalog { get; }
+    public IReadOnlyList<EmbeddedModel> Catalog => _catalog;
+
+    /// <summary>The weights' bytes on disk, every part's (Item #18), whole or part-way.</summary>
+    private long WeightsHeld(EmbeddedModel model) =>
+        EmbeddedModelCatalog.WeightSpecs(ModelsDirectory, model).Sum(spec => HeldBytes(spec.Path, spec.ApproxBytes));
 
     /// <summary>The model's weights on disk (present or not).</summary>
     public string WeightsPath(EmbeddedModel model) => EmbeddedModelCatalog.WeightsSpec(ModelsDirectory, model).Path;
@@ -79,10 +115,10 @@ public sealed class EmbeddedModels
     /// The model's vision projector on disk (present or not): the shared copy, else a whole copy an earlier install left in the
     /// model's folder (not yet merged, or in use as the merge ran), else where the shared one goes.
     /// </summary>
-    public string MmprojPath(EmbeddedModel model)
+    public string? MmprojPath(EmbeddedModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return SharedOnDisk(model, model.Mmproj);
+        return model.Mmproj is { } mmproj ? SharedOnDisk(model, mmproj) : null;   // none for a text-only model (2026-12-09, Item #18)
     }
 
     /// <summary>The model's MTP drafter on disk (present or not), as <see cref="MmprojPath"/>; null for a model without one.</summary>
@@ -119,17 +155,18 @@ public sealed class EmbeddedModels
     {
         ArgumentNullException.ThrowIfNull(model);
         MergeOnce();
-        long weights = HeldBytes(WeightsPath(model), model.Model.Bytes);
-        long mmproj = HeldBytes(MmprojPath(model), model.Mmproj.Bytes);
-        if (weights == model.Model.Bytes && mmproj == model.Mmproj.Bytes)
+        long weights = WeightsHeld(model);
+        long mmprojBytes = model.Mmproj?.Bytes ?? 0;   // a text-only model has none to hold (2026-12-09, Item #18)
+        long mmproj = MmprojPath(model) is { } path ? HeldBytes(path, mmprojBytes) : 0;
+        if (weights == model.Model.Bytes && mmproj == mmprojBytes)
         {
             return EmbeddedModelState.Installed;
         }
 
         long held = weights + mmproj;
-        return weights == 0 && (mmproj == 0 || mmproj == model.Mmproj.Bytes)
+        return weights == 0 && (mmproj == 0 || mmproj == mmprojBytes)
             ? EmbeddedModelState.Absent
-            : new EmbeddedModelState(EmbeddedModelStateKind.Partial, (int)Math.Min(99, held * 100 / (model.Model.Bytes + model.Mmproj.Bytes)));
+            : new EmbeddedModelState(EmbeddedModelStateKind.Partial, (int)Math.Min(99, held * 100 / (model.Model.Bytes + mmprojBytes)));
     }
 
     /// <summary>The catalog models that are installed, in catalog order.</summary>
@@ -157,9 +194,12 @@ public sealed class EmbeddedModels
     private IEnumerable<long> FilesToFetch(EmbeddedModel model, bool drafter)
     {
         ArgumentNullException.ThrowIfNull(model);
-        if (!IsWhole(WeightsPath(model), model.Model.Bytes))
+        foreach (var spec in EmbeddedModelCatalog.WeightSpecs(ModelsDirectory, model))
         {
-            yield return model.Model.Bytes;
+            if (!IsWhole(spec.Path, spec.ApproxBytes))
+            {
+                yield return spec.ApproxBytes;   // each part not yet whole (Item #18)
+            }
         }
 
         foreach (var file in EmbeddedModelCatalog.SharedFiles(model))
@@ -224,13 +264,23 @@ public sealed class EmbeddedModels
     {
         ArgumentNullException.ThrowIfNull(model);
         await Task.Run(() => MergeShared(copyInUse: true), cancellationToken).ConfigureAwait(false);   // a copy of an in-use file takes seconds
-        var result = await EnsureAsync(EmbeddedModelCatalog.WeightsSpec(ModelsDirectory, model) with { Connections = connections }, phase, cancellationToken).ConfigureAwait(false);
-        if (!result.Ok)
+        ModelResult result = default!;
+        foreach (var part in EmbeddedModelCatalog.WeightSpecs(ModelsDirectory, model))
         {
-            return result;
+            // Each part in turn (2026-12-09, Item #18: split weights), resumable as one file is.
+            result = await EnsureAsync(part with { Connections = connections }, phase, cancellationToken).ConfigureAwait(false);
+            if (!result.Ok)
+            {
+                return result;
+            }
         }
 
-        var shared = new List<ModelSpec> { EmbeddedModelCatalog.MmprojSpec(ModelsDirectory, model) };
+        var shared = new List<ModelSpec>();
+        if (EmbeddedModelCatalog.MmprojSpec(ModelsDirectory, model) is { } mmprojSpec)
+        {
+            shared.Add(mmprojSpec);
+        }
+
         if (drafter && EmbeddedModelCatalog.DrafterSpec(ModelsDirectory, model) is { } drafterSpec)
         {
             shared.Add(drafterSpec);
@@ -458,7 +508,7 @@ public sealed class EmbeddedModels
     private bool HeldByAnother(EmbeddedModel model, EmbeddedFile file) =>
         Catalog.Any(other => !string.Equals(other.Id, model.Id, StringComparison.OrdinalIgnoreCase)
             && EmbeddedModelCatalog.Uses(other, file)
-            && HeldBytes(WeightsPath(other), other.Model.Bytes) > 0);
+            && WeightsHeld(other) > 0);
 
     private bool InFlight(string path)
     {

@@ -14,7 +14,7 @@ namespace NeonSidekick.App;
 /// read was refused. The title row's buttons: <see cref="RefreshButton"/> reads the tab again, <see cref="MoreButton"/> (lit while there is
 /// more) appends the next page, <see cref="ComputerButton"/> (not for a file or a single ticked computer) picks another computer. Rows:
 /// the time, a level glyph in the theme's colors (an audit's on Security), the provider padded, the id, the message's first line cut to
-/// the width; a dim date line where the day changes. Type to filter the loaded rows; Shift+letter starts a filter with a button's letter.
+/// the width; a dim date line where the day changes. Type to filter the loaded rows; the buttons answer Alt+letter (2026-12-09).
 /// Enter or a double-click opens the event's page on the info pane — full text, whatever a computer's detail says: it is the user's own
 /// pane — with <c>copy</c> and <c>ask</c> (a draft asking the model about it); ESC there comes back to the row. Every drawn string is
 /// scrubbed of control characters and escaped. The reads are the tools' (<see cref="EventLogAccess"/>), bounded by its timeouts.
@@ -23,7 +23,7 @@ internal sealed class EventLogMenu
 {
     public const string Title = EventLogText.Glyph + " Event logs";
 
-    public const string Keys = "Enter = open · r = refresh · m = more · c = computer · ←/→ logs · " + MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string Keys = "Enter = open · ←/→ logs · Alt + r refresh · m more · c computer · " + MenuFilter.TypeAndCloseKeys;
 
     public const string RefreshButton = "⟳ refresh";
     public const char RefreshKey = 'r';

@@ -127,9 +127,10 @@ public static class DownloadPartials
                     found.Add(new PartialFile(DownloadText.ModelName(owner.Model.Display, owner.Model.Quant), target, bytes, owner.File.Bytes, DownloadText.PartOf(part, owner.File.Bytes > 0 ? bytes / (double)owner.File.Bytes : null),
                         owner.Model, false, files) { Resumes = EmbeddedModelCatalog.Folder(modelsDirectory, owner.Model) });
                 }
-                else if (model is not null && PathsEqual(EmbeddedModelCatalog.WeightsSpec(modelsDirectory, model).Path, target))
+                else if (model is not null && EmbeddedModelCatalog.WeightSpecs(modelsDirectory, model).FirstOrDefault(spec => PathsEqual(spec.Path, target)) is { } weights)
                 {
-                    found.Add(new PartialFile(DownloadText.ModelName(model.Display, model.Quant), target, bytes, model.Model.Bytes, null, model, false, files)
+                    // A part's partial (2026-12-09, Item #18: split weights) reads against that part's size.
+                    found.Add(new PartialFile(DownloadText.ModelName(model.Display, model.Quant), target, bytes, weights.ApproxBytes, null, model, false, files)
                         { Resumes = EmbeddedModelCatalog.Folder(modelsDirectory, model) });
                 }
                 else
@@ -240,8 +241,7 @@ public static class DownloadPartials
                     continue;
                 }
 
-                string weights = EmbeddedModelCatalog.WeightsSpec(modelsDirectory, model).Path;
-                if (File.Exists(weights) || ModelStore.PartialBytes(weights) > 0)
+                if (EmbeddedModelCatalog.WeightSpecs(modelsDirectory, model).Any(w => File.Exists(w.Path) || ModelStore.PartialBytes(w.Path) > 0))
                 {
                     return (model, file);
                 }

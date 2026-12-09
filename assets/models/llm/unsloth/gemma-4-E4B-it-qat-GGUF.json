@@ -1,0 +1,28 @@
+{
+  "repository": "unsloth/gemma-4-E4B-it-qat-GGUF",
+  "revision": "8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265",
+  "display": "Gemma 4 E4B QAT",
+  "card": "Gemma 4",
+  "mmproj": {
+    "name": "mmproj-F16.gguf",
+    "bytes": 990372672,
+    "sha256": "6a255159ee4b01b304f633a57f017dd7d5a69d30fff52abb2614bf0813cef034"
+  },
+  "drafter": {
+    "name": "mtp-gemma-4-E4B-it.gguf",
+    "bytes": 59678016,
+    "sha256": "423074e537504b4f9ec5eafed5c639fac82c96631626efccacdd3c4039b20605"
+  },
+  "notes": "Joined 2026-09-29. Sampling: Gemma 4's card.",
+  "builds": [
+    {
+      "id": "gemma-4-e4b-qat",
+      "quant": "UD-Q4_K_XL",
+      "file": {
+        "name": "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+        "bytes": 4215695776,
+        "sha256": "df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3"
+      }
+    }
+  ]
+}

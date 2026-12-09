@@ -11,6 +11,7 @@ How to build, test and publish Neon Sidekick yourself. Back to the [README](../R
 - [Checking the native exe](#checking-the-native-exe)
 - [Building on a Mac](#building-on-a-mac)
 - [Making a release](#making-a-release)
+- [Adding an embedded model](#adding-an-embedded-model)
 - [Troubleshooting](#troubleshooting)
 
 ## What you need
@@ -172,6 +173,18 @@ It then checks the signatures against the keys of every published version since 
 **What a release must keep agreeing with:** the old exe stages and swaps the new one, so `--update-probe`, `update-manifest.json`, the `.sig` and `.sha256` formats, `swap.json` and the `.update` layout, `.update/kept` included, are lasting contracts, each pinned by a test. A fix to the swap itself takes effect one release later.
 
 **Trying an update locally:** build a package with `.\build.ps1 -Publish -Package -UpdateSim`, then run `dotnet run tools/UpdateSim.cs`. It runs the whole flow against a fake GitHub on loopback, in a scratch install and home; `--serve` stays up and opens the real interface, to try the marker and panes by hand. `publish\output` then holds the test build, so publish again before daily use.
+
+## Adding an embedded model
+
+The models the app can download and run are files in `assets/models/llm/<owner>/<repo>.json`, one per Hugging Face repository, built into the exe; their sampling cards are `assets/models/sampling-cards.json`. A new family adds its card there first. The format and rules are in [assets/models/llm/README.md](../assets/models/llm/README.md).
+
+```powershell
+dotnet run tools/ModelCatalog.cs -- add <owner/repo> --quant UD-Q4_K_XL [--quant …] [--display "…"] [--card "…"]
+dotnet run tools/ModelCatalog.cs -- update <owner/repo> [--dry-run]   # move to the latest commit
+dotnet run tools/ModelCatalog.cs -- check                             # every file against Hugging Face, no writes
+```
+
+Then build and run the tests: `EmbeddedCatalogFileTests` holds every file to loading clean.
 
 ## Troubleshooting
 

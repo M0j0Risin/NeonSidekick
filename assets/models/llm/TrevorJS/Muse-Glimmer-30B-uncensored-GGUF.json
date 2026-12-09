@@ -1,0 +1,23 @@
+{
+  "repository": "TrevorJS/Muse-Glimmer-30B-uncensored-GGUF",
+  "revision": "ce4ff13f8b7794f558f5655a17fdefae19fa0200",
+  "display": "Muse Glimmer 30B Uncensored",
+  "card": "Muse Glimmer",
+  "mmproj": {
+    "name": "mmproj-Muse-Glimmer-30B-abliterated-s1.0-F16.gguf",
+    "bytes": 3847368000,
+    "sha256": "31552cc1418a2b1beb1d2ab61afec163bd30bbad5c8dc294e61be53f87b86e90"
+  },
+  "notes": "Abliterated Muse Glimmer 30B in Q4_K_M (2026-11-06, the user's pick). The file names are the repository's real ones at the pinned commit (its README's -uncensored-Q4_K_M.gguf doesn't exist there). F16 projector, the only one it ships; no drafter (every file is fetched from the model's own repository, so Unsloth's DFlash file can't be reused). Its card gives no sampling, so Meta's values.",
+  "builds": [
+    {
+      "id": "muse-glimmer-30b-uncensored",
+      "quant": "Q4_K_M",
+      "file": {
+        "name": "Muse-Glimmer-30B-abliterated-s1.0-Q4_K_M.gguf",
+        "bytes": 16935292096,
+        "sha256": "b78d9c89c5ba42cab7f59baaeddb3726715649227eea35b11ca29fcdd7dd48d9"
+      }
+    }
+  ]
+}

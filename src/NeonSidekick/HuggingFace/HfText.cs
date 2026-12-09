@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.EmbeddedLlm;
 
 namespace NeonSidekick.HuggingFace;
 
@@ -142,7 +143,7 @@ public static class HfText
     /// The Files tab's stop keys, for the cursor's hint (2026-12-06: the quant cursor drawn at last; later that day Enter is the copy's one key,
     /// <c>q</c> retired, the user's ask, the word the button's). Pinned.
     /// </summary>
-    public const string FileStopKeys = "Enter = copy · a = ask";
+    public const string FileStopKeys = "Enter = open · Alt + i install · a ask · k KV · v VRAM · b budget · o open";   // the settings row and open since 2026-12-09 (Items #10, #15)
 
     // ── Failures ───────────────────────────────────────────────────────────
 
@@ -299,11 +300,12 @@ public static class HfText
     public static string HereNote(bool installed) => CatalogGlyph + (installed ? " " + InstalledPart : " in the catalog");
 
     /// <summary>
-    /// The Files tab's Context heading (2026-12-07, review #6, moved from <c>HfFit.ContextHeading</c>): <c>Context (8-bit KV)</c>,
-    /// <c>Context (8-bit KV, 32,768 set)</c>, <c>Context (32,768 set)</c>, or plain <c>Context</c>. Pinned.
+    /// The Files tab's Context heading (2026-12-07, review #6, moved from <c>HfFit.ContextHeading</c>): <c>Context (8-bit)</c>,
+    /// <c>Context (8-bit, 32,768 set)</c>, <c>Context (32,768 set)</c>, or plain <c>Context</c>. No <c>KV</c> since 2026-12-09 (Item #10, the user's ask:
+    /// the KV button sits right above it). Pinned.
     /// </summary>
     public static string ContextHeading(string? precision, string? setWords) =>
-        precision is not null ? "Context (" + precision + " KV" + (setWords is null ? "" : ", " + setWords) + ")"
+        precision is not null ? "Context (" + precision + (setWords is null ? "" : ", " + setWords) + ")"
         : setWords is null ? "Context" : "Context (" + setWords + ")";
 
     /// <summary>
@@ -447,10 +449,10 @@ public static class HfText
 
     /// <summary>
     /// The Files tab's table heading (2026-12-06, the user's OK): Quant, Size, the context column's heading when there is one, the marks column
-    /// (no heading), <c>vs running</c> while an embedded model runs, File. Pinned.
+    /// (no heading), File; <c>vs running</c> went on 2026-12-09 (Item #9, the user's call: the marks and the context say it). Pinned.
     /// </summary>
-    public static IReadOnlyList<string> QuantHeading(string? context, bool vsRunning) =>
-        ["Quant", "Size", .. context is null ? Array.Empty<string>() : [context], "", .. vsRunning ? ["vs running"] : Array.Empty<string>(), "File"];
+    public static IReadOnlyList<string> QuantHeading(string? context) =>
+        ["Quant", "Size", .. context is null ? Array.Empty<string>() : [context], "", "File"];
 
     /// <summary>The side files' names in the Quant column. Pinned.</summary>
     public const string MmprojName = "mmproj";
@@ -520,8 +522,121 @@ public static class HfText
     /// <summary><c>hf_search</c>'s and the footer's line for a catalog repo (review fix #136).</summary>
     public const string InEmbeddedCatalog = "in the embedded catalog";
 
-    /// <summary>The footer's catalog part: <c>in the embedded catalog</c>, with <c> · installed</c> when installed (review fix #136).</summary>
-    public static string FooterHere(bool installed) => InEmbeddedCatalog + (installed ? " · installed" : "");
+    // ── The install from /hf (2026-12-09, Item #18) ──
+
+    /// <summary>A gated repository: its files need an accepted license and a key, so it isn't installable. Pinned.</summary>
+    public const string InstallGated = "a gated repository can't be installed from here";
+
+    /// <summary>The answer named no commit to pin. Pinned.</summary>
+    public const string InstallNoRevision = "Hugging Face gave no commit to pin; open the repo again";
+
+    /// <summary>A quant a catalog holds: Install only on its page serves it. Pinned.</summary>
+    public const string InstallCatalogued = "already in a catalog: Enter opens its page";
+
+    /// <summary>A weights file without a size or SHA-256 (not stored in LFS). Pinned.</summary>
+    public const string InstallNoHash = "a weights file has no SHA-256 to check a download against";
+
+    /// <summary>The Files tab's install button (Alt+I) and the review page's own. Pinned.</summary>
+    public const string InstallButton = "⬇ install";
+
+    public const char InstallKey = 'i';
+
+    /// <summary>The review page's install key: a bare letter, since the page has no filter (Item #11's rule).</summary>
+    public const char InstallPageKey = 'i';
+
+    /// <summary>The review page's crumb. Pinned.</summary>
+    public const string InstallTitle = "Install";
+
+    /// <summary>The review page's hint. Pinned.</summary>
+    public const string InstallKeys = "Enter = change · i = install · Esc = cancel";
+
+    /// <summary>The review page's band: the id the entry gets. Pinned.</summary>
+    public static string InstallBand(string id) => "id " + id + " · unique in both catalogs";
+
+    /// <summary>The review page's row labels and their width. Pinned.</summary>
+    public const int InstallLabelWidth = 12;
+
+    public const string NameRow = "Name";
+
+    public const string NameNote = "how your lists show it";
+
+    public const string WeightsRow = "Weights";
+
+    public const string VisionRow = "Vision";
+
+    public const string DrafterRow = "Drafter";
+
+    public const string SamplingRow = "Sampling";
+
+    public const string CancelRow = "cancel";
+
+    /// <summary>The pickers' none rows. Pinned.</summary>
+    public const string VisionNone = "none (text only: no 👁️, pictures can't be read)";
+
+    public const string DrafterNone = "none (no speed-up, nothing to download)";
+
+    /// <summary>A shared projector or drafter <c>_shared</c> holds already: it downloads nothing. Pinned.</summary>
+    public const string OnDisk = "already on disk";
+
+    /// <summary>The Sampling picker's mark on what the chain found. Pinned.</summary>
+    public const string FoundWord = "found";
+
+    /// <summary>The review page's fit line: the mark and its word, the load against the GPU. Pinned.</summary>
+    public static string InstallFitLine(FitMark? mark, long needs, long? gpu) =>
+        (mark is { } m ? EmbeddedLlmText.FitGlyph(m) + " " + EmbeddedLlmText.FitMarkWord(m) + " · " : "")
+        + Speech.ModelStore.SizeLabel(needs) + (gpu is { } g ? " of " + Gib(g) : "") + " with what Vision and Drafter add"
+        + (mark == FitMark.WontFit ? " · Install asks before downloading" : "");
+
+    /// <summary>The review page's download line: what isn't on disk yet, where, and the drive's free space. Pinned.</summary>
+    public static string InstallDownloadLine(long download, string folder, long? free) =>
+        "Download " + Speech.ModelStore.SizeLabel(download) + " to " + folder + (free is { } f ? "   ·   " + Speech.ModelStore.SizeLabel(f) + " free" : "");
+
+    /// <summary>Install refused for room, nothing written. Pinned.</summary>
+    public static string InstallNoRoom(long download, long free) =>
+        $"Not enough room: {Speech.ModelStore.SizeLabel(download)} to download, {Speech.ModelStore.SizeLabel(free)} free. Nothing was written.";
+
+    /// <summary>The entry was written but didn't read back (a rule it broke is in the log). Pinned.</summary>
+    public const string InstallNotRead = "The entry was written but didn't load; the log says why.";
+
+    /// <summary>The install started: where the model will show. Pinned.</summary>
+    public static string InstallStarted(string name) =>
+        $"Installing {name}: /downloads shows it; once on disk it is in Settings › Local › Embedded models and /server.";
+
+    /// <summary>⬇ install on a quant already on disk. Pinned.</summary>
+    public const string InstallAlready = "already installed: Enter opens its page";
+
+    /// <summary>An uncatalogued quant's page rows (Item #19). Pinned.</summary>
+    public const string InstallReviewRow = "Install… (review the files, name and sampling first)";
+
+    public const string NotInAnyCatalog = "not in any catalog";
+
+    /// <summary>The chain's last answer's name. Pinned.</summary>
+    public const string LlamaDefaultsName = "llama.cpp defaults";
+
+    /// <summary>How the sampling was found, in the page's and the entry's words. Pinned.</summary>
+    public static string SamplingFromWords(HfSampling sampling) => sampling.From switch
+    {
+        HfSamplingFrom.Name => "from the name, " + sampling.Detail,
+        HfSamplingFrom.BaseName => "from the base model's name, " + sampling.Detail,
+        HfSamplingFrom.GenerationConfig => "from the base model's generation_config.json, " + sampling.Detail,
+        HfSamplingFrom.Gguf => "from the GGUF's own metadata",
+        HfSamplingFrom.LlamaDefaults => "llama.cpp's defaults: no card, base model or file gave any",
+        _ => "picked here",
+    };
+
+    /// <summary><c>hf_search</c>'s and the footer's line for a repo only your catalog holds (2026-12-09, Item #19): the tool never calls yours built in.</summary>
+    public const string InYourCatalog = "in your catalog";
+
+    /// <summary>
+    /// The footer's catalog part: <c>in the embedded catalog</c>, <c>in your catalog</c> or both joined (2026-12-09, Item #19), with <c> · installed</c>
+    /// when installed (review fix #136).
+    /// </summary>
+    public static string FooterHere(bool installed, bool builtIn = true, bool yours = false) =>
+        CatalogWords(builtIn, yours) + (installed ? " · installed" : "");
+
+    /// <summary>Which catalogs hold a repo, in words: the built-in one's, yours, or both joined by <c> · </c>.</summary>
+    public static string CatalogWords(bool builtIn, bool yours) =>
+        builtIn && yours ? InEmbeddedCatalog + " · " + InYourCatalog : yours ? InYourCatalog : InEmbeddedCatalog;
 
     /// <summary>The page's active parameters part.</summary>
     public static string ActivePart(long count) => HfRepo.ParamsLabel(count) + " active";

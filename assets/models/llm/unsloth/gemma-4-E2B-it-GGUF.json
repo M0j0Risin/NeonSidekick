@@ -1,0 +1,64 @@
+{
+  "repository": "unsloth/gemma-4-E2B-it-GGUF",
+  "revision": "0314792d7f1f7e229411f620751375812bb9faf2",
+  "display": "Gemma 4 E2B",
+  "card": "Gemma 4",
+  "mmproj": {
+    "name": "mmproj-F16.gguf",
+    "bytes": 985654080,
+    "sha256": "140be8d7849741f88c50757d529b84373ee8e27052cc2236855b537f4a8215fa"
+  },
+  "drafter": {
+    "name": "mtp-gemma-4-E2B-it.gguf",
+    "bytes": 97817664,
+    "sha256": "9eba819938efccfd6044f8af84e3bbfddc639a2bcf32ebc36420e6a649191919"
+  },
+  "notes": "The first builds (2026-09-29); UD-Q5/Q6/Q8_K_XL and BF16 joined 2026-10-05 from the same commit, so the five share one projector and drafter (one copy on disk since 2026-10-06). Sampling: Gemma 4's card.",
+  "builds": [
+    {
+      "id": "gemma-4-e2b",
+      "quant": "UD-Q4_K_XL",
+      "file": {
+        "name": "gemma-4-E2B-it-UD-Q4_K_XL.gguf",
+        "bytes": 3184496736,
+        "sha256": "b52f438017efaec5debf1c0d8be690571e212a07c312f1102bbce927258cfc32"
+      }
+    },
+    {
+      "id": "gemma-4-e2b-q5",
+      "quant": "UD-Q5_K_XL",
+      "file": {
+        "name": "gemma-4-E2B-it-UD-Q5_K_XL.gguf",
+        "bytes": 4294176864,
+        "sha256": "47c7dd43f7223dd4cf8bfa5fe73b4eaaa9e91f286d7b29e7a60e9b747e7a2b63"
+      }
+    },
+    {
+      "id": "gemma-4-e2b-q6",
+      "quant": "UD-Q6_K_XL",
+      "file": {
+        "name": "gemma-4-E2B-it-UD-Q6_K_XL.gguf",
+        "bytes": 4710088800,
+        "sha256": "ae15474bc78f68c6a44bd17cad32f672b9501d90c4a0eed2fceeb6878ed530c5"
+      }
+    },
+    {
+      "id": "gemma-4-e2b-q8",
+      "quant": "UD-Q8_K_XL",
+      "file": {
+        "name": "gemma-4-E2B-it-UD-Q8_K_XL.gguf",
+        "bytes": 5282807904,
+        "sha256": "ea689103802cf7edb3b3e7d606f96ee649d7e693d1bfb23a9ab507005dae4b8b"
+      }
+    },
+    {
+      "id": "gemma-4-e2b-bf16",
+      "quant": "BF16",
+      "file": {
+        "name": "gemma-4-E2B-it-BF16.gguf",
+        "bytes": 9311305568,
+        "sha256": "1eafd61d010ce8ca09db38f370aadd64c6d792db269c365ad0d9ea2709701890"
+      }
+    }
+  ]
+}

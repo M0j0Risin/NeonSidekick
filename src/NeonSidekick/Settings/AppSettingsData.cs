@@ -801,6 +801,8 @@ public sealed class AppSettingsData
     /// The share of the context window (percent) at which the next message compacts first, once
     /// the last reply's context reached it; 0 turns the automatic compact off. Needs a known window
     /// (<see cref="LlmContextLength"/> or the server's figure). No variable. 90 by default since 2026-10-12 (the user's call), 85 until then.
+    /// 50 to 99 or off since 2026-12-09 (Item #22, the user's call; 1 to 100 until then): a saved value outside is clamped when read
+    /// (<see cref="AutoCompactShare.Resolve"/>, every reader goes through it), the profile left as it is until the setting changes.
     /// </summary>
     public int LlmAutoCompactPercent { get; set; } = 90;
 

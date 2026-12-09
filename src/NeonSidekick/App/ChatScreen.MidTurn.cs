@@ -253,6 +253,8 @@ internal sealed partial class ChatScreen
         // 2026-11-25 (the private-conversations plan): /private waits for the reply. Since 2026-11-30 (on|off, bare toggles, new gone) every form does,
         // so a toggle never cuts a reply short.
         SlashCommand.Private => MidTurnClass.Deferred,
+        // Bare /compact auto lands on its row over the reply (2026-12-09, Item #22); its set and the compact wait, by the default arm.
+        SlashCommand.Compact when CompactArgs.Parse(args) is CompactArgs.AutoLand => MidTurnClass.Pane,
         SlashCommand.Usage when UsageText.IsSysprompt(args) => MidTurnClass.Deferred,
         // 2026-11-04, review P7-1: it hashes for seconds under a pane Esc can close, and a Quick command runs through Post, which isn't built to read a pane's keys.
         SlashCommand.Update when string.Equals(args.Trim(), Updates.UpdateText.RollbackWord, StringComparison.OrdinalIgnoreCase) => MidTurnClass.Pane,
@@ -320,10 +322,11 @@ internal sealed partial class ChatScreen
         SlashCommand.Advisor when Advisors.AdvisorText.ParseSetup(args, null) is { Kind: Advisors.AdvisorSetupKind.List } => MidTurnClass.Pane,
         // /shell (2026-12-01, the user's picks): the landings and the forms that ask (yolo, police off) on the watcher over the reply; policy and
         // police set at once and reach the next command; a usage error at once; the reports, the purge and isolation on|off after the reply
-        // (a banner block can't land inside a streaming reply, and a running isolated command keeps its grants).
+        // (a banner block can't land inside a streaming reply, and a running isolated command keeps its grants). isolation network <word>
+        // (2026-12-09, Item #1) waits as isolation on|off does, by the default arm; its bare form lands as the others.
         SlashCommand.Shell => ShellCommand.Parse(args) switch
         {
-            { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.ReadFoldersLand } => MidTurnClass.Pane,
+            { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.ReadFoldersLand } => MidTurnClass.Pane,
             { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet, Asks: true } => MidTurnClass.Pane,
             { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.PoliceJurisdictionSet or ShellVerb.Usage } => MidTurnClass.Quick,
             // doctor --try (2026-12-04) waits too: its /cmd belongs at the idle line, where the deferred line runs with ReplyRun.Idle.
@@ -629,6 +632,14 @@ internal sealed partial class ChatScreen
                 {
                     var reply = Reply;
                     HandOver(reply, await LandAsync(comfyField, cancellationToken, reply).ConfigureAwait(false));
+                }
+
+                break;
+            case SlashCommand.Compact:
+                // Bare /compact auto (2026-12-09, Item #22): its row over the reply, the changes handed over as a landing's; the policy sends no other form here.
+                {
+                    var reply = Reply;
+                    HandOver(reply, await LandAsync(SettingsField.LlmAutoCompactPercent, cancellationToken, reply).ConfigureAwait(false));
                 }
 
                 break;

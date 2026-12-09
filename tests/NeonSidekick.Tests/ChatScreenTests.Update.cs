@@ -360,7 +360,7 @@ public partial class ChatScreenTests
     {
         string off = InfoPane.ButtonsHint([('i', "install"), ('l', "later")], tabs: false, find: false);
         Assert.Equal(InfoPane.ScrollLead + "i = install · l = later · Esc = close", off);
-        Assert.Contains(InfoPane.ShiftFindKeys, InfoPane.ButtonsHint([('i', "install")], tabs: false));
+        Assert.Contains("Alt + i install · type = find", InfoPane.ButtonsHint([('i', "install")], tabs: false));
     }
 
     [Fact]

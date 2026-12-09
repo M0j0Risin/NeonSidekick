@@ -43,7 +43,7 @@ public class ConsistencyPassTests
         SettingsMenu.ThemeKeepKeys, SettingsMenu.ThemePlainKeepKeys, SettingsMenu.ThemePickKeys, EmbeddedModelFilter.Keys, EmbeddedModelFilter.CatalogKeys,
         CameraText.AllowHint, CameraMenu.AllowHintWithView, YouTubeText.SavedKeys, YouTubeText.PickKeys, YouTubeText.PlaylistPickKeys, MenuPane.EmptyKeys,   // the pickers' 2026-11-08
         SavedPromptText.PaneKeys, BrowserLinkText.PaneKeys, ShoppingText.PaneKeys, ShoppingText.StoresKeys, ShoppingText.LayoutKeys, ShoppingText.AislesKeys,   // 2026-10-16, the 120-column pass
-        MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "", letteredButtons: true), TasksMenu.Keys, ServicesMenu.Keys, EventLogMenu.Keys, HomeBarText.BarHint,
+        MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, ""), TasksMenu.Keys, ServicesMenu.Keys, EventLogMenu.Keys, HomeBarText.BarHint,
         NeonSidekick.Audits.AuditText.DoneKeys(hasFix: true), NeonSidekick.Audits.AuditText.DoneKeys(hasFix: false), SettingsMenu.CodeAuditFocusKeys,   // the code audit's pane and focus checklist (2026-10-18)
         .. new[] { PlanPickMode.Open, PlanPickMode.Talk, PlanPickMode.Ralph, PlanPickMode.Edit }.SelectMany(mode => new[] { PlanText.PickerKeys(mode, false), PlanText.PickerKeys(mode, true) }),   // the plans picker (2026-10-18)
         Shell.ShellText.ApprovalKeys, Shell.ShellText.ApprovalKeysSession, Shell.ShellText.ApprovalKeysOnce,   // the shell approval's three hints (2026-11-24)
@@ -70,7 +70,11 @@ public class ConsistencyPassTests
         ToolsText.ShellTabKeys,   // Core › Shell's d and e (2026-12-02)
         // /hf's hints (2026-12-06, the 2026-12-06 UI asks: none was here, so the 119 cells and the key spelling never saw them).
         NeonSidekick.HuggingFace.HfText.HintIdle, NeonSidekick.HuggingFace.HfText.HintTyped, NeonSidekick.HuggingFace.HfText.HintOffer,
-        InfoPane.StopsHint(NeonSidekick.HuggingFace.HfText.FileStopKeys),
+        InfoPane.StopsHint(NeonSidekick.HuggingFace.HfText.FileStopKeys, cells: 119),   // drops its scroll and move keys to fit (2026-12-09, Item #15)
+        SettingsMenu.KeepKeys.Replace(" · Esc", " · " + EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true) + " · Esc", StringComparison.Ordinal),   // /server, idle
+        MenuFilter.HintBeforeEsc(SettingsMenu.KeepKeys.Replace(" · Esc", " · " + EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true) + " · Esc", StringComparison.Ordinal), "gem"),   // and filtering
+        MenuFilter.HintBeforeEsc(SettingsMenu.EmbeddedModelsKeys, ""),   // the catalog, idle (Item #4)
+        MenuFilter.HintBeforeEsc(SettingsMenu.EmbeddedModelsKeys, "e4b"),   // and filtering
         InfoPane.StopsHint(UsageText.BenchStopKeys),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup)
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "", cursor: true),   // /usage › Sessions (2026-12-04), no filter typed
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "some words", cursor: true),   // and while filtering
@@ -123,8 +127,8 @@ public class ConsistencyPassTests
         InfoPane.ButtonsHint(Buttons(EventLogMenu.CopyAction, EventLogMenu.AskAction), tabs: true, cells: InfoPane.HintCells),
         InfoPane.ButtonsHint([('o', NeonSidekick.HuggingFace.HfText.OpenAction)], tabs: true, cells: InfoPane.HintCells),   // /hf's repo page off its quant cursor (2026-12-06)
         MenuFilter.Hint(SkillsMenu.LoadedKeys, "x"),
-        MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "x", letteredButtons: true),
-        MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true),   // the allowed list on the pane, no filter yet (2026-12-01)
+        MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "x"),
+        MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, ""),   // the allowed list on the pane, no filter yet (2026-12-01)
         // The address under the pointer (2026-11-01): a 300-character URL and a deep path, each cut to fit.
         LinkText.HoverHint("https://example.com/" + new string('a', 300), null, outside: false, LinkText.HintWidth)!,
         LinkText.HoverHint(LinkText.PathLink(@"C:\w\" + string.Join(@"\", Enumerable.Repeat("folder", 30)) + @"\Foo.cs"), string.Join(@"\", Enumerable.Repeat("folder", 30)) + @"\Foo.cs", outside: false, LinkText.HintWidth)!,
@@ -158,19 +162,19 @@ public class ConsistencyPassTests
     [Fact]
     public void AFiltersHint_DropsTheLetterKeys_ItTakes()
     {
-        Assert.Equal("Enter = play · d = remove · c = clear all · Shift+↑↓ = move · " + MenuFilter.TypeOrShiftAndCloseKeys, MenuFilter.Hint(YouTubeText.SavedKeys, ""));
-        Assert.Equal("Enter = play · " + MenuFilter.FilteringKeys, MenuFilter.Hint(YouTubeText.SavedKeys, "c"));   // the move keys go too (2026-10-13)
-        Assert.Equal("Enter = open · " + MenuFilter.FilteringKeys, MenuFilter.Hint(Viewer.BrowserLinkText.PaneKeys, "n"));
-        Assert.Equal("Enter = add or remove · c = clear all · type / Shift+letter = filter · Esc = back", MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true));
-        Assert.Equal("Enter = add or remove · " + MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "git"));
+        Assert.Equal("Enter = play · Shift+↑↓ = move · Alt + d remove · c clear all · " + MenuFilter.TypeAndCloseKeys, MenuFilter.Hint(YouTubeText.SavedKeys, ""));
+        // The Alt keys stay while a filter is typed (2026-12-09, Item #11): they still work; the move keys go (2026-10-13).
+        Assert.Equal("Enter = play · Alt + d remove · c clear all · " + MenuFilter.FilteringKeys, MenuFilter.Hint(YouTubeText.SavedKeys, "c"));
+        Assert.Equal("Enter = open · Alt + a add · n name · e address · d remove · c clear · " + MenuFilter.FilteringKeys, MenuFilter.Hint(Viewer.BrowserLinkText.PaneKeys, "n"));
+        Assert.Equal("Enter = add or remove · Alt + c clear all · type = filter · Esc = back", MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, ""));
+        Assert.Equal("Enter = add or remove · Alt + c clear all · " + MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "git"));
         Assert.Equal("Enter = choose · " + MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc("Enter = choose · d / h / c = browser mode · Esc = keep", "x"));
         Assert.Equal(MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc("r = refresh · Esc = close", "x"));
 
-        // The shopping add page (2026-10-16): x = forget goes while a filter is typed, and the filter's keys come.
-        Assert.EndsWith(MenuFilter.TypeOrShiftKeys + " · Esc = back", MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "", letteredButtons: true));
-        string filtering = MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "milk", letteredButtons: true);
-        Assert.EndsWith(MenuFilter.FilteringKeys, filtering);
-        Assert.DoesNotContain("x = ", filtering);
+        // The shopping add page (2026-10-16): Alt + x forget stays while a filter is typed (2026-12-09), and the filter's keys come.
+        Assert.EndsWith(MenuFilter.TypeKeys + " · Esc = back", MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, ""));
+        string filtering = MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "milk");
+        Assert.EndsWith("Alt + x forget a bought line · " + MenuFilter.FilteringKeys, filtering);
     }
 
     /// <summary>

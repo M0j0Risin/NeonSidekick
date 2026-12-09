@@ -53,6 +53,7 @@ public static partial class ShellText
     public const string PolicyWord = "policy";
     public const string PoliceWord = "police";
     public const string PurgeWord = "purge";
+    public const string NetworkWord = "network";   // /shell isolation network (2026-12-09, Item #1)
     public const string ReadFoldersWord = "readfolders";
 
     /// <summary>
@@ -62,7 +63,7 @@ public static partial class ShellText
     public static readonly string[] SubWords = [DoctorWord, CheckWord, EnvWord, IsolationWord, ReadFoldersWord, PolicyWord, PoliceWord];
 
     /// <summary><c>/shell isolation</c>'s words after it, in completion's order.</summary>
-    public static readonly string[] IsolationWords = ["on", "off", PurgeWord];
+    public static readonly string[] IsolationWords = ["on", "off", NetworkWord, PurgeWord];
 
     /// <summary><c>/shell police</c>'s words after it: <c>off</c>, <c>patrol</c>, <c>detective</c> (2026-12-02, the user's names: the police row's three values).</summary>
     public static readonly string[] PoliceWords = [PoliceOff, PolicePatrol, PoliceDetective];
@@ -111,7 +112,7 @@ public static partial class ShellText
         DoctorWord => "isolation status, tools and probes",
         CheckWord => "a dry run through the shell's guards",
         EnvWord => "what a shell command's environment holds",
-        IsolationWord => "Shell isolation: on, off or purge",
+        IsolationWord => "Shell isolation: on, off, network or purge",
         ReadFoldersWord => "Shell isolation read folders: add one",
         PolicyWord => "Shell policy: off, ask or yolo",
         PoliceWord => "Shell police: off, patrol or detective, or what it checks",
@@ -122,6 +123,7 @@ public static partial class ShellText
     public static string DescribeValue(string word, string value) => (word, value) switch
     {
         (IsolationWord, PurgeWord) => "remove the profile's container and its caches",
+        (IsolationWord, NetworkWord) => "Shell isolation network: none, internet, lan or both",
         (PolicyWord, "off") => "no shell commands",
         (PolicyWord, "ask") => "ask before a command not on the allowed list",
         (PolicyWord, "yolo") => "run every command unasked",
@@ -155,6 +157,15 @@ public static partial class ShellText
     /// <summary>The line the toolbar's isolation item runs on a double-click (the upper rule's 🫧 until 2026-12-02): lands on <c>Shell isolation</c>. Pinned.</summary>
     public const string IsolationLandingLine = Word + " " + IsolationWord;
 
+    /// <summary>The line the toolbar's isolation network item runs on a double-click (2026-12-09, Item #13): lands on <c>Shell isolation network</c>. Pinned.</summary>
+    public const string IsolationNetworkLandingLine = IsolationLandingLine + " " + NetworkWord;
+
+    /// <summary>
+    /// Completion's note for a word after <c>/shell isolation network</c> (2026-12-09, Item #1): its glyph and what it reaches on this system,
+    /// <c>🌍 the internet, not your local network</c>. Pure.
+    /// </summary>
+    public static string DescribeNetwork(string name, bool windows) => IsolationNetworks.Glyph(name) + " " + IsolationNetworks.Describe(name, windows);
+
     /// <summary>The help's summary. Pinned (40 cells at most).</summary>
     public const string HelpSummary = "check and switch the shell's guards";
 
@@ -162,11 +173,17 @@ public static partial class ShellText
     public const string WebWorks = "/shell doctor, /shell check <line> or /shell env";
 
     /// <summary>A word no form takes. Pinned.</summary>
-    public const string Usage = "/shell takes doctor [" + TryFlag + "], check <line>, env, isolation [on|off|purge], readfolders [<folder>], policy [off|ask|yolo], police ["
+    public const string Usage = "/shell takes doctor [" + TryFlag + "], check <line>, env, isolation [on|off|purge|network [none|internet|lan|both]], readfolders [<folder>], policy [off|ask|yolo], police ["
         + PoliceOff + "|" + PolicePatrol + "|" + PoliceDetective + "] or police " + JurisdictionForms + " on|off, or nothing for the Shell tab.";   // the police's words since 2026-12-03 (the review's #12); --try and the jurisdiction 2026-12-04
 
     /// <summary><c>/shell isolation</c> with a word it doesn't take. Pinned.</summary>
-    public const string IsolationUsage = "/shell isolation takes on, off or purge, or nothing for its row.";
+    public const string IsolationUsage = "/shell isolation takes on, off, network or purge, or nothing for its row.";
+
+    /// <summary><c>/shell isolation network</c> with a word it doesn't take (2026-12-09, Item #1). Pinned.</summary>
+    public const string IsolationNetworkUsage = "/shell isolation network takes none, internet, lan or both, or nothing for its row.";
+
+    /// <summary>Headless, for <c>/shell isolation network &lt;word&gt;</c> (2026-12-09, Item #1): no variable sets it, the jurisdiction's shape. Pinned.</summary>
+    public const string HeadlessNetworkError = "headless doesn't change Shell isolation network: set it in /tools › Core › Shell";
 
     /// <summary><c>/shell policy</c> with a word it doesn't take. Pinned.</summary>
     public const string PolicyUsage = "/shell policy takes off, ask or yolo, or nothing for its row.";
@@ -183,10 +200,10 @@ public static partial class ShellText
     public const string AdminWord = "admin";
 
     /// <summary>The switchable words as the usage lines spell them.</summary>
-    public const string JurisdictionForms = ProjectWord + "|" + StringsWord + "|" + DatabasesWord + "|" + AdminWord;
+    public const string JurisdictionForms = StringsWord + "|" + ProjectWord + "|" + DatabasesWord + "|" + AdminWord;
 
-    /// <summary>The switchable words, in the checklist's order.</summary>
-    public static readonly string[] JurisdictionWords = [ProjectWord, StringsWord, DatabasesWord, AdminWord];
+    /// <summary>The switchable words, in the checklist's order (strings first since 2026-12-09, Item #14; the words themselves unchanged).</summary>
+    public static readonly string[] JurisdictionWords = [StringsWord, ProjectWord, DatabasesWord, AdminWord];
 
     /// <summary>The always-on jurisdictions' words: <c>/shell police paths off</c> is refused with <see cref="PoliceAlwaysOn"/>.</summary>
     public static readonly string[] AlwaysJurisdictionWords = ["paths", "trusted", "outside"];
@@ -211,20 +228,37 @@ public static partial class ShellText
         _ => "paths",
     };
 
-    /// <summary>The checklist's row names, in <see cref="PoliceJurisdiction"/>'s order. Pinned.</summary>
-    public static readonly string[] PoliceJurisdictionNames = ["Outside and trusted paths", "Project file", "Forbidden strings", "Databases", "Admin"];
+    /// <summary>
+    /// The checklist's row names, in <see cref="PoliceJurisdiction"/>'s order. Pinned. "Database commands" and "Admin commands" since 2026-12-09
+    /// (Item #14, the user's ask: "Databases" and "Admin" read like the tool families, not the police's checks on shell commands that reach them),
+    /// and the forbidden strings above the project file.
+    /// </summary>
+    public static readonly string[] PoliceJurisdictionNames = ["Outside and trusted paths", "Forbidden strings", "Project file", "Database commands", "Admin commands"];
 
     /// <summary>
     /// Each row's glyph before its name in the checklist, in <see cref="PoliceJurisdictionNames"/>' order (2026-12-04, the user's picks):
-    /// 🚧 outside and trusted paths, 📜 the project file, 🤐 the forbidden strings, 🛢️ the databases, 🏛️ admin. Every one two cells wide.
+    /// 🚧 outside and trusted paths, 🤐 the forbidden strings, 📜 the project file, 🛢️ database commands, 🏛️ admin commands. Every one two cells wide.
     /// </summary>
-    public static readonly string[] PoliceJurisdictionGlyphs = ["🚧", "📜", "🤐", "🛢️", "🏛️"];
+    public static readonly string[] PoliceJurisdictionGlyphs = ["🚧", "🤐", "📜", "🛢️", "🏛️"];
 
-    /// <summary>The always-on rows' dim note in the checklist. Pinned.</summary>
-    public const string PoliceAlwaysNote = "required while the police is on";
+    /// <summary>The always-on rows' dim note in the checklist (2026-12-09, the user's wording; "required while the police is on" until then). Pinned.</summary>
+    public const string PoliceAlwaysNote = "required for police";
 
-    /// <summary><c>/shell police paths off</c>, and a pick on a locked checklist row. Pinned.</summary>
-    public const string PoliceAlwaysOn = "outside and trusted paths are always checked while the police is on";
+    /// <summary>
+    /// Each row's dim description in the checklist, in <see cref="PoliceJurisdictionNames"/>' order (2026-12-09, Item #14, the user's ask, as the
+    /// code-languages checklist has): what the check refuses; the locked row's ends with <see cref="PoliceAlwaysNote"/>. Pinned.
+    /// </summary>
+    public static readonly string[] PoliceJurisdictionDescriptions =
+    [
+        "outside the working folder, the app's files · " + PoliceAlwaysNote,
+        "policed strings, in any case or spacing",   // the user's wording
+        "NEON.md, AGENTS.md or CLAUDE.md; off lets the model manage it",
+        "shell commands reaching a database whose tools are on",
+        "shell changes to services, tasks, the directory or event logs",   // the user's pick: "shell" says it's the shell's commands
+    ];
+
+    /// <summary><c>/shell police paths off</c>, and a pick on a locked checklist row (2026-12-09, the user's pick of wording). Pinned.</summary>
+    public const string PoliceAlwaysOn = "Outside and trusted paths can't be turned off: the police always checks them. To stop it, set Shell police to off.";
 
     /// <summary>The jurisdiction row's value: <c>all 5</c> or <c>4 of 5</c>, counting the required one. Pinned.</summary>
     public static string JurisdictionValue(int on) =>
@@ -444,19 +478,17 @@ public static partial class ShellText
     public const string ReportGlyph = "🐚";
 
     /// <summary>
-    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 isolated · 🧱</c>, <c>🫧 isolated · 🌍 🏡</c> or <c>🦋 unisolated</c> (on and off until later on
+    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 isolated · 🧱</c>, <c>🫧 isolated · 🌉</c> or <c>🦋 unisolated</c> (on and off until later on
     /// 2026-12-04, <see cref="IsolationState"/>), the toolbar's glyphs and then the network's
     /// alone, as the Police row lists its jurisdiction's (<see cref="IsolationNetworks.Glyph"/>; 2026-12-04, the user's layout, after a day of
-    /// <c>network: none</c>, then <c>🧱 no network</c> and <c>🌍🏡 internet &amp; lan</c>): both's two pictures spaced, as the police's are. Pinned. Since
+    /// <c>network: none</c>, then <c>🧱 no network</c> and <c>🌍🏡 internet &amp; lan</c>); both's one glyph 🌉 since 2026-12-09 (Item #12; its two pictures spaced until then). Pinned. Since
     /// 2026-12-04 (the user's ask: a long working folder pushed it out of the heading) a row at the top of the body; the network joins the row
     /// (2026-12-04, the user's ask; its own Network row since earlier that day). Until then the heading's right part,
     /// <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>.
     /// </summary>
     public static string DoctorIsolation(bool isolation, IsolationNetwork network) =>
         !isolation ? IsolationOffGlyph + " " + UnisolatedWord
-            : UI.ScreenPane.IsolationGlyph + " " + IsolatedWord + Separator + (network == IsolationNetwork.Both
-                ? IsolationNetworks.Glyph(IsolationNetworks.Name(IsolationNetwork.Internet)) + " " + IsolationNetworks.Glyph(IsolationNetworks.Name(IsolationNetwork.Lan))
-                : IsolationNetworks.Glyph(IsolationNetworks.Name(network)));
+            : UI.ScreenPane.IsolationGlyph + " " + IsolatedWord + Separator + IsolationNetworks.Glyph(IsolationNetworks.Name(network));
 
     /// <summary>
     /// The doctor's Police row (2026-12-04, the user's pick of three: one row, glyphs): the mode as the toolbar wears it (👮 patrol, 🕵️ detective),

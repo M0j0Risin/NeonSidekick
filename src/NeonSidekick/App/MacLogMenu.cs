@@ -21,7 +21,7 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed class MacLogMenu
 {
-    public const string Keys = "Enter = open · r = refresh · m = more · ←/→ logs · " + MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string Keys = "Enter = open · ←/→ logs · Alt + r refresh · m more · " + MenuFilter.TypeAndCloseKeys;
 
     /// <summary>The page's title. Pinned.</summary>
     public const string Title = EventLogMenu.Title + " · " + MacLogText.OnThisMacWords;

@@ -87,7 +87,7 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null);
         TwoPets();
         PushLine("/favorites");
-        _console.Input.PushKey(new ConsoleKeyInfo('x', ConsoleKey.X, false, false, false));   // ⊗ remove missing x: pressed on a tabbed page now
+        _console.Input.PushKey(Keys.Alt('x'));   // ⊗ remove missing x: pressed on a tabbed page now
         _console.Input.PushKey(ShiftDelete);
         PickYes();
         _console.Input.PushKey(Keys.Escape);

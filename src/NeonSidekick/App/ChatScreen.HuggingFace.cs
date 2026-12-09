@@ -99,6 +99,27 @@ internal sealed partial class ChatScreen
         return RunningEmbeddedModel(session) is { } model && session.DetectedContextLength?.Tokens is int tokens ? (model.Id, tokens) : null;
     }
 
+    /// <summary>
+    /// The model page's jump, once its panes closed (2026-12-09, Item #19): <c>/hf</c> on the model's repo and quant, or Settings › Local › Embedded
+    /// models on the model. Esc there ends at the chat.
+    /// </summary>
+    private async Task FollowModelJumpAsync(UI.INoticeSink sink, CancellationToken cancellationToken)
+    {
+        if (_menu.TakeModelJump() is not { } jump)
+        {
+            return;
+        }
+
+        if (jump.ToHuggingFace)
+        {
+            await HandleHuggingFaceAsync(jump.Model.Repository, sink, cancellationToken, open: jump.Model).ConfigureAwait(false);
+            return;
+        }
+
+        _menu.OpenCatalogOn(jump.Model);
+        await OpenSettingsAsync(cancellationToken, open: SettingsField.EmbeddedModels, only: true).ConfigureAwait(false);
+    }
+
     /// <summary>The screen's fit now.</summary>
     private HfFit HfFitNow() => HfFitFor(_effective(), _session);
 
@@ -112,7 +133,7 @@ internal sealed partial class ChatScreen
     /// <c>/hf [search]</c> (2026-12-05): on the pane, <see cref="HfMenu"/> (an ask drafted at once at the idle line, kept for after the pane phase under
     /// a reply, <paramref name="onWatcher"/>); without the pane, the top hits as notice lines. Works with the Hugging Face tools off.
     /// </summary>
-    private async Task HandleHuggingFaceAsync(string args, UI.INoticeSink sink, CancellationToken cancellationToken, bool onWatcher = false)
+    private async Task HandleHuggingFaceAsync(string args, UI.INoticeSink sink, CancellationToken cancellationToken, bool onWatcher = false, EmbeddedLlm.EmbeddedModel? open = null)
     {
         string search = args.Trim();
         if (search.Length > HfMenu.FilterMaxLength)
@@ -123,8 +144,36 @@ internal sealed partial class ChatScreen
 
         if (_pane.Enabled && !FromWebNow)
         {
-            var menu = new HfMenu(_hfHub, _effective, HfFitNow, _menuPane, _info, _copy, OpenInDefaultBrowser, () => _pane.Profile.Width, _time);
-            if (await menu.ShowAsync(search, cancellationToken).ConfigureAwait(false) is { } draft)
+            // The model page's home and the service (2026-12-09, Item #19): Enter on a catalogued quant opens the catalog's page.
+            var menu = new HfMenu(_hfHub, _effective, HfFitNow, _menuPane, _info, _copy, OpenInDefaultBrowser, () => _pane.Profile.Width, _time)
+            {
+                Input = _input,
+                Models = _menu,
+                Embedded = EmbeddedOffered ? _session.Embedded : null,
+                Reply = onWatcher ? Reply : ReplyRun.Idle,
+            };
+            var draftOrNull = await menu.ShowAsync(search, cancellationToken, open).ConfigureAwait(false);
+            if (onWatcher)
+            {
+                // Under a reply (Item #19): a model handed over or a jump is dropped, never left to fire at a later close.
+                bool dropped = _menu.TakePendingEmbeddedModel() is not null | _menu.TakeModelJump() is not null;
+                if (dropped)
+                {
+                    sink.Notice(SettingsMenu.NotWhileReplyRunsNotice);
+                }
+            }
+            else
+            {
+                // A model the page handed over (Use now, Install and use) loads as from /settings; a jump opens the other view.
+                if (_menu.TakePendingEmbeddedModel() is { } picked)
+                {
+                    await ApplyMenuChangesAsync(SettingsChanges.None, picked, cancellationToken).ConfigureAwait(false);
+                }
+
+                await FollowModelJumpAsync(sink, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (draftOrNull is { } draft)
             {
                 if (onWatcher)
                 {

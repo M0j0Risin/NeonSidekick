@@ -202,7 +202,7 @@ public class QuestionMenuTests : IDisposable
 
         Assert.Equal(["Toppings? — cheese"], Flat(reply));
         // (The slot's pre-filled text is written by the input line's own cursor moves, not in the overlay's draw.)
-        Assert.Contains("\n▸ [x] Other: extra\n› \n" + Rule(60) + "\n" + QuestionMenu.OtherKeys, Output);
+        Assert.Contains("\n▸ [x] Other: extra\n \n› \n" + Rule(60) + "\n" + QuestionMenu.OtherKeys, Output);
         Assert.Contains("\n  Q1 — cheese\n▸ Submit\n", Output);
         Assert.Contains(Titled("Questions │ Q1 · Submit "), Output);
     }

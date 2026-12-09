@@ -1,4 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using NeonSidekick.Diagnostics;
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.Settings;
 
@@ -21,108 +24,174 @@ public sealed record SamplingCard(string Name, LlmSamplingEntry Thinking, LlmSam
     public EmbeddedSampling Launch => new(Thinking.Temperature ?? 1.0, Thinking.TopP ?? 1.0, Thinking.TopK ?? 0);
 }
 
-/// <summary>
-/// The built-in card table (2026-12-07, the user's pick: "a built-in table of known families, both sets each"): every family the
-/// embedded catalog holds, and the Qwen generations matched by id alone. Each value was read off the family's Hugging Face card that day:
-/// <list type="bullet">
-/// <item>Qwen3.5 / Qwen3.6 / Qwen3.8 (<c>Qwen/Qwen3.5-27B</c>, <c>Qwen/Qwen3.6-35B-A3B</c>, <c>Qwen/Qwen3.8-27B</c>): thinking "temperature=1.0,
-/// top_p=0.95, top_k=20, min_p=0.0" (the general line; 3.5 and 3.6 also give 0.6 for precise coding), instruct "temperature=0.7, top_p=0.80,
-/// top_k=20, min_p=0.0". Their presence penalties (1.5 or 0.0) are optional ranges and not carried.</item>
-/// <item>Qwen3, the 2025 series (<c>Qwen/Qwen3-8B</c>): thinking "Temperature=0.6, TopP=0.95, TopK=20, and MinP=0", non-thinking
-/// "Temperature=0.7, TopP=0.8, TopK=20, and MinP=0".</item>
-/// <item>Gemma 4 (<c>google/gemma-4-31B-it</c>): one "standardized sampling configuration across all use cases", temperature 1.0, top_p 0.95,
-/// top_k 64; thinking is a prompt token there, not other values.</item>
-/// <item>HauhauCS's Gemma 4 QAT Balanced builds: 0.6, 0.9, 64 and min_p 0.05, one set (their repeat penalty 1.1 not carried).</item>
-/// <item>Muse Glimmer: Meta's card, 1.0, 0.95, 64, one set.</item>
-/// </list>
-/// gpt-oss was planned and left out: its card (<c>openai/gpt-oss-20b</c>) names no sampling values, only the reasoning level.
-/// </summary>
-public static partial class SamplingCards
+/// <summary>The cards file's form (2026-12-09, Item #17): <c>{"cards": [...]}</c>.</summary>
+public sealed class SamplingCardsFile
 {
-    private static LlmSamplingEntry Set(double temperature, double topP, int topK, double? minP) =>
-        new() { Temperature = temperature, TopP = topP, TopK = topK, MinP = minP };
+    public List<SamplingCardEntry> Cards { get; set; } = [];
+}
 
-    private static SamplingCard OneSet(string name, LlmSamplingEntry set) => new(name, set, set);
+/// <summary>
+/// One card in <c>assets/models/sampling-cards.json</c>: its name, its id rules (over <see cref="SamplingCards.Normalize"/>'s form, first match
+/// wins across the file), the thinking set and, for a two-set card, the not-thinking set; <see cref="Source"/> is a note the app never reads.
+/// </summary>
+public sealed class SamplingCardEntry
+{
+    public string Name { get; set; } = "";
+
+    public List<string> Match { get; set; } = [];
+
+    public LlmSamplingEntry? Thinking { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LlmSamplingEntry? NoThinking { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Source { get; set; }
+}
+
+/// <summary>The cards file's source-generated JSON, camelCase.</summary>
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
+[JsonSerializable(typeof(SamplingCardsFile))]
+public sealed partial class SamplingCardsJsonContext : JsonSerializerContext;
+
+/// <summary>
+/// The built-in card table (2026-12-07, the user's pick: "a built-in table of known families, both sets each"), read from
+/// <c>assets/models/sampling-cards.json</c> since 2026-12-09 (Item #17, the user's ask: a family added by a file edit): every family the
+/// embedded catalog holds, and the Qwen generations matched by id alone, each card's source noted in the file. The rules run in the file's
+/// order, first match wins: the HauhauCS QAT Balanced builds before Gemma 4, every Qwen generation before Qwen3, Qwen3's thinking-only and
+/// instruct builds before its hybrid card. A card that breaks a rule (a name taken, a pattern that won't compile, a value out of range) is left
+/// out with a warning, never fatal. gpt-oss was planned and left out: its card names no sampling values, only the reasoning level.
+/// </summary>
+public static class SamplingCards
+{
+    /// <summary>The cards file's manifest name.</summary>
+    public const string ResourceName = "models/sampling-cards.json";
+
+    private static readonly Lazy<(IReadOnlyList<SamplingCard> Cards, IReadOnlyList<(Regex Rule, SamplingCard Card)> Rules)> BuiltIn = new(LoadBuiltIn);
+
+    /// <summary>The built-in cards in the file's order.</summary>
+    public static IReadOnlyList<SamplingCard> All => BuiltIn.Value.Cards;
+
+    /// <summary>The built-in card named <paramref name="name"/> (any case), or null.</summary>
+    public static SamplingCard? ByName(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : All.FirstOrDefault(c => string.Equals(c.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Google's Gemma 4 card. Pinned.</summary>
-    public static SamplingCard Gemma4 { get; } = OneSet("Gemma 4", Set(1.0, 0.95, 64, null));
+    public static SamplingCard Gemma4 => ByName("Gemma 4")!;
 
     /// <summary>HauhauCS's Gemma 4 QAT Balanced builds. Pinned.</summary>
-    public static SamplingCard HauhauBalanced { get; } = OneSet("HauhauCS Balanced", Set(0.6, 0.9, 64, 0.05));
+    public static SamplingCard HauhauBalanced => ByName("HauhauCS Balanced")!;
 
     /// <summary>Meta's Muse Glimmer card. Pinned.</summary>
-    public static SamplingCard Muse { get; } = OneSet("Muse Glimmer", Set(1.0, 0.95, 64, null));
-
-    private static SamplingCard QwenNew(string name) => new(name, Set(1.0, 0.95, 20, 0.0), Set(0.7, 0.8, 20, 0.0));
+    public static SamplingCard Muse => ByName("Muse Glimmer")!;
 
     /// <summary>Qwen3.5's card. Pinned.</summary>
-    public static SamplingCard Qwen35 { get; } = QwenNew("Qwen3.5");
+    public static SamplingCard Qwen35 => ByName("Qwen3.5")!;
 
     /// <summary>Qwen3.6's card. Pinned.</summary>
-    public static SamplingCard Qwen36 { get; } = QwenNew("Qwen3.6");
+    public static SamplingCard Qwen36 => ByName("Qwen3.6")!;
 
     /// <summary>Qwen3.8's card. Pinned.</summary>
-    public static SamplingCard Qwen38 { get; } = QwenNew("Qwen3.8");
+    public static SamplingCard Qwen38 => ByName("Qwen3.8")!;
 
     /// <summary>Qwen3's card (the 2025 series, the hybrid models that think or not by the prompt). Pinned.</summary>
-    public static SamplingCard Qwen3 { get; } = new("Qwen3", Set(0.6, 0.95, 20, 0.0), Set(0.7, 0.8, 20, 0.0));
+    public static SamplingCard Qwen3 => ByName("Qwen3")!;
+
+    /// <summary>Qwen3's thinking-only builds (2026-12-08, review fix #12): one set, the hybrid card's thinking values. Pinned.</summary>
+    public static SamplingCard Qwen3Thinking => ByName("Qwen3 Thinking")!;
+
+    /// <summary>Qwen3's non-thinking builds (2026-12-08, review fix #12): one set, 0.7/0.8/20/0. Pinned.</summary>
+    public static SamplingCard Qwen3Instruct => ByName("Qwen3 Instruct")!;
+
+    private static (IReadOnlyList<SamplingCard>, IReadOnlyList<(Regex, SamplingCard)>) LoadBuiltIn()
+    {
+        using var stream = typeof(SamplingCards).Assembly.GetManifestResourceStream(ResourceName);
+        string json = stream is null ? "{}" : new StreamReader(stream).ReadToEnd();
+        var (cards, rules, problems) = Load(json);
+        foreach (string problem in problems)
+        {
+            DiagnosticLog.Warn("Sampling", "cards: " + problem);
+        }
+
+        return (cards, rules);
+    }
 
     /// <summary>
-    /// Qwen3's thinking-only builds (2026-12-08, review fix #12: <c>Qwen3-235B-A22B-Thinking-2507</c>, <c>Qwen3-VL-8B-Thinking</c>): they
-    /// always think, so their card's one set, the hybrid card's thinking values, in both modes. Pinned.
+    /// <paramref name="json"/> as cards in the file's order, their compiled rules (first match wins) and the problems: a card whose name is taken,
+    /// a pattern that won't compile or a value out of range (temperature 0–2, top_p 0–1, top_k at least 0, min_p 0–1) is left out with one. Pure.
     /// </summary>
-    public static SamplingCard Qwen3Thinking { get; } = OneSet("Qwen3 Thinking", Set(0.6, 0.95, 20, 0.0));
+    public static (IReadOnlyList<SamplingCard> Cards, IReadOnlyList<(Regex Rule, SamplingCard Card)> Rules, IReadOnlyList<string> Problems) Load(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        var cards = new List<SamplingCard>();
+        var rules = new List<(Regex, SamplingCard)>();
+        var problems = new List<string>();
+        SamplingCardsFile? file;
+        try
+        {
+            file = JsonSerializer.Deserialize(json, SamplingCardsJsonContext.Default.SamplingCardsFile);
+        }
+        catch (JsonException ex)
+        {
+            return ([], [], ["not a cards file (" + ex.Message + ")"]);
+        }
 
-    /// <summary>
-    /// Qwen3's non-thinking builds (2026-12-08, review fix #12: <c>Qwen3-30B-A3B-Instruct-2507</c>, <c>Qwen3-Coder-…</c>, the VL and Next
-    /// instructs): they never think, so their card's one set, 0.7/0.8/20/0, in both modes. Pinned.
-    /// </summary>
-    public static SamplingCard Qwen3Instruct { get; } = OneSet("Qwen3 Instruct", Set(0.7, 0.8, 20, 0.0));
+        foreach (var entry in file?.Cards ?? [])
+        {
+            string name = entry.Name.Trim();
+            if (name.Length == 0 || cards.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                problems.Add((name.Length == 0 ? "a card" : name) + ": no name, or the name is taken");
+                continue;
+            }
 
-    /// <summary>
-    /// The id rules, first match wins, over <see cref="Normalize"/>'s form: the HauhauCS QAT Balanced builds before Gemma 4, every Qwen
-    /// generation before Qwen3 (whose rules refuse a dot or digit after <c>qwen3</c>, so <c>qwen3.6</c> is never Qwen3), and Qwen3's
-    /// thinking-only and instruct or coder builds before its hybrid card (2026-12-08, review fix #12).
-    /// </summary>
-    private static readonly IReadOnlyList<(Regex Rule, SamplingCard Card)> Rules =
-    [
-        (HauhauBalancedRule(), HauhauBalanced),
-        (Gemma4Rule(), Gemma4),
-        (MuseRule(), Muse),
-        (Qwen35Rule(), Qwen35),
-        (Qwen36Rule(), Qwen36),
-        (Qwen38Rule(), Qwen38),
-        (Qwen3ThinkingRule(), Qwen3Thinking),
-        (Qwen3InstructRule(), Qwen3Instruct),
-        (Qwen3Rule(), Qwen3),
-    ];
+            if (entry.Thinking is not { } thinking)
+            {
+                problems.Add(name + ": no thinking set");
+                continue;
+            }
 
-    [GeneratedRegex(@"^qwen3(?![.\d]).*-thinking(?:[-_.]|$)", RegexOptions.CultureInvariant)]
-    private static partial Regex Qwen3ThinkingRule();
+            if ((RangeProblem(thinking) ?? (entry.NoThinking is { } other ? RangeProblem(other) : null)) is { } range)
+            {
+                problems.Add(name + ": " + range);
+                continue;
+            }
 
-    [GeneratedRegex(@"^qwen3(?![.\d]).*(?:instruct|coder)", RegexOptions.CultureInvariant)]
-    private static partial Regex Qwen3InstructRule();
+            var compiled = new List<Regex>();
+            string? broken = null;
+            foreach (string pattern in entry.Match)
+            {
+                try
+                {
+                    compiled.Add(new Regex(pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)));
+                }
+                catch (ArgumentException)
+                {
+                    broken = pattern;
+                    break;
+                }
+            }
 
-    [GeneratedRegex(@"^gemma-?4.*qat.*hauhaucs-balanced", RegexOptions.CultureInvariant)]
-    private static partial Regex HauhauBalancedRule();
+            if (broken is not null)
+            {
+                problems.Add(name + ": the pattern " + broken + " won't compile");
+                continue;
+            }
 
-    [GeneratedRegex(@"^gemma-?4(?!\d)", RegexOptions.CultureInvariant)]
-    private static partial Regex Gemma4Rule();
+            var card = new SamplingCard(name, thinking, entry.NoThinking ?? thinking);
+            cards.Add(card);
+            rules.AddRange(compiled.Select(rule => (rule, card)));
+        }
 
-    [GeneratedRegex(@"^muse-?glimmer", RegexOptions.CultureInvariant)]
-    private static partial Regex MuseRule();
+        return (cards, rules, problems);
+    }
 
-    [GeneratedRegex(@"^qwen3\.5(?!\d)", RegexOptions.CultureInvariant)]
-    private static partial Regex Qwen35Rule();
-
-    [GeneratedRegex(@"^qwen3\.6(?!\d)", RegexOptions.CultureInvariant)]
-    private static partial Regex Qwen36Rule();
-
-    [GeneratedRegex(@"^qwen3\.8(?!\d)", RegexOptions.CultureInvariant)]
-    private static partial Regex Qwen38Rule();
-
-    [GeneratedRegex(@"^qwen3(?![.\d])", RegexOptions.CultureInvariant)]
-    private static partial Regex Qwen3Rule();
+    private static string? RangeProblem(LlmSamplingEntry set) =>
+        set.Temperature is < 0 or > 2 ? "temperature must be 0 to 2"
+        : set.TopP is < 0 or > 1 ? "top_p must be 0 to 1"
+        : set.TopK is < 0 ? "top_k must be 0 or more"
+        : set.MinP is < 0 or > 1 ? "min_p must be 0 to 1"
+        : null;
 
     /// <summary>
     /// An id as the rules read it: lower-cased, its owner or path cut (<c>Qwen/Qwen3-8B</c>, <c>C:\models\x.gguf</c>), a <c>.gguf</c> end cut.
@@ -166,7 +235,7 @@ public static partial class SamplingCards
 
         static SamplingCard? Match(string name)
         {
-            foreach (var (rule, card) in Rules)
+            foreach (var (rule, card) in BuiltIn.Value.Rules)
             {
                 if (rule.IsMatch(name))
                 {

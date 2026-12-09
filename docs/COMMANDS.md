@@ -31,7 +31,7 @@ Elsewhere:
 | `/help` | The commands (everyday ones on Basic, the rest on Advanced) and the keys; on the Keys tab, `k` swaps in `/keycheck`'s list. |
 | `/help <words>` | Asks the model to look the words up in the app's manual (`neon_help`); with no model, or `neon_help` off, the manual answers. Waits during a reply. |
 | `/help <your command>` | Shows one of your [custom commands](#custom-commands): its description and file, or why a skipped file doesn't run. No model is asked; more words ask the manual (`/help about review`). |
-| `/about` | The version, runtime, folders, components, the embedded models' Hugging Face pages and the licenses. |
+| `/about` | The version, runtime, folders, components and the licenses. |
 | `/keycheck` | Lists the app's key chords and whether another program holds each (a held chord may not reach the app; one the app has received this session reads `held · passed`). On a Mac, also macOS shortcuts and an Option key that types characters. |
 | `/update` | Shows the newest release's notes, with Install and Later; Install downloads and checks it, and it installs when you quit. With one under way, offers to cancel it ([Updating](#updating)). |
 | `/update notes` | Prints the release notes of the version running. Works offline. |
@@ -48,7 +48,8 @@ Elsewhere:
 | `/splash` | Starts a new conversation and shows the splash screen. |
 | `/splash view`, `/splash thumbs` | The picture viewer or thumbnail browser on the profile's `images\splash` folder (the built-in pictures while it's empty). |
 | `/splash purge` | Deletes the profile's splash pictures after a yes, per *File deletes to Recycle bin*; the built-ins show again. |
-| `/compact [<focus>]` | Shrinks the context (*LLM compact mode*); a focus tells the summary what to keep. |
+| `/compact`, `/compact focus <text>` | Shrinks the context (*LLM compact mode*); a focus tells the summary what to keep. |
+| `/compact auto [50–99\|off]` | Sets *LLM auto compact (%)*; alone, opens its row. |
 | `/rewind [<n>]` | After a yes, drops an earlier message and all after it from the conversation and stored session, its text back on the input row. If those turns changed files, it asks **Conversation and files** or **Conversation only**. |
 | `/rewind [<n>] files` | The same with **Conversation and files** chosen: those turns' file changes go back too ([what's covered](TOOLS.md#undoing-file-changes)). |
 | `/undo [<n>]` | After a yes, puts back the files the last turn (or *n* turns) changed; the conversation stays, and your next message tells the model. No redo. |
@@ -142,8 +143,8 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools` | Switches the model's tools on or off, each group's settings on its own tab. See [TOOLS.md](TOOLS.md). |
 | `/tools <group>` | Opens the tools on one group's switch; Enter opens its page. Groups: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
 | `/shell` | Opens the tools on the Shell tab. See [Shell commands](#shell-commands). |
-| `/shell isolation\|policy\|police` | Opens the tools on that row: *Shell isolation*, *Shell policy* or *Shell police*. |
-| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police project\|strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
+| `/shell isolation\|policy\|police`, `/shell isolation network` | Opens the tools on that row: *Shell isolation*, *Shell policy*, *Shell police* or *Shell isolation network*. |
+| `/shell isolation on\|off`, `/shell isolation network none\|internet\|lan\|both`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police project\|strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/shell doctor --try` | Runs `/cmd echo hi`, then the doctor. |

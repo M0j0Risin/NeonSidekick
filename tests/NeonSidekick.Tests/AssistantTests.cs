@@ -2175,7 +2175,7 @@ public class AssistantTests
     {
         Assert.Equal("The server dropped the request as it was sent (118 MB, 54 pictures); the 27 oldest pictures are now their file names. Trying again.", Assistant.DroppedRequestNotice(118_000_000, 54, 27));
         Assert.Equal("The server dropped the request as it was sent (3 MB, 2 pictures); the oldest picture is now its file name. Trying again.", Assistant.DroppedRequestNotice(3_000_000, 2, 1));
-        Assert.Equal(" — the request was 118 MB with 54 pictures; /compact prune takes older pictures out, and LLM max images (/settings › Client › LLM) caps them", Assistant.OversizedRequestHint(118_000_000, 54));
+        Assert.Equal(" — the request was 118 MB with 54 pictures; /compact takes older pictures out, and LLM max images (/settings › Client › LLM) caps them", Assistant.OversizedRequestHint(118_000_000, 54));
     }
 
     [Fact]

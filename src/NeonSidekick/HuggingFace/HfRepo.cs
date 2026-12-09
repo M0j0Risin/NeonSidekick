@@ -3,8 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace NeonSidekick.HuggingFace;
 
-/// <summary>One file of a repo: its path in the repo and, when the answer gave it (<c>?blobs=true</c>), its exact size.</summary>
-public sealed record HfFile(string Path, long? Bytes);
+/// <summary>
+/// One file of a repo: its path in the repo and, when the answer gave it (<c>?blobs=true</c>), its exact size and, for an LFS file, its SHA-256
+/// (2026-12-09, Item #18: an install pins what the pane showed; a file without one can't be installed).
+/// </summary>
+public sealed record HfFile(string Path, long? Bytes, string? Sha256 = null);
 
 /// <summary>
 /// One Hugging Face model repo as <c>/hf</c> and the <c>hf_*</c> tools see it (2026-12-05): what the API said, with the capability
@@ -37,6 +40,9 @@ public sealed partial record HfRepo(
     bool ParamsFromName,
     string? Architecture)
 {
+    /// <summary>The commit the answer described (its <c>sha</c>, 40 hex; Item #18: an install pins it), or null.</summary>
+    public string? Revision { get; init; }
+
     /// <summary>The owner, before the slash.</summary>
     public string Owner => Id[..Math.Max(0, Id.IndexOf('/', StringComparison.Ordinal))];
 

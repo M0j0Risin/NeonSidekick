@@ -1,0 +1,28 @@
+{
+  "repository": "HauhauCS/Gemma4-31B-QAT-Uncensored-HauhauCS-Balanced-MTP",
+  "revision": "9654466e82d83f5ebfe1518a369bc5900873abb1",
+  "display": "Gemma 4 31B QAT Uncensored",
+  "card": "HauhauCS Balanced",
+  "mmproj": {
+    "name": "mmproj-Gemma4-31B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf",
+    "bytes": 1200726016,
+    "sha256": "7bef0d0fb3e85fc2941ec5f1c375febf3742645f158132a43ced557093aea841"
+  },
+  "drafter": {
+    "name": "mtp-gemma-4-31B-it.gguf",
+    "bytes": 279954368,
+    "sha256": "b5c4e583fc5982439080114bbc1b7edaec361f9d4c9193d6bed606a3de401b62"
+  },
+  "notes": "Joined 2026-09-29, with its root MTP drafter. Sampling: HauhauCS Balanced.",
+  "builds": [
+    {
+      "id": "gemma-4-31b-qat-uncensored",
+      "quant": "Q4_K_M",
+      "file": {
+        "name": "Gemma4-31B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf",
+        "bytes": 18687062176,
+        "sha256": "71667f9e601a4b914a98425c59150b731f6e15d260d661dbd1f1ee07469fc7db"
+      }
+    }
+  ]
+}

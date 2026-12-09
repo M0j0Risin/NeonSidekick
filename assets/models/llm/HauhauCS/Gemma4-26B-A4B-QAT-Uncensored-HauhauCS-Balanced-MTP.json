@@ -1,0 +1,28 @@
+{
+  "repository": "HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP",
+  "revision": "f9093662a2e7ae0503f637088bc96f77a1a70c83",
+  "display": "Gemma 4 26B A4B QAT Uncensored",
+  "card": "HauhauCS Balanced",
+  "mmproj": {
+    "name": "mmproj-Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf",
+    "bytes": 1194827776,
+    "sha256": "b5346e5bfd906f5e16878c2d0b8243e948ca7410fa28ea35be9b0c54a0ac10b7"
+  },
+  "drafter": {
+    "name": "mtp-gemma-4-26B-A4B-it.gguf",
+    "bytes": 251937728,
+    "sha256": "62bd3af7f66c9308de9a5454233852f8c7324c93767e8dfb824ed45b9179864a"
+  },
+  "notes": "Joined 2026-09-29, with its root MTP drafter. Sampling: HauhauCS Balanced.",
+  "builds": [
+    {
+      "id": "gemma-4-26b-a4b-qat-uncensored",
+      "quant": "Q4_K_M",
+      "file": {
+        "name": "Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf",
+        "bytes": 16796015520,
+        "sha256": "3c13133469e431312fffb8b1d9c85ae42199e6bb5746ea1da84e8ddf2097d73c"
+      }
+    }
+  ]
+}

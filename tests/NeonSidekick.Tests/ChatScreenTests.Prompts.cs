@@ -89,7 +89,7 @@ public sealed partial class ChatScreenTests
         StepsWhenIdle(
             Line("/prompts"),
             Key(Keys.Down),
-            Key(Keys.Char(SavedPromptText.ToDraftKey)),   // the second prompt to the draft
+            Key(Keys.Alt(SavedPromptText.ToDraftKey)),   // the second prompt to the draft
             Key(Keys.Enter),                              // sent
             Line("/exit"));
 
@@ -111,7 +111,7 @@ public sealed partial class ChatScreenTests
         SavePrompts("One", "Two");
         StepsWhenIdle(
             Line("/prompts"),
-            Key(Keys.Char(SavedPromptText.RemoveKey)),   // remove One
+            Key(Keys.Alt(SavedPromptText.RemoveKey)),   // remove One
             Key(Keys.Down),                              // Yes
             Key(Keys.Enter),
             Key(Keys.Escape),                            // the pane closed
@@ -340,14 +340,14 @@ public sealed partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null);
         SavePrompts("One");
         PushLine("/prompts");
-        _console.Input.PushKey(Keys.Char('a'));                 // add Two
+        _console.Input.PushKey(Keys.Alt('a'));                 // add Two
         foreach (char c in "Two")
         {
             _console.Input.PushKey(Keys.Char(c));
         }
 
         _console.Input.PushKey(Keys.Enter);
-        _console.Input.PushKey(Keys.Char('e'));                 // the cursor on Two: edit it to Three
+        _console.Input.PushKey(Keys.Alt('e'));                 // the cursor on Two: edit it to Three
         for (int i = 0; i < 3; i++)
         {
             _console.Input.PushKey(Keys.Backspace);
@@ -394,7 +394,7 @@ public sealed partial class ChatScreenTests
         };
         StepsWhenIdle(
             Line("/prompts"),
-            Key(Keys.Char('e')),
+            Key(Keys.Alt('e')),
             Key(Keys.Escape),
             Line("/exit"));
 
@@ -417,7 +417,7 @@ public sealed partial class ChatScreenTests
         SavePrompts("A\nB");
         StepsWhenIdle(
             Line("/prompts"),
-            Key(Keys.Char('e')),
+            Key(Keys.Alt('e')),
             Key(Keys.Escape),
             Line("/exit"));
 
@@ -467,7 +467,7 @@ public sealed partial class ChatScreenTests
             }
             else if (i == 2)
             {
-                Scripted().Push(Keys.Char(SavedPromptText.ToDraftKey));
+                Scripted().Push(Keys.Alt(SavedPromptText.ToDraftKey));
             }
         });
 

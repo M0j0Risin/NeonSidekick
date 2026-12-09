@@ -11,6 +11,26 @@ namespace NeonSidekick.App;
 /// </summary>
 public static class CompactionText
 {
+    /// <summary><c>/compact focus &lt;text&gt;</c>'s word (2026-12-09, Item #22, the user's call: a focus gets its own word). Pinned.</summary>
+    public const string FocusWord = "focus";
+
+    /// <summary><c>/compact auto [50–99|off]</c>'s word (2026-12-09, Item #22). Pinned.</summary>
+    public const string AutoWord = "auto";
+
+    /// <summary>A <c>/compact</c> form it doesn't take, plain words among them (2026-12-09, Item #22): nothing is compacted. Pinned.</summary>
+    public const string CompactUsage = "/compact takes focus <text>, auto <50–99|off>, or nothing.";
+
+    /// <summary>Headless, for <c>/compact auto &lt;n|off&gt;</c> (2026-12-09, Item #22): no variable sets it, the shell network's shape. Pinned.</summary>
+    public const string HeadlessAutoError = "headless doesn't change LLM auto compact (%): set it in /settings › Client › LLM";
+
+    /// <summary>Headless, for bare <c>/compact auto</c> (2026-12-09, Item #22): its row needs the screen. Pinned.</summary>
+    public const string HeadlessAutoLandError = "/compact auto opens its row in /settings, which needs the interactive screen.";
+
+    /// <summary>Completion's notes for <c>/compact</c>'s words (2026-12-09, Item #22). Pinned.</summary>
+    public const string FocusNote = "tell the summary what to keep";
+    public const string AutoNote = "LLM auto compact (%)";
+    public const string AutoOffNote = "turn the automatic compact off";
+
     /// <summary>
     /// A tool's answer to a pruned stub sent as <paramref name="argument"/> (2026-10-21; in <c>ConversationCompactor</c> until 2026-10-22, a review), any
     /// argument a tool does not refuse one in in its own words (<see cref="Llm.Tools.IRefusesPrunedStubs"/>): the call never runs. Pinned.

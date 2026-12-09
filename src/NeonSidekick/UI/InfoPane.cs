@@ -70,6 +70,15 @@ public sealed record InfoTab(string Title, Func<IRenderable> Content)
     public string? HintPart { get; init; }
 
     /// <summary>
+    /// The content line the tab's <see cref="InfoButton.InContent"/> buttons sit on, read after each build (2026-12-09, Item #10); null for none. A left
+    /// click there hits among their titles from <see cref="ButtonGutter"/> cells in, as a strip button's click; the line is no stop.
+    /// </summary>
+    public Func<int?>? ButtonLine { get; init; }
+
+    /// <summary>The cells before the in-content buttons' first title on <see cref="ButtonLine"/> (the tab's cursor gutter).</summary>
+    public int ButtonGutter { get; init; }
+
+    /// <summary>
     /// The tab's sub-tabs (2026-11-28, <c>/usage</c>' Automata): a second strip while it is on show, ←/→ walking every sub-tab as
     /// <c>/tools</c> walks its own; the tab itself has no content (<see cref="Group"/>). Null for a tab of its own.
     /// </summary>
@@ -152,20 +161,24 @@ public readonly record struct InfoStopResult(InfoStopKind Kind, int Stop = -1, i
 
 /// <summary>
 /// A tab button's key (2026-11-28): a character (<c>-</c>, as the toggle's) or a named key with its modifiers (<c>Shift+Del</c>, which has no
-/// character). It answers only while no find is typed.
+/// character). A named key answers only while no find is typed; a character answers Alt+it whatever is typed on a pane that finds (2026-12-09,
+/// Item #11), its bare self only where the find is off.
 /// </summary>
 public readonly record struct InfoKey(char? Char, ConsoleKey? Key = null, ConsoleModifiers Modifiers = 0)
 {
     /// <summary>
-    /// Whether <paramref name="key"/> is this one: the character typed bare, or the named key with exactly these modifiers. Backspace is a
+    /// Whether <paramref name="key"/> is this one: the character typed bare (with Alt alone when <paramref name="alt"/>: a pane that finds or
+    /// filters, Item #11's rule, 2026-12-09), or the named key with exactly these modifiers. Backspace is a
     /// Del key too (2026-11-29, the review of 48472034's #47: a Mac's delete key sends it), so Shift+⌫ is Shift+Del.
     /// </summary>
-    public bool Matches(ConsoleKeyInfo key)
+    public bool Matches(ConsoleKeyInfo key, bool alt = false)
     {
         const ConsoleModifiers chords = ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift;
         if (Char is char c)
         {
-            return !InfoPane.ShiftedLetter(key) && InfoPane.FindChar(key) == c;
+            return alt
+                ? MenuFilter.AltChar(key) == char.ToLowerInvariant(c)
+                : !InfoPane.ShiftedLetter(key) && InfoPane.FindChar(key) == c;
         }
 
         return Key is { } named && (key.Key == named || (named == ConsoleKey.Delete && key.Key == ConsoleKey.Backspace))
@@ -183,6 +196,13 @@ public sealed record InfoButton(string Title, InfoKey Key, Func<bool> Shown, Fun
 {
     /// <summary>Drawn lit (<see cref="Theme.TabLit"/>) while true (2026-12-04, Sessions' <c>📁 here</c>): a switch that is on; null for idle always.</summary>
     public Func<bool>? Lit { get; init; }
+
+    /// <summary>
+    /// A button drawn in the tab's content, not on the strip (2026-12-09, Item #10: <c>/hf</c>'s settings row over the fit legend, the user's ask: by what
+    /// it changes). The tab draws it (<see cref="InfoPane.ButtonRowMarkup"/>) on its <see cref="InfoTab.ButtonLine"/>, where a click presses it; its key
+    /// works as any tab button's, the line scrolled away too.
+    /// </summary>
+    public bool InContent { get; init; }
 }
 
 /// <summary>
@@ -272,8 +292,21 @@ public sealed class InfoPane
     /// /usage cleanup): <c>↑/↓ = move · keys · PgUp/PgDn = scroll · ←/→ = tabs · type = find · Esc = close</c>; empty keys leave their part out.
     /// Pure, pinned.
     /// </summary>
-    public static string StopsHint(string keys, bool tabs = true) =>
-        "↑/↓ = move · " + (string.IsNullOrEmpty(keys) ? "" : keys + " · ") + "PgUp/PgDn = scroll · " + (tabs ? "←/→ = tabs · " : "") + "type = find · Esc = close";
+    /// <remarks>Wider than <paramref name="cells"/> (2026-12-09, Item #15: <c>/hf</c>'s Files keys), <c>PgUp/PgDn = scroll</c> goes, then <c>↑/↓ = move</c>,
+    /// as other hints drop their scroll lead; no room given keeps both.</remarks>
+    public static string StopsHint(string keys, bool tabs = true, int cells = int.MaxValue)
+    {
+        string middle = (string.IsNullOrEmpty(keys) ? "" : keys + " · ");
+        string end = (tabs ? "←/→ = tabs · " : "") + "type = find · Esc = close";
+        string full = "↑/↓ = move · " + middle + "PgUp/PgDn = scroll · " + end;
+        if (TextCells.Width(full) <= cells)
+        {
+            return full;
+        }
+
+        string noScroll = "↑/↓ = move · " + middle + end;
+        return TextCells.Width(noScroll) <= cells ? noScroll : middle + end;
+    }
 
     /// <summary>
     /// The plain hint (<see cref="HintText"/>, or <see cref="SingleTabHintText"/> with no tabs to switch) with a tab's <see cref="InfoTab.HintPart"/>
@@ -328,16 +361,24 @@ public sealed class InfoPane
     {
         ArgumentNullException.ThrowIfNull(buttons);
         var rest = new System.Text.StringBuilder(tabs ? "←/→ = tabs · " : "");
-        foreach (var (key, word) in buttons)
-        {
-            rest.Append(key).Append(" = ").Append(word).Append(" · ");
-        }
-
-        // A button answers its bare letter, so a find that starts with one starts with Shift (2026-10-15, the menus' TypeOrShiftKeys).
-        // A pane with its find off (2026-11-04, self-update) names none.
         if (find)
         {
-            rest.Append(buttons.Count > 0 ? ShiftFindKeys : "type = find").Append(" · ");
+            // A pane that finds presses its buttons with Alt (2026-12-09, Item #11, the user's call: Shift+letter started a find since 2026-10-15),
+            // one Alt prefix for them all.
+            if (buttons.Count > 0)
+            {
+                rest.Append(MenuFilter.AltKeys([.. buttons])).Append(" · ");
+            }
+
+            rest.Append("type = find · ");
+        }
+        else
+        {
+            // A pane with its find off (2026-11-04, self-update): the bare letters, and no find named.
+            foreach (var (key, word) in buttons)
+            {
+                rest.Append(key).Append(" = ").Append(word).Append(" · ");
+            }
         }
 
         if (!string.IsNullOrEmpty(part))
@@ -358,9 +399,6 @@ public sealed class InfoPane
     /// hint in the window's width less one, <c>ScreenPane.WriteHintsRow</c>). Pinned by <c>ConsistencyPassTests</c>.
     /// </summary>
     public const int HintCells = 119;
-
-    /// <summary>The find's keys on a pane with lettered buttons (2026-10-15, <see cref="MenuFilter.TypeOrShiftKeys"/>'s wording). Pinned.</summary>
-    public const string ShiftFindKeys = "type / Shift+letter = find";
 
     /// <summary>What sits between the tabs' last title and a toggle's (2026-10-12): a dim bar, one cell as <see cref="TitleSeparator"/>, so the layout is the strip's.</summary>
     public const string ToggleSeparator = "│";
@@ -1059,6 +1097,7 @@ public sealed class InfoPane
                 InfoButton? press = null;
                 var leaf = tabs[active];
                 var buttons = leaf.ShownButtons();
+                bool typing = !_noFind || FilterOf(tabs, active) is not null;   // Item #11 (2026-12-09): a pane you can type into presses with Alt
                 if (input is InputEvent.Click click)
                 {
                     // A left click on the × at the corner is ESC (2026-09-18), one on a tab's title
@@ -1083,8 +1122,19 @@ public sealed class InfoPane
                         continue;
                     }
 
-                    // A click on a stop's line moves the cursor there (2026-11-27); a second one within the interval is Enter on it.
-                    if (click.Button == MouseButton.Left && StopsShown(tabs, active)
+                    // A click on the in-content buttons' line (2026-12-09, Item #10) presses the button under it, as the strip's would.
+                    if (click.Button == MouseButton.Left && leaf.ButtonLine?.Invoke() is int buttonLine
+                        && _pane.TryHitOverlay(click.X, click.Y, out int buttonRow) && buttonRow > _stripRows && buttonRow <= _stripRows + _shown
+                        && _first + buttonRow - _stripRows - 1 == buttonLine)
+                    {
+                        _clicks.Reset();
+                        var inContent = buttons.Where(b => b.InContent).ToList();
+                        if (ButtonRowAt([.. inContent.Select(b => b.Title)], click.X - leaf.ButtonGutter) is int inContentHit)
+                        {
+                            press = inContent[inContentHit];
+                        }
+                    }
+                    else if (click.Button == MouseButton.Left && StopsShown(tabs, active)
                         && _pane.TryHitOverlay(click.X, click.Y, out int stopRow) && stopRow > _stripRows && stopRow <= _stripRows + _shown
                         && _stopLines.IndexOf(_first + stopRow - _stripRows - 1) is int clickedStop and >= 0)
                     {
@@ -1161,7 +1211,7 @@ public sealed class InfoPane
                             first = Math.Clamp(_first + dir * Math.Max(1, _shown), 0, Math.Max(0, _count - _shown));
                         }
                         else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int at) && at < _firstStripRows
-                            && TabAt(label, StripTitles(shown, toggle, buttons), _width, click.X, at) is int hit)
+                            && TabAt(label, StripTitles(shown, toggle, StripButtons(buttons)), _width, click.X, at) is int hit)
                         {
                             // The tabs come first (2026-12-06, the user's ask; the pane's buttons led from 2026-10-14 until then); the toggle's title is
                             // the one past the tabs' (2026-10-12), then the pane's buttons, then the tab's (2026-11-28; more than one since 2026-12-02). A
@@ -1181,14 +1231,14 @@ public sealed class InfoPane
                                 Pressed = _actions[afterToggle];
                                 return;
                             }
-                            else if (afterToggle - _actions.Count is int pressedAt && pressedAt < buttons.Count)
+                            else if (afterToggle - _actions.Count is int pressedAt && pressedAt < StripButtons(buttons).Count)
                             {
-                                press = buttons[pressedAt];
+                                press = StripButtons(buttons)[pressedAt];
                             }
                         }
                         else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int subAt) && subAt >= _firstStripRows && subAt < _stripRows
                             && _roots[_leafRoot[active]].SubTabs is { } subs
-                            && SubTabAt(StripLabel(label, StripTitles(shown, toggle, buttons), _width), Titles(subs), _width, click.X, subAt - _firstStripRows) is int subHit)
+                            && SubTabAt(StripLabel(label, StripTitles(shown, toggle, StripButtons(buttons)), _width), Titles(subs), _width, click.X, subAt - _firstStripRows) is int subHit)
                         {
                             // The second strip (2026-11-28, the review: its rows read with its own layout and the label the first strip cut).
                             next = LeafOf(_leafRoot[active], subHit);
@@ -1276,22 +1326,23 @@ public sealed class InfoPane
                     SetFilter(typedFilter, edited);
                     redraw = true;
                 }
-                else if (_find.Length == 0 && !ShiftedLetter(k) && FindChar(k) is char key && _actions.FirstOrDefault(a => char.ToLowerInvariant(a.Key) == char.ToLowerInvariant(key)) is { } action)
+                else if (ButtonChar(k, typing) is char key && _actions.FirstOrDefault(a => char.ToLowerInvariant(a.Key) == char.ToLowerInvariant(key)) is { } action)
                 {
-                    // A button's key (2026-10-14) while no find is typed, as the toggle's: the pane closes and says which. Its bare letter only
-                    // since 2026-10-15 (the AD gaps plan: a card's c, a, n, u would stop a find for "nancy" or "admin"): Shift+letter starts the
-                    // find, judged by the modifier as MenuPane's shiftedLetter is, not the case, so Caps Lock leaves the buttons be on Windows.
+                    // A button's key (2026-10-14): the pane closes and says which. Alt+letter on a pane that finds, whatever is typed (2026-12-09,
+                    // Item #11, the user's call: the bare letter while no find was typed and Shift+letter for a find from 2026-10-15 until then);
+                    // the bare letter where the find is off.
                     Pressed = action;
                     return;
                 }
-                else if (_find.Length == 0 && !ShiftedLetter(k) && leaf.Toggle is { } keyed && FindChar(k) is char pressed
+                else if (leaf.Toggle is { } keyed && ButtonChar(k, typing) is char pressed
                     && char.ToLowerInvariant(pressed) == char.ToLowerInvariant(keyed.Key))
                 {
                     // The toggle's key wins while no find is typed (2026-10-12), as a menu button's does; once one is, it goes on the find.
                     _clicks.Reset();
                     flip = true;
                 }
-                else if (_find.Length == 0 && buttons.FirstOrDefault(b => b.Key.Matches(k)) is { } keyedButton && !(_findErased && k.Key == ConsoleKey.Backspace))
+                else if (buttons.FirstOrDefault(b => b.Key.Char is not null ? (typing || _find.Length == 0) && b.Key.Matches(k, alt: typing) : _find.Length == 0 && b.Key.Matches(k)) is { } keyedButton
+                    && !(_findErased && k.Key == ConsoleKey.Backspace))
                 {
                     // A tab button's key (2026-11-28) while no find is typed, beside the toggle's and before the stops' (so Shift+Del reaches the
                     // button and a plain Del the stop).
@@ -1609,6 +1660,9 @@ public sealed class InfoPane
         return LeafOf(tab, sub ?? _kept[tab]);
     }
 
+    /// <summary>The tab's buttons the strip draws: all but the <see cref="InfoButton.InContent"/> ones (2026-12-09, Item #10).</summary>
+    private static List<InfoButton> StripButtons(IReadOnlyList<InfoButton> buttons) => [.. buttons.Where(b => !b.InContent)];
+
     /// <summary>The strip's titles in order (2026-12-06, the user's ask): the tabs, a tab's toggle, the pane's actions, the tab's buttons.</summary>
     private string[] StripTitles(string[] shown, InfoToggle? toggle, IReadOnlyList<InfoButton> buttons) =>
         [.. shown, .. toggle is null ? Array.Empty<string>() : [toggle.Title], .. _actions.Select(a => a.Title), .. buttons.Select(b => b.Title)];
@@ -1694,12 +1748,14 @@ public sealed class InfoPane
     /// The character a key adds to the find: a printable one, typed bare or with Shift (Ctrl+Alt too, which is AltGr on some
     /// keyboards); null for a chord and for the keys with jobs of their own (Tab, Enter, Backspace).
     /// </summary>
-    internal static char? FindChar(ConsoleKeyInfo key)
-    {
-        var chord = key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt);
-        bool bare = chord == 0 || chord == (ConsoleModifiers.Control | ConsoleModifiers.Alt);
-        return bare && key.KeyChar != '\0' && !char.IsControl(key.KeyChar) ? key.KeyChar : null;
-    }
+    internal static char? FindChar(ConsoleKeyInfo key) => MenuFilter.TypedChar(key);
+
+    /// <summary>
+    /// The character a key presses a button with (2026-12-09, Item #11): on a pane that finds or filters (<paramref name="typing"/>) its letter typed
+    /// with Alt alone (<see cref="MenuFilter.AltChar"/>), else the character typed bare (Shift+letter never: it was the find's since 2026-10-15).
+    /// </summary>
+    private char? ButtonChar(ConsoleKeyInfo key, bool typing) =>
+        typing ? MenuFilter.AltChar(key) : _find.Length == 0 && !ShiftedLetter(key) ? FindChar(key) : null;
 
     private static string[] Titles(IReadOnlyList<InfoTab> tabs)
     {
@@ -1775,7 +1831,7 @@ public sealed class InfoPane
         int height = _pane.Profile.Height > 0 ? _pane.LayoutHeight : DefaultHeight;   // less the toolbar's row (2026-09-21)
         var toggle = leaf.Toggle;
         bool toggled = toggle is not null && _toggled.Contains(active);
-        var buttons = leaf.ShownButtons();
+        var buttons = StripButtons(leaf.ShownButtons());   // the in-content ones drawn by the tab (2026-12-09)
         string[] all = StripTitles(titles, toggle, buttons);
         var strip = TabStripRows(label, all, Set(titles.Length == 0 ? -1 : root), Theme.TabActive, width, null,
             toggle: toggle is null ? null : toggled, actions: _actions, buttons: buttons.Count, litButtons: [.. buttons.Select(b => b.Lit?.Invoke() == true)]);
@@ -1934,7 +1990,7 @@ public sealed class InfoPane
         bool many = tabs.Count > 1;
         string hint = FilterOf(tabs, active) is { } filter ? FilterHint(cursorLine >= 0 && leaf.StopKeys is { } filterKeys ? filterKeys(_stop) : leaf.HintPart ?? "", filter.Get(), cursorLine >= 0, many)
             : _find.Length > 0 ? FindHint(_find, _hit, _hits.Count)
-            : cursorLine >= 0 ? (leaf.StopKeys is { } keys ? StopsHint(keys(_stop), many) : StopsHintText)   // only while the cursor's row is in view (2026-11-27): else the scroll hint
+            : cursorLine >= 0 ? (leaf.StopKeys is { } keys ? StopsHint(keys(_stop), many, width - 1) : StopsHintText)   // only while the cursor's row is in view (2026-11-27): else the scroll hint
             : _actions.Count > 0 ? ButtonsHint([.. toggle is null ? Array.Empty<(char, string)>() : [(toggle.Key, toggle.Word)], .. _actions.Select(a => (a.Key, a.Word))], tabs: many, cells: width - 1, find: !_noFind, part: leaf.HintPart)
             : toggle is not null ? ToggleHint(toggle.Key, toggle.Word, tabs: many, cells: width - 1, part: leaf.HintPart)
             : PlainHint(many, leaf.HintPart);

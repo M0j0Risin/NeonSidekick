@@ -74,7 +74,7 @@ public partial class ChatScreenTests
     public async Task PlanPicker_TheButtons_CrossTheModes()
     {
         // c from /plan open talks; o from /plan open --chat opens.
-        PickerFixture(Line("/plan open"), Key(Keys.Char(PlanText.TalkKey)), Line("/plan open --chat"), Key(Keys.Down), Key(Keys.Char(PlanText.OpenKey)), Line("/exit"));
+        PickerFixture(Line("/plan open"), Key(Keys.Alt(PlanText.TalkKey)), Line("/plan open --chat"), Key(Keys.Down), Key(Keys.Alt(PlanText.OpenKey)), Line("/exit"));
         _chat.EnqueueText("What should change?");
 
         string output = await RunAsync();

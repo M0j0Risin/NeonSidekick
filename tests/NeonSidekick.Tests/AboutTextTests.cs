@@ -125,12 +125,13 @@ public class AboutTextTests
         Assert.Equal("wake-word models, downloaded on first use", vosk.Role);
         var kokoro = Assert.Single(AboutText.Components, c => c.Name == "Kokoro-82M in-process");
         Assert.Contains("downloaded on first use", kokoro.Role);
-        // The TTS server row and the timezone-table row went 2026-09-20 (the user's call); the order is the user's.
+        // The TTS server row and the timezone-table row went 2026-09-20 (the user's call).
         Assert.DoesNotContain(AboutText.Components, c => c.Name.StartsWith("CLDR", StringComparison.Ordinal) || c.Name.Contains("Kokoro-FastAPI", StringComparison.Ordinal));
         Assert.Equal("MCP client", Assert.Single(AboutText.Components, c => c.Name == "ModelContextProtocol.Core").Role);
         Assert.Equal(
-            ["Spectre.Console", "Microsoft.Extensions.AI (+ .OpenAI)", "OpenAI (.NET SDK)", "Microsoft.ML.OnnxRuntime", "Microsoft.Data.Sqlite", "ModelContextProtocol.Core", "LibGit2Sharp", "LibGit2Sharp.NativeBinaries", "Microsoft.Data.SqlClient", "SqlServer.TransactSql.ScriptDom", "Oracle.ManagedDataAccess.Core", "MySqlConnector", "Npgsql", "DuckDB.NET.Data.Full", "KokoroSharp", "Kokoro-82M in-process", "Whisper.net", "Whisper ggml models", "Vosk", "Vosk models", "Silero VAD", "PhotoSauce.MagicScaler", "Markdig", "Microsoft.Web.WebView2", "llama.cpp (llama-server)", "ASP.NET Core (Kestrel)", "System.Security.Cryptography.Pkcs", "SearXNG.Net", "HtmlAgilityPack"],
-            AboutText.Components.Select(c => c.Name));
+            ["ASP.NET Core (Kestrel)", "DuckDB.NET.Data.Full", "HtmlAgilityPack", "Kokoro-82M in-process", "KokoroSharp", "LibGit2Sharp", "LibGit2Sharp.NativeBinaries", "llama.cpp (llama-server)", "Markdig", "Microsoft.Data.SqlClient", "Microsoft.Data.Sqlite", "Microsoft.Extensions.AI (+ .OpenAI)", "Microsoft.ML.OnnxRuntime", "Microsoft.Web.WebView2", "ModelContextProtocol.Core", "MySqlConnector", "Npgsql", "OpenAI (.NET SDK)", "Oracle.ManagedDataAccess.Core", "PhotoSauce.MagicScaler", "SearXNG.Net", "Silero VAD", "Spectre.Console", "SqlServer.TransactSql.ScriptDom", "System.Security.Cryptography.Pkcs", "Vosk", "Vosk models", "Whisper ggml models", "Whisper.net"],
+            AboutText.Components.Select(c => c.Name));   // A to Z, case ignored (2026-12-09, Item #21)
+        Assert.Equal(AboutText.Components.Select(c => c.Name).Order(StringComparer.OrdinalIgnoreCase), AboutText.Components.Select(c => c.Name));
         Assert.Equal(29, AboutText.Components.Count);   // SearXNG.Net and HtmlAgilityPack since 2026-11-06; DuckDB.NET since 2026-10-25; ASP.NET Core and the Pkcs pin since 2026-10-14; WebView2 since 2026-10-05; Npgsql since 2026-10-04; the Gemma 4 row gone 2026-10-03; ODP.NET Core and MySqlConnector since 2026-09-30; llama.cpp and the Gemma 4 models since 2026-09-29; SqlClient and ScriptDom since 2026-09-23
         Assert.Equal("b12262", Assert.Single(AboutText.Components, c => c.Name == "llama.cpp (llama-server)").Version);
         Assert.All(AboutText.Components, c => Assert.False(string.IsNullOrWhiteSpace(c.License)));
@@ -215,15 +216,11 @@ public class AboutTextTests
         Assert.Equal("  Embedded     " + AboutText.EmbeddedLine(Facts), lines[11]);
         Assert.Equal("  Speech       " + AboutText.SpeechLine, lines[12]);
         Assert.Equal("Components", lines[13]);
-        Assert.Equal("  Spectre.Console 0.57.2 · MIT · the terminal UI: the transcript, the panes, the thumbnails", lines[14]);
-        int models = Array.IndexOf(lines, "Models");   // 2026-10-09, between Components and Licence
-        Assert.Equal(14 + AboutText.Components.Count, models);
-        Assert.Equal("  " + AboutText.ModelsCaption, lines[models + 1]);
-        var first = AboutText.ModelRepositories[0];
-        Assert.Equal("  " + first.Name + "  " + string.Join(" · ", first.Quants), lines[models + 2]);
-        Assert.Equal("    " + first.Url, lines[models + 3]);
+        Assert.StartsWith("  ASP.NET Core (Kestrel) ", lines[14]);   // sorted A to Z since 2026-12-09 (Item #21)
+        Assert.Contains("  Spectre.Console 0.57.2 · MIT · the terminal UI: the transcript, the panes, the thumbnails", lines);
+        Assert.DoesNotContain("Models", lines);   // the Models section went 2026-12-09 (Item #20): the License after the Components
         int license = Array.IndexOf(lines, "License");
-        Assert.Equal(models + 2 + 2 * AboutText.ModelRepositories.Count, license);
+        Assert.Equal(14 + AboutText.Components.Count, license);
         Assert.Equal("                      GNU GENERAL PUBLIC LICENSE", lines[license + 1]);   // the FSF's own centring, verbatim
         int agpl = Array.IndexOf(lines, AboutText.AgplLicenseTabTitle);   // 2026-11-06, the metasearch's, after the app's own
         Assert.Equal("  <https://www.gnu.org/licenses/why-not-lgpl.html>.", lines[agpl - 1]);
@@ -256,8 +253,9 @@ public class AboutTextTests
         Assert.Contains("Version", lines[0]);
         Assert.Contains("License", lines[0]);
         Assert.EndsWith("Role", lines[0]);
-        Assert.Matches(@"^Spectre\.Console\s+0\.57\.2\s+MIT\s+the terminal UI", lines[1]);
-        Assert.Matches(@"^Vosk\s+0\.3\.38\s+Apache-2\.0\s+the wake-word recognizer", lines[19]);   // DuckDB.NET since 2026-10-25; the two LibGit2Sharp rows since 2026-09-20, the two SQL rows since 2026-09-23, the Oracle and MySQL rows since 2026-09-30, Npgsql since 2026-10-04
+        Assert.Matches(@"^ASP\.NET Core \(Kestrel\)\s+\S+\s+MIT\s+the Web UI's HTTP server", lines[1]);   // sorted A to Z since 2026-12-09 (Item #21)
+        Assert.Matches(@"^Spectre\.Console\s+0\.57\.2\s+MIT\s+the terminal UI", lines.Single(l => l.StartsWith("Spectre.Console ", StringComparison.Ordinal)));
+        Assert.Matches(@"^Vosk\s+0\.3\.38\s+Apache-2\.0\s+the wake-word recognizer", lines.First(l => l.StartsWith("Vosk ", StringComparison.Ordinal)));   // DuckDB.NET since 2026-10-25; the two LibGit2Sharp rows since 2026-09-20, the two SQL rows since 2026-09-23, the Oracle and MySQL rows since 2026-09-30, Npgsql since 2026-10-04
     }
 
     [Fact]
@@ -272,43 +270,6 @@ public class AboutTextTests
         Assert.All(AboutText.Components, c => Assert.Contains(lines, l => l.StartsWith(c.Name, StringComparison.Ordinal) && l.Contains(c.Role.Split(' ')[0], StringComparison.Ordinal)));
         Assert.All(lines, l => Assert.True(l.Length <= 100, l));
         Assert.All(AboutText.Components, c => Assert.True(c.Name.Length <= 40, c.Name));
-    }
-
-    /// <summary>The Models tab (2026-10-09, the user's ask): one entry per repository the catalog fetches from, in its order, each linked.</summary>
-    [Fact]
-    public void ModelRepositories_AreTheCatalogsRepositories_InItsOrder_EachLinked()
-    {
-        var catalog = NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.ForThisMachine;
-        Assert.Equal(catalog.Select(m => m.Repository).Distinct().Select(r => "https://huggingface.co/" + r), AboutText.ModelRepositories.Select(r => r.Url));
-        Assert.Equal(catalog.Count, AboutText.ModelRepositories.Sum(r => r.Quants.Count));   // every build once, by its quant
-        Assert.All(AboutText.ModelRepositories, r => Assert.Equal(catalog.First(m => r.Url.EndsWith("/" + m.Repository, StringComparison.Ordinal)).Display, r.Name));
-        Assert.Equal("Models", AboutText.ModelsTabTitle);
-        Assert.Equal("The embedded LLM's catalog (/settings › Local › Embedded), each from its Hugging Face repository, pinned to a commit:", AboutText.ModelsCaption);
-    }
-
-    [Fact]
-    public void ModelsTab_IsTheCaption_ThenEachRepository_ItsLinkOnTheLineUnder()
-    {
-        var console = new TestConsole { Profile = { Width = 240 } };
-        console.Write(AboutText.ModelsTab());
-
-        string output = string.Join("\n", console.Output.Split('\n').Select(l => l.TrimEnd()));
-        Assert.StartsWith(AboutText.ModelsCaption + "\n\n", output);
-        foreach (var repo in AboutText.ModelRepositories)
-        {
-            Assert.Contains("\n" + repo.Name + "  " + string.Join(" · ", repo.Quants) + "\n  " + repo.Url + "\n", output + "\n");
-        }
-    }
-
-    [Fact]
-    public void ModelsTab_FitsANormalWindow_EveryLinkOnOneLine()
-    {
-        // 100 columns: a link is never broken across rows (Windows Terminal would find only part of it).
-        var console = new TestConsole { Profile = { Width = 100 } };
-        console.Write(AboutText.ModelsTab());
-
-        string[] lines = console.Output.Split('\n').Select(l => l.TrimEnd()).ToArray();
-        Assert.All(AboutText.ModelRepositories, r => Assert.Contains("  " + r.Url, lines));
     }
 
     [Fact]

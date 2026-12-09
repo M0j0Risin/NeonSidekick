@@ -11,7 +11,7 @@ namespace NeonSidekick.Tests;
 /// </summary>
 public partial class ChatScreenTests
 {
-    private static readonly ConsoleKeyInfo LetterA = new('a', ConsoleKey.A, false, false, false);
+    private static readonly ConsoleKeyInfo LetterA = Keys.Alt('a');   // Alt since 2026-12-09 (Item #11): the pane types to filter
 
     // TwoPets with a's file gone: tabs All, pets, Missing (1).
     private (string A, string B) PetsOneMissing()

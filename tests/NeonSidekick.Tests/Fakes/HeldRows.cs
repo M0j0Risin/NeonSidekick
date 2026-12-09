@@ -9,7 +9,10 @@ namespace NeonSidekick.Tests.Fakes;
 /// </summary>
 internal static class HeldRows
 {
-    /// <summary><paramref name="before"/>, any number of blank rows the hold adds, then <paramref name="after"/>, somewhere in <paramref name="output"/>.</summary>
+    /// <summary>
+    /// <paramref name="before"/>, any number of blank rows the hold adds (the blank over a typed edit's slot among them since 2026-12-09, a space's
+    /// row), then <paramref name="after"/>, somewhere in <paramref name="output"/>.
+    /// </summary>
     public static void AssertContains(string before, string after, string output) =>
-        Assert.Matches(new Regex(Regex.Escape(before) + "\n*" + Regex.Escape(after)), output);
+        Assert.Matches(new Regex(Regex.Escape(before) + "(?: ?\n)*" + Regex.Escape(after)), output);
 }

@@ -156,7 +156,7 @@ public static partial class UsageText
     public const string KeyChoose = "Enter = choose";
 
     /// <summary>The collapse-all key's hint part (2026-11-28), shown while something is open and the whole hint still fits.</summary>
-    public static readonly string KeyCollapseAll = FolderText.CollapseAllKey + " = collapse all";
+    public static readonly string KeyCollapseAll = "Alt + " + FolderText.CollapseAllKey + " collapse all";   // Alt since 2026-12-09 (Item #11)
 
     /// <summary>The widest a hint may be (2026-10-16, the user's ask: every hint fits a 120-column window, less the Hints bar's cell).</summary>
     public const int HintCells = 119;

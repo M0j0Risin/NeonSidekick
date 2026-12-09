@@ -26,9 +26,11 @@ public enum PoliceJurisdiction
     /// </summary>
     OutsideAndTrustedPaths,
 
+    /// <summary>The forbidden strings: above the project file since 2026-12-09 (Item #14, the user's ask), the checklist's order, which casts its rows to this.</summary>
+    Strings,
+
     /// <summary>The project file (2026-12-04, the user's ask: out of the trusted files, its own switch, which the file tools' ask follows too).</summary>
     ProjectFile,
-    Strings,
     Databases,
     Admin,
 }
@@ -63,7 +65,7 @@ public static partial class ShellPoliceChecks
     public static bool Always(PoliceJurisdiction jurisdiction) => jurisdiction is PoliceJurisdiction.OutsideAndTrustedPaths;
 
     /// <summary>The switchable jurisdictions, in the checklist's order.</summary>
-    public static readonly PoliceJurisdiction[] Switchable = [PoliceJurisdiction.ProjectFile, PoliceJurisdiction.Strings, PoliceJurisdiction.Databases, PoliceJurisdiction.Admin];
+    public static readonly PoliceJurisdiction[] Switchable = [PoliceJurisdiction.Strings, PoliceJurisdiction.ProjectFile, PoliceJurisdiction.Databases, PoliceJurisdiction.Admin];
 
     /// <summary>Whether <paramref name="data"/>'s switch for a switchable <paramref name="jurisdiction"/> is on (true for the always-on ones).</summary>
     public static bool SwitchOn(AppSettingsData data, PoliceJurisdiction jurisdiction)

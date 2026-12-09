@@ -68,10 +68,10 @@ public static class SavedPromptText
     /// left the hint for the room, their buttons on the strip saying them. In the strip's order since 2026-11-29 (the user's pick), with
     /// from draft's <c>f</c> and to draft's <c>t</c>.
     /// </summary>
-    public const string PaneKeys = "Enter = send · e = edit · r = remove · f = from draft · t = to draft · " + MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string PaneKeys = "Enter = send · Alt + e edit · r remove · f from draft · t to draft · " + MenuFilter.TypeAndCloseKeys;
 
     /// <summary>The one dim row of an empty list, under the same buttons, so add and from draft work on it.</summary>
-    public const string EmptyRow = "No prompts yet: a adds one, and f adds the draft.";
+    public const string EmptyRow = "No prompts yet: Alt+A adds one, and Alt+F adds the draft.";
 
     /// <summary>No prompts, on the transcript (a printed list, a clear of none).</summary>
     public const string NoneSaved = "No prompts yet: /prompts save <text> adds one, and the /prompts pane saves the draft.";

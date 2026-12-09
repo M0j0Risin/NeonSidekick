@@ -64,18 +64,15 @@ internal sealed record HfColumns(int Params, int Active, int Context)
 
 /// <summary>
 /// The Files tab's measured columns (2026-12-06, the user's layout): the quant label's width over every row (side files' names too), the
-/// context column's (its heading or widest value; 0 for none), and whether the <c>vs running</c> column is drawn. Pure.
+/// context column's (its heading or widest value; 0 for none). The <c>vs running</c> column went on 2026-12-09 (Item #9, the user's call). Pure.
 /// </summary>
-internal sealed record HfQuantColumns(int Label, int Context, bool Running)
+internal sealed record HfQuantColumns(int Label, int Context)
 {
     /// <summary>The size column's cells: <c>~54.7 GB</c> right-aligned.</summary>
     public const int SizeCells = 8;
 
     /// <summary>The marks column's cells: <c>📦 ✓</c> (6 with ● until 2026-12-06).</summary>
     public const int MarksCells = 4;
-
-    /// <summary>The <c>vs running</c> column's cells.</summary>
-    public const int RunningCells = 10;
 
     /// <summary>The cursor's gutter before every Files-tab row (<c>▸ </c> or two spaces), the fit legend's too (2026-12-07, the user's ask: its ✅ over the rows').</summary>
     public const int Gutter = 2;
@@ -91,7 +88,7 @@ internal sealed record HfQuantColumns(int Label, int Context, bool Running)
 /// opens a repo's page (Files │ Card; the Quants tab went 2026-12-06) on the info pane: ↑/↓ a quant, Enter copies its reference,
 /// <c>a</c> drafts a question, <c>o</c> opens it on huggingface.co. The ask's draft is handed back; the host places it.
 /// </summary>
-internal sealed class HfMenu
+internal sealed partial class HfMenu
 {
     /// <summary>The search box's length (<see cref="MenuPage.FilterMaxLength"/>): a query with keywords outruns the lists' 40.</summary>
     public const int FilterMaxLength = 120;
@@ -156,6 +153,39 @@ internal sealed class HfMenu
 
     // The repo page's ask, set by its button before the pane closes.
     private string? _draft;
+
+    // The compare values (2026-12-09, Items #10 and #15, the user's asks): /hf's own KV cache (word and fit target), VRAM only and VRAM budget, each
+    // null for the saved one; never saved, held until /hf closes (a new HfMenu starts from the saved three).
+    private (string? Kv, int? Target, bool? VramOnly, int? Budget) _what;
+
+    // A settings-row button pressed on the Files tab: the pane closes, the loop opens that picker over the menu pane, then the page again.
+    private int? _settingPick;
+
+    /// <summary>The input line the VRAM budget's typed slot reads (2026-12-09, Item #15); null: Alt+B does nothing (a test's menu).</summary>
+    public InputLine? Input { get; init; }
+
+    /// <summary>
+    /// The model page's home and the embedded service (2026-12-09, Item #19): with both, Enter on a catalogued quant opens the page the catalog
+    /// opens; without them (a test's menu, no embedded support) Enter copies the quant's tag, as before.
+    /// </summary>
+    public SettingsMenu? Models { get; init; }
+
+    public IEmbeddedLlm? Embedded { get; init; }
+
+    /// <summary>The reply under <c>/hf</c> (Item #19): the model page's rules read it (no removal of the model answering, no jump).</summary>
+    public ReplyRun Reply { get; init; }
+
+    // A quant row's Enter (Item #19): the pane closes, the loop opens the model page over the menu pane, then the Files tab again.
+    private int? _quantPick;
+
+    // The model page handed a model over or jumped (Item #19): every page of /hf ends.
+    private bool _ended;
+
+    // The jump from the catalog's model page: the quant whose weights file this is gets the Files tab's cursor.
+    private string? _openOnFile;
+
+    /// <summary>The fit the repo page reads: the screen's, under the compare values when any is set.</summary>
+    private HfFit Fit() => _what == default ? _fit() : _fit().With(_what.Kv, _what.Target, _what.VramOnly, _what.Budget);
 
     public HfMenu(HfHub hub, Func<AppSettingsData> effective, Func<HfFit> fit, MenuPane pane, InfoPane info, Func<string, bool> copy, Func<Uri, string> open, Func<int> width, TimeProvider time)
     {
@@ -327,7 +357,11 @@ internal sealed class HfMenu
     /// Shows the list searched for <paramref name="initial"/> until Esc; the draft a repo page's ask made, or null. The host puts it on the draft
     /// line (at the idle line) or keeps it for after the reply (under one).
     /// </summary>
-    public async Task<string?> ShowAsync(string initial, CancellationToken cancellationToken)
+    /// <param name="open">
+    /// The catalog model page's jump (2026-12-09, Item #19): the model's repo opens at once on its Files tab, the cursor on its quant; its Esc ends
+    /// <c>/hf</c> (one pane at a time, never back across).
+    /// </param>
+    public async Task<string?> ShowAsync(string initial, CancellationToken cancellationToken, EmbeddedModel? open = null)
     {
         _outer = cancellationToken;
         // The opening argument as typed: fits and nofit are plain words since 2026-12-07 (the user's call), so nothing leaves the box.
@@ -336,6 +370,12 @@ internal sealed class HfMenu
         try
         {
             Search(TimeSpan.Zero);
+            if (open is { Repository.Length: > 0 })
+            {
+                _openOnFile = EmbeddedModelCatalog.DiskName(open.Model);
+                return await RepoAsync(open.Repository, ListPage(ViewNow(_fit(), redraw: null)).Page, 0, cancellationToken).ConfigureAwait(false);
+            }
+
             return await BrowseAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -468,6 +508,11 @@ internal sealed class HfMenu
             if (await RepoAsync(shown[pick.Row].Id, page, cursor, cancellationToken).ConfigureAwait(false) is { } draft)
             {
                 return draft;
+            }
+
+            if (_ended)
+            {
+                return null;   // the model page handed a model over or jumped (Item #19)
             }
         }
     }
@@ -671,6 +716,9 @@ internal sealed class HfMenu
         // The last build's stops: the Files tab's quant rows (and their quants).
         public List<int> FileStops = [];
         public List<HfQuant> FileQuants = [];
+
+        // The settings row's content line on the Files tab (2026-12-09), set by each build.
+        public int? ButtonLine;
     }
 
     /// <summary>
@@ -729,6 +777,37 @@ internal sealed class HfMenu
                 stale: loads.IsCompleted ? default : stale.Token).ConfigureAwait(false);
             tab = _info.LastTab;
             stop = _info.LastStop;
+            if (_settingPick is int setting)
+            {
+                // A settings-row button (2026-12-09): its picker over the menu pane, then the page again at its tab and stop.
+                _settingPick = null;
+                await PickCompareAsync(setting, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (_installPick is int installing)
+            {
+                // ⬇ install (2026-12-09, Item #18): the review page over the menu pane, then the Files tab again.
+                _installPick = null;
+                stop = installing;
+                await InstallAsync(state, installing, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (_quantPick is int quant)
+            {
+                // A quant's Enter (2026-12-09, Item #19): its model page over the menu pane, then the Files tab again, unless it ended /hf.
+                _quantPick = null;
+                stop = quant;
+                if (await QuantPageAsync(state, quant, cancellationToken).ConfigureAwait(false))
+                {
+                    _ended = true;
+                    return null;
+                }
+
+                continue;
+            }
+
             if (_info.Pressed is { } action)
             {
                 if (action.Key == OpenAction.Key)
@@ -806,9 +885,15 @@ internal sealed class HfMenu
         {
             Stops = () => state.FileStops,
             // The first quant the search named (review #58: by its bare label, as the list's filter reads it).
-            InitialStop = () => Math.Max(0, state.FileQuants.FindIndex(q => HfSearch.QuantMarked(query, q))),
-            // The quant cursor (2026-12-06: no StopKey, so no cursor was drawn and q copied a hidden stop): Enter copies the quant under it.
-            StopKey = (s, key) => Task.FromResult(key == InfoStopKey.Enter ? CopyQuant(state, s) : InfoStopResult.Ignored),
+            // The catalog page's jump names the quant by its weights file (Item #19), else the first quant the search named.
+            InitialStop = () => Math.Max(0, _openOnFile is { } file
+                ? state.FileQuants.FindIndex(q => q.Paths.Any(p => string.Equals(p[(p.LastIndexOf('/') + 1)..], file, StringComparison.OrdinalIgnoreCase)))
+                : state.FileQuants.FindIndex(q => HfSearch.QuantMarked(query, q))),
+            // The quant cursor (2026-12-06: no StopKey, so no cursor was drawn and q copied a hidden stop): Enter opens the quant's model page
+            // (Item #19) when the quant is in a catalog, else copies its tag.
+            StopKey = (s, key) => Task.FromResult(key != InfoStopKey.Enter ? InfoStopResult.Ignored
+                : Models is not null && Embedded is not null ? OpenQuant(s)
+                : CopyQuant(state, s)),
             StopKeys = _ => HfText.FileStopKeys,
             Buttons =
             [
@@ -816,13 +901,221 @@ internal sealed class HfMenu
                 // row is in view; keyed to Enter, the button would be checked first and copy a row scrolled out of sight.
                 new InfoButton(HfText.CopyButton, new InfoKey(null), () => state.FileStops.Count > 0, stop => CopyQuant(state, stop)),
                 new InfoButton(HfText.AskButton, new InfoKey('a'), () => state.FileStops.Count > 0, _ => Ask(HfText.AskQuant(state.Repo.Id))),
+                // ⬇ install (2026-12-09, Item #18): the review page, or Install only for a catalogued quant.
+                InstallButton(state),
+                // The settings row in the content (2026-12-09, Items #10 and #15): compare-only, lit while it differs from the saved one.
+                .. SettingButtons(),
             ],
+            ButtonLine = () => state.ButtonLine,
+            ButtonGutter = HfQuantColumns.Gutter,
         };
         var card = new InfoTab(HfText.CardTab, () => CardContent(state))
         {
             Buttons = [new InfoButton(HfText.AskButton, new InfoKey('a'), () => true, _ => Ask(HfText.AskCard(state.Repo.Id)))],
         };
         return [files, card];
+    }
+
+    /// <summary>The Files tab's settings row (2026-12-09): KV, VRAM only, VRAM budget, as the compare values read now; each press closes the pane for its picker.</summary>
+    private InfoButton[] SettingButtons()
+    {
+        InfoButton One(int index) => new(Title(index), new InfoKey(KeyOf(index)), () => true, _ =>
+        {
+            _settingPick = index;
+            return InfoStopResult.Close;
+        })
+        {
+            Lit = () => index switch { 0 => _what.Kv is not null, 1 => _what.VramOnly is not null, _ => _what.Budget is not null },
+            InContent = true,
+        };
+
+        return [One(0), One(1), One(2)];
+    }
+
+    private string Title(int index) => EmbeddedLlmText.SettingsButtons(Fit().Effective)[index].Title;
+
+    private static char KeyOf(int index) => index switch { 0 => EmbeddedLlmText.KvKey, 1 => EmbeddedLlmText.VramOnlyKey, _ => EmbeddedLlmText.VramBudgetKey };
+
+    /// <summary>
+    /// A settings-row button's picker over the menu pane (2026-12-09, Items #10 and #15, the user's picks): the KV rows as <c>/settings</c>' (fit 32k … 4-bit)
+    /// or VRAM only's on and off, the value in use under the cursor and the saved one marked; the budget's typed slot with the value in use filled in
+    /// (a bad value its usual error, nothing kept). A pick of the saved value clears the compare value; Esc changes nothing. Never saved.
+    /// </summary>
+    private async Task PickCompareAsync(int which, CancellationToken cancellationToken)
+    {
+        var saved = _effective();
+        var now = Fit().Effective;
+        try
+        {
+            if (which == 0)
+            {
+                var rows = SettingsMenu.KvCacheChoices();
+                bool Is((string Word, int? Target) row, AppSettingsData data) =>
+                    row.Word == EmbeddedKvCache.Effective(data.EmbeddedKvCache) && (row.Target is null || row.Target == EmbeddedFitContext.Effective(data.EmbeddedFitContext));
+                var page = new MenuPage(HfText.Title + " › " + SettingsMenu.FieldName(SettingsField.EmbeddedKvCache),
+                    [.. rows.Select(r => SettingsMenu.EmbeddedKvCacheLabel(r.Word, r.Target, marked: Is(r, saved)))], SettingsMenu.PickKeys);
+                if (await _pane.PickAsync(page, Math.Max(0, rows.FindIndex(r => Is(r, now))), cancellationToken).ConfigureAwait(false) is { Button: < 0 } pick
+                    && pick.Row >= 0 && pick.Row < rows.Count)
+                {
+                    var row = rows[pick.Row];
+                    _what = Is(row, saved) ? _what with { Kv = null, Target = null } : _what with { Kv = row.Word, Target = row.Target };
+                }
+
+                return;
+            }
+
+            if (which == 1)
+            {
+                bool[] values = [true, false];
+                var page = new MenuPage(HfText.Title + " › " + SettingsMenu.FieldName(SettingsField.EmbeddedVramOnly),
+                    [.. values.Select(v => SettingsMenu.ToggleLabel(SettingsField.EmbeddedVramOnly, v, marked: v == saved.EmbeddedVramOnly))], SettingsMenu.PickKeys);
+                if (await _pane.PickAsync(page, now.EmbeddedVramOnly ? 0 : 1, cancellationToken).ConfigureAwait(false) is { Button: < 0 } pick && pick.Row is 0 or 1)
+                {
+                    bool on = values[pick.Row];
+                    _what = _what with { VramOnly = on == saved.EmbeddedVramOnly ? null : on };
+                }
+
+                return;
+            }
+
+            if (Input is not { } input)
+            {
+                return;
+            }
+
+            string field = SettingsMenu.FieldName(SettingsField.EmbeddedVramBudget);
+            int budget = EmbeddedVramBudget.Effective(now.EmbeddedVramBudget);
+            string initial = budget == EmbeddedVramBudget.Off ? EmbeddedVramBudget.OffWord : budget.ToString(CultureInfo.InvariantCulture);
+            var slot = new MenuPage(HfText.Title + " › " + field, [Markup.Escape(field)], SettingsMenu.EditKeys);
+            var result = await _pane.EditAsync(slot, 0, input, initial, allowEmpty: false, cancellationToken).ConfigureAwait(false);
+            if (result is not InputResult.Submitted { Text: var text })
+            {
+                return;
+            }
+
+            if (EmbeddedVramBudget.Parse(text) is not { } parsed)
+            {
+                _info.Status(MenuPane.NoticeKind.Error, field + " " + EmbeddedVramBudget.Error + "; keeping " + initial + ".");
+                return;
+            }
+
+            _what = _what with { Budget = parsed == EmbeddedVramBudget.Effective(saved.EmbeddedVramBudget) ? null : parsed };
+        }
+        finally
+        {
+            _pane.Close();
+        }
+    }
+
+    /// <summary>The catalog model behind the quant at <paramref name="stop"/> (Item #19), when the model page can open: a catalog entry, the page's home and the service set.</summary>
+    private EmbeddedModel? CatalogModel(RepoPage state, int stop) =>
+        Models is not null && Embedded is not null && stop >= 0 && stop < state.FileQuants.Count ? _fit().Local.EntryFor(state.Repo, state.FileQuants[stop]) : null;
+
+    private InfoStopResult OpenQuant(int stop)
+    {
+        _quantPick = stop;
+        return InfoStopResult.Close;
+    }
+
+    /// <summary>
+    /// The quant's model page (2026-12-09, Item #19), the catalog's own page under <c>/hf</c>'s crumb with <i>Copy file name</i> on it. True when it
+    /// handed a model over or jumped: <c>/hf</c> ends and the screen takes it.
+    /// </summary>
+    private async Task<bool> QuantPageAsync(RepoPage state, int stop, CancellationToken cancellationToken)
+    {
+        if (Models is not { } models || Embedded is not { } embedded)
+        {
+            return false;
+        }
+
+        if (CatalogModel(state, stop) is not { } model)
+        {
+            // In no catalog (Item #19's table): Install… (the review page), Copy file name, Back.
+            await UncataloguedPageAsync(state, stop, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
+        string crumb = HfText.Title + " › " + state.Repo.Id + " › " + state.FileQuants[stop].Label;
+        try
+        {
+            return await models.ModelPageAsync(embedded, model, ModelPageView.HuggingFace, crumb, cancellationToken, reply: Reply, copy: () =>
+            {
+                var (ok, line) = CopyQuantLine(state, stop);
+                if (ok)
+                {
+                    _pane.Notice(line);
+                }
+                else
+                {
+                    _pane.Error(line);
+                }
+
+                return ok;
+            }).ConfigureAwait(false) == ModelPageEnd.Closed;
+        }
+        finally
+        {
+            _pane.Close();
+        }
+    }
+
+    /// <summary>An uncatalogued quant's page (Item #19): <i>Install…</i> opens the review page; <i>Copy file name</i>; Back.</summary>
+    private async Task UncataloguedPageAsync(RepoPage state, int stop, CancellationToken cancellationToken)
+    {
+        string crumb = HfText.Title + " › " + state.Repo.Id + " › " + state.FileQuants[stop].Label;
+        try
+        {
+            while (true)
+            {
+                var quant = state.FileQuants[stop];
+                string status = HfText.NotInAnyCatalog + " · " + Speech.ModelStore.SizeLabel(quant.Bytes ?? 0);
+                var page = new MenuPage(crumb, [Theme.DimMarkup(status), "", Markup.Escape(HfText.InstallReviewRow), Markup.Escape(EmbeddedLlmText.CopyFileNameRow), Markup.Escape(SettingsMenu.BackRow)], SettingsMenu.PickKeys)
+                {
+                    Notes = new HashSet<int> { 0, 1 },
+                };
+                if (await _pane.PickAsync(page, 2, cancellationToken).ConfigureAwait(false) is not { Button: < 0, Row: var row } || row == 4)
+                {
+                    return;
+                }
+
+                if (row == 2)
+                {
+                    await InstallAsync(state, stop, cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
+                if (row == 3)
+                {
+                    var (ok, line) = CopyQuantLine(state, stop);
+                    if (ok)
+                    {
+                        _pane.Notice(line);
+                    }
+                    else
+                    {
+                        _pane.Error(line);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _pane.Close();
+        }
+    }
+
+    /// <summary>The quant's tag copied (<see cref="CopyQuant"/>'s work): whether it went, and the line that says so.</summary>
+    private (bool Ok, string Line) CopyQuantLine(RepoPage state, int stop)
+    {
+        var quant = state.FileQuants[stop];
+        if (HfReport.QuantTag(quant, state.Repo.Files.Select(f => f.Path).ToList()) is not { } tag)
+        {
+            return (false, HfText.NoUniqueTag);
+        }
+
+        string reference = state.Repo.Id + ":" + tag;
+        bool copied = _copy(reference);
+        return (copied, copied ? HfText.CopiedQuant(reference, tag == quant.Label) : HfText.CopyFailed);
     }
 
     private InfoStopResult CopyQuant(RepoPage state, int stop)
@@ -930,7 +1223,7 @@ internal sealed class HfMenu
     /// </summary>
     private IRenderable FilesContent(RepoPage state, HfQuery query)
     {
-        var fit = _fit();
+        var fit = Fit();
         var repo = state.Repo;
         int width = BodyWidth;
         var lines = new List<IRenderable>();
@@ -948,8 +1241,16 @@ internal sealed class HfMenu
         Wrapped(what);
         Wrapped(here);
         Blank();
-        // The fit legend in the rows' gutter (2026-12-07, the user's ask), so its ✅ sits over the rows' marks.
-        foreach (string row in LegendLines(fit, width))
+        // The settings row (2026-12-09, Items #10 and #15), then the fit legend, both in the rows' gutter (2026-12-07, the user's ask), so the
+        // legend's ✅ sits over the rows' marks; the legend names only the marks the rows carry (Item #7).
+        state.ButtonLine = lines.Count;
+        var settingButtons = EmbeddedLlmText.SettingsButtons(fit.Effective, (_what.Kv is not null, _what.VramOnly is not null, _what.Budget is not null));
+        lines.Add(new FittedMarkup(Gutter + InfoPane.ButtonRowMarkup([.. settingButtons.Select(b => b.Title)], Enumerable.Range(0, settingButtons.Count).Where(i => settingButtons[i].On).ToHashSet())));
+        var quants = fit.Quants(repo);
+        bool context = state.Shape is not null && fit.HasMarks;
+        long? modelContext = state.HeaderContext ?? repo.Context;
+        var rowMarks = quants.Where(q => !q.ForkOnly).Select(q => fit.RowFor(repo, q, context ? state.Shape : null, modelContext).Mark).OfType<FitMark>().ToHashSet();
+        foreach (string row in LegendLines(fit, width, rowMarks))
         {
             lines.Add(new Markup(Theme.DimMarkup(row)));
         }
@@ -957,7 +1258,6 @@ internal sealed class HfMenu
         Blank();
         state.FileStops = [];
         state.FileQuants = [];
-        var quants = fit.Quants(repo);
         if (quants.Count == 0)
         {
             Wrapped(HfText.NoGguf, dim: true);
@@ -970,8 +1270,7 @@ internal sealed class HfMenu
             return new Rows(lines);
         }
 
-        bool context = state.Shape is not null && fit.HasMarks;
-        var columns = QuantColumnsOf(repo, quants, fit, context ? state.Shape : null, state.HeaderContext ?? repo.Context);
+        var columns = QuantColumnsOf(repo, quants, fit, context ? state.Shape : null, modelContext);
         // The column's heading whenever it is drawn: a fork-only quant's note takes it with no header read (2026-12-07).
         lines.Add(new Markup(Theme.DimMarkup(TextCells.Cut(HeadingRow(columns, columns.Context > 0 ? fit.ContextHeading() : null), width))));
         bool estimate = false;
@@ -980,7 +1279,8 @@ internal sealed class HfMenu
             state.FileStops.Add(lines.Count);
             state.FileQuants.Add(q.Quant);
             estimate |= !q.Exact;
-            lines.Add(new Markup(QuantRow(repo, q, fit, context ? state.Shape : null, state.HeaderContext ?? repo.Context, columns, HfSearch.QuantMarked(query, q.Quant), width)));
+            lines.Add(new Markup(QuantRow(repo, q, fit, context ? state.Shape : null, state.HeaderContext ?? repo.Context, columns, HfSearch.QuantMarked(query, q.Quant), width,
+                Embedded is { } embedded ? m => SettingsMenu.DownloadWordsOf(embedded.ModelsDirectory, m) : null)));
         }
 
         if (repo.Quants.Mmproj.Count + repo.Quants.Drafters.Count + repo.Quants.Other.Count > 0)
@@ -1071,7 +1371,7 @@ internal sealed class HfMenu
         ArgumentNullException.ThrowIfNull(repo);
         ArgumentNullException.ThrowIfNull(quants);
         ArgumentNullException.ThrowIfNull(fit);
-        var names = quants.Select(q => q.Quant.Title).Concat([HfText.QuantHeading(null, false)[0], HfText.MmprojName, HfText.DrafterName, HfText.OtherName]);
+        var names = quants.Select(q => q.Quant.Title).Concat([HfText.QuantHeading(null)[0], HfText.MmprojName, HfText.DrafterName, HfText.OtherName]);
         int label = names.Max(TextCells.Width);
         int context = 0;
         if (shape is not null || quants.Any(q => q.ForkOnly))   // a fork-only quant's note takes the column too (2026-12-07)
@@ -1079,7 +1379,7 @@ internal sealed class HfMenu
             context = Math.Max(TextCells.Width(fit.ContextHeading()), quants.Select(q => TextCells.Width(ContextOf(repo, q, fit, shape, modelContext))).DefaultIfEmpty(0).Max());
         }
 
-        return new HfQuantColumns(label, context, fit.Local.Running is not null);
+        return new HfQuantColumns(label, context);
     }
 
     private static string ContextOf(HfRepo repo, HfQuantFit q, HfFit fit, HfKvShape? shape, long? modelContext) =>
@@ -1089,7 +1389,7 @@ internal sealed class HfMenu
     public static string HeadingRow(HfQuantColumns columns, string? context)
     {
         ArgumentNullException.ThrowIfNull(columns);
-        var titles = HfText.QuantHeading(context, columns.Running);
+        var titles = HfText.QuantHeading(context);
         int at = 0;
         string Next() => titles[at++];
         string row = new string(' ', HfQuantColumns.Lead) + TextCells.Cell(Next(), columns.Label) + " ";
@@ -1101,11 +1401,6 @@ internal sealed class HfMenu
         }
 
         row += TextCells.Cell(Next(), HfQuantColumns.MarksCells) + "  ";
-        if (columns.Running)
-        {
-            row += TextCells.Cell(Next(), HfQuantColumns.RunningCells) + " ";
-        }
-
         return row + Next();
     }
 
@@ -1116,7 +1411,9 @@ internal sealed class HfMenu
     /// row), the file; each cell set to its exact width, escaped, the row cut to
     /// <paramref name="width"/>. Markup. Pure.
     /// </summary>
-    public static string QuantRow(HfRepo repo, HfQuantFit q, HfFit fit, HfKvShape? shape, long? modelContext, HfQuantColumns columns, bool named = false, int width = int.MaxValue)
+    /// <remarks><paramref name="live"/> (2026-12-09, Item #19): a catalogued quant's download words after the file, dim (<c>⬇ 45% · …</c>), read at each draw.</remarks>
+    public static string QuantRow(HfRepo repo, HfQuantFit q, HfFit fit, HfKvShape? shape, long? modelContext, HfQuantColumns columns, bool named = false, int width = int.MaxValue,
+        Func<EmbeddedModel, string?>? live = null)
     {
         ArgumentNullException.ThrowIfNull(repo);
         ArgumentNullException.ThrowIfNull(q);
@@ -1124,38 +1421,36 @@ internal sealed class HfMenu
         ArgumentNullException.ThrowIfNull(columns);
         // The mark and the context from one reckoning (2026-12-07, review #23), so a row never reads ⚠️ beside —.
         var (rowMark, pick) = fit.RowFor(repo, q, shape, modelContext);
-        var cells = new List<(string Text, bool Accent, bool Dim)>
+        var entry = fit.Local.EntryFor(repo, q.Quant);
+        bool runningEntry = entry is not null && fit.Local.Running is { } r && entry.Id == r.Id;
+        // The running quant's label in the in-use mark (2026-12-09, Item #9: the vs running column and its running cell went), as /server's row in use.
+        var cells = new List<(string Text, bool Accent, bool Dim, bool Marked)>
         {
-            (Gutter + TextCells.Cell(rowMark is { } m ? EmbeddedLlmText.FitGlyph(m) : "", 2) + " ", false, false),
-            (TextCells.Cell(q.Quant.Title, columns.Label), named, false),
+            (Gutter + TextCells.Cell(rowMark is { } m ? EmbeddedLlmText.FitGlyph(m) : "", 2) + " ", false, false, false),
+            (TextCells.Cell(q.Quant.Title, columns.Label), named && !runningEntry, false, runningEntry),
         };
         string size = (q.Exact ? "" : "~") + HfText.Gb(q.Bytes);
-        cells.Add((" " + new string(' ', Math.Max(0, HfQuantColumns.SizeCells - TextCells.Width(size))) + size + "  ", false, false));
+        cells.Add((" " + new string(' ', Math.Max(0, HfQuantColumns.SizeCells - TextCells.Width(size))) + size + "  ", false, false, false));
         if (columns.Context > 0)
         {
             // A fork-only quant's cell names why it has neither a mark nor a context (2026-12-07), dim.
             cells.Add(q.ForkOnly
-                ? (TextCells.Cell(HfText.ForkOnlyNote, columns.Context) + " ", false, true)
-                : (TextCells.Cell(pick is null ? "" : HfReport.ContextWords(pick, fit, ctxWord: false), columns.Context) + " ", false, false));   // P8 Item #8
+                ? (TextCells.Cell(HfText.ForkOnlyNote, columns.Context) + " ", false, true, false)
+                : (TextCells.Cell(pick is null ? "" : HfReport.ContextWords(pick, fit, ctxWord: false), columns.Context) + " ", false, false, false));   // P8 Item #8
         }
 
-        var entry = fit.Local.EntryFor(repo, q.Quant);
-        bool runningEntry = entry is not null && fit.Local.Running is { } r && entry.Id == r.Id;
         string marks = TextCells.Cell(entry is not null ? HfText.CatalogGlyph : "", 2) + " "
             + TextCells.Cell(entry is not null && fit.Local.Installed(entry) ? HfText.InstalledGlyph : "", 1);
-        cells.Add((TextCells.Cell(marks, HfQuantColumns.MarksCells) + "  ", false, false));
-        if (columns.Running)
+        cells.Add((TextCells.Cell(marks, HfQuantColumns.MarksCells) + "  ", false, false, false));
+        cells.Add((UntrustedText.OneLine(q.Quant.Shown), false, false, false));
+        if (entry is not null && live?.Invoke(entry) is { } words)
         {
-            string versus = runningEntry ? HfText.RunningCell
-                : fit.Local.Running is { } running ? HfText.VsRunning(q.Bytes - running.Model.Bytes)
-                : "";
-            cells.Add((TextCells.Cell(versus, HfQuantColumns.RunningCells) + " ", false, false));
+            cells.Add(("  " + words, false, true, false));
         }
 
-        cells.Add((UntrustedText.OneLine(q.Quant.Shown), false, false));
         var markup = new System.Text.StringBuilder();
         int left = width;
-        foreach (var (text, accent, dim) in cells)
+        foreach (var (text, accent, dim, inUse) in cells)
         {
             if (left <= 0)
             {
@@ -1164,7 +1459,7 @@ internal sealed class HfMenu
 
             string shown = TextCells.Width(text) <= left ? text : TextCells.Cut(text, left);
             left -= TextCells.Width(shown);
-            markup.Append(accent ? Theme.AccentMarkup(shown) : dim ? Theme.DimMarkup(shown) : Markup.Escape(shown));
+            markup.Append(inUse ? Theme.MarkedMarkup(shown) : accent ? Theme.AccentMarkup(shown) : dim ? Theme.DimMarkup(shown) : Markup.Escape(shown));
         }
 
         return markup.ToString();
@@ -1182,12 +1477,13 @@ internal sealed class HfMenu
     /// <summary>
     /// The Files tab's fit legend (<see cref="HfReport.LegendRow"/>, or why there are no marks) wrapped to <paramref name="width"/> less the gutter,
     /// each row led by <see cref="HfQuantColumns.Gutter"/> blanks (2026-12-07, the user's ask: its ✅ in the rows' mark column; column 0 until
-    /// then). Plain text. Pure.
+    /// then). Since 2026-12-09 (Item #7, the user's pick) only the marks in <paramref name="shown"/>, the rows' own, then the GPU size; null shows
+    /// every mark the settings allow (the tool's form). Plain text. Pure.
     /// </summary>
-    public static IReadOnlyList<string> LegendLines(HfFit fit, int width)
+    public static IReadOnlyList<string> LegendLines(HfFit fit, int width, IReadOnlySet<FitMark>? shown = null)
     {
         ArgumentNullException.ThrowIfNull(fit);
-        return [.. MenuPane.CaptionRows(HfReport.LegendRow(fit), Math.Max(1, width - HfQuantColumns.Gutter), int.MaxValue).Select(row => Gutter + row)];
+        return [.. MenuPane.CaptionRows(HfReport.LegendRow(fit, shown), Math.Max(1, width - HfQuantColumns.Gutter), int.MaxValue).Select(row => Gutter + row)];
     }
 
     /// <summary>
@@ -1196,7 +1492,7 @@ internal sealed class HfMenu
     /// </summary>
     public static string SideRow(HfQuantColumns columns, string glyph, string name, string size, string note, string path, int width = int.MaxValue)
     {
-        int noteCells = (columns.Context > 0 ? columns.Context + 1 : 0) + HfQuantColumns.MarksCells + 2 + (columns.Running ? HfQuantColumns.RunningCells + 1 : 0);
+        int noteCells = (columns.Context > 0 ? columns.Context + 1 : 0) + HfQuantColumns.MarksCells + 2;
         string row = Gutter + TextCells.Cell(glyph, 2) + " " + TextCells.Cell(name, columns.Label) + " "
             + new string(' ', Math.Max(0, HfQuantColumns.SizeCells - TextCells.Width(size))) + size + "  "
             + (TextCells.Width(note) < noteCells ? TextCells.Cell(note, noteCells) : note + "  ")

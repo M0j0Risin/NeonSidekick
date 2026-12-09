@@ -82,7 +82,7 @@ public partial class ChatScreenTests
         MacLogFixture();
         _settings.Update(d => d.EventLogTools = true);
         _chat.EnqueueText("Widget aborted.");
-        StepsWhenIdle(Line("/eventlog crashes"), Key(Keys.Enter), Key(Keys.Char('a')), Key(Keys.Enter), Line("/exit"));
+        StepsWhenIdle(Line("/eventlog crashes"), Key(Keys.Enter), Key(Keys.Alt('a')), Key(Keys.Enter), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -109,7 +109,7 @@ public partial class ChatScreenTests
     public async Task MacLog_Copy_CopiesTheInstallEntry()
     {
         MacLogFixture();
-        StepsWhenIdle(Line("/eventlog install"), Key(Keys.Enter), Key(Keys.Char('c')), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/eventlog install"), Key(Keys.Enter), Key(Keys.Alt('c')), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -175,7 +175,7 @@ public partial class ChatScreenTests
         EventLogFixture();
         _settings.Update(d => d.EventLogTools = true);
         _chat.EnqueueText("It failed to start because…");
-        StepsWhenIdle(Line("/eventlog"), Key(Keys.Enter), Key(Keys.Char('a')), Key(Keys.Enter), Line("/exit"));
+        StepsWhenIdle(Line("/eventlog"), Key(Keys.Enter), Key(Keys.Alt('a')), Key(Keys.Enter), Line("/exit"));
 
         await RunAsync();
 
@@ -187,7 +187,7 @@ public partial class ChatScreenTests
     public async Task EventLog_Ask_WithTheToolsOff_SaysSo_AndDraftsNothing()
     {
         EventLogFixture();
-        StepsWhenIdle(Line("/eventlog"), Key(Keys.Enter), Key(Keys.Char('a')), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/eventlog"), Key(Keys.Enter), Key(Keys.Alt('a')), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -199,7 +199,7 @@ public partial class ChatScreenTests
     public async Task EventLog_Copy_CopiesThePage_AndShowsItAgain()
     {
         EventLogFixture();
-        StepsWhenIdle(Line("/eventlog"), Key(Keys.Enter), Key(Keys.Char('c')), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/eventlog"), Key(Keys.Enter), Key(Keys.Alt('c')), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 

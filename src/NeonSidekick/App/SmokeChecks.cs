@@ -140,6 +140,7 @@ public static partial class SmokeChecks
         results.Add(ProbeWhisper());
         results.Add(ProbeWhisperVad());
         results.Add(ProbeOpenAiSdk());
+        results.Add(ProbeModelCatalog());
         results.Add(OperatingSystem.IsWindows() ? ProbeWinMm() : NotWindows("audio:winmm"));
         results.Add(OperatingSystem.IsWindows() ? ProbeWinMmIn() : NotWindows("audio:winmm-in"));
         results.Add(OperatingSystem.IsMacOS() ? ProbeAudioQueue() : new SmokeCheck("audio:audioqueue", true, "skipped: not macOS"));
@@ -1371,6 +1372,26 @@ public static partial class SmokeChecks
         catch (Exception ex)
         {
             return new SmokeCheck("openai-sdk:construct", false, $"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The built-in embedded catalog and sampling cards load in the published exe (2026-12-09, Items #16 and #17: the JSON files read through the
+    /// source-generated contexts, the AOT proof): every catalog file clean, at least one model, every card loaded.
+    /// </summary>
+    private static SmokeCheck ProbeModelCatalog()
+    {
+        try
+        {
+            var (models, problems) = EmbeddedLlm.EmbeddedCatalogFile.Load(EmbeddedLlm.EmbeddedCatalogFile.BuiltInResources());
+            int cards = Llm.SamplingCards.All.Count;
+            bool passed = problems.Count == 0 && models.Count > 0 && cards > 0 && models.All(m => m.Card is not null);
+            return new SmokeCheck("model-catalog:load", passed,
+                $"{models.Count} models, {cards} sampling cards" + (problems.Count > 0 ? "; " + string.Join("; ", problems) : ""));
+        }
+        catch (Exception ex)
+        {
+            return new SmokeCheck("model-catalog:load", false, $"{ex.GetType().Name}: {ex.Message}");
         }
     }
 }

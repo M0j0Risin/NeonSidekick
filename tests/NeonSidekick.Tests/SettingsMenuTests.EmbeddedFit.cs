@@ -46,13 +46,16 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(small.Id, menu.TakePendingEmbeddedModel()!.Id);
-        // The two legend lines, each on its own row (2026-11-20, the user's call); the estimate's note over them went 2026-12-02. No 🐢 under
-        // Embedded VRAM only (on by default), as /server and /hf (2026-12-07, the user's ask).
-        Assert.Contains(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), Output);
+        // The legend names only what the shown rows carry, on one line ending with the GPU's size, above the rows (2026-12-09, Items #6 and #15):
+        // the E2B's ✅ and its glyphs; the hidden 31B's 🚫 not named. No 🐢 under Embedded VRAM only (on by default).
+        string legend = EmbeddedLlmText.JoinParts(EmbeddedLlmText.FitMarksLegendOf([FitMark.Fits]), EmbeddedLlmText.CapabilityLegendOf([small]), HuggingFace.HfText.GpuPart(TwelveGiB))!;
+        Assert.Contains(legend, Output);
+        Assert.DoesNotContain("🚫 won't fit", Output);
         Assert.DoesNotContain("🐢 partly on the CPU", Output);
-        Assert.Contains(EmbeddedLlmText.CapabilityLegend, Output);
+        Assert.DoesNotContain("⛓️‍💥 uncensored", Output);
         Assert.DoesNotContain("An estimate for this GPU", Output);
-        Assert.True(Output.IndexOf(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), StringComparison.Ordinal) < Output.IndexOf(EmbeddedLlmText.CapabilityLegend, StringComparison.Ordinal));
+        Assert.True(Output.IndexOf(legend, StringComparison.Ordinal) < Output.IndexOf(small.Display + " ", StringComparison.Ordinal));
+        Assert.Contains(EmbeddedLlmText.KvButtonGlyph + " KV: ", Output);   // the settings row over the filters (Item #15)
         Assert.Contains(" size: fits · show: all · ", Output);
         Assert.DoesNotContain(" size: any · ", Output);   // the first draw is fits
         Assert.DoesNotContain("  🚫  ⚡", Output);         // the 31B never shown
@@ -92,14 +95,16 @@ public partial class SettingsMenuTests
         var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [EmbeddedModelCatalog.Find("gemma-4-e2b")!] });
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog
-        Push(Keys.Char('s'));                   // straight to 8GB
+        Push(Keys.Alt('s'));                    // straight to 8GB
         Push(Keys.Home, Keys.Enter, Keys.Enter);
 
         await menu.ShowAsync(CancellationToken.None);
 
+        // The note in the legend's place, the shown row's glyphs under it (2026-12-09, Item #15).
+        string capabilities = EmbeddedLlmText.CapabilityLegendOf([EmbeddedModelCatalog.Find("gemma-4-e2b")!])!;
         Assert.Contains(EmbeddedLlmText.FitNoneCaption(FitNone.NoRead), Output);
-        Assert.Contains(EmbeddedLlmText.CapabilityLegend, Output);   // the columns' legend whatever the marks (2026-11-20)
-        Assert.True(Output.IndexOf(EmbeddedLlmText.FitNoneCaption(FitNone.NoRead), StringComparison.Ordinal) < Output.IndexOf(EmbeddedLlmText.CapabilityLegend, StringComparison.Ordinal));   // the reason over it
+        Assert.Contains(capabilities, Output);
+        Assert.True(Output.IndexOf(EmbeddedLlmText.FitNoneCaption(FitNone.NoRead), StringComparison.Ordinal) < Output.IndexOf(capabilities, StringComparison.Ordinal));   // the reason over it
         Assert.DoesNotContain(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), Output);
         Assert.Contains(" size: 8GB · show: all · ", Output);
         Assert.DoesNotContain("size: fits", Output);
@@ -116,15 +121,16 @@ public partial class SettingsMenuTests
         LlmServer Embedded(string id) => new(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new ProbeResult(true, [id], "installed"));
         var servers = new[] { Server(1234, "LM Studio", "lm"), Embedded("gemma-4-31b"), Embedded("gemma-4-e2b") };
 
-        Push(Keys.Char('s'));                   // size: fits: the 31B goes, LM Studio stays
+        Push(Keys.Alt('s'));                   // size: fits: the 31B goes, LM Studio stays
         Push(Keys.Up, Keys.Enter);              // opened on LM Studio (Self-hosted, 2026-12-06): up to E2B, Embedded's one row left
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.DoesNotContain("An estimate for this GPU", Output);   // /server's note went too (2026-12-02)
         // 2026-12-06 (the user's asks): no 🐢 under Embedded VRAM only (on by default), no ⛓️‍💥 (the button says it), no uncensored button
-        // with no uncensored build listed.
-        Assert.Contains(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), Output);
+        // with no uncensored build listed. Since 2026-12-09 (Items #6 and #15) only what the shown rows carry, one line with the GPU's size.
+        var e2bModel = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
+        string capabilities = EmbeddedLlmText.CapabilityLegendOf([e2bModel], uncensored: false)!;
+        Assert.Contains(EmbeddedLlmText.FitMarksLegendOf([FitMark.Fits]) + " · " + capabilities + " · " + HuggingFace.HfText.GpuPart(TwelveGiB), Output);
         Assert.DoesNotContain("🐢 partly on the CPU", Output);
-        Assert.Contains(EmbeddedLlmText.CapabilityLegendFor(uncensored: false), Output);
         Assert.DoesNotContain("🛠️ tools · ⛓️‍💥 uncensored", Output);
         Assert.Contains("📏 size: any · ⇅ sort (name) ", Output);   // /server's list still opens on any
         Assert.Contains("📏 size: fits · ⇅ sort (name) ", Output);
@@ -138,7 +144,8 @@ public partial class SettingsMenuTests
         string last = Output[Output.LastIndexOf(MenuFilter.Caption("e2b", 1, 3), StringComparison.Ordinal)..];
         int buttons = last.IndexOf("📏 size: any · ", StringComparison.Ordinal);
         int model = last.IndexOf("Gemma 4 E2B", StringComparison.Ordinal);
-        Assert.True(buttons >= 0 && buttons < model && model < last.IndexOf(EmbeddedLlmText.CapabilityLegendFor(false), StringComparison.Ordinal));   // the buttons, the row, then the legend (2026-12-06)
+        int legendAt = last.IndexOf(capabilities, StringComparison.Ordinal);
+        Assert.True(buttons >= 0 && buttons < legendAt && legendAt < model);   // the buttons, the legend, then the row (2026-12-09, Item #15)
         Assert.DoesNotContain("── Embedded", last);   // one section left: no heading
         pane.Dispose();
     }
@@ -233,7 +240,7 @@ public partial class SettingsMenuTests
         var (menu, pane, _) = EmbeddedPane(fake);
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog, on E2B
-        Push(Keys.Char('s'), Keys.Char('s'));   // two filter presses
+        Push(Keys.Alt('s'), Keys.Alt('s'));     // two filter presses
         Push(Keys.Enter);                       // E2B's page
         Push(Keys.Down, Keys.Enter);            // Remove
         Push(Keys.Down, Keys.Enter);            // Yes
@@ -259,12 +266,12 @@ public partial class SettingsMenuTests
         menu.EmbeddedLlm = new FakeEmbeddedLlm { Gpu = TwelveGiB, Choice = new BackendChoice(LlamaBackend.Cpu, "no GPU") };
         var servers = new[] { Server(1234, "LM Studio", "lm"), new LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new ProbeResult(true, ["gemma-4-e2b"], "installed")) };
 
-        Push(Keys.Char('s'), Keys.Enter);       // the CPU backend: no fits stop, 8GB
+        Push(Keys.Alt('s'), Keys.Enter);       // the CPU backend: no fits stop, 8GB
         Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.DoesNotContain("An estimate for this GPU", Output);
-        Assert.DoesNotContain("No fit marks", Output);
+        Assert.Contains("No fit marks: ", Output);   // why no marks (the CPU backend, or VRAM only on it), as the catalog and /hf say it (2026-12-09, Item #15)
         Assert.DoesNotContain(EmbeddedLlmText.FitMarksLegendFor(false), Output);
-        Assert.Contains(EmbeddedLlmText.CapabilityLegendFor(false), Output);   // an embedded row is listed: its glyphs explained (2026-11-20)
+        Assert.Contains(EmbeddedLlmText.CapabilityLegendOf([EmbeddedModelCatalog.Find("gemma-4-e2b")!], uncensored: false)!, Output);   // an embedded row is listed: its glyphs explained
         Assert.DoesNotContain("🛠️ tools · ⛓️‍💥 uncensored", Output);
         Assert.Contains("📏 size: 8GB · ", Output);
         pane.Dispose();

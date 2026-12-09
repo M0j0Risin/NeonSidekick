@@ -1,0 +1,28 @@
+{
+  "repository": "HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced",
+  "revision": "ae8045ac2bd216293ca49a3065da2c942dde4b68",
+  "display": "Gemma 4 12B QAT Uncensored",
+  "card": "HauhauCS Balanced",
+  "mmproj": {
+    "name": "mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf",
+    "bytes": 175115264,
+    "sha256": "b59e815479b7e5f0665bd29e6784c104a368092bcbc63120148c606f9276ab8e"
+  },
+  "drafter": {
+    "name": "mtp-gemma-4-12B-it.gguf",
+    "bytes": 253707328,
+    "sha256": "c50c91c35f04903815b2e8930cbb8c8c5bee0e1aa00748c30a7b8ff05d2310b4"
+  },
+  "notes": "Joined 2026-09-29. BF16 projector, the only one it publishes. Sampling: HauhauCS Balanced (0.6, 0.9, 64, min-p 0.05; repeat penalty 1.1 not carried).",
+  "builds": [
+    {
+      "id": "gemma-4-12b-qat-uncensored",
+      "quant": "Q4_K_M",
+      "file": {
+        "name": "Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf",
+        "bytes": 7381381760,
+        "sha256": "59656d7494d6376ca97e9e20b64ea2e16cd97f12ec6d47bfccba91cb785b5134"
+      }
+    }
+  ]
+}

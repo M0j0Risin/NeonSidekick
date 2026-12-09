@@ -385,7 +385,7 @@ public partial class ChatScreenTests
             i =>
             {
                 PushLine(i, "/webui");
-                i.Push(Keys.Char(WebUiText.ReachKey), Keys.Escape);
+                i.Push(Keys.Alt(WebUiText.ReachKey), Keys.Escape);
             },
             i => PushLine(i, "/exit"));
 
@@ -416,7 +416,7 @@ public partial class ChatScreenTests
             i =>
             {
                 PushLine(i, "/webui");
-                i.Push(Keys.Char(WebUiText.EnabledKey), Keys.Char(WebUiText.EnabledKey), Keys.Escape);
+                i.Push(Keys.Alt(WebUiText.EnabledKey), Keys.Alt(WebUiText.EnabledKey), Keys.Escape);
             },
             i => PushLine(i, "/exit"));
 
@@ -449,8 +449,8 @@ public partial class ChatScreenTests
             i =>
             {
                 PushLine(i, "/webui");
-                i.Push(Keys.Char(WebUiText.ResetKey), Keys.Escape);   // asked, no: kept
-                i.Push(Keys.Char(WebUiText.ResetKey), Keys.Char('y'), Keys.Enter, Keys.Escape);   // asked, yes: a new token
+                i.Push(Keys.Alt(WebUiText.ResetKey), Keys.Escape);   // asked, no: kept
+                i.Push(Keys.Alt(WebUiText.ResetKey), Keys.Char('y'), Keys.Enter, Keys.Escape);   // asked, yes: a new token
             },
             i => PushLine(i, "/exit"));
 

@@ -531,7 +531,7 @@ public partial class ChatScreenTests
 
         _console.Input.PushKey(Keys.Enter);        // Files open
         _console.Input.PushKey(Keys.Down);
-        _console.Input.PushKey(Keys.Char('-'));    // both closed, the cursor on Files
+        _console.Input.PushKey(Keys.Alt('-'));    // both closed, the cursor on Files
         _console.Input.PushKey(Keys.Char(' '));    // Files off
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
@@ -626,7 +626,7 @@ public partial class ChatScreenTests
         UsagePane();
         PushLine("/usage");
         _console.Input.PushKey(Keys.Enter);   // Files opens
-        _console.Input.PushKey(Keys.Char('-'));   // and closes with the rest, the cursor staying on Files
+        _console.Input.PushKey(Keys.Alt('-'));   // and closes with the rest, the cursor staying on Files
         for (int i = 0; i < HistoryDowns; i++)
         {
             _console.Input.PushKey(Keys.Down);   // onto History

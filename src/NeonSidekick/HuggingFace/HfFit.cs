@@ -30,7 +30,7 @@ public sealed record HfLocal(
 
     /// <summary>The catalog entry whose weight file is <paramref name="quant"/>'s (matched by file name, not label), or null.</summary>
     public EmbeddedModel? EntryFor(HfRepo repo, HfQuant quant) =>
-        CatalogFor(repo).FirstOrDefault(m => quant.Paths.Any(p => string.Equals(p[(p.LastIndexOf('/') + 1)..], m.Model.Name, StringComparison.OrdinalIgnoreCase)));
+        CatalogFor(repo).FirstOrDefault(m => quant.Paths.Any(p => string.Equals(p[(p.LastIndexOf('/') + 1)..], EmbeddedModelCatalog.DiskName(m.Model), StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     /// The running line, or null with nothing running: the <c>hf_repo</c> tool's (the Files tab's went on 2026-12-06, the user's ask: the grid
@@ -71,6 +71,37 @@ public sealed class HfFit
     }
 
     public AppSettingsData Effective { get; }
+
+    /// <summary>
+    /// This fit under <c>/hf</c>'s compare values (2026-12-09, Items #10 and #15, the user's asks): a copy of <see cref="Effective"/> with each given
+    /// value set (the KV cache's word and, for a <c>fit</c> row, its target; VRAM only; the budget), the GPU, backend, service and local state the
+    /// same. Nothing is saved; the source is left untouched.
+    /// </summary>
+    public HfFit With(string? kv, int? fitTarget, bool? vramOnly, int? budget)
+    {
+        var data = AppSettings.Copy(Effective);
+        if (kv is not null)
+        {
+            data.EmbeddedKvCache = kv;
+        }
+
+        if (fitTarget is { } target)
+        {
+            data.EmbeddedFitContext = target;
+        }
+
+        if (vramOnly is { } only)
+        {
+            data.EmbeddedVramOnly = only;
+        }
+
+        if (budget is { } percent)
+        {
+            data.EmbeddedVramBudget = percent;
+        }
+
+        return new HfFit(data, GpuBytes, Backend, Service, Local);
+    }
 
     public long? GpuBytes { get; }
 
@@ -176,8 +207,8 @@ public sealed class HfFit
     }
 
     /// <summary>
-    /// The Files tab's Context column heading (2026-12-06), <see cref="ContextHeader"/>'s short form: <c>Context (8-bit KV)</c>,
-    /// <c>Context (8-bit KV, 32,768 set)</c>, <c>Context (32,768 set)</c>, or plain <c>Context</c> under <c>fit</c> (its rows name their precision).
+    /// The Files tab's Context column heading (2026-12-06), <see cref="ContextHeader"/>'s short form: <c>Context (8-bit)</c>,
+    /// <c>Context (8-bit, 32,768 set)</c>, <c>Context (32,768 set)</c>, or plain <c>Context</c> under <c>fit</c> (its rows name their precision).
     /// </summary>
     public string ContextHeading()
     {

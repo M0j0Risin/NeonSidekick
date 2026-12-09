@@ -52,12 +52,60 @@ public static class MenuFilter
         }
 
         char c = key.KeyChar;
-        if (c == '\0' || char.IsControl(c) || (c == ' ' && (spaceToggles || filter.Length == 0)) || filter.Length >= maxLength || NoRoomForPair(filter, c, maxLength))
+        if (TypedChar(key) is null || (c == ' ' && (spaceToggles || filter.Length == 0)) || filter.Length >= maxLength || NoRoomForPair(filter, c, maxLength))
         {
             return null;
         }
 
         return filter + c;
+    }
+
+    /// <summary>
+    /// The character a key types into a filter or a find (2026-12-09, Item #11: the info panes' <c>FindChar</c>, shared): a printable one typed
+    /// bare, with Shift, or with Ctrl+Alt (AltGr on Windows: <c>@</c>, <c>€</c>, <c>{</c> on European layouts); null for Alt alone (the chord a
+    /// button answers on a page that filters, <see cref="AltChar"/>, so an unbound one types nothing), Ctrl alone, and a control character. Pure.
+    /// </summary>
+    public static char? TypedChar(ConsoleKeyInfo key)
+    {
+        var chord = key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt);
+        bool bare = chord == 0 || chord == (ConsoleModifiers.Control | ConsoleModifiers.Alt);
+        return bare && key.KeyChar != '\0' && !char.IsControl(key.KeyChar) ? key.KeyChar : null;
+    }
+
+    /// <summary>
+    /// The letter (or digit) a key is when typed with exactly Alt (2026-12-09, Item #11, the user's call: where a page filters or finds, its buttons
+    /// answer Alt+letter, and every plain or shifted letter types), lowercased; null for any other key, Ctrl+Alt (AltGr) and Shift+Alt among them.
+    /// The character when the terminal gives one, else the <see cref="ConsoleKey"/>'s letter or digit (Windows may give none under Alt; a Mac's
+    /// Option as Meta arrives as ESC and the key, which <c>VtInputParser</c> reads as Alt). Pure.
+    /// </summary>
+    public static char? AltChar(ConsoleKeyInfo key)
+    {
+        if ((key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift)) != ConsoleModifiers.Alt)
+        {
+            return null;
+        }
+
+        if (key.KeyChar != '\0' && !char.IsControl(key.KeyChar))
+        {
+            return char.ToLowerInvariant(key.KeyChar);
+        }
+
+        return key.Key switch
+        {
+            >= ConsoleKey.A and <= ConsoleKey.Z => (char)('a' + (key.Key - ConsoleKey.A)),
+            >= ConsoleKey.D0 and <= ConsoleKey.D9 => (char)('0' + (key.Key - ConsoleKey.D0)),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// The Alt keys' piece of a hint (2026-12-09, Item #11: one Alt prefix for them all, the user's pick of three): <c>Alt + r refresh · l llm</c>,
+    /// in the order given; empty for none. Its pieces carry no <c> = </c>, so the filtering hint keeps them (<see cref="Hint"/>): they still work. Pure.
+    /// </summary>
+    public static string AltKeys(params (char Key, string Word)[] keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        return keys.Length == 0 ? "" : "Alt + " + string.Join(" · ", keys.Select(k => k.Key + " " + k.Word));
     }
 
     /// <summary>
@@ -99,7 +147,7 @@ public static class MenuFilter
         }
 
         char c = key.KeyChar;
-        if (c == '\0' || char.IsControl(c) || (c == ' ' && (spaceToggles || caret == 0)) || filter.Length >= maxLength || NoRoomForPair(filter, c, maxLength))
+        if (TypedChar(key) is null || (c == ' ' && (spaceToggles || caret == 0)) || filter.Length >= maxLength || NoRoomForPair(filter, c, maxLength))
         {
             return null;
         }
@@ -230,20 +278,8 @@ public static class MenuFilter
     public const string TypeAndKeepKeys = TypeKeys + " · Esc = keep";
 
     /// <summary>
-    /// <see cref="TypeKeys"/> on a list with lettered buttons (2026-10-13, the user's pick): a button's letter presses it while nothing
-    /// is typed, so a filter starting with one takes Shift (<see cref="MenuPane"/>'s rule). Pinned.
-    /// </summary>
-    public const string TypeOrShiftKeys = "type / Shift+letter = filter";
-
-    /// <summary><see cref="TypeAndCloseKeys"/> on a list with lettered buttons (2026-10-13). Pinned.</summary>
-    public const string TypeOrShiftAndCloseKeys = TypeOrShiftKeys + " · Esc = close";
-
-    /// <summary><see cref="TypeAndKeepKeys"/> on a list with lettered buttons (2026-10-13). Pinned.</summary>
-    public const string TypeOrShiftAndKeepKeys = TypeOrShiftKeys + " · Esc = keep";
-
-    /// <summary>
-    /// A filtering tab's hint: <paramref name="keys"/> (which ends in <see cref="TypeAndCloseKeys"/> or <see cref="TypeAndKeepKeys"/>, or
-    /// their <see cref="TypeOrShiftKeys"/> forms)
+    /// A filtering tab's hint: <paramref name="keys"/> (which ends in <see cref="TypeAndCloseKeys"/> or <see cref="TypeAndKeepKeys"/>; the
+    /// <c>type / Shift+letter = filter</c> forms of 2026-10-13 went with Item #11's Alt rule, 2026-12-09)
     /// as it is while nothing is typed, else with <see cref="FilteringKeys"/> in place of that end (ESC clears the filter first). Pure.
     /// </summary>
     public static string Hint(string keys, string filter)
@@ -252,7 +288,7 @@ public static class MenuFilter
         ArgumentNullException.ThrowIfNull(filter);
         if (filter.Length > 0)
         {
-            foreach (string end in (ReadOnlySpan<string>)[TypeAndCloseKeys, TypeAndKeepKeys, TypeOrShiftAndCloseKeys, TypeOrShiftAndKeepKeys])
+            foreach (string end in (ReadOnlySpan<string>)[TypeAndCloseKeys, TypeAndKeepKeys])
             {
                 if (keys.EndsWith(end, StringComparison.Ordinal))
                 {
@@ -269,21 +305,21 @@ public static class MenuFilter
     /// <c>Esc = the first server found</c>): <see cref="TypeKeys"/> before its <c>ESC = …</c> part while nothing is typed, else
     /// <see cref="FilteringKeys"/> in that part's place. A hint with no ESC part gets the piece at its end. Pure.
     /// </summary>
-    public static string HintBeforeEsc(string keys, string filter, bool letteredButtons = false)
+    public static string HintBeforeEsc(string keys, string filter)
     {
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(filter);
         int esc = keys.LastIndexOf("Esc = ", StringComparison.Ordinal);
         string head = esc > 0 ? keys[..esc] : keys + " · ";
-        string type = letteredButtons ? TypeOrShiftKeys : TypeKeys;   // 2026-10-13: the page has lettered buttons, so a filter may start with Shift
-        return filter.Length > 0 ? WithoutLetterKeys(head) + FilteringKeys : head + type + (esc > 0 ? " · " + keys[esc..] : "");
+        return filter.Length > 0 ? WithoutLetterKeys(head) + FilteringKeys : head + TypeKeys + (esc > 0 ? " · " + keys[esc..] : "");
     }
 
     /// <summary>
     /// A hint's head (its pieces each ending in <c> · </c>) without the pieces a typed character works (2026-10-07, the consistency pass:
     /// <c>d = remove</c> went on showing while a <c>d</c> went on the filter): a key of one character, or several joined by <c> / </c>
     /// (<c>w = watch</c>, <c>d / h / c = browser mode</c>). <c>Enter</c>, <c>Space</c> and the arrows stay; the move keys go too
-    /// (2026-10-13: a list's order moves only while no filter shows part of it). Pure.
+    /// (2026-10-13: a list's order moves only while no filter shows part of it). The Alt keys' piece (<see cref="AltKeys"/>, 2026-12-09) has no
+    /// <c> = </c> and stays: an Alt key works whatever is typed. Pure.
     /// </summary>
     private static string WithoutLetterKeys(string head)
     {

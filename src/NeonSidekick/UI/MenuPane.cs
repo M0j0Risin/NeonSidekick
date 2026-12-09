@@ -151,6 +151,13 @@ public sealed record MenuButton(string Title, char? Key, bool On = false)
     public bool GroupStart { get; init; }
 
     /// <summary>
+    /// A button that starts a row of its own on a page's <see cref="MenuPage.ButtonsAt"/> row (2026-12-09, Item #2: <c>/server</c>'s settings row over
+    /// its filter row, the user's ask): the drawn buttons split at each, row k drawn at <c>ButtonsAt + k</c>, each from the pointer's column. A click
+    /// on row k hits among that row's titles and returns the button's index in the whole list. The caller makes the block that many rows.
+    /// </summary>
+    public bool RowStart { get; init; }
+
+    /// <summary>
     /// A key with no button drawn (2026-10-11, the <c>/shopping</c> pane's + and -: the title row ran out of room): the key still returns
     /// the button's pick, the strip neither draws nor clicks it. Hidden buttons go after the drawn ones, so a click's index is the same.
     /// </summary>
@@ -1584,7 +1591,8 @@ public sealed class MenuPane : INoticeSink
                         }
                     }
                     else if (page.Grid is null && page.ButtonsAt is int buttonsRow && page.Buttons is { Count: > 0 } rowButtons
-                        && buttonsRow >= _first && buttonsRow - _first < _shown && at - Header == buttonsRow - _first)
+                        && at - Header is int viewRow && viewRow >= 0 && viewRow < _shown && _first + viewRow - buttonsRow is int buttonLine
+                        && buttonLine >= 0 && buttonLine < ButtonRows(rowButtons).Count)
                     {
                         // The buttons' own row (2026-12-06, MenuPage.ButtonsAt): one click presses the button under it, as the title's did; a
                         // click between two is a miss. Its own branch: the row is no stop, so the rows' branch below would miss it.
@@ -1594,10 +1602,12 @@ public sealed class MenuPane : INoticeSink
                         }
 
                         _clicks.Reset();
-                        if (InfoPane.ButtonRowAt(Titles(rowButtons), click.X - TextCells.Width(NoPointer)) is int rowPress)
+                        // Row k of the buttons (MenuButton.RowStart, 2026-12-09): a hit among that row's titles, its index in the whole list.
+                        var (rowFirst, rowOwn) = ButtonRows(rowButtons)[buttonLine];
+                        if (InfoPane.ButtonRowAt(Titles(rowOwn), click.X - TextCells.Width(NoPointer)) is int rowPress)
                         {
                             _status.Clear();
-                            return new MenuPick(page.Tab, _cursor, Button: rowPress, Sub: page.Sub);
+                            return new MenuPick(page.Tab, _cursor, Button: rowFirst + rowPress, Sub: page.Sub);
                         }
                     }
                     else if (page.Grid is { } grid)
@@ -1821,15 +1831,17 @@ public sealed class MenuPane : INoticeSink
                     continue;
                 }
 
-                // A button's key wins while nothing is typed (2026-10-07: a list with keyed buttons that filters too, /docker's r = refresh,
-                // /youtube list's d = remove and c = clear all); once a filter is under way every character goes on it. A letter typed with
-                // Shift always goes on the filter (2026-10-13, the user's pick, with the Browser window's saved links and their five lettered
-                // buttons): a filter may start with a button's letter that way. The modifier, not the case, so Caps Lock leaves the buttons
-                // be on Windows; a Unix terminal sends the character alone (VtInputParser reads A–Z as Shift), so there Caps Lock filters.
-                bool shiftedLetter = (k.Modifiers & ConsoleModifiers.Shift) != 0 && char.IsLetter(k.KeyChar);
-                bool buttonKey = page.Filter is { Length: 0 } && page.Buttons is { Count: > 0 } offered && !shiftedLetter
-                    && k.KeyChar is not '\0' && !char.IsControl(k.KeyChar) && KeyedButton(page, offered, k.KeyChar) is not null;
-                if (!buttonKey && page.Filter is { } caretFilter && page.FilterCaret is int caretAt
+                // One rule for every pane (2026-12-09, the user's call; a button's bare letter while nothing was typed and Shift+letter for a
+                // filter from 2026-10-07/13 until then, so "r" refreshed where "redis" was meant): on a page that filters, a button answers
+                // Alt+letter alone, whatever is typed, and every plain or shifted letter types. A page without a filter keeps the bare letter.
+                if (page.Filter is not null && page.Buttons is { Count: > 0 } altOffered && MenuFilter.AltChar(k) is char altKey
+                    && KeyedButton(page, altOffered, altKey) is int altPressed)
+                {
+                    _status.Clear();
+                    return new MenuPick(page.Tab, _cursor, Button: altPressed, Sub: page.Sub);
+                }
+
+                if (page.Filter is { } caretFilter && page.FilterCaret is int caretAt
                     && MenuFilter.EditAt(caretFilter, caretAt, k, page.SpaceFlips, page.FilterMaxLength) is { } edited)
                 {
                     // At the caret (2026-12-06, MenuPage.FilterCaret): the keys already waiting go in at it too, one rebuild for a fast typist.
@@ -1843,7 +1855,7 @@ public sealed class MenuPane : INoticeSink
                     return new MenuPick(page.Tab, _cursor, Filter: edited.Filter, Sub: page.Sub, FilterCaret: edited.Caret);
                 }
 
-                if (!buttonKey && page.FilterCaret is null && page.Filter is { } filter && MenuFilter.Edit(filter, k, page.SpaceFlips, page.FilterMaxLength) is { } typed)
+                if (page.FilterCaret is null && page.Filter is { } filter && MenuFilter.Edit(filter, k, page.SpaceFlips, page.FilterMaxLength) is { } typed)
                 {
                     // Typed into the filter (2026-10-03): the keys already waiting go on it too, so a fast typist's word is one rebuild.
                     while (_keys.TakeQueued(e => e is InputEvent.Key { Info: var q } && !Keys.IsCancel(q) && MenuFilter.Edit(typed, q, page.SpaceFlips, page.FilterMaxLength) is not null) is InputEvent.Key { Info: var more })
@@ -1855,7 +1867,7 @@ public sealed class MenuPane : INoticeSink
                     return new MenuPick(page.Tab, _cursor, Filter: typed, Sub: page.Sub);
                 }
 
-                if (page.Buttons is { Count: > 0 } keyed && k.KeyChar is not '\0' && !char.IsControl(k.KeyChar)
+                if (page.Filter is null && page.Buttons is { Count: > 0 } keyed && k.KeyChar is not '\0' && !char.IsControl(k.KeyChar)
                     && KeyedButton(page, keyed, k.KeyChar) is int pressed)
                 {
                     _status.Clear();
@@ -2090,6 +2102,31 @@ public sealed class MenuPane : INoticeSink
     private static List<string> Titles(IReadOnlyList<MenuTab> tabs) => tabs.Select(t => t.Title).ToList();
 
     private static List<string> Titles(IReadOnlyList<MenuButton> buttons) => buttons.Where(b => !b.Hidden).Select(b => b.Title).ToList();
+
+    /// <summary>
+    /// The drawn buttons in their rows (<see cref="MenuButton.RowStart"/>, 2026-12-09): each row's first index among the drawn ones and its buttons;
+    /// one row when none starts a row. Pure.
+    /// </summary>
+    internal static List<(int First, List<MenuButton> Buttons)> ButtonRows(IReadOnlyList<MenuButton> buttons)
+    {
+        var shown = buttons.Where(b => !b.Hidden).ToList();
+        var rows = new List<(int First, List<MenuButton> Buttons)>();
+        for (int i = 0; i < shown.Count; i++)
+        {
+            if (rows.Count == 0 || (shown[i].RowStart && rows[^1].Buttons.Count > 0))
+            {
+                rows.Add((i, []));
+            }
+
+            rows[^1].Buttons.Add(shown[i]);
+        }
+
+        return rows;
+    }
+
+    /// <summary>The markup of row <paramref name="k"/> of the page's button rows (<see cref="ButtonRows"/>), or null past the last.</summary>
+    private static string? ButtonRowMarkupAt(IReadOnlyList<MenuButton> buttons, int k) =>
+        ButtonRows(buttons) is var rows && k >= 0 && k < rows.Count ? InfoPane.ButtonRowMarkup(Titles(rows[k].Buttons), Lit(rows[k].Buttons)) : null;
 
     private static List<string?> Badges(IReadOnlyList<MenuTab> tabs) => tabs.Select(t => t.Badge).ToList();
 
@@ -2445,7 +2482,10 @@ public sealed class MenuPane : INoticeSink
         // The band gives way to the list on a short window (2026-11-24, the last-7 review's #55: a 5-row band on a 6-row pane left no list).
         int slab = page.Footer is null ? 0 : SlabRows(page, content, header);
         footer = page.Footer is null ? 0 : FooterRuleRows + slab;
-        int capacity = content - header - footer;
+        // A blank row over a typed edit's slot (2026-12-09, Item #2, the user's ask): the slot never sits flush under the band or the list, one
+        // look in every menu pane; counted in the room, so the list gives up a row and the pane doesn't grow past its cap.
+        bool slotGap = _inputRows > 0;
+        int capacity = content - header - footer - (slotGap ? 1 : 0);
         bool more;
         if (page.Grid is { } grid)
         {
@@ -2524,7 +2564,8 @@ public sealed class MenuPane : INoticeSink
             // The buttons' own row (2026-12-06, MenuPage.ButtonsAt) draws them where its text would be.
             lines.Add(page.Headings is { } headings && headings.Contains(r)
                 ? new SectionRule(r == _cursor && page.HeadingStops ? $"[{Theme.MenuHighlight.ToMarkup()}]{Pointer}[/]" + page.Rows[r] : page.Rows[r])
-                : r == page.ButtonsAt && page.Buttons is { Count: > 0 } rowButtons ? new FittedMarkup(NoPointer + InfoPane.ButtonRowMarkup(Titles(rowButtons), Lit(rowButtons)))
+                : page.ButtonsAt is int buttonsAt && page.Buttons is { Count: > 0 } rowButtons && ButtonRowMarkupAt(rowButtons, r - buttonsAt) is { } buttonRow
+                    ? new FittedMarkup(NoPointer + buttonRow)
                 : new FittedMarkup(RowMarkup(page.Rows[r], r == _cursor)));
         }
 
@@ -2557,6 +2598,11 @@ public sealed class MenuPane : INoticeSink
         {
             // A space, as the spacer: an empty Text would collapse. A click here lands on no row and does nothing.
             lines.Add(new Text(" "));
+        }
+
+        if (slotGap && pad <= 0)
+        {
+            lines.Add(new Text(" "));   // the blank over the slot, when the padding left none (2026-12-09)
         }
 
         if (_sideWidth > 0)

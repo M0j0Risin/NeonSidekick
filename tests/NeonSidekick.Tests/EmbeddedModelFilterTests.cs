@@ -27,8 +27,13 @@ public class EmbeddedModelFilterTests
         Assert.Equal(new char?[] { 's', 'o', 'x' }, buttons.Select(b => b.Key));
         Assert.All(buttons, b => Assert.False(b.On));
         Assert.False(EmbeddedModelFilter.None.Active);
-        Assert.Equal("s = size · o = sort · x = unc", EmbeddedModelFilter.Keys);
-        Assert.Equal("s = size · o = sort", EmbeddedModelFilter.KeysNoUncensored);
+        Assert.Equal("Alt + s size · o sort · x unc", EmbeddedModelFilter.Keys);   // Alt since 2026-12-09 (Item #11)
+        Assert.Equal("Alt + s size · o sort", EmbeddedModelFilter.KeysNoUncensored);
+        // /server's (2026-12-09, Item #2): the settings row's keys first on /server itself, x only while an uncensored build is listed.
+        Assert.Equal("Alt + k KV · v VRAM · b budget · s size · o sort · x unc", EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true));
+        Assert.Equal("Alt + k KV · v VRAM · b budget · s size · o sort", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true));
+        Assert.Equal(EmbeddedModelFilter.Keys, EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: false));
+        Assert.Equal(EmbeddedModelFilter.KeysNoUncensored, EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: false));
         Assert.Equal(2, TextCells.Width(EmbeddedModelFilter.SizeGlyph));
         Assert.Equal(["📏 size: any", "⇅ sort (name)"], EmbeddedModelFilter.None.Buttons(uncensored: false).Select(b => b.Title));
         Assert.Equal(new char?[] { 's', 'o' }, EmbeddedModelFilter.None.Buttons(uncensored: false).Select(b => b.Key));
@@ -98,7 +103,7 @@ public class EmbeddedModelFilterTests
         Assert.Equal(["size: any", "show: all", "⇅ sort (name)", "⇉ drafter", "◌ uncensored"], buttons.Select(b => b.Title));
         Assert.Equal(new char?[] { 's', 'i', 'o', 'd', 'x' }, buttons.Select(b => b.Key));
         Assert.Equal(3, EmbeddedModelFilter.None.Buttons().Count);
-        Assert.Equal("s = size · i = show · o = sort · d = drafter · x = unc", EmbeddedModelFilter.CatalogKeys);
+        Assert.Equal("Alt + k KV · v VRAM · b budget · s size · i show · o sort · d drafter · x unc", EmbeddedModelFilter.CatalogKeys);
         Assert.Equal([true, false, null], new bool?[] { null, true, false }.Select(EmbeddedModelFilter.NextInstalled));
         Assert.Equal(["show: all", "show: installed", "show: uninstalled"], new bool?[] { null, true, false }.Select(EmbeddedModelFilter.ShowButton));
 

@@ -24,6 +24,12 @@ public enum ShellVerb
     /// <summary><c>/shell isolation purge</c>.</summary>
     Purge,
 
+    /// <summary>Bare <c>/shell isolation network</c>: lands on <i>Shell isolation network</i>'s row (2026-12-09, Item #1, the user's ask).</summary>
+    IsolationNetworkLand,
+
+    /// <summary><c>/shell isolation network none|internet|lan|both</c> (2026-12-09, Item #1): the word, lower case, in <see cref="ShellCommandArgs.Value"/>.</summary>
+    IsolationNetworkSet,
+
     /// <summary>Bare <c>/shell policy</c>: lands on <i>Shell policy</i>'s row.</summary>
     PolicyLand,
 
@@ -69,6 +75,7 @@ public sealed record ShellCommandArgs(ShellVerb Verb, string Value = "", bool Tr
         ShellVerb.PoliceLand or ShellVerb.PoliceSet => App.SettingsField.ShellPolice,
         ShellVerb.PoliceJurisdictionSet => App.SettingsField.ShellPoliceJurisdiction,
         ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.Purge => App.SettingsField.ShellIsolation,
+        ShellVerb.IsolationNetworkLand or ShellVerb.IsolationNetworkSet => App.SettingsField.ShellIsolationNetwork,
         ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd => App.SettingsField.ShellIsolationReadFolders,
         _ => null,
     };
@@ -123,7 +130,7 @@ public static class ShellCommand
                     "" => new ShellCommandArgs(ShellVerb.IsolationLand),
                     "on" or "off" => new ShellCommandArgs(ShellVerb.IsolationSet, value),
                     ShellText.PurgeWord => new ShellCommandArgs(ShellVerb.Purge),
-                    _ => Usage(ShellText.IsolationUsage),
+                    _ => IsolationNetworkForm(value),
                 };
             case ShellText.PolicyWord:
                 return value.Length == 0 ? new ShellCommandArgs(ShellVerb.PolicyLand)
@@ -145,6 +152,26 @@ public static class ShellCommand
     }
 
     private static ShellCommandArgs Usage(string line) => new(ShellVerb.Usage, line);
+
+    /// <summary>
+    /// <c>isolation network [none|internet|lan|both]</c> (2026-12-09, Item #1, the user's ask): bare, the row's landing; a word
+    /// <see cref="IsolationNetworks.TryParse"/> knows, the set; anything else its usage line. A value that isn't <c>network …</c> is the isolation
+    /// usage. <paramref name="value"/> is lower case.
+    /// </summary>
+    private static ShellCommandArgs IsolationNetworkForm(string value)
+    {
+        int blank = value.IndexOfAny([' ', '\t']);
+        string word = blank < 0 ? value : value[..blank];
+        string rest = blank < 0 ? "" : value[(blank + 1)..].Trim();
+        if (word != ShellText.NetworkWord)
+        {
+            return Usage(ShellText.IsolationUsage);
+        }
+
+        return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.IsolationNetworkLand)
+            : IsolationNetworks.TryParse(rest, out var mode) ? new ShellCommandArgs(ShellVerb.IsolationNetworkSet, IsolationNetworks.Name(mode))
+            : Usage(ShellText.IsolationNetworkUsage);
+    }
 
     /// <summary>
     /// <c>police &lt;name&gt; on|off</c> (2026-12-04, the user's pick): a switchable jurisdiction and on or off; <c>paths</c> and <c>trusted</c>

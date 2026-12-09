@@ -119,7 +119,7 @@ public partial class ChatScreenTests
             i =>
             {
                 PushLine(i, "/webui");
-                i.Push(Keys.Char(WebUiText.CopyKey), Keys.Escape);
+                i.Push(Keys.Alt(WebUiText.CopyKey), Keys.Escape);
             },
             i => PushLine(i, "/exit"));
 
@@ -224,7 +224,7 @@ public partial class ChatScreenTests
             i =>
             {
                 PushLine(i, "/webui");
-                i.Push(Keys.Char(WebUiText.CopyKey), Keys.Char(WebUiText.CopyKey), Keys.Escape);
+                i.Push(Keys.Alt(WebUiText.CopyKey), Keys.Alt(WebUiText.CopyKey), Keys.Escape);
             },
             i => PushLine(i, "/exit"));
 

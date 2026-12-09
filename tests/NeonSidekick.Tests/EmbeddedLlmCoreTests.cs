@@ -91,7 +91,7 @@ public class EmbeddedLlmCoreTests
             Assert.Matches("^[0-9a-f]{64}$", model.Model.Sha256);
             Assert.EndsWith(".gguf", model.Model.Name);
             Assert.True(model.Model.Bytes > 1_000_000_000, model.Model.Name);
-            Assert.Matches("^[0-9a-f]{64}$", model.Mmproj.Sha256);   // every model reads images (Qwen3.8, text only, left the same day)
+            Assert.Matches("^[0-9a-f]{64}$", model.Mmproj!.Sha256);   // every model reads images (Qwen3.8, text only, left the same day)
             Assert.EndsWith(".gguf", model.Mmproj.Name);
             Assert.Contains("mmproj", model.Mmproj.Name, StringComparison.OrdinalIgnoreCase);
             Assert.True(model.Mmproj.Bytes > 100_000_000, model.Mmproj.Name);
@@ -138,7 +138,7 @@ public class EmbeddedLlmCoreTests
     {
         var e4b = EmbeddedModelCatalog.Find("gemma-4-e4b-qat")!;
         Assert.Equal("https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf", EmbeddedModelCatalog.Url(e4b, e4b.Model).AbsoluteUri);
-        Assert.Equal("https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/mmproj-F16.gguf", EmbeddedModelCatalog.Url(e4b, e4b.Mmproj).AbsoluteUri);
+        Assert.Equal("https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/mmproj-F16.gguf", EmbeddedModelCatalog.Url(e4b, e4b.Mmproj!).AbsoluteUri);
         Assert.Equal("https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/mtp-gemma-4-E4B-it.gguf", EmbeddedModelCatalog.Url(e4b, e4b.Drafter!).AbsoluteUri);
         Assert.Equal(4_215_695_776L + 990_372_672L + 59_678_016L, EmbeddedModelCatalog.TotalBytes(e4b));   // the drafter counts (2026-09-29)
         Assert.Equal("5.3 GB", ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(e4b)));
@@ -162,13 +162,13 @@ public class EmbeddedLlmCoreTests
         var nvfp4 = EmbeddedModelCatalog.Find("qwen3.8-27b-nvfp4-compact-low")!;
         Assert.Equal(("Qwen3.8 27B NVFP4", "COMPACT-LOW"), (nvfp4.Display, nvfp4.Quant));
         Assert.Equal("https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/resolve/bcd7a7d3e251d4ec0fd15c72584b5eb9e0981383/Qwen3.8-27B-NVFP4-MTP-COMPACT-LOW.gguf", EmbeddedModelCatalog.Url(nvfp4, nvfp4.Model).AbsoluteUri);
-        Assert.Equal("https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/resolve/bcd7a7d3e251d4ec0fd15c72584b5eb9e0981383/mmproj-BF16.gguf", EmbeddedModelCatalog.Url(nvfp4, nvfp4.Mmproj).AbsoluteUri);
+        Assert.Equal("https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/resolve/bcd7a7d3e251d4ec0fd15c72584b5eb9e0981383/mmproj-BF16.gguf", EmbeddedModelCatalog.Url(nvfp4, nvfp4.Mmproj!).AbsoluteUri);
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Repository == nvfp4.Repository), m => Assert.Equal(nvfp4.Mmproj, m.Mmproj));
         var gemma31 = EmbeddedModelCatalog.Find("gemma-4-31b-qat-uncensored")!;
         Assert.Equal("https://huggingface.co/HauhauCS/Gemma4-31B-QAT-Uncensored-HauhauCS-Balanced-MTP/resolve/9654466e82d83f5ebfe1518a369bc5900873abb1/mtp-gemma-4-31B-it.gguf", EmbeddedModelCatalog.Url(gemma31, gemma31.Drafter!).AbsoluteUri);
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Repository == "unsloth/gemma-4-26B-A4B-it-GGUF"), m => Assert.Equal(EmbeddedModelCatalog.Find("gemma-4-26b-a4b")!.Drafter, m.Drafter));   // one repository, one drafter
         var balanced = EmbeddedModelCatalog.Find("gemma-4-12b-qat-uncensored")!;
-        Assert.Equal("https://huggingface.co/HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced/resolve/ae8045ac2bd216293ca49a3065da2c942dde4b68/mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf", EmbeddedModelCatalog.Url(balanced, balanced.Mmproj).AbsoluteUri);
+        Assert.Equal("https://huggingface.co/HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced/resolve/ae8045ac2bd216293ca49a3065da2c942dde4b68/mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf", EmbeddedModelCatalog.Url(balanced, balanced.Mmproj!).AbsoluteUri);
         var bf16 = EmbeddedModelCatalog.Find("gemma-4-12b-bf16")!;
         Assert.Equal("https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/resolve/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-BF16.gguf", EmbeddedModelCatalog.Url(bf16, bf16.Model).AbsoluteUri);
         Assert.Equal(("BF16", "UD-Q5_K_XL", "UD-Q6_K_XL"), (bf16.Quant, EmbeddedModelCatalog.Find("gemma-4-12b-q5")!.Quant, EmbeddedModelCatalog.Find("gemma-4-12b-q6")!.Quant));
@@ -178,7 +178,7 @@ public class EmbeddedLlmCoreTests
         var muse = EmbeddedModelCatalog.Find("muse-glimmer-30b")!;
         const string museBase = "https://huggingface.co/unsloth/Muse-Glimmer-30B-GGUF/resolve/faa5b025c584459c13febfa5c59883516710ae39/";
         Assert.Equal(museBase + "Muse-Glimmer-30B-UD-Q4_K_XL.gguf", EmbeddedModelCatalog.Url(muse, muse.Model).AbsoluteUri);
-        Assert.Equal(museBase + "mmproj-Muse-Glimmer-30B-Q8_0.gguf", EmbeddedModelCatalog.Url(muse, muse.Mmproj).AbsoluteUri);
+        Assert.Equal(museBase + "mmproj-Muse-Glimmer-30B-Q8_0.gguf", EmbeddedModelCatalog.Url(muse, muse.Mmproj!).AbsoluteUri);
         Assert.Equal(museBase + "dflash-kquant.gguf", EmbeddedModelCatalog.Url(muse, muse.Drafter!).AbsoluteUri);
         Assert.Equal(15_878_222_368L + 2_051_685_088L + 1_631_205_312L, EmbeddedModelCatalog.TotalBytes(muse));
         Assert.Equal(["19.6 GB", "25.5 GB"],
@@ -190,7 +190,7 @@ public class EmbeddedLlmCoreTests
         var museUncensored = EmbeddedModelCatalog.Find("muse-glimmer-30b-uncensored")!;
         const string trevorBase = "https://huggingface.co/TrevorJS/Muse-Glimmer-30B-uncensored-GGUF/resolve/ce4ff13f8b7794f558f5655a17fdefae19fa0200/";
         Assert.Equal(trevorBase + "Muse-Glimmer-30B-abliterated-s1.0-Q4_K_M.gguf", EmbeddedModelCatalog.Url(museUncensored, museUncensored.Model).AbsoluteUri);
-        Assert.Equal(trevorBase + "mmproj-Muse-Glimmer-30B-abliterated-s1.0-F16.gguf", EmbeddedModelCatalog.Url(museUncensored, museUncensored.Mmproj).AbsoluteUri);
+        Assert.Equal(trevorBase + "mmproj-Muse-Glimmer-30B-abliterated-s1.0-F16.gguf", EmbeddedModelCatalog.Url(museUncensored, museUncensored.Mmproj!).AbsoluteUri);
         Assert.Null(museUncensored.Drafter);
         Assert.True(museUncensored.Uncensored);
         Assert.True(museUncensored.ToolCalls);
@@ -224,7 +224,7 @@ public class EmbeddedLlmCoreTests
         var weightsPaths = EmbeddedModelCatalog.Models.Select(m => EmbeddedModelCatalog.WeightsSpec(dir, m).Path).ToList();
         Assert.Equal(50, weightsPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         var shared = EmbeddedModelCatalog.Models
-            .SelectMany(m => new[] { (m.Mmproj, EmbeddedModelCatalog.MmprojSpec(dir, m).Path), (m.Drafter, EmbeddedModelCatalog.DrafterSpec(dir, m)?.Path) })
+            .SelectMany(m => new[] { (m.Mmproj!, EmbeddedModelCatalog.MmprojSpec(dir, m)!.Path), (m.Drafter, EmbeddedModelCatalog.DrafterSpec(dir, m)?.Path) })
             .Where(f => f.Item1 is not null)
             .Select(f => (Sha: f.Item1!.Sha256, Path: f.Item2!))
             .ToList();

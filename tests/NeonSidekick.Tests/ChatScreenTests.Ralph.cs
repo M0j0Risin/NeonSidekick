@@ -1142,7 +1142,7 @@ public partial class ChatScreenTests
     {
         RalphPlan();
         _console.Profile.Width = 160;
-        RalphFixture(Line("/plan open"), Answer(Keys.Char(PlanText.RalphKey)), Yes, Line("/exit"));
+        RalphFixture(Line("/plan open"), Answer(Keys.Alt(PlanText.RalphKey)), Yes, Line("/exit"));
         RalphPass("1", "blocked", "Need a name.");
 
         string output = await RunAsync();

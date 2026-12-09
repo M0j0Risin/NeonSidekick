@@ -344,6 +344,17 @@ public static class Keys
     /// <summary>A key with Control held.</summary>
     public static ConsoleKeyInfo Ctrl(ConsoleKey key) => new('\0', key, false, false, true);
 
+    /// <summary>
+    /// <paramref name="c"/> typed with Alt (2026-12-09, Item #11: a pane that filters or finds presses its buttons with Alt+letter), its
+    /// <see cref="ConsoleKey"/> the letter's or digit's as Windows sends it.
+    /// </summary>
+    public static ConsoleKeyInfo Alt(char c)
+    {
+        char lower = char.ToLowerInvariant(c);
+        var key = lower is >= 'a' and <= 'z' ? ConsoleKey.A + (lower - 'a') : lower is >= '0' and <= '9' ? ConsoleKey.D0 + (lower - '0') : ConsoleKey.None;
+        return new(c, key, false, true, false);
+    }
+
     /// <summary>A key with Shift held (Shift+arrow extends the input line's selection).</summary>
     public static ConsoleKeyInfo Shift(ConsoleKey key) => new('\0', key, true, false, false);
 

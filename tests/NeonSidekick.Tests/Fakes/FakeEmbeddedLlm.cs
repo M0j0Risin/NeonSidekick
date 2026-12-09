@@ -26,6 +26,11 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
 
     public string ModelsDirectory { get; init; } = @"C:\home\models\llm";
 
+    /// <summary>Called by <see cref="ReloadCatalog"/> (your catalog's Forget and install, Item #18); the fake's catalog stays as set.</summary>
+    public Action? OnReload { get; set; }
+
+    public void ReloadCatalog() => OnReload?.Invoke();
+
     public string LlamaDirectory { get; init; } = @"C:\home\llama";
 
     public EmbeddedServerInfo? Running { get; private set; }

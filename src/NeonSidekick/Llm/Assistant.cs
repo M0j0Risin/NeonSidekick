@@ -1835,12 +1835,12 @@ public sealed class Assistant
 
     /// <summary>
     /// Appended to the <c>Model error:</c> notice when a request with pictures was dropped and no retry could help:
-    /// <c> — the request was 118 MB with 54 pictures; /compact prune takes older pictures out, and LLM picture keep
+    /// <c> — the request was 118 MB with 54 pictures; /compact takes older pictures out, and LLM picture keep
     /// (/settings › Client › LLM) caps them</c>. Pinned.
     /// </summary>
     public static string OversizedRequestHint(long bytes, int pictures) =>
         " — the request was " + PictureBudget.FormatMegabytes(bytes) + " with " + pictures.ToString(CultureInfo.InvariantCulture) + (pictures == 1 ? " picture" : " pictures")
-        + "; /compact prune takes older pictures out, and LLM max images (/settings › Client › LLM) caps them";
+        + "; /compact takes older pictures out, and LLM max images (/settings › Client › LLM) caps them";   // "/compact prune" until 2026-12-09 (Item #22): no such form; either mode drops them
 
     /// <summary>
     /// Whether a failure's explanation is a chat template rejecting the <c>tool</c> role:

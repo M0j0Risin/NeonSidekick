@@ -108,6 +108,7 @@ internal static class HelpFiles
             new(HelpFileScope.Home, "models/", "the downloaded speech models: Whisper, Silero, Vosk and Kokoro, fetched on first use"),
             new(HelpFileScope.Home, "models/llm/<id>/", "the embedded model's weights, a folder per catalog model", "`/server`"),
             new(HelpFileScope.Home, "models/llm/" + EmbeddedLlm.EmbeddedModelCatalog.SharedFolderName + "/", "the projectors and drafters, one copy each for every model using it"),
+            new(HelpFileScope.Home, "models/llm/" + EmbeddedLlm.EmbeddedCatalogFile.CatalogFolderName + "/<owner>/<repo>.json", "your catalog: models installed from `/hf`, read beside the built-in ones", "`/hf`"),
             new(HelpFileScope.Home, "llama/<tag>-<backend>/", "the pinned llama.cpp runtime for each backend, downloaded on first use"),
             new(HelpFileScope.Home, UI.ThemeCatalog.DirectoryName + "/", "your own themes, a JSON file each, listed with the built-in ones", "`/theme`"),
             new(HelpFileScope.Home, Advisors.AdvisorTemplates.DirectoryName + "/<id>/", "your own advisor templates: `persona.md` and `advisor.json`, listed with the built-in ones", "`/advisor templates`"),

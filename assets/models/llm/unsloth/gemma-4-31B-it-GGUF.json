@@ -1,0 +1,37 @@
+{
+  "repository": "unsloth/gemma-4-31B-it-GGUF",
+  "revision": "c1ac76e99d5513b141e8adde7288b85c3f9c32ec",
+  "display": "Gemma 4 31B",
+  "card": "Gemma 4",
+  "mmproj": {
+    "name": "mmproj-F16.gguf",
+    "bytes": 1198957024,
+    "sha256": "6edcca228213c28d3567a35d22f849eea52d8360875093851959adf5d2f270eb"
+  },
+  "drafter": {
+    "name": "mtp-gemma-4-31B-it.gguf",
+    "bytes": 514687104,
+    "sha256": "5ae8b0117bed601e8924c6305bd5b0585de361d51f0e77091bcb4252cf1f27de"
+  },
+  "notes": "UD-Q4/Q5_K_XL, joined 2026-09-29. F16 projector, root MTP drafter. Sampling: Gemma 4's card.",
+  "builds": [
+    {
+      "id": "gemma-4-31b",
+      "quant": "UD-Q4_K_XL",
+      "file": {
+        "name": "gemma-4-31B-it-UD-Q4_K_XL.gguf",
+        "bytes": 18822970304,
+        "sha256": "9e92cb6236044c6a9870af406029c74a76e0571c157a6f95df724dcc8c7a1575"
+      }
+    },
+    {
+      "id": "gemma-4-31b-q5",
+      "quant": "UD-Q5_K_XL",
+      "file": {
+        "name": "gemma-4-31B-it-UD-Q5_K_XL.gguf",
+        "bytes": 21890429888,
+        "sha256": "abd37a1692ed4a6e7387a886cce871a8d4205359ce098de43f144146cf6455a3"
+      }
+    }
+  ]
+}

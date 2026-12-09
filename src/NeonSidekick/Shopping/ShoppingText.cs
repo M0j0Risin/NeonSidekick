@@ -584,7 +584,7 @@ public static class ShoppingText
     /// which also gives the filter's keys while one is typed (2026-10-16: <c>Esc = back</c> was no ending <see cref="UI.MenuFilter.Hint"/> knew,
     /// so a typed filter kept <c>x = forget…</c> and never named Backspace). Pinned.
     /// </summary>
-    public const string AddKeys = "Enter = add (the first row types new ones) · x = forget a bought line · Esc = back";
+    public const string AddKeys = "Enter = add (the first row types new ones) · Alt + x forget a bought line · Esc = back";
 
     /// <summary>The add page's caption with nothing bought yet. Pinned.</summary>
     public const string NothingBoughtYet = "Lines ticked and cleared are remembered here, to add again.";

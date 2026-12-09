@@ -268,14 +268,14 @@ public static class PlanText
     /// </summary>
     public static string PickerKeys(PlanPickMode mode, bool ralphButton)
     {
-        string ralph = ralphButton ? "l = Ralph loop · " : "";
+        string ralph = ralphButton ? " · l Ralph loop" : "";
         return mode switch
         {
-            PlanPickMode.Talk => "Enter = talk · o = open · " + ralph + UI.MenuFilter.TypeOrShiftAndCloseKeys,
-            PlanPickMode.Ralph => "Enter = Ralph loop · o = open · c = talk · " + UI.MenuFilter.TypeOrShiftAndCloseKeys,
+            PlanPickMode.Talk => "Enter = talk · Alt + o open" + ralph + " · " + UI.MenuFilter.TypeAndCloseKeys,
+            PlanPickMode.Ralph => "Enter = Ralph loop · Alt + o open · c talk · " + UI.MenuFilter.TypeAndCloseKeys,
             // Bare /plan edit (2026-10-20): Enter alone, no buttons, so the template it lists is never opened or run as a plan.
-            PlanPickMode.Edit => "Enter = edit in its app · " + UI.MenuFilter.TypeOrShiftAndCloseKeys,
-            _ => "Enter = open · c = talk · " + ralph + UI.MenuFilter.TypeOrShiftAndCloseKeys,
+            PlanPickMode.Edit => "Enter = edit in its app · " + UI.MenuFilter.TypeAndCloseKeys,
+            _ => "Enter = open · Alt + c talk" + ralph + " · " + UI.MenuFilter.TypeAndCloseKeys,
         };
     }
 

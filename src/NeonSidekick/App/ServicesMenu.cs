@@ -18,7 +18,7 @@ internal sealed class ServicesMenu
 {
     public const string Title = ServiceText.Glyph + " Services";
 
-    public const string Keys = "Enter = open · r = refresh · c = computer · ←/→ states · " + MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string Keys = "Enter = open · ←/→ states · Alt + r refresh · c computer · " + MenuFilter.TypeAndCloseKeys;
 
     public static readonly IReadOnlyList<string> TabTitles = ["Running", "Stopped", "Failed", "All"];
 

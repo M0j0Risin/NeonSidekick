@@ -1,0 +1,329 @@
+using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.HuggingFace;
+using NeonSidekick.Llm;
+using NeonSidekick.UI;
+using Spectre.Console;
+
+namespace NeonSidekick.App;
+
+/// <summary>
+/// The install from <c>/hf</c> (2026-12-09, Item #18, the user's asks: "surely we can do better" than a yes/no; the approved mockups): <c>⬇ install</c>
+/// (Alt+I) on a quant in no catalog opens a page over the pane that shows what the install will make, each part changeable in place: the name
+/// (typed), the weights, the vision projector, the drafter and the sampling (pickers), the fit and the download worked out again after each
+/// change. Install writes the entry into your catalog (<see cref="EmbeddedCatalogFile.SaveYours"/>), reads the catalog again and starts the download
+/// through the screen's Install only; Esc writes nothing. A quant already in a catalog installs at once (Item #19's Install only).
+/// </summary>
+internal sealed partial class HfMenu
+{
+    private enum InstallRow
+    {
+        Name,
+        Weights,
+        Vision,
+        Drafter,
+        Sampling,
+        Install,
+        Cancel,
+    }
+
+    // A quant's ⬇ install (Item #18): the pane closes, the loop opens the review page (or Install only) over the menu pane.
+    private int? _installPick;
+
+    /// <summary>The Files tab's ⬇ install: hidden with no quant under the cursor or the quant installed; Alt+I under Item #11's rule.</summary>
+    private InfoButton InstallButton(RepoPage state) =>
+        new(HfText.InstallButton, new InfoKey(HfText.InstallKey), () => Models is not null && Embedded is not null && state.FileStops.Count > 0, stop =>
+        {
+            if (stop < 0 || stop >= state.FileQuants.Count)
+            {
+                return InfoStopResult.Ignored;
+            }
+
+            if (CatalogModel(state, stop) is { } model && Embedded is { } embedded && embedded.State(model).IsInstalled)
+            {
+                _info.Status(MenuPane.NoticeKind.Notice, HfText.InstallAlready);
+                return InfoStopResult.Stay;
+            }
+
+            _installPick = stop;
+            return InfoStopResult.Close;
+        });
+
+    /// <summary>
+    /// The install of the quant at <paramref name="stop"/>: Install only for a catalogued quant (no review page), else the review page. True when the
+    /// install started (the page's notice says where the model will show).
+    /// </summary>
+    private async Task InstallAsync(RepoPage state, int stop, CancellationToken cancellationToken)
+    {
+        if (Models is not { } models || Embedded is not { } embedded)
+        {
+            return;
+        }
+
+        if (CatalogModel(state, stop) is { } catalogued)
+        {
+            // In a catalog already (Item #19): Install only, the 🚫 question first.
+            if (await AnywayAsync(models, embedded, Fit().Mark(state.Repo, catalogued.Model.Bytes), EmbeddedModelCatalog.TotalBytes(catalogued),
+                embedded.BytesToDownload(catalogued, Fit().Effective.EmbeddedDrafter), cancellationToken).ConfigureAwait(false) && models.InstallOnly is { } only)
+            {
+                await only(catalogued, cancellationToken).ConfigureAwait(false);
+                _pane.Notice(HfText.InstallStarted(catalogued.Display + " " + catalogued.Quant));
+            }
+
+            return;
+        }
+
+        try
+        {
+            await ReviewAsync(models, embedded, state, state.FileQuants[stop], cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _pane.Close();
+        }
+    }
+
+    private async Task<bool> AnywayAsync(SettingsMenu models, IEmbeddedLlm embedded, FitMark? mark, long needs, long download, CancellationToken cancellationToken) =>
+        mark != FitMark.WontFit || embedded.GpuBytes() is not { } gpu
+        || await models.AskWontFitAsync(EmbeddedLlmText.WontFitQuestion(gpu, Fit().Effective, needs), download, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>The review page's loop: the rows, each change, Install or Esc.</summary>
+    private async Task ReviewAsync(SettingsMenu models, IEmbeddedLlm embedded, RepoPage state, HfQuant quant, CancellationToken cancellationToken)
+    {
+        var repo = state.Repo;
+        if (HfInstall.Problem(repo, quant, _fit().Local) is { } problem)
+        {
+            _pane.Error(problem);
+            return;
+        }
+
+        var sampling = await HfInstall.FindSamplingAsync(_hub, repo, quant, cancellationToken).ConfigureAwait(false);
+        var found = sampling;
+        string name = HfInstall.DefaultName(repo.Id);
+        var plan = new HfInstallPlan(repo, quant, name, HfInstall.UniqueId(HfInstall.IdOf(name, quant.Label), embedded.Catalog),
+            HfInstall.SuggestedVision(repo.Quants.Mmproj), HfInstall.SuggestedDrafter(repo.Quants.Drafters, quant), sampling);
+        int cursor = 0;
+        string title = HfText.Title + " › " + repo.Id + " › " + HfText.InstallTitle;
+        while (true)
+        {
+            var (rows, acts, notes, fitLine, download, mark, needs) = ReviewRows(plan, embedded);
+            var page = new MenuPage(title, rows, HfText.InstallKeys)
+            {
+                Notes = notes,
+                Footer = (_, _) => new MenuFooter(HfText.InstallBand(plan.Id)),
+                Buttons = [new MenuButton(HfText.InstallButton, HfText.InstallPageKey) { Hidden = true, OnAnyPage = true }],
+            };
+            int at = acts.FindIndex(a => a.Row == (InstallRow)cursor);
+            if (await _pane.PickAsync(page, acts[Math.Max(0, at)].Index, cancellationToken).ConfigureAwait(false) is not { } pick)
+            {
+                return;   // Esc: nothing written
+            }
+
+            var act = pick.Button == 0 ? InstallRow.Install : acts.FirstOrDefault(a => a.Index == pick.Row).Row;
+            if (pick.Button < 0 && acts.All(a => a.Index != pick.Row))
+            {
+                continue;   // a note
+            }
+
+            cursor = (int)act;
+            switch (act)
+            {
+                case InstallRow.Cancel:
+                    return;
+                case InstallRow.Name:
+                    if (Input is { } input && await _pane.EditAsync(new MenuPage(title + " › " + HfText.NameRow, [Markup.Escape(plan.Name)], SettingsMenu.EditKeys), 0, input, plan.Name,
+                        allowEmpty: false, cancellationToken).ConfigureAwait(false) is InputResult.Submitted { Text: var typed } && typed.Trim().Length > 0)
+                    {
+                        string id = HfInstall.UniqueId(HfInstall.IdOf(typed.Trim(), plan.Quant.Label), embedded.Catalog);
+                        plan = plan with { Name = typed.Trim(), Id = id };
+                    }
+
+                    break;
+                case InstallRow.Weights:
+                    if (await PickQuantAsync(title, plan, cancellationToken).ConfigureAwait(false) is { } picked)
+                    {
+                        plan = plan with
+                        {
+                            Quant = picked,
+                            Id = HfInstall.UniqueId(HfInstall.IdOf(plan.Name, picked.Label), embedded.Catalog),
+                            Drafter = HfInstall.SuggestedDrafter(repo.Quants.Drafters, picked),
+                        };
+                    }
+
+                    break;
+                case InstallRow.Vision:
+                    plan = plan with { Vision = await PickFileAsync(title + " › " + HfText.VisionRow, HfText.VisionNone, repo.Quants.Mmproj, plan.Vision, f => HfInstall.Precision(f.Path) ?? "", cancellationToken).ConfigureAwait(false) ?? plan.Vision };
+                    if (_noneChosen)
+                    {
+                        plan = plan with { Vision = null };
+                    }
+
+                    break;
+                case InstallRow.Drafter:
+                    plan = plan with { Drafter = await PickFileAsync(title + " › " + HfText.DrafterRow, HfText.DrafterNone, repo.Quants.Drafters, plan.Drafter, f => HfInstall.IsDFlash(f.Path) ? "DFlash" : "MTP", cancellationToken).ConfigureAwait(false) ?? plan.Drafter };
+                    if (_noneChosen)
+                    {
+                        plan = plan with { Drafter = null };
+                    }
+
+                    break;
+                case InstallRow.Sampling:
+                    if (await PickSamplingAsync(title, found, plan.Sampling, cancellationToken).ConfigureAwait(false) is { } chosen)
+                    {
+                        plan = plan with { Sampling = chosen };
+                    }
+
+                    break;
+                case InstallRow.Install:
+                    if (await InstallPlanAsync(models, embedded, plan, download, mark, needs, cancellationToken).ConfigureAwait(false))
+                    {
+                        return;
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    // A file picker's "none" row picked (the pickers return null for both Esc and none; this tells them apart).
+    private bool _noneChosen;
+
+    /// <summary>
+    /// The page's rows: the fit line and a blank (notes), the five choices, a blank, the download line (a note), a blank, Install and Cancel. With
+    /// each choice's row index, the note rows, and the figures Install needs.
+    /// </summary>
+    private (List<string> Rows, List<(InstallRow Row, int Index)> Acts, HashSet<int> Notes, string FitLine, long Download, FitMark? Mark, long Needs) ReviewRows(HfInstallPlan plan, IEmbeddedLlm embedded)
+    {
+        var fit = Fit();
+        var effective = fit.Effective;
+        long weights = HfInstall.PartsOf(plan.Repo, plan.Quant).Sum(f => f.Bytes ?? 0);
+        long vision = plan.Vision?.Bytes ?? 0;
+        long? drafter = plan.Drafter is { } d ? d.Bytes ?? 0 : null;
+        long needs = EmbeddedFit.LoadBytes(weights, vision, drafter, effective);
+        var mark = fit.HasMarks ? EmbeddedFit.Mark(needs, effective, fit.GpuBytes, fit.Backend) : null;
+        bool OnDisk(HfFile f) => f.Sha256 is { } sha && File.Exists(Path.Combine(EmbeddedModelCatalog.SharedFolder(embedded.ModelsDirectory), SharedName(sha, f)));
+        long download = HfInstall.DownloadBytes(plan, OnDisk);
+        string fitLine = HfText.InstallFitLine(mark, needs, fit.GpuBytes);
+        long? free = FreeBytes(embedded.ModelsDirectory);
+
+        var rows = new List<string> { Theme.DimMarkup(fitLine), "" };
+        var acts = new List<(InstallRow, int)>();
+        void Row(InstallRow row, string label, string value, string note)
+        {
+            acts.Add((row, rows.Count));
+            rows.Add(Markup.Escape(label.PadRight(HfText.InstallLabelWidth) + value) + (note.Length > 0 ? "  " + Theme.DimMarkup(note) : ""));
+        }
+
+        int parts = HfInstall.PartsOf(plan.Repo, plan.Quant).Count;
+        Row(InstallRow.Name, HfText.NameRow, plan.Name, HfText.NameNote);
+        Row(InstallRow.Weights, HfText.WeightsRow, plan.Quant.Label + (parts > 1 ? $" · {parts} parts" : "") + " · " + Speech.ModelStore.SizeLabel(weights), "");
+        Row(InstallRow.Vision, HfText.VisionRow, plan.Vision is { } v ? HfQuants.FileName(v.Path) + " · " + Speech.ModelStore.SizeLabel(v.Bytes ?? 0) + (OnDisk(v) ? " · " + HfText.OnDisk : "") : HfText.VisionNone, "");
+        Row(InstallRow.Drafter, HfText.DrafterRow, plan.Drafter is { } dr ? (HfInstall.IsDFlash(dr.Path) ? "DFlash" : "MTP") + " · " + HfQuants.FileName(dr.Path) + " · " + Speech.ModelStore.SizeLabel(dr.Bytes ?? 0) + (OnDisk(dr) ? " · " + HfText.OnDisk : "") : HfText.DrafterNone, "");
+        Row(InstallRow.Sampling, HfText.SamplingRow, plan.Sampling.Name + " · " + plan.Sampling.Values, HfText.SamplingFromWords(plan.Sampling));
+        rows.Add("");
+        bool room = free is not { } f2 || f2 >= download;
+        string downloadLine = HfText.InstallDownloadLine(download, embedded.ModelsDirectory, free);
+        rows.Add(room ? Theme.DimMarkup(downloadLine) : Theme.ColorMarkup(Theme.Bad, downloadLine));
+        rows.Add("");
+        acts.Add((InstallRow.Install, rows.Count));
+        rows.Add(Markup.Escape(HfText.InstallButton));
+        acts.Add((InstallRow.Cancel, rows.Count));
+        rows.Add(Markup.Escape(HfText.CancelRow));
+        var notes = Enumerable.Range(0, rows.Count).Where(i => acts.All(a => a.Item2 != i)).ToHashSet();
+        return (rows, acts, notes, fitLine, download, mark, needs);
+    }
+
+    // A shared file's name in _shared (EmbeddedModelCatalog.SharedPath's rule) for the on-disk check.
+    private static string SharedName(string sha, HfFile file) =>
+        Path.GetFileName(EmbeddedModelCatalog.SharedPath("x", new EmbeddedFile(HfQuants.FileName(file.Path), file.Bytes ?? 0, sha)));
+
+    /// <summary>The free space on the models folder's drive, or null when it can't be read.</summary>
+    private static long? FreeBytes(string folder)
+    {
+        try
+        {
+            return Path.GetPathRoot(Path.GetFullPath(folder)) is { Length: > 0 } root ? new DriveInfo(root).AvailableFreeSpace : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Install (Item #18): refused with too little room (nothing written), the 🚫 question for a model that won't fit, then the entry written into
+    /// your catalog, the catalog read again and the download started through the screen's Install only. True when it started.
+    /// </summary>
+    private async Task<bool> InstallPlanAsync(SettingsMenu models, IEmbeddedLlm embedded, HfInstallPlan plan, long download, FitMark? mark, long needs, CancellationToken cancellationToken)
+    {
+        if (FreeBytes(embedded.ModelsDirectory) is { } free && free < download)
+        {
+            _pane.Error(HfText.InstallNoRoom(download, free));
+            return false;
+        }
+
+        if (!await AnywayAsync(models, embedded, mark, needs, download, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        EmbeddedCatalogFile.SaveYours(embedded.ModelsDirectory, HfInstall.Entry(plan));
+        embedded.ReloadCatalog();
+        if (EmbeddedModelCatalog.Find(plan.Id, embedded.Catalog) is not { } model)
+        {
+            _pane.Error(HfText.InstallNotRead);
+            return false;
+        }
+
+        if (models.InstallOnly is { } only)
+        {
+            await only(model, cancellationToken).ConfigureAwait(false);
+        }
+
+        _pane.Notice(HfText.InstallStarted(model.Display + " " + model.Quant));
+        return true;
+    }
+
+    /// <summary>The Weights picker: the repo's quants in no catalog, their sizes; null for Esc.</summary>
+    private async Task<HfQuant?> PickQuantAsync(string title, HfInstallPlan plan, CancellationToken cancellationToken)
+    {
+        var local = _fit().Local;
+        var quants = plan.Repo.Quants.Quants.Where(q => local.EntryFor(plan.Repo, q) is null && !HfQuants.IsForkOnly(q.Label)).ToList();
+        var rows = quants.Select(q => Markup.Escape(q.Title.PadRight(16) + Speech.ModelStore.SizeLabel(q.Bytes ?? 0))).ToList();
+        var page = new MenuPage(title + " › " + HfText.WeightsRow, rows, SettingsMenu.PickKeys);
+        return await _pane.PickAsync(page, Math.Max(0, quants.IndexOf(plan.Quant)), cancellationToken).ConfigureAwait(false) is { Button: < 0, Row: var row } && row >= 0 && row < quants.Count
+            ? quants[row] : null;
+    }
+
+    /// <summary>A side-file picker (Vision, Drafter): <paramref name="none"/> first, then each file with its kind and size; null for Esc or none (<see cref="_noneChosen"/> tells which).</summary>
+    private async Task<HfFile?> PickFileAsync(string title, string none, IReadOnlyList<HfFile> files, HfFile? now, Func<HfFile, string> kind, CancellationToken cancellationToken)
+    {
+        _noneChosen = false;
+        var rows = new List<string> { Markup.Escape(none) };
+        rows.AddRange(files.Select(f => Markup.Escape(kind(f).PadRight(8) + HfQuants.FileName(f.Path) + " · " + Speech.ModelStore.SizeLabel(f.Bytes ?? 0))));
+        var page = new MenuPage(title, rows, SettingsMenu.PickKeys);
+        int at = now is null ? 0 : 1 + files.ToList().IndexOf(now);
+        if (await _pane.PickAsync(page, Math.Max(0, at), cancellationToken).ConfigureAwait(false) is not { Button: < 0, Row: var row })
+        {
+            return null;
+        }
+
+        _noneChosen = row == 0;
+        return row >= 1 && row <= files.Count ? files[row - 1] : null;
+    }
+
+    /// <summary>The Sampling picker: what the chain found first, then every built-in card, then llama.cpp's defaults; null for Esc.</summary>
+    private async Task<HfSampling?> PickSamplingAsync(string title, HfSampling found, HfSampling now, CancellationToken cancellationToken)
+    {
+        var choices = new List<HfSampling> { found };
+        choices.AddRange(SamplingCards.All.Where(c => c.Name != found.BuiltInCard).Select(c => HfInstall.FromCard(c, HfSamplingFrom.Picked, null)));
+        if (found.From != HfSamplingFrom.LlamaDefaults)
+        {
+            choices.Add(HfInstall.Defaults() with { From = HfSamplingFrom.Picked });
+        }
+
+        var rows = choices.Select((c, i) => Markup.Escape(c.Name.PadRight(28) + c.Values) + (i == 0 ? "  " + Theme.DimMarkup(HfText.FoundWord) : "")).ToList();
+        var page = new MenuPage(title + " › " + HfText.SamplingRow, rows, SettingsMenu.PickKeys);
+        int at = Math.Max(0, choices.FindIndex(c => c.Name == now.Name));
+        return await _pane.PickAsync(page, at, cancellationToken).ConfigureAwait(false) is { Button: < 0, Row: var row } && row >= 0 && row < choices.Count ? choices[row] : null;
+    }
+}

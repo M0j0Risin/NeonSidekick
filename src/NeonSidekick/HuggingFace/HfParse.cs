@@ -55,7 +55,14 @@ public static partial class HfParse
             : new List<string>();
         var files = e.TryGetProperty("siblings", out var s) && s.ValueKind == JsonValueKind.Array
             ? s.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && Text(x, "rfilename") is not null)
-                .Select(x => new HfFile(Text(x, "rfilename")!, Size(x, "size") is { } size ? size : x.TryGetProperty("lfs", out var lfs) && lfs.ValueKind == JsonValueKind.Object ? Size(lfs, "size") : null))
+                .Select(x =>
+                {
+                    var lfs = x.TryGetProperty("lfs", out var l) && l.ValueKind == JsonValueKind.Object ? l : default;
+                    bool isLfs = lfs.ValueKind == JsonValueKind.Object;
+                    // The LFS object's SHA-256 (Item #18), 64 hex only, lowercase: the file's own, what a download is checked against.
+                    string? sha = isLfs && Text(lfs, "sha256") is { Length: 64 } hex && hex.All(char.IsAsciiHexDigit) ? hex.ToLowerInvariant() : null;
+                    return new HfFile(Text(x, "rfilename")!, Size(x, "size") is { } size ? size : isLfs ? Size(lfs, "size") : null, sha);
+                })
                 .ToList()
             : new List<HfFile>();
 
@@ -112,6 +119,8 @@ public static partial class HfParse
         // read 1.9B. SideArchitectures can't catch it (the drafter's architecture is the main model's). When the repo has a drafter, the name
         // gives a size and the header's total is under half of it, the name's size is taken (marked "(from the name)"); the context and template
         // are the main model's and stay. The drafter condition keeps a small distill named "0.6B … from 32B" on its own header's count.
+        // The commit (Item #18): the answer's sha, 40 hex only.
+        repo = repo with { Revision = Text(e, "sha") is { Length: 40 } commit && commit.All(char.IsAsciiHexDigit) ? commit.ToLowerInvariant() : null };
         return repo.Drafter && fromName is { } named && total is { } read && read < named / 2
             ? repo with { Params = named, ParamsFromName = true }
             : repo;

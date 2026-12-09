@@ -129,7 +129,7 @@ public static partial class UsageText
     public const char BenchRunKey = 'r';
 
     /// <summary>The run button's key in the hints: the stops' and, with none in view, the tab's own part.</summary>
-    public const string BenchRunKeys = "r = run";
+    public const string BenchRunKeys = "Alt + r run";   // Alt since 2026-12-09 (Item #11): the pane finds
 
     /// <summary>The run picker's title, under the pane's crumb.</summary>
     public const string BenchRunTitle = Label + " › " + BenchTabTitle + " › Run";

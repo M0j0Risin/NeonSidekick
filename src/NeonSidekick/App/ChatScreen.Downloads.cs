@@ -62,6 +62,53 @@ internal sealed partial class ChatScreen
     // cancelled by the pane's close).
     private CancellationToken _lifetime;
 
+    /// <summary>
+    /// The model page's <i>Install only</i> (2026-12-09, Item #19): an install-only pick behind the queue, as <c>/downloads</c>' resume makes one;
+    /// the same model downloading or queued says so and starts nothing (<see cref="StartEmbeddedDownloadAsync"/>'s guard).
+    /// </summary>
+    private async Task InstallOnlyAsync(EmbeddedModel model, CancellationToken cancellationToken)
+    {
+        if (_session.Embedded is not { } embedded)
+        {
+            return;
+        }
+
+        if (DownloadingOrQueued(model))
+        {
+            _transcript.Notice(BackgroundJobText.AlreadyDownloading(model));
+            return;
+        }
+
+        await PickEmbeddedDownloadAsync(embedded, model, installed: null, installOnly: true, _lifetime).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The model page's <i>Stop the download</i> (Item #19): a queued pick of the model leaves the line; a running one pauses as <c>/downloads</c>' ⏸
+    /// does, its partial kept for a resume. Never <see cref="StopEmbeddedDownloadOfAsync"/>, the removal's stop.
+    /// </summary>
+    private Task StopDownloadKeepingAsync(EmbeddedModel model)
+    {
+        int[] queued;
+        int? running;
+        lock (_pickGate)
+        {
+            queued = [.. _embeddedQueue.Where(p => string.Equals(p.Model?.Id, model.Id, StringComparison.Ordinal)).Select(p => p.Row.Id)];
+            running = string.Equals(_runningPick?.Model?.Id, model.Id, StringComparison.Ordinal) ? _runningPick!.Row.Id : null;
+        }
+
+        foreach (int row in queued)
+        {
+            UnqueuePick(row);
+        }
+
+        if (running is int id)
+        {
+            DownloadRegistry.Current.Pause(id);
+        }
+
+        return Task.CompletedTask;
+    }
+
     /// <summary>Whether <paramref name="model"/> is downloading now or waits in the queue.</summary>
     private bool DownloadingOrQueued(EmbeddedModel model)
     {
@@ -399,7 +446,7 @@ internal sealed partial class ChatScreen
             return [(ModelStore.PartsPath(LlamaRelease.Folder(embedded.LlamaDirectory, pick.Backend ?? LlamaBackend.Cpu)), null)];
         }
 
-        var paths = new List<(string, EmbeddedFile?)> { (EmbeddedModelCatalog.WeightsSpec(embedded.ModelsDirectory, model).Path, null) };
+        var paths = EmbeddedModelCatalog.WeightSpecs(embedded.ModelsDirectory, model).Select(w => (w.Path, (EmbeddedFile?)null)).ToList();   // every part (Item #18)
         foreach (var file in EmbeddedModelCatalog.SharedFiles(model))
         {
             paths.Add((EmbeddedModelCatalog.SharedPath(embedded.ModelsDirectory, file), file));

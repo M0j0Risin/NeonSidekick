@@ -27,7 +27,13 @@ internal sealed partial class ChatScreen
 
         if (!_pane.Enabled)
         {
-            _flow.Notice(ToolsText.SwitchStateLine(field, _settings.Current));
+            // The row's line (2026-12-09, Item #22): a switch's on/off as before, any other row its value (LLM auto compact (%): 90 %), where
+            // SwitchStateLine read every field as on or off.
+            foreach (string line in ToolsMenu.LandingLines(field, _settings.Current, _settings.ProfileDirectory))
+            {
+                _flow.Notice(line);
+            }
+
             return SettingsChanges.None;
         }
 
@@ -44,7 +50,7 @@ internal sealed partial class ChatScreen
         {
             SlashCommand.Tools when args.Trim().Length > 0 => ToolsText.SwitchFieldHere(args),
             SlashCommand.Comfy when args.Trim().Length == 0 => ToolsText.SwitchField(ToolbarItems.Comfy),
-            SlashCommand.Shell when ShellCommand.Parse(args) is { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.ReadFoldersLand } landing => landing.Field,
+            SlashCommand.Shell when ShellCommand.Parse(args) is { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.ReadFoldersLand } landing => landing.Field,
             _ => null,
         };
         return field is { } landed && ToolsText.TabAndSubOf(landed) is not null ? landed : null;
@@ -93,10 +99,11 @@ internal sealed partial class ChatScreen
             case ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd when !IsolationHost.Windows:
                 sink.Notice(ShellText.ReadFoldersMacNotice);   // 2026-12-03 (plan reactive-taco item #2): Seatbelt reads any folder but the denied ones
                 return SettingsChanges.None;
-            case ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd when !IsolationHost.Backends.HasFlag(ShellBackends.Isolation):
+            case ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.IsolationNetworkLand or ShellVerb.IsolationNetworkSet or ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd
+                when !IsolationHost.Backends.HasFlag(ShellBackends.Isolation):
                 sink.Notice(ShellText.IsolationNoBackendNotice);   // 2026-12-03 (the review's #13): a fact about the system, not an error
                 return SettingsChanges.None;
-            case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.ReadFoldersLand:
+            case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.ReadFoldersLand:
                 return await LandAsync(parsed.Field!.Value, cancellationToken, reply).ConfigureAwait(false);
             case ShellVerb.ReadFolderAdd:
                 await AddReadFolderAsync(parsed.Value, sink, cancellationToken).ConfigureAwait(false);
@@ -104,7 +111,7 @@ internal sealed partial class ChatScreen
             case ShellVerb.PoliceSet when parsed.Value == ShellText.PoliceDetective && !IsolationHost.Backends.HasFlag(ShellBackends.Watch):
                 sink.Error(ShellText.PoliceDetectiveNotHere);   // 2026-12-02: no watch on a Mac
                 return SettingsChanges.None;
-            case ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.IsolationSet:
+            case ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.IsolationSet or ShellVerb.IsolationNetworkSet:
                 await _menu.SetFromCommandAsync(parsed.Field!.Value, parsed.Value, ConfirmAsync, cancellationToken).ConfigureAwait(false);
                 return SettingsChanges.None;
             case ShellVerb.PoliceJurisdictionSet:
@@ -194,9 +201,20 @@ internal sealed partial class ChatScreen
                 : MentionCompleter.Matches(new[] { "on", "off" }.Select(value => new CompletionItem(nameHead + value, ShellText.DescribeValue(name, value))).ToList(), argText);
         }
 
+        // isolation network <word> (2026-12-09, Item #1): the four words, each with its glyph and what it reaches here.
+        if (word == ShellText.IsolationWord && rest.IndexOf(' ', StringComparison.Ordinal) is int gap and > 0
+            && string.Equals(rest[..gap], ShellText.NetworkWord, StringComparison.OrdinalIgnoreCase))
+        {
+            string networkHead = head + rest[..(gap + 1)];
+            string typed = rest[(gap + 1)..];
+            bool windows = ShellHost.Here.Windows;
+            return typed.Contains(' ', StringComparison.Ordinal) ? []
+                : MentionCompleter.Matches(IsolationNetworks.Names.Select(name => new CompletionItem(networkHead + name, ShellText.DescribeNetwork(name, windows))).ToList(), argText);
+        }
+
         string[] values = word switch
         {
-            ShellText.IsolationWord => purge ? ShellText.IsolationWords : ["on", "off"],
+            ShellText.IsolationWord => purge ? ShellText.IsolationWords : ["on", "off", ShellText.NetworkWord],   // network whether or not purge is (2026-12-09)
             ShellText.PolicyWord => ShellCommand.PolicyWords,
             ShellText.PoliceWord => [.. ShellText.PoliceModes(watch ?? ShellBackends.Here.HasFlag(ShellBackends.Watch)), .. ShellText.JurisdictionWords],
             ShellText.DoctorWord => [ShellText.TryFlag],

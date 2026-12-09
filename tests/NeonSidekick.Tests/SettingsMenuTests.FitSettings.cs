@@ -1,0 +1,111 @@
+using NeonSidekick.App;
+using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.Llm;
+using NeonSidekick.Tests.Fakes;
+using NeonSidekick.UI;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// The fit panes' settings row (2026-12-09, Items #2, #4 and #15, the user's asks): on <c>/server</c> and the catalog, Alt+K, Alt+V and Alt+B open
+/// <i>Embedded KV cache</i>'s picker, <i>Embedded VRAM only</i>'s on/off and <i>Embedded VRAM budget</i>'s typed slot, saving through the row's own
+/// step; a save is reported for the reload. The startup picker has no settings row. The catalog types to filter.
+/// </summary>
+public partial class SettingsMenuTests
+{
+    [Fact]
+    public async Task Server_AltK_PicksTheKvCache_SavesIt_AndTheButtonReadsIt()
+    {
+        _console.Profile.Width = 240;
+        _console.Profile.Height = 50;
+        var (menu, pane) = PaneMenu();
+        menu.EmbeddedLlm = new FakeEmbeddedLlm();
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
+
+        Push(Keys.Alt('k'), Keys.End, Keys.Enter);   // the KV picker over the pane: 4-bit, its last row
+        Push(Keys.Escape);                           // /server again, then Esc
+        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+
+        Assert.Equal(EmbeddedKvCache.Four, _settings.Current.EmbeddedKvCache);
+        Assert.Contains(EmbeddedLlmText.KvButton(EmbeddedKvCache.Four, _settings.Current.EmbeddedFitContext), Output);
+        Assert.True(menu.TakeEmbeddedChangedOnServer());
+        Assert.False(menu.TakeEmbeddedChangedOnServer());   // taken once
+        pane.Dispose();
+    }
+
+    [Fact]
+    public async Task Server_AltV_FlipsVramOnly_AndAltB_TypesTheBudget_ABadOneSavesNothing()
+    {
+        _console.Profile.Width = 240;
+        _console.Profile.Height = 50;
+        var (menu, pane) = PaneMenu();
+        menu.EmbeddedLlm = new FakeEmbeddedLlm();
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
+        bool before = _settings.Current.EmbeddedVramOnly;
+
+        Push(Keys.Alt('v'), Keys.Down, Keys.Enter);  // the on/off picker, the cursor on the saved one: the other
+        Push(Keys.Alt('b'), Keys.Backspace, Keys.Backspace);
+        _console.Input.PushText("85");
+        Push(Keys.Enter);
+        Push(Keys.Alt('b'), Keys.Backspace, Keys.Backspace);
+        _console.Input.PushText("40");
+        Push(Keys.Enter, Keys.Escape);
+        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+
+        Assert.NotEqual(before, _settings.Current.EmbeddedVramOnly);
+        Assert.Equal(85, _settings.Current.EmbeddedVramBudget);
+        Assert.Contains(EmbeddedLlmText.VramBudgetButton(85), Output);
+        Assert.Contains(EmbeddedVramBudget.Error, Output);   // 40: its usual error, 85 kept
+        Assert.True(menu.TakeEmbeddedChangedOnServer());
+        pane.Dispose();
+    }
+
+    [Fact]
+    public async Task TheStartupPicker_HasNoSettingsRow_AndAltKDoesNothing()
+    {
+        _console.Profile.Width = 240;
+        _console.Profile.Height = 50;
+        var (menu, pane) = PaneMenu();
+        menu.EmbeddedLlm = new FakeEmbeddedLlm();
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
+        string saved = _settings.Current.EmbeddedKvCache;
+
+        Push(Keys.Alt('k'), Keys.Enter);
+        Assert.NotNull(await menu.PickServerAsync(servers, null, SettingsMenu.StartupServerTitle, CancellationToken.None));
+
+        Assert.DoesNotContain(EmbeddedLlmText.KvButtonGlyph + " KV: ", Output);
+        Assert.Contains("📏 size: ", Output);
+        Assert.Equal(saved, _settings.Current.EmbeddedKvCache);
+        Assert.False(menu.TakeEmbeddedChangedOnServer());
+        pane.Dispose();
+    }
+
+    [Fact]
+    public async Task TheCatalog_TypingFilters_ThePickOpensTheModelShown()
+    {
+        var e2b = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
+        var e4b = EmbeddedModelCatalog.Find("gemma-4-e4b-qat")!;
+        var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [e2b, e4b] });
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Down, Keys.Enter);            // the catalog, on E2B
+        _console.Input.PushText("e4b");         // typed: E4B alone
+        Push(Keys.Enter);                       // its page
+        Push(Keys.Enter);                       // Install
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(e4b.Id, menu.TakePendingEmbeddedModel()!.Id);
+        Assert.Contains(MenuFilter.Caption("e4b", 1, 2), Output);
+        Assert.Contains(EmbeddedLlmText.KvButtonGlyph + " KV: ", Output);   // the settings row (Item #15)
+        pane.Dispose();
+    }
+
+    [Theory]
+    [InlineData("gemma-4-e4b-qat", true)]
+    [InlineData("E4B", true)]
+    [InlineData("installed", true)]
+    [InlineData("download", false)]
+    [InlineData("31b", false)]
+    public void EmbeddedModelMatches_ReadsTheNameQuantIdAndState(string filter, bool matches) =>
+        Assert.Equal(matches, SettingsMenu.EmbeddedModelMatches(filter, EmbeddedModelCatalog.Find("gemma-4-e4b-qat")!, new EmbeddedModelState(EmbeddedModelStateKind.Installed)));
+}

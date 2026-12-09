@@ -1,0 +1,46 @@
+{
+  "repository": "unsloth/gemma-4-26B-A4B-it-GGUF",
+  "revision": "c099eb48e663fd284577b04978a94ffccb261841",
+  "display": "Gemma 4 26B A4B",
+  "card": "Gemma 4",
+  "mmproj": {
+    "name": "mmproj-F16.gguf",
+    "bytes": 1193058784,
+    "sha256": "418a6d8723067cd712235facbbc5cba6c8fbbd413fc1292d2aace5a027d5a42f"
+  },
+  "drafter": {
+    "name": "mtp-gemma-4-26B-A4B-it.gguf",
+    "bytes": 461766816,
+    "sha256": "6326fb9f5e487aa8dcdd313a091e3c67724cb2a666ec3b7d2895b5b26d93ed1b"
+  },
+  "notes": "The MoE (4B active of 26B), UD-Q4/Q5/Q6_K_XL, joined 2026-09-29 (the user's picks). F16 projector, root MTP drafter. Sampling: Gemma 4's card.",
+  "builds": [
+    {
+      "id": "gemma-4-26b-a4b",
+      "quant": "UD-Q4_K_XL",
+      "file": {
+        "name": "gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf",
+        "bytes": 17010980576,
+        "sha256": "ef728c8e0c337fd1067b947af006e38a9ef2419e56feced4fd29b4bf0636e30c"
+      }
+    },
+    {
+      "id": "gemma-4-26b-a4b-q5",
+      "quant": "UD-Q5_K_XL",
+      "file": {
+        "name": "gemma-4-26B-A4B-it-UD-Q5_K_XL.gguf",
+        "bytes": 21217769184,
+        "sha256": "d7553b64566bcb0b8b7d712e12e80213f3f02e756ab17099628925ce2e39e597"
+      }
+    },
+    {
+      "id": "gemma-4-26b-a4b-q6",
+      "quant": "UD-Q6_K_XL",
+      "file": {
+        "name": "gemma-4-26B-A4B-it-UD-Q6_K_XL.gguf",
+        "bytes": 23295391456,
+        "sha256": "b01ee10a1423c17f9c4384f1fc569726b8782c5403557ff138ceb9468ca49d6b"
+      }
+    }
+  ]
+}

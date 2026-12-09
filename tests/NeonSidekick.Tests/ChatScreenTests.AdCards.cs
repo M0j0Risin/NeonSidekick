@@ -122,8 +122,8 @@ public partial class ChatScreenTests
         AdFixture();
         StepsWhenIdle(
             Line("/ad group Ops"),
-            Key(Keys.Char('n')),
-            Key(Keys.Char('u')),
+            Key(Keys.Alt('n')),
+            Key(Keys.Alt('u')),
             Key(Keys.Escape),   // one ESC closes: a switch adds no card to the trail
             Line("/exit"));
 
@@ -147,8 +147,8 @@ public partial class ChatScreenTests
         AdFixture();
         StepsWhenIdle(
             Line("/ad user dave"),
-            Key(Keys.Char('g')),
-            Key(Keys.Char('n')),
+            Key(Keys.Alt('g')),
+            Key(Keys.Alt('n')),
             Key(Keys.Escape),   // back to dave's card
             Key(Keys.Escape),
             Line("/exit"));
@@ -206,7 +206,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("│ " + DirectoryText.DirectButton + " │ " + DirectoryText.AllMembersButton + " ", output);
-        Assert.Contains(InfoPane.ShiftFindKeys, output);
+        Assert.Contains("Alt + c copy · a ask · ", output);   // the card presses with Alt (2026-12-09, Item #11)
     }
 
     [Fact]

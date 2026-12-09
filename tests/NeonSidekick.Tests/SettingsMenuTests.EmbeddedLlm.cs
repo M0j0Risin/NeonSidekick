@@ -106,8 +106,8 @@ public partial class SettingsMenuTests
         Assert.True(EmbeddedModelCatalog.Models.All(m => m.Vision && m.ToolCalls));   // every catalog model does both today
         Assert.Equal("Gemma 4 26B A4B QAT Uncensored  ", SettingsMenu.EmbeddedModelLabel(EmbeddedModelCatalog.Find("gemma-4-26b-a4b-qat-uncensored")!, EmbeddedModelState.Absent)[..32]);   // the longest name, two to spare
         Assert.Equal(32, SettingsMenu.EmbeddedModelNameWidth);
-        Assert.Equal("Remove (4.3 GB)", SettingsMenu.RemoveRow(e2b));
-        Assert.Equal("Install (download 4.3 GB + llama.cpp runtime 577 MB)", SettingsMenu.InstallRow(e2b, 577_081_932));
+        Assert.Equal("Remove (frees 4.3 GB)", SettingsMenu.RemoveRow(e2b));   // the model page's words since 2026-12-09 (Item #19)
+        Assert.Equal("Install and use (download 4.3 GB + llama.cpp runtime 577 MB)", SettingsMenu.InstallRow(e2b, 577_081_932));
         Assert.Equal("vulkan  [#9A8BB8]any GPU: NVIDIA, AMD, Intel[/]", SettingsMenu.EmbeddedBackendLabel("vulkan"));
     }
 
@@ -139,6 +139,42 @@ public partial class SettingsMenuTests
         var marked = SettingsMenu.ServerLabels([lm, big], headed: true, inUse: 1);
         Assert.StartsWith(Theme.MarkedMarkup("") + Theme.MarkedMarkup("Gemma 4 12B".PadRight(SettingsMenu.EmbeddedModelNameWidth)), marked[1], StringComparison.Ordinal);   // the mark covers the model's name alone
         Assert.Equal("LLM servers: Embedded Gemma 4 E2B UD-Q4_K_XL", SettingsMenu.ServerListLine([row]));
+    }
+
+    /// <summary>
+    /// Under the Docker heading a Docker row starts at its <c>docker:</c> address, no <c>Docker</c> name (2026-12-09, Item #3, the user's ask), and each
+    /// headed section's columns are measured among its own rows; unheaded the name stays and one width spans every row; the in-use mark covers the address.
+    /// </summary>
+    [Fact]
+    public void ADockerRow_UnderItsHeading_StartsAtItsAddress_ItsColumnsItsOwn()
+    {
+        var docker = new Llm.LlmServer(NeonSidekick.Docker.DockerEndpoint.BaseUrl("sglang_a"), "Docker", new Llm.ProbeResult(true, ["m"], "running"));
+        var lm = new Llm.LlmServer(new Uri("http://127.0.0.1:1234/v1/a/long/path/for/width"), "LM Studio", new Llm.ProbeResult(true, ["m"], "1 chat model"));
+        string address = NeonSidekick.Docker.DockerServerText.UrlDisplay("sglang_a");
+        string Plain(string markup) => Spectre.Console.Markup.Remove(markup);
+
+        var headed = SettingsMenu.ServerLabels([lm, docker], headed: true);
+        Assert.StartsWith(Theme.ColorMarkup(Theme.Ink, address), headed[1], StringComparison.Ordinal);
+        Assert.Equal(address.Length + 2, Plain(headed[1]).IndexOf("running", StringComparison.Ordinal));   // its own section's width: no pad to the long URL
+        var unheaded = SettingsMenu.ServerLabels([lm, docker]);
+        Assert.StartsWith("Docker", Plain(unheaded[1]), StringComparison.Ordinal);
+        Assert.Equal(Plain(unheaded[0]).IndexOf("1 chat model", StringComparison.Ordinal), Plain(unheaded[1]).IndexOf("running", StringComparison.Ordinal));
+        Assert.StartsWith(Theme.MarkedMarkup("") + Theme.MarkedMarkup(address), SettingsMenu.ServerLabels([lm, docker], headed: true, inUse: 1)[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>The catalog's model in use drawn marked (2026-12-09, Item #5): its name and quantization in the marked style, the columns where they were.</summary>
+    [Fact]
+    public void TheCatalogsModelInUse_IsMarked_NoColumnMoves()
+    {
+        var model = EmbeddedModelCatalog.Models[0];
+        var state = new EmbeddedModelState(EmbeddedModelStateKind.Installed);
+        string plain = SettingsMenu.EmbeddedModelLabel(model, state, 20);
+        string marked = SettingsMenu.EmbeddedModelLabel(model, state, 20, inUse: true);
+        Assert.StartsWith(Theme.MarkedMarkup(model.Display.PadRight(SettingsMenu.EmbeddedModelNameWidth)), marked, StringComparison.Ordinal);
+        Assert.Equal(Spectre.Console.Markup.Remove(plain), Spectre.Console.Markup.Remove(marked));
+        var labels = SettingsMenu.EmbeddedModelLabels([model, EmbeddedModelCatalog.Models[1]], _ => state, inUse: model);
+        Assert.Contains(Theme.MarkedMarkup(model.Display.PadRight(SettingsMenu.EmbeddedModelNameWidth)), labels[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("bold", labels[1], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -184,7 +220,7 @@ public partial class SettingsMenuTests
         var (menu, pane, _) = EmbeddedPane();
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog
-        Push(Keys.Char('s'), Keys.Char('X'));
+        Push(Keys.Alt('s'), Keys.Alt('x'));
         Push(Keys.Enter);                       // the first row left: its page
         Push(Keys.Enter);                       // Install
 
@@ -210,9 +246,9 @@ public partial class SettingsMenuTests
         var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [big, small] });
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog: 31B, then E2B
-        Push(Keys.Char('o'), Keys.Home);        // sort size: E2B, then 31B; the top row
+        Push(Keys.Alt('o'), Keys.Home);        // sort size: E2B, then 31B; the top row
         Push(Keys.Enter, Keys.Escape);          // E2B's page, closed
-        Push(Keys.Char('o'), Keys.Home);        // dark again: 31B on top
+        Push(Keys.Alt('o'), Keys.Home);        // dark again: 31B on top
         Push(Keys.Enter);                       // 31B's page
         Push(Keys.Enter);                       // Install
 
@@ -236,7 +272,7 @@ public partial class SettingsMenuTests
         var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [plain, drafted] });
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog: the uncensored E2B, then Unsloth's
-        Push(Keys.Char('d'), Keys.Home);        // drafter: Unsloth's alone; the top row
+        Push(Keys.Alt('d'), Keys.Home);        // drafter: Unsloth's alone; the top row
         Push(Keys.Enter);                       // its page
         Push(Keys.Enter);                       // Install
 
@@ -253,9 +289,9 @@ public partial class SettingsMenuTests
         var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog
-        Push(Keys.Char('i'));                   // installed: E2B alone, the cursor on it
+        Push(Keys.Alt('i'));                   // installed: E2B alone, the cursor on it
         Push(Keys.Enter, Keys.Escape);          // its page (Use now, Remove, Back), closed
-        Push(Keys.Char('i'));                   // uninstalled: E2B gone, the first row the catalog's first
+        Push(Keys.Alt('i'));                   // uninstalled: E2B gone, the first row the catalog's first
         Push(Keys.Enter);                       // Gemma 4 12B's page
         Push(Keys.Enter);                       // Install
 
@@ -293,7 +329,7 @@ public partial class SettingsMenuTests
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog: the normal E2B alone
         Push(Keys.Enter, Keys.Escape);          // its page, closed
-        Push(Keys.Char('x'), Keys.Home);        // uncensored: HauhauCS's E2B alone
+        Push(Keys.Alt('x'), Keys.Home);        // uncensored: HauhauCS's E2B alone
         Push(Keys.Enter);                       // its page
         Push(Keys.Enter);                       // Install
 
@@ -335,11 +371,11 @@ public partial class SettingsMenuTests
         var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [big, small] });
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog: 31B, then E2B
-        Push(Keys.Char('s'));                   // 8GB: E2B alone, the cursor on it
-        Push(Keys.Char('s'), Keys.Char('s'));   // 16GB, then any: every model, the cursor kept on E2B
-        Push(Keys.Char('x'));                   // uncensored: neither is
+        Push(Keys.Alt('s'));                   // 8GB: E2B alone, the cursor on it
+        Push(Keys.Alt('s'), Keys.Alt('s'));   // 16GB, then any: every model, the cursor kept on E2B
+        Push(Keys.Alt('x'));                   // uncensored: neither is
         Push(Keys.Enter);                       // the no-match row: nothing opens
-        Push(Keys.Char('x'));                   // dark again: both, the cursor still on E2B
+        Push(Keys.Alt('x'));                   // dark again: both, the cursor still on E2B
         Push(Keys.Enter);                       // E2B's page
         Push(Keys.Enter);                       // Install
 

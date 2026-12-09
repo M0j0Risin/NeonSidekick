@@ -65,7 +65,7 @@ public partial class ChatScreenTests
             (null, Line("/hf qwen")),
             (HfRepoId + " ", Key(Keys.Enter)),
             ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Enter)),
-            (HfText.CopiedQuant(HfRepoId + ":Q4_K_M", ollama: true), Key(Keys.Char('o'))),
+            (HfText.CopiedQuant(HfRepoId + ":Q4_K_M", ollama: true), Key(Keys.Alt('o'))),
             (null, Key(Keys.Char('q'))),
             (null, Key(Keys.Char('c'))),
             (null, Key(Keys.Enter)),
@@ -189,7 +189,7 @@ public partial class ChatScreenTests
         HfSteps(
             (null, Line("/hf")),
             (HfRepoId + " ", Key(Keys.Enter)),
-            ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Char('a'))),
+            ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Alt('a'))),
             (null, Key(Keys.Enter)),
             (null, Line("/exit")));
 
@@ -206,7 +206,7 @@ public partial class ChatScreenTests
         HfSteps(
             (null, Line("/hf")),
             (HfRepoId + " ", Key(Keys.Enter)),
-            ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Char('a'))),
+            ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Alt('a'))),
             (HfText.AskOffNotice, Key(Keys.Escape)),
             (null, Key(Keys.Escape)),
             (null, Line("/exit")));

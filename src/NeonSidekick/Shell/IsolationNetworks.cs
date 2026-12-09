@@ -69,22 +69,35 @@ public static class IsolationNetworks
     }
 
     /// <summary>
-    /// The glyph for <paramref name="name"/> (2026-12-04, the user's picks): 🧱 none (a wall, safe; 🚫 first, which already meant the policy off), 🌍 internet, 🏡 lan, 🌍🏡 both, the two reaches side by side.
+    /// The glyph for <paramref name="name"/> (2026-12-04, the user's picks): 🧱 none (a wall, safe; 🚫 first, which already meant the policy off), 🌍 internet, 🏡 lan, 🌉 both (2026-12-09, Item #12, the user's pick of four: the bridge between home and the world, one glyph; 🌍🏡 side by side until then).
     /// The picker, its settings row, the doctor's Isolation row and the Shell isolation page wear it. Null for any other word. Pinned.
     /// </summary>
     public static string? Glyph(string? name) => name?.Trim().ToLowerInvariant() switch
     {
-        "none" => "🧱",
-        "internet" => "🌍",
-        "lan" => "🏡",
-        "both" => "🌍🏡",
+        "none" => NoneGlyph,
+        "internet" => InternetGlyph,
+        "lan" => LanGlyph,
+        "both" => BothGlyph,
         _ => null,
     };
 
-    /// <summary>The widest <see cref="Glyph"/>, in cells: both's two pictures. The picker pads every glyph to it.</summary>
-    public const int GlyphCells = 4;
+    /// <summary>The four glyphs as constants, for the toolbar's item (2026-12-09, Item #13), whose glyph switches match on them. Pinned.</summary>
+    public const string NoneGlyph = "🧱";
+    public const string InternetGlyph = "🌍";
+    public const string LanGlyph = "🏡";
+    public const string BothGlyph = "🌉";
 
-    /// <summary><paramref name="mode"/>'s glyph and word, <c>🌍🏡 both</c>: how the doctor and the Shell isolation page name it.</summary>
+    /// <summary>The saved word's glyph, an unknown word read as <c>none</c> (as <see cref="Resolve"/> reads it, without its warning). Pure.</summary>
+    public static string GlyphOfSaved(string? saved)
+    {
+        TryParse(saved, out var mode);
+        return Glyph(Name(mode))!;
+    }
+
+    /// <summary>The widest <see cref="Glyph"/>, in cells: every one is two since 🌉 (2026-12-09; both's two pictures made it four). The picker pads every glyph to it.</summary>
+    public const int GlyphCells = 2;
+
+    /// <summary><paramref name="mode"/>'s glyph and word, <c>🌉 both</c>: how the doctor and the Shell isolation page name it.</summary>
     public static string Shown(IsolationNetwork mode) => Glyph(Name(mode)) + " " + Name(mode);
 
     /// <summary>The picker's line for <paramref name="name"/> on Windows or a Mac (a Mac can't split the internet from the local network).</summary>

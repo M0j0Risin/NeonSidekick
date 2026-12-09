@@ -1,0 +1,173 @@
+using System.Net;
+using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.HuggingFace;
+using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// The install from <c>/hf</c> (2026-12-09, Item #18): the parse keeps each LFS file's SHA-256 and the commit; a quant is installable only with
+/// both; the review page's defaults (the name, the projector, the drafter); the sampling chain, each step winning in turn; the entry the
+/// choices write (a file or its parts, a card by name or the entry's own set) loads back as yours.
+/// </summary>
+public sealed class HfInstallTests
+{
+    private const string Commit = "fc034cfff751157913579611efad8462ac1be606";
+    private static readonly string ShaA = new('a', 64), ShaB = new('b', 64), ShaC = new('c', 64), ShaD = new('d', 64);
+
+    private static HfRepo Acme(string? baseModel = null, bool gated = false, string? revision = Commit, bool hashed = true) =>
+        HfTestData.Repo("acme/Acme-7B-GGUF", [
+            new HfFile("Acme-7B-Q4_K_M.gguf", 4_000, hashed ? ShaA : null),
+            new HfFile("Q8_0/Acme-7B-Q8_0-00001-of-00002.gguf", 5_000, ShaB),
+            new HfFile("Q8_0/Acme-7B-Q8_0-00002-of-00002.gguf", 3_000, ShaC),
+            new HfFile("mmproj-BF16.gguf", 900, ShaD),
+            new HfFile("mmproj-F16.gguf", 900, ShaD.Replace('d', 'e')),
+            new HfFile("mmproj-F32.gguf", 1_800, ShaD.Replace('d', 'f')),
+            new HfFile("mtp-Acme-7B-Q8_0.gguf", 200, ShaD.Replace('d', '1')),
+            new HfFile("dflash-Acme-7B.gguf", 150, ShaD.Replace('d', '2')),
+        ], gated: gated, baseModel: baseModel) with { Revision = revision };
+
+    private static HfQuant Quant(HfRepo repo, string label) => repo.Quants.Quants.Single(q => q.Label == label);
+
+    [Fact]
+    public void TheParse_KeepsEachLfsFilesHash_AndTheCommit()
+    {
+        string json = "{\"id\":\"a/b-GGUF\",\"sha\":\"" + Commit.ToUpperInvariant() + "\",\"siblings\":["
+            + "{\"rfilename\":\"b-Q4_K_M.gguf\",\"size\":5000,\"lfs\":{\"size\":5000,\"sha256\":\"" + ShaA + "\"}},"
+            + "{\"rfilename\":\"README.md\",\"size\":10}]}";
+        var repo = HfParse.Repo(json)!;
+
+        Assert.Equal(Commit, repo.Revision);
+        Assert.Equal([ShaA, null], repo.Files.Select(f => f.Sha256));
+        Assert.Null(HfParse.Repo("{\"id\":\"a/b\",\"sha\":\"main\"}")!.Revision);   // 40 hex only
+    }
+
+    [Fact]
+    public void AQuant_IsInstallableOnlyWithAHashAndACommit_AndNotGatedOrCatalogued()
+    {
+        var repo = Acme();
+        Assert.Null(HfInstall.Problem(repo, Quant(repo, "Q4_K_M"), HfLocal.None));
+        Assert.Null(HfInstall.Problem(repo, Quant(repo, "Q8_0"), HfLocal.None));   // a split, both parts hashed
+        Assert.Equal(HfText.InstallGated, HfInstall.Problem(Acme(gated: true), Quant(repo, "Q4_K_M"), HfLocal.None));
+        Assert.Equal(HfText.InstallNoRevision, HfInstall.Problem(Acme(revision: null), Quant(repo, "Q4_K_M"), HfLocal.None));
+        var bare = Acme(hashed: false);
+        Assert.Equal(HfText.InstallNoHash, HfInstall.Problem(bare, Quant(bare, "Q4_K_M"), HfLocal.None));
+    }
+
+    [Fact]
+    public void TheDefaults_NameIdProjectorAndDrafter()
+    {
+        var repo = Acme();
+        Assert.Equal("Acme 7B", HfInstall.DefaultName(repo.Id));
+        Assert.Equal("Qwen4 35B A3B", HfInstall.DefaultName("unsloth/Qwen4-35B-A3B-GGUF"));
+        Assert.Equal("acme-7b-q4-k-m", HfInstall.IdOf("Acme 7B", "Q4_K_M"));
+        Assert.Equal("gemma-4-12b-2", HfInstall.UniqueId("gemma-4-12b", EmbeddedModelCatalog.Models));
+        Assert.Equal("mmproj-F16.gguf", HfInstall.SuggestedVision(repo.Quants.Mmproj)!.Path);   // F16 before BF16 and F32
+        Assert.Equal("BF16", HfInstall.Precision("mmproj-BF16.gguf"));
+        Assert.Equal("mtp-Acme-7B-Q8_0.gguf", HfInstall.SuggestedDrafter(repo.Quants.Drafters, Quant(repo, "Q4_K_M"))!.Path);
+        Assert.Equal("dflash-Acme-7B.gguf", HfInstall.SuggestedDrafter([new HfFile("dflash-Acme-7B.gguf", 150)], Quant(repo, "Q4_K_M"))!.Path);
+        Assert.Null(HfInstall.SuggestedDrafter([], Quant(repo, "Q4_K_M")));
+    }
+
+    [Fact]
+    public void TheEntry_WritesTheParts_AndLoadsBackAsYours()
+    {
+        var repo = Acme();
+        var plan = new HfInstallPlan(repo, Quant(repo, "Q8_0"), "Acme 7B", "acme-7b-q8-0", HfInstall.SuggestedVision(repo.Quants.Mmproj), null, HfInstall.Defaults());
+        var entry = HfInstall.Entry(plan);
+
+        Assert.Equal(Commit, entry.Revision);
+        Assert.Null(entry.Builds[0].File);
+        // The repository path kept (the parts sit in Q8_0/): the URL escapes each segment, the disk keeps the bare name.
+        Assert.Equal(["Q8_0/Acme-7B-Q8_0-00001-of-00002.gguf", "Q8_0/Acme-7B-Q8_0-00002-of-00002.gguf"], entry.Builds[0].Parts!.Select(p => p.Name));
+        Assert.Equal(HfText.LlamaDefaultsName, entry.Sampling!.Name);
+        Assert.Equal("", entry.Card);
+        var (models, problems) = EmbeddedCatalogFile.Load(new Dictionary<string, string> { ["acme/Acme-7B-GGUF.json"] = EmbeddedCatalogFile.Write(entry) });
+        Assert.Empty(problems);
+        var model = Assert.Single(models);
+        Assert.Equal((8_000L, 2, 900L), (model.Model.Bytes, model.Parts.Count, model.Mmproj!.Bytes));
+        Assert.Equal("https://huggingface.co/acme/Acme-7B-GGUF/resolve/" + Commit + "/Q8_0/Acme-7B-Q8_0-00002-of-00002.gguf", EmbeddedModelCatalog.Url(model, model.Parts[1]).AbsoluteUri);
+        Assert.Equal(Path.Combine("m", "acme-7b-q8-0", "Acme-7B-Q8_0-00001-of-00002.gguf"), EmbeddedModelCatalog.WeightsSpec("m", model).Path);
+        Assert.Equal("Acme-7B-Q8_0-00002-of-00002.gguf", EmbeddedModelCatalog.DiskName(model.Parts[1]));
+        Assert.Same(model, new HfLocal([model], _ => false).EntryFor(repo, Quant(repo, "Q8_0")));   // /hf finds it by the bare name
+        Assert.Equal(new EmbeddedSampling(0.8, 0.95, 40), model.Sampling);   // llama.cpp's own, never "none"
+        Assert.Equal(8_000 + 900, HfInstall.DownloadBytes(plan, _ => false));
+        Assert.Equal(8_000, HfInstall.DownloadBytes(plan, _ => true));   // a shared projector already on disk counts zero
+    }
+
+    [Fact]
+    public void ATextOnlyPick_WritesNoProjector()
+    {
+        var repo = Acme();
+        var entry = HfInstall.Entry(new HfInstallPlan(repo, Quant(repo, "Q4_K_M"), "Acme 7B", "acme-7b-q4", null, null, HfInstall.Defaults()));
+        Assert.Null(entry.Mmproj);
+        Assert.Equal("Acme-7B-Q4_K_M.gguf", entry.Builds[0].File!.Name);
+    }
+
+    [Fact]
+    public async Task TheChain_TheNameFirst()
+    {
+        var repo = HfTestData.Repo("unsloth/Qwen3-8B-GGUF", [new HfFile("Qwen3-8B-Q4_K_M.gguf", 5_000, ShaA)]);
+        using var hub = new HfHub(new HttpClient(new StubHttpMessageHandler()), () => null);
+
+        var found = await HfInstall.FindSamplingAsync(hub, repo, repo.Quants.Quants[0], CancellationToken.None);
+
+        Assert.Equal(HfSamplingFrom.Name, found.From);
+        Assert.NotNull(found.BuiltInCard);
+    }
+
+    [Fact]
+    public async Task TheChain_TheBaseModelsName_FollowingTheHops()
+    {
+        var repo = Acme(baseModel: "acme/Acme-7B-Tuned");
+        var stub = new StubHttpMessageHandler()
+            .Map(HfHub.Root + "api/models/acme/Acme-7B-Tuned", HttpStatusCode.OK, "{\"id\":\"acme/Acme-7B-Tuned\",\"cardData\":{\"base_model\":\"Qwen/Qwen3-8B\"}}");
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+
+        var found = await HfInstall.FindSamplingAsync(hub, repo, Quant(repo, "Q4_K_M"), CancellationToken.None);
+
+        Assert.Equal((HfSamplingFrom.BaseName, "Qwen/Qwen3-8B"), (found.From, found.Detail));
+    }
+
+    [Fact]
+    public async Task TheChain_TheBasesGenerationConfig_ThenLlamaDefaults()
+    {
+        var repo = Acme(baseModel: "acme/Acme-7B");
+        var stub = new StubHttpMessageHandler()
+            .Map(HfHub.Root + "api/models/acme/Acme-7B", HttpStatusCode.OK, "{\"id\":\"acme/Acme-7B\"}")
+            .Map(HfHub.Root + "acme/Acme-7B/resolve/main/generation_config.json", HttpStatusCode.OK, "{\"temperature\":0.6,\"top_p\":0.9,\"top_k\":30}");
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+
+        var found = await HfInstall.FindSamplingAsync(hub, repo, Quant(repo, "Q4_K_M"), CancellationToken.None);
+
+        Assert.Equal(HfSamplingFrom.GenerationConfig, found.From);
+        Assert.Equal((0.6, 0.9, 30), (found.Thinking.Temperature, found.Thinking.TopP, found.Thinking.TopK));
+        Assert.Contains("generation_config.json", HfText.SamplingFromWords(found), StringComparison.Ordinal);
+
+        using var bare = new HfHub(new HttpClient(new StubHttpMessageHandler()), () => null);
+        var none = await HfInstall.FindSamplingAsync(bare, Acme(), Quant(repo, "Q4_K_M"), CancellationToken.None);
+        Assert.Equal((HfSamplingFrom.LlamaDefaults, HfText.LlamaDefaultsName), (none.From, none.Name));
+    }
+
+    [Fact]
+    public void TheGgufsOwnValues_AndAGenerationConfig_ReadAsSets()
+    {
+        Assert.Null(HfInstall.FromGguf(null));
+        Assert.Null(HfInstall.FromGenerationConfig("{\"max_new_tokens\":10}", "a/b"));
+        Assert.Equal(0.7, HfInstall.FromGenerationConfig("{\"temperature\":0.7}", "a/b")!.Temperature);
+        Assert.Equal("0.6 · 0.95 · 20 · –", HfInstall.SetWords(new LlmSamplingEntry { Temperature = 0.6, TopP = 0.95, TopK = 20 }));
+    }
+
+    [Fact]
+    public void TheWontFitQuestion_NamesTheSettings_AndTheVramOnlySentenceOnlyWhileOn()
+    {
+        var on = new AppSettingsData { EmbeddedVramOnly = true, EmbeddedVramBudget = 91 };
+        string asked = EmbeddedLlmText.WontFitQuestion(31L << 30, on, 33_100_000_000);
+        Assert.Contains("🚫 Won't fit on this GPU (31.0 GiB) under your settings: ", asked, StringComparison.Ordinal);
+        Assert.Contains("VRAM only on, VRAM budget 91%.", asked, StringComparison.Ordinal);
+        Assert.Contains("With VRAM only off it would run partly on the CPU", asked, StringComparison.Ordinal);
+        Assert.DoesNotContain("With VRAM only off", EmbeddedLlmText.WontFitQuestion(31L << 30, new AppSettingsData { EmbeddedVramOnly = false }, 1), StringComparison.Ordinal);
+        Assert.EndsWith("Install anyway?", asked, StringComparison.Ordinal);
+    }
+}

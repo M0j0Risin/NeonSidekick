@@ -1,0 +1,64 @@
+{
+  "repository": "unsloth/gemma-4-E4B-it-GGUF",
+  "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+  "display": "Gemma 4 E4B",
+  "card": "Gemma 4",
+  "mmproj": {
+    "name": "mmproj-F16.gguf",
+    "bytes": 990372672,
+    "sha256": "ddf46c21d7078e95338cfc22306b19b276a29a5ad089023449dd54d4b6170a51"
+  },
+  "drafter": {
+    "name": "mtp-gemma-4-E4B-it.gguf",
+    "bytes": 98653248,
+    "sha256": "b6a723115efa510d3b3215db1e26790dae84cd08c2134a764f3d194f1f0c3376"
+  },
+  "notes": "The first builds (2026-09-29); four more joined 2026-10-05 from the same commit, sharing one projector and drafter. Sampling: Gemma 4's card.",
+  "builds": [
+    {
+      "id": "gemma-4-e4b",
+      "quant": "UD-Q4_K_XL",
+      "file": {
+        "name": "gemma-4-E4B-it-UD-Q4_K_XL.gguf",
+        "bytes": 5126306944,
+        "sha256": "3cf61de12daa015ee0f7b68e7b7c541405bf220e1e942bad8b47cab827d7df80"
+      }
+    },
+    {
+      "id": "gemma-4-e4b-q5",
+      "quant": "UD-Q5_K_XL",
+      "file": {
+        "name": "gemma-4-E4B-it-UD-Q5_K_XL.gguf",
+        "bytes": 6656154752,
+        "sha256": "9940a3eedd3dca186b09b1586006dafb1cc408c3fc53e73c313e48c0e3267825"
+      }
+    },
+    {
+      "id": "gemma-4-e4b-q6",
+      "quant": "UD-Q6_K_XL",
+      "file": {
+        "name": "gemma-4-E4B-it-UD-Q6_K_XL.gguf",
+        "bytes": 7457762432,
+        "sha256": "17b9c459b28b420ce20d75bcfc329db4fac1343792a964c3ae2e2680ce768932"
+      }
+    },
+    {
+      "id": "gemma-4-e4b-q8",
+      "quant": "UD-Q8_K_XL",
+      "file": {
+        "name": "gemma-4-E4B-it-UD-Q8_K_XL.gguf",
+        "bytes": 8711507072,
+        "sha256": "21a5e0f214eb1055bc34602e62fe46254756ee3f3698abab6fe0607203359dff"
+      }
+    },
+    {
+      "id": "gemma-4-e4b-bf16",
+      "quant": "BF16",
+      "file": {
+        "name": "gemma-4-E4B-it-BF16.gguf",
+        "bytes": 15053097856,
+        "sha256": "38e0dba6818d18e2b41062c7b3b9083dcfddc44767078c415ff7e13661911ba5"
+      }
+    }
+  ]
+}

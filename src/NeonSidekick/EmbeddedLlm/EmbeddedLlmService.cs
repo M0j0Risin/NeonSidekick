@@ -88,6 +88,11 @@ public interface IEmbeddedLlm : IAsyncDisposable
     /// <summary>Deletes <paramref name="model"/>'s files, stopping the server first when it has them loaded. Null on success, else why not.</summary>
     string? Remove(EmbeddedModel model);
 
+    /// <summary>Reads your catalog again (Item #18): after an install from <c>/hf</c> or a Forget. A fake's catalog stays as set.</summary>
+    void ReloadCatalog()
+    {
+    }
+
     /// <summary>Stops the server, if any.</summary>
     void Stop();
 
@@ -246,6 +251,9 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     }
 
     public IReadOnlyList<EmbeddedModel> Catalog => _files.Catalog;
+
+    /// <inheritdoc/>
+    public void ReloadCatalog() => _files.ReloadCatalog();
 
     public string ModelsDirectory => _files.ModelsDirectory;
 
@@ -714,13 +722,13 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         // user's call for the Mac): without codecs (ImageCodecs) no picture can reach the model, so the projector would hold
         // about 1 GB of unified memory for nothing. A Mac has codecs since the same day (ImageIO behind MagicScaler), so there it
         // loads as on Windows; a Mac whose ImageIO failed to register still gets a blind server, which the screen handles.
-        string mmproj = _files.MmprojPath(model);
+        string? mmproj = _files.MmprojPath(model);   // null for a text-only model (Item #18): no --mmproj
         var (drafter, mtp) = await MtpAsync(model, effective, phase, cancellationToken).ConfigureAwait(false);
         var launch = new LlamaLaunch(
             _files.Executable(backend),
             backend,
             _files.WeightsPath(model),
-            effective.EmbeddedVision && Files.ImageCodecs.Available && File.Exists(mmproj) ? mmproj : null,
+            effective.EmbeddedVision && Files.ImageCodecs.Available && mmproj is not null && File.Exists(mmproj) ? mmproj : null,
             model.Id,
             EmbeddedContextSize.Effective(effective.EmbeddedContextSize),
             vramOnly ? EmbeddedGpuLayers.All : EmbeddedGpuLayers.Effective(effective.EmbeddedGpuLayers),

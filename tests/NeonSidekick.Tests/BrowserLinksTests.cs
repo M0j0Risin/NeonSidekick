@@ -365,7 +365,7 @@ public sealed class BrowserLinksTests : IDisposable
     {
         Assert.Equal("2 links; Enter opens one in the Browser window.", BrowserLinkText.Caption(2));
         Assert.Equal("2 links; Enter opens one in your browser.", BrowserLinkText.Caption(2, window: false));
-        Assert.Equal("No links yet: a adds one.", BrowserLinkText.EmptyRowNoWindow);
+        Assert.Equal("No links yet: Alt+A adds one.", BrowserLinkText.EmptyRowNoWindow);
         Assert.Equal("No links yet: /browser save <url> adds one.", BrowserLinkText.NoneSavedNoWindow);
         Assert.Equal(BrowserLinkText.NoneSaved, BrowserLinkText.NoneSavedFor(true));
         Assert.Equal(BrowserLinkText.NoneSavedNoWindow, BrowserLinkText.NoneSavedFor(false));

@@ -148,7 +148,7 @@ public partial class ChatScreenTests
             }
             else if (i == 1)
             {
-                Scripted().Push(Keys.Char(WebUiText.EnabledKey), Keys.Escape);
+                Scripted().Push(Keys.Alt(WebUiText.EnabledKey), Keys.Escape);
             }
         }, webUi: false);
 
@@ -224,7 +224,7 @@ public partial class ChatScreenTests
             }
             else if (i == 1)
             {
-                Scripted().Push(Keys.Char(WebUiText.EnabledKey), Keys.Escape);
+                Scripted().Push(Keys.Alt(WebUiText.EnabledKey), Keys.Escape);
             }
         }, webUi: false);
 
@@ -268,7 +268,7 @@ public partial class ChatScreenTests
                     }
 
                     await Task.Delay(100);
-                    input.Push(Keys.Char(WebUiText.ReachKey), Keys.Escape);
+                    input.Push(Keys.Alt(WebUiText.ReachKey), Keys.Escape);
                 });
             }
         }, webUi: true);

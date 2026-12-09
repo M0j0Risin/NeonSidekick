@@ -166,12 +166,12 @@ public sealed class GitToolsTests : IDisposable
 
         Repo();
         Write("a.txt", "one\n");
-        Assert.Equal("On branch main (no commits yet): 1 untracked\nuntracked:\n?  a.txt\n" + GitText.Legend, await Invoke(Tool<GitStatusTool>()));
+        Assert.Equal("On branch main (no commits yet): 1 untracked\nuntracked:\n?  a.txt\n? untracked", await Invoke(Tool<GitStatusTool>()));
         Commit("a.txt", "one\n", "first");
         Assert.Equal("On branch main: clean", await Invoke(Tool<GitStatusTool>()));
         Write("a.txt", "two\n");
         Write("b.txt", "b\n");
-        Assert.Equal("On branch main: 1 modified, 1 untracked\nunstaged:\nM  a.txt\nuntracked:\n?  b.txt\n" + GitText.Legend, await Invoke(Tool<GitStatusTool>()));
+        Assert.Equal("On branch main: 1 modified, 1 untracked\nunstaged:\nM  a.txt\nuntracked:\n?  b.txt\nM modified · ? untracked", await Invoke(Tool<GitStatusTool>()));
         Assert.Equal("Error: '..\\out' is outside the working directory", await Invoke(Tool<GitStatusTool>(), ("path", "..\\out")));
         Assert.True(GitText.Note(await Invoke(Tool<GitStatusTool>())).Length <= 200);
     }
@@ -184,14 +184,25 @@ public sealed class GitToolsTests : IDisposable
 
         Repo();
         Write("a.txt", "one\n");
-        Assert.Equal("On branch main (no commits yet): 1 untracked\nuntracked:\n?  a.txt\n" + GitText.Legend, await Invoke(Tool<GitStatusTool>()));
+        Assert.Equal("On branch main (no commits yet): 1 untracked\nuntracked:\n?  a.txt\n? untracked", await Invoke(Tool<GitStatusTool>()));
         Commit("a.txt", "one\n", "first");
         Assert.Equal("On branch main: clean", await Invoke(Tool<GitStatusTool>()));
         Write("a.txt", "two\n");
         Write("b.txt", "b\n");
-        Assert.Equal("On branch main: 1 modified, 1 untracked\nunstaged:\nM  a.txt\nuntracked:\n?  b.txt\n" + GitText.Legend, await Invoke(Tool<GitStatusTool>()));
+        Assert.Equal("On branch main: 1 modified, 1 untracked\nunstaged:\nM  a.txt\nuntracked:\n?  b.txt\nM modified · ? untracked", await Invoke(Tool<GitStatusTool>()));
         Assert.Equal("Error: '../out' is outside the working directory", await Invoke(Tool<GitStatusTool>(), ("path", "../out")));
         Assert.True(GitText.Note(await Invoke(Tool<GitStatusTool>())).Length <= 200);
+    }
+
+    /// <summary>The legend names only the codes the result lists (2026-12-09, Item #8, the user's pick), in its fixed order; none, no line.</summary>
+    [Fact]
+    public void StatusLegend_NamesOnlyTheCodesListed()
+    {
+        Assert.Equal("M modified · ? untracked", GitText.LegendFor([new GitEntry('?', "b"), new GitEntry('M', "a")]));
+        Assert.Equal("A added · R renamed", GitText.LegendFor([new GitEntry('R', "n", "o"), new GitEntry('A', "x")]));
+        Assert.Null(GitText.LegendFor([]));
+        Assert.Null(GitText.LegendFor([new GitEntry('X', "odd")]));   // a code not in the list is left out, never guessed
+        Assert.Equal(7, GitText.Legend.Count);
     }
 
     [Fact]
@@ -491,7 +502,7 @@ public sealed class GitToolsTests : IDisposable
         Assert.Equal("2026-09-20 14:05", GitText.When(new DateTimeOffset(2026, 9, 20, 21, 5, 0, TimeSpan.Zero), TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time")));
         Assert.Equal("Files changed (2, +3 −1):\nM a (+3 −1)\nD b (binary)", GitText.FilesChanged([new GitChange('M', "a", null, 3, 1, false), new GitChange('D', "b", null, 0, 0, true)], truncated: false));
         Assert.Equal("No files changed", GitText.FilesChanged([], truncated: false));
-        Assert.Equal("On branch main (ahead 2, behind 1 of origin/main): 1 conflict, 1 staged\nconflicts:\nU  c\nstaged:\nR  old → new\n" + GitText.Legend,
+        Assert.Equal("On branch main (ahead 2, behind 1 of origin/main): 1 conflict, 1 staged\nconflicts:\nU  c\nstaged:\nR  old → new\nR renamed · U conflict",
             GitText.Status(new GitStatusReport(GitOutcome.Ok, "", "main", false, false, "abc1234", "origin/main", 2, 1, [new GitEntry('R', "new", "old")], [], [], [new GitEntry('U', "c")], false)));
         Assert.Equal("On branch main (up to date with origin/main): clean", GitText.Status(new GitStatusReport(GitOutcome.Ok, "", "main", false, false, "abc1234", "origin/main", 0, 0, [], [], [], [], false)));
         Assert.Equal("Detached at abc1234: clean", GitText.Status(new GitStatusReport(GitOutcome.Ok, "", "(no branch)", false, true, "abc1234", null, null, null, [], [], [], [], false)));

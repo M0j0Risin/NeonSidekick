@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Settings;
 using NeonSidekick.Speech;
 
 namespace NeonSidekick.EmbeddedLlm;
@@ -47,7 +48,41 @@ public static class EmbeddedLlmText
     /// brought its shared projector and drafter); the whole model when not given.
     /// </summary>
     public static string ModelDetail(EmbeddedModel model, EmbeddedModelState state, long? download = null) =>
-        RowDetail(state, state.IsInstalled ? EmbeddedModelCatalog.TotalBytes(model) : download ?? EmbeddedModelCatalog.TotalBytes(model));
+        RowDetail(state, state.IsInstalled ? EmbeddedModelCatalog.TotalBytes(model) : download ?? EmbeddedModelCatalog.TotalBytes(model))
+        + (model.Yours ? " · " + YoursWord : "");   // yours after the state (2026-12-09, Item #18)
+
+    /// <summary>
+    /// The question before installing a 🚫 model (2026-12-09, Item #19, the user's pick: warn, never forbid): the GPU, the settings in force for the view
+    /// (KV, VRAM only, VRAM budget), what it needs, and the VRAM-only sentence while that is on. Pinned.
+    /// </summary>
+    public static string WontFitQuestion(long gpu, AppSettingsData settings, long needs)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        string budget = settings.EmbeddedVramBudget > 0 ? $"VRAM budget {settings.EmbeddedVramBudget}%" : "VRAM budget off";
+        string first = $"🚫 Won't fit on this GPU ({HuggingFace.HfText.Gib(gpu)}) under your settings: {KvSettingValue(settings.EmbeddedKvCache, settings.EmbeddedFitContext)} KV, "
+            + $"VRAM only {(settings.EmbeddedVramOnly ? "on" : "off")}, {budget}.";
+        string second = $"It needs about {ModelStore.SizeLabel(needs)} with vision and drafter."
+            + (settings.EmbeddedVramOnly ? " With VRAM only off it would run partly on the CPU, slower." : "");
+        return first + "\n" + second + "\n\nInstall anyway?";
+    }
+
+    /// <summary>The question's two rows, No first (under the cursor). Pinned.</summary>
+    public const string WontFitNo = "No";
+
+    public static string WontFitYes(long download) => $"Yes, download {ModelStore.SizeLabel(download)}";
+
+    /// <summary>The word a model from your catalog wears in the lists and the bands (Item #18). Pinned.</summary>
+    public const string YoursWord = "yours";
+
+    /// <summary>Forget's row on a model from your catalog (Item #18): its files and its entry go. Pinned.</summary>
+    public const string ForgetRow = "Forget (remove from your catalog)";
+
+    /// <summary>Forget's question: what goes. Pinned.</summary>
+    public static string ForgetQuestion(EmbeddedModel model, bool onDisk) =>
+        $"Forget {model.Display} {model.Quant}? It leaves your catalog" + (onDisk ? " and its files go." : ".");
+
+    /// <summary>Forget's notice. Pinned.</summary>
+    public static string Forgotten(EmbeddedModel model) => $"{model.Display} {model.Quant} left your catalog";
 
     /// <summary>
     /// <c>/server</c>'s embedded row's detail: the size alone, <c>20.6 GB</c> (2026-12-06, the user's ask: the list holds installed models
@@ -56,7 +91,7 @@ public static class EmbeddedLlmText
     public static string InstalledDetail(EmbeddedModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(model));
+        return ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(model)) + (model.Yours ? " · " + YoursWord : "");   // yours (Item #18)
     }
 
     /// <summary>
@@ -197,6 +232,110 @@ public static class EmbeddedLlmText
     /// </summary>
     public static string CapabilityLegendFor(bool uncensored) =>
         DrafterGlyph + " drafter · " + VisionGlyph + " vision · " + ToolsGlyph + " tools" + (uncensored ? " · " + UncensoredGlyph + " uncensored" : "");
+
+    /// <summary>A fit mark's word in a legend: <c>fits</c>, <c>small context only</c>, <c>won't fit</c>, <c>partly on the CPU</c>. Pinned.</summary>
+    public static string FitMarkWord(FitMark mark) => mark switch
+    {
+        FitMark.Fits => "fits",
+        FitMark.SmallContext => "small context only",
+        FitMark.WontFit => "won't fit",
+        _ => "partly on the CPU",
+    };
+
+    /// <summary>
+    /// The fit marks' part of a legend, only the marks in <paramref name="shown"/> (2026-12-09, Item #6, the user's pick: a legend names only the
+    /// glyphs on screen), in the fixed order ✅ ⚠️ 🚫 🐢; null when none. Pinned.
+    /// </summary>
+    public static string? FitMarksLegendOf(IEnumerable<FitMark> shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        var set = shown.ToHashSet();
+        var parts = new[] { FitMark.Fits, FitMark.SmallContext, FitMark.WontFit, FitMark.PartlyCpu }.Where(set.Contains).Select(m => FitGlyph(m) + " " + FitMarkWord(m)).ToList();
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// The capability part of a legend (2026-12-09, Item #6): the glyphs some shown model carries, in the columns' order; <paramref name="uncensored"/>
+    /// false leaves ⛓️‍💥 out whatever is shown (<c>/server</c>, whose lit button says it, 2026-12-06). Null when none. Pinned.
+    /// </summary>
+    public static string? CapabilityLegendOf(IEnumerable<EmbeddedModel> shown, bool uncensored = true)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        var models = shown.ToList();
+        var parts = new List<string>(4);
+        if (models.Any(m => m.HasMtp)) parts.Add(DrafterGlyph + " drafter");
+        if (models.Any(m => m.Vision)) parts.Add(VisionGlyph + " vision");
+        if (models.Any(m => m.ToolCalls)) parts.Add(ToolsGlyph + " tools");
+        if (uncensored && models.Any(m => m.Uncensored)) parts.Add(UncensoredGlyph + " uncensored");
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// A fit legend's lines (2026-12-09, Items #6 and #15, the user's asks): the marks, the capabilities and <paramref name="gpu"/> (<c>GPU 31.4 GiB</c>)
+    /// on one line, <c> · </c> only between parts there are; wider than <paramref name="width"/> it breaks once, between the marks and the rest.
+    /// Empty when every part is. Pure.
+    /// </summary>
+    public static IReadOnlyList<string> LegendLines(string? marks, string? capabilities, string? gpu, int width)
+    {
+        string? rest = JoinParts(capabilities, gpu);
+        string? one = JoinParts(marks, rest);
+        if (one is null)
+        {
+            return [];
+        }
+
+        return UI.TextCells.Width(one) <= width || marks is null || rest is null ? [one] : [marks, rest];
+    }
+
+    /// <summary>The parts given joined by <c> · </c>, the null or empty ones left out; null when none is left.</summary>
+    public static string? JoinParts(params string?[] parts)
+    {
+        var given = parts.Where(p => !string.IsNullOrEmpty(p)).ToList();
+        return given.Count == 0 ? null : string.Join(" · ", given);
+    }
+
+    // ── The fit panes' settings row (2026-12-09, Items #2 and #15, the user's picks: KV, VRAM only and VRAM budget set from /server, the catalog and /hf) ──
+
+    /// <summary>The KV cache button's glyph, the slider (U+1F39A with FE0F). Two cells.</summary>
+    public const string KvButtonGlyph = "🎚️";
+
+    /// <summary>The VRAM only button's glyph, the hole (U+1F573 with FE0F, so it draws as emoji). Two cells.</summary>
+    public const string VramOnlyButtonGlyph = "🕳️";
+
+    /// <summary>The VRAM budget button's glyph, the target. Two cells.</summary>
+    public const string VramBudgetButtonGlyph = "🎯";
+
+    /// <summary>The settings buttons' keys, Alt+letter where the pane types to filter or find (Item #11's rule).</summary>
+    public const char KvKey = 'k', VramOnlyKey = 'v', VramBudgetKey = 'b';
+
+    /// <summary>The KV button: <c>🎚️ KV: 8-bit</c>, <c>🎚️ KV: fit 128k</c> (<see cref="KvSettingValue"/>). Pinned.</summary>
+    public static string KvButton(string setting, int fitContext) => KvButtonGlyph + " KV: " + KvSettingValue(setting, fitContext);
+
+    /// <summary>The VRAM only button: <c>🕳️ VRAM only: on</c>. Pinned.</summary>
+    public static string VramOnlyButton(bool on) => VramOnlyButtonGlyph + " VRAM only: " + (on ? "on" : "off");
+
+    /// <summary>The VRAM budget button: <c>🎯 VRAM budget: 91%</c>, or <c>: off</c>. Pinned.</summary>
+    public static string VramBudgetButton(int budget) =>
+        VramBudgetButtonGlyph + " VRAM budget: " + (EmbeddedVramBudget.Effective(budget) is var b && b == EmbeddedVramBudget.Off ? EmbeddedVramBudget.OffWord : b.ToString(CultureInfo.InvariantCulture) + "%");
+
+    /// <summary>
+    /// The settings row's three buttons over <paramref name="data"/> (the effective settings, or <c>/hf</c>'s compare values), the first starting a row
+    /// (<see cref="UI.MenuButton.RowStart"/>). Setting buttons show a value and are never lit, but where <paramref name="lit"/> says so (<c>/hf</c>'s
+    /// compare values that differ from the saved ones).
+    /// </summary>
+    public static IReadOnlyList<UI.MenuButton> SettingsButtons(Settings.AppSettingsData data, (bool Kv, bool VramOnly, bool Budget) lit = default)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return
+        [
+            new UI.MenuButton(KvButton(data.EmbeddedKvCache, data.EmbeddedFitContext), KvKey, lit.Kv) { RowStart = true, OnAnyPage = true },
+            new UI.MenuButton(VramOnlyButton(data.EmbeddedVramOnly), VramOnlyKey, lit.VramOnly) { OnAnyPage = true },
+            new UI.MenuButton(VramBudgetButton(data.EmbeddedVramBudget), VramBudgetKey, lit.Budget) { OnAnyPage = true },
+        ];
+    }
+
+    /// <summary>How many buttons <see cref="SettingsButtons"/> gives: a press under it is a setting's, one at or past it the filter's.</summary>
+    public const int SettingsButtonCount = 3;
 
     /// <summary>The catalog's caption when no mark is given, saying why (2026-11-16, #43). Pinned.</summary>
     public static string FitNoneCaption(FitNone why) => why switch
@@ -366,6 +505,17 @@ public static class EmbeddedLlmText
         _ => Detail("download", bytes),
     };
 
+    /// <summary>
+    /// A row's words while its download runs or waits (2026-12-09, Item #19, the approved mockups), in place of the state and size:
+    /// <c>⬇ 45% · 4.8 GB of 10.7 GB</c>, or <c>⬇ queued</c>. Pinned.
+    /// </summary>
+    public static string DownloadingWords(long received, long? total) =>
+        total is > 0 and var t
+            ? string.Create(CultureInfo.InvariantCulture, $"⬇ {Math.Min(99, received * 100 / t)}% · {ModelStore.SizeLabel(received)} of {ModelStore.SizeLabel(t)}")
+            : "⬇ " + ModelStore.SizeLabel(received);
+
+    public const string QueuedWords = "⬇ queued";
+
     /// <summary>The state column's width: <c>installed</c>, the longest word.</summary>
     public const int StateWidth = 9;
 
@@ -418,6 +568,64 @@ public static class EmbeddedLlmText
 
     /// <summary>The question before a model goes, with what it frees (<paramref name="freed"/>; the whole model when not given).</summary>
     public static string RemoveQuestion(EmbeddedModel model, long? freed = null) => $"Remove {model.Display} ({ModelStore.SizeLabel(freed ?? EmbeddedModelCatalog.TotalBytes(model))})?";
+
+    // ── The model page (2026-12-09, Item #19): one page from the catalog and from /hf's Files tab, its rows by state ──
+
+    /// <summary>Downloads and then switches to the model (the catalog's old Install). Pinned.</summary>
+    public static string InstallAndUseRow(string cost) => $"Install and use ({cost})";
+
+    /// <summary>Downloads and stays: <c>/downloads</c> shows it, nothing switches. Pinned.</summary>
+    public const string InstallOnlyRow = "Install only";
+
+    /// <summary>Pauses a running download or takes a queued one out of the line; the partial stays for a later resume. Pinned.</summary>
+    public const string StopDownloadRow = "Stop the download (the partial is kept)";
+
+    /// <summary>Use now on the model already in use: does nothing, so the rows never move. Pinned.</summary>
+    public const string UseNowInUseRow = "Use now (already in use)";
+
+    /// <summary>The catalog's link to the model's repo on <c>/hf</c>. Pinned.</summary>
+    public const string ShowOnHfRow = "Show on Hugging Face (/hf)";
+
+    /// <summary><c>/hf</c>'s link to the model's row in Settings › Local › Embedded models. Pinned.</summary>
+    public const string ShowInCatalogRow = "Show in Embedded models";
+
+    /// <summary><c>/hf</c>'s copy of the quant's tag (its Enter until Item #19). Pinned.</summary>
+    public const string CopyFileNameRow = "Copy file name";
+
+    /// <summary>
+    /// Remove's row: what it frees, and a shared vision or drafter file that stays because another installed build uses it
+    /// (<c>Remove (frees 24.5 GB; the vision file stays, Qwen4 35B A3B UD-IQ1_M uses it)</c>). Pinned.
+    /// </summary>
+    public static string RemoveFreesRow(long freed, IReadOnlyList<(string Kind, string User)> stays) =>
+        $"Remove (frees {ModelStore.SizeLabel(freed)}" + string.Concat(stays.Select(s => $"; the {s.Kind} file stays, {s.User} uses it")) + ")";
+
+    /// <summary>A shared file's kind in Remove's words: <c>vision</c> for the projector, else <c>drafter</c>.</summary>
+    public const string VisionKind = "vision";
+
+    public const string DrafterKind = "drafter";
+
+    /// <summary>The status line's state words. Pinned.</summary>
+    public const string StateInstalled = "installed";
+
+    public const string StateDownloading = "downloading";
+
+    public static string StatePartial(int percent) => $"partial · {percent}%";
+
+    public static string StateDownload(long bytes) => $"download {ModelStore.SizeLabel(bytes)}";
+
+    /// <summary>
+    /// The page's status line: the fit mark and its word, the context cell, the state, the size, the parts: <c>✅ fits · ~157k at 16-bit · installed ·
+    /// 24.5 GB (2 parts)</c>. Pure.
+    /// </summary>
+    public static string ModelStatusLine(FitMark? mark, string? context, string state, long bytes, int parts = 1, string? origin = null) =>
+        string.Join(" · ", new[]
+        {
+            mark is { } m ? FitGlyph(m) + " " + FitMarkWord(m) : null,
+            context is { Length: > 0 } c ? c.Trim() : null,
+            state,
+            ModelStore.SizeLabel(bytes) + (parts > 1 ? $" ({parts} parts)" : ""),
+            origin,
+        }.Where(p => p is { Length: > 0 }));
 
     /// <summary>The question before a partly downloaded model's files go (2026-09-29, the user's ask). Pinned.</summary>
     public static string RemovePartialQuestion(EmbeddedModel model) => $"Remove the partial download of {model.Display}?";

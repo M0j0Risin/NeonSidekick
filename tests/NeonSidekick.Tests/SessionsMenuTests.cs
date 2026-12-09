@@ -175,7 +175,7 @@ public partial class SessionsMenuTests : IDisposable
 
         Assert.True(await menu.RenameAsync(a, CancellationToken.None));
 
-        Assert.Contains("\n" + Titled(SessionsMenu.RowTitle(new SessionSummary(a, default, default, "first", TitleSource.FirstLine, "llama", 1))) + "\n \n▸ rename   give it a new title\n› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, _console.Output);
+        Assert.Contains("\n" + Titled(SessionsMenu.RowTitle(new SessionSummary(a, default, default, "first", TitleSource.FirstLine, "llama", 1))) + "\n \n▸ rename   give it a new title\n \n› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, _console.Output);
         Assert.DoesNotContain("restore  load it", _console.Output);
         Assert.Contains("  · " + SessionsMenu.RenamedNotice("Vosk notes"), _console.Output);
         Assert.False(pane.OverlayOpen);

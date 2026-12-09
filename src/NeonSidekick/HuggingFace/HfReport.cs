@@ -111,7 +111,8 @@ public static class HfReport
 
         if (local.InCatalog(repo))
         {
-            second.Add(HfText.FooterHere(local.IsInstalled(repo)));
+            var held = local.CatalogFor(repo);
+            second.Add(HfText.FooterHere(local.IsInstalled(repo), held.Any(m => !m.Yours), held.Any(m => m.Yours)));
         }
 
         if (repo.Gated)
@@ -166,7 +167,8 @@ public static class HfReport
 
             if (fit.Local.InCatalog(repo))
             {
-                parts.Add(fit.Local.IsInstalled(repo) ? HfText.InstalledHere : HfText.InEmbeddedCatalog);
+                var held = fit.Local.CatalogFor(repo);
+                parts.Add(fit.Local.IsInstalled(repo) ? HfText.InstalledHere : HfText.CatalogWords(held.Any(m => !m.Yours), held.Any(m => m.Yours)));
             }
 
             parts.Add(HfText.DownloadsPart(repo.Downloads));
@@ -192,12 +194,19 @@ public static class HfReport
     /// The Files tab's legend row (2026-12-06): <see cref="Legend"/>'s three cases, the marks with the GPU but without the estimate's sentence,
     /// which is a row of its own under the table (<see cref="HfText.EstimateNote"/>) when some size is an estimate.
     /// </summary>
-    public static string LegendRow(HfFit fit)
+    /// <remarks><paramref name="shown"/> (2026-12-09, Item #7, the user's pick): only those marks, the rows' own, in the fixed order, then the GPU part,
+    /// <c> · </c> only between parts there are (no mark on any row: the GPU part alone). Null: every mark the settings allow, as before.</remarks>
+    public static string LegendRow(HfFit fit, IReadOnlySet<FitMark>? shown = null)
     {
         ArgumentNullException.ThrowIfNull(fit);
         if (!fit.Service || fit.WhyNone is not null)
         {
             return Legend(fit);
+        }
+
+        if (shown is not null)
+        {
+            return EmbeddedLlmText.JoinParts(EmbeddedLlmText.FitMarksLegendOf(shown), fit.GpuBytes is { } gpu ? HfText.GpuPart(gpu) : null) ?? "";
         }
 
         return HfText.FitLegend(fit.MarksLegend, fit.GpuBytes ?? 0, estimateNote: false);   // no 🐢 under VRAM only (2026-12-07)

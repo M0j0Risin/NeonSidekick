@@ -2462,9 +2462,28 @@ public sealed partial class SidekickApp
                 }
 
                 var (command, args) = customSent ? (SlashCommand.None, "") : LineParse(text);
+                if (command == SlashCommand.Compact && CompactArgs.Parse(args) is not CompactArgs.Run)
+                {
+                    // auto and a form /compact doesn't take (2026-12-09, Item #22): never read as a focus to compact with.
+                    string error = CompactArgs.Parse(args) switch
+                    {
+                        CompactArgs.AutoSet => CompactionText.HeadlessAutoError,
+                        CompactArgs.AutoLand => CompactionText.HeadlessAutoLandError,
+                        CompactArgs.Usage usage => usage.Message,
+                        _ => CompactionText.CompactUsage,
+                    };
+                    if (CompactArgs.Parse(args) is CompactArgs.Usage)
+                    {
+                        HeadlessFail("/compact", error);   // a wrong form is a failed line, as a failed compact is; the screen-only forms are said, as /shell's are
+                    }
+
+                    await HeadlessLineAsync("[error] " + error).ConfigureAwait(false);
+                    continue;
+                }
+
                 if (command == SlashCommand.Compact)
                 {
-                    var (outcome, details) = await CompactHeadlessAsync(session, assistant, args.Length > 0 ? args : null, autoPercent: null, cancellationToken).ConfigureAwait(false);
+                    var (outcome, details) = await CompactHeadlessAsync(session, assistant, ((CompactArgs.Run)CompactArgs.Parse(args)).Focus, autoPercent: null, cancellationToken).ConfigureAwait(false);
                     if (outcome.StartsWith(CompactionText.FailedPrefix, StringComparison.Ordinal))
                     {
                         HeadlessFail("/compact", outcome[CompactionText.FailedPrefix.Length..]);
@@ -2521,7 +2540,7 @@ public sealed partial class SidekickApp
                 }
 
                 // As the screen does before a message: the last reply's context past the LLM auto compact (%) share compacts first.
-                int share = EffectiveSettings.LlmAutoCompactPercent;
+                int share = Settings.AutoCompactShare.Resolve(EffectiveSettings.LlmAutoCompactPercent);   // clamped when read (2026-12-09)
                 assistant.History.MaxTurns = ChatScreen.TurnCapFor(EffectiveSettings, session.ContextLength);
                 // Room for the next reply too (2026-10-18): the largest so far, or the plan file's size while planning.
                 if (!Claude.ClaudeCliEndpoint.IsClaudeCli(session.Endpoint?.BaseUrl) && ConversationCompactor.ShouldAutoCompact(session.Usage.LastRequest, session.ContextLength, share, Math.Max(assistant.History.LargestReplyTokens, ChatScreen.PlanReplyFloor(plan, files))))
@@ -3571,14 +3590,16 @@ public sealed partial class SidekickApp
             // readfolders too (2026-12-03, plan reactive-taco item #2), first, as the screen orders it.
             case Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd when !inputs.Host.Windows:
                 return ["[notice] " + Shell.ShellText.ReadFoldersMacNotice];
-            case Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationSet or Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd
+            case Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationSet or Shell.ShellVerb.IsolationNetworkLand or Shell.ShellVerb.IsolationNetworkSet
+                or Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd
                 when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
                 return ["[notice] " + Shell.ShellText.IsolationNoBackendNotice];
             case Shell.ShellVerb.Purge when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
                 return ["[notice] " + Shell.ShellText.PurgeNoBackendNotice];
             case Shell.ShellVerb.Purge when !inputs.Host.Windows:
                 return ["[notice] " + Shell.ShellText.PurgeMacNotice];
-            case Shell.ShellVerb.Tab or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.ReadFoldersLand:
+            case Shell.ShellVerb.Tab or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationNetworkLand or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand
+                or Shell.ShellVerb.ReadFoldersLand:
                 return ["[error] " + Shell.ShellText.HeadlessPaneError];
             case Shell.ShellVerb.ReadFolderAdd:
                 return ["[error] " + Shell.ShellText.HeadlessReadFolderError];   // headless never loosens a guard, and read folders have no variable
@@ -3597,6 +3618,8 @@ public sealed partial class SidekickApp
                 return ["[error] " + Shell.ShellText.HeadlessSetError(Settings.EnvironmentOverrides.ShellPoliceVariable)];
             case Shell.ShellVerb.PoliceJurisdictionSet:
                 return ["[error] " + Shell.ShellText.HeadlessJurisdictionError];   // 2026-12-04: no variable sets it
+            case Shell.ShellVerb.IsolationNetworkSet:
+                return ["[error] " + Shell.ShellText.HeadlessNetworkError];   // 2026-12-09 (Item #1): no variable sets it either
             case Shell.ShellVerb.Doctor when parsed.Try:
                 return ["[error] " + Shell.ShellText.HeadlessTryError];   // 2026-12-04: headless has no /cmd
             case Shell.ShellVerb.Doctor:

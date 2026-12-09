@@ -216,7 +216,7 @@ public class EmbeddedFitTests
         foreach (long weights in new[] { 4 * GiB, 18 * GiB, 22 * GiB, 30 * GiB })
         {
             var model = Model(weights, mmproj: 900 * MiB, drafter: 600 * MiB);
-            long load = EmbeddedFit.LoadBytes(model.Model.Bytes, model.Mmproj.Bytes, model.Drafter!.Bytes, effective);
+            long load = EmbeddedFit.LoadBytes(model.Model.Bytes, model.Mmproj!.Bytes, model.Drafter!.Bytes, effective);
             Assert.Equal(EmbeddedFit.Mark(model, effective, Gpu, LlamaBackend.Cuda), EmbeddedFit.Mark(load, effective, Gpu, LlamaBackend.Cuda));
         }
     }

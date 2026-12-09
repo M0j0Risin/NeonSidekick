@@ -62,6 +62,7 @@ internal static class HelpInterface
     public const string PoliceLine = "Its icon: 👮 while Shell police is on patrol, 🥷 while it is off; dark while Shell policy is off.";
     public const string PoliceDetectiveLine = "🕵️ while it is detective.";
     public const string IsolationLine = "Its icon: 🫧 while Shell isolation is on, 🦋 while it is off; dark while Shell policy is off.";   // 2026-12-02
+    public const string IsolationNetworkLine = "Its icon: 🧱 none, 🌍 internet, 🏡 lan, 🌉 both; dark while Shell policy or Shell isolation is off.";   // 2026-12-09 (Item #13)
 
     /// <summary>The settings row that shows or hides each bar (the rows carry the bars' names).</summary>
     private static SettingsField RowOf(string id) => id switch
@@ -135,6 +136,10 @@ internal static class HelpInterface
         else if (id == ToolbarItems.Isolation)
         {
             sb.Append("\n  ").Append(IsolationLine);
+        }
+        else if (id == ToolbarItems.IsolationNetwork)
+        {
+            sb.Append("\n  ").Append(IsolationNetworkLine);
         }
         else if (id == ToolbarItems.Police)
         {
@@ -232,6 +237,9 @@ internal static class HelpInterface
         Add(ChatScreen.CmdOffToolGlyph, ToolbarItems.CmdList);
         Add(ChatScreen.NinjaToolGlyph, ToolbarItems.Police);
         Add(Shell.ShellText.IsolationOffGlyph, ToolbarItems.Isolation);   // 2026-12-02
+        Add(Shell.IsolationNetworks.InternetGlyph, ToolbarItems.IsolationNetwork);   // 2026-12-09 (Item #13): each value's; 🧱, the default's, above
+        Add(Shell.IsolationNetworks.LanGlyph, ToolbarItems.IsolationNetwork);
+        Add(Shell.IsolationNetworks.BothGlyph, ToolbarItems.IsolationNetwork);
         if (windows)
         {
             Add(ChatScreen.WatchToolGlyph, ToolbarItems.Police);

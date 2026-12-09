@@ -273,7 +273,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal(["off", "2 of 53", "off", "2 of 53", "2 of 53"], shown);   // of 52 until 📥 (2026-12-08); 52 since 🤗 (later on 2026-12-05); 51 since the KV cache (2026-12-05); 49 since 🐚 went (2026-12-01); 50 with 💖 (2026-11-29); 49 until 🎭 went (2026-11-07); 48 until 🪄 (2026-11-01); 47 until 🦆 (2026-10-25); 41 since 📈 went (2026-10-14); 38 until ✴️ went (2026-10-10), 38 again with 🛒 (2026-10-11), 39 with Model name (2026-10-12)
+        Assert.Equal(["off", "2 of 54", "off", "2 of 54", "2 of 54"], shown);   // 54 with 🧱 (2026-12-09); of 52 until 📥 (2026-12-08); 52 since 🤗 (later on 2026-12-05); 51 since the KV cache (2026-12-05); 49 since 🐚 went (2026-12-01); 50 with 💖 (2026-11-29); 49 until 🎭 went (2026-11-07); 48 until 🪄 (2026-11-01); 47 until 🦆 (2026-10-25); 41 since 📈 went (2026-10-14); 38 until ✴️ went (2026-10-10), 38 again with 🛒 (2026-10-11), 39 with Model name (2026-10-12)
         Assert.Contains(ToolbarItems.Notice(false), output);
         Assert.Contains(ToolbarItems.Notice(true), output);
         Assert.Contains(ToolbarItems.UsageError, output);

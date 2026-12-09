@@ -15,12 +15,12 @@ public sealed class ToolbarItemsTests
         Assert.Equal(
         [
             "settings", "profile", "themes", "webui", "tools", "mcp", "skills", "commands", "sessions", "midi", "usage", "memory", "prompts", "queue", "ask", "cmdlist", "police", "isolation",
-            "files", "image", "web", "advisors", "docker", "eventlog", "network", "services", "tasks", "directory", "obsidian", "sql", "oracle", "mysql", "sqlite", "duckdb", "postgres", "unc", "ha", "comfy", "camera", "print",
+            "isolationnet", "files", "image", "web", "advisors", "docker", "eventlog", "network", "services", "tasks", "directory", "obsidian", "sql", "oracle", "mysql", "sqlite", "duckdb", "postgres", "unc", "ha", "comfy", "camera", "print",
             "log", "process", "comfyview", "comfythumbs", "favorites", "youtube", "browserlinks", "shoppinglist", "huggingface", "downloads", "path", "kv", "model",
-        ], ToolbarItems.Names);   // "downloads" after "huggingface" (2026-12-08, /downloads); "huggingface" after "shoppinglist" (2026-12-05, /hf); "shell" after "police" until 🐚 left the strip (2026-12-01, the user's pick); the model's name after the path (2026-10-12, the user's ask); "perf" before the path until it was retired (2026-10-14); "sys" after "commands" until it was (2026-11-07); "midi" after "sessions" since 2026-11-12 (the user's ask)
-        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 💾 📣 ⏳ 🙋 🔒 👮 🫧 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥 📂", string.Join(" ", ToolbarItems.Names.SkipLast(2).Select(ToolbarItems.Glyph)));   // the KV cache and the name drawn as text (2026-12-05)   // 💖 after 🪟 (2026-11-29)   // the folder since 2026-09-29
+        ], ToolbarItems.Names);   // "isolationnet" after "isolation" (2026-12-09, Item #13); "downloads" after "huggingface" (2026-12-08, /downloads); "huggingface" after "shoppinglist" (2026-12-05, /hf); "shell" after "police" until 🐚 left the strip (2026-12-01, the user's pick); the model's name after the path (2026-10-12, the user's ask); "perf" before the path until it was retired (2026-10-14); "sys" after "commands" until it was (2026-11-07); "midi" after "sessions" since 2026-11-12 (the user's ask)
+        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 💾 📣 ⏳ 🙋 🔒 👮 🫧 🧱 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥 📂", string.Join(" ", ToolbarItems.Names.SkipLast(2).Select(ToolbarItems.Glyph)));   // the KV cache and the name drawn as text (2026-12-05)   // 💖 after 🪟 (2026-11-29)   // the folder since 2026-09-29
         Assert.Equal("", ToolbarItems.Glyph(ToolbarItems.Model));   // no glyph: the name itself
-        Assert.Equal(ChatScreen.ToolbarStrip, string.Join(" ", ToolbarItems.Names.Where(id => id is not ("cmdlist" or "police" or "isolation" or "path" or "kv" or "model")).Select(ToolbarItems.Glyph)));   // one source for the glyphs
+        Assert.Equal(ChatScreen.ToolbarStrip, string.Join(" ", ToolbarItems.Names.Where(id => id is not ("cmdlist" or "police" or "isolation" or "isolationnet" or "path" or "kv" or "model")).Select(ToolbarItems.Glyph)));   // one source for the glyphs
         Assert.Equal(FolderText.FolderGlyph, ToolbarItems.Glyph(ToolbarItems.Path));   // the Folders pane's, one source
         Assert.All(ToolbarItems.Names.SkipLast(3), id => Assert.Equal(ChatScreen.ToolbarWord(ToolbarItems.Glyph(id)), ToolbarItems.Describe(id)));   // the note is the line the glyph runs
         Assert.Equal(ChatScreen.CwdBrowseLine, ToolbarItems.Describe(ToolbarItems.Path));
@@ -38,7 +38,7 @@ public sealed class ToolbarItemsTests
         // Settings, Tools, Skills, Memory, the lock, the officer, Files and Web switches and the path since 2026-10-05 (the Shell's too until 🐚 left, 2026-12-01)
         // (the user's pick; the last seven alone from 2026-10-03; the lock, the officer and the path from 2026-10-02; Settings, Tools, Skills, Sessions and the path from later on 2026-09-29, every
         // item before).
-        Assert.Equal(["settings", "profile", "themes", "webui", "tools", "skills", "commands", "sessions", "usage", "memory", "prompts", "queue", "cmdlist", "police", "isolation", "files", "web", "advisors", "path"], ToolbarItems.Defaults);   // the neon profile's since 2026-11-23 (the user's ask: 🪪 🧮 💬 🦉 in, 🙋 🖼️ out); 🌄 since 2026-10-10, ⏳ since 2026-10-13, 📣 since 2026-10-14, 📱 since 2026-10-17 (drawn after 🌐), 🪄 📊 🙋 since 2026-11-07
+        Assert.Equal(["settings", "profile", "themes", "webui", "tools", "skills", "commands", "sessions", "usage", "memory", "prompts", "queue", "cmdlist", "police", "isolation", "isolationnet", "files", "web", "advisors", "path"], ToolbarItems.Defaults);   // isolationnet since 2026-12-09 (Item #13)   // the neon profile's since 2026-11-23 (the user's ask: 🪪 🧮 💬 🦉 in, 🙋 🖼️ out); 🌄 since 2026-10-10, ⏳ since 2026-10-13, 📣 since 2026-10-14, 📱 since 2026-10-17 (drawn after 🌐), 🪄 📊 🙋 since 2026-11-07
         Assert.Equal(ToolbarItems.Defaults, ToolbarItems.Names.Where(ToolbarItems.Resolve(null).Contains));
         Assert.Equal(ToolbarItems.Names, ToolbarItems.Names.Where(ToolbarItems.Resolve([.. ToolbarItems.Names]).Contains));
         Assert.Empty(ToolbarItems.Resolve([]));
@@ -74,7 +74,7 @@ public sealed class ToolbarItemsTests
     [Fact]
     public void Save_TheDefaultsAreNull_ElseStripOrder_EveryItemAFullList()
     {
-        Assert.Null(ToolbarItems.Save(new HashSet<string> { "path", "advisors", "web", "files", "isolation", "police", "cmdlist", "queue", "prompts", "memory", "usage", "sessions", "commands", "skills", "tools", "webui", "themes", "profile", "settings" }));   // neon's since 2026-11-23; ask, usage and commands from 2026-11-07
+        Assert.Null(ToolbarItems.Save(new HashSet<string> { "path", "advisors", "web", "files", "isolationnet", "isolation", "police", "cmdlist", "queue", "prompts", "memory", "usage", "sessions", "commands", "skills", "tools", "webui", "themes", "profile", "settings" }));   // neon's since 2026-11-23; ask, usage and commands from 2026-11-07
         Assert.Equal(ToolbarItems.Names, ToolbarItems.Save(ToolbarItems.Names.ToHashSet()));
         Assert.Equal([], ToolbarItems.Save(new HashSet<string>()));
         Assert.Equal(["usage", "path"], ToolbarItems.Save(new HashSet<string> { "path", "usage" }));
@@ -164,10 +164,10 @@ public sealed class ToolbarItemsTests
     [Fact]
     public void Value_AndLabels_ArePinned()
     {
-        Assert.Equal("19 of 53", ToolbarItems.Value(null));   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05);   // 🫧 a default since 2026-12-02;   // the defaults (19 of 50 until 🐚 went, 2026-12-01; of 49 until 💖, 2026-11-29; 17 until neon's became them, 2026-11-23; of 48 until 🎹, 2026-11-12; 14 until 🪄, 📊 and 🙋 became defaults, of 49 until 🎭 went, 2026-11-07; of 48 until 🪄, 2026-11-01; of 47 until 🦆, 2026-10-25; 13 until 📱, 2026-10-17; of 43 until 📡 🧩 📅 🏢, later still on 2026-10-15; of 42 until 🪵, 2026-10-15; of 41 since 📈 went, 2026-10-14; 📣 2026-10-14; ⏳ 2026-10-13, of 40 with it; 🌄 2026-10-10; 2026-10-05; 7 from 2026-10-03, 3 from 2026-10-02, of 13 until 2026-10-03; of 37 since 🙋, 2026-10-09; of 39 since Model name, 2026-10-12)
+        Assert.Equal("20 of 54", ToolbarItems.Value(null));   // 20 of 54 since 🧱 the isolation network (2026-12-09); of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05);   // 🫧 a default since 2026-12-02;   // the defaults (19 of 50 until 🐚 went, 2026-12-01; of 49 until 💖, 2026-11-29; 17 until neon's became them, 2026-11-23; of 48 until 🎹, 2026-11-12; 14 until 🪄, 📊 and 🙋 became defaults, of 49 until 🎭 went, 2026-11-07; of 48 until 🪄, 2026-11-01; of 47 until 🦆, 2026-10-25; 13 until 📱, 2026-10-17; of 43 until 📡 🧩 📅 🏢, later still on 2026-10-15; of 42 until 🪵, 2026-10-15; of 41 since 📈 went, 2026-10-14; 📣 2026-10-14; ⏳ 2026-10-13, of 40 with it; 🌄 2026-10-10; 2026-10-05; 7 from 2026-10-03, 3 from 2026-10-02, of 13 until 2026-10-03; of 37 since 🙋, 2026-10-09; of 39 since Model name, 2026-10-12)
         Assert.Equal("all", ToolbarItems.Value([.. ToolbarItems.Names]));
         Assert.Equal("off", ToolbarItems.Value([]));
-        Assert.Equal("2 of 53", ToolbarItems.Value(["usage", "path"]));   // of 52 until 📥 (2026-12-08); of 50 until the KV cache (2026-12-05); until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); of 48 until 🎹 (2026-11-12); of 49 until 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
+        Assert.Equal("2 of 54", ToolbarItems.Value(["usage", "path"]));   // of 52 until 📥 (2026-12-08); of 50 until the KV cache (2026-12-05); until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); of 48 until 🎹 (2026-11-12); of 49 until 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
         Assert.Equal("[[x]] ⚙️  Settings                " + Theme.DimMarkup("/settings"), ToolbarItems.Label("settings", true));
         Assert.Equal("[[ ]] 📂  Working directory path  " + Theme.DimMarkup("/cwd browse"), ToolbarItems.Label("path", false));
         Assert.Equal("[[x]] 💾  Memory                  " + Theme.DimMarkup("/memory"), ToolbarItems.Label("memory", true));
@@ -180,7 +180,7 @@ public sealed class ToolbarItemsTests
         Assert.Equal(ToolbarItems.Order(["settings", "divider:1", "tools"]), ToolbarItems.Order(["settings", "sys", "divider:1", "tools"]));
         Assert.DoesNotContain("sys", ToolbarItems.Order(["sys"]));
         Assert.DoesNotContain("sys", ToolbarItems.ResolveRight(["sys", "path"]));
-        Assert.Equal("1 of 53", ToolbarItems.Value(["sys", "files"]));
+        Assert.Equal("1 of 54", ToolbarItems.Value(["sys", "files"]));
         // 🐚 Shell until it left the strip (2026-12-01, the user's pick: the policy slot says off, ask and yolo): a saved one is dropped, in the checks and the order.
         Assert.Equal(["files"], ToolbarItems.Resolve(["shell", "files"]));
         Assert.DoesNotContain("shell", ToolbarItems.Order(["shell", "files"]));

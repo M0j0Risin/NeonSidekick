@@ -6896,7 +6896,7 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Height = 110;   // the Git group (2026-09-20) makes the Tools tab eleven rows taller
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
-        _console.Input.PushKey(Keys.Char(UsageText.SourceToggleKey));   // the text as sent (rendered as Markdown since 2026-11-30)
+        _console.Input.PushKey(Keys.Alt(UsageText.SourceToggleKey));   // the text as sent (rendered as Markdown since 2026-11-30)
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
@@ -10908,6 +10908,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task Shell_AnUnknownWord_IsItsUsageError_AndTheOldWordsAreUnknown()
     {
         _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Width = 400;   // the usage on one row (isolation network's forms joined it, 2026-12-09)
         PushLine("/shell everything");
         PushLine("/cmdlist");
         PushLine("/police");
@@ -11050,6 +11051,43 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(ScreenPane.IsolationGlyph, ChatScreen.ToolbarStripFor(items, shown, host: windows).Strip, StringComparison.Ordinal);
         Assert.Contains(Shell.ShellText.IsolationOffGlyph, ChatScreen.ToolbarStripFor(items, shown, host: none).Strip, StringComparison.Ordinal);
         Assert.DoesNotContain(ScreenPane.IsolationGlyph, ChatScreen.ToolbarStripFor(items, shown, host: none).Strip, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The isolation network item (2026-12-09, Item #13, the user's ask): the saved value's glyph after 🫧 (🧱 🌍 🏡 🌉, a hand-edited word as
+    /// none), on the off slab whenever the setting does nothing (the policy off, isolation off or unavailable), bright otherwise; its note the
+    /// value's glyph and word; its glyphs map back to it and its double-click lands on its row.
+    /// </summary>
+    [Fact]
+    public void TheIsolationNetworkItem_DrawsTheSavedValue_DimWhileItDoesNothing()
+    {
+        var items = ToolbarItems.Resolve([ToolbarItems.Isolation, ToolbarItems.IsolationNetwork]);
+        var windows = Shell.ShellHost.Here with { Backends = Shell.ShellBackends.For(windows: true), Windows = true };
+        var none = Shell.ShellHost.Here with { Backends = Shell.ShellBackends.None };
+        AppSettingsData Shown(string policy = "ask", bool isolation = true, string network = "internet") =>
+            new() { ShellCommandPolicy = policy, ShellIsolation = isolation, ShellIsolationNetwork = network };
+
+        var (strip, off) = ChatScreen.ToolbarStripFor(items, Shown(), host: windows);
+        Assert.Equal(ScreenPane.IsolationGlyph + " 🌍", strip);
+        Assert.Empty(off);
+        Assert.Equal([1], ChatScreen.ToolbarStripFor(items, Shown(isolation: false), host: windows).Off);   // isolation off
+        Assert.Equal([0, 1], ChatScreen.ToolbarStripFor(items, Shown(policy: "off"), host: windows).Off);   // the policy off
+        Assert.Equal([1], ChatScreen.ToolbarStripFor(items, Shown(), host: none).Off);   // no isolation here
+        foreach (var (word, glyph) in new[] { ("none", "🧱"), ("internet", "🌍"), ("lan", "🏡"), ("both", "🌉"), ("Wifi", "🧱") })
+        {
+            Assert.EndsWith(glyph, ChatScreen.ToolbarStripFor(items, Shown(network: word), host: windows).Strip, StringComparison.Ordinal);
+        }
+
+        foreach (string glyph in (string[])["🧱", "🌍", "🏡", "🌉"])
+        {
+            Assert.Equal(ToolbarItems.IsolationNetwork, ChatScreen.ToolbarItemOf(glyph));
+        }
+
+        Assert.Equal("🌍 Shell isolation network: 🌍 internet · " + ToolbarItems.GlyphClickNote, ChatScreen.ToolbarGlyphNote("🌍", Shown(), host: windows));
+        Assert.Equal(Shell.ShellText.IsolationNetworkLandingLine, ToolbarItems.Describe(ToolbarItems.IsolationNetwork));
+        Assert.Equal("/shell isolation network", Shell.ShellText.IsolationNetworkLandingLine);
+        Assert.Equal("Shell isolation network", ToolbarItems.Title(ToolbarItems.IsolationNetwork));
+        Assert.DoesNotContain("🧱", ChatScreen.ToolbarStrip, StringComparison.Ordinal);   // its glyph changes with the value
     }
 
     [Fact]
@@ -12012,7 +12050,7 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Height = 150;   // ask_user's text questions, option objects and skips (2026-11-24) more; the Office converters (2026-10-29) two rows more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; skill_editor's file-actions sentence (2026-09-27) a row more; convert_to_pdf (2026-10-03) more again; date_difference's years-and-months sentence (2026-10-05) a row more; the picture tools' saved-picture paths (2026-10-09) more; the images folder's path in search_files, file_info and view_image (later on 2026-10-09) more again
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
-        _console.Input.PushKey(Keys.Char(UsageText.SourceToggleKey));   // the text as sent (rendered as Markdown since 2026-11-30)
+        _console.Input.PushKey(Keys.Alt(UsageText.SourceToggleKey));   // the text as sent (rendered as Markdown since 2026-11-30)
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Right);   // the Skills tab (2026-11-07)
         _console.Input.PushKey(Keys.Escape);
@@ -12249,18 +12287,16 @@ public partial class ChatScreenTests : IDisposable
         string raw = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        string strip = rule + "\n" + Titled(AboutText.Label + " │ General · Components · Models · License · License (AGPL) ") + "\n \n";   // Models since 2026-10-09; License (AGPL) since 2026-11-06
+        string strip = rule + "\n" + Titled(AboutText.Label + " │ General · Components · License · License (AGPL) ") + "\n \n";   // Models 2026-10-09 to 2026-12-09 (Item #20); License (AGPL) since 2026-11-06
         // The grid pads its cells to the widest value: compare with the row ends trimmed.
         string output = string.Join("\n", raw.Split('\n').Select(l => l.TrimEnd()));
         // The About tab: the title with the live version, the copyright, the runtime as this test process runs (the JIT), the loaded profile's folders.
         Assert.Contains(strip.TrimEnd() + "\n\nNeonSidekick " + SidekickApp.Version + "\n" + AboutText.CopyrightLine + "\n" + AboutText.RepositoryLine + "\n\nRuntime      " + RuntimeInformation.FrameworkDescription + " · JIT · ", output);
         Assert.Contains("\nHome         " + _settings.StorageDirectory + "\nProfile      " + _settings.ProfileDirectory + "\nModels       " + _settings.ModelsDirectory + "\n\nLLM servers  any OpenAI-compatible /v1 endpoint", output);
         AssertPaneEnds(output, rule + "\n" + InfoPane.HintText);   // the pane's keys on the Hints bar (2026-10-14)
-        // → the Components tab, → the Models tab, → the Licence tab.
+        // → the Components tab, → the Licence tab, → the metasearch's.
         Assert.Contains(strip.TrimEnd() + "\n\nComponent", output);
         Assert.Contains("\nSpectre.Console", output);
-        Assert.Contains(strip.TrimEnd() + "\n\n" + AboutText.ModelsCaption + "\n\n" + AboutText.ModelRepositories[0].Name + "  ", output);
-        Assert.Contains("\n  " + AboutText.ModelRepositories[0].Url + "\n", output);
         Assert.Contains(strip.TrimEnd() + "\n\n                    GNU GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007\n", output);
         Assert.Contains(strip.TrimEnd() + "\n\n" + AboutText.AgplLicenseText.Split('\n')[0].TrimEnd() + "\n", output);   // → the metasearch's
         // Nothing in the transcript; ESC brings the input row back.
@@ -12282,8 +12318,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  ·   Profile      " + _settings.ProfileDirectory, output);
         Assert.Contains("  · Components\n", output);
         Assert.Contains("  ·   Vosk 0.3.38 · Apache-2.0 · ", output);
-        Assert.Contains("  · Models\n  ·   " + AboutText.ModelsCaption + "\n", output);
-        Assert.Contains("\n  ·     " + AboutText.ModelRepositories[^1].Url + "\n  · License\n", output);
+        Assert.DoesNotContain("  · Models\n", output);   // gone 2026-12-09 (Item #20)
+        Assert.Contains("  · License\n", output);
         Assert.Contains("  · License\n  ·                       GNU GENERAL PUBLIC LICENSE\n", output);
         Assert.Contains("  · License (AGPL)\n", output);
         Assert.DoesNotContain(InfoPane.HintText, output);
@@ -12897,7 +12933,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("⚙️ 🚀", ChatScreen.ToolbarStripFor(Items("cmdlist", "settings"), CommandPolicyMode.Yolo, true));   // strip order, not the list's
         Assert.Equal("🚫 👮", ChatScreen.ToolbarStripFor(Items("cmdlist", "police"), CommandPolicyMode.Off, true));   // drawn under off since 2026-11-23 (the user's ask); 🚫 in the dark lock's place since 2026-12-01 (the user's pick)
         Assert.Equal("", ChatScreen.ToolbarStripFor(Items("path"), CommandPolicyMode.Ask, true));
-        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 🦋 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 📥 last (2026-12-08); 🤗 last (2026-12-05); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
+        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 🦋 🧱 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 📥 last (2026-12-08); 🤗 last (2026-12-05); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
         Assert.Equal("🌐", ChatScreen.ToolbarStripFor(Items("web", "shell"), CommandPolicyMode.Off, true));   // the switches always drawn; a saved 🐚 dropped since it went (2026-12-01)
         Assert.Equal("🪪 📄", ChatScreen.ToolbarStripFor(Items("log", "profile"), CommandPolicyMode.Ask, true));   // strip order (later on 2026-09-29; the rising chart's pair until 2026-10-14)
     }
@@ -13020,12 +13056,12 @@ public partial class ChatScreenTests : IDisposable
         const string Panes = "⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊";   // 🧮 Themes 2026-10-04; 📱 the Web UI 2026-10-14; 🪄 the custom commands 2026-11-01; 🎭 after 🪄 until it went, 2026-11-07; 🎹 MIDI 2026-11-12
         const string Rest = "📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥";   // 📥 last, 2026-12-08 (/downloads); 🤗 last, 2026-12-05; 🐚 first until it went, 2026-12-01; 💖 after 🪟, 2026-11-29; 📈 last until it was retired (2026-10-14); 🛢️ SQL (🪟 until then) and 🪟 the Comfy thumb viewer, 2026-10-04; 🛒 the shopping list after 📺, 2026-10-11
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 " + Rest, ChatScreen.ToolbarStrip);   // the disk always drawn since later on 2026-10-03 (the user's ask); 🙋 after it, 2026-10-09; 📣 after the disk since 2026-10-14
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false));   // 🚫 and the ninja under off (2026-12-01, the user's pick; the closed lock from 2026-11-23)
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false));   // the ninja while the police is off (2026-10-02, the user's ask)
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚀 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false));
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 👮 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, true));   // the officer under off again since 2026-11-23 (none from later on 2026-09-22), on the slab
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 👮 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, true));   // the defaults
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚀 👮 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, true));
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 🥷 🦋 🧱 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false));   // 🚫 and the ninja under off (2026-12-01, the user's pick; the closed lock from 2026-11-23)
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 🥷 🦋 🧱 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false));   // the ninja while the police is off (2026-10-02, the user's ask)
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚀 🥷 🦋 🧱 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false));
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 👮 🦋 🧱 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, true));   // the officer under off again since 2026-11-23 (none from later on 2026-09-22), on the slab
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 👮 🦋 🧱 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, true));   // the defaults
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚀 👮 🦋 🧱 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, true));
         Assert.Equal("📊", ChatScreen.UsageToolGlyph);
         Assert.Equal("💾", ChatScreen.MemoryToolGlyph);
         Assert.Equal("🙋", ChatScreen.AskToolGlyph);   // 2026-10-09, the user's ask
@@ -14212,7 +14248,7 @@ public partial class ChatScreenTests : IDisposable
         TwoTurnsThenASummary(withUsage: false);
         PushLine("a");
         PushLine("b");
-        PushLine("/compact the second question");
+        PushLine("/compact focus the second question");   // focus has its word since 2026-12-09 (Item #22)
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -14387,11 +14423,11 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task AutoCompact_FiresOncePastTheShare_BeforeTheNextTurn_AndNotAgainUntilTheNextReply()
     {
-        // A 100-token window (LM Studio's list), the share at 20: the first reply's 25 tokens are past it.
-        _settings.Update(d => { d.TtsOutput = false; d.LlmCompactKeepRecent = 1; d.LlmAutoCompactPercent = 20; });
+        // A 100-token window (LM Studio's list), the share at 50 (the floor since 2026-12-09, Item #22): the first reply's 60 tokens are past it.
+        _settings.Update(d => { d.TtsOutput = false; d.LlmCompactKeepRecent = 1; d.LlmAutoCompactPercent = 50; });
         LmStudioWindow();
-        ReplyWithUsage();                                                        // a → 25 tokens in use
-        _chat.EnqueueText("two");                                                // b: no report, so the in-use figure stays at 25
+        ReplyWithUsage(input: 45);                                               // a → 60 tokens in use
+        _chat.EnqueueText("two");                                                // b: no report, so the in-use figure stays at 60
         _chat.Enqueue(FakeChatClient.Text("A summary."), FakeChatClient.Usage(30, 4));   // the compact before c
         _chat.EnqueueText("three");                                              // c: no report
         _chat.EnqueueText("four");                                               // d: no compact, the in-use figure is zero since the compact
@@ -14403,7 +14439,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (🗜️ auto-compacted at 25% · messages 11 → 9 · tokens 30 → 4)\n", output);
+        Assert.Contains("  · (🗜️ auto-compacted at 60% · messages 11 → 9 · tokens 30 → 4)\n", output);
         Assert.Equal(1, output.Split("auto-compacted").Length - 1);
         Assert.Equal(5, _chat.Requests.Count);
         Assert.Equal(ConversationCompactor.SummaryInstruction, _chat.Requests[2][0].Text);   // between b and c
@@ -14520,9 +14556,9 @@ public partial class ChatScreenTests : IDisposable
     public async Task AutoCompact_NothingOlder_IsSilent()
     {
         // The share fires on the first reply, but with two turns kept and one held there is nothing older: no line, no request.
-        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 20; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 50; });
         LmStudioWindow();
-        ReplyWithUsage();
+        ReplyWithUsage(input: 45);   // 60 of 100, past the share
         _chat.EnqueueText("two");
         PushLine("a");
         PushLine("b");
@@ -14557,18 +14593,18 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task ToolCompact_Prune_MidTurn_StubsTheTurnsOlderResults_AndNoticesInTheTranscript()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 20; d.LlmToolCompactType = "prune"; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 50; d.LlmToolCompactType = "prune"; });
         // A 1,000-token window since 2026-09-28: the guard judges the next request, the report plus the 468-character
-        // result just appended (156 tokens at three characters each, 2026-11-09) — 171 after the first read (17 %), 456 after the second (45 %, past 20 %).
+        // result just appended (156 tokens at three characters each, 2026-11-09) — 171 after the first read (17 %), 556 after the second (55 %, past 50 %).
         LmStudioWindow(1000);
-        TwoReadsInOneTurn(secondInput: 295, fileSize: 450);
+        TwoReadsInOneTurn(secondInput: 395, fileSize: 450);
         _chat.EnqueueText("read twice");
         PushLine("a");
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (✂️ context at 45%: pruned 1 tool result from this turn)\n", output);
+        Assert.Contains("  · (✂️ context at 55%: pruned 1 tool result from this turn)\n", output);
         Assert.Equal(3, _chat.Requests.Count);
         var third = _chat.Requests[2];
         Assert.Equal("(a 468-character result, pruned by /compact)", ResultOf(third, "c1").Result);
@@ -14576,7 +14612,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("pruned by /compact", (string)ResultOf(third, Assistant.OpeningCwdCallId).Result!);
         Assert.Contains("read twice", output);
         // The notice sits between the second read and the reply.
-        Assert.True(output.IndexOf("context at 45%", StringComparison.Ordinal) < output.IndexOf("read twice", StringComparison.Ordinal));
+        Assert.True(output.IndexOf("context at 55%", StringComparison.Ordinal) < output.IndexOf("read twice", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -14613,21 +14649,21 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task ToolCompact_Stop_EndsTheTurn_AndTheNextMessageCarriesOn()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 20; d.LlmToolCompactType = "stop"; });
-        LmStudioWindow(1000);                                                    // the prune test's window and figures: stopped at 45 %
-        TwoReadsInOneTurn(secondInput: 295, fileSize: 450);
-        _chat.EnqueueText("later");                                              // b's reply; the automatic compact before it (30 % in use, the last report) stubs c1, the turn's older result
+        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 50; d.LlmToolCompactType = "stop"; });
+        LmStudioWindow(1000);                                                    // the prune test's window: stopped at 70 %
+        TwoReadsInOneTurn(secondInput: 545, fileSize: 450);
+        _chat.EnqueueText("later");                                              // b's reply; the automatic compact before it (55 % in use, the last report) stubs c1, the turn's older result
         PushLine("a");
         PushLine("b");
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Contains("  ✗ 🛑 Stopped at 45% of the context window (LLM tool compact mode is stop); /compact or /clear before continuing.\n", output);
+        Assert.Contains("  ✗ 🛑 Stopped at 70% of the context window (LLM tool compact mode is stop); /compact or /clear before continuing.\n", output);
         Assert.Equal(3, _chat.Requests.Count);                                   // a's two, b's one: no third request for a
         Assert.DoesNotContain("● read twice", output);
         Assert.Equal("b", _chat.Requests[2][^1].Text);
-        Assert.Contains("  · (✂️ auto-compacted at 30% · 1 tool result pruned)", output);
+        Assert.Contains("  · (✂️ auto-compacted at 55% · 1 tool result pruned)", output);
         Assert.Equal("(a 468-character result, pruned by /compact)", ResultOf(_chat.Requests[2], "c1").Result);
         Assert.EndsWith(new string('x', 450), (string)ResultOf(_chat.Requests[2], "c2").Result!);
     }
@@ -14667,7 +14703,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task ToolCompact_Nothing_LeavesTheLoopAlone()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 20; d.LlmToolCompactType = "off"; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 50; d.LlmToolCompactType = "off"; });
         LmStudioWindow();
         TwoReadsInOneTurn();
         _chat.EnqueueText("read twice");
@@ -14684,10 +14720,10 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task AutoCompact_TheLastTurnIsTheBulk_PrunesItsOlderResults_NoSummariser()
     {
-        // The guard off, so the turn ends at 35 %; the next message's automatic compact has nothing older (one turn, two kept) and stubs the turn's older results instead.
-        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 20; d.LlmToolCompactType = "off"; });
+        // The guard off, so the turn ends at 55 %; the next message's automatic compact has nothing older (one turn, two kept) and stubs the turn's older results instead.
+        _settings.Update(d => { d.TtsOutput = false; d.LlmAutoCompactPercent = 50; d.LlmToolCompactType = "off"; });
         LmStudioWindow();
-        TwoReadsInOneTurn();
+        TwoReadsInOneTurn(secondInput: 50);
         _chat.EnqueueText("read twice");
         _chat.EnqueueText("later");
         PushLine("a");
@@ -14696,7 +14732,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (✂️ auto-compacted at 35% · 1 tool result pruned)\n", output);
+        Assert.Contains("  · (✂️ auto-compacted at 55% · 1 tool result pruned)\n", output);
         Assert.Equal(4, _chat.Requests.Count);                                   // a's three, b's one: no summariser
         var next = _chat.Requests[3];
         Assert.Equal("(a 618-character result, pruned by /compact)", ResultOf(next, "c1").Result);
@@ -14707,10 +14743,10 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task AutoCompact_Summary_PrunesTheKeptTurnsToo_AndTheNoticeSaysSo()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmCompactKeepRecent = 1; d.LlmAutoCompactPercent = 20; d.LlmToolCompactType = "off"; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmCompactKeepRecent = 1; d.LlmAutoCompactPercent = 50; d.LlmToolCompactType = "off"; });
         LmStudioWindow();
-        ReplyWithUsage();                                                        // a → 25 tokens in use
-        TwoReadsInOneTurn();                                                     // b: two reads, the second's report 35 tokens; the guard is off
+        ReplyWithUsage();                                                        // a → 25 tokens in use, under the share
+        TwoReadsInOneTurn(secondInput: 50);                                      // b: two reads, the second's report 55 tokens; the guard is off
         _chat.EnqueueText("read twice");
         _chat.Enqueue(FakeChatClient.Text("A summary."), FakeChatClient.Usage(30, 4));   // the compact before c: a summarised, b kept and stubbed
         _chat.EnqueueText("three");
@@ -14721,7 +14757,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (🗜️ auto-compacted at 35% · messages 15 → 13 · tokens 30 → 4 · 1 tool result pruned)\n", output);
+        Assert.Contains("  · (🗜️ auto-compacted at 55% · messages 15 → 13 · tokens 30 → 4 · 1 tool result pruned)\n", output);
         Assert.Equal(6, _chat.Requests.Count);
         Assert.Equal(ConversationCompactor.SummaryInstruction, _chat.Requests[4][0].Text);
         var next = _chat.Requests[5];
@@ -15768,14 +15804,14 @@ public partial class ChatScreenTests : IDisposable
         });
         _console.Profile.Height = 40;
         _geometry = new ScreenGeometry(() => null);
-        StepsWhenIdle(Line("/docker"), Key(Keys.Char(DockerMenu.LlmKey)), Key(Keys.Char(DockerMenu.LlmKey)), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/docker"), Key(Keys.Alt(DockerMenu.LlmKey)), Key(Keys.Alt(DockerMenu.LlmKey)), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
         Assert.Contains(DockerMenu.LlmCaption(2, 6), output);   // searxng-core and open-webui of the six
         Assert.Contains("\n▸ ● searxng-core ", output);          // the first server, running, the cursor on it
         Assert.Contains("open-webui", output);
-        Assert.Contains(MenuFilter.TypeOrShiftAndCloseKeys, output);   // the bare /docker's own hint (Shift+letter since 2026-10-13)
+        Assert.Contains(DockerMenu.Keys, output);   // the bare /docker's own hint (Alt keys since 2026-12-09)
     }
 
     /// <summary>The llm button with no container a server by the words: the one dim line saying so, not the typed filter's no-match row.</summary>
@@ -15791,7 +15827,7 @@ public partial class ChatScreenTests : IDisposable
         });
         _console.Profile.Height = 40;
         _geometry = new ScreenGeometry(() => null);
-        StepsWhenIdle(Line("/docker"), Key(Keys.Char(DockerMenu.LlmKey)), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/docker"), Key(Keys.Alt(DockerMenu.LlmKey)), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -26595,7 +26631,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         var result = Assert.Single(_chat.Requests[1].SelectMany(m => m.Contents.OfType<FunctionResultContent>()), r => r.CallId == "c1");
-        Assert.Equal("On branch main: 1 modified\nunstaged:\nM  notes.txt\n" + GitText.Legend, (string)result.Result!);
+        Assert.Equal("On branch main: 1 modified\nunstaged:\nM  notes.txt\nM modified", (string)result.Result!);
         Assert.Contains("🛠️ On branch main: 1 modified\n", output);
         Assert.DoesNotContain(TranscriptRenderer.ToolGlyph + GitStatusTool.ToolName, output);   // a quiet tool: the result's header alone
         Assert.DoesNotContain("M  notes.txt", output);
@@ -26977,7 +27013,7 @@ public partial class ChatScreenTests : IDisposable
         // Free text and the rest: nothing.
         Assert.Empty(ChatScreen.ArgumentItems("/server", "", sources));
         Assert.Empty(ChatScreen.ArgumentItems("/model", "", sources));
-        Assert.Empty(ChatScreen.ArgumentItems("/compact", "", sources));
+        Assert.Empty(ChatScreen.ArgumentItems("/compact", "focus ", sources));   // /compact offers focus and auto since 2026-12-09 (Item #22); a focus is free text
         Assert.Empty(ChatScreen.ArgumentItems("/help", "", sources));   // the bare /help's Enter must open the pane, never take a pick
         Assert.Empty(ChatScreen.ArgumentItems("/bogus", "", sources));
 

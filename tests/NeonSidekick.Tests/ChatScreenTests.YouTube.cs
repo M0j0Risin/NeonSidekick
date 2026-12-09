@@ -143,17 +143,17 @@ public partial class ChatScreenTests
         PushLine("/youtube save");
         PushLine("/youtube save https://youtu.be/jNQXAC9IVRw");
         PushLine("/youtube list");
-        _console.Input.PushKey(Keys.Char('c'));
+        _console.Input.PushKey(Keys.Alt('c'));
         _console.Input.PushKey(Keys.Enter);                // No: kept, the list again
         _console.Input.PushKey(Keys.Down);                 // the zoo
-        _console.Input.PushKey(Keys.Char('d'));
+        _console.Input.PushKey(Keys.Alt('d'));
         _console.Input.PushKey(Keys.Down);                 // Yes: the zoo gone, the pane kept on the bunny
         _console.Input.PushKey(Keys.Enter);
         _console.Input.PushKey(Keys.Escape);
         PushLine("/youtube save https://youtu.be/jNQXAC9IVRw");
         PushLine("/youtube unsave 1");
         PushLine("/youtube list");
-        _console.Input.PushKey(Keys.Char('c'));
+        _console.Input.PushKey(Keys.Alt('c'));
         _console.Input.PushKey(Keys.Down);                 // Yes: the list emptied, the pane closed
         _console.Input.PushKey(Keys.Enter);
         PushLine("/youtube list");

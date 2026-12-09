@@ -73,7 +73,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 ### Keys & mouse
 
 * **Stand-in keys.** A Mac terminal can't send some chords, so Ctrl+D opens `/model`, Ctrl+] `/terminal` and Ctrl+Option+A `/memory`. On a bottom-pane list, Delete is fn+⌫ ([Keyboard shortcuts](INTERFACE.md#keyboard-shortcuts)).
-* **More stand-ins.** Shift+⌫ presses ⊠ clear all (🗑️ delete all on `/usage`'s Bench, where ⌫ deletes); on its Sessions tab ⌫ purges, asking, while no filter is typed. Option+H (📁 here) and Option+M (mention on `/tree`) need Option as Meta.
+* **More stand-ins.** Shift+⌫ presses ⊠ clear all (🗑️ delete all on `/usage`'s Bench, where ⌫ deletes); on its Sessions tab ⌫ purges, asking, while no filter is typed. Option+H (📁 here), Option+M (mention on `/tree`) and Option+letter on a pane that filters or finds (its buttons, `/server`'s settings among them) need Option as Meta; a click on a button works without it.
 * **Word keys.** Option+←/→ moves by word; Option+Delete deletes one.
 * **New line.** Ctrl+Enter starts one; the terminal sends Shift+Enter as Return, which sends.
 * **Message jumps.** Option+↑/↓ jumps between messages; so does Ctrl+↑/↓ unless Mission Control holds it (System Settings › Keyboard › Keyboard Shortcuts; `/keycheck` says when).

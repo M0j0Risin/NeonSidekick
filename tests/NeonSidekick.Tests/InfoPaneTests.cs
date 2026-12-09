@@ -382,29 +382,30 @@ public class InfoPaneTests : IDisposable
     }
 
     /// <summary>
-    /// A button answers its bare letter; Shift+letter starts the find with that letter (2026-10-15, the AD gaps plan: a card's c, a, n, u would stop a
-    /// find for "nancy" or "admin"), by the modifier, as the menus' filter is; and the hint says so.
+    /// Every plain or shifted letter goes on the find, a button's too, and a button answers Alt+its letter, with a find typed or not (2026-12-09,
+    /// Item #11, the user's call: the bare letter pressed and Shift+letter found from 2026-10-15 until then); an Alt+letter no button has types
+    /// nothing; and the hint says so.
     /// </summary>
     [Fact]
-    public async Task ShiftLetter_StartsTheFind_ABareLetterPressesTheButton()
+    public async Task Letters_GoOnTheFind_AltLetterPressesTheButton()
     {
         _console.Profile.Width = 80;
         using var pane = Pane();
         pane.Show();
         var buttons = new InfoAction[] { new("nested", 'n', "nested or direct") };
         _console.Input.PushKey(new ConsoleKeyInfo('N', ConsoleKey.N, shift: true, alt: false, control: false));
-        _console.Input.PushKey(Keys.Char('a'));          // the find under way takes a letter, a button's or not
+        _console.Input.PushKey(Keys.Char('a'));          // the find takes a letter, a button's or not
         _console.Input.PushKey(Keys.Char('n'));
-        _console.Input.PushKey(Keys.Escape);             // clears the find
-        _console.Input.PushKey(Keys.Char('n'));          // now the button
+        _console.Input.PushKey(Keys.Alt('q'));           // no button has q: nothing, never typed
+        _console.Input.PushKey(Keys.Alt('n'));           // the button, the find still typed
         var info = new InfoPane(pane, Source());
 
         await info.ShowAsync("/ad", [Tab("One", "Nancy\nAdmin")], 0, CancellationToken.None, buttons);
 
         Assert.Contains("find: Nan · 1 of 1", Output);
+        Assert.DoesNotContain("find: Nanq", Output);
         Assert.Same(buttons[0], info.Pressed);
-        Assert.EndsWith(InfoPane.ShiftFindKeys + " · Esc = close", InfoPane.ButtonsHint([('n', "nested or direct")], tabs: false));
-        Assert.Equal("type / Shift+letter = filter", MenuFilter.TypeOrShiftKeys);   // the menus' wording, "find" here
+        Assert.EndsWith("Alt + n nested or direct · type = find · Esc = close", InfoPane.ButtonsHint([('n', "nested or direct")], tabs: false));
     }
 
     /// <summary>
@@ -429,7 +430,7 @@ public class InfoPaneTests : IDisposable
 
         Assert.Same(buttons[1], info.Pressed);
         Assert.DoesNotContain("find: ", Output);
-        Assert.DoesNotContain(InfoPane.ShiftFindKeys, Output);
+        Assert.DoesNotContain("type = find", Output);
         Assert.Contains(InfoPane.ButtonsHint([('i', "install"), ('l', "later")], tabs: false, cells: 119, find: false), Output);
         Assert.Contains("\nline6\n", Output);   // the page down
     }
@@ -847,8 +848,8 @@ public class InfoPaneTests : IDisposable
         Assert.Contains($"[{Theme.TabActive.ToMarkup()}]Two[/]", InfoPane.TabStripRows("Help", ["One", "Two"], 1, 80, ("chk", true))[0]);
         Assert.Equal(2, InfoPane.TabAt("Help", ["One", "Two", "chk"], 80, 18, 0));
         Assert.Null(InfoPane.TabAt("Help", ["One", "Two", "chk"], 80, 17, 0));   // the bar
-        Assert.Equal("↑/↓ PgUp/PgDn = scroll · ←/→ = tabs · k = key check · type / Shift+letter = find · Esc = close", InfoPane.ToggleHint('k', "key check"));
-        Assert.Equal("↑/↓ PgUp/PgDn = scroll · k = key check · type / Shift+letter = find · Esc = close", InfoPane.ToggleHint('k', "key check", tabs: false));
+        Assert.Equal("↑/↓ PgUp/PgDn = scroll · ←/→ = tabs · Alt + k key check · type = find · Esc = close", InfoPane.ToggleHint('k', "key check"));   // Alt since 2026-12-09
+        Assert.Equal("↑/↓ PgUp/PgDn = scroll · Alt + k key check · type = find · Esc = close", InfoPane.ToggleHint('k', "key check", tabs: false));
     }
 
     /// <summary>A tab's toggle and the pane's actions: the hint names the toggle first, as the strip draws it (2026-12-07, review #38).</summary>
@@ -873,10 +874,10 @@ public class InfoPaneTests : IDisposable
         _console.Profile.Width = 60;
         using var pane = Pane();
         pane.Show();
-        _console.Input.PushKey(Keys.Char('k'));   // on: the toggle's content
+        _console.Input.PushKey(Keys.Alt('k'));    // on: the toggle's content (Alt since 2026-12-09, Item #11)
         _console.Input.PushKey(Keys.Left);        // One: no toggle, the plain hint
         _console.Input.PushKey(Keys.Right);       // Two again: still on, built afresh
-        _console.Input.PushKey(Keys.Char('k'));   // off: Two's own
+        _console.Input.PushKey(Keys.Alt('k'));    // off: Two's own
         _console.Input.PushKey(Keys.Escape);
 
         await new InfoPane(pane, Source()).ShowAsync(InfoPane.Title, [Tab("One", "first"), Toggled("Two", "second")], 1, CancellationToken.None);
@@ -925,7 +926,7 @@ public class InfoPaneTests : IDisposable
         var places = InfoPane.TabStripLayout("Help", ["One", "Two", "enabled", "lan"], 80).Places;
         Assert.Equal(2, InfoPane.TabAt("Help", ["One", "Two", "enabled", "lan"], 80, places[2].Column, 0));   // a click's hit: the buttons' indexes after the tabs'
         Assert.Equal(3, InfoPane.TabAt("Help", ["One", "Two", "enabled", "lan"], 80, places[3].Column + 1, 0));
-        Assert.Equal("↑/↓ PgUp/PgDn = scroll · ←/→ = tabs · e = on/off · r = lan/local · type / Shift+letter = find · Esc = close", InfoPane.ButtonsHint([('e', "on/off"), ('r', "lan/local")]));
+        Assert.Equal("↑/↓ PgUp/PgDn = scroll · ←/→ = tabs · Alt + e on/off · r lan/local · type = find · Esc = close", InfoPane.ButtonsHint([('e', "on/off"), ('r', "lan/local")]));
         Assert.Equal(InfoPane.ToggleHint('k', "key check", tabs: false), InfoPane.ButtonsHint([('k', "key check")], tabs: false));
     }
 
@@ -945,7 +946,7 @@ public class InfoPaneTests : IDisposable
         Assert.Equal(InfoPane.ButtonsHint([('k', "key check")], cells: 30), InfoPane.ToggleHint('k', "key check", cells: 30));
     }
 
-    private static readonly InfoAction[] WideButtons = [new("enabled", 'e', "switch the server on or off"), new("lan", 'r', "lan or local")];
+    private static readonly InfoAction[] WideButtons = [new("enabled", 'e', "switch the server on or off for everyone"), new("lan", 'r', "lan or local, the reach")];
 
     /// <summary>The pane gives its hint the window's width less one: at 120 columns a wide one loses its scroll lead, at 240 it keeps it.</summary>
     [Theory]
@@ -977,7 +978,7 @@ public class InfoPaneTests : IDisposable
         using var _ = pane;
         pane.Show();
         var info = new InfoPane(pane, keys);
-        input.Push(Keys.Char('R'));   // either case
+        input.Push(Keys.Alt('R'));   // either case, with Alt (2026-12-09, Item #11)
 
         await info.ShowAsync(InfoPane.Title, [Tab("One", "first"), Tab("Two", "second")], 0, CancellationToken.None, Buttons);
 
@@ -1617,9 +1618,9 @@ public class InfoPaneTests : IDisposable
             }),
         };
         int column = InfoPane.TabStripLayout(InfoPane.Title, ["One", "Two", "⊟ all"], 60).Places[2].Column;
-        input.Push(Keys.Char('-'));            // the key
+        input.Push(Keys.Alt('-'));             // the key, with Alt (2026-12-09, Item #11)
         input.PushClick(column + 1, 100);      // the click
-        input.Push(Keys.Char('-'));            // hidden now: the find's
+        input.Push(Keys.Char('-'));            // a plain key is the find's
         input.Push(Keys.Escape, Keys.Escape);
 
         await new InfoPane(pane, keys).ShowAsync(InfoPane.Title, [tab, Tab("Two", "second")], 0, CancellationToken.None);

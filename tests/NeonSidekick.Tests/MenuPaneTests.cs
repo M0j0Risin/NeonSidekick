@@ -42,47 +42,50 @@ public class MenuPaneTests : IDisposable
     }
 
     /// <summary>
-    /// A list that filters and has keyed buttons (2026-10-07: /docker's r = refresh, /youtube list's d = remove and c = clear all): a button's key is the
-    /// button while nothing is typed, any other character starts the filter, and once a filter is under way every character goes on it.
+    /// A list that filters and has keyed buttons (2026-12-09, Item #11, the user's call: one rule for every pane): a button answers Alt+its letter,
+    /// with a filter typed or not; every plain or shifted letter goes on the filter, a button's too; an Alt+letter no button has types nothing.
+    /// Until then a bare letter pressed while nothing was typed (2026-10-07) and Shift+letter started a filter (2026-10-13).
     /// </summary>
     [Fact]
-    public async Task AButtonsKey_WinsWhileNothingIsTyped_ThenTheFilterTakesEveryCharacter()
+    public async Task OnAFilteringPage_AltLetterPressesTheButton_EveryLetterTypes()
     {
         using var pane = Pane();
         pane.Show();
         var menu = new MenuPane(pane, _keys);
-        var page = Page("one", "two") with { Buttons = [new MenuButton("⟳ refresh", 'r')], Filter = "" };
+        var page = Page("one", "two") with { Buttons = [new MenuButton("⟳ refresh", 'r'), new MenuButton("+ more", '+')], Filter = "" };
 
-        Push(Keys.Char('r'));
+        Push(Keys.Alt('r'));
         Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
-        Push(Keys.Char('o'));
-        Assert.Equal("o", (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Filter);
+        Push(new ConsoleKeyInfo('\0', ConsoleKey.R, shift: false, alt: true, control: false));   // Windows may give no character under Alt
+        Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
         Push(Keys.Char('r'));
-        Assert.Equal("or", (await menu.PickAsync(page with { Filter = "o" }, 0, CancellationToken.None))!.Value.Filter);
+        Assert.Equal("r", (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Filter);
+        Push(new ConsoleKeyInfo('R', ConsoleKey.R, shift: true, alt: false, control: false));
+        Assert.Equal("R", (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Filter);
+        Push(Keys.Alt('r'));
+        Assert.Equal(0, (await menu.PickAsync(page with { Filter = "o" }, 0, CancellationToken.None))!.Value.Button);   // with a filter typed too
+        Push(Keys.Alt('q'), Keys.Char('x'));   // no button has q: nothing, and the next key types
+        Assert.Equal("ox", (await menu.PickAsync(page with { Filter = "o" }, 0, CancellationToken.None))!.Value.Filter);
+        Push(new ConsoleKeyInfo('@', ConsoleKey.Q, shift: false, alt: true, control: true));   // AltGr+Q on a European layout types @
+        Assert.Equal("o@", (await menu.PickAsync(page with { Filter = "o" }, 0, CancellationToken.None))!.Value.Filter);
+        Push(new ConsoleKeyInfo('+', ConsoleKey.OemPlus, shift: true, alt: false, control: false));
+        Assert.Equal("o+", (await menu.PickAsync(page with { Filter = "o" }, 0, CancellationToken.None))!.Value.Filter);
         menu.Close();
     }
 
-    /// <summary>
-    /// Shift+letter starts the filter (2026-10-13, the user's pick: the saved links' five lettered buttons): a button's letter typed with
-    /// Shift goes on the filter, so a filter may start with it. The modifier decides, not the case: Caps Lock's upper case without Shift
-    /// is still the button, and a symbol typed with Shift (a <c>+</c>) still presses its button.
-    /// </summary>
+    /// <summary>A page without a filter keeps the bare letter (2026-12-09, Item #11): its letter presses, Caps Lock's upper case too.</summary>
     [Fact]
-    public async Task ShiftLetter_StartsTheFilter_CapsLockAndAShiftedSymbolStayTheButtons()
+    public async Task OnAPageWithoutAFilter_TheBareLetterPresses()
     {
         using var pane = Pane();
         pane.Show();
         var menu = new MenuPane(pane, _keys);
-        var page = Page("one", "two") with { Buttons = [new MenuButton("✖  remove", 'd'), new MenuButton("+ more", '+')], Filter = "" };
+        var page = Page("one", "two") with { Buttons = [new MenuButton("✖  remove", 'd')] };
 
-        Push(new ConsoleKeyInfo('D', ConsoleKey.D, shift: true, alt: false, control: false));
-        Assert.Equal("D", (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Filter);
-        Push(new ConsoleKeyInfo('D', ConsoleKey.D, shift: false, alt: false, control: false));   // Caps Lock: upper case, no Shift
-        Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
         Push(Keys.Char('d'));
         Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
-        Push(new ConsoleKeyInfo('+', ConsoleKey.OemPlus, shift: true, alt: false, control: false));
-        Assert.Equal(1, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
+        Push(new ConsoleKeyInfo('D', ConsoleKey.D, shift: false, alt: false, control: false));
+        Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
         menu.Close();
     }
 
@@ -421,7 +424,7 @@ public class MenuPaneTests : IDisposable
         Assert.True(menu.IsOpen);
         Assert.True(pane.OverlayOpen);
         // The list with the edited row marked, the slot pre-filled under it, the edit hint.
-        Assert.Contains(Rule(40) + "\n" + Titled("Settings") + "\n \n  one\n▸ two\n› \n" + Rule(40) + "\nEnter = save · Esc = back", Output);
+        Assert.Contains(Rule(40) + "\n" + Titled("Settings") + "\n \n  one\n▸ two\n \n› \n" + Rule(40) + "\nEnter = save · Esc = back", Output);
         Assert.Contains("old", Output);
         Assert.Contains("oldx", Output);
 
@@ -906,7 +909,7 @@ public class MenuPaneTests : IDisposable
         var result = await menu.EditAsync(Tabbed(2) with { Hint = "Enter = save · Esc = back" }, 1, input, "", allowEmpty: false, CancellationToken.None);
 
         Assert.Equal("x", Assert.IsType<InputResult.Submitted>(result).Text);
-        Assert.Contains(Rule(40) + "\n" + Titled("Settings │ One · Two · Three ") + "\n \n  d\n▸ e\n  f\n› \n" + Rule(40) + "\nEnter = save · Esc = back", Output);
+        Assert.Contains(Rule(40) + "\n" + Titled("Settings │ One · Two · Three ") + "\n \n  d\n▸ e\n  f\n \n› \n" + Rule(40) + "\nEnter = save · Esc = back", Output);
         menu.Close();
     }
 
@@ -1163,9 +1166,9 @@ public class MenuPaneTests : IDisposable
         pane.Show();
         var menu = new MenuPane(pane, keys);
         var line = new InputLine(pane, keys);
-        // The overlay's four rows (title, spacer, one, two) sit above the input row the cursor is on: the title at 96.
+        // The overlay's five rows (title, spacer, one, two, the blank over the slot since 2026-12-09) sit above the input row the cursor is on: the title at 95.
         input.Push(Keys.Char('x'));
-        input.PushClick(38, 96);
+        input.PushClick(38, 95);
         input.Push(Keys.Enter);                          // never read
 
         Assert.IsType<InputResult.Cancelled>(await menu.EditAsync(Page("one", "two"), 1, line, "old", allowEmpty: false, CancellationToken.None));
@@ -1174,7 +1177,7 @@ public class MenuPaneTests : IDisposable
         input.Read();
 
         // A click on the title's text, or on the row above the slot, is not the glyph: the edit goes on and Enter submits.
-        input.PushClick(3, 96);
+        input.PushClick(3, 95);
         input.PushClick(38, 99);
         input.Push(Keys.Enter);
         Assert.Equal("old", Assert.IsType<InputResult.Submitted>(await menu.EditAsync(Page("one", "two"), 1, line, "old", allowEmpty: false, CancellationToken.None)).Text);

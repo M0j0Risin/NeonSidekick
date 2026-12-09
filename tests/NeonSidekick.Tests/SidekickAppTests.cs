@@ -1699,7 +1699,7 @@ public partial class SidekickAppTests : IDisposable
         _chat.Enqueue(FakeChatClient.Text("A summary."), FakeChatClient.Usage(300, 20));
         _chat.EnqueueText("three");
 
-        string output = await Headless("first\nsecond\n/compact the first question\nthird\n");
+        string output = await Headless("first\nsecond\n/compact focus the first question\nthird\n");   // focus's word since 2026-12-09 (Item #22)
 
         Assert.Contains("Neon: (🗜️ compacted · messages 11 → 9 · tokens 300 → 20)", output);
         Assert.Equal(4, _chat.Requests.Count);
@@ -1707,6 +1707,24 @@ public partial class SidekickAppTests : IDisposable
         Assert.Equal(new[] { ChatRole.System, ChatRole.User, ChatRole.Assistant, ChatRole.Tool, ChatRole.Assistant, ChatRole.Tool, ChatRole.Assistant, ChatRole.Tool, ChatRole.User, ChatRole.Assistant, ChatRole.User }, _chat.Requests[3].Select(m => m.Role));
         Assert.StartsWith(ConversationCompactor.SummaryPreamble, _chat.Requests[3][1].Text);
         Assert.Contains("Neon: three", output);
+    }
+
+    /// <summary>
+    /// Headless <c>/compact</c>'s other forms (2026-12-09, Item #22): <c>auto 75</c> and bare <c>auto</c> are errors naming the screen, a plain word
+    /// the usage line, a failed one; none is read as a focus, so nothing is compacted and no request sent.
+    /// </summary>
+    [Fact]
+    public async Task Headless_CompactAuto_AndAPlainWord_AreErrors_NeverAFocus()
+    {
+        ServerOn1234("llama");
+
+        string output = await Headless("/compact auto 75\n/compact auto\n/compact keep the notes\n", exitCode: 4);   // the usage line fails the run
+
+        Assert.Contains("[error] " + CompactionText.HeadlessAutoError, output);
+        Assert.Contains("[error] " + CompactionText.HeadlessAutoLandError, output);
+        Assert.Contains("[error] " + CompactionText.CompactUsage, output);
+        Assert.Empty(_chat.Requests);
+        Assert.Equal(90, _settings.Current.LlmAutoCompactPercent);
     }
 
     [Fact]
@@ -1769,15 +1787,15 @@ public partial class SidekickAppTests : IDisposable
         ServerOn1234("llama");
         _http.Map("http://127.0.0.1:1234/api/v0/models", HttpStatusCode.OK,
             "{\"object\":\"list\",\"data\":[{\"id\":\"llama\",\"object\":\"model\",\"state\":\"loaded\",\"max_context_length\":4096,\"loaded_context_length\":100}]}");
-        _settings.Update(d => { d.LlmCompactKeepRecent = 1; d.LlmAutoCompactPercent = 20; });
-        _chat.Enqueue(FakeChatClient.Text("one"), FakeChatClient.Usage(20, 5));
+        _settings.Update(d => { d.LlmCompactKeepRecent = 1; d.LlmAutoCompactPercent = 50; });   // 50 the floor since 2026-12-09 (Item #22)
+        _chat.Enqueue(FakeChatClient.Text("one"), FakeChatClient.Usage(45, 10));
         _chat.EnqueueText("two");
         _chat.Enqueue(FakeChatClient.Text("A summary."), FakeChatClient.Usage(30, 4));
         _chat.EnqueueText("three");
 
         string output = await Headless("first\nsecond\nthird\n");
 
-        Assert.Contains("[notice] (🗜️ auto-compacted at 25% · messages 11 → 9 · tokens 30 → 4)", output);
+        Assert.Contains("[notice] (🗜️ auto-compacted at 55% · messages 11 → 9 · tokens 30 → 4)", output);
         Assert.Equal(4, _chat.Requests.Count);
         Assert.Equal(ConversationCompactor.SummaryInstruction, _chat.Requests[2][0].Text);
     }
@@ -1817,7 +1835,7 @@ public partial class SidekickAppTests : IDisposable
         ServerOn1234("llama");
         _http.Map("http://127.0.0.1:1234/api/v0/models", HttpStatusCode.OK,
             "{\"object\":\"list\",\"data\":[{\"id\":\"llama\",\"object\":\"model\",\"state\":\"loaded\",\"max_context_length\":4096,\"loaded_context_length\":100}]}");
-        _settings.Update(d => { d.LlmAutoCompactPercent = 20; d.LlmToolCompactType = "prune"; });   // prune alone (compact is the default since 2026-09-28)
+        _settings.Update(d => { d.LlmAutoCompactPercent = 50; d.LlmToolCompactType = "prune"; });   // 50 the floor since 2026-12-09   // prune alone (compact is the default since 2026-09-28)
         string folder = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "big.txt"), new string('x', 600));

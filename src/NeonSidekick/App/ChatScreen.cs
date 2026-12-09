@@ -2114,6 +2114,10 @@ internal sealed partial class ChatScreen
             : null;
         _menu.ShoppingReference = _shoppingReference;
         _menu.BeforeEmbeddedRemove = StopEmbeddedDownloadOfAsync;
+        // The model page's hooks (2026-12-09, Item #19): Install only behind the queue, the line's state, a stop that keeps the partial.
+        _menu.InstallOnly = InstallOnlyAsync;
+        _menu.DownloadingNow = DownloadingOrQueued;
+        _menu.StopDownload = StopDownloadKeepingAsync;
         BindProfile();
         // --private, NEONSIDEKICK_PRIVATE or Private at start (2026-11-25): taken here, before the first frame, the Web UI and any line.
         StartPrivateIfSet();
@@ -2432,7 +2436,7 @@ internal sealed partial class ChatScreen
     /// the user's ask: "it always shows whether memory is on or off"). Pinned.
     /// </summary>
     public static readonly string ToolbarStrip = string.Join(GlyphSeparator, ToolbarItems.Names
-        .Where(id => id is not (ToolbarItems.CmdList or ToolbarItems.Police or ToolbarItems.Isolation or ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model))
+        .Where(id => id is not (ToolbarItems.CmdList or ToolbarItems.Police or ToolbarItems.Isolation or ToolbarItems.IsolationNetwork or ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model))
         .Select(ToolbarItems.Glyph));
 
     /// <summary>
@@ -2470,8 +2474,8 @@ internal sealed partial class ChatScreen
     public static (string Strip, IReadOnlyList<int> Off) ToolbarStripFor(IReadOnlySet<string> items, AppSettingsData shown, bool noToolsOffered = false, Shell.ShellHost? host = null)
     {
         ArgumentNullException.ThrowIfNull(shown);
-        return ToolbarGlyphs(items, ToolbarPolicy(shown), shown.ShellPolice, id => ToolbarItemOff(id, shown, noToolsOffered), ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight).All, ToolbarWatch(shown),
-            ToolbarIsolation(shown, host));
+        return ToolbarGlyphs(items, ToolbarPolicy(shown), shown.ShellPolice, id => ToolbarItemOff(id, shown, noToolsOffered, host: host), ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight).All, ToolbarWatch(shown),
+            ToolbarIsolation(shown, host), shown.ShellIsolationNetwork);
     }
 
     /// <summary>
@@ -2491,7 +2495,8 @@ internal sealed partial class ChatScreen
     /// </summary>
     /// <param name="eventLogsHere">Whether this machine has event logs (the screen's <see cref="EventLogsHere"/>, 2026-10-18: a Mac's unified log
     /// counts); null keeps the old reading, Windows alone.</param>
-    public static bool ToolbarItemOff(string id, AppSettingsData shown, bool noToolsOffered = false, bool? eventLogsHere = null, bool? directoryHere = null)
+    /// <param name="host">The shell host the isolation network item asks whether isolation runs (2026-12-09, Item #13); null is <see cref="Shell.ShellHost.Here"/>.</param>
+    public static bool ToolbarItemOff(string id, AppSettingsData shown, bool noToolsOffered = false, bool? eventLogsHere = null, bool? directoryHere = null, Shell.ShellHost? host = null)
     {
         ArgumentNullException.ThrowIfNull(shown);
         if (id == ToolbarItems.Skills)
@@ -2558,6 +2563,13 @@ internal sealed partial class ChatScreen
             return ToolbarPolicy(shown) == Shell.CommandPolicyMode.Off;
         }
 
+        if (id == ToolbarItems.IsolationNetwork)
+        {
+            // 2026-12-09 (Item #13, the user's pick): on the slab whenever the setting does nothing, under the policy off or with isolation
+            // off or unavailable (🦋); the glyph still shows the saved value.
+            return ToolbarPolicy(shown) == Shell.CommandPolicyMode.Off || !ToolbarIsolation(shown, host);
+        }
+
         if (id == ToolbarItems.Queue)
         {
             // 2026-10-13: the hourglass on the slab while Queue mode is disabled, as the disk under Memory disabled (a hand-edited word reads as the default).
@@ -2581,7 +2593,8 @@ internal sealed partial class ChatScreen
         CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ToolbarItems.CmdList,
         PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ToolbarItems.Police,
         UI.ScreenPane.IsolationGlyph or Shell.ShellText.IsolationOffGlyph => ToolbarItems.Isolation,   // 2026-12-02
-        _ => Array.Find(ToolbarItems.Names, id => id is not (ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model) && ToolbarItems.Glyph(id) == glyph),
+        Shell.IsolationNetworks.NoneGlyph or Shell.IsolationNetworks.InternetGlyph or Shell.IsolationNetworks.LanGlyph or Shell.IsolationNetworks.BothGlyph => ToolbarItems.IsolationNetwork,   // 2026-12-09
+        _ => Array.Find(ToolbarItems.Names, id => id is not (ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model or ToolbarItems.IsolationNetwork) && ToolbarItems.Glyph(id) == glyph),
     };
 
     /// <summary>
@@ -2606,6 +2619,7 @@ internal sealed partial class ChatScreen
             ToolbarItems.CmdList => Shell.CommandPolicy.Name(ToolbarPolicy(shown)),
             ToolbarItems.Police => !shown.ShellPolice ? Shell.ShellText.PoliceOff : ToolbarWatch(shown) ? Shell.ShellText.PoliceDetective : Shell.ShellText.PolicePatrol,   // its picker's words (2026-12-02)
             ToolbarItems.Isolation => Shell.ShellText.IsolationState(ToolbarIsolation(shown, host)),   // 2026-12-02; unavailable reads off (2026-12-03); isolated or unisolated (2026-12-04)
+            ToolbarItems.IsolationNetwork => Shell.IsolationNetworks.Shown(ResolvedNetwork(shown)),   // 2026-12-09 (Item #13): no switch, its value's glyph and word
             ToolbarItems.Memory => MemoryMode.Name(memory),
             ToolbarItems.Queue => QueueMode.Name(SavedQueueMode(shown)),   // 2026-10-13
             ToolbarItems.WebUi => shown.WebUi ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-10-14
@@ -2616,6 +2630,13 @@ internal sealed partial class ChatScreen
             _ => null,
         };
         return ToolbarItems.Note(glyph, id, state);
+    }
+
+    /// <summary>The saved <i>Shell isolation network</i>, an unknown word read as none (2026-12-09, Item #13).</summary>
+    private static Shell.IsolationNetwork ResolvedNetwork(AppSettingsData shown)
+    {
+        Shell.IsolationNetworks.TryParse(shown.ShellIsolationNetwork, out var mode);
+        return mode;
     }
 
     /// <summary>One click on a toolbar glyph (2026-10-04): its note flashed on the hint row (<see cref="ToolbarGlyphNote"/>), idle or under a reply; the pair still waits for its second click.</summary>
@@ -2642,7 +2663,7 @@ internal sealed partial class ChatScreen
     /// null): the glyphs drawn and the places of the ones <paramref name="off"/> names.
     /// </summary>
     private static (string Strip, IReadOnlyList<int> Off) ToolbarGlyphs(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police, Func<string, bool> off, IReadOnlyList<string>? order = null, bool watch = false,
-        bool isolation = false)
+        bool isolation = false, string? network = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         var glyphs = new List<string>();
@@ -2654,7 +2675,7 @@ internal sealed partial class ChatScreen
                 continue;
             }
 
-            if (ToolbarGlyph(id, policy, police, watch, isolation) is not { } glyph)
+            if (ToolbarGlyph(id, policy, police, watch, isolation, network) is not { } glyph)
             {
                 continue;
             }
@@ -2676,9 +2697,11 @@ internal sealed partial class ChatScreen
     /// policy slot 🚫, bright (2026-12-01, the user's pick; the dark lock until then). 🕵️ for the officer while <paramref name="watch"/> (2026-12-01).
     /// </summary>
     /// <remarks>The isolation slot (2026-12-02, the user's ask): 🫧 while <paramref name="isolation"/>, 🦋 (<see cref="Shell.ShellText.IsolationOffGlyph"/>) while not.</remarks>
-    private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police, bool watch, bool isolation) => id switch
+    /// <remarks>The isolation network item (2026-12-09, Item #13): the saved word's glyph (<paramref name="network"/>; null, the default's 🧱).</remarks>
+    private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police, bool watch, bool isolation, string? network = null) => id switch
     {
         ToolbarItems.Isolation => SettingsMenu.ValueGlyph(SettingsField.ShellIsolation, isolation ? "on" : "off"),   // one mapping with the row and its picker
+        ToolbarItems.IsolationNetwork => Shell.IsolationNetworks.GlyphOfSaved(network ?? Shell.IsolationNetworks.Default),   // one mapping with the picker
         ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model => null,
         // One mapping with the Shell tab's rows and pickers (2026-12-02, SettingsMenu.ValueGlyph).
         ToolbarItems.CmdList => SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, Shell.CommandPolicy.Name(policy)),
@@ -2994,7 +3017,8 @@ internal sealed partial class ChatScreen
             ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path) : null,
             ToolbarItems.Model => model.Length > 0 ? ScreenPane.ToolbarItem.ModelOf(model, mark) : null,
             ToolbarItems.Kv => kv is { Length: > 0 } ? ScreenPane.ToolbarItem.KvOf(kv) : null,
-            _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown), ToolbarIsolation(shown, host)) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
+            _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown), ToolbarIsolation(shown, host), shown.ShellIsolationNetwork) is { } glyph
+                ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere, host)) : null,
         };
 
         // A divider only between two drawn items of its side (later on 2026-10-13, ItemOrder.ShownDividers).
@@ -3128,6 +3152,7 @@ internal sealed partial class ChatScreen
         CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ShellText.PolicyLandingLine,   // 2026-12-01: the rows in /tools › Core › Shell
         PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ShellText.PoliceLandingLine,
         ScreenPane.IsolationGlyph or ShellText.IsolationOffGlyph => ShellText.IsolationLandingLine,   // 2026-12-02: its row
+        IsolationNetworks.NoneGlyph or IsolationNetworks.InternetGlyph or IsolationNetworks.LanGlyph or IsolationNetworks.BothGlyph => ShellText.IsolationNetworkLandingLine,   // 2026-12-09 (Item #13)
         FilesToolGlyph => ToolsText.SwitchLine(ToolbarItems.Files),
         ImageToolGlyph => ToolsText.SwitchLine(ToolbarItems.Image),
         WebToolGlyph => ToolsText.SwitchLine(ToolbarItems.Web),
@@ -3950,12 +3975,11 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The tabs <c>/about</c> opens: the app and its folders (read when shown: a profile switch moves one), the third-party parts, the embedded models' repositories (2026-10-09), the licence.</summary>
+    /// <summary>The tabs <c>/about</c> opens: the app and its folders (read when shown: a profile switch moves one), the third-party parts, the licence (the embedded models' repositories 2026-10-09 to 2026-12-09, Item #20).</summary>
     private IReadOnlyList<InfoTab> AboutTabs() =>
     [
         new(AboutText.AboutTabTitle, () => AboutText.AboutTab(AboutFacts())),
         new(AboutText.ComponentsTabTitle, AboutText.ComponentsTab),
-        new(AboutText.ModelsTabTitle, AboutText.ModelsTab),
         new(AboutText.LicenseTabTitle, AboutText.LicenseTab),
         new(AboutText.AgplLicenseTabTitle, AboutText.AgplLicenseTab),
     ];
@@ -6285,13 +6309,14 @@ internal sealed partial class ChatScreen
     /// <c>/cwd</c> (a full path is <see cref="ArgumentPaths"/>' list of any drive's folders since 2026-10-05, not the
     /// sandbox's), the sandbox's folders for <c>/tree</c> and <c>/explore</c>, the vault's for <c>/vault</c> (2026-09-23), <c>all</c> for <c>/copy</c>,
     /// <c>reset</c> for the three prompt files. Free text (a URL, a
-    /// memory, a focus, a new name, a duration, a message; <c>/loop</c> lists <c>infinite</c> alone and <c>/skills</c> <c>edit</c> then <c>edit &lt;name&gt;</c> over the catalog, 2026-09-21) and <c>/model</c>'s ids (a network probe,
+    /// memory, <c>/compact focus</c>'s text, a new name, a duration, a message; <c>/loop</c> lists <c>infinite</c> alone and <c>/skills</c> <c>edit</c> then <c>edit &lt;name&gt;</c> over the catalog, 2026-09-21) and <c>/model</c>'s ids (a network probe,
     /// nothing cached; the picker lists them) get nothing — and so do <c>/read</c> and <c>/view</c>
     /// here: their argument is a path list, <see cref="ArgumentPaths"/>. Since 2026-10-04 (the user's report and audit) also
     /// <c>/screen</c>'s words, monitors and windows, <c>/server</c>'s words (<see cref="ServerItems"/>), <c>/model</c>'s installed
     /// embedded models while the embedded server is in use (read from disk, no probe), <c>/log file</c> under <c>--log</c> and
     /// <c>/claude new</c>; since 2026-10-10 <c>/advisor</c>'s advisors by profile name, the first word only; since 2026-10-14 <c>/help</c>'s
-    /// command names, once a letter is typed. Pure.
+    /// command names, once a letter is typed; since 2026-12-09 (Item #22) <c>/compact</c>'s <c>focus</c> and <c>auto</c>, then <c>off</c> after
+    /// <c>auto</c>. Pure.
     /// </summary>
     public static IReadOnlyList<CompletionItem> ArgumentItems(string command, string argText, ArgumentSources sources)
     {
@@ -6301,6 +6326,20 @@ internal sealed partial class ChatScreen
         var (kind, _) = SlashCommands.Parse(command);
         switch (kind)
         {
+            case SlashCommand.Compact:
+            {
+                // focus and auto (2026-12-09, Item #22); off after auto; a focus's text is free.
+                string autoHead = CompactionText.AutoWord + " ";
+                if (argText.StartsWith(autoHead, StringComparison.OrdinalIgnoreCase))
+                {
+                    return MentionCompleter.Matches([new(argText[..autoHead.Length] + AutoCompactShare.OffWord, CompactionText.AutoOffNote)], argText);
+                }
+
+                return argText.Contains(' ', StringComparison.Ordinal)
+                    ? []
+                    : MentionCompleter.Matches([new(CompactionText.FocusWord, CompactionText.FocusNote), new(CompactionText.AutoWord, CompactionText.AutoNote)], argText);
+            }
+
             case SlashCommand.Voice:
             {
                 // on / off, then wake and interrupt with their own on / off (2026-10-09, /wake and /interrupt folded in).
@@ -9552,7 +9591,7 @@ internal sealed partial class ChatScreen
     public static Assistant.TurnContextGuard? ContextGuardFor(AppSettingsData effective, ContextLength? window, long replyFloor = 0)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        return window is { Tokens: > 0 } w ? new Assistant.TurnContextGuard(w.Tokens, effective.LlmAutoCompactPercent, ToolCompactType.Resolve(effective), SkillCompactMode.Resolve(effective)) { ReplyFloor = replyFloor } : null;
+        return window is { Tokens: > 0 } w ? new Assistant.TurnContextGuard(w.Tokens, AutoCompactShare.Resolve(effective.LlmAutoCompactPercent), ToolCompactType.Resolve(effective), SkillCompactMode.Resolve(effective)) { ReplyFloor = replyFloor } : null;
     }
 
     /// <summary>
@@ -9569,7 +9608,7 @@ internal sealed partial class ChatScreen
             return effective.LlmMaxTurns;
         }
 
-        return effective.LlmAutoCompactPercent > 0 && window is { Tokens: > 0 } ? null : ConversationHistory.DefaultMaxTurns;
+        return AutoCompactShare.Resolve(effective.LlmAutoCompactPercent) > 0 && window is { Tokens: > 0 } ? null : ConversationHistory.DefaultMaxTurns;
     }
 
     public static string RememberedNotice(string text) => $"({NoticeGlyphs.Memory}remembered: {text})";
@@ -16048,8 +16087,10 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            var choice = await _menu.PickServerAsync(servers, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId).ConfigureAwait(false);
-            if (choice is null)
+            // The catalog's way in and the empty Embedded row (2026-12-09, Item #19): installed rows read from disk after the catalog.
+            var choice = await _menu.PickServerAsync(servers, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId,
+                embeddedRows: () => _session.EmbeddedRows(_effective()), embeddedEmpty: EmbeddedOffered && _session.Embedded is { } offered && !offered.Catalog.Any(m => offered.State(m).IsInstalled)).ConfigureAwait(false);
+            if (await ServerSettingsSavedAsync(choice, cancellationToken).ConfigureAwait(false) || choice is null)
             {
                 return;
             }
@@ -16124,7 +16165,9 @@ internal sealed partial class ChatScreen
                     return;
                 }
 
-                if (await _menu.PickServerAsync(rows, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId).ConfigureAwait(false) is { } row)
+                var embeddedChoice = await _menu.PickServerAsync(rows, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId,
+                    embeddedRows: () => _session.EmbeddedRows(_effective())).ConfigureAwait(false);
+                if (!await ServerSettingsSavedAsync(embeddedChoice, cancellationToken).ConfigureAwait(false) && embeddedChoice is { } row)
                 {
                     await UseEmbeddedRowAsync(row, cancellationToken).ConfigureAwait(false);
                 }
@@ -16499,6 +16542,7 @@ internal sealed partial class ChatScreen
     {
         var changes = await _menu.ShowAsync(cancellationToken, midTurn: false, open, words, only).ConfigureAwait(false);
         await ApplyMenuChangesAsync(changes, _menu.TakePendingEmbeddedModel(), cancellationToken).ConfigureAwait(false);
+        await FollowModelJumpAsync(_transcript, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -16506,6 +16550,27 @@ internal sealed partial class ChatScreen
     /// ended under too): an embedded model picked installed and connected, a profile switch's reconnects, else each session's own.
     /// <paramref name="run"/> is a run's hand-over (2026-11-17, #76): a theme change's repaint waits for the idle line.
     /// </summary>
+    /// <summary>
+    /// After <c>/server</c>'s picker (2026-12-09, Item #2, the user's pick): with a settings-row button saved (KV, VRAM only, VRAM budget) and Esc
+    /// pressed, a running embedded model reloads at once, as the same change in <c>/settings</c> does; true then, and the caller does nothing more.
+    /// A row picked loads with the saved settings, so the flag is only cleared.
+    /// </summary>
+    /// <remarks>Since later that day (Item #19) also a model the catalog opened from <c>/server</c> handed over (Use now, Install and use): it is
+    /// installed when need be and connected, as from <c>/settings</c>.</remarks>
+    private async Task<bool> ServerSettingsSavedAsync(LlmServer? choice, CancellationToken cancellationToken)
+    {
+        bool changed = _menu.TakeEmbeddedChangedOnServer();
+        var pending = _menu.TakePendingEmbeddedModel();
+        if (choice is not null || (!changed && pending is null && !_menu.HasModelJump))
+        {
+            return false;
+        }
+
+        await ApplyMenuChangesAsync(changed ? SettingsChanges.Llm : SettingsChanges.None, pending, cancellationToken).ConfigureAwait(false);
+        await FollowModelJumpAsync(_transcript, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
     private async Task ApplyMenuChangesAsync(SettingsChanges changes, EmbeddedLlm.EmbeddedModel? embeddedPick, CancellationToken cancellationToken, bool run = false)
     {
         // An embedded model used or installed from the catalog (2026-09-29): its own install and connect below stand for
@@ -16827,7 +16892,23 @@ internal sealed partial class ChatScreen
             }
 
             case SlashCommand.Compact:
-                await CompactAsync(args.Length > 0 ? args : null, autoPercent: null, cancellationToken).ConfigureAwait(false);
+                // focus <text>, auto [50–99|off] or nothing (2026-12-09, Item #22): a plain word is the usage, never a focus, so a typo never compacts.
+                switch (CompactArgs.Parse(args))
+                {
+                    case CompactArgs.Run run:
+                        await CompactAsync(run.Focus, autoPercent: null, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case CompactArgs.AutoLand:
+                        await ApplyMenuChangesAsync(await LandAsync(SettingsField.LlmAutoCompactPercent, cancellationToken, ReplyRun.Idle).ConfigureAwait(false), null, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case CompactArgs.AutoSet set:
+                        await _menu.SetFromCommandAsync(SettingsField.LlmAutoCompactPercent, set.Text, ConfirmAsync, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case CompactArgs.Usage usage:
+                        _transcript.Error(usage.Message);
+                        break;
+                }
+
                 return false;
 
             case SlashCommand.Exit:
@@ -20032,7 +20113,7 @@ internal sealed partial class ChatScreen
         // Once per message, before its turn: the last reply's context at or past the LLM compact
         // at share of a known window compacts first. A failed compact is reported and the turn
         // still runs; a compact leaves the context in use zeroed, so it cannot fire twice in a row.
-        int share = _effective().LlmAutoCompactPercent;
+        int share = AutoCompactShare.Resolve(_effective().LlmAutoCompactPercent);   // clamped to 50–99 when read (2026-12-09, Item #22)
         assistant.History.MaxTurns = TurnCapFor(_effective(), _session.ContextLength);
         // Never over the Claude CLI (2026-09-30): the CLI compacts the conversation it keeps; a summary here would change nothing it reads.
         // Room for the next reply too (2026-10-18): the largest so far, or the plan file's size while planning.

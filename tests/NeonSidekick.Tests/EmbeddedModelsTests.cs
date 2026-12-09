@@ -114,7 +114,7 @@ public class EmbeddedModelsTests : IDisposable
     {
         // 2026-10-09, the user's report: another build's projector alone read "paused · 6%".
         Directory.CreateDirectory(SharedDir);
-        File.WriteAllBytes(_files.MmprojPath(_model), _mmproj);
+        File.WriteAllBytes(_files.MmprojPath(_model)!, _mmproj);
 
         Assert.Equal(EmbeddedModelState.Absent, _files.State(_model));
         Assert.Equal(_model.Model.Bytes, _files.BytesToDownload(_model));
@@ -123,6 +123,38 @@ public class EmbeddedModelsTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(partial)!);
         File.WriteAllBytes(partial, _weights[..10_500]);
         Assert.Equal(new EmbeddedModelState(EmbeddedModelStateKind.Partial, 50), _files.State(_model));   // 10500 + 9000 of 39000
+    }
+
+    /// <summary>
+    /// Split weights (2026-12-09, Item #18): each part fetched and checked against its own hash, installed only with both whole, the first part
+    /// what a start loads, both counted to fetch and to free, a part's partial counted as held.
+    /// </summary>
+    [Fact]
+    public async Task SplitWeights_FetchEveryPart_AndCountAsInstalledOnlyWhole()
+    {
+        // Each shard a GGUF of its own, as gguf-split writes them (the store checks every download's magic).
+        byte[] one = FakeModelFiles.GgufBytes(20_000), two = FakeModelFiles.GgufBytes(12_000);
+        var split = _model with
+        {
+            Id = "tiny-split",
+            Model = new EmbeddedFile("tiny-00001-of-00002.gguf", one.Length + two.Length, FakeModelFiles.Sha256(one)),
+            Parts = [new EmbeddedFile("tiny-00001-of-00002.gguf", one.Length, FakeModelFiles.Sha256(one)), new EmbeddedFile("tiny-00002-of-00002.gguf", two.Length, FakeModelFiles.Sha256(two))],
+        };
+        var files = new EmbeddedModels(ModelsDir, LlamaDir, new HttpClient(_http), [split], Runtime);
+        Serve(EmbeddedModelCatalog.Url(split, split.Parts[0]).AbsoluteUri, one);
+        Serve(EmbeddedModelCatalog.Url(split, split.Parts[1]).AbsoluteUri, two);
+
+        Assert.Equal(3, files.FilesToDownload(split));   // two parts and the projector
+        Assert.Equal(Path.Combine(ModelsDir, "tiny-split", "tiny-00001-of-00002.gguf"), files.WeightsPath(split));
+        var result = await files.InstallAsync(split, null, CancellationToken.None);
+
+        Assert.True(result.Ok, result.Detail);
+        Assert.Equal(two, File.ReadAllBytes(Path.Combine(ModelsDir, "tiny-split", "tiny-00002-of-00002.gguf")));
+        Assert.True(files.State(split).IsInstalled);
+        Assert.Equal(0, files.FilesToDownload(split));
+        File.Delete(Path.Combine(ModelsDir, "tiny-split", "tiny-00002-of-00002.gguf"));
+        Assert.Equal(EmbeddedModelStateKind.Partial, files.State(split).Kind);   // one part alone isn't the model
+        Assert.Equal(one.Length + two.Length + _mmproj.Length, EmbeddedModelCatalog.TotalBytes(split));
     }
 
     [Fact]
@@ -135,7 +167,7 @@ public class EmbeddedModelsTests : IDisposable
         Assert.True(result.Ok, result.Detail);
         Assert.Equal(EmbeddedLlmText.Installed(_model), result.Detail);
         Assert.Equal(_weights, File.ReadAllBytes(Path.Combine(ModelsDir, "tiny-model", "tiny.gguf")));
-        Assert.Equal(_mmproj, File.ReadAllBytes(EmbeddedModelCatalog.SharedPath(ModelsDir, _model.Mmproj)));   // in _shared since 2026-10-06
+        Assert.Equal(_mmproj, File.ReadAllBytes(EmbeddedModelCatalog.SharedPath(ModelsDir, _model.Mmproj!)));   // in _shared since 2026-10-06
         Assert.False(File.Exists(Path.Combine(ModelsDir, "tiny-model", "mmproj-tiny.gguf")));
         Assert.True(_files.State(_model).IsInstalled);
         Assert.Contains("verifying Tiny Model…", labels);
@@ -265,7 +297,7 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Equal(drafter, File.ReadAllBytes(files.DrafterPath(b)!));
         Assert.Equal(2, Directory.GetFiles(SharedDir).Length);
         Assert.Equal(["tiny-q8.gguf"], Directory.GetFiles(EmbeddedModelCatalog.Folder(ModelsDir, b)).Select(Path.GetFileName));
-        Assert.Equal(a.Model.Bytes + b.Model.Bytes + a.Mmproj.Bytes + a.Drafter!.Bytes, files.InstalledBytes());   // each shared file once
+        Assert.Equal(a.Model.Bytes + b.Model.Bytes + a.Mmproj!.Bytes + a.Drafter!.Bytes, files.InstalledBytes());   // each shared file once
         Assert.Equal(0, files.BytesToDownload(b));
     }
 
@@ -295,7 +327,7 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Null(files.Remove(a));
 
         Assert.False(Directory.Exists(EmbeddedModelCatalog.Folder(ModelsDir, a)));
-        Assert.True(File.Exists(EmbeddedModelCatalog.SharedPath(ModelsDir, a.Mmproj)));
+        Assert.True(File.Exists(EmbeddedModelCatalog.SharedPath(ModelsDir, a.Mmproj!)));
         Assert.True(File.Exists(EmbeddedModelCatalog.SharedPath(ModelsDir, a.Drafter!)));
 
         // The last build to go takes them with it.
@@ -314,16 +346,16 @@ public class EmbeddedModelsTests : IDisposable
             string folder = EmbeddedModelCatalog.Folder(ModelsDir, model);
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, model.Model.Name), weights);
-            File.WriteAllBytes(Path.Combine(folder, model.Mmproj.Name), _mmproj);
+            File.WriteAllBytes(Path.Combine(folder, model.Mmproj!.Name), _mmproj);
             File.WriteAllBytes(Path.Combine(folder, model.Drafter!.Name), drafter);
         }
 
         Assert.True(files.State(a).IsInstalled);   // the first read merges
 
         Assert.True(files.State(b).IsInstalled);
-        Assert.Equal(_mmproj, File.ReadAllBytes(EmbeddedModelCatalog.SharedPath(ModelsDir, a.Mmproj)));
+        Assert.Equal(_mmproj, File.ReadAllBytes(EmbeddedModelCatalog.SharedPath(ModelsDir, a.Mmproj!)));
         Assert.Equal(drafter, File.ReadAllBytes(EmbeddedModelCatalog.SharedPath(ModelsDir, a.Drafter!)));
-        Assert.Equal(EmbeddedModelCatalog.SharedPath(ModelsDir, a.Mmproj), files.MmprojPath(b));
+        Assert.Equal(EmbeddedModelCatalog.SharedPath(ModelsDir, a.Mmproj!), files.MmprojPath(b));
         foreach (var model in new[] { a, b })
         {
             Assert.Equal([model.Model.Name], Directory.GetFiles(EmbeddedModelCatalog.Folder(ModelsDir, model)).Select(Path.GetFileName));
@@ -337,7 +369,7 @@ public class EmbeddedModelsTests : IDisposable
         string folder = EmbeddedModelCatalog.Folder(ModelsDir, _model);
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(_files.WeightsPath(_model), _weights);
-        string legacy = Path.Combine(folder, _model.Mmproj.Name);
+        string legacy = Path.Combine(folder, _model.Mmproj!.Name);
         File.WriteAllBytes(legacy, _mmproj);
 
         using (new FileStream(legacy, FileMode.Open, FileAccess.Read, FileShare.Read))   // as llama-server maps it
@@ -361,7 +393,7 @@ public class EmbeddedModelsTests : IDisposable
         string folder = EmbeddedModelCatalog.Folder(ModelsDir, a);
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, a.Model.Name), _weights);
-        string legacy = Path.Combine(folder, a.Mmproj.Name);
+        string legacy = Path.Combine(folder, a.Mmproj!.Name);
         File.WriteAllBytes(legacy, _mmproj);
         File.WriteAllBytes(Path.Combine(folder, a.Drafter!.Name), drafter);
 
@@ -382,7 +414,7 @@ public class EmbeddedModelsTests : IDisposable
         string folder = EmbeddedModelCatalog.Folder(ModelsDir, _model);
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(_files.WeightsPath(_model), _weights);
-        File.WriteAllBytes(ModelStore.PartialPath(Path.Combine(folder, _model.Mmproj.Name)), _mmproj[..4_000]);
+        File.WriteAllBytes(ModelStore.PartialPath(Path.Combine(folder, _model.Mmproj!.Name)), _mmproj[..4_000]);
 
         Assert.Equal(EmbeddedModelStateKind.Partial, _files.State(_model).Kind);
         Assert.True(File.Exists(ModelStore.PartialPath(EmbeddedModelCatalog.SharedPath(ModelsDir, _model.Mmproj))));
@@ -441,7 +473,7 @@ public class EmbeddedModelsTests : IDisposable
         // The real catalog: the E2B builds share one projector and one drafter.
         var e2b = EmbeddedModelCatalog.Models.Where(m => m.Id.StartsWith("gemma-4-e2b", StringComparison.Ordinal) && m.Repository.StartsWith("unsloth/", StringComparison.Ordinal)).ToList();
         Assert.True(e2b.Count >= 5);
-        Assert.Single(e2b.Select(m => EmbeddedModelCatalog.SharedPath(ModelsDir, m.Mmproj)).Distinct());
+        Assert.Single(e2b.Select(m => EmbeddedModelCatalog.SharedPath(ModelsDir, m.Mmproj!)).Distinct());
     }
 
     // ── EmbeddedLlmService ─────────────────────────────────────────────────────
@@ -804,7 +836,7 @@ public class EmbeddedModelsTests : IDisposable
         Directory.CreateDirectory(EmbeddedModelCatalog.Folder(ModelsDir, model));
         Directory.CreateDirectory(SharedDir);
         File.WriteAllBytes(files.WeightsPath(model), _weights);
-        File.WriteAllBytes(files.MmprojPath(model), _mmproj);
+        File.WriteAllBytes(files.MmprojPath(model)!, _mmproj);
         var host = new FakeLlamaServerHost();
         await using var service = new EmbeddedLlmService(files, host, Cuda);
 
@@ -827,7 +859,7 @@ public class EmbeddedModelsTests : IDisposable
         Directory.CreateDirectory(EmbeddedModelCatalog.Folder(ModelsDir, broken));
         Directory.CreateDirectory(SharedDir);
         File.WriteAllBytes(files.WeightsPath(broken), _weights);
-        File.WriteAllBytes(files.MmprojPath(broken), _mmproj);
+        File.WriteAllBytes(files.MmprojPath(broken)!, _mmproj);
         var host = new FakeLlamaServerHost();
         await using var service = new EmbeddedLlmService(files, host, Cuda);
         var warnings = new List<string>();

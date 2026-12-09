@@ -348,7 +348,7 @@ internal sealed class ShoppingMenu
             // A rule between the add row and the bought lines (2026-11-24, the user's ask), kept while a filter leaves the no-match row so
             // it doesn't flicker as you type; the cursor and the picks stay items.
             var ruled = RuledRows.Of([[Markup.Escape(ShoppingText.AddItemRow)], lines]);
-            var page = new MenuPage(ShoppingText.AddTitle, ruled.Rows, MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, filter, letteredButtons: true))
+            var page = new MenuPage(ShoppingText.AddTitle, ruled.Rows, MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, filter))
             {
                 Headings = ruled.Headings,
                 Buttons = AddButtons,

@@ -30,10 +30,10 @@ public sealed class ShellCommandsTests : IDisposable
     public void DoctorPolice_NamesTheModeAndTheGlyphsInForce()
     {
         PoliceJurisdiction[] all = Enum.GetValues<PoliceJurisdiction>();
-        Assert.Equal("👮 patrol · 🚧 📜 🤐 🛢️ 🏛️", ShellText.DoctorPolice(true, false, true, all));
-        Assert.Equal("👮 patrol · 🚧 📜 🤐 🏛️", ShellText.DoctorPolice(true, false, true, [.. all.Where(j => j != PoliceJurisdiction.Databases)]));
-        Assert.Equal("🕵️ detective · 🚧 📜 🤐 🛢️ 🏛️", ShellText.DoctorPolice(true, true, true, all));
-        Assert.Equal("👮 patrol · 🚧 📜 🤐 🛢️ 🏛️", ShellText.DoctorPolice(true, true, false, all));   // a Mac: no watch
+        Assert.Equal("👮 patrol · 🚧 🤐 📜 🛢️ 🏛️", ShellText.DoctorPolice(true, false, true, all));   // the checklist's order: strings second (2026-12-09)
+        Assert.Equal("👮 patrol · 🚧 🤐 📜 🏛️", ShellText.DoctorPolice(true, false, true, [.. all.Where(j => j != PoliceJurisdiction.Databases)]));
+        Assert.Equal("🕵️ detective · 🚧 🤐 📜 🛢️ 🏛️", ShellText.DoctorPolice(true, true, true, all));
+        Assert.Equal("👮 patrol · 🚧 🤐 📜 🛢️ 🏛️", ShellText.DoctorPolice(true, true, false, all));   // a Mac: no watch
         Assert.Equal("🥷 off", ShellText.DoctorPolice(false, false, true, []));
     }
 
@@ -55,7 +55,9 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.False(set.Asks);
         Assert.Equal(PoliceJurisdiction.Admin, ShellCommand.Parse("police admin on").Jurisdiction);
         Assert.Equal(PoliceJurisdiction.Strings, ShellCommand.Parse("police strings on").Jurisdiction);
-        Assert.Equal(["project", "strings", "databases", "admin"], ShellText.JurisdictionWords);   // contract words
+        Assert.Equal(["strings", "project", "databases", "admin"], ShellText.JurisdictionWords);   // contract words, in the checklist's order since 2026-12-09
+        Assert.Equal("Outside and trusted paths can't be turned off: the police always checks them. To stop it, set Shell police to off.", ShellText.PoliceAlwaysOn);
+        Assert.True(NeonSidekick.UI.TextCells.Width("✗ " + ShellText.PoliceAlwaysOn) <= NeonSidekick.UI.InfoPane.HintCells);
     }
 
     [Theory]
@@ -73,6 +75,10 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("isolation ON", ShellVerb.IsolationSet, "on")]
     [InlineData("isolation off", ShellVerb.IsolationSet, "off")]
     [InlineData("isolation purge", ShellVerb.Purge, "")]
+    [InlineData("isolation network", ShellVerb.IsolationNetworkLand, "")]   // 2026-12-09 (Item #1)
+    [InlineData("isolation network LAN", ShellVerb.IsolationNetworkSet, "lan")]
+    [InlineData("Isolation Network both", ShellVerb.IsolationNetworkSet, "both")]
+    [InlineData("isolation network  internet ", ShellVerb.IsolationNetworkSet, "internet")]
     [InlineData("policy", ShellVerb.PolicyLand, "")]
     [InlineData("policy yolo", ShellVerb.PolicySet, "yolo")]
     [InlineData("policy Ask", ShellVerb.PolicySet, "ask")]
@@ -96,6 +102,8 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("env x", ShellText.Usage)]
     [InlineData("check", ShellText.CheckUsage)]
     [InlineData("isolation maybe", ShellText.IsolationUsage)]
+    [InlineData("isolation network wifi", ShellText.IsolationNetworkUsage)]   // 2026-12-09 (Item #1)
+    [InlineData("isolation networks", ShellText.IsolationUsage)]
     [InlineData("policy loose", ShellText.PolicyUsage)]
     [InlineData("police sometimes", ShellText.PoliceUsage)]
     [InlineData("police databases", ShellText.PoliceUsage)]   // the jurisdiction needs on or off (2026-12-04)
@@ -139,6 +147,13 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(SettingsField.ShellPolice, ShellCommand.Parse("police").Field);
         Assert.Equal(SettingsField.ShellIsolation, ShellCommand.Parse("isolation purge").Field);
         Assert.Null(ShellCommand.Parse("doctor").Field);
+
+        // isolation network (2026-12-09, Item #1): both forms are its row's, neither asks nor only reads.
+        Assert.Equal(SettingsField.ShellIsolationNetwork, ShellCommand.Parse("isolation network").Field);
+        Assert.Equal(SettingsField.ShellIsolationNetwork, ShellCommand.Parse("isolation network none").Field);
+        Assert.False(ShellCommand.Parse("isolation network none").Asks);
+        Assert.False(ShellCommand.Parse("isolation network none").Reads);
+        Assert.False(ShellCommand.Parse("isolation network").Reads);
     }
 
     // ── the check ──
@@ -521,15 +536,20 @@ public sealed class ShellCommandsTests : IDisposable
 
         // One row (2026-12-04, the user's ask): the network joins it.
         Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel, cells) + ShellText.DoctorIsolation(true, IsolationNetwork.Both), on[0].Plain);
-        Assert.EndsWith(ShellText.Separator + "🌍 🏡", on[0].Plain, StringComparison.Ordinal);
+        Assert.EndsWith(ShellText.Separator + "🌉", on[0].Plain, StringComparison.Ordinal);
         Assert.StartsWith(indent + ShellText.ContainerLabel, on[1].Plain, StringComparison.Ordinal);
         Assert.DoesNotContain(on, line => line.Plain.TrimStart().StartsWith(ShellText.NetworkLabel, StringComparison.Ordinal));
 
-        // The network's glyphs alone (2026-12-04, the user's layout), as the Police row lists its jurisdiction's; both's two spaced.
+        // The network's glyphs alone (2026-12-04, the user's layout), as the Police row lists its jurisdiction's; both's one 🌉 (2026-12-09).
         Assert.Equal("🫧 isolated · 🧱", ShellText.DoctorIsolation(true, IsolationNetwork.None));
         Assert.Equal("🫧 isolated · 🌍", ShellText.DoctorIsolation(true, IsolationNetwork.Internet));
         Assert.Equal("🫧 isolated · 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Lan));
-        Assert.Equal("🫧 isolated · 🌍 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Both));
+        Assert.Equal("🫧 isolated · 🌉", ShellText.DoctorIsolation(true, IsolationNetwork.Both));
+        // both wears one glyph, 🌉 (2026-12-09, Item #12), two cells as the others, so the picker's column is two cells.
+        Assert.Equal("🌉 both", IsolationNetworks.Shown(IsolationNetwork.Both));
+        Assert.Equal(2, NeonSidekick.UI.TextCells.Width("🌉"));
+        Assert.Equal(2, IsolationNetworks.GlyphCells);
+        Assert.All(IsolationNetworks.Names, name => Assert.Equal(2, NeonSidekick.UI.TextCells.Width(IsolationNetworks.Glyph(name)!)));
 
         // The Police row right under it (2026-12-04, the user's pick: one row, glyphs), only when the facts carry it.
         var policed = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Both,
@@ -1514,6 +1534,8 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData(@"readfolders C:\X", ShellText.HeadlessReadFolderError)]   // never adds headless (2026-12-03, item #2)
     [InlineData("isolation purge", ShellText.HeadlessPurgeError)]
     [InlineData("police databases off", ShellText.HeadlessJurisdictionError)]   // no variable sets it (2026-12-04)
+    [InlineData("isolation network lan", ShellText.HeadlessNetworkError)]   // nor this (2026-12-09, Item #1)
+    [InlineData("isolation network", ShellText.HeadlessPaneError)]
     [InlineData("doctor --try", ShellText.HeadlessTryError)]   // headless has no /cmd (2026-12-04)
     [InlineData("nope", ShellText.Usage)]
     public async Task Headless_TheScreensForms_AreErrors(string args, string error)
@@ -1562,6 +1584,8 @@ public sealed class ShellCommandsTests : IDisposable
     {
         Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation on", Inputs(NoBackendHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation network both", Inputs(NoBackendHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation network", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(MacHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync(@"readfolders C:\X", Inputs(NoBackendHost), CancellationToken.None));

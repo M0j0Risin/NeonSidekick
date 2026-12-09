@@ -78,7 +78,10 @@ public sealed class WebCommandsTests
     // Runs
     [InlineData("/new", WebCommandKind.Run)]
     [InlineData("/clear", WebCommandKind.Run)]
-    [InlineData("/compact keep the plan", WebCommandKind.Run)]
+    [InlineData("/compact focus keep the plan", WebCommandKind.Run)]   // focus's word since 2026-12-09 (Item #22)
+    [InlineData("/compact auto 75", WebCommandKind.Run)]
+    [InlineData("/compact auto", WebCommandKind.Refused)]   // its row opens at the PC
+    [InlineData("/compact keep the plan", WebCommandKind.Run)]   // the usage error, said on the page
     [InlineData("/help keys", WebCommandKind.Run)]
     [InlineData("/imagine a cat", WebCommandKind.Run)]
     [InlineData("/learn keep the steps", WebCommandKind.Run)]
@@ -454,6 +457,9 @@ public sealed class WebCommandsTests
         var tried = WebCommands.Check("/shell doctor --try", On);   // it runs /cmd first (2026-12-04)
         Assert.Equal((WebCommandKind.Refused, WebUiText.ShellTryPcOnly), (tried.Kind, tried.Reason));
         Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell isolation"), WebCommands.Check("/shell isolation on", On).Reason);
+        // isolation network (2026-12-09, Item #1): the set refused as the other guards, the bare form a pane at the PC.
+        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell isolation"), WebCommands.Check("/shell isolation network both", On).Reason);
+        Assert.Equal(WebUiText.OpensPane("/shell isolation", Shell.ShellText.WebWorks), WebCommands.Check("/shell isolation network", On).Reason);
         var purge = WebCommands.Check("/shell isolation purge", On);
         Assert.Equal((WebCommandKind.Refused, WebUiText.ShellGuardsPcOnly("/shell isolation")), (purge.Kind, purge.Reason));
         Assert.False(purge.AsText);

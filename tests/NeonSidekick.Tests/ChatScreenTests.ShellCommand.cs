@@ -51,6 +51,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task Shell_Bare_WithoutThePane_PrintsTheUsage()
     {
+        _console.Profile.Width = 400;   // the usage on one row (isolation network's forms joined it, 2026-12-09)
         _settings.Update(d => d.TtsOutput = false);
         PushLine("/shell");
         PushLine("/exit");
@@ -207,6 +208,41 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// <c>/shell isolation network &lt;word&gt;</c> (2026-12-09, Item #1, the user's ask): saved through the row's step with its notice, nothing asked;
+    /// the same word again says so in the glyph's words and saves nothing; a hand-edited word is replaced; bare lands on the row. A system with
+    /// no isolation says so and saves nothing.
+    /// </summary>
+    [Fact]
+    public async Task ShellIsolationNetwork_Saves_SaysAlready_ReplacesAHandEditedWord_AndLands()
+    {
+        ShellPaneFixture();
+        _settings.Update(d => d.ShellIsolationNetwork = "Wifi");   // a hand-edited word, read as none
+        StepsWhenIdle(
+            Line("/shell isolation network none"),
+            Line("/shell isolation network internet"),
+            Line("/shell isolation network INTERNET"),
+            Line("/shell isolation network"),
+            Key(Keys.Escape),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        if (!ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
+        {
+            Assert.Equal("Wifi", _settings.Current.ShellIsolationNetwork);
+            Assert.Contains(ShellText.IsolationNoBackendNotice, output);
+            return;
+        }
+
+        Assert.Equal("internet", _settings.Current.ShellIsolationNetwork);
+        Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellIsolationNetwork, new AppSettingsData { ShellIsolationNetwork = "none" }, _settings.ProfileDirectory) + "\n", output);
+        Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellIsolationNetwork, new AppSettingsData { ShellIsolationNetwork = "internet" }, _settings.ProfileDirectory) + "\n", output);
+        Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellIsolationNetwork), "🌍 internet"), output);
+        Assert.Contains("▸ Shell isolation network", output);   // the bare form's landing
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
     /// <c>/shell police &lt;name&gt; on|off</c> (2026-12-04, the user's pick): sets one jurisdiction without a question, the notice naming
     /// what's off; again says it's already so; with the police off it still saves and says nothing is checked; <c>paths</c> refuses.
     /// </summary>
@@ -292,6 +328,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task Shell_AWrongWord_PrintsItsFormsUsage()
     {
+        _console.Profile.Width = 400;   // the usage on one row (isolation network's forms joined it, 2026-12-09)
         _settings.Update(d => d.TtsOutput = false);
         PushLine("/shell policy maybe");
         PushLine("/shell police sometimes");
@@ -631,6 +668,8 @@ public partial class ChatScreenTests
     [InlineData("check git status", MidTurnClass.Deferred)]
     [InlineData("env", MidTurnClass.Deferred)]
     [InlineData("isolation on", MidTurnClass.Deferred)]
+    [InlineData("isolation network both", MidTurnClass.Deferred)]   // 2026-12-09 (Item #1): running isolated commands keep their grants
+    [InlineData("isolation network", MidTurnClass.Pane)]
     [InlineData("isolation off", MidTurnClass.Deferred)]
     [InlineData("isolation purge", MidTurnClass.Deferred)]
     [InlineData("readfolders", MidTurnClass.Pane)]                // 2026-12-03, item #2: the landing as isolation's
@@ -656,14 +695,20 @@ public partial class ChatScreenTests
         Assert.Equal(["policy", "police"], ChatScreen.ShellChoices("po", purge: false).Select(i => i.Text));
         Assert.Empty(ChatScreen.ShellChoices("doctor", purge: false));   // the word whole: nothing left to offer
 
-        Assert.Equal(["isolation on", "isolation off"], ChatScreen.ShellChoices("isolation ", purge: false).Select(i => i.Text));
-        Assert.Equal(["isolation on", "isolation off", "isolation purge"], ChatScreen.ShellChoices("isolation ", purge: true).Select(i => i.Text));
+        Assert.Equal(["isolation on", "isolation off", "isolation network"], ChatScreen.ShellChoices("isolation ", purge: false).Select(i => i.Text));
+        Assert.Equal(["isolation on", "isolation off", "isolation network", "isolation purge"], ChatScreen.ShellChoices("isolation ", purge: true).Select(i => i.Text));
+        // isolation network's four words with their glyph notes (2026-12-09, Item #1).
+        Assert.Equal(["isolation network none", "isolation network internet", "isolation network lan", "isolation network both"],
+            ChatScreen.ShellChoices("isolation network ", purge: false).Select(i => i.Text));
+        Assert.Equal(["isolation network both"], ChatScreen.ShellChoices("isolation network b", purge: false).Select(i => i.Text));
+        Assert.StartsWith("🌉 ", ChatScreen.ShellChoices("isolation network b", purge: false).Single().Note, StringComparison.Ordinal);
+        Assert.Empty(ChatScreen.ShellChoices("isolation network both ", purge: false));
         Assert.Equal(["isolation purge"], ChatScreen.ShellChoices("isolation p", purge: true).Select(i => i.Text));
         Assert.Equal(ShellText.DescribeValue(ShellText.IsolationWord, ShellText.PurgeWord), ChatScreen.ShellChoices("isolation p", purge: true).Single().Note);
         Assert.Equal(["policy off", "policy ask", "policy yolo"], ChatScreen.ShellChoices("policy ", purge: false).Select(i => i.Text));
         Assert.Equal(["policy yolo"], ChatScreen.ShellChoices("POLICY y", purge: false).Select(i => i.Text.ToLowerInvariant()));
         // off, patrol, detective where it runs (2026-12-02), then the jurisdiction's three (2026-12-04)
-        Assert.Equal(ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch)).Concat(["project", "strings", "databases", "admin"]).Select(m => "police " + m),
+        Assert.Equal(ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch)).Concat(["strings", "project", "databases", "admin"]).Select(m => "police " + m),
             ChatScreen.ShellChoices("police ", purge: false).Select(i => i.Text));
         Assert.Equal(ShellText.DescribeValue(ShellText.PoliceWord, "databases"), ChatScreen.ShellChoices("police da", purge: false).Single().Note);
         Assert.Empty(ChatScreen.ShellChoices("policy ask x", purge: false));

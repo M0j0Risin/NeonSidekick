@@ -1,0 +1,62 @@
+{
+  "cards": [
+    {
+      "name": "HauhauCS Balanced",
+      "match": ["^gemma-?4.*qat.*hauhaucs-balanced"],
+      "thinking": { "temperature": 0.6, "topP": 0.9, "topK": 64, "minP": 0.05 },
+      "source": "HauhauCS's Gemma 4 QAT Balanced builds (e.g. HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced), read 2026-12-07; one set; repeat penalty 1.1 not carried"
+    },
+    {
+      "name": "Gemma 4",
+      "match": ["^gemma-?4(?!\\d)"],
+      "thinking": { "temperature": 1.0, "topP": 0.95, "topK": 64 },
+      "source": "google/gemma-4-31B-it, read 2026-12-07: one standardized sampling configuration across all use cases; thinking is a prompt token, not other values"
+    },
+    {
+      "name": "Muse Glimmer",
+      "match": ["^muse-?glimmer"],
+      "thinking": { "temperature": 1.0, "topP": 0.95, "topK": 64 },
+      "source": "Meta's Muse Glimmer card, read 2026-12-07; one set"
+    },
+    {
+      "name": "Qwen3.5",
+      "match": ["^qwen3\\.5(?!\\d)"],
+      "thinking": { "temperature": 1.0, "topP": 0.95, "topK": 20, "minP": 0.0 },
+      "noThinking": { "temperature": 0.7, "topP": 0.8, "topK": 20, "minP": 0.0 },
+      "source": "Qwen/Qwen3.5-27B, read 2026-12-07: the general thinking line and the instruct line; presence penalty not carried"
+    },
+    {
+      "name": "Qwen3.6",
+      "match": ["^qwen3\\.6(?!\\d)"],
+      "thinking": { "temperature": 1.0, "topP": 0.95, "topK": 20, "minP": 0.0 },
+      "noThinking": { "temperature": 0.7, "topP": 0.8, "topK": 20, "minP": 0.0 },
+      "source": "Qwen/Qwen3.6-35B-A3B, read 2026-12-07; presence penalty not carried"
+    },
+    {
+      "name": "Qwen3.8",
+      "match": ["^qwen3\\.8(?!\\d)"],
+      "thinking": { "temperature": 1.0, "topP": 0.95, "topK": 20, "minP": 0.0 },
+      "noThinking": { "temperature": 0.7, "topP": 0.8, "topK": 20, "minP": 0.0 },
+      "source": "Qwen/Qwen3.8-27B, read 2026-12-07; presence penalty not carried"
+    },
+    {
+      "name": "Qwen3 Thinking",
+      "match": ["^qwen3(?![.\\d]).*-thinking(?:[-_.]|$)"],
+      "thinking": { "temperature": 0.6, "topP": 0.95, "topK": 20, "minP": 0.0 },
+      "source": "Qwen3's thinking-only builds (Qwen3-235B-A22B-Thinking-2507, Qwen3-VL-8B-Thinking): they always think, so the hybrid card's thinking set in both modes (2026-12-08)"
+    },
+    {
+      "name": "Qwen3 Instruct",
+      "match": ["^qwen3(?![.\\d]).*(?:instruct|coder)"],
+      "thinking": { "temperature": 0.7, "topP": 0.8, "topK": 20, "minP": 0.0 },
+      "source": "Qwen3's non-thinking builds (Qwen3-30B-A3B-Instruct-2507, Qwen3-Coder, the VL and Next instructs): they never think (2026-12-08)"
+    },
+    {
+      "name": "Qwen3",
+      "match": ["^qwen3(?![.\\d])"],
+      "thinking": { "temperature": 0.6, "topP": 0.95, "topK": 20, "minP": 0.0 },
+      "noThinking": { "temperature": 0.7, "topP": 0.8, "topK": 20, "minP": 0.0 },
+      "source": "Qwen/Qwen3-8B, the 2025 hybrid series, read 2026-12-07"
+    }
+  ]
+}

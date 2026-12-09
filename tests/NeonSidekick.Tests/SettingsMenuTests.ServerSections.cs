@@ -68,13 +68,15 @@ public partial class SettingsMenuTests
         Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         int embedded = Output.IndexOf("── Embedded", StringComparison.Ordinal);
         int buttons = Output.IndexOf("📏 size: any · ", StringComparison.Ordinal);
-        int legend = Output.IndexOf(EmbeddedLlmText.CapabilityLegendFor(false), StringComparison.Ordinal);
+        int settingsRow = Output.IndexOf(EmbeddedLlmText.KvButtonGlyph + " KV: ", StringComparison.Ordinal);
+        int legend = Output.IndexOf(EmbeddedLlmText.CapabilityLegendOf([EmbeddedModelCatalog.Find("gemma-4-e2b")!], uncensored: false)!, StringComparison.Ordinal);
         int model = Output.IndexOf("Gemma 4 E2B", StringComparison.Ordinal);   // the row shows the display name
         int selfHosted = Output.IndexOf("── Self-hosted", StringComparison.Ordinal);
         int studio = Output.IndexOf("LM Studio", StringComparison.Ordinal);
         int docker = Output.IndexOf("── Docker", StringComparison.Ordinal);
         int frontier = Output.IndexOf("── Frontier", StringComparison.Ordinal);
-        Assert.True(embedded >= 0 && embedded < buttons && buttons < model && model < legend && legend < selfHosted, Output);   // the legend under the grid (2026-12-06)
+        // The block under the heading (2026-12-09, Items #2 and #15): the settings row, the filter row, the legend, then the rows.
+        Assert.True(embedded >= 0 && embedded < settingsRow && settingsRow < buttons && buttons < legend && legend < model && model < selfHosted, Output);
         Assert.DoesNotContain("Embedded       Gemma", Output);   // under its heading the row has no Embedded name (2026-12-06)
         Assert.True(selfHosted < studio && studio < docker && docker < frontier, Output);
         Assert.True(Output.IndexOf("Claude Code", frontier, StringComparison.Ordinal) > frontier);
@@ -121,7 +123,7 @@ public partial class SettingsMenuTests
         string last = Output[Output.LastIndexOf("── Embedded", StringComparison.Ordinal)..];
         Assert.Contains("📏 size: ", last);
         Assert.Contains(EmbeddedLlmText.NoFilterMatch, last);
-        Assert.Contains(EmbeddedLlmText.CapabilityLegendFor(false), last);
+        Assert.DoesNotContain("⚡ drafter", last);   // no row shown: no legend (2026-12-09, Item #6)
         Assert.Contains("── Self-hosted", last);
         pane.Dispose();
     }
@@ -168,16 +170,16 @@ public partial class SettingsMenuTests
         var (menu, pane) = PaneMenu();
         var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-31b") };
 
-        Push(Keys.Char('s'), Keys.Enter);       // 8GB (no GPU read): no model passes, the section and its buttons stay to press it off
+        Push(Keys.Alt('s'), Keys.Enter);       // 8GB (no GPU read): no model passes, the section and its buttons stay to press it off
         Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.Contains(EmbeddedLlmText.NoFilterMatch, Output);
         string last = Output[Output.LastIndexOf("── Embedded", StringComparison.Ordinal)..];
         Assert.Contains("📏 size: 8GB · ⇅ sort (name) ", last);
         Assert.DoesNotContain("uncensored", last);   // no uncensored build listed: no button (2026-12-06)
-        Assert.True(last.IndexOf(EmbeddedLlmText.NoFilterMatch, StringComparison.Ordinal) < last.IndexOf(EmbeddedLlmText.CapabilityLegendFor(false), StringComparison.Ordinal));   // the no-match row, then the legend
+        Assert.DoesNotContain("⚡ drafter", last);   // no row shown: no legend (2026-12-09, Item #6)
         Assert.Contains("── Self-hosted", last);
-        Assert.Contains(EmbeddedModelFilter.KeysNoUncensored, Output);
-        Assert.DoesNotContain("x = unc", Output);
+        Assert.Contains(EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true), Output);
+        Assert.DoesNotContain("x unc", Output);
 
         int mark = Output.Length;
         var docker = new[] { DockerRow("a"), DockerRow("b") };

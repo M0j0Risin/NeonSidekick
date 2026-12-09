@@ -355,7 +355,7 @@ public partial class ChatScreenTests
         int at = ChatScreen.BenchRunChoices().Select(c => c.Word).ToList().IndexOf("sycophancy");
         StepsWhenIdle(
             Line("/usage bench"),
-            input => input.Push([Keys.Char(UsageText.BenchRunKey), .. Enumerable.Repeat(Keys.Down, at), Keys.Enter]),
+            input => input.Push([Keys.Alt(UsageText.BenchRunKey), .. Enumerable.Repeat(Keys.Down, at), Keys.Enter]),
             Line("/exit"));
 
         string output = await RunAsync();
@@ -394,7 +394,7 @@ public partial class ChatScreenTests
     public async Task BenchTab_RunPicker_Esc_IsBackOnBench_NothingRuns()
     {
         BenchPane();
-        StepsWhenIdle(Line("/usage bench"), Key(Keys.Char(UsageText.BenchRunKey)), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Alt(UsageText.BenchRunKey)), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 

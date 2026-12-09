@@ -153,8 +153,8 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null);
         PushLine("/help");
         _console.Input.PushKey(Keys.Left);   // Basic wraps to Keys
-        _console.Input.PushKey(Keys.Char('k'));
-        _console.Input.PushKey(Keys.Char('k'));
+        _console.Input.PushKey(Keys.Alt('k'));
+        _console.Input.PushKey(Keys.Alt('k'));
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
 

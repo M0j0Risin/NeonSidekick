@@ -167,7 +167,7 @@ public partial class ChatScreenTests
             i =>
             {
                 PushLine(i, "/webui");
-                i.Push(Keys.Char(WebUiText.CopyKey), Keys.Escape);   // c copies the link; the pane opens again, ESC closes it
+                i.Push(Keys.Alt(WebUiText.CopyKey), Keys.Escape);   // c copies the link; the pane opens again, ESC closes it
             },
             i =>
             {
@@ -198,7 +198,7 @@ public partial class ChatScreenTests
             i =>
             {
                 PushLine(i, "/webui");
-                i.Push(Keys.Char(WebUiText.CopyKey), Keys.Escape);
+                i.Push(Keys.Alt(WebUiText.CopyKey), Keys.Escape);
             },
             i =>
             {

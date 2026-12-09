@@ -193,10 +193,12 @@ public static class WebCommands
             {
                 { Verb: Shell.ShellVerb.Doctor, Try: true } => Refused(WebUiText.ShellTryPcOnly),   // 2026-12-04: it runs /cmd first, never the page's
                 { Reads: true } or { Verb: Shell.ShellVerb.Usage } => WebCommandVerdict.Run,
-                { Verb: Shell.ShellVerb.Tab or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.ReadFoldersLand } =>
+                { Verb: Shell.ShellVerb.Tab or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationNetworkLand or Shell.ShellVerb.ReadFoldersLand } =>
                     Pane(text.Length == 0 ? word : word + " " + FirstWord(text), Shell.ShellText.WebWorks),
                 _ => Refused(WebUiText.ShellGuardsPcOnly(word + " " + FirstWord(text))),
             },
+            // Bare /compact auto opens its row at the PC (2026-12-09, Item #22); its set runs from the page, a harmless setting as /reasoning <word>.
+            SlashCommand.Compact when CompactArgs.Parse(args) is CompactArgs.AutoLand => Pane(word + " " + CompactionText.AutoWord, "/compact auto <50–99|off>"),
             SlashCommand.Clear or SlashCommand.New or SlashCommand.Splash or SlashCommand.Compact or SlashCommand.Timer or SlashCommand.Mark or SlashCommand.Private
                 or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Bench or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Imagine => WebCommandVerdict.Run,
             // 2026-10-16, the user's ask: the page shares the message history now, so it may clear it; the yes is asked on the page and the PC.

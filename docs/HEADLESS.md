@@ -122,7 +122,7 @@ They need no server unless the row says so.
 | `/new`, `/clear`, `/splash` | Forget the conversation; the next message starts a new stored session. |
 | `/rewind [n] [files]` | Goes back n messages (1 by default) at once, printing the dropped message to send again; `files` puts back the files those turns changed too. |
 | `/undo [n]`, `/undo purge [all]` | Puts back the files the last n turns changed, or deletes the file checkpoints, nothing asked; files changed since are skipped and named. |
-| `/compact [focus]` | Shrinks the conversation now. Needs a server. |
+| `/compact`, `/compact focus <text>` | Shrinks the conversation now. Needs a server. `/compact auto` needs the interactive screen. |
 | `/plan …` | [Plan mode](COMMANDS.md#plan-mode), approved by typing (below). Needs a server and *LLM offer tools*. |
 | `/code-audit …` | [Code audit](COMMANDS.md#code-audit), every pass run without waiting (below). Needs a server, *LLM offer tools* and `read_file`. |
 | `/claude <message>` | Asks [Claude Code](COMMANDS.md#claude-code-from-the-chat): `Claude: ` and the reply, then the cost. Nothing is asked; what *Claude Code command permissions* doesn't allow is denied. |
@@ -139,7 +139,7 @@ They need no server unless the row says so.
 | `/settings export [<path>]`, `/settings import [<zip>]` | [Moves settings](COMMANDS.md#moving-settings-to-another-computer) through a zip in Downloads; bare `import` lists the zips there. |
 | `/docx …` | [Makes a Word document](TOOLS.md#writing-office-files) of a Markdown or `.txt` file, or (with a server) of the last reply. |
 | `/bench …` | Runs the [benchmark tests](COMMANDS.md#benchmark-tests), a `[notice]` per test. A run needs a server; the listing doesn't. `/bench forget` deletes without asking. |
-| `/shell doctor\|check <line>\|env` | Prints the [shell reports](COMMANDS.md#shell-commands) as `[notice]` lines; `check` says a line that would ask is refused here. The other `/shell` forms are errors that name the variable to start with; `readfolders`, `doctor --try` and `police project\|strings\|databases\|admin` need the interactive screen. A Mac's purge and `readfolders`, and every isolation form on a system without isolation, are `[notice]` lines saying so. |
+| `/shell doctor\|check <line>\|env` | Prints the [shell reports](COMMANDS.md#shell-commands) as `[notice]` lines; `check` says a line that would ask is refused here. The other `/shell` forms are errors that name the variable to start with; `readfolders`, `doctor --try`, `isolation network` and `police project\|strings\|databases\|admin` need the interactive screen. A Mac's purge and `readfolders`, and every isolation form on a system without isolation, are `[notice]` lines saying so. |
 | `/commands`, `/commands new\|save <name> [--global]` | Prints your [custom commands](COMMANDS.md#custom-commands), or writes one and prints its path (no editor). `save` takes the last message you typed, never a custom command's. |
 | `/<name> [<words>]` | Sends a custom command's prompt after a `[notice]` naming its folder. The prompt is a message: a body starting `/plan` isn't run as `/plan`. |
 | `/prompts …`, `/browser save\|links\|unsave …` | Lists, prints, adds (`/browser save` needs the address) or removes prompts and links; `list --clear` or `links --clear` empties a list without asking. Other `/browser` forms are errors. |
@@ -324,7 +324,7 @@ A multi-step job: each line is the next message in one conversation. `/new` star
 ```powershell
 @"
 Fetch https://example.com/changelog and list every breaking change since v2.0.
-/compact keep only the list of breaking changes
+/compact focus keep only the list of breaking changes
 Now check which of those affect files in this folder.
 /new
 Summarize README.md in five bullets.

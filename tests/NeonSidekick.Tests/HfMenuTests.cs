@@ -369,7 +369,7 @@ public sealed class HfMenuTests
         var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q4_K_M.gguf", 5_000_000_000)]);
         var quant = fit.Quants(repo)[0];
         Assert.NotNull(quant.Mark);
-        string row = Plain(HfMenu.QuantRow(repo, quant, fit, null, null, new HfQuantColumns(10, 0, false)));
+        string row = Plain(HfMenu.QuantRow(repo, quant, fit, null, null, new HfQuantColumns(10, 0)));
         var legend = HfMenu.LegendLines(fit, 200);
         string first = Assert.Single(legend);
         Assert.Equal(HfQuantColumns.Gutter, TextCells.Width(row[..row.IndexOf(EmbeddedLlm.EmbeddedLlmText.FitGlyph(quant.Mark!.Value), StringComparison.Ordinal)]));
@@ -392,9 +392,8 @@ public sealed class HfMenuTests
         var fit = HfTestData.Fit();
         var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q4_K_M.gguf", 5_000_000_000), new HfFile("b-UD-IQ1_S.gguf", 2_000_000_000)]);
         var quants = fit.Quants(repo);
-        foreach (bool running in new[] { false, true })
         {
-            var columns = new HfQuantColumns(10, 0, running);
+            var columns = new HfQuantColumns(10, 0);
             string heading = HfMenu.HeadingRow(columns, null);
             int fileAt = TextCells.Width(heading[..heading.IndexOf("File", StringComparison.Ordinal)]);
             foreach (var q in quants)
@@ -405,16 +404,16 @@ public sealed class HfMenuTests
                 Assert.StartsWith("  ", row);   // the pointer's room, never a ▸
             }
 
-            Assert.Equal(running, heading.Contains("vs running", StringComparison.Ordinal));
+            Assert.DoesNotContain("vs running", heading, StringComparison.Ordinal);   // the column went on 2026-12-09 (Item #9)
         }
 
-        string named = HfMenu.QuantRow(repo, quants[0], fit, null, null, new HfQuantColumns(10, 0, false), named: true);
+        string named = HfMenu.QuantRow(repo, quants[0], fit, null, null, new HfQuantColumns(10, 0), named: true);
         Assert.Contains(Theme.AccentMarkup(TextCells.Cell(quants[0].Quant.Label, 10)), named);
-        Assert.DoesNotContain(HfText.DynamicNote, Plain(HfMenu.QuantRow(repo, quants[1], fit, null, null, new HfQuantColumns(10, 0, false))));
-        Assert.Equal(["Quant", "Size", "Context (8-bit KV)", "", "vs running", "File"], HfText.QuantHeading("Context (8-bit KV)", vsRunning: true));
+        Assert.DoesNotContain(HfText.DynamicNote, Plain(HfMenu.QuantRow(repo, quants[1], fit, null, null, new HfQuantColumns(10, 0))));
+        Assert.Equal(["Quant", "Size", "Context (8-bit)", "", "File"], HfText.QuantHeading("Context (8-bit)"));
         Assert.Equal("4 files", HfText.FileCount(4));
         Assert.Equal("1 file", HfText.FileCount(1));
-        Assert.Equal("Enter = copy · a = ask", HfText.FileStopKeys);
+        Assert.Equal("Enter = open · Alt + i install · a ask · k KV · v VRAM · b budget · o open", HfText.FileStopKeys);
         Assert.Equal("⧉  copy", HfText.CopyButton);
     }
 
@@ -479,7 +478,7 @@ public sealed class HfMenuTests
         var fit = HfTestData.Fit();
         var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q4_K_M.gguf", 5_000_000_000)]);
         var q = fit.Quants(repo)[0];
-        var columns = new HfQuantColumns(10, 0, false);
+        var columns = new HfQuantColumns(10, 0);
         string quant = HfMenu.QuantRow(repo, q, fit, null, null, columns);
         string vision = HfMenu.SideRow(columns, EmbeddedLlmText.VisionGlyph, HfText.MmprojName, "902.8 MB", HfText.ProjectorCounted, "mmproj-BF16.gguf");
         string drafter = HfMenu.SideRow(columns, EmbeddedLlmText.DrafterGlyph, HfText.DrafterName, "2.0 GB", "", "MTP/mtp.gguf");
@@ -505,26 +504,30 @@ public sealed class HfMenuTests
     }
 
     [Fact]
-    public void TheFilesTab_TheMarksAreTwo_AndTheRunningRowSaysRunning()
+    public void TheFilesTab_TheMarksAreTwo_AndTheRunningRowIsMarked()
     {
-        // 2026-12-06, the user's ask: ✓ (one cell everywhere) for installed, no ●; the running row's vs-running cell reads "running".
+        // 2026-12-06, the user's ask: ✓ (one cell everywhere) for installed, no ●. Since 2026-12-09 (Item #9) no vs-running column: the running
+        // quant's label wears the in-use mark, and no other row has a size difference.
         var model = EmbeddedModelCatalog.Models[0];
         var local = new HfLocal([model], m => m.Id == model.Id, model, null, null, null);
         var fit = HfTestData.Fit(local: local);
         var repo = HfTestData.Repo(model.Repository, files: [new HfFile(model.Model.Name, model.Model.Bytes), new HfFile("other-Q2_K.gguf", 1_000_000_000)]);
         var quants = fit.Quants(repo);
         var columns = HfMenu.QuantColumnsOf(repo, quants, fit, null, null);
-        Assert.True(columns.Running);
         Assert.Equal(4, HfQuantColumns.MarksCells);
         Assert.Equal("✓", HfText.InstalledGlyph);
         var ours = quants.Single(q => q.Quant.Paths[0] == model.Model.Name);
-        string row = Plain(HfMenu.QuantRow(repo, ours, fit, null, null, columns));
+        string markup = HfMenu.QuantRow(repo, ours, fit, null, null, columns);
+        string row = Plain(markup);
         Assert.Contains(HfText.CatalogGlyph + " " + HfText.InstalledGlyph, row);
-        Assert.Contains(HfText.RunningCell, row);
+        Assert.Contains(Theme.MarkedMarkup(TextCells.Cell(ours.Quant.Title, columns.Label)), markup);
+        Assert.DoesNotContain(HfText.RunningCell, row);
         Assert.DoesNotContain("●", row);
-        string other = Plain(HfMenu.QuantRow(repo, quants.Single(q => q.Quant.Label == "Q2_K"), fit, null, null, columns));
-        Assert.Contains("−", other);
-        Assert.DoesNotContain(HfText.RunningCell, other);
+        string otherMarkup = HfMenu.QuantRow(repo, quants.Single(q => q.Quant.Label == "Q2_K"), fit, null, null, columns);
+        string other = Plain(otherMarkup);
+        Assert.DoesNotContain("−", other);
+        Assert.DoesNotContain("+", other);
+        Assert.DoesNotContain("bold", otherMarkup);
         Assert.DoesNotContain("●", HfReport.Here(repo, local));
     }
 

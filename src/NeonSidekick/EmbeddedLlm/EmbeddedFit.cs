@@ -191,7 +191,7 @@ public static class EmbeddedFit
     public static long WeightBytes(EmbeddedModel model, AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return FileBytes(model.Model.Bytes, model.Mmproj.Bytes, model.HasMtp ? model.Drafter?.Bytes ?? 0 : null, effective);
+        return FileBytes(model.Model.Bytes, model.Mmproj?.Bytes ?? 0, model.HasMtp ? model.Drafter?.Bytes ?? 0 : null, effective);
     }
 
     /// <summary>

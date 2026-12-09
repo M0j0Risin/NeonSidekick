@@ -115,7 +115,7 @@ public static partial class HelpSettings
         SettingsField.LlmContextLength => "The model's context window in tokens, used for the usage percentage. 0 takes the server's own figure.",
         SettingsField.LlmMidTurnUsage => "The token usage on the status bar during a reply: estimate updates it live; last-known shows the last finished request's figures.",
         SettingsField.LlmMaxTurns => "The user turns the model sees before the oldest drop off (1–500). auto keeps them all while auto compact can run, and 24 otherwise.",
-        SettingsField.LlmAutoCompactPercent => "Compacts the conversation before your next message once the context window is this full (1–100 %; 0 = off). LLM tool compact mode acts at the same share mid-reply.",
+        SettingsField.LlmAutoCompactPercent => "Compacts the conversation before your next message once the context window is this full (50–99 %, or off; /compact auto sets it). LLM tool compact mode acts at the same share mid-reply.",
         SettingsField.LlmCompactType => "/compact's method: summary folds the older turns into one summary the model writes; prune replaces bulky tool results with short stubs and keeps every turn.",
         SettingsField.LlmCompactKeepRecent => "The most recent user turns a compact keeps word for word (0–24).",
         SettingsField.LlmCompactShowSummary => "After a compact, shows what it did: the summary, or a line per pruned tool result.",
@@ -126,7 +126,7 @@ public static partial class HelpSettings
 
         // /settings › Local › Embedded
         SettingsField.EmbeddedLlmServer => "Offers the embedded models in /server. Off, none is offered and a running embedded server stops; installed models stay on disk.",
-        SettingsField.EmbeddedModels => "The embedded models, each with its size and state. A mark says whether it fits this GPU. Enter on one installs, uses or removes it. The title row's buttons filter and sort the list.",
+        SettingsField.EmbeddedModels => "The embedded models, each with its size and state. A mark says whether it fits this GPU. Enter opens a model's page: install, use, remove or forget it. The buttons filter and sort the list.",
         SettingsField.EmbeddedHfDownloadType => "Model downloads from Hugging Face: parallel uses 8 connections per file, about twice as fast; single uses one.",
         SettingsField.EmbeddedWarmup => "Reads the prompt ahead after each embedded load, so the first message answers sooner. 🫖 shows meanwhile.",
         SettingsField.EmbeddedIdleUnloadMinutes => "Frees the GPU: the embedded model, and any extra server, unload after this many idle minutes; the next use loads it again. 0 keeps them.",
@@ -254,10 +254,10 @@ public static partial class HelpSettings
         SettingsField.ShellCommandPolicy => "Shell commands for the model: off offers no shell tools; ask needs your approval for commands not on the allowed list; yolo runs commands unasked, though the shell police still checks.",
         SettingsField.ShellCommandAllowed => "Command prefixes that run without asking (git status, dotnet build…). The top row adds one; Enter on one removes it; c clears all.",
         SettingsField.ShellPolice => "patrol refuses shell commands that reach outside the working directory or into .git or the app's home; detective also watches the programs a command starts (Windows). off asks first.",
-        SettingsField.ShellPoliceJurisdiction => "What the shell police checks: outside and trusted paths always; the project file, forbidden strings, databases and admin each on or off.",
+        SettingsField.ShellPoliceJurisdiction => "What the shell police checks: outside and trusted paths, required for police; forbidden strings, the project file, database commands and admin commands each on or off.",
         SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while its jurisdiction is on. A tripwire: for a real sandbox, see Shell isolation.",
         SettingsField.ShellIsolation => "Runs the app's shell tools isolated: writes only in the working directory, no local servers or Docker. Each result says isolated; the toolbar's 🫧 shows it's on.",
-        SettingsField.ShellIsolationNetwork => "What an isolated command may reach: 🧱 none, 🌍 internet, 🏡 lan or 🌍🏡 both. Loopback and Docker stay closed; Windows Firewall blocks incoming connections.",   // 2026-12-04: not "lan and both also accept local connections", which the 2026-12-01 hand run disproved
+        SettingsField.ShellIsolationNetwork => "What an isolated command may reach: 🧱 none, 🌍 internet, 🏡 lan or 🌉 both. Loopback and Docker stay closed; Windows Firewall blocks incoming connections.",   // 2026-12-04: not "lan and both also accept local connections", which the 2026-12-01 hand run disproved
         SettingsField.ShellIsolationReadFolders => "Folders an isolated command may read and run programs from, such as a toolchain under your user folder. Credential folders are refused.",
         SettingsField.ShellPreferNative => "Sends a shell command back to the model, once a turn, when one of the app's own tools covers it (cat → read_file, curl → web_fetch).",
         SettingsField.ShellDefault => "The shell run_command uses when the call names none: powershell, cmd or bash.",
@@ -434,7 +434,7 @@ public static partial class HelpSettings
         SettingsField.OracleQueryTimeoutSeconds => "The longest one Oracle statement may run on the server (1–600 s).",
 
         // /tools › Databases › SQLite
-        SettingsField.SqliteTools => "Gives SQLite tools over sqlite.json's databases; they only read unless SQLite mode is read-write. While on, file tools never change a SQLite file and the police's Databases check blocks it.",
+        SettingsField.SqliteTools => "Gives SQLite tools over sqlite.json's databases; they only read unless SQLite mode is read-write. While on, file tools never change a SQLite file and the police's Database commands check blocks it.",
         SettingsField.SqliteMode => "read-only: the SQLite tools only read. read-write: sqlite_execute is offered too; each change asks you first and is committed as it runs.",
         SettingsField.SqliteStatementsAllowed => "Under SQLite mode read-write, the kinds of statement sqlite_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.SqliteDatabasesOffered => "Your databases from both sqlite.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
@@ -444,7 +444,7 @@ public static partial class HelpSettings
         SettingsField.SqliteQueryTimeoutSeconds => "The longest one SQLite statement may run before it is interrupted (1–600 s).",
 
         // /tools › Databases › DuckDB
-        SettingsField.DuckDbTools => "Gives DuckDB tools over duckdb.json's databases; they only read unless DuckDB mode is read-write. While on, file tools never change a DuckDB file and the police's Databases check blocks it.",
+        SettingsField.DuckDbTools => "Gives DuckDB tools over duckdb.json's databases; they only read unless DuckDB mode is read-write. While on, file tools never change a DuckDB file and the police's Database commands check blocks it.",
         SettingsField.DuckDbMode => "read-only: the DuckDB tools only read. read-write: duckdb_execute is offered too; each change asks you first and is committed as it runs.",
         SettingsField.DuckDbStatementsAllowed => "Under DuckDB mode read-write, the kinds of statement duckdb_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.DuckDbDatabasesOffered => "Your databases from both duckdb.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",

@@ -1,0 +1,88 @@
+{
+  "repository": "esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF",
+  "revision": "bcd7a7d3e251d4ec0fd15c72584b5eb9e0981383",
+  "display": "Qwen3.8 27B NVFP4",
+  "card": "Qwen3.8",
+  "mmproj": {
+    "name": "mmproj-BF16.gguf",
+    "bytes": 931146432,
+    "sha256": "83ee4f4f205fa514161778c41df1ea14144faa0f713510893b63c2395f5c2d53"
+  },
+  "mtpHead": true,
+  "nvfp4": true,
+  "notes": "Eight of nine tiers, VERY-LOW to HIGHEST (2026-09-29, the user's pick); ORIG (33 GB, mostly BF16) left out. VERY-LOW to VERY-HIGH share one NVFP4 backbone and differ in the output head, token embedding and NextN head; HIGHEST keeps layers 0-55's MLP in NVFP4. NVFP4 wants the CUDA build on a Blackwell GPU (sm_120); a Mac leaves these out. The projector is Unsloth's BF16 one, byte for byte. Sampling: Qwen3.8's card.",
+  "builds": [
+    {
+      "id": "qwen3.8-27b-nvfp4-very-low",
+      "quant": "VERY-LOW",
+      "file": {
+        "name": "Qwen3.8-27B-NVFP4-MTP-VERY-LOW.gguf",
+        "bytes": 14862277984,
+        "sha256": "74ea17ea05e0e0241af8d5b29cdea38b3f4509f66d9b96c1ab05f0e1f0e537d9"
+      }
+    },
+    {
+      "id": "qwen3.8-27b-nvfp4-compact-low",
+      "quant": "COMPACT-LOW",
+      "file": {
+        "name": "Qwen3.8-27B-NVFP4-MTP-COMPACT-LOW.gguf",
+        "bytes": 15160261920,
+        "sha256": "ac0ef9c5eceb5a5dc9b266eacc9372508158713c6c35618cf735675451fdd3ac"
+      }
+    },
+    {
+      "id": "qwen3.8-27b-nvfp4-low",
+      "quant": "LOW",
+      "file": {
+        "name": "Qwen3.8-27B-NVFP4-MTP-LOW.gguf",
+        "bytes": 15534575072,
+        "sha256": "ce66a629d4a3516bba27ca91de29372f086f90f72ddb92fe298de67b8bb88bbc"
+      }
+    },
+    {
+      "id": "qwen3.8-27b-nvfp4-medium",
+      "quant": "MEDIUM",
+      "file": {
+        "name": "Qwen3.8-27B-NVFP4-MTP-MEDIUM.gguf",
+        "bytes": 16378863040,
+        "sha256": "f0b4c538c75037f026bde3b650f0ca639d382c128a4572769dce1183db86253a"
+      }
+    },
+    {
+      "id": "qwen3.8-27b-nvfp4-mid-high",
+      "quant": "MID-HIGH",
+      "file": {
+        "name": "Qwen3.8-27B-NVFP4-MTP-MID-HIGH.gguf",
+        "bytes": 16912387392,
+        "sha256": "79b032f7a118fb34f1445c4d7ae50bc7b304c74161035c3df8bd5526c12899b9"
+      }
+    },
+    {
+      "id": "qwen3.8-27b-nvfp4-high",
+      "quant": "HIGH",
+      "file": {
+        "name": "Qwen3.8-27B-NVFP4-MTP-HIGH.gguf",
+        "bytes": 17570799040,
+        "sha256": "d57008707b0558bde05ce61d7402e4e668ffd45a4c97d03d2ad97db73f98d403"
+      }
+    },
+    {
+      "id": "qwen3.8-27b-nvfp4-very-high",
+      "quant": "VERY-HIGH",
+      "file": {
+        "name": "Qwen3.8-27B-NVFP4-MTP-VERY-HIGH.gguf",
+        "bytes": 19694390752,
+        "sha256": "3e52d6280ee650520a2d901002121c11cf9d23ac75f23c52a362bf285d561d81"
+      }
+    },
+    {
+      "id": "qwen3.8-27b-nvfp4-highest",
+      "quant": "HIGHEST",
+      "file": {
+        "name": "Qwen3.8-27B-NVFP4-MTP-HIGHEST.gguf",
+        "bytes": 23185001824,
+        "sha256": "6a202c2faf67f79d4c8c61ec940da7a62bd59a87608508fe8048131630cc4ba6"
+      }
+    }
+  ]
+}

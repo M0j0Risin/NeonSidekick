@@ -19,7 +19,7 @@ internal sealed class TasksMenu
 {
     public const string Title = TaskText.Glyph + " Tasks";
 
-    public const string Keys = "Enter = open · r = refresh · c = computer · f = folder · w = Windows' own · " + MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string Keys = "Enter = open · Alt + r refresh · c computer · f folder · w Windows' own · " + MenuFilter.TypeAndCloseKeys;
 
     public static readonly IReadOnlyList<string> TabTitles = ["Ready", "Running", "Disabled", "All"];
 

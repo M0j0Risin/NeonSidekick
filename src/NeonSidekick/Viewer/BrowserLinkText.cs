@@ -32,13 +32,13 @@ public static class BrowserLinkText
     /// The pane's hint row while nothing is typed. Pinned. Shift+↑↓ moves a link but has no room here (2026-10-16, the user's ask: every
     /// hint fits a 120-column window; INTERFACE.md's pane keys name it).
     /// </summary>
-    public const string PaneKeys = "Enter = open · a = add · n = name · e = address · d = remove · c = clear · " + MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string PaneKeys = "Enter = open · Alt + a add · n name · e address · d remove · c clear · " + MenuFilter.TypeAndCloseKeys;
 
     /// <summary>The one dim row of an empty list, under the same buttons, so add works on it. Pinned.</summary>
-    public const string EmptyRow = "No links yet: a adds one, and Ctrl+D in the Browser window saves its page.";
+    public const string EmptyRow = "No links yet: Alt+A adds one, and Ctrl+D in the Browser window saves its page.";
 
     /// <summary><see cref="EmptyRow"/> where there is no Browser window (2026-10-17, the Mac pass): no Ctrl+D to name. Pinned.</summary>
-    public const string EmptyRowNoWindow = "No links yet: a adds one.";
+    public const string EmptyRowNoWindow = "No links yet: Alt+A adds one.";
 
     /// <summary>No links, on the transcript (a printed list, a clear of none).</summary>
     public const string NoneSaved = "No links yet: /browser save <url> adds one, and Ctrl+D in the Browser window saves its page.";

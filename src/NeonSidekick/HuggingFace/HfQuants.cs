@@ -348,7 +348,7 @@ public static partial class HfQuants
 
     private static bool TwoBitPack(string bare) => bare is "Q2_0" or "PQ2_0" or "Q2_G64";
 
-    private static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
+    internal static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
 
     private static string? Folder(string path) => path.LastIndexOf('/') is var slash and > 0 ? path[..slash] : null;
 }

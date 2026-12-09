@@ -179,7 +179,7 @@ public sealed partial class ChatScreenTests
         _console.Input.PushKey(Keys.Enter);                                                           // open A
         _console.Input.PushKey(Keys.Down);
         _console.Input.PushKey(new ConsoleKeyInfo('\0', ConsoleKey.UpArrow, true, false, false));     // B to the top
-        _console.Input.PushKey(Keys.Char('n'));                                                       // rename B
+        _console.Input.PushKey(Keys.Alt('n'));                                                       // rename B
         _console.Input.PushKey(Keys.Backspace);
         foreach (char c in "Bee")
         {
@@ -187,14 +187,14 @@ public sealed partial class ChatScreenTests
         }
 
         _console.Input.PushKey(Keys.Enter);
-        _console.Input.PushKey(Keys.Char('a'));                                                       // add c.example
+        _console.Input.PushKey(Keys.Alt('a'));                                                       // add c.example
         foreach (char c in "c.example")
         {
             _console.Input.PushKey(Keys.Char(c));
         }
 
         _console.Input.PushKey(Keys.Enter);
-        _console.Input.PushKey(Keys.Char('e'));                                                       // c's address: d.example
+        _console.Input.PushKey(Keys.Alt('e'));                                                       // c's address: d.example
         for (int i = 0; i < "https://c.example/".Length; i++)
         {
             _console.Input.PushKey(Keys.Backspace);
@@ -206,7 +206,7 @@ public sealed partial class ChatScreenTests
         }
 
         _console.Input.PushKey(Keys.Enter);
-        _console.Input.PushKey(Keys.Char('d'));                                                       // remove d, after a yes
+        _console.Input.PushKey(Keys.Alt('d'));                                                       // remove d, after a yes
         _console.Input.PushKey(Keys.Down);
         _console.Input.PushKey(Keys.Enter);
         _console.Input.PushKey(Keys.Escape);

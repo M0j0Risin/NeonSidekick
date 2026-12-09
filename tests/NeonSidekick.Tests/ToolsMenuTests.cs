@@ -2555,7 +2555,7 @@ public partial class ToolsMenuTests : IDisposable
         _settings.Update(d => d.ShellCommandAllowed = ["git push", "dotnet build"]);
         var (_, pane, settings) = PaneMenu();
         var list = SessionAllows(settings, "dotnet test");
-        Push(Keys.Char(QueueMenu.ClearAllKey), Keys.Down, Keys.Enter, Keys.Escape);   // clear all, Yes; close
+        Push(Keys.Alt(QueueMenu.ClearAllKey), Keys.Down, Keys.Enter, Keys.Escape);   // clear all, Yes; close
 
         bool changed = await settings.EditAllowedCommandsAsync(CancellationToken.None);
 
@@ -2595,7 +2595,7 @@ public partial class ToolsMenuTests : IDisposable
     {
         _settings.Update(d => d.ShellCommandAllowed = ["git push"]);
         var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char(QueueMenu.ClearAllKey), Keys.Enter);    // Enter on No
+        Push(Keys.Alt(QueueMenu.ClearAllKey), Keys.Enter);    // Enter on No
         Push(Keys.Shift(ConsoleKey.Delete), Keys.Escape);     // Esc
         Push(Keys.Escape);
 
@@ -2620,7 +2620,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
         Assert.DoesNotContain(SettingsMenu.YoloConfirmQuestion, Output);
         Assert.Contains(MenuFilter.CaptionOrNull("y", 0, 2)!, Output);
-        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true), Output);
+        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, ""), Output);
         Assert.DoesNotContain("= policy", Output);
         pane.Dispose();
     }
@@ -2990,7 +2990,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Heading("── This session · 2") + "\n▸ dotnet test\n  make [x]\n" + Heading("── Always · 0 ── " + SettingsMenu.SavedAllowsEmptyNote) + "\n", Output);   // the prefix drawn literally
         Assert.Contains("\n  dotnet test\n▸ make [x]\n" + Heading("── Always · 0 ── none saved") + "\n", Output);   // End stays on the last session row
         Assert.DoesNotContain("\n  " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
-        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true), Output);
+        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, ""), Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -3258,7 +3258,7 @@ public partial class ToolsMenuTests : IDisposable
         Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellPoliceJurisdiction)), Keys.Enter]);
         Push(Keys.Enter);                                   // Outside and trusted paths: refused
         Push(Keys.Char('n'));                               // on it: the four cleared, not refused
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);  // Databases back on (past Project file and Forbidden strings)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);  // Database commands back on (past Forbidden strings and Project file)
         Push(Keys.Char('a'));                               // all four
         Push(Keys.Char('a'));                               // nothing to change: no save
         Push(Keys.Escape, Keys.Escape);
@@ -3268,15 +3268,22 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.True(_settings.Current.ShellPoliceProjectFile && _settings.Current.ShellPoliceStrings && _settings.Current.ShellPoliceDatabases && _settings.Current.ShellPoliceAdmin);
         Assert.Contains(Shell.ShellText.PoliceAlwaysOn, Output);   // drawn again with each redraw: present, not counted
-        Assert.Contains("Shell police jurisdiction: 1 of 5 (project, strings, databases, admin off)", Output);
-        Assert.Contains("Shell police jurisdiction: 2 of 5 (project, strings, admin off)", Output);
+        Assert.Contains("Shell police jurisdiction: 1 of 5 (strings, project, databases, admin off)", Output);   // the checklist's order (2026-12-09)
+        Assert.Contains("Shell police jurisdiction: 2 of 5 (strings, project, admin off)", Output);
         Assert.Contains("Shell police jurisdiction: all 5", Output);
         Assert.Contains(Shell.ShellText.PoliceAlwaysNote, Output);
-        Assert.Contains("[x] 🚧 Outside and trusted paths  ", Output);   // each row's glyph before its name (2026-12-04, the user's picks)
-        Assert.Contains("[x] 📜 Project file", Output);
-        Assert.Contains("[x] 🤐 Forbidden strings", Output);
-        Assert.Contains("[x] 🛢️ Databases", Output);
-        Assert.Contains("[x] 🏛️ Admin", Output);
+        // Each row's glyph before its name (2026-12-04, the user's picks), the names padded to the widest and a dim description after
+        // (2026-12-09, Item #14); the strings above the project file; the locked row ends "required for police".
+        Assert.Contains("[x] 🚧 Outside and trusted paths  " + Shell.ShellText.PoliceJurisdictionDescriptions[0], Output);
+        Assert.EndsWith(" · required for police", Shell.ShellText.PoliceJurisdictionDescriptions[0], StringComparison.Ordinal);
+        Assert.Contains("[x] 🤐 Forbidden strings          " + Shell.ShellText.PoliceJurisdictionDescriptions[1], Output);
+        Assert.Contains("[x] 📜 Project file               " + Shell.ShellText.PoliceJurisdictionDescriptions[2], Output);
+        Assert.Contains("[x] 🛢️ Database commands          " + Shell.ShellText.PoliceJurisdictionDescriptions[3], Output);
+        Assert.Contains("[x] 🏛️ Admin commands             " + Shell.ShellText.PoliceJurisdictionDescriptions[4], Output);
+        Assert.True(Output.IndexOf("🤐 Forbidden strings", StringComparison.Ordinal) < Output.IndexOf("📜 Project file", StringComparison.Ordinal));
+        Assert.Equal(Shell.ShellText.PoliceJurisdictionNames.Length, Shell.ShellText.PoliceJurisdictionDescriptions.Length);
+        Assert.All(Enumerable.Range(0, 5), i => Assert.True(NeonSidekick.UI.TextCells.Width("    [x] " + Shell.ShellText.PoliceJurisdictionGlyphs[i] + " "
+            + "Outside and trusted paths  " + Shell.ShellText.PoliceJurisdictionDescriptions[i]) <= NeonSidekick.UI.InfoPane.HintCells));
         Assert.Equal(Shell.ShellText.PoliceJurisdictionNames.Length, Shell.ShellText.PoliceJurisdictionGlyphs.Length);
         Assert.All(Shell.ShellText.PoliceJurisdictionGlyphs, glyph => Assert.Equal(2, NeonSidekick.UI.TextCells.Width(glyph)));
         Assert.Contains("\n" + SettingsMenu.LockedToggleKeys, Output);   // on the required row no "on or off" (2026-12-04, the user's ask)
