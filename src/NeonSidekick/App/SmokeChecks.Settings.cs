@@ -29,6 +29,8 @@ public static partial class SmokeChecks
             var seed = new JsonObject
             {
                 ["LlmApiKey"] = foreignKey,
+                // A saved server's key from another machine (2026-12-09, Item #6): the entry comes back, keyless.
+                ["LlmServers"] = new JsonArray(new JsonObject { ["Url"] = "http://10.0.0.5:8000/v1", ["ApiKey"] = foreignKey }),
                 ["WorkingDirectory"] = missing,
                 ["WebUiToken"] = "token",
                 ["FutureSetting"] = 1,
@@ -49,11 +51,13 @@ public static partial class SmokeChecks
             }
 
             var written = JsonNode.Parse(File.ReadAllText(Profiles.ProfileFile(to, "smoke")))!.AsObject();
+            var server = written["LlmServers"]?.AsArray().SingleOrDefault()?.AsObject();
             bool good = (string?)written["LlmApiKey"] == Llm.LlmEndpoint.DefaultApiKey
+                && (string?)server?["Url"] == "http://10.0.0.5:8000/v1" && server?["ApiKey"] is null
                 && (string?)written["WorkingDirectory"] == ""
                 && (string?)written["WebUiToken"] == ""
                 && written["FutureSetting"] is not null;
-            return new SmokeCheck(name, good, good ? "exported, imported, the key, folder and token reset and an unknown key kept" : "the imported profile.json: " + written.ToJsonString());
+            return new SmokeCheck(name, good, good ? "exported, imported, the keys, folder and token reset, the saved server kept and an unknown key kept" : "the imported profile.json: " + written.ToJsonString());
         }
         catch (Exception ex)
         {

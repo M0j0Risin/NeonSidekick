@@ -40,7 +40,7 @@ Under *Web tools*.
 |---|---|---|
 | `web_search` | `query, max_results?, since?` | Searches with *Web search method* (the built-in metasearch or SearXNG): title, URL, snippet. |
 | `web_fetch` | `url, offset?, find?, outline?` | A page as Markdown, 32,000 characters at a time (a `#anchor` starts there). Also text, JSON, XML, CSV, and a PDF's outline and first 40 pages ([Reading PDFs](#reading-pdfs)). |
-| `open_url` | `url?, urls?` | Opens up to five links in your browser, or one in the [Browser window](#the-browser-window) under *Web browser open*; a YouTube link where *YouTube open links in* says. |
+| `open_url` | `url?, urls?` | Opens up to five links in your browser, or one in the [Browser window](#the-browser-window) under *Web browser open* (`browser-control`: [driven](#driving-the-browser-window)); a YouTube link where *YouTube open links in* says. |
 | `web_links` | `filter?` | Your saved links (as `/browser links` shows), at most 100; `filter` keeps those holding all its words. |
 | `web_save_link` | `action, url, name?` | `add`, `remove` or `rename` a saved link; `url` may be its `web_links` number, or `current` for the Browser window's page. |
 | `download_file` | `url, path?, overwrite?, sha256?, sha512?` | Downloads into the working directory (needs *File tools*), up to *Web download max (MB)*, marked as from the internet so SmartScreen, Gatekeeper and Protected View check it (`unzip` passes the mark on). ✕ in `/downloads` cancels it. |
@@ -62,6 +62,36 @@ The app's own browser (macOS 14+ on a Mac), for a bot check the web tools can't 
 * **Solving:** Esc, *Give up*, closing the window or 5 minutes gives up. Once the check is gone and the page settles, the window closes and the tool goes on with that page.
 * **From the phone:** the Web UI's Chat tab can answer it and, with *Web UI bot check control*, drive the window ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)).
 * **Cookies:** the site's cookies go to the web tools for this run. A page that ends on another site is refused, and none of its cookies are read. On a Mac: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac).
+
+#### Driving the Browser window
+
+Under *Web browser open* `browser-control`, the model reads and uses the page in the Browser window: to test a site or do what you ask there. `open_url` opens the page, and these follow (with the pane; not in headless):
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `browser_read` | `what?, all?, offset?` | The page's numbered interactive elements in view (`all`: every one), or its text (`what` `text`). |
+| `browser_screenshot` | — | A picture of the page, saved as a screenshot is (*Screen capture keep in sessions* holds). |
+| `browser_click` | `element?` or `x?, y?` | Clicks an element by its number, or a point of the last screenshot. |
+| `browser_type` | `text, element?, clear?, submit?` | Types into a field (or the focused one), at most 2,000 characters; `submit` presses Enter. |
+| `browser_key` | `key, times?` | Enter, Escape, Tab, Backspace, Delete, Space, the arrows, PageUp, PageDown, Home or End. |
+| `browser_scroll` | `direction?, pages?, element?` | Scrolls up to five screens, or brings an element into view. |
+| `browser_back` | — | The window's Back. |
+
+* **Asks:** the first click, typing or key on each site asks (once, for the session, or no). A password or card field asks every time. Reading and scrolling don't ask.
+* **Your own page:** a page you opened (`/browser`, or browsed to yourself) asks before the model sees it.
+* **A local page:** under *Web browser network mode* `internet`, a page on this machine or your LAN asks instead of being refused; a Session answer covers acting there too. Other web tools still refuse it.
+* **Network mode:** holds the model's page loads, as it does `web_fetch`. A refused load opens nothing; the model is told.
+* **Never the app's own pages:** the Web UI, its sign-in links and staged PDFs are refused.
+* **While it drives:** the title starts *Driven by the model*, the window doesn't take the keyboard, and downloads are cancelled (`download_file` fetches files). Closing the window stops it.
+* **Cookies:** sites the model reached hand no cookies to the web tools.
+* **Page text is data:** names and text come fenced (`⟪ ⟫`). Once a site is allowed, text on it can still steer the model's clicks there.
+* **Older pages shrink:** each answer lists the page as it is; an older one keeps its first line, and an older screenshot is left out.
+* **Private conversations:** a screenshot goes to a temp file, deleted at the end whatever *Private pictures* says.
+* **Unattended passes** (Ralph, a gap or audit pass that may not ask) ask nobody: the acts are left out or refused.
+* **Sign-in popups** open in the same page, so a sign-in that needs a second window fails.
+* **A page's dialog** (`alert()`, print) stalls the tools until you close it in the window.
+* **Your clicks** in the window meanwhile change the page under the model; it lists the page again.
+* **The page's text** goes to the model's server, as any tool result does.
 
 ### Shell
 

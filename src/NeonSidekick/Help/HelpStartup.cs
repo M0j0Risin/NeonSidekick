@@ -152,6 +152,9 @@ internal static partial class HelpStartup
         _ => null,
     };
 
+    /// <summary>The key variable's heading (2026-12-09, Item #6): it sets the key of the server in use, not the <c>LLM servers</c> list. Pinned.</summary>
+    public const string LlmApiKeyHeading = "sets the key of the LLM server in use for this launch, in place of its saved one; never logged.";
+
     /// <summary>The setting a hand-written variable sets, for its place.</summary>
     private static SettingsField? HandField(string variable) => variable switch
     {
@@ -167,7 +170,9 @@ internal static partial class HelpStartup
     {
         if (EnvironmentOverrides.Fields.TryGetValue(variable, out var field) && HelpLocation.Of(field, windows) is { } row)
         {
-            return VariableHeading(variable, $"overrides *{row.Label}* for this launch.") +
+            // The key variable overrides one key, not the whole list its row is (2026-12-09, Item #6): its own heading, the same lines after.
+            string heading = variable == EnvironmentOverrides.LlmApiKeyVariable ? LlmApiKeyHeading : $"overrides *{row.Label}* for this launch.";
+            return VariableHeading(variable, heading) +
                 "\n  Setting: " + row.Label + " at " + row.Path + ": " + HelpText.FirstSentence(HelpSettings.Describe(field)) +
                 "\n  " + LayeringLine;
         }

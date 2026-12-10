@@ -111,7 +111,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 
 ## The Browser window on a Mac
 
-The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windows: `/browser`, bot checks (from the web tools or a Web UI page), links, history, `/view report.pdf`, `/webui browser`, and *… open links in* `browser-window`. What differs:
+The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windows: `/browser`, bot checks (from the web tools or a Web UI page), links, history, `/view report.pdf`, `/webui browser`, and *… open links in* `browser-window` or `browser-control`. What differs:
 
 * **WebKit, as Safari:** it sends Safari's user agent, so the web tools replay a check's cookies with Safari's headers.
 * **Safari's keys:** listed in [The Browser window](INTERFACE.md#the-browser-window).
@@ -190,6 +190,7 @@ kgetcred MSSQLSvc/sqlhost.test.example.edu:1451@TEST.EXAMPLE.EDU             # a
 Not yet tried on a Mac:
 * **`/update` from a real release:** the install, a second copy waiting, and whether the Web UI's firewall question comes back.
 * **A bot check with the screen locked** (covered or minimized works, [above](#the-browser-window-on-a-mac)).
+* **The model driving the Browser window** (*Web browser open* `browser-control`): its reads, clicks, typing and keys, and whether typing reaches a window that isn't in front.
 * **Event logs under a standard account, or from a terminal without Full Disk Access.**
 * **A private conversation's copies** skipped by a clipboard manager (they're marked concealed and transient).
 * **Whether the unified log would follow links inside a `.logarchive`** (the app refuses one), and skipping install.log's lines from a reset clock on a real log.

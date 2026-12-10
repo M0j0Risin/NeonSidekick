@@ -1077,6 +1077,7 @@ public sealed partial class SidekickApp
             }
 
             Conversation.Leave();
+            Conversation.Record = null;   // settled by the end above: removed, or left with the owed files
             PrivateMode.HideLog = false;
         }
     }
@@ -1126,6 +1127,21 @@ public sealed partial class SidekickApp
         if (privateRun is not null)
         {
             privateRun.Conversation.FavoriteGuard = path => HeadlessFavorites().Snapshot().Guard(path);   // its end spares favorites (2026-11-29, G6), and all while unsure (review #32)
+            privateRun.Conversation.Record = new PrivateRecord(_settings.ProfileDirectory, _time);   // the crash record (2026-12-09, Item #5)
+        }
+
+        // A private conversation a crash cut short (2026-12-09, Item #5): finished as its end would have; under ask nobody is asked, so its pictures
+        // and record wait for an interactive start.
+        try
+        {
+            foreach (string line in await PrivateRecordSweep.RunAsync(_settings.ProfileDirectory, null, _checkpoints, path => HeadlessFavorites().Snapshot().Guard(path), null).ConfigureAwait(false))
+            {
+                DiagnosticLog.Info(PrivateText.Category, line);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn(PrivateText.Category, PrivateText.RecordFailedLogLine(ex.GetType().Name), ex);
         }
         LogStartup();
         _headlessAllowances = new HeadlessAllowances(_options.AllowList);
@@ -4176,12 +4192,12 @@ public sealed partial class SidekickApp
     /// <summary>
     /// The chosen Docker containers' switcher for a run (2026-10-02): the session's own <see cref="Docker.DockerSession"/> over the
     /// engine pipe the settings name (the <c>/docker</c> tools keep theirs), its readiness asked through the endpoint probe with
-    /// the settings' key. A test's own when it hands one in.
+    /// the container's own key (its <c>LLM servers</c> entry's, or the variable's when it is the server in use, 2026-12-09). A test's own when it hands one in.
     /// </summary>
     private Docker.IDockerServers BuildDockerServers() =>
         _dockerServers?.Invoke() ?? new Docker.DockerServerHost(
             new Docker.DockerSession(() => EffectiveSettings, _dockerClient, _time, _environment.System),
-            (url, ct) => _probe.ProbeAsync(url, LlmEndpoint.KeyOf(EffectiveSettings), ct),
+            (url, container, ct) => _probe.ProbeAsync(url, ApiKeys.For(EffectiveSettings, Docker.DockerEndpoint.BaseUrl(container)), ct),
             _time);
 
     /// <summary>How long the exit waits for <c>Docker containers stop on exit</c>: the stop's own timeout and its grace, then it gives up.</summary>
@@ -4745,7 +4761,7 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
         // An embedded URL override holds the switch on (2026-10-21, EmbeddedByUrl): the raw overrides, never EffectiveSettings, so no cycle. Only "off" is
         // overridden: a switch turned on is what is in force (SettingsMenu.OverrideHolds, 2026-10-22, a review).
         SettingsField.EmbeddedLlmServer => EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(OverrideUrl) ? OverriddenBy(SettingsField.LlmUrl) : null,
-        SettingsField.LlmApiKey => _environment.LlmApiKey is not null ? EnvironmentOverrides.LlmApiKeyVariable : null,
+        SettingsField.LlmServers => _environment.LlmApiKey is not null ? EnvironmentOverrides.LlmApiKeyVariable : null,   // 2026-12-09, Item #6
         SettingsField.LlmRequestTimeoutSeconds => _environment.LlmRequestTimeoutSeconds is not null ? EnvironmentOverrides.RequestTimeoutVariable : null,
         SettingsField.LlmTurnTimeoutSeconds => _environment.LlmTurnTimeoutSeconds is not null ? EnvironmentOverrides.TurnTimeoutVariable : null,
         SettingsField.LlmContextLength => _environment.LlmContextLength is not null ? EnvironmentOverrides.LlmContextVariable : null,

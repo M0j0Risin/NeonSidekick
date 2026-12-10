@@ -1,0 +1,270 @@
+using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
+using NeonSidekick.Llm.Tools;
+using NeonSidekick.Settings;
+using NeonSidekick.Viewer;
+using NeonSidekick.Web;
+
+namespace NeonSidekick.App;
+
+/// <summary>
+/// The model driving the Browser window on the screen (2026-12-09, the twinkling-stream plan's Items #1 to #4): the drive's hooks, the asks — the
+/// first act on each host, a password or card field every time, the user's own page, a local page under <c>internet</c> (Item #2) — through
+/// <see cref="AllowWithSessionAsync"/> (the PC's pane and the Web UI's page at once), the network gate, and a screenshot saved as a screenshot is
+/// (a temp file in a private conversation, Item #4). The sets are this conversation's: <see cref="ForgetAllows"/> lets them go. Every set is kept
+/// by <see cref="BrowserControl.SiteKey"/>.
+/// </summary>
+internal sealed partial class ChatScreen
+{
+    /// <summary>Hosts the model may act on for the session.</summary>
+    private readonly HashSet<string> _browserSites = new(StringComparer.Ordinal);
+
+    /// <summary>Local hosts the model may load for the session under <c>internet</c> (Item #2).</summary>
+    private readonly HashSet<string> _browserLocalSites = new(StringComparer.Ordinal);
+
+    /// <summary>Hosts of the user's own pages the model may see and use for the session (Item #3).</summary>
+    private readonly HashSet<string> _browserUserPages = new(StringComparer.Ordinal);
+
+    /// <summary>The token the drive's own asks run under (the window's gate asks off a tool call): the latest browser tool call's.</summary>
+    private CancellationToken _browserAskToken;
+
+    private BrowserNavigationGate? _browserNavigation;
+
+    /// <summary>The drive, made with the web tools when the window can be driven; null elsewhere (headless, no window).</summary>
+    private BrowserControl? _browserControl;
+
+    /// <summary>The drive for the web tools (null: none): the window's driver, the gate and the asks.</summary>
+    private BrowserControl? MakeBrowserControl()
+    {
+        if (_browserWindow?.Driver is not { } driver)
+        {
+            return null;
+        }
+
+        _browserNavigation = new BrowserNavigationGate(() => NetworkMode.Resolve(_effective()),
+            (host, reach, token) => _web.Fetcher.PreflightAsync(host, WebAccess.Options(_effective()) with { Reach = reach }, token),
+            IsOwnPage, _time);
+        return new BrowserControl(new BrowserControlHooks
+        {
+            Driver = driver,
+            Gate = DriveGate,
+            Admit = AdmitBrowserPageAsync,
+            Open = url => OpenForTool(url, activate: false),
+            UserPage = AllowUserPageAsync,
+            Act = AllowBrowserActAsync,
+            Secret = AllowBrowserSecretAsync,
+            SaveShot = SaveBrowserShotAsync,
+            Unavailable = () => _browserWindow?.Unavailable(),
+            Time = _time,
+        })
+        {
+            OwnPage = IsOwnPage,
+        };
+    }
+
+    /// <summary>
+    /// Whether the <c>browser_*</c> tools are offered now (Item #3): <c>Web browser open</c> is <c>browser-control</c>, <c>Web tools</c> is on, the
+    /// window can be driven, and the pane is there to ask on.
+    /// </summary>
+    private bool BrowserControlOffered(AppSettingsData effective) =>
+        effective.WebTools && OpenLinksIn.Resolve(effective) == OpenLinksInKind.BrowserControl && _browserControl is not null && _pane.Enabled;
+
+    /// <summary>The turn's end: the drive over, the window the user's (Item #1).</summary>
+    private void EndBrowserDrive() => _browserControl?.End();
+
+    /// <summary>Whether <paramref name="url"/> is one of the app's own pages: the Web UI (its port here), its sign-in link, a staged PDF.</summary>
+    private bool IsOwnPage(Uri url)
+    {
+        if (WebUi.WebUiAuth.IsSignInUrl(url.AbsoluteUri) || PdfView.IsOurs(url.AbsoluteUri))
+        {
+            return true;
+        }
+
+        int port = _webUiController.Port;
+        return port > 0 && url.Port == port && (LanPolicy.IsPrivateHost(url.Host) || LanPolicy.SpelledLan(url.Host));
+    }
+
+    /// <summary>The gate a drive runs under: the network gate's verdict, a local host already allowed for the session let through.</summary>
+    private BrowserDriveGate DriveGate() => new(
+        url =>
+        {
+            var verdict = _browserNavigation!.JudgeNow(url);
+            return verdict == NavigationVerdict.AskLocal && Held(_browserLocalSites, url) ? NavigationVerdict.Go : verdict;
+        },
+        async (url, verdict, _) => await AdmitBrowserPageAsync(url, _browserAskToken).ConfigureAwait(false) is null);
+
+    /// <summary>A page the model loads: refused by the network mode, asked for when local under <c>internet</c> (Item #2); null to go.</summary>
+    private async Task<string?> AdmitBrowserPageAsync(Uri url, CancellationToken cancellationToken)
+    {
+        _browserAskToken = cancellationToken;
+        var (verdict, why) = await _browserNavigation!.AdmitAsync(url, cancellationToken).ConfigureAwait(false);
+        switch (verdict)
+        {
+            case NavigationVerdict.Go:
+                return null;
+            case NavigationVerdict.AskLocal:
+                if (BarredAsk() is { } barred)
+                {
+                    return barred;
+                }
+
+                var allow = await AllowWithSessionAsync(_browserLocalSites, BrowserControl.SiteKey(url), BrowserControlText.LocalTitle,
+                    BrowserControlText.LocalCaption(url.Authority), null, cancellationToken).ConfigureAwait(false);
+                return Answered(allow, "local", url, alsoActs: true);
+            default:
+                DiagnosticLog.Info(BrowserControlText.Category, BrowserControlText.AuditRefusedLoad(WebUi.WebUiAuth.Redacted(url.AbsoluteUri), why ?? ""));
+                return why ?? BrowserControlText.OwnPage;
+        }
+    }
+
+    private async Task<string?> AllowUserPageAsync(Uri page, CancellationToken cancellationToken)
+    {
+        _browserAskToken = cancellationToken;
+        if (BarredAsk() is { } barred)
+        {
+            return barred;
+        }
+
+        var allow = await AllowWithSessionAsync(_browserUserPages, BrowserControl.SiteKey(page), BrowserControlText.TakeTitle,
+            BrowserControlText.TakeCaption(page.Authority), null, cancellationToken).ConfigureAwait(false);
+        return Answered(allow, "the user's page on", page, alsoActs: true);
+    }
+
+    private async Task<string?> AllowBrowserActAsync(Uri page, string what, CancellationToken cancellationToken)
+    {
+        _browserAskToken = cancellationToken;
+        if (Held(_browserSites, page))
+        {
+            return null;
+        }
+
+        if (BarredAsk() is { } barred)
+        {
+            return barred;
+        }
+
+        var allow = await AllowWithSessionAsync(_browserSites, BrowserControl.SiteKey(page), BrowserControlText.ActTitle,
+            BrowserControlText.ActCaption(page.Authority, what), null, cancellationToken).ConfigureAwait(false);
+        return Answered(allow, "acting on", page, alsoActs: false);
+    }
+
+    private async Task<string?> AllowBrowserSecretAsync(Uri page, string field, CancellationToken cancellationToken)
+    {
+        _browserAskToken = cancellationToken;
+        if (BarredAsk() is { } barred)
+        {
+            return barred;
+        }
+
+        bool? yes = await ConfirmBothAsync(BrowserControlText.SecretQuestion(page.Authority, field), "The browser ask failed: ", cancellationToken).ConfigureAwait(false);
+        if (yes is null)
+        {
+            return BrowserControlText.NotAsked;
+        }
+
+        DiagnosticLog.Info(BrowserControlText.Category, yes.Value
+            ? BrowserControlText.AuditAllowed("typing into a " + field + " field on", page.Host, "once", "asked")
+            : BrowserControlText.AuditDenied("typing into a " + field + " field on", page.Host));
+        return yes.Value ? null : BrowserControlText.Denied;
+    }
+
+    /// <summary>An unattended pass asks nobody: a Ralph pass, a gap or audit pass that may not ask (Item #1's "Unattended passes").</summary>
+    private string? BarredAsk() => RalphAsksBarred() || GapAsksBarred(_effective()) ? BrowserControlText.Unattended : null;
+
+    private static bool Held(HashSet<string> allowed, Uri url)
+    {
+        lock (allowed)
+        {
+            return allowed.Contains(BrowserControl.SiteKey(url));
+        }
+    }
+
+    /// <summary>
+    /// An allow's answer as a refusal or null, audited; a Session answer to the local page or the user's page also counts as the per-host acting
+    /// allow (<paramref name="alsoActs"/>: one ask for a local test site, not two).
+    /// </summary>
+    private string? Answered(AllowSession allow, string what, Uri url, bool alsoActs)
+    {
+        switch (allow)
+        {
+            case AllowSession.NeverAsked:
+                return BrowserControlText.NotAsked;
+            case AllowSession.Denied:
+                DiagnosticLog.Info(BrowserControlText.Category, BrowserControlText.AuditDenied(what, url.Host));
+                return BrowserControlText.Denied;
+            case AllowSession.Session when alsoActs:
+                lock (_browserSites)
+                {
+                    _browserSites.Add(BrowserControl.SiteKey(url));
+                }
+
+                break;
+        }
+
+        if (allow is AllowSession.Once or AllowSession.Session)
+        {
+            DiagnosticLog.Info(BrowserControlText.Category, BrowserControlText.AuditAllowed(what, url.Host, allow == AllowSession.Session ? "for the session" : "once", "asked"));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A screenshot of the driven page kept as a screenshot is (Item #1): in the Screen capture output folder as <c>browser-yyyyMMdd-HHmmss.jpg</c>,
+    /// marked as the screen's; in a private conversation a temp file instead, deleted at its end whatever <c>Private pictures</c> says (Item #4).
+    /// </summary>
+    private Task<ImageAttachment?> SaveBrowserShotAsync(BrowserShot shot, CancellationToken cancellationToken)
+    {
+        string stem = BrowserShotStem + Camera.CameraCapture.Stem(TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _time.LocalTimeZone));
+        try
+        {
+            string full;
+            if (_private.IsPrivate)
+            {
+                Directory.CreateDirectory(PictureTempFolder);
+                full = Path.Combine(PictureTempFolder, stem + ".jpg");
+                for (int n = 2; File.Exists(full); n++)
+                {
+                    full = Path.Combine(PictureTempFolder, stem + "-" + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".jpg");
+                }
+
+                File.WriteAllBytes(full, shot.Jpeg);
+                _private.TrackTemp(full);
+            }
+            else
+            {
+                string relative = Camera.CameraCapture.Under(Camera.CameraCapture.OutputFolder(_effective().ScreenOutputFolder), stem);
+                var (written, error) = MadeFiles.Unlisted(() => Images.ImageOutput.WriteNumbered(_files, relative, ".jpg", shot.Jpeg));
+                if (error is not null)
+                {
+                    DiagnosticLog.Warn(BrowserControlText.Category, "The browser screenshot was not saved: " + error);
+                    return Task.FromResult<ImageAttachment?>(null);
+                }
+
+                _ = _files.Resolve(written.Relative, forWrite: false, out full);
+            }
+
+            return Task.FromResult<ImageAttachment?>(new ImageAttachment(full, shot.Jpeg, ImageFile.Jpeg, shot.Width, shot.Height) { Screen = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Warn(BrowserControlText.Category, "The browser screenshot was not saved: " + ex.Message);
+            return Task.FromResult<ImageAttachment?>(null);
+        }
+    }
+
+    /// <summary>How a browser screenshot's file name starts (Item #4: an older one is told by it, <c>ConversationCompactor.StubSupersededBrowserPages</c>).</summary>
+    public const string BrowserShotStem = BrowserControlText.ShotStem;
+
+    /// <summary>The browser allows let go (<see cref="ForgetAllows"/>).</summary>
+    private void ForgetBrowserAllows()
+    {
+        foreach (var set in new[] { _browserSites, _browserLocalSites, _browserUserPages })
+        {
+            lock (set)
+            {
+                set.Clear();
+            }
+        }
+    }
+}

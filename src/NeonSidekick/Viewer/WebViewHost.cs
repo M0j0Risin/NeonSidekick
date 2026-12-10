@@ -142,6 +142,12 @@ internal sealed unsafe partial class WebViewHost
     public Action<string>? NavigationBegan { get; set; }
 
     /// <summary>
+    /// The driven Browser window's gate (2026-12-09, the twinkling-stream plan's Item #1): every top-level load the profile allows, with whether it
+    /// is a redirect's hop; false cancels it. Null lets every one through.
+    /// </summary>
+    public Func<string, bool, bool>? DriveGate { get; set; }
+
+    /// <summary>
     /// The pixels at the top of the window the view leaves alone (2026-10-13, the Browser window's navigation bar); 0, the whole
     /// client area, for the video window. <see cref="Resize"/> applies it.
     /// </summary>
@@ -626,6 +632,12 @@ internal sealed unsafe partial class WebViewHost
         }
         else if (!_closed && _profile.Browsing)
         {
+            if (DriveGate is { } gate && !gate(uri ?? "", NavigationIsRedirected(args)))
+            {
+                CancelNavigation(args);
+                return;
+            }
+
             NavigationBegan?.Invoke(uri ?? "");
         }
     }

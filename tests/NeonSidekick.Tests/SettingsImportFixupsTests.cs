@@ -35,6 +35,23 @@ public sealed class SettingsImportFixupsTests
     }
 
     [Fact]
+    public void ASavedServersUnreadableKey_IsDropped_TheEntryKept()
+    {
+        // 2026-12-09 (Item #6): the entry comes back with its URL and name, keyless; a readable key and a keyless entry stay as they are.
+        var (root, reset) = Apply("""{ "LlmServers": [ { "Url": "http://a:1/v1", "Name": "box", "ApiKey": "dpapi:AAAA" }, { "Url": "http://b:2/v1" } ] }""", Context());
+
+        var servers = root["LlmServers"]!.AsArray();
+        Assert.Equal("box", (string?)servers[0]!["Name"]);
+        Assert.Null(servers[0]!["ApiKey"]);
+        Assert.Equal("http://b:2/v1", (string?)servers[1]!["Url"]);
+        Assert.Equal(["LlmServers"], reset);
+
+        var (kept, none) = Apply("""{ "LlmServers": [ { "Url": "http://a:1/v1", "ApiKey": "dpapi:AAAA" } ] }""", Context(reveal: _ => "sk-x"));
+        Assert.Equal("dpapi:AAAA", (string?)kept["LlmServers"]![0]!["ApiKey"]);
+        Assert.Empty(none);
+    }
+
+    [Fact]
     public void AReadableKey_AndThePlaceholder_AreKept()
     {
         var (root, reset) = Apply("""{ "LlmApiKey": "empty", "OpenAIApiKey": "dpapi:CCCC" }""", Context(reveal: _ => "sk-x"));

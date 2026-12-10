@@ -33,9 +33,13 @@ public enum SettingsField
     LlmUrl,
     LlmModel,
 
-    /// <summary>Typed: the key an OpenAI-compatible server gets, saved DPAPI-encrypted and shown masked (<see cref="Settings.AppSettingsData.LlmApiKey"/>, 2026-09-28, like the Anthropic API key and the Home Assistant API key); the <c>empty</c> placeholder stays plain. Never put back on the edit line; empty is refused. The Http tab, under the scan mode (2026-10-10, the user's call: the hosted APIs
-    /// have keys of their own and the Claude Code server none; the LLM tab's fourth row until then).</summary>
-    LlmApiKey,
+    /// <summary>
+    /// A manager row: the saved LLM servers (<see cref="Settings.AppSettingsData.LlmServers"/>, 2026-12-09, the twinkling-stream plan's Item #6, the
+    /// user's ask), in place of the single <c>LLM API key</c> row, and in its place in the enum (the flat menu's rows follow the enum; no code
+    /// persists a field's number). Local › Self-hosted › Connection under the scan mode; Enter opens the list
+    /// (<see cref="SettingsMenu.EditLlmServersAsync"/>). A reconnect row (a key changed for the server in use).
+    /// </summary>
+    LlmServers,
 
     /// <summary>A picker over <see cref="Llm.ReasoningLevel.Levels"/>.</summary>
     LlmReasoning,
@@ -1014,7 +1018,7 @@ public enum SettingsField
     /// <summary>A toggle: whether this profile reads the global skills, <c>&lt;home&gt;\skills</c> (<see cref="Settings.AppSettingsData.GlobalSkills"/>); off, it sees and writes only its own. The Options tab of <c>/skills</c>, right under <see cref="AgentSkills"/> (2026-10-13, the user's ask, name and default); no reconnect (read at each scan). Last in the enum, as every newcomer.</summary>
     GlobalSkills,
 
-    /// <summary>A picker over <see cref="Web.OpenLinksIn.Names"/>: where a link the model opens goes, the default browser or the Browser window (<see cref="Settings.AppSettingsData.WebOpenLinksIn"/>). The Web tab, right under <see cref="BrowserPrivacy"/> (later still on 2026-10-13, the user's ask and name); no reconnect (read at each call). Last in the enum, as every newcomer.</summary>
+    /// <summary>A picker over <see cref="Web.OpenLinksIn.Names"/>: where a link the model opens goes, the default browser or the Browser window, the model driving it under <c>browser-control</c> (2026-12-09) (<see cref="Settings.AppSettingsData.WebOpenLinksIn"/>). The Web tab, right under <see cref="BrowserPrivacy"/> (later still on 2026-10-13, the user's ask and name); no reconnect (read at each call). Last in the enum, as every newcomer.</summary>
     WebOpenLinksIn,
 
     /// <summary>Typed: the most passes plan mode's gap-closing loop runs, 0 to 100 (50 until 2026-10-21, 20 until 2026-10-18; <c>Gap review max passes</c> since 2026-12-05, <c>Plan gap max passes</c> from 2026-10-21 (<c>LLM plan gap max passes</c> earlier that day, <c>LLM plan gap passes</c> before)), 0 for no limit (<see cref="Settings.AppSettingsData.PlanGapPasses"/>). The first row of the Plans tab (Automation until 2026-12-05), heading its Gap review section (Plan mode until 2026-11-23; on the LLM tab under <see cref="LlmMaxToolIterations"/> from 2026-10-13 until 2026-10-21), last here so the flat list's rows above keep their places; read when a loop starts. It opens the Plan mode section since 2026-10-17, <see cref="PlanGapCleanPasses"/> under it.</summary>
@@ -2063,7 +2067,7 @@ internal sealed partial class SettingsMenu
          SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers,
          SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
         // Self-hosted, back ahead of Embedded (later on 2026-12-04, the user's change of mind); after it again since 2026-12-06 (the user's ask: Local's Embedded first).
-        [SettingsField.LlmScanMode, SettingsField.LlmApiKey,
+        [SettingsField.LlmScanMode, SettingsField.LlmServers,
          SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
          SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace, SettingsField.LlmSamplingCards],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
@@ -2401,7 +2405,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>Whether a change to <paramref name="field"/> needs the LLM session rebuilt.</summary>
     public static bool IsLlmField(SettingsField field) =>
-        field is SettingsField.LlmUrl or SettingsField.LlmModel or SettingsField.LlmApiKey
+        field is SettingsField.LlmUrl or SettingsField.LlmModel or SettingsField.LlmServers
             or SettingsField.LlmRequestTimeoutSeconds or SettingsField.LlmTurnTimeoutSeconds or SettingsField.LlmContextLength or SettingsField.LlmReasoning
             or SettingsField.AnthropicApi or SettingsField.AnthropicApiKey or SettingsField.AnthropicApiMaxTokens or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer
             or SettingsField.OpenAIApi or SettingsField.OpenAIApiKey or SettingsField.OpenAIApiMaxTokens or SettingsField.OpenAIApiOrganization or SettingsField.OpenAIApiProject
@@ -2524,8 +2528,19 @@ internal sealed partial class SettingsMenu
 
     public static string AlreadyCurrentNotice(string profileName) => $"({NoticeGlyphs.Profile}already on profile \"{profileName}\")";
 
-    /// <summary>The picker's name column: the longest server name, <see cref="Llm.Anthropic.ClaudeApi.ServerName"/> ("Anthropic API", since 2026-10-04), plus two; 11 until then, <see cref="LlmServer.PortNames"/>' "LM Studio" / "llama.cpp" plus two.</summary>
+    /// <summary>
+    /// The picker's name column: the longest built-in server name, <see cref="Llm.Anthropic.ClaudeApi.ServerName"/> ("Anthropic API", since 2026-10-04),
+    /// plus two; 11 until then, <see cref="LlmServer.PortNames"/>' "LM Studio" / "llama.cpp" plus two. A name past it (a saved one up to 32, or a
+    /// <c>host:port</c> fallback) is cut to it with <c>…</c> and padded in cells (2026-12-09, Item #6), so the URL column never moves.
+    /// </summary>
     public const int ServerNameWidth = 15;
+
+    /// <summary>A server's name in the picker's name column: cut to <see cref="ServerNameWidth"/> cells with <c>…</c>, padded in cells.</summary>
+    private static string ServerNameCell(string name)
+    {
+        string cut = UI.ScreenPane.Fit(name, ServerNameWidth);
+        return cut + new string(' ', Math.Max(0, ServerNameWidth - TextCells.Width(cut)));
+    }
 
     /// <summary>A server picker row on its own: the name padded, the URL in ink, the probe's detail dimmed. Pinned.</summary>
     public static string ServerLabel(LlmServer server) => ServerLabel(server, whereWidth: 0, detailWidth: 0);
@@ -2558,10 +2573,14 @@ internal sealed partial class SettingsMenu
         string pad = new(' ', Math.Max(0, whereWidth - TextCells.Width(where + quant)));
         bool embedded = IsEmbeddedRow(server);
         var model = embedded ? EmbeddedRowModel(server) : null;
-        string name = headed && (embedded || NeonSidekick.Docker.DockerEndpoint.IsDocker(server.BaseUrl)) ? "" : server.Name.PadRight(ServerNameWidth);
-        string detail = server.Result.Detail;
+        string name = headed && (embedded || NeonSidekick.Docker.DockerEndpoint.IsDocker(server.BaseUrl)) ? "" : ServerNameCell(server.Name);
+        string detail = RowDetail(server);
         string lead = embedded ? new string(' ', Math.Max(0, detailWidth - TextCells.Width(detail))) : "";   // the size right-aligned
-        string marked = inUse ? Theme.MarkedMarkup(name) + Theme.MarkedMarkup(where) : Markup.Escape(name) + Theme.ColorMarkup(Theme.Ink, where);
+        // A saved self-hosted server that didn't answer (2026-12-09, Item #6) is listed dim, its detail the probe's reason.
+        bool silent = !server.Result.Exists && SelfHostedServers.IsSelfHosted(server.BaseUrl);
+        string marked = inUse ? Theme.MarkedMarkup(name) + Theme.MarkedMarkup(where)
+            : silent ? Theme.DimMarkup(name) + Theme.DimMarkup(where)
+            : Markup.Escape(name) + Theme.ColorMarkup(Theme.Ink, where);
         return marked
             + Theme.DimMarkup(quant + pad + "  " + lead + detail)
             + Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns(model, detail, embedded ? TextCells.Width(detail) : detailWidth, model is null ? null : fit,
@@ -2574,9 +2593,17 @@ internal sealed partial class SettingsMenu
     /// probe's whole detail and how many models it lists. The Claude Code server's says what it is in place of the detail its row shows
     /// (2026-12-06, <see cref="NeonSidekick.Claude.ClaudeCliText.BandDetail"/>). Pinned.
     /// </summary>
-    public static MenuFooter ServerFooter(LlmServer server)
+    public static MenuFooter ServerFooter(LlmServer server, IReadOnlyList<SelfHostedServer>? saved = null)
     {
         ArgumentNullException.ThrowIfNull(server);
+        if (saved is not null && SelfHostedServers.IsSelfHosted(server.BaseUrl))
+        {
+            // A self-hosted row (2026-12-09, Item #6): the probe's whole detail, then whether a key is set and whether it's saved; no second model count.
+            var entry = SelfHostedServers.Find(saved, server.BaseUrl);
+            string key = string.IsNullOrWhiteSpace(entry?.ApiKey) ? LlmServerText.NoKey : LlmServerText.KeySet;
+            return new MenuFooter(server.Name + " · " + server.BaseUrl, server.Result.Detail + " · " + key + " · " + (entry is null ? LlmServerText.FoundByScan : LlmServerText.Saved));
+        }
+
         var ids = server.Result.ModelIds;
         string where = NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(server.BaseUrl) && ids.Count > 0
             ? server.Name + " · " + ids[0]
@@ -2590,6 +2617,25 @@ internal sealed partial class SettingsMenu
         string detail = NeonSidekick.Claude.ClaudeCliEndpoint.IsClaudeCli(server.BaseUrl) ? NeonSidekick.Claude.ClaudeCliText.BandDetail : server.Result.Detail;
         return new MenuFooter(where, detail + models);
     }
+
+    /// <summary>
+    /// A row's detail column: the probe's, but a self-hosted server that answered 401 or 403 reads <see cref="LlmServerText.NeedsKeyDetail"/> (2026-12-09,
+    /// Item #6: short; the whole reason stays in the footer).
+    /// </summary>
+    private static string RowDetail(LlmServer server) =>
+        server.Result.NeedsKey && SelfHostedServers.IsSelfHosted(server.BaseUrl) ? LlmServerText.NeedsKeyDetail : server.Result.Detail;
+
+    /// <summary><c>/server</c>'s <see cref="LlmServerText.TypeUrlRow"/> (2026-12-09, Item #6): a sentinel compared by reference, returned when picked. Its URL names no place.</summary>
+    public static readonly LlmServer TypeUrlServerRow = new(new Uri("http://type-url.invalid/v1"), "", new ProbeResult(false, [], "", null, null));
+
+    /// <summary><c>/server</c>'s <see cref="LlmServerText.ManageRow"/>: a sentinel compared by reference, returned when picked.</summary>
+    public static readonly LlmServer ManageServersRow = new(new Uri("http://manage-servers.invalid/v1"), "", new ProbeResult(false, [], "", null, null));
+
+    /// <summary>Whether a row is one of the two Self-hosted action rows.</summary>
+    public static bool IsServerActionRow(LlmServer server) => ReferenceEquals(server, TypeUrlServerRow) || ReferenceEquals(server, ManageServersRow);
+
+    /// <summary>The <see cref="ManageServersRow"/>'s band. Pinned.</summary>
+    public const string ManageServersBand = "Add, change or remove saved servers and their keys";
 
     /// <summary>Whether <paramref name="server"/> stays under the typed <paramref name="filter"/>: its name, URL, detail or models hold it (2026-10-07), the band's words too (2026-12-06, Claude Code's).</summary>
     public static bool ServerMatches(string filter, LlmServer server)
@@ -2624,7 +2670,9 @@ internal sealed partial class SettingsMenu
     /// </summary>
     private static IReadOnlyList<string> ServerRows(IReadOnlyList<LlmServer> servers, (string Row, string Band)? lead, Func<LlmServer, NeonSidekick.EmbeddedLlm.FitMark?>? fit,
         int inUse = -1, bool headed = false, Func<LlmServer, string?>? context = null) =>
-        servers.Count > 0 && ReferenceEquals(servers[^1], EmptyEmbeddedRow)
+        servers.Count > 1 && ReferenceEquals(servers[^1], ManageServersRow) && ReferenceEquals(servers[^2], TypeUrlServerRow)
+            ? [.. ServerRows(servers.Take(servers.Count - 2).ToList(), lead, fit, inUse, headed, context), Markup.Escape(LlmServerText.TypeUrlRow), Markup.Escape(LlmServerText.ManageRow)]   // last, sized over the real rows alone
+        : servers.Count > 0 && ReferenceEquals(servers[^1], EmptyEmbeddedRow)
             ? [.. ServerRows(servers.Take(servers.Count - 1).ToList(), lead, fit, inUse, headed, context), Theme.DimMarkup(EmptyEmbeddedLabel)]   // last, sized over the real rows alone
         : lead is { } first && servers.Count > 0 && ReferenceEquals(servers[0], LeadServerRow)
             ? [inUse == 0 ? Theme.MarkedMarkup(first.Row) : Markup.Escape(first.Row), .. ServerLabels(servers.Skip(1).ToList(), fit, inUse - 1, headed, context)]
@@ -2743,7 +2791,7 @@ internal sealed partial class SettingsMenu
         SettingsField.UserAvatar => "User avatar",
         SettingsField.LlmUrl => "LLM URL",
         SettingsField.LlmModel => "LLM model",
-        SettingsField.LlmApiKey => "LLM API key",
+        SettingsField.LlmServers => Llm.LlmServerText.ListName,
         SettingsField.LlmRequestTimeoutSeconds => "LLM request timeout (s)",
         SettingsField.LlmTurnTimeoutSeconds => "LLM turn timeout (s)",
         SettingsField.LlmContextLength => "LLM context length",
@@ -3183,9 +3231,10 @@ internal sealed partial class SettingsMenu
         return field switch
         {
             SettingsField.LlmUrl => string.IsNullOrWhiteSpace(data.LlmUrl) ? BlankUrlLabel(ScanScopeOf(data)) : NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(data.LlmUrl) ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.UrlDisplay
-                : NeonSidekick.Docker.DockerEndpoint.ContainerOf(data.LlmUrl) is { } container ? NeonSidekick.Docker.DockerServerText.UrlDisplay(container) : data.LlmUrl,
+                : NeonSidekick.Docker.DockerEndpoint.ContainerOf(data.LlmUrl) is { } container ? NeonSidekick.Docker.DockerServerText.UrlDisplay(container)
+                : SelfHostedUrlValue(data) ?? data.LlmUrl,
             SettingsField.LlmModel => string.IsNullOrWhiteSpace(data.LlmModel) ? "(first listed)" : data.LlmModel,
-            SettingsField.LlmApiKey => ApiKeyLabel(data.LlmApiKey),
+            SettingsField.LlmServers => LlmServersValue(data.LlmServers),
             SettingsField.LlmRequestTimeoutSeconds => Seconds(data.LlmRequestTimeoutSeconds),
             SettingsField.LlmTurnTimeoutSeconds => Seconds(data.LlmTurnTimeoutSeconds),
             SettingsField.LlmContextLength => data.LlmContextLength > 0 ? Tokens(data.LlmContextLength) : DetectedContextLengthLabel,
@@ -3785,8 +3834,8 @@ internal sealed partial class SettingsMenu
     /// <summary>The warning when DPAPI could not encrypt the key and it was saved as typed. Pinned.</summary>
     public static string AnthropicApiKeyPlainWarning(string reason) => $"Anthropic API key saved unencrypted: {reason}.";
 
-    /// <summary>The warning when DPAPI could not encrypt the LLM API key (2026-09-28): it is kept as typed. Pinned.</summary>
-    public static string LlmApiKeyPlainWarning(string reason) => $"LLM API key saved unencrypted: {reason}.";
+    /// <summary>The warning when DPAPI (or the Keychain) could not encrypt a saved LLM server's key (2026-09-28; an entry's since 2026-12-09): kept as typed. Pinned.</summary>
+    public static string LlmApiKeyPlainWarning(string reason) => $"The server's key was saved unencrypted: {reason}.";
 
     /// <summary>How the menu shows <see cref="AppSettingsData.AdvisorCallsPerTurn"/> (the Claude Code advisor tool's cap's until 2026-10-10). Pinned.</summary>
     public static string AdvisorCalls(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " call" : " calls");
@@ -4829,8 +4878,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedGpuLayers => data.EmbeddedGpuLayers,
         SettingsField.EmbeddedVramBudget => data.EmbeddedVramBudget == NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Off ? NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.OffWord : data.EmbeddedVramBudget.ToString(CultureInfo.InvariantCulture),
 
-        // The key is never put back on the line: typing replaces it, empty clears it (the LLM API key refuses empty).
-        SettingsField.LlmApiKey => "",
+        // The key is never put back on the line: typing replaces it, empty clears it.
         SettingsField.AnthropicApiKey => "",
         SettingsField.OpenAIApiKey => "",
         SettingsField.HomeAssistantToken => "",
@@ -5876,6 +5924,12 @@ internal sealed partial class SettingsMenu
             servers = [.. servers, EmptyEmbeddedRow];
         }
 
+        if (full)
+        {
+            // The Self-hosted section's two action rows (2026-12-09, Item #6, the user's mockup): after a blank row at the section's end. Last, as above.
+            servers = [.. servers, TypeUrlServerRow, ManageServersRow];
+        }
+
         if (lead is not null)
         {
             // The caller's row first (2026-11-22): the sentinel at index 0, so both branches and the cursor see it as a row.
@@ -5964,7 +6018,7 @@ internal sealed partial class SettingsMenu
     public static int OpeningServerRow(IReadOnlyList<LlmServer> servers)
     {
         ArgumentNullException.ThrowIfNull(servers);
-        var order = SectionOrder(servers).Where(i => !ReferenceEquals(servers[i], LeadServerRow) && !ReferenceEquals(servers[i], EmptyEmbeddedRow)).ToList();
+        var order = SectionOrder(servers).Where(i => !ReferenceEquals(servers[i], LeadServerRow) && !ReferenceEquals(servers[i], EmptyEmbeddedRow) && !IsServerActionRow(servers[i])).ToList();
         foreach (int i in order)
         {
             if (ServerSection(servers[i]) is 1 or 3)
@@ -6073,6 +6127,15 @@ internal sealed partial class SettingsMenu
                 // NoFilterMatch lead row says why it is empty. A typed filter that leaves none drops it. Headings only when two or more sections have rows.
                 bool embeddedShown = embedded && (groups[1].Count > 0 || text.Length == 0);
                 bool headed = Enumerable.Range(1, 4).Count(g => g == 1 ? embeddedShown || groups[1].Count > 0 : groups[g].Count > 0) >= 2;   // the empty row heads Embedded too
+                // The Self-hosted action rows (2026-12-09, Item #6) a group of their own after the servers, a blank row before it; with no
+                // self-hosted server shown they are the section's rows themselves, under its heading.
+                var actions = groups[2].Where(i => IsServerActionRow(servers[i])).ToList();
+                groups[2].RemoveAll(i => IsServerActionRow(servers[i]));
+                if (groups[2].Count == 0)
+                {
+                    (groups[2], actions) = (actions, []);
+                }
+
                 IReadOnlyList<string?> headings = headed ? [null, .. ServerSectionTitles] : [null, null, null, null, null];
                 // The block under the Embedded heading (2026-12-09, Item #15): the settings row, the filter row, then the legend of what the shown
                 // rows carry (Item #6), dim, ending with the GPU size; a blank, then the rows.
@@ -6083,22 +6146,26 @@ internal sealed partial class SettingsMenu
                     ? [[.. Enumerable.Repeat("", buttonRows), .. legendRows], groups[1].Count == 0 ? [Theme.DimMarkup(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch)] : []]
                     : null;
                 var labels = headed ? headedLabels : plainLabels;
-                var ruled = RuledRows.Of(groups.Select(g => (IReadOnlyList<string>)g.Select(i => labels[i]).ToList()).ToList(), headings, [null, embeddedLeads, null, null, null], gap: true);
-                var order = groups.SelectMany(g => g).ToList();
+                var placed = new List<List<int>> { groups[0], groups[1], groups[2], actions, groups[3], groups[4] };
+                var ruled = RuledRows.Of(placed.Select(g => (IReadOnlyList<string>)g.Select(i => labels[i]).ToList()).ToList(), [headings[0], headings[1], headings[2], null, headings[3], headings[4]],
+                    [null, embeddedLeads, null, null, null, null], gap: true, spaced: new HashSet<int> { 3 });
+                var order = placed.SelectMany(g => g).ToList();
                 bool noMatch = text.Length > 0 && shown.Count == 0;
                 int ItemAt(int row) => noMatch ? -1 : ruled.ItemOf(row);
                 var page = new MenuPage(title, noMatch ? [MenuFilter.NoMatchRow(text)] : ruled.Rows, MenuFilter.HintBeforeEsc(Hint(), text))
                 {
                     Filter = text,
                     Placeholder = shown.Count == 0,
-                    Caption = MenuFilter.CaptionOrNull(text, shown.Count, servers.Count(s => !ReferenceEquals(s, EmptyEmbeddedRow))),   // the servers alone (Item #19)
+                    Caption = MenuFilter.CaptionOrNull(text, shown.Count(i => !IsServerActionRow(servers[i])), servers.Count(s => !ReferenceEquals(s, EmptyEmbeddedRow) && !IsServerActionRow(s))),   // the servers alone (Items #19, #6)
                     Headings = noMatch ? null : ruled.Headings,
                     Notes = noMatch ? null : ruled.Notes,
                     ButtonsAt = noMatch || !embeddedShown ? null : ruled.BlockRow(1, 0),
                     Footer = (_, row) => ItemAt(row) is int item && item >= 0 && item < order.Count
                         ? (ReferenceEquals(servers[order[item]], LeadServerRow) && lead is { } first ? new MenuFooter(first.Band)
                             : ReferenceEquals(servers[order[item]], EmptyEmbeddedRow) ? new MenuFooter(EmptyEmbeddedBand)
-                            : ServerFooter(servers[order[item]]))
+                            : ReferenceEquals(servers[order[item]], TypeUrlServerRow) ? new MenuFooter(LlmServerText.TypeUrlBand)
+                            : ReferenceEquals(servers[order[item]], ManageServersRow) ? new MenuFooter(ManageServersBand)
+                            : ServerFooter(servers[order[item]], _settings.Current.LlmServers ?? []))
                         : null,
                 };
                 // The buttons draw on their rows under Embedded; while that section is gone their keys stay, drawn nowhere. The settings row first
@@ -6231,6 +6298,8 @@ internal sealed partial class SettingsMenu
         // The lead row (2026-11-22) matched on its own label, as any row on its name and URL; the empty row only while nothing is typed (Item #19).
         bool Matches(LlmServer server) =>
             ReferenceEquals(server, EmptyEmbeddedRow) ? text.Length == 0
+            // The action rows (2026-12-09, Item #6): hidden by a typed filter only when no self-hosted server matches it.
+            : IsServerActionRow(server) ? text.Length == 0 || servers.Any(s => !IsServerActionRow(s) && ServerSection(s) == 1 && !ReferenceEquals(s, LeadServerRow) && ServerMatches(text, s))
             : ReferenceEquals(server, LeadServerRow) && lead is { } first ? MenuFilter.Matches(text, first.Row, null) : ServerMatches(text, server);
 
         bool Passes(LlmServer server) =>
@@ -6678,6 +6747,17 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.AdvisorList)
         {
             return await EditAdvisorListAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.LlmServers)
+        {
+            return await EditLlmServersAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.LlmUrl && ServerPickerRun is { } serverPicker)
+        {
+            // Enter opens /server's picker (2026-12-09, Item #6, the user's call) over the pane; a pick saved reconnects as the pane closes.
+            return await serverPicker(cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.AdvisorContext)
@@ -8359,28 +8439,6 @@ internal sealed partial class SettingsMenu
                 }
 
                 Apply(field, d => d.SttWakePhrase = WakeWordMatch.NormalizePhrase(text));
-                return true;
-
-            case SettingsField.LlmApiKey:
-                if (text.Length == 0)
-                {
-                    Sink.Error($"{FieldName(field)} cannot be empty; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
-                    return false;
-                }
-
-                // Encrypted for this Windows user before it reaches the file (2026-09-28, as the Anthropic API key); the
-                // placeholder a keyless server takes is no secret and stays plain. Where DPAPI fails, kept as typed and said so.
-                string protectedLlmKey = text;
-                if (text != Llm.LlmEndpoint.DefaultApiKey)
-                {
-                    protectedLlmKey = Settings.SettingsSecrets.Protect(text, out string? llmProtectError);
-                    if (llmProtectError is not null)
-                    {
-                        Sink.Warning(LlmApiKeyPlainWarning(llmProtectError));
-                    }
-                }
-
-                Apply(field, d => d.LlmApiKey = protectedLlmKey);
                 return true;
 
             case SettingsField.TtsVoice:

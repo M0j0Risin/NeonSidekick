@@ -117,7 +117,7 @@ public class LlmEndpointProbeTests
             return StubHttpMessageHandler.Json(HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("lm-model"));
         });
 
-        var endpoint = await probe.DiscoverAsync("empty", ScanScope.Local, CancellationToken.None);
+        var endpoint = await probe.DiscoverAsync(_ => "empty", ScanScope.Local, CancellationToken.None);
 
         Assert.NotNull(endpoint);
         Assert.Equal("http://127.0.0.1:1234/v1", endpoint.BaseUrl.AbsoluteUri);
@@ -130,7 +130,7 @@ public class LlmEndpointProbeTests
     public async Task Discover_NothingListening_ReturnsNull()
     {
         var (stub, probe) = Probe();
-        Assert.Null(await probe.DiscoverAsync("empty", ScanScope.Local, CancellationToken.None));
+        Assert.Null(await probe.DiscoverAsync(_ => "empty", ScanScope.Local, CancellationToken.None));
         Assert.Equal(LlmEndpointProbe.CandidatePorts.Length, stub.Requests.Count);
     }
 
@@ -145,7 +145,7 @@ public class LlmEndpointProbeTests
             return StubHttpMessageHandler.Json(HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("lm-a", "lm-b"));
         });
 
-        var servers = await probe.DiscoverAllAsync("empty", extra: null, ScanScope.Local, CancellationToken.None);
+        var servers = await probe.DiscoverAllAsync(_ => "empty", extra: null, ScanScope.Local, CancellationToken.None);
 
         Assert.Equal(new[] { "http://127.0.0.1:1234/v1", "http://127.0.0.1:11434/v1" }, servers.Select(s => s.BaseUrl.AbsoluteUri));
         Assert.Equal(new[] { "LM Studio", "Ollama" }, servers.Select(s => s.Name));
@@ -162,7 +162,7 @@ public class LlmEndpointProbeTests
         stub.Map("http://127.0.0.1:8000/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("vllm-model"));
         stub.Map("http://10.0.0.5:5000/v1/models", HttpStatusCode.OK, ModelsOwnedBy("sglang", "qwen"));
 
-        var servers = await probe.DiscoverAllAsync("empty", new Uri("http://10.0.0.5:5000"), ScanScope.Local, CancellationToken.None);
+        var servers = await probe.DiscoverAllAsync(_ => "empty", new Uri("http://10.0.0.5:5000"), ScanScope.Local, CancellationToken.None);
 
         Assert.Equal(new[] { "http://127.0.0.1:8000/v1", "http://10.0.0.5:5000/v1" }, servers.Select(s => s.BaseUrl.AbsoluteUri));
         Assert.Equal(new[] { "vLLM", "SGLang" }, servers.Select(s => s.Name));
@@ -170,7 +170,7 @@ public class LlmEndpointProbeTests
 
         // An extra that is already a candidate is not asked twice.
         stub.Requests.Clear();
-        servers = await probe.DiscoverAllAsync("empty", new Uri("http://127.0.0.1:8000/v1/"), ScanScope.Local, CancellationToken.None);
+        servers = await probe.DiscoverAllAsync(_ => "empty", new Uri("http://127.0.0.1:8000/v1/"), ScanScope.Local, CancellationToken.None);
         Assert.Single(servers);
         Assert.Equal(LlmEndpointProbe.CandidatePorts.Length, stub.Requests.Count);
     }
@@ -179,7 +179,7 @@ public class LlmEndpointProbeTests
     public async Task DiscoverAll_NothingListening_IsEmpty()
     {
         var (stub, probe) = Probe();
-        Assert.Empty(await probe.DiscoverAllAsync("empty", extra: null, ScanScope.Local, CancellationToken.None));
+        Assert.Empty(await probe.DiscoverAllAsync(_ => "empty", extra: null, ScanScope.Local, CancellationToken.None));
         Assert.Equal(LlmEndpointProbe.CandidatePorts.Length, stub.Requests.Count);
     }
 
@@ -300,7 +300,9 @@ public class LlmEndpointProbeTests
     [Fact]
     public async Task Resolve_AnEncryptedKey_IsSentDecrypted()
     {
-        // 2026-09-28: the profile keeps the LLM API key DPAPI-encrypted; the server gets the key itself, configured or discovered.
+        // 2026-09-28: the profile keeps the key DPAPI-encrypted; the server gets the key itself. Since 2026-12-09 (Item #6) the configured URL's is
+        // the variable's (carried in LlmApiKey) and a saved server's its own entry's, while a server only the scan found gets the placeholder:
+        // the variable's key never goes to another host.
         if (!OperatingSystem.IsWindows())
         {
             return;
@@ -313,9 +315,11 @@ public class LlmEndpointProbeTests
 
         var discovered = await probe.ResolveAsync(new AppSettingsData { LlmApiKey = stored, LlmScanMode = "local" }, CancellationToken.None);
         var configured = await probe.ResolveAsync(new AppSettingsData { LlmUrl = "http://myhost:5000", LlmApiKey = stored }, CancellationToken.None);
+        var saved = await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "local", LlmServers = [new(LmStudio.Replace("/models", "", StringComparison.Ordinal), ApiKey: stored)] }, CancellationToken.None);
 
-        Assert.Equal("sk-real", discovered!.ApiKey);
+        Assert.Equal("empty", discovered!.ApiKey);
         Assert.Equal("sk-real", configured!.ApiKey);
+        Assert.Equal("sk-real", saved!.ApiKey);
     }
 
     [Fact]
@@ -362,7 +366,7 @@ public class LlmEndpointProbeTests
         stub.Map("http://10.0.0.6:8000/v1/models", HttpStatusCode.OK, ModelsOwnedBy("vllm", "qwen"));
         stub.Map(LmStudio, HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("lm-model"));   // this machine: not asked
 
-        var servers = await probe.DiscoverAllAsync("empty", extra: null, ScanScope.Remote, CancellationToken.None);
+        var servers = await probe.DiscoverAllAsync(_ => "empty", extra: null, ScanScope.Remote, CancellationToken.None);
 
         var server = Assert.Single(servers);
         Assert.Equal("http://10.0.0.6:8000/v1", server.BaseUrl.AbsoluteUri);
@@ -384,7 +388,7 @@ public class LlmEndpointProbeTests
         stub.Map("http://127.0.0.1:11434/v1/models", HttpStatusCode.OK, ModelsOwnedBy("library", "llama3"));
         stub.Map("http://10.0.0.9:5000/v1/models", HttpStatusCode.OK, ModelsOwnedBy("sglang", "qwen"));
 
-        var servers = await probe.DiscoverAllAsync("empty", new Uri("http://10.0.0.9:5000"), ScanScope.Both, CancellationToken.None);
+        var servers = await probe.DiscoverAllAsync(_ => "empty", new Uri("http://10.0.0.9:5000"), ScanScope.Both, CancellationToken.None);
 
         Assert.Equal(new[] { "http://127.0.0.1:11434/v1", "http://10.0.0.5:1234/v1", "http://10.0.0.9:5000/v1" }, servers.Select(s => s.BaseUrl.AbsoluteUri));
         Assert.Equal(new[] { "Ollama", "LM Studio", "SGLang" }, servers.Select(s => s.Name));
@@ -405,7 +409,7 @@ public class LlmEndpointProbeTests
         stub.Map("http://[::1]:30000/v1/models", HttpStatusCode.OK, ModelsOwnedBy("sglang", "qwen"));
         stub.Map("http://10.0.0.5:1234/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("remote-lm"));
 
-        var servers = await probe.DiscoverAllAsync("empty", new Uri(extra), ScanScope.Remote, CancellationToken.None);
+        var servers = await probe.DiscoverAllAsync(_ => "empty", new Uri(extra), ScanScope.Remote, CancellationToken.None);
 
         var server = Assert.Single(servers);
         Assert.Equal("http://10.0.0.5:1234/v1", server.BaseUrl.AbsoluteUri);
@@ -414,7 +418,7 @@ public class LlmEndpointProbeTests
 
         // Under both the same extra is a candidate already: asked once, listed first.
         stub.Requests.Clear();
-        servers = await probe.DiscoverAllAsync("empty", new Uri("http://127.0.0.1:30000/v1"), ScanScope.Both, CancellationToken.None);
+        servers = await probe.DiscoverAllAsync(_ => "empty", new Uri("http://127.0.0.1:30000/v1"), ScanScope.Both, CancellationToken.None);
         Assert.Equal(new[] { "http://127.0.0.1:30000/v1", "http://10.0.0.5:1234/v1" }, servers.Select(s => s.BaseUrl.AbsoluteUri));
         Assert.Equal(3 * LlmEndpointProbe.CandidatePorts.Length, stub.Requests.Count);
     }
@@ -426,7 +430,7 @@ public class LlmEndpointProbeTests
         var probe = new LlmEndpointProbe(new HttpClient(stub), TimeSpan.FromMilliseconds(500), TwoHosts);
         stub.Map("http://10.0.0.9:5000/v1/models", HttpStatusCode.OK, ModelsOwnedBy("sglang", "qwen"));
 
-        var servers = await probe.DiscoverAllAsync("empty", new Uri("http://10.0.0.9:5000"), ScanScope.Remote, CancellationToken.None);
+        var servers = await probe.DiscoverAllAsync(_ => "empty", new Uri("http://10.0.0.9:5000"), ScanScope.Remote, CancellationToken.None);
 
         var server = Assert.Single(servers);
         Assert.Equal("http://10.0.0.9:5000/v1", server.BaseUrl.AbsoluteUri);
@@ -440,7 +444,7 @@ public class LlmEndpointProbeTests
         var stub = new StubHttpMessageHandler();
         var probe = new LlmEndpointProbe(new HttpClient(stub), TimeSpan.FromMilliseconds(500), () => { asked++; return TwoHosts(); });
 
-        Assert.Empty(await probe.DiscoverAllAsync("empty", extra: null, ScanScope.Local, CancellationToken.None));
+        Assert.Empty(await probe.DiscoverAllAsync(_ => "empty", extra: null, ScanScope.Local, CancellationToken.None));
 
         Assert.Equal(0, asked);
         Assert.Equal(LlmEndpointProbe.CandidatePorts.Length, stub.Requests.Count);
@@ -473,7 +477,7 @@ public class LlmEndpointProbeTests
         DiagnosticLog.Emitted += capture;
         try
         {
-            Assert.Empty(await probe.DiscoverAllAsync("empty", extra: null, ScanScope.Disabled, CancellationToken.None));
+            Assert.Empty(await probe.DiscoverAllAsync(_ => "empty", extra: null, ScanScope.Disabled, CancellationToken.None));
         }
         finally
         {
@@ -483,7 +487,7 @@ public class LlmEndpointProbeTests
         Assert.Empty(stub.Requests);
         Assert.Empty(events);
 
-        var found = await probe.DiscoverAllAsync("empty", extra: new Uri("http://127.0.0.1:1234"), ScanScope.Disabled, CancellationToken.None);
+        var found = await probe.DiscoverAllAsync(_ => "empty", extra: new Uri("http://127.0.0.1:1234"), ScanScope.Disabled, CancellationToken.None);
         Assert.Equal("http://127.0.0.1:1234/v1", Assert.Single(found).BaseUrl.ToString());
         Assert.Single(stub.Requests);
     }
@@ -511,7 +515,7 @@ public class LlmEndpointProbeTests
         var stub = new StubHttpMessageHandler();
         var probe = new LlmEndpointProbe(new HttpClient(stub), TimeSpan.FromMilliseconds(500), () => LanHosts.None);
 
-        Assert.Empty(await probe.DiscoverAllAsync("empty", extra: null, ScanScope.Remote, CancellationToken.None));
+        Assert.Empty(await probe.DiscoverAllAsync(_ => "empty", extra: null, ScanScope.Remote, CancellationToken.None));
         Assert.Empty(stub.Requests);
     }
 
@@ -526,7 +530,7 @@ public class LlmEndpointProbeTests
         DiagnosticLog.Emitted += capture;
         try
         {
-            await probe.DiscoverAllAsync("empty", extra: null, ScanScope.Both, CancellationToken.None);
+            await probe.DiscoverAllAsync(_ => "empty", extra: null, ScanScope.Both, CancellationToken.None);
         }
         finally
         {

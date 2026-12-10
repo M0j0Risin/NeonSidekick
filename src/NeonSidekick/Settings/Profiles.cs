@@ -440,6 +440,7 @@ public static class Profiles
             ?? throw new JsonException("The settings file parsed to null.");
         RetiredWords.Upgrade(data);   // 2026-10-13: a retired setting word reads as its successor, as AppSettings.Load does
         KvItemUpgrade.Apply(data, json);   // 2026-12-05: as AppSettings.Load does
+        LlmServersUpgrade.Apply(data);   // 2026-12-09, Item #6: as AppSettings.Load does
         return data;
     }
 
@@ -629,6 +630,8 @@ public static class Profiles
         nameof(AppSettingsData.MonitorSetups),
         nameof(AppSettingsData.ShellIsolationReadFolders),
         nameof(AppSettingsData.SessionRetentionDays),
+        nameof(AppSettingsData.LlmServers),
+        nameof(AppSettingsData.LlmServersPendingKey),
     };
 
     /// <summary>Copies <see cref="ResetKeptSettings"/> from <paramref name="from"/> onto <paramref name="to"/>, one by one (no reflection under AOT). The keys go as stored, protected or not.</summary>
@@ -664,6 +667,9 @@ public static class Profiles
         // 2026-12-06, review #2: the default went 0 → 30 (365 since 2026-12-07), so a reset that took the user's 0 (keep forever) back to the
         // default purged the sessions past 30 days at the next open. --all still resets it, and its prompt says so.
         to.SessionRetentionDays = from.SessionRetentionDays;
+        // 2026-12-09, Item #6: the saved LLM servers and their keys describe this machine's servers, as the URL does; the pending key with them.
+        to.LlmServers = from.LlmServers is null ? null : [.. from.LlmServers];
+        to.LlmServersPendingKey = from.LlmServersPendingKey;
         // The embedded switch with a kept embedded URL (2026-10-22, a review: off by default since 2026-10-21, so a reset kept the URL and model and
         // took the switch away, and the saved URL then read as none — the failure the kept settings are for). Not one of ResetKeptSettings: it
         // follows the URL.

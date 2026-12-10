@@ -635,6 +635,7 @@ Where YouTube videos play under *YouTube open links in* `youtube-window`, the de
 A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebKit: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac)). When you close it, its cookies go to the web tools.
 
 * **What opens it:** the web tools, for a bot check ([TOOLS.md](TOOLS.md#the-browser-window)), which a Web UI page can also see and drive with *Web UI bot check control* on ([A bot check from the page](#a-bot-check-from-the-page)). `/browser [url]` opens it for you (bare, on *Web browser home page*).
+* **Driven by the model** (*Web browser open* `browser-control`): its title says so and it doesn't take the keyboard; closing it stops the drive ([TOOLS.md](TOOLS.md#driving-the-browser-window)).
 * **The bar:** back, forward, reload (✕ stops a load), home, a padlock (https) or a warning (http), the address box, Go, and open in your default browser.
 * **The address box:** words that aren't an address search with *Web search method* (DuckDuckGo's site under `metasearch`, which has no results page); `file:`, `javascript:` and local paths are refused.
 * **Keys:** Ctrl+W closes; F5 or Ctrl+R reloads; Alt+← / Alt+→ go back and forward; Ctrl+L, Alt+D or F6 go to the address box (Esc there restores it).
@@ -665,8 +666,9 @@ A private conversation leaves nothing in the session history. `/private on` make
 * **Ending asks first:** yes/no, or Stay private / End, keep them / End, delete them when there are pictures. Esc stays private.
 * `/new`, `/clear`, `/splash` and `/bench` clean up this conversation as an end does, then start a fresh private one. Timed prompts (`/timer … -- <prompt>`) and `/botchat --resume` carry over.
 * **Clearing:** `/clear`'s pictures question has Cancel, which keeps the conversation. A reply it stopped stays stopped.
-* **What goes at the end:** its screen, ↑ lines, pastes, `/log` lines, timed prompts (the timers still ring), the shell's cut-output logs in `.neon/shell`, and its file checkpoints (`/undo` of a private turn works only until then).
+* **What goes at the end:** its screen, ↑ lines, pastes, `/log` lines, timed prompts (the timers still ring), the shell's cut-output logs in `.neon/shell`, the Browser window's screenshots, and its file checkpoints (`/undo` of a private turn works only until then).
 * **Pictures:** under *Private pictures* `ask` (the default), the end asks whether to keep or delete this conversation's pictures and phone PDFs, from before the switch too. A delete is permanent. Favorites are always kept, and counted.
+* **After a crash:** the next start cleans up what a private conversation left, as *Private pictures* says (`ask` asks then).
 * **Deletes:** under *Private deletes* `ask` (the default), the model's `delete` and `vault_delete` ask first: Delete for good, the Recycle bin (or the vault's `.trash`), or Don't delete. `delete` deletes for good; `bin` as usual.
 * **Under the flag,** restoring a session opens a private copy: the stored session isn't changed.
 * **Headless,** `--private` covers the whole run ([HEADLESS.md](HEADLESS.md#carrying-on-a-session)).
@@ -723,7 +725,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI reach* to
 
 #### On the app's computer: `/webui browser`
 
-* `/webui browser` (or Ctrl+W) opens the Web UI signed in: in the Browser window under *Web browser open* `browser-window`, else in your default browser (always, with `--external`).
+* `/webui browser` (or Ctrl+W) opens the Web UI signed in: in the Browser window under *Web browser open* `browser-window` or `browser-control`, else in your default browser (always, with `--external`).
 * **The link:** the default browser signs in as *Web UI sign in mode* says. The Browser window gets a one-time link (good once, for a minute) while *Web browser privacy* is `keep-history`, else the usual one.
 * The transcript and the log say where it opened, never the link. The Browser window keeps no sign-in link in its history or links, never shows one to the model, and never hands the Web UI's cookie to the web tools.
 

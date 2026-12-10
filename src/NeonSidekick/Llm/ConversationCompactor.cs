@@ -1098,6 +1098,118 @@ public static partial class ConversationCompactor
     }
 
     /// <summary>
+    /// The list with every driven-page answer but the newest cut to its first line (2026-12-09, the twinkling-stream plan's Item #4): a browsing
+    /// run otherwise carried every old element list (up to 4,000 characters each) to the next compaction. A page answer is told by its leading
+    /// <see cref="Web.BrowserControlText.PageMarker"/>, never by the setting (which may have changed since); the newest stays whole, and an older one
+    /// becomes its first line and <see cref="Web.BrowserControlText.Superseded"/>. An older <c>browser_screenshot</c>'s picture goes too: in the
+    /// carrier of its round (credited to <c>browser_screenshot</c>), only the parts whose file name starts <c>browser-</c> become
+    /// <see cref="PictureBudget.LeftOutPart"/>, the round's other pictures kept. Run eagerly after a round that held a page answer — a deliberate
+    /// exception to <see cref="StubSupersededPlans"/>' rule, since the message rewritten is a round or two back — and first in a compaction.
+    /// Idempotent. A copy, the count of stubs and pictures dropped; each stub goes into <paramref name="entries"/>.
+    /// </summary>
+    public static (List<ChatMessage> Messages, int Stubbed) StubSupersededBrowserPages(IReadOnlyList<ChatMessage> messages, List<PrunedEntry>? entries = null)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        int newestMessage = -1;
+        string? newestCall = null;
+        var screenshotCalls = new List<int>();
+        for (int i = 0; i < messages.Count; i++)
+        {
+            if (messages[i].Role != ChatRole.Tool)
+            {
+                continue;
+            }
+
+            foreach (var result in messages[i].Contents.OfType<FunctionResultContent>())
+            {
+                if (IsPageAnswer(result))
+                {
+                    newestMessage = i;
+                    newestCall = result.CallId;
+                }
+            }
+        }
+
+        var result2 = new List<ChatMessage>(messages.Count);
+        if (newestCall is null)
+        {
+            result2.AddRange(messages);
+            return (result2, 0);
+        }
+
+        int stubbed = 0;
+        int lastShotCarrier = -1;
+        for (int i = 0; i < messages.Count; i++)
+        {
+            if (messages[i].Role == ChatRole.User && ConversationHistory.CarrierSource(messages[i]) is { } source
+                && source.Contains(Tools.BrowserScreenshotTool.ToolName, StringComparison.Ordinal) && messages[i].Contents.Any(IsBrowserShot))
+            {
+                lastShotCarrier = i;
+            }
+        }
+
+        for (int i = 0; i < messages.Count; i++)
+        {
+            var message = messages[i];
+            if (message.Role == ChatRole.Tool)
+            {
+                List<AIContent>? rebuilt = null;
+                for (int c = 0; c < message.Contents.Count; c++)
+                {
+                    if (message.Contents[c] is FunctionResultContent { Result: string text } page && IsPageAnswer(page)
+                        && !(i == newestMessage && page.CallId == newestCall) && !text.EndsWith(Web.BrowserControlText.Superseded, StringComparison.Ordinal))
+                    {
+                        int end = text.IndexOf('\n', StringComparison.Ordinal);
+                        string first = end < 0 ? text : text[..end];
+                        if (end < 0)
+                        {
+                            continue;   // one line already: nothing to cut
+                        }
+
+                        rebuilt ??= new List<AIContent>(message.Contents);
+                        rebuilt[c] = new FunctionResultContent(page.CallId, first + "\n" + Web.BrowserControlText.Superseded);
+                        stubbed++;
+                        entries?.Add(new PrunedEntry(UnknownTool, text.Length - first.Length));
+                    }
+                }
+
+                if (rebuilt is not null)
+                {
+                    var kept = message.Clone();
+                    kept.Contents = rebuilt;
+                    kept.RawRepresentation = null;
+                    result2.Add(kept);
+                    continue;
+                }
+            }
+            else if (message.Role == ChatRole.User && i != lastShotCarrier && ConversationHistory.CarrierSource(message) is { } source
+                && source.Contains(Tools.BrowserScreenshotTool.ToolName, StringComparison.Ordinal) && message.Contents.Any(IsBrowserShot))
+            {
+                var kept = message.Clone();
+                kept.Contents = message.Contents.Select(c => IsBrowserShot(c) ? PictureBudget.LeftOutPart((DataContent)c) : c).ToList();
+                kept.RawRepresentation = null;
+                stubbed++;
+                entries?.Add(new PrunedEntry(Tools.BrowserScreenshotTool.ToolName, 0, Pictures: 1));
+                result2.Add(kept);
+                continue;
+            }
+
+            result2.Add(message);
+        }
+
+        return (result2, stubbed);
+    }
+
+    /// <summary>Whether a tool result is a driven page's answer (<see cref="Web.BrowserControlText.PageMarker"/>, Item #4).</summary>
+    private static bool IsPageAnswer(FunctionResultContent result) =>
+        result.Result is string text && text.StartsWith(Web.BrowserControlText.PageMarker, StringComparison.Ordinal);
+
+    /// <summary>Whether a carrier part is a browser screenshot's picture: its file's name starts <c>browser-</c>.</summary>
+    private static bool IsBrowserShot(AIContent content) =>
+        content is DataContent && ConversationHistory.PicturePath(content) is { } path
+        && Path.GetFileName(path).StartsWith(Web.BrowserControlText.ShotStem, StringComparison.Ordinal);
+
+    /// <summary>
     /// The files a <c>read_file</c> call named (2026-11-15, the tool-arguments review's #23, #31, #58: one reading for both checks below), as
     /// the tool reads <c>path</c> and <c>paths</c> (<see cref="Tools.FileTool.TryReadPaths"/>); null for any other call, an opening call, or a
     /// <c>paths</c> that doesn't parse.
@@ -1862,7 +1974,7 @@ public static partial class ConversationCompactor
         // The earlier copies of a plan first (2026-10-18): no model call, so the cheap first step; a summary then reads the stubbed older part.
         var supersededEntries = new List<PrunedEntry>();
         var (current, supersededPruned, supersededArguments) = scope is null || TakesSupersededPlans(scope)
-            ? StubSupersededPlans(history.Messages, supersededEntries)
+            ? StubSupersededPlans(StubSupersededBrowserPages(history.Messages, supersededEntries).Messages, supersededEntries)   // older page answers too (2026-12-09)
             : ([.. history.Messages], 0, 0);
         var plan = Split(current, keepRecent);
         int recentPruned = 0;

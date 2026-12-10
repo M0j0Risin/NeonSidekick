@@ -89,7 +89,10 @@ public class AppSettingsTests : IDisposable
         VideoWindowLeft = 640,
         VideoWindowTop = 90,
         WorkingDirectory = @"D:\elsewhere\files",
-        LlmApiKey = "dpapi:c2stdGVzdA==",   // stored encrypted: a plain key is encrypted as the file loads (2026-09-28), so the round trip would not be exact
+        // The single key stays the placeholder: a saved one moves onto its server's entry as the file loads (2026-12-09, Item #6). The key rides on a
+        // saved server instead, stored encrypted (a plain key is encrypted as the file loads, 2026-09-28, so the round trip would not be exact).
+        LlmServers = [new SelfHostedServer("http://192.168.1.101:1234/v1", "gaming PC", "dpapi:c2stdGVzdA=="), new SelfHostedServer("docker:vllm", ApiKey: "dpapi:ZG9ja2Vy")],
+        LlmServersPendingKey = "dpapi:cGVuZGluZw==",
         LlmAutoCompactPercent = 65,
         LlmMaxTurns = 40,
         LlmCompactKeepRecent = 4,
@@ -600,6 +603,8 @@ public class AppSettingsTests : IDisposable
             d.WebUiYouTubeControls = full.WebUiYouTubeControls;
             d.WebUiProfileTheme = full.WebUiProfileTheme;
             d.WebUiToken = full.WebUiToken;
+            d.LlmServers = full.LlmServers;
+            d.LlmServersPendingKey = full.LlmServersPendingKey;
         });
 
         AssertSame(full, settings.Current);
@@ -774,6 +779,8 @@ public class AppSettingsTests : IDisposable
                 d.WebUiYouTubeControls = full.WebUiYouTubeControls;
                 d.WebUiProfileTheme = full.WebUiProfileTheme;
                 d.WebUiToken = full.WebUiToken;
+                d.LlmServers = full.LlmServers;
+                d.LlmServersPendingKey = full.LlmServersPendingKey;
             });
             await settings.FlushAsync();
         }
@@ -1087,15 +1094,19 @@ public class AppSettingsTests : IDisposable
 
         Directory.CreateDirectory(Profiles.Directory(_dir, Profiles.DefaultName));
         string path = Profiles.ProfileFile(_dir, Profiles.DefaultName);
-        File.WriteAllText(path, "{ \"SchemaVersion\": 2, \"LlmApiKey\": \"sk-llm\", \"AnthropicApiKey\": \"sk-ant-x\", \"HomeAssistantToken\": \"ha-y\" }");
+        File.WriteAllText(path, "{ \"SchemaVersion\": 2, \"LlmUrl\": \"http://192.168.1.101:1234\", \"LlmApiKey\": \"sk-llm\", \"AnthropicApiKey\": \"sk-ant-x\", \"HomeAssistantToken\": \"ha-y\" }");
 
         using (var settings = new AppSettings(_dir))
         {
             var current = settings.Current;
-            Assert.True(NeonSidekick.Sql.WindowsCredentials.IsProtected(current.LlmApiKey));
+            // The single key moved onto the URL's entry (2026-12-09, Item #6: the migration), encrypted there.
+            Assert.Equal(NeonSidekick.Llm.LlmEndpoint.DefaultApiKey, current.LlmApiKey);
+            var entry = Assert.Single(current.LlmServers!);
+            Assert.Equal("http://192.168.1.101:1234/v1", entry.Url);
+            Assert.True(NeonSidekick.Sql.WindowsCredentials.IsProtected(entry.ApiKey!));
             Assert.True(NeonSidekick.Sql.WindowsCredentials.IsProtected(current.AnthropicApiKey));
             Assert.True(NeonSidekick.Sql.WindowsCredentials.IsProtected(current.HomeAssistantToken));
-            Assert.Equal("sk-llm", SettingsSecrets.Reveal(current.LlmApiKey));
+            Assert.Equal("sk-llm", SettingsSecrets.Reveal(entry.ApiKey));
             Assert.Equal("sk-ant-x", SettingsSecrets.Reveal(current.AnthropicApiKey));
             Assert.Equal("ha-y", SettingsSecrets.Reveal(current.HomeAssistantToken));
         }

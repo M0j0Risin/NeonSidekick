@@ -105,7 +105,7 @@ public sealed class EnvironmentOverrides
     {
         [LlmUrlVariable] = App.SettingsField.LlmUrl,
         [LlmModelVariable] = App.SettingsField.LlmModel,
-        [LlmApiKeyVariable] = App.SettingsField.LlmApiKey,
+        [LlmApiKeyVariable] = App.SettingsField.LlmServers,   // 2026-12-09: the key of the server in use, in place of its saved one
         [RequestTimeoutVariable] = App.SettingsField.LlmRequestTimeoutSeconds,
         [TurnTimeoutVariable] = App.SettingsField.LlmTurnTimeoutSeconds,
         [LlmContextVariable] = App.SettingsField.LlmContextLength,

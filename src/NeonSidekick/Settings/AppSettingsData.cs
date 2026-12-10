@@ -790,12 +790,28 @@ public sealed class AppSettingsData
     // ─── LLM ────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Bearer token. Keyless local servers are happy with the literal <c>empty</c>. Kept encrypted with DPAPI for this
-    /// Windows user on this machine since 2026-09-28 (<c>dpapi:</c> and the blob, as <see cref="AnthropicApiKey"/>; the user's
-    /// call), a plain one encrypted when the profile loads (<see cref="SettingsSecrets.ProtectAtRest"/>); the <c>empty</c>
-    /// placeholder stays plain. Read through <see cref="Llm.LlmEndpoint.KeyOf"/>. Never logged (<see cref="SettingsDiff.Secrets"/>).
+    /// An older profile's single LLM key, and <c>NEONSIDEKICK_LLM_API_KEY</c>'s carrier (2026-12-09, Item #6: each saved server keeps its own key in
+    /// <see cref="LlmServers"/> now). A saved value other than <c>empty</c> is moved by <see cref="LlmServersUpgrade"/> when the profile loads (onto the
+    /// <see cref="LlmUrl"/>'s entry, or <see cref="LlmServersPendingKey"/>), so in the effective settings it is the variable's key, sent only to the
+    /// server in use (<see cref="Llm.ApiKeys.For"/>). Not shown or offered. Kept encrypted like the other secrets; never logged (<see cref="SettingsDiff.Secrets"/>).
     /// </summary>
     public string LlmApiKey { get; set; } = "empty";
+
+    /// <summary>
+    /// The saved LLM servers (2026-12-09, Item #6, the user's ask): self-hosted URLs, each with an optional name and key, and Docker containers' key-only
+    /// <c>docker:&lt;name&gt;</c> entries. A server joins once used (never one from <c>--url</c> or the variable); <c>/settings</c> › Local › Self-hosted ›
+    /// <c>LLM servers</c> adds, changes and removes them. The keys are encrypted at rest (<see cref="SettingsSecrets.ProtectAtRest"/>) and the list is
+    /// redacted whole in diffs. <c>/profile reset</c> keeps it. Null or empty: none. No variable (<c>NEONSIDEKICK_LLM_API_KEY</c> overrides the key of
+    /// the server in use).
+    /// </summary>
+    public List<SelfHostedServer>? LlmServers { get; set; }
+
+    /// <summary>
+    /// An older profile's key whose server wasn't self-hosted (2026-12-09, Item #6: an embedded, Claude Code, hosted or blank <see cref="LlmUrl"/>),
+    /// held until the first self-hosted server joins <see cref="LlmServers"/>, which then takes it, and cleared. A secret like the others; <c>""</c>
+    /// for none.
+    /// </summary>
+    public string LlmServersPendingKey { get; set; } = "";
 
     /// <summary>
     /// The share of the context window (percent) at which the next message compacts first, once
@@ -3369,8 +3385,9 @@ public sealed class AppSettingsData
     /// <summary>
     /// Where a link the model opens goes (later still on 2026-10-13, the user's ask and name): one of <see cref="Web.OpenLinksIn.Names"/> —
     /// <c>default-browser</c> (the default: the user's own browser, as before) or <c>browser-window</c> (the app's Browser window, one page
-    /// at a time; the default browser when no window can be had now: headless, macOS, no WebView2 runtime, a bot check waiting in it).
-    /// <c>open_url</c> alone follows it (the user's call); the other links the app opens keep the default browser. Read at each call;
+    /// at a time; the default browser when no window can be had now: headless, macOS, no WebView2 runtime, a bot check waiting in it), or
+    /// (2026-12-09, the twinkling-stream plan's Item #3) <c>browser-control</c>: the window, and the model reads and uses the page there with the
+    /// <c>browser_*</c> tools, asking per site. <c>open_url</c> alone follows it (the user's call); the other links the app opens keep the default browser. Read at each call;
     /// anything else reads as <see cref="Web.OpenLinksIn.Default"/>. No variable.
     /// </summary>
     public string WebOpenLinksIn { get; set; } = Web.OpenLinksIn.Default;

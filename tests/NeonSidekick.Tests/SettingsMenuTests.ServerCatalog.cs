@@ -62,7 +62,7 @@ public partial class SettingsMenuTests
         var servers = new[] { Server(1234, "LM Studio", "lm") };
         int reads = 0;
 
-        Push(Keys.Down, Keys.Enter, Keys.Escape);   // the empty row, the catalog, back
+        Push(Keys.Up, Keys.Enter, Keys.Escape);   // up from LM Studio: the empty row, the catalog, back (Down is + Type a URL… since 2026-12-09)
         Push(Keys.Escape);
         Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None,
             embeddedRows: () => { reads++; return []; }, embeddedEmpty: true));

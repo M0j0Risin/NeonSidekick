@@ -104,7 +104,7 @@ public static partial class HelpSettings
         SettingsField.BarOrder => "The top-to-bottom order of the bars under the input line: Hints, Status, Tool, Performance and Home. Each bar's own row shows or hides it.",
 
         // /settings › Client › LLM
-        SettingsField.LlmUrl => "The LLM server: an OpenAI-compatible base URL, embedded for the built-in model, or docker:<container>. Empty scans for a server and lets you pick one at startup.",
+        SettingsField.LlmUrl => "The LLM server: an OpenAI-compatible base URL, embedded for the built-in model, or docker:<container>. Enter opens the server picker. Empty scans for a server and lets you pick one at startup.",
         SettingsField.LlmModel => "The model id. Empty takes the first model the server lists. /model picks one.",
         SettingsField.LlmOneLocalModel => "Stops the chosen Docker containers before an embedded load or a local server's connect; another pick unloads the embedded model. Off, both keep running and the VRAM is yours.",
         SettingsField.LlmReasoning => "The model's thinking effort, sent with every request: none (thinking off), low, medium, high or xhigh.",
@@ -142,7 +142,7 @@ public static partial class HelpSettings
 
         // /settings › Local › Self-hosted
         SettingsField.LlmScanMode => "Where the app looks for a server while LLM URL is empty: local (this machine), lan (the local network), both, or off (set it by hand or pick one in /server).",
-        SettingsField.LlmApiKey => "The bearer token the server expects, saved encrypted. Leave it empty for a local server that needs none.",
+        SettingsField.LlmServers => "Your self-hosted servers, each with an optional name and its own key, saved encrypted. A server joins once used.",
         SettingsField.LlmPreserveThinking => "Sends the model's thinking from earlier turns back to a local server and asks the chat template to keep it. It costs context.",
         SettingsField.LlmReasoningEstimate => "Fills in /usage's Thinking count when the server doesn't count thinking: tokenize asks llama.cpp for the exact count, chars estimates from its length, off shows —.",
         SettingsField.LlmSampling => "Sampling overrides per model (temperature, top_p, top_k and more). The row lists the models that have some; Enter opens the /sampling pane, where Space switches a model's off, keeping its values.",
@@ -240,7 +240,7 @@ public static partial class HelpSettings
         SettingsField.WebBrowserBotcheckWindow => "A bot check the web tools can't pass: ask asks you, then opens it in the Browser window for you to solve; automatic opens it without asking; off reports the refusal.",
         SettingsField.WebBrowserHomePage => "The page the Browser window's home button and a bare /browser open, such as example.com. Empty opens a blank page.",
         SettingsField.BrowserPrivacy => "keep-history keeps the Browser window's visited pages in its history; clear-history clears them when it closes. Cookies and sign-ins stay either way.",
-        SettingsField.WebOpenLinksIn => "Where links the model opens with open_url go: your default browser, or the app's Browser window. Other links always use your default browser.",
+        SettingsField.WebOpenLinksIn => "Where links the model opens with open_url go: your default browser, or the app's Browser window, where browser-control lets the model use the page.",
         SettingsField.WebBrowserNetworkMode => "Where fetches may reach: internet (public addresses only), lan (this machine and the local network only) or both.",
         SettingsField.WebSearchMethod => "metasearch asks several engines at once, with no setup; searxng uses the SearXNG instance in Web SearXNG URL.",
         SettingsField.WebSearchMaxResults => "The most hits a search returns (1–20).",

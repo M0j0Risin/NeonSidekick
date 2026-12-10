@@ -234,45 +234,58 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task EditApiKey_ByText_SavesItEncrypted()
+    public async Task LlmServers_AddRow_SavesTheUrlInTheListsForm_AndTheKeyEncrypted()
     {
-        // 2026-09-28 (the user's call): the LLM API key is kept DPAPI-encrypted like the Claude and Home Assistant API keys.
+        // 2026-12-09 (Item #6): the LLM servers row in the key row's place; + Add a server… takes a URL with a port (no search), adds it at once and
+        // opens its page, where the API key row's typed key is held until leaving, Save keeping it encrypted.
         Down(4);
-        Push(Keys.Enter);                       // LLM API key
+        Push(Keys.Enter);                       // LLM servers
+        Push(Keys.Enter);                       // + Add a server…
+        _console.Input.PushText("192.168.1.101:1234");
+        Push(Keys.Enter);                       // added; its page opens on URL
+        Push(Keys.Down, Keys.Down, Keys.Enter); // API key
         _console.Input.PushText("sk-typed");
-        Push(Keys.Enter, Keys.Escape);
+        Push(Keys.Enter, Keys.Escape);          // leave: Keep editing / Save / Discard
+        Push(Keys.Down, Keys.Enter);            // Save
+        Push(Keys.Escape, Keys.Escape);
 
         Assert.Equal(SettingsChanges.Llm, await _menu.ShowAsync(CancellationToken.None));
 
-        string stored = _settings.Current.LlmApiKey;
-        Assert.Equal("sk-typed", SettingsSecrets.Reveal(stored));
+        var entry = Assert.Single(_settings.Current.LlmServers!);
+        Assert.Equal("http://192.168.1.101:1234/v1", entry.Url);
+        Assert.Equal("sk-typed", SettingsSecrets.Reveal(entry.ApiKey));
         if (OperatingSystem.IsWindows())
         {
-            Assert.True(NeonSidekick.Sql.WindowsCredentials.IsProtected(stored));
-            Assert.Contains("  · 🖥️ LLM API key: " + SettingsMenu.ApiKeyEncryptedLabel, Output);
+            Assert.True(NeonSidekick.Sql.WindowsCredentials.IsProtected(entry.ApiKey!));
         }
+
+        Assert.Equal(LlmEndpoint.DefaultApiKey, _settings.Current.LlmApiKey);
     }
 
     [Fact]
-    public async Task EditApiKey_ThePlaceholder_StaysPlain()
+    public async Task LlmServers_Remove_AsksFirst_ThenTakesTheEntryAndItsKey()
     {
-        _settings.Update(d => d.LlmApiKey = "sk-old");
-        Down(4);
-        Push(Keys.Enter);                       // LLM API key: the line starts empty, the key never put back on it
-        _console.Input.PushText(LlmEndpoint.DefaultApiKey);
-        Push(Keys.Enter, Keys.Escape);
+        _settings.Update(d => d.LlmServers = [new SelfHostedServer("http://10.0.0.5:8000/v1", "vLLM box", "sk-old")]);
+        var (menu, pane) = PaneMenu();
+        GoTo(SettingsTab.SelfHosted);
+        Push(Keys.Down, Keys.Enter);            // LLM servers, under the scan mode
+        Push(Keys.Down, Keys.Delete);           // the server: Del asks
+        Push(Keys.Char('y'), Keys.Enter);
+        Push(Keys.Escape, Keys.Escape);
 
-        Assert.Equal(SettingsChanges.Llm, await _menu.ShowAsync(CancellationToken.None));
-        Assert.Equal(LlmEndpoint.DefaultApiKey, _settings.Current.LlmApiKey);
+        Assert.Equal(SettingsChanges.Llm, await menu.ShowAsync(CancellationToken.None));
+        pane.Dispose();
+        Assert.Empty(_settings.Current.LlmServers!);
+        Assert.Contains(LlmServerText.RemovedNotice("vLLM box"), Output);
     }
 
     [Fact]
     public void ApiKeyRows_ArePinned()
     {
-        Assert.Equal("", SettingsMenu.EditableValue(SettingsField.LlmApiKey, new AppSettingsData { LlmApiKey = "sk-secret" }));
-        Assert.Equal(SettingsMenu.ApiKeyEncryptedLabel, SettingsMenu.FieldValue(SettingsField.LlmApiKey, new AppSettingsData { LlmApiKey = "dpapi:AQAA" }, _settings.ProfileDirectory));
-        Assert.Equal("em•••", SettingsMenu.FieldValue(SettingsField.LlmApiKey, new AppSettingsData(), _settings.ProfileDirectory));
-        Assert.Equal("LLM API key saved unencrypted: no DPAPI.", SettingsMenu.LlmApiKeyPlainWarning("no DPAPI"));
+        Assert.Equal("none", SettingsMenu.FieldValue(SettingsField.LlmServers, new AppSettingsData(), _settings.ProfileDirectory));
+        Assert.Equal("2: gaming PC, 10.0.0.5:8000", SettingsMenu.FieldValue(SettingsField.LlmServers,
+            new AppSettingsData { LlmServers = [new("http://192.168.1.101:1234/v1", "gaming PC", "dpapi:AQAA"), new("http://10.0.0.5:8000/v1")] }, _settings.ProfileDirectory));
+        Assert.Equal("The server's key was saved unencrypted: no DPAPI.", SettingsMenu.LlmApiKeyPlainWarning("no DPAPI"));
         Assert.Equal("Home Assistant API key", SettingsMenu.FieldName(SettingsField.HomeAssistantToken));   // "token" until 2026-09-28 (the user's call)
         Assert.Equal("Home Assistant API key saved unencrypted: no DPAPI.", SettingsMenu.HomeAssistantTokenPlainWarning("no DPAPI"));
     }
@@ -932,7 +945,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("LLM request timeout (s)", SettingsMenu.FieldName(SettingsField.LlmRequestTimeoutSeconds));
         Assert.Equal("LLM turn timeout (s)", SettingsMenu.FieldName(SettingsField.LlmTurnTimeoutSeconds));
         Assert.Equal("LLM URL                               [#EFE6FF](probe local ports)[/]", SettingsMenu.FieldLabel(SettingsField.LlmUrl, data, _settings.ProfileDirectory, null));
-        Assert.Equal("LLM API key                           [#EFE6FF]sk•••••••[/][#9A8BB8]  (overridden by X)[/]", SettingsMenu.FieldLabel(SettingsField.LlmApiKey, data, _settings.ProfileDirectory, "X"));
+        Assert.Equal("LLM servers                           [#EFE6FF]none[/][#9A8BB8]  (overridden by X)[/]", SettingsMenu.FieldLabel(SettingsField.LlmServers, data, _settings.ProfileDirectory, "X"));
         Assert.Equal("LLM request timeout (s)               [#EFE6FF]3600[/]", SettingsMenu.FieldLabel(SettingsField.LlmRequestTimeoutSeconds, data, _settings.ProfileDirectory, null));
         Assert.Equal("(none)", SettingsMenu.Mask(""));
         Assert.Equal("••••", SettingsMenu.Mask("abcd"));
@@ -940,7 +953,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.TtsOutput, data, _settings.ProfileDirectory));   // off by default
         Assert.Equal("1.2", SettingsMenu.FieldValue(SettingsField.TtsSpeed, data, _settings.ProfileDirectory));   // 1.0 until 2026-09-18
         Assert.Equal("1.25", SettingsMenu.Speed(1.25));
-        Assert.True(SettingsMenu.IsLlmField(SettingsField.LlmApiKey));
+        Assert.True(SettingsMenu.IsLlmField(SettingsField.LlmServers));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.TtsVoice));
         Assert.True(SettingsMenu.IsTtsField(SettingsField.TtsSpeed));
         Assert.True(SettingsMenu.IsTtsField(SettingsField.TtsOutput));
@@ -959,7 +972,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(
             new[]
             {
-                SettingsField.Profile, SettingsField.MemoryMode, SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmApiKey, SettingsField.LlmReasoning, SettingsField.LlmRequestTimeoutSeconds,
+                SettingsField.Profile, SettingsField.MemoryMode, SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmServers, SettingsField.LlmReasoning, SettingsField.LlmRequestTimeoutSeconds,
                 SettingsField.LlmTurnTimeoutSeconds, SettingsField.TtsOutput, SettingsField.TtsHttpUrl, SettingsField.TtsVoicePreset, SettingsField.TtsVoice, SettingsField.TtsVoice2,
                 SettingsField.TtsVoiceMix, SettingsField.TtsSpeed,
                 SettingsField.SttInput, SettingsField.SttWake, SettingsField.SttWakePhrase,
@@ -1192,7 +1205,7 @@ public partial class SettingsMenuTests : IDisposable
         // Ralph loop since 2026-12-05 (the user's order).
         Assert.Equal(new[] { SettingsField.PlanSizeLimit, SettingsField.PlanGapPasses, SettingsField.PlanGapCleanPasses, SettingsField.PlanGapAskUser, SettingsField.PlanGapStopTone, SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone, SettingsField.ConfirmFocusByChange, SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone }, SettingsMenu.TabFields[(int)SettingsTab.Plans]);
         // The Http tab: those six, in the order they had on the LLM tab (the scan mode and the key, the thinking rows, the sampling door and its switch).
-        Assert.Equal(new[] { SettingsField.LlmScanMode, SettingsField.LlmApiKey, SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace, SettingsField.LlmSamplingCards }, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted]);   // LLM sampling cards last (2026-12-07)   // before that: LLM reasoning estimate under preserve thinking since 2026-09-29;   // LLM sampling last (2026-09-28)
+        Assert.Equal(new[] { SettingsField.LlmScanMode, SettingsField.LlmServers, SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace, SettingsField.LlmSamplingCards }, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted]);   // LLM sampling cards last (2026-12-07)   // before that: LLM reasoning estimate under preserve thinking since 2026-09-29;   // LLM sampling last (2026-09-28)
         // The tool-compact row (2026-09-15): a picker under LLM offer tools, no reconnect, read at each turn.
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmToolCompactType));
         Assert.False(SettingsMenu.IsToggle(SettingsField.LlmToolCompactType));
@@ -1748,10 +1761,10 @@ public partial class SettingsMenuTests : IDisposable
         // The Common tab opens on the URL, the Http tab on the scan mode (2026-10-10; the scan mode above the URL, the LLM tab's first row, until then); the reconnecting LLM fields keep their enum order among them.
         Assert.Equal(SettingsField.LlmUrl, SettingsMenu.TabFields[(int)SettingsTab.Llm][0]);
         Assert.Equal(SettingsField.LlmScanMode, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][0]);
-        Assert.Equal([SettingsField.LlmApiKey], SettingsMenu.TabFields[(int)SettingsTab.SelfHosted].Where(SettingsMenu.IsLlmField));   // the Http tab's one reconnecting row
+        Assert.Equal([SettingsField.LlmServers], SettingsMenu.TabFields[(int)SettingsTab.SelfHosted].Where(SettingsMenu.IsLlmField));   // the Http tab's one reconnecting row
         // The reconnecting rows: the LLM tab's seven (the Common tab's six with the Http tab's key after the model, in the enum's order, since 2026-10-10; in three runs since 2026-10-01, rows 2 to 8 before), then the Anthropic API's four (2026-09-27; /settings' Claude tab's four above its last since 2026-10-03, below its first since 2026-10-10, below /claude's four later that day), then the
         // Embedded tab's, then the Claude Code server's switch (2026-09-30: the Claude tab's last row; its first since 2026-10-10, its second, under the executable, later that day), then Embedded VRAM only (2026-10-01), then Docker servers enabled (2026-10-02), then the OpenAI tab's five (2026-10-03).
-        Assert.Equal(Enum.GetValues<SettingsField>().Where(SettingsMenu.IsLlmField), SettingsMenu.TabFields[(int)SettingsTab.Llm].Where(SettingsMenu.IsLlmField).Take(2).Append(SettingsField.LlmApiKey).Concat(SettingsMenu.TabFields[(int)SettingsTab.Llm].Where(SettingsMenu.IsLlmField).Skip(2)).Concat(SettingsMenu.TabFields[(int)SettingsTab.Anthropic].Skip(5)).Concat(SettingsMenu.TabFields[(int)SettingsTab.Embedded].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedVramOnly or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedKvCache or SettingsField.EmbeddedCpuLayers)).OrderBy(f => f)).Append(SettingsField.ClaudeCodeServer).Append(SettingsField.EmbeddedVramOnly).Append(SettingsField.DockerServers).Concat(SettingsMenu.TabFields[(int)SettingsTab.OpenAI]).Append(SettingsField.EmbeddedKvCache));   // the KV cache last, a newcomer at the enum's end (2026-12-02)   // Docker servers enabled last (2026-10-02, the Docker tab's one reconnecting row); the Embedded LLM tab's rows all reconnect (2026-09-29) but the filter type, display only (later that day), and the HF download type (2026-09-30)
+        Assert.Equal(Enum.GetValues<SettingsField>().Where(SettingsMenu.IsLlmField), SettingsMenu.TabFields[(int)SettingsTab.Llm].Where(SettingsMenu.IsLlmField).Take(2).Append(SettingsField.LlmServers).Concat(SettingsMenu.TabFields[(int)SettingsTab.Llm].Where(SettingsMenu.IsLlmField).Skip(2)).Concat(SettingsMenu.TabFields[(int)SettingsTab.Anthropic].Skip(5)).Concat(SettingsMenu.TabFields[(int)SettingsTab.Embedded].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedVramOnly or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedKvCache or SettingsField.EmbeddedCpuLayers)).OrderBy(f => f)).Append(SettingsField.ClaudeCodeServer).Append(SettingsField.EmbeddedVramOnly).Append(SettingsField.DockerServers).Concat(SettingsMenu.TabFields[(int)SettingsTab.OpenAI]).Append(SettingsField.EmbeddedKvCache));   // the KV cache last, a newcomer at the enum's end (2026-12-02)   // Docker servers enabled last (2026-10-02, the Docker tab's one reconnecting row); the Embedded LLM tab's rows all reconnect (2026-09-29) but the filter type, display only (later that day), and the HF download type (2026-09-30)
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmScanMode) || SettingsMenu.IsTtsField(SettingsField.LlmScanMode) || SettingsMenu.IsVoiceField(SettingsField.LlmScanMode));
         Assert.False(SettingsMenu.IsToggle(SettingsField.LlmScanMode));
         Assert.Equal("LLM server scan mode", SettingsMenu.FieldName(SettingsField.LlmScanMode));
@@ -1769,7 +1782,12 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("(scan the local network)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmScanMode = "lan" }, _settings.ProfileDirectory));
         Assert.Equal("(not set; scan off)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmScanMode = "network" }, _settings.ProfileDirectory));   // an unknown mode reads as the default, disabled since 2026-09-29
         Assert.Equal("(not set; scan off)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData(), _settings.ProfileDirectory));   // a fresh profile
-        Assert.Equal("http://x/v1", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmScanMode = "lan", LlmUrl = "http://x/v1" }, _settings.ProfileDirectory));
+        Assert.Equal("self-hosted (http://x/v1)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmScanMode = "lan", LlmUrl = "http://x/v1" }, _settings.ProfileDirectory));   // 2026-12-09, Item #6
+        Assert.Equal("self-hosted (http://x/v1)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmUrl = "http://X" }, _settings.ProfileDirectory));   // a URL typed before: its /v1, the host lowercased
+        Assert.Equal("self-hosted: gaming PC (http://x:1234/v1)", SettingsMenu.FieldValue(SettingsField.LlmUrl,
+            new AppSettingsData { LlmUrl = "http://x:1234/v1", LlmServers = [new("http://x:1234/v1", "gaming PC")] }, _settings.ProfileDirectory));
+        Assert.Equal(NeonSidekick.Claude.ClaudeCliEndpoint.BaseUrl.ToString(), SettingsMenu.FieldValue(SettingsField.LlmUrl,
+            new AppSettingsData { LlmUrl = NeonSidekick.Claude.ClaudeCliEndpoint.BaseUrl.ToString() }, _settings.ProfileDirectory));   // Claude Code and the hosted APIs: raw, as before
         // The TTS tab (the user's order, 2026-09-16): the switch, the source, the server's URL, the voice preview (a toggle on by default, no reconnect: read at the next pick), then the voices, the mix and the speed.
         Assert.Equal(new[] { SettingsField.TtsOutput, SettingsField.TtsSource, SettingsField.TtsHttpUrl, SettingsField.TtsVoicePreview, SettingsField.TtsVoicePreset, SettingsField.TtsVoice, SettingsField.TtsVoice2, SettingsField.TtsVoiceMix, SettingsField.TtsSpeed }, SettingsMenu.TabFields[(int)SettingsTab.Tts]);
         Assert.Equal(Enum.GetValues<SettingsField>().Where(SettingsMenu.IsTtsField).OrderBy(f => f).ToArray(), SettingsMenu.TabFields[(int)SettingsTab.Tts].Where(f => f != SettingsField.TtsVoicePreview).OrderBy(f => f).ToArray());
@@ -2756,7 +2774,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal("lan", _settings.Current.LlmScanMode);
-        Assert.Contains("\n" + Head(SettingsTab.SelfHosted) + "\n  · 🖥️ LLM server scan mode: lan\n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            lan\n  LLM API key ", Output);   // whole names, the label column 32
+        Assert.Contains("\n" + Head(SettingsTab.SelfHosted) + "\n  · 🖥️ LLM server scan mode: lan\n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            lan\n  LLM servers ", Output);   // whole names, the label column 32
         Assert.Equal("(scan the local network)", SettingsMenu.FieldValue(SettingsField.LlmUrl, _settings.Current, _settings.ProfileDirectory));   // what the Common tab's blank URL row reads
         Assert.Equal(0, pane.FlowRow);
         pane.Dispose();
@@ -2769,7 +2787,7 @@ public partial class SettingsMenuTests : IDisposable
     {
         _overrides[SettingsField.LlmReasoning] = EnvironmentOverrides.LlmReasoningVariable;
         Down(5);
-        Push(Keys.Enter);                           // LLM reasoning (after LLM API key): the picker opens on none
+        Push(Keys.Enter);                           // LLM reasoning (after LLM servers): the picker opens on none
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // high
         Push(Keys.Escape);
 
@@ -3220,7 +3238,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.True(_menu.SaveServer(new Uri("http://127.0.0.1:8000/v1")));
         Assert.Equal("http://127.0.0.1:8000/v1", _settings.Current.LlmUrl);
         Assert.Equal("", _settings.Current.LlmModel);
-        Assert.Contains("  · 🖥️ LLM URL: http://127.0.0.1:8000/v1", Output);
+        Assert.Contains("  · 🖥️ LLM URL: self-hosted (http://127.0.0.1:8000/v1)", Output);   // 2026-12-09, Item #6
 
         _settings.Update(d => d.LlmModel = "new-model");
         Assert.False(_menu.SaveServer(new Uri("http://127.0.0.1:8000/v1")));
@@ -3862,7 +3880,7 @@ public partial class SettingsMenuTests : IDisposable
         // The Common tab (2026-10-10, the user's call; the LLM tab before): whole names, no row starting "Common ", in the LLM tab's five runs (2026-10-01, the user's call).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (probe local ports)\n  LLM model                 (first listed)\n  LLM reasoning             none\n  LLM one local model       on\n  \n" + MenuLayout.Heading("Tools and limits", 120) + "\n  LLM offer tools           on\n  LLM max tool iterations   10000 round trips\n  LLM request timeout (s)   3600\n  LLM turn timeout (s)      21600\n  \n" + MenuLayout.Heading("Context", 120) + "\n  LLM context length        (from the server)\n  LLM mid-turn usage        last-known\n  LLM max turns             auto\n  LLM auto compact (%)      90 %\n  LLM compact mode          summary\n  LLM compact keep recent   2 turns\n  LLM compact show summary  off\n  LLM tool compact mode     compact\n  \n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  LLM max images            20 pictures\n  LLM max images (MB)       24 MB\n  LLM fun verbs             off\n", 120);
         // The Http tab (2026-10-10): the six rows only an OpenAI-compatible HTTP server reads, whole names too, in three runs.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            local\n  LLM API key                     em•••\n  \n" + MenuLayout.Heading("Thinking", 120) + "\n  LLM preserve thinking           off\n  LLM reasoning estimate          tokenize\n  \n" + MenuLayout.Heading("Sampling", 120) + "\n  LLM sampling                    (server defaults)\n  LLM sampling from Hugging Face  off\n  LLM sampling cards              on\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            local\n  LLM servers                     none\n  \n" + MenuLayout.Heading("Thinking", 120) + "\n  LLM preserve thinking           off\n  LLM reasoning estimate          tokenize\n  \n" + MenuLayout.Heading("Sampling", 120) + "\n  LLM sampling                    (server defaults)\n  LLM sampling from Hugging Face  off\n  LLM sampling cards              on\n", 120);
         // The Plans tab (Automation from 2026-10-21, the user's ask, until 2026-12-05): the gap review, code audits, the shared row and the Ralph loop (the
         // user's order since 2026-12-05), off Common, padded to 29 (28 until Code audit low keeps streak, 2026-11-17; 32 until the rows lost "LLM " later on 2026-10-21).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Plan", 120) + "\n▸ Plan size limit              20,000 characters\n  \n" + MenuLayout.Heading("Gap review", 120) + "\n  Gap review max passes        5 passes\n  Gap review clean streak      1 pass\n  Gap review ask user          on\n  Gap review stop tone         silent\n  \n" + MenuLayout.Heading("Code audit", 120) + "\n  Code audit max passes        5 passes\n  Code audit clean streak      1 pass\n  Code audit low keeps streak  off\n  Code audit ask user          on\n  Code audit focus             all\n  Code audit web research      off\n  Code audit pass tool calls   40 tool calls\n  Code audit stop tone         silent\n  \n" + MenuLayout.Heading("Gap reviews and audits", 120) + "\n  Confirm focus by change      off\n  \n" + MenuLayout.Heading("Ralph loop", 120) + "\n  Ralph loop reviewer          any\n  Ralph loop checkpoint        off\n  Ralph loop max passes        auto (3 a step)\n  Ralph loop max step passes   4 passes\n  Ralph loop check timeout     600 s\n  Ralph loop token budget      no budget\n  Ralph loop stop tone         silent\n", 120);
@@ -6534,7 +6552,8 @@ public partial class SettingsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None, midTurn: false, words: "changed");
 
         Assert.True(url.Length > SettingsMenu.FoundValueCap);
-        string cutUrl = ScreenPane.Fit(url, SettingsMenu.FoundValueCap);
+        // The row reads the self-hosted form (2026-12-09, Item #6): the URL with its /v1, in self-hosted ( … ).
+        string cutUrl = ScreenPane.Fit(SettingsMenu.FieldValue(SettingsField.LlmUrl, _settings.Current, _settings.ProfileDirectory), SettingsMenu.FoundValueCap);
         Assert.EndsWith("…", cutUrl, StringComparison.Ordinal);
         Assert.Equal(SettingsMenu.FoundValueCap, TextCells.Width(cutUrl));
         var lines = Output.Split('\n');
@@ -6580,7 +6599,8 @@ public partial class SettingsMenuTests : IDisposable
         await _menu.ShowAsync(CancellationToken.None, midTurn: false, words: "keep message history");
 
         Assert.Contains(SettingsMenu.PaneLabel("/settings") + SectionRule.CountSeparator + "2", Output);
-        Assert.Contains(url + "  Default: ", Output);   // no pane: the value whole (2026-12-07)
+        // No pane: the value whole (2026-12-07); the self-hosted form (2026-12-09) is long enough that its Default wraps to the next line.
+        Assert.Contains(SettingsMenu.FieldValue(SettingsField.LlmUrl, _settings.Current, _settings.ProfileDirectory) + "  \n      Default: ", Output);
         Assert.Matches(@"  Keep message history +off +Default: on +Client › Chat", Output);
         Assert.Matches(@"· Keep message history +off +/settings › Client › Chat", Output);
     }

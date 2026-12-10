@@ -152,6 +152,8 @@ internal static class HelpFiles
             new(HelpFileScope.Profile, configs + Viewer.BrowserLinks.FileName, "the Browser window's links", "`/browser`"),
             new(HelpFileScope.Profile, configs + Emojis.EmojiPrefs.FileName, "the avatar picker's recent picks and last skin tone", "`/avatar`"),
             new(HelpFileScope.Profile, Join(Sessions.SessionStore.FolderName, Sessions.SessionStore.FileName), "the stored sessions and the input line's history", "`/sessions`"),
+            // A private conversation's crash record (2026-12-09, Item #5).
+            new(HelpFileScope.Profile, App.PrivateRecord.FolderName + "/", "a record of each running private conversation's files, so the next start cleans up after a crash as *Private pictures* says", "`/private`", SettingsField.PrivatePictures),
             new(HelpFileScope.Profile, Files.CheckpointStore.FolderName + "/", "the file checkpoints: the saved copies `/undo` and `/rewind` put back, one store per working folder", "`/undo`", SettingsField.FileCheckpoints),
             new(HelpFileScope.Profile, Join(Shopping.ShoppingStore.FolderName, Shopping.ShoppingStore.FileName), "the shopping list and the stores' layouts", "`/shopping`"),
             new(HelpFileScope.Profile, Files.WorkingDirectory.DefaultFolderName + "/", "the default working directory: where the file tools read and write unless *Working directory (cwd)* names another"),

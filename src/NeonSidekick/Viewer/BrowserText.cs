@@ -10,14 +10,19 @@ public static class BrowserText
     /// <summary>What a title says while a bot check waits on the user.</summary>
     public const string SolvingLead = "Bot check";
 
+    /// <summary>What a title says while the model drives the window (2026-12-09, the twinkling-stream plan's Item #1).</summary>
+    public const string DrivenLead = "Driven by the model";
+
     /// <summary>
     /// The window's title: the page's and the app's, <c>Example Domain · NeonSidekick browser</c>; while a bot check waits on the user
-    /// <c>Bot check · Just a moment... · NeonSidekick browser</c>. Pinned.
+    /// <c>Bot check · Just a moment... · NeonSidekick browser</c>; while the model drives it (<paramref name="driven"/>, 2026-12-09)
+    /// <c>Driven by the model · Example Domain · NeonSidekick browser</c>. A check's lead wins. Pinned.
     /// </summary>
-    public static string Title(string? pageTitle, bool solving)
+    public static string Title(string? pageTitle, bool solving, bool driven = false)
     {
         string page = string.IsNullOrWhiteSpace(pageTitle) ? "" : pageTitle.Trim() + " · ";
-        return (solving ? SolvingLead + " · " : "") + page + AppTitle;
+        string lead = solving ? SolvingLead + " · " : driven ? DrivenLead + " · " : "";
+        return lead + page + AppTitle;
     }
 
     /// <summary>No WebView2 Runtime on the machine.</summary>
@@ -106,6 +111,13 @@ public static class BrowserText
 
     /// <summary>A key the page has no button for.</summary>
     public const string RemoteNoSuchKey = "that key can't be sent: Enter, Backspace and Tab can";
+
+    /// <summary>The model's <c>browser_key</c> refused a key (2026-12-09, Item #1). Pinned.</summary>
+    public const string RemoteNoSuchModelKey =
+        "that key can't be sent: Enter, Escape, Tab, Backspace, Delete, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, PageUp, PageDown, Home and End can";
+
+    /// <summary>A press-and-hold from a sender that may not hold (the model's tools). Pinned.</summary>
+    public const string RemoteNoHold = "a held button can't be sent from here";
 
     // ── The Mac's window (2026-10-18, the Mac Browser plan: WebKit) ──
 

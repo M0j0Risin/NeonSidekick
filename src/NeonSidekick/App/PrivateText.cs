@@ -301,6 +301,31 @@ public static class PrivateText
     }
 
     /// <summary>
+    /// The next start's question about a private conversation that didn't end cleanly (2026-12-09, the twinkling-stream plan's Item #5: a crash, a
+    /// kill or a power loss skipped its end), under <c>Private pictures</c> <c>ask</c>; Keep or Delete as at an end. Pinned.
+    /// </summary>
+    public static string SweepQuestion(int pictures, int pdfs) =>
+        $"{Glyph} A private conversation that didn't end cleanly left {Count(pictures, pdfs, the: false)}. Keep {(pictures + pdfs == 1 ? "it" : "them")}?";
+
+    /// <summary>The sweep's line after it deleted a crashed private conversation's pictures (<c>delete</c>, or the question's Delete). Pinned.</summary>
+    public static string SweptDeletedLine(int pictures, int pdfs) =>
+        $"({Glyph} a private conversation that didn't end cleanly left {ResultCount(pictures, pdfs)}: deleted)";
+
+    /// <summary>The sweep's line after the question's Keep: they are the user's from here. Pinned.</summary>
+    public static string SweptKeptLine(int pictures, int pdfs) =>
+        $"({Glyph} kept {ResultCount(pictures, pdfs)} a private conversation that didn't end cleanly left)";
+
+    /// <summary>The log line when the sweep had nobody to ask (headless, a console without menus): left for a start that can ask.</summary>
+    public static string SweepLeftLogLine(int pictures, int pdfs) =>
+        $"A private conversation that didn't end cleanly left {Count(pictures, pdfs, the: false)}; nobody to ask, so they wait for a start that can ask.";
+
+    /// <summary>The log line for a record that doesn't parse (left where it is).</summary>
+    public static string RecordUnreadableLogLine(string name) => $"A private conversation's record can't be read and is left: {name}";
+
+    /// <summary>The log line when the record couldn't be written, read or removed.</summary>
+    public static string RecordFailedLogLine(string kind) => $"A private conversation's record couldn't be written or read ({kind}).";
+
+    /// <summary>
     /// At the app's exit, after the alternate buffer: the files left, the open ones apart from the ones a delete failed on (2026-11-26), and the
     /// favorites kept and the pictures kept because the favorites couldn't be read (2026-11-29, review #74). Null with none of these. Pinned.
     /// </summary>

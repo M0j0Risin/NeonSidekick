@@ -934,6 +934,52 @@ internal sealed partial class ChatScreen
         }
     }
 
+    /// <summary>
+    /// The profile's crash records swept (2026-12-09, the twinkling-stream plan's Item #5): a private conversation a crash, kill or power loss cut short
+    /// finished as its end would have, its question (under <c>ask</c>) on the pane. Its lines as notices. Never throws.
+    /// </summary>
+    private async Task SweepPrivateRecordsAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> lines;
+        try
+        {
+            lines = await PrivateRecordSweep.RunAsync(_settings.ProfileDirectory, (pictures, pdfs) => AskSweptPicturesAsync(pictures, pdfs, cancellationToken), _checkpoints,
+                path => FavoritesSnapshotNow().Guard(path), IsHeldOpen).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn(PrivateText.Category, PrivateText.RecordFailedLogLine(ex.GetType().Name), ex);
+            return;
+        }
+
+        foreach (string line in lines)
+        {
+            _transcript.Notice(line);
+        }
+    }
+
+    /// <summary>
+    /// The sweep's question: Keep or Delete, as the end's (<see cref="AskPrivatePicturesAsync"/>'s menu path: the start has no page request in hand).
+    /// Null when nobody could be asked (the pictures wait for a start that can ask); Esc or a cancel keeps.
+    /// </summary>
+    private async Task<bool?> AskSweptPicturesAsync(int pictures, int pdfs, CancellationToken cancellationToken)
+    {
+        if (!_menu.CanShowMenus())
+        {
+            return null;
+        }
+
+        try
+        {
+            int? picked = await _menu.ChooseAsync(PicturesPage(PrivateText.SweepQuestion(pictures, pdfs), PrivateText.PicturesCaption(pictures + pdfs)), cancellationToken).ConfigureAwait(false);
+            return picked == 1;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     private static MenuPage PicturesPage(string question, string caption) =>
         new MenuPage(question, [PrivateText.KeepRow, PrivateText.DeleteRow], PrivateText.PicturesHint)
         {

@@ -112,16 +112,17 @@ public sealed class DockerServerHost : IDockerServers
     public const int ExitTailLines = 5;
 
     private readonly DockerSession _docker;
-    private readonly Func<Uri, CancellationToken, Task<ProbeResult>> _probe;
+    private readonly Func<Uri, string, CancellationToken, Task<ProbeResult>> _probe;
     private readonly TimeProvider _time;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     /// <param name="docker">The engine door; owned (disposed with the host).</param>
-    /// <param name="probe">Asks a base URL for its model list (<see cref="LlmEndpointProbe.ProbeAsync"/>): never throws.</param>
+    /// <param name="probe">Asks a container's published base URL for its model list (<see cref="LlmEndpointProbe.ProbeAsync"/>): never throws. The
+    /// container's name comes with it (2026-12-09, Item #6), since the loopback URL names none and the key is the container's own entry's.</param>
     /// <param name="time">The clock the waits are measured on.</param>
     /// <param name="delay">How a wait is waited; null = <see cref="Task.Delay(TimeSpan, TimeProvider, CancellationToken)"/> on <paramref name="time"/>. Tests advance a manual clock instead.</param>
-    public DockerServerHost(DockerSession docker, Func<Uri, CancellationToken, Task<ProbeResult>> probe, TimeProvider? time = null, Func<TimeSpan, CancellationToken, Task>? delay = null)
+    public DockerServerHost(DockerSession docker, Func<Uri, string, CancellationToken, Task<ProbeResult>> probe, TimeProvider? time = null, Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         _docker = docker ?? throw new ArgumentNullException(nameof(docker));
         _probe = probe ?? throw new ArgumentNullException(nameof(probe));
@@ -519,7 +520,7 @@ public sealed class DockerServerHost : IDockerServers
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var answers = await Task.WhenAll(urls.Select(u => _probe(u, cancellationToken))).ConfigureAwait(false);
+            var answers = await Task.WhenAll(urls.Select(u => _probe(u, target.Name, cancellationToken))).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             for (int i = 0; i < answers.Length; i++)
             {

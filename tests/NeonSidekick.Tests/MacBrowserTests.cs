@@ -793,7 +793,9 @@ public class MacBrowserTests
         }
 
         Assert.Equal(((ushort)36, "\r"), MacBrowserRules.KeyOf("Enter"));
-        Assert.Null(MacBrowserRules.KeyOf("Escape"));
+        Assert.Equal(((ushort)53, "\u001b"), MacBrowserRules.KeyOf("Escape"));   // the model's (2026-12-09); the Web UI's Check still refuses it
+        Assert.Equal(((ushort)49, " "), MacBrowserRules.KeyOf("Space"));
+        Assert.Null(MacBrowserRules.KeyOf("F5"));
     }
 
     [Fact]

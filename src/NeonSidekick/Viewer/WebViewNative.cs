@@ -129,6 +129,7 @@ internal static unsafe partial class WebViewNative
     private const int PutAreHostObjectsAllowedSlot = 16;
     private const int PutIsZoomControlEnabledSlot = 18;
     private const int NavigationGetUriSlot = 3;
+    private const int NavigationGetIsRedirectedSlot = 5;   // ICoreWebView2NavigationStartingEventArgs: 3 get_Uri, 4 get_IsUserInitiated, 5 get_IsRedirected
     private const int NavigationPutCancelSlot = 8;
     private const int TryGetWebMessageAsStringSlot = 5;
     private const int NewWindowGetUriSlot = 3;
@@ -454,6 +455,9 @@ internal static unsafe partial class WebViewNative
     // ── Event arguments ──────────────────────────────────────────────────────
 
     internal static string? NavigationUri(nint args) => GetString(args, NavigationGetUriSlot);
+
+    /// <summary>Whether a navigation is a redirect of the one before it (2026-12-09, the driven window counts pages, not hops).</summary>
+    internal static bool NavigationIsRedirected(nint args) => GetFlag(args, NavigationGetIsRedirectedSlot);
 
     internal static int CancelNavigation(nint args) =>
         ((delegate* unmanaged<nint, int, int>)Slot(args, NavigationPutCancelSlot))(args, 1);

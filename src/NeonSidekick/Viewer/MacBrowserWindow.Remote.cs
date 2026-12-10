@@ -105,11 +105,6 @@ internal sealed partial class MacBrowserWindow
         var (x, y) = MacBrowserRules.PointIn(input.X, input.Y, bounds.Width, bounds.Height);
         switch (input.Kind)
         {
-            case BrowserInputKind.Tap:
-                Mouse(InMouseMoved, x, y);
-                Mouse(InMouseDown, x, y);
-                Mouse(InMouseUp, x, y);
-                return true;
             case BrowserInputKind.Down:
                 Mouse(InMouseMoved, x, y);
                 Mouse(InMouseDown, x, y);
@@ -125,6 +120,31 @@ internal sealed partial class MacBrowserWindow
                 Mouse(InMouseUp, x, y);
                 check.Held = null;
                 _release.Stop();
+                return true;
+            default:
+                return SendTo(input);
+        }
+    }
+
+    /// <summary>
+    /// A tap, a scroll, a text or a key sent into the view (2026-12-09, split out for the model's drive, Item #1): the gate and the limits are the
+    /// callers' — the bot check's <see cref="SendInput"/> and the drive's <c>DriveInputAsync</c>. Holds stay the bot check's.
+    /// </summary>
+    private bool SendTo(BrowserInput input)
+    {
+        if (_web == 0)
+        {
+            return false;
+        }
+
+        var bounds = SendRect(_web, Sel("bounds"));
+        var (x, y) = MacBrowserRules.PointIn(input.X, input.Y, bounds.Width, bounds.Height);
+        switch (input.Kind)
+        {
+            case BrowserInputKind.Tap:
+                Mouse(InMouseMoved, x, y);
+                Mouse(InMouseDown, x, y);
+                Mouse(InMouseUp, x, y);
                 return true;
             case BrowserInputKind.Scroll:
                 MacBrowserKit.Run(_web, ScrollScript(input));

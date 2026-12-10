@@ -4,8 +4,10 @@ using NeonSidekick.Sql;
 namespace NeonSidekick.Settings;
 
 /// <summary>
-/// The six secrets a <c>profile.json</c> keeps — <see cref="AppSettingsData.LlmApiKey"/>, <see cref="AppSettingsData.AnthropicApiKey"/>,
-/// <see cref="AppSettingsData.OpenAIApiKey"/> (2026-10-03), <see cref="AppSettingsData.HomeAssistantToken"/>, <see cref="AppSettingsData.YouTubeApiKey"/> (2026-10-05)
+/// The secrets a <c>profile.json</c> keeps — <see cref="AppSettingsData.LlmApiKey"/> (an older profile's, and the variable's), each
+/// <see cref="AppSettingsData.LlmServers"/> entry's key and <see cref="AppSettingsData.LlmServersPendingKey"/> (2026-12-09, Item #6),
+/// <see cref="AppSettingsData.AnthropicApiKey"/>, <see cref="AppSettingsData.OpenAIApiKey"/> (2026-10-03), <see cref="AppSettingsData.HomeAssistantToken"/>,
+/// <see cref="AppSettingsData.YouTubeApiKey"/> (2026-10-05), <see cref="AppSettingsData.WebMetasearchBraveApiKey"/>, <see cref="AppSettingsData.HuggingFaceApiKey"/>
 /// and <see cref="AppSettingsData.WebUiToken"/> (2026-10-14, the Web UI's sign-in token) — encrypted with DPAPI for this Windows user on this machine
 /// (<see cref="WindowsCredentials.Protect"/>: <c>dpapi:</c> and the blob; on a Mac <c>keychain:</c>, under the app's key in the macOS Keychain,
 /// 2026-11-03, the docs pass). The Claude key was first (2026-09-27), the Home
@@ -32,6 +34,7 @@ public static class SettingsSecrets
         (nameof(AppSettingsData.YouTubeApiKey), ""),
         (nameof(AppSettingsData.WebMetasearchBraveApiKey), ""),
         (nameof(AppSettingsData.HuggingFaceApiKey), ""),
+        (nameof(AppSettingsData.LlmServersPendingKey), ""),
     ];
 
     /// <summary>
@@ -128,6 +131,25 @@ public static class SettingsSecrets
         if (NeedsProtecting(data.WebUiToken))
         {
             changed |= Swap(data.WebUiToken, v => data.WebUiToken = v, ref error);
+        }
+
+        if (NeedsProtecting(data.LlmServersPendingKey))
+        {
+            changed |= Swap(data.LlmServersPendingKey, v => data.LlmServersPendingKey = v, ref error);
+        }
+
+        // The saved servers' own keys (2026-12-09, Item #6): a nested list, so beside Keys rather than in it; each entry replaced whole.
+        if (data.LlmServers is { } servers)
+        {
+            for (int i = 0; i < servers.Count; i++)
+            {
+                var entry = servers[i];
+                if (NeedsProtecting(entry.ApiKey) && entry.ApiKey!.Trim() != Llm.LlmEndpoint.DefaultApiKey)
+                {
+                    int at = i;
+                    changed |= Swap(entry.ApiKey, v => servers[at] = entry with { ApiKey = v }, ref error);
+                }
+            }
         }
 
         if (error is not null)

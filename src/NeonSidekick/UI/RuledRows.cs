@@ -90,8 +90,12 @@ internal sealed class RuledRows
     /// under the grid) are group g's blocks drawn after its rows, each with one blank row above it; a tail never makes a group show by itself. The
     /// blocks, tails and blanks are <see cref="Notes"/>, never items.
     /// </summary>
+    /// <param name="spaced">
+    /// Groups with no heading that still get one blank row before them (2026-12-09, Item #6: <c>/server</c>'s Self-hosted action rows under their servers,
+    /// the user's ask), a note, never an item.
+    /// </param>
     public static RuledRows Of(IReadOnlyList<IReadOnlyList<string>> groups, IReadOnlyList<string?>? headings, IReadOnlyList<IReadOnlyList<IReadOnlyList<string>>?>? leads, bool gap,
-        IReadOnlyList<IReadOnlyList<IReadOnlyList<string>>?>? tails = null)
+        IReadOnlyList<IReadOnlyList<IReadOnlyList<string>>?>? tails = null, IReadOnlySet<int>? spaced = null)
     {
         ArgumentNullException.ThrowIfNull(groups);
         var rows = new List<string>();
@@ -118,6 +122,11 @@ internal sealed class RuledRows
 
                 rules.Add(rows.Count);
                 rows.Add(SectionRule.Markup(heading));
+            }
+            else if (spaced?.Contains(g) == true && rows.Count > 0)
+            {
+                notes.Add(rows.Count);
+                rows.Add("");
             }
 
             bool firstBlock = true;

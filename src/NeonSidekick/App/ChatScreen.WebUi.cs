@@ -1291,7 +1291,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        bool window = !external && Web.OpenLinksIn.Resolve(effective) == Web.OpenLinksInKind.BrowserWindow && _browserWindow is { } browser && browser.Unavailable() is null;
+        bool window = !external && Web.OpenLinksIn.UsesWindow(Web.OpenLinksIn.Resolve(effective)) && _browserWindow is { } browser && browser.Unavailable() is null;
         bool once = window
             ? Viewer.BrowserPrivacy.Resolve(effective) == Viewer.BrowserPrivacyKind.KeepHistory
             : Web.WebSignInMode.Resolve(effective) == Web.WebSignInModeKind.OneTimeLink;

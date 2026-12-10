@@ -4678,4 +4678,36 @@ public class AssistantTests
         Assert.Equal(warm[0].Text, client.Requests[1][0].Text);   // the turn's prefix is the one warmed
         Assert.DoesNotContain(history.Messages, m => m.Text == Assistant.WarmUserText);
     }
+
+    /// <summary>A driven page's answer, numbered per call (the twinkling-stream plan's Item #4).</summary>
+    private sealed class PageTool : AIFunction
+    {
+        private int _calls;
+
+        public override string Name => "browser_read";
+
+        public override JsonElement JsonSchema { get; } = NeonSidekick.Llm.Tools.ToolSchema.Parse("""{"type":"object","properties":{}}""");
+
+        protected override ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken) =>
+            new(NeonSidekick.Web.BrowserControlText.PageMarker + "Page " + (++_calls).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + "\n[1] link ⟪More⟫\n[2] button ⟪Go⟫");
+    }
+
+    [Fact]
+    public async Task ABrowserPageAnswer_CutsTheOlderOne_InTheNextRequest()
+    {
+        var (client, _, assistant) = Build([new PageTool()]);
+        client.Enqueue(FakeChatClient.Call("p1", "browser_read", new Dictionary<string, object?>()));
+        client.Enqueue(FakeChatClient.Call("p2", "browser_read", new Dictionary<string, object?>()));
+        client.EnqueueText("Read twice.");
+
+        await Run(assistant, "read the page twice");
+
+        string[] InRequest(int n) =>
+            [.. client.Requests[n].SelectMany(m => m.Contents.OfType<FunctionResultContent>()).Select(r => r.Result?.ToString() ?? "")];
+        Assert.Equal([NeonSidekick.Web.BrowserControlText.PageMarker + "Page 1\n[1] link ⟪More⟫\n[2] button ⟪Go⟫"], InRequest(1));
+        string[] third = InRequest(2);
+        Assert.Equal(NeonSidekick.Web.BrowserControlText.PageMarker + "Page 1\n" + NeonSidekick.Web.BrowserControlText.Superseded, third[0]);
+        Assert.EndsWith("Page 2\n[1] link ⟪More⟫\n[2] button ⟪Go⟫", third[1], StringComparison.Ordinal);
+    }
 }

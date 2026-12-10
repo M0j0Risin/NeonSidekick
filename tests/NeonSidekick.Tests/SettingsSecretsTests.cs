@@ -60,14 +60,14 @@ public class SettingsSecretsTests
     }
 
     [Fact]
-    public void KeyOf_DecryptsTheLlmKey_PassesPlainThrough_AndAnUnreadableOneIsThePlaceholder()
+    public void KeyOf_DecryptsAServersKey_PassesPlainThrough_AndAnUnreadableOneIsThePlaceholder()
     {
-        Assert.Equal("k", LlmEndpoint.KeyOf(new AppSettingsData { LlmApiKey = "k" }));
-        Assert.Equal("", LlmEndpoint.KeyOf(new AppSettingsData { LlmApiKey = "" }));   // blank as before: the callers default it
-        Assert.Equal(LlmEndpoint.DefaultApiKey, LlmEndpoint.KeyOf(new AppSettingsData { LlmApiKey = WindowsCredentials.ProtectedPrefix + "bm90IGEgYmxvYg==" }));
+        Assert.Equal("k", LlmEndpoint.KeyOf("k", "gaming PC"));
+        Assert.Equal(LlmEndpoint.DefaultApiKey, LlmEndpoint.KeyOf("", "gaming PC"));   // blank is the placeholder (2026-12-09: one stored value)
+        Assert.Equal(LlmEndpoint.DefaultApiKey, LlmEndpoint.KeyOf(WindowsCredentials.ProtectedPrefix + "bm90IGEgYmxvYg==", "gaming PC"));
         if (OperatingSystem.IsWindows())
         {
-            Assert.Equal("sk-real", LlmEndpoint.KeyOf(new AppSettingsData { LlmApiKey = SettingsSecrets.Protect("sk-real", out _) }));
+            Assert.Equal("sk-real", LlmEndpoint.KeyOf(SettingsSecrets.Protect("sk-real", out _), "gaming PC"));
         }
     }
 }

@@ -173,6 +173,8 @@ public static class SettingsTransferText
     /// </summary>
     public static string SettingLabel(string key) =>
         key == nameof(Settings.AppSettingsData.WebUiToken) ? "Web UI token"
+        // An older profile's single key and the pending key (2026-12-09, Item #6): both are the saved LLM servers' keys now.
+        : key is nameof(Settings.AppSettingsData.LlmApiKey) or nameof(Settings.AppSettingsData.LlmServersPendingKey) ? SettingsMenu.FieldName(SettingsField.LlmServers)
         : Enum.TryParse(key, ignoreCase: false, out SettingsField field) && !int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) ? SettingsMenu.FieldName(field)
         : key;
 

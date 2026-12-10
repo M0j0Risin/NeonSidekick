@@ -51,6 +51,73 @@ public sealed class PrivateConversation
     private readonly List<string> _tempCopies = new();
     private readonly List<string> _owed = new();
     private readonly List<string> _checkpoints = new();
+    private PrivateRecord? _record;
+    private volatile bool _recording;
+
+    /// <summary>
+    /// The crash record (2026-12-09, the twinkling-stream plan's Item #5): written whole at <see cref="Enter"/> and on every list change while private,
+    /// and settled at the end (<see cref="DeleteFiles"/>, <see cref="DeleteOwed"/>, <see cref="Leave"/>): removed, or left with only the owed files so
+    /// the next start retries them. Set per profile; the one it replaces is flushed and let go. Null, none is kept (the sweep's own conversations).
+    /// </summary>
+    public PrivateRecord? Record
+    {
+        get => _record;
+        set
+        {
+            var old = Interlocked.Exchange(ref _record, value);
+            if (ReferenceEquals(old, value))
+            {
+                return;
+            }
+
+            old?.Dispose();
+            value?.Attach(Snapshot);
+            value?.Changed(now: true);
+        }
+    }
+
+    /// <summary>The record's content now: the whole lists while private, else only the owed files, else null (no record).</summary>
+    private PrivateRecordFile? Snapshot()
+    {
+        var state = _state;
+        var me = NeonSidekick.Files.OwnerLock.Me;
+        lock (_gate)
+        {
+            bool live = _recording && state.Id.Length > 0;
+            if (!live && _owed.Count == 0)
+            {
+                return null;
+            }
+
+            return new PrivateRecordFile
+            {
+                Pid = me.ProcessId,
+                Started = me.Started,
+                Host = me.Host,
+                Machine = me.Machine,
+                Stretch = live ? state.Id : "",
+                Pictures = PrivatePictures.Name(live ? state.Pictures : PrivatePicturesMode.Keep),
+                PictureFiles = live ? [.. _pictures] : [],
+                TempCopies = live ? [.. _tempCopies] : [],
+                SpillLogs = live ? [.. _spillLogs] : [],
+                Owed = [.. _owed],
+                Checkpoints = live ? [.. _checkpoints] : [],
+            };
+        }
+    }
+
+    /// <summary>The record told of a change: while private, or for an owed file at any time.</summary>
+    private void Recorded(bool owed = false)
+    {
+        if (_recording)
+        {
+            _record?.Changed();
+        }
+        else if (owed)
+        {
+            _record?.Changed(now: true);   // rare outside private (a late picture after an end): written at once
+        }
+    }
 
     /// <summary>
     /// One stretch's state, swapped whole by <see cref="Enter"/> and <see cref="Leave"/> (2026-11-26, the review's #86): a Kestrel read, or
@@ -105,6 +172,9 @@ public sealed class PrivateConversation
             PrivateMode.HideLog = true;
         }
 
+        // What came before the switch is the conversation's too: the whole lists, written now.
+        _recording = true;
+        _record?.Changed(now: true);
         return id;
     }
 
@@ -116,6 +186,11 @@ public sealed class PrivateConversation
     {
         _state = StretchState.None;
         PrivateMode.Active = false;
+        if (_recording)
+        {
+            _recording = false;
+            _record?.Changed(now: true);
+        }
     }
 
     /// <summary>The log's hide switch off: the ended conversation's jobs have stopped. Never while another stretch is on and hides.</summary>
@@ -161,6 +236,8 @@ public sealed class PrivateConversation
         {
             _checkpoints.Add(id);
         }
+
+        Recorded();
     }
 
     /// <summary>The checkpoints made while private, taken for the end's removal (the list emptied).</summary>
@@ -188,6 +265,8 @@ public sealed class PrivateConversation
                 _owed.Add(path);
             }
         }
+
+        Recorded(owed: true);
     }
 
     /// <summary>The owed files deleted (the exit's try, private or not): the ones still failing, kept owed.</summary>
@@ -206,6 +285,7 @@ public sealed class PrivateConversation
             Owe(path);
         }
 
+        _record?.Changed(now: true);   // none left owed: the record goes
         return failed;
     }
 
@@ -253,6 +333,8 @@ public sealed class PrivateConversation
                 _pictures.Add(path);
             }
         }
+
+        Recorded();
     }
 
     /// <summary>Whether <paramref name="path"/> is one of the conversation's pictures (a picture-menu edit of it becomes one too).</summary>
@@ -276,6 +358,8 @@ public sealed class PrivateConversation
         {
             _spillLogs.Add(path);
         }
+
+        Recorded();
     }
 
     /// <summary>A temp copy made for this conversation (deleted when private ends, whatever <c>Private pictures</c> says).</summary>
@@ -286,6 +370,8 @@ public sealed class PrivateConversation
         {
             _tempCopies.Add(path);
         }
+
+        Recorded();
     }
 
     /// <summary>
@@ -415,6 +501,9 @@ public sealed class PrivateConversation
             }
         }
 
+        // The end is done with the files: the record keeps only what is still owed (a picture held open stays the user's, as today), or goes.
+        _recording = false;
+        _record?.Changed(now: true);
         return new PrivateFilesResult(deletedPictures, deletedPdfs, open, failed, favorites, unsure);
     }
 

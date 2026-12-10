@@ -2823,6 +2823,16 @@ public sealed class Assistant
             // The pictures the iteration fetched, in one carrier after the results (none for none), crediting the tools that fetched them (2026-09-24).
             _history.AddToolImages(fetched, string.Join(" and ", fetchers));
 
+            // An older driven-page answer cut to its first line once a newer one is in (2026-12-09, the twinkling-stream plan's Item #4).
+            if (results.Any(r => r is FunctionResultContent { Result: string text } && text.StartsWith(Web.BrowserControlText.PageMarker, StringComparison.Ordinal)))
+            {
+                var (pages, stubbedPages) = ConversationCompactor.StubSupersededBrowserPages(_history.Messages);
+                if (stubbedPages > 0)
+                {
+                    _history.Replace(pages);
+                }
+            }
+
             // The mid-turn guard, after the iteration's results are in: they are the last
             // iteration a prune keeps, and a stop leaves no call unanswered. It judges the next request —
             // the reported usage (the reply's own tokens among it) plus the results and pictures just appended. Since 2026-10-18 every test
@@ -2956,7 +2966,7 @@ public sealed class Assistant
         // The earlier copies of a plan go first (2026-10-18, StubSupersededPlans), and the prune reads what that left, so one
         // Replace keeps both steps' stubs; the superseded arguments sit in the entries, so they are counted there and only once.
         var entries = new List<ConversationCompactor.PrunedEntry>();
-        var (superseded, supersededPruned, _) = ConversationCompactor.StubSupersededPlans(_history.Messages, entries);
+        var (superseded, supersededPruned, _) = ConversationCompactor.StubSupersededPlans(ConversationCompactor.StubSupersededBrowserPages(_history.Messages, entries).Messages, entries);
         var (shrunk, pruned) = ConversationCompactor.PruneRecent(superseded, guard.ProtectSkills, entries);
         pruned += supersededPruned;
         if (overflow && !ThinkingInFlightOnly)

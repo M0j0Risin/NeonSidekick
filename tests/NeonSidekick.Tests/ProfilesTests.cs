@@ -442,7 +442,8 @@ public class ProfilesTests : IDisposable
             YouTubeApiKey = "dpapi:yt",
             WebMetasearchBraveApiKey = "dpapi:brave",
             HuggingFaceApiKey = "dpapi:hf",
-            LlmApiKey = "dpapi:llm",
+            LlmServers = [new SelfHostedServer("http://192.168.1.101:1234/v1", "gaming PC", "dpapi:llm")],   // the saved servers and their keys (2026-12-09)
+            LlmServersPendingKey = "dpapi:pending",
             ModelAvatar = "🦊",
             UserAvatar = "🦉",
             WebUiToken = "dpapi:web",
@@ -468,7 +469,8 @@ public class ProfilesTests : IDisposable
         Assert.Equal(JsonSerializer.Serialize(expected, SettingsJsonContext.Default.AppSettingsData), JsonSerializer.Serialize(kept, SettingsJsonContext.Default.AppSettingsData));
         Assert.Equal("http://comfy:8188", kept.ComfyUrl);
         Assert.Equal("dpapi:abc", kept.AnthropicApiKey);   // as stored
-        Assert.Equal("dpapi:llm", kept.LlmApiKey);      // joined the list later that day
+        Assert.Equal("dpapi:llm", Assert.Single(kept.LlmServers!).ApiKey);   // the single key joined the list later that day; each server's own since 2026-12-09
+        Assert.Equal("dpapi:pending", kept.LlmServersPendingKey);
         Assert.Equal("", kept.WorkingDirectory);
         Assert.Equal("dpapi:ha", kept.HomeAssistantToken);   // the Home Assistant pair (2026-09-28)
         Assert.Equal("dpapi:oa", kept.OpenAIApiKey);   // the OpenAI API key (2026-10-03)
@@ -486,7 +488,7 @@ public class ProfilesTests : IDisposable
         Assert.Equal("desk", Assert.Single(kept.MonitorSetups!).Name);   // this PC's saved monitor setups (2026-11-30); the profile's pick among them is a plain setting
         Assert.Null(kept.MonitorProfileSetup);
         Assert.Equal(0, kept.SessionRetentionDays);   // review #2
-        Assert.Equal(28, Profiles.ResetKeptSettings.Length);   // the session retention 2026-12-06;   // the Hugging Face API key 2026-12-05, the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07, the monitor setups 2026-11-30, the shell isolation read folders later that day
+        Assert.Equal(30, Profiles.ResetKeptSettings.Length);   // the LLM servers and the pending key 2026-12-09; the session retention 2026-12-06;   // the Hugging Face API key 2026-12-05, the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07, the monitor setups 2026-11-30, the shell isolation read folders later that day
         Assert.Contains(nameof(AppSettingsData.ShellIsolationReadFolders), Profiles.ResetKeptSettings);   // this PC's paths, kept on a plain reset (2026-11-30); isolation itself goes back to off
         Assert.DoesNotContain(nameof(AppSettingsData.WebMetasearchEngines), Profiles.ResetKeptSettings);   // nothing hard to re-enter: a reset turns all five back on (2026-11-06, the user's call)
         Assert.DoesNotContain(nameof(AppSettingsData.WebMetasearchSafeSearch), Profiles.ResetKeptSettings);   // and returns it to off
@@ -585,7 +587,7 @@ public class ProfilesTests : IDisposable
     [Fact]
     public void CopySettings_CopiesEverySetting_ButTheTargetsWorkingDirectory_AndNoSidekickFile()
     {
-        Profiles.Create(_dir, "home", new AppSettingsData { LlmModel = "home-model", LlmApiKey = "dpapi:AQA", SessionNamingMode = "first-line", WorkingDirectory = @"C:\home-sandbox", ModelAvatar = "🦊", ShortcutOffered = true });
+        Profiles.Create(_dir, "home", new AppSettingsData { LlmModel = "home-model", LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "dpapi:AQA")], SessionNamingMode = "first-line", WorkingDirectory = @"C:\home-sandbox", ModelAvatar = "🦊", ShortcutOffered = true });
         Profiles.Create(_dir, "work", new AppSettingsData { LlmModel = "work-model", WorkingDirectory = @"C:\work-sandbox", ModelAvatar = "🐙" });
         File.WriteAllText(Path.Combine(Profiles.Directory(_dir, "home"), PersonaFile.FileName), "You are Rex.");
 
@@ -593,7 +595,7 @@ public class ProfilesTests : IDisposable
 
         var work = Profiles.ReadProfileFile(Profiles.ProfileFile(_dir, "work"));
         Assert.Equal("home-model", work.LlmModel);
-        Assert.Equal("dpapi:AQA", work.LlmApiKey);   // as stored
+        Assert.Equal("dpapi:AQA", Assert.Single(work.LlmServers!).ApiKey);   // as stored (each server's own key since 2026-12-09)
         Assert.Equal("first-line", work.SessionNamingMode);
         Assert.Equal(@"C:\work-sandbox", work.WorkingDirectory);
         Assert.Equal("🐙", work.ModelAvatar);   // the target's own face (2026-10-10)

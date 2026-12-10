@@ -1,0 +1,165 @@
+using System.Globalization;
+
+namespace NeonSidekick.Llm;
+
+/// <summary>The saved LLM servers' words (2026-12-09, the twinkling-stream plan's Item #6): the list, its rows and pages, the picker's rows. Pinned by tests.</summary>
+public static class LlmServerText
+{
+    /// <summary>The display word for a server that isn't a sentinel or a hosted API (reserved as a name).</summary>
+    public const string SelfHostedWord = "self-hosted";
+
+    /// <summary>The setting's and the manager pane's name.</summary>
+    public const string ListName = "LLM servers";
+
+    /// <summary>The picker's action row that types a URL.</summary>
+    public const string TypeUrlRow = "+ Type a URL…";
+
+    /// <summary>The picker's action row that opens the manager pane.</summary>
+    public const string ManageRow = "⚙️ Manage servers…";
+
+    /// <summary>The manager pane's first row.</summary>
+    public const string AddRow = "+ Add a server…";
+
+    /// <summary>The Docker containers' key-only entries' heading in the manager pane.</summary>
+    public const string DockerHeading = "Docker";
+
+    /// <summary>The mark of an entry with a key.</summary>
+    public const string KeyGlyph = "🔑";
+
+    /// <summary>The dim word of an entry without one.</summary>
+    public const string NoKey = "no key";
+
+    /// <summary>The footer's word for an entry with a key.</summary>
+    public const string KeySet = "key set";
+
+    /// <summary>The footer's word for a saved server.</summary>
+    public const string Saved = "saved";
+
+    /// <summary>The footer's word for a server only the scan found.</summary>
+    public const string FoundByScan = "found by the scan";
+
+    /// <summary>A server that answered 401 or 403, in the picker's detail column.</summary>
+    public const string NeedsKeyDetail = "needs a key · Enter adds it";
+
+    /// <summary>A saved loopback server under scan mode <c>lan</c>, which leaves this machine's servers out.</summary>
+    public const string LoopbackOffUnderLan = "this machine's servers are left out under scan mode lan";
+
+    /// <summary>The manager pane's hint (no typed filter there, so plain keys).</summary>
+    public const string ListHint = "Enter = add, or change the server · u = use · Del = remove · Esc = back";
+
+    /// <summary>A server's page's hint.</summary>
+    public const string PageHint = "Enter = change · Esc = back";
+
+    /// <summary>A server's page's rows.</summary>
+    public const string UrlRow = "URL";
+
+    /// <summary>The page's name row.</summary>
+    public const string NameRow = "Name";
+
+    /// <summary>The page's key row.</summary>
+    public const string KeyRow = "API key";
+
+    /// <summary>The key row's value with a key.</summary>
+    public const string KeyStored = "(set, encrypted)";
+
+    /// <summary>The key row's or the name row's value with none.</summary>
+    public const string NoneValue = "(none)";
+
+    /// <summary>The page's action that makes it the server in use.</summary>
+    public const string UseRow = "Use this server";
+
+    /// <summary>The page's action that removes it.</summary>
+    public const string RemoveRow = "Remove";
+
+    /// <summary>The edit slot's crumb under <c>/server</c>.</summary>
+    public const string TypeUrlCrumb = "Type a URL";
+
+    /// <summary>The edit slot's band: what it takes.</summary>
+    public const string TypeUrlBand = "A server's address: host:port, with or without http:// and /v1. With no port, the usual ports are tried.";
+
+    /// <summary>The edit slot's hint.</summary>
+    public const string TypeUrlHint = "Enter = connect · Esc = back";
+
+    /// <summary>The key slot's hint.</summary>
+    public const string KeyHint = "Enter = try it · Esc = back";
+
+    /// <summary>The URL slot's band in the manager pane's page.</summary>
+    public const string UrlBand = "host:port, with or without http:// and /v1; with no port, the usual ports are tried.";
+
+    /// <summary>The name slot's band.</summary>
+    public const string NameBand = "Shown in place of the server's own name; empty for none. Up to 32 characters.";
+
+    /// <summary>The key slot's band.</summary>
+    public const string KeyBand = "Sent only to this server, kept encrypted. Empty for none.";
+
+    /// <summary>The key slot's crumb: whose key it asks for.</summary>
+    public static string KeyPrompt(string name, string url) => $"API key for {name} ({url})";
+
+    /// <summary>The URL picker's question when several ports answered.</summary>
+    public static string WhichServer(string host) => $"Which server on {host}?";
+
+    /// <summary>The spinner's line while the ports are tried.</summary>
+    public static string Searching(string host) => $"Looking for the server on {host}…";
+
+    /// <summary>One port answered: that one is used.</summary>
+    public static string PortFound(string name, int port) => string.Create(CultureInfo.InvariantCulture, $"found {name} on port {port}");
+
+    /// <summary>In the editor, nothing answered: saved with the scheme's port.</summary>
+    public static string NothingAnsweredSaved(string url) => $"nothing answered on the usual ports; saved as {url}";
+
+    /// <summary>From <c>Type a URL…</c> or <c>/server &lt;url&gt;</c>, nothing answered: nothing to connect to.</summary>
+    public static string NothingAnswered(string host) => $"Nothing answered on {host}'s usual ports. Add the port (host:port).";
+
+    /// <summary>A sentinel typed as a self-hosted server.</summary>
+    public const string NotSelfHosted = "That's not a self-hosted server: pick it in /server.";
+
+    /// <summary>A URL the list already holds.</summary>
+    public static string AlreadySaved(string url) => $"{url} is already in the LLM servers.";
+
+    /// <summary>A name over <see cref="SelfHostedServers.NameMax"/>.</summary>
+    public static string NameTooLong(int max) => string.Create(CultureInfo.InvariantCulture, $"A name is at most {max} characters.");
+
+    /// <summary>A name with a control or invisible character.</summary>
+    public const string NameHasControl = "A name can't hold tabs, line breaks or invisible characters.";
+
+    /// <summary>A built-in server's name.</summary>
+    public static string NameReserved(string name) => $"'{name}' is a built-in server's name; pick another.";
+
+    /// <summary>Another saved server's name.</summary>
+    public static string NameTaken(string name) => $"Another saved server is named '{name}'.";
+
+    /// <summary>The transcript's notice when a server joins.</summary>
+    public static string AddedNotice(string name) => $"{ListName}: {name} added";
+
+    /// <summary>The notice when a server's entry changed.</summary>
+    public static string ChangedNotice(string name) => $"{ListName}: {name} changed";
+
+    /// <summary>The notice when one is removed.</summary>
+    public static string RemovedNotice(string name) => $"{ListName}: {name} removed";
+
+    /// <summary>The removal's question.</summary>
+    public static string RemoveQuestion(string name) => $"Remove {name} from the LLM servers? Its key goes too.";
+
+    /// <summary>The removal's second line for the server in use.</summary>
+    public const string RemoveInUseLine = "It's the server in use; LLM URL stays as it is.";
+
+    /// <summary>The one line when an older profile's key reaches the first server that joins.</summary>
+    public static string PendingKeyAttached(string name) => $"The LLM API key from before went to {name} (LLM servers).";
+
+    /// <summary>A saved key this user can't decrypt (another user's or machine's profile).</summary>
+    public static string KeyNotDecrypted(string whose) =>
+        $"The saved key for {whose} could not be decrypted (another user's or machine's profile?); sending none. Type it again in LLM servers.";
+
+    /// <summary><c>LLM URL</c>'s value for a self-hosted server.</summary>
+    public static string SelfHostedValue(string url) => $"{SelfHostedWord} ({url})";
+
+    /// <summary><c>LLM URL</c>'s value for a self-hosted server with a saved name.</summary>
+    public static string SelfHostedNamedValue(string name, string url) => $"{SelfHostedWord}: {name} ({url})";
+
+    /// <summary>A refused key at the 401 question: the server's reason, and another try.</summary>
+    public static string KeyRefused(string detail) => $"Not accepted: {detail}";
+
+    /// <summary>The configured server wants a key and none is saved for it (the log's warning; headless's startup line). Pinned.</summary>
+    public static string NeedsKeyWarning(string url) =>
+        $"{url} wants a key: add it in /settings › Local › Self-hosted › LLM servers, or set NEONSIDEKICK_LLM_API_KEY.";
+}

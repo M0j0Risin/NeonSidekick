@@ -66,7 +66,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 | Setting | What it does | Default |
 |---|---|---|
-| LLM URL | The server's OpenAI-compatible base URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`; `/server` fills it in. Empty: the app scans, then you pick a server, model and reasoning at startup. | empty |
+| LLM URL | The server in use: a self-hosted URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`. Enter opens the `/server` picker. Empty: the app scans, then you pick at startup. | empty |
 | LLM model | The model id; empty takes the first the server lists. `/model` picks one. | empty (first listed) |
 | LLM reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). | `none` |
 | LLM one local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
@@ -97,7 +97,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Session show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
 | Session tab title | What the terminal tab names: `profile`, `profile-session` (`🤖 neon · HELLO`) or `session` (`🤖 HELLO`). Without a name above the input row, the profile. | `profile` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
-| Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good. | `ask` |
+| Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good. After a crash, at the next start ([INTERFACE](INTERFACE.md#private-conversations)). | `ask` |
 | Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. Read when a conversation goes private. | `ask` |
 | Private log text | `hide`: the `--log` file reads `[private]` for what a private conversation says. `keep` logs it as usual. | `hide` |
 | Private learning | Lets reflection learn skills and the model save memories in a private conversation. | off |
@@ -251,7 +251,7 @@ Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama
 | Setting | What it does | Default |
 |---|---|---|
 | LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
-| LLM API key | The bearer token the server expects (`empty` for none), saved encrypted for your Windows account (on a Mac, under a Keychain key). | `empty` |
+| LLM servers | Your saved servers: URL, an optional name shown in `/server`, and an optional key, saved encrypted (Keychain on a Mac). A server you use joins; a 401 asks for its key. | none |
 | LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
 | LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (llama.cpp's exact count; other servers fall back to `chars` on their own), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
 | LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
@@ -544,8 +544,8 @@ The tools most profiles use, and the pane's own options.
 | Web browser botcheck window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
 | Web browser home page | Where the Browser window's home button and a bare `/browser` go: an address (`example.com`, `localhost:3000`), or empty for a blank page. | empty |
 | Web browser privacy | `keep-history` keeps the Browser window's visited pages for its history menu; `clear-history` clears them on close. Cookies and sign-ins stay (`/browser clear all` removes them). | `clear-history` |
-| Web browser open | Where `open_url` links go: `default-browser`, or `browser-window` (the app's Browser window, one page at a time; else the default browser). A YouTube link follows *YouTube open links in* under *YouTube tools*. | `default-browser` |
-| Web browser network mode | Where a fetch may reach: `internet` (public addresses), `lan` (the app's computer and the LAN, its adapters' prefixes included) or `both`. | `internet` |
+| Web browser open | Where `open_url` links go: `default-browser`, `browser-window` (the app's Browser window, one page at a time; else the default browser), or `browser-control` (the window, and the model drives it: [TOOLS.md](TOOLS.md#driving-the-browser-window)). A YouTube link follows *YouTube open links in*. | `default-browser` |
+| Web browser network mode | Where a fetch may reach: `internet` (public addresses), `lan` (the app's computer and the LAN, its adapters' prefixes included) or `both`. Under `browser-control`, a local page asks instead ([TOOLS.md](TOOLS.md#driving-the-browser-window)). | `internet` |
 | Web search method | `metasearch` (built in: asks the engines in *Web metasearch engines*, never opens a bot check, skips an engine that refuses) or `searxng`. A profile keeps its saved method; the old `duckduckgo` reads as `metasearch`. | `metasearch` |
 | Web search max results | Hits per search (1–20). | 20 |
 | Web metasearch engines | Which engines `metasearch` asks: Bing, Brave, DuckDuckGo, Startpage and Wikipedia. With none on, a search asks nobody; only some filter by date ([`since`](TOOLS.md#web)). | all |

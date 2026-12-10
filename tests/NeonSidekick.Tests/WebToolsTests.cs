@@ -238,10 +238,17 @@ public sealed partial class WebToolsTests : IDisposable
     public void OpenLinksIn_Words_AndDefault_ArePinned()
     {
         Assert.Equal("default-browser", OpenLinksIn.Default);
-        Assert.Equal(["default-browser", "browser-window"], OpenLinksIn.Names);
+        Assert.Equal(["default-browser", "browser-window", "browser-control"], OpenLinksIn.Names);
         Assert.Equal(OpenLinksIn.Default, new AppSettingsData().WebOpenLinksIn);
         Assert.True(OpenLinksIn.TryParse(" Browser-Window ", out var kind));
         Assert.Equal(OpenLinksInKind.BrowserWindow, kind);
+        // The third value (2026-12-09, the twinkling-stream plan's Item #3): parsed, named back, a window kind.
+        Assert.True(OpenLinksIn.TryParse("BROWSER-CONTROL", out var control));
+        Assert.Equal(OpenLinksInKind.BrowserControl, control);
+        Assert.All(OpenLinksIn.Names, name => Assert.Equal(name, OpenLinksIn.Name(OpenLinksIn.TryParse(name, out var k) ? k : OpenLinksInKind.DefaultBrowser)));
+        Assert.True(OpenLinksIn.UsesWindow(OpenLinksInKind.BrowserWindow));
+        Assert.True(OpenLinksIn.UsesWindow(OpenLinksInKind.BrowserControl));
+        Assert.False(OpenLinksIn.UsesWindow(OpenLinksInKind.DefaultBrowser));
         Assert.False(OpenLinksIn.TryParse("window", out _));
         Assert.Equal(OpenLinksInKind.DefaultBrowser, OpenLinksIn.Resolve(new AppSettingsData { WebOpenLinksIn = "window" }));
         Assert.All(OpenLinksIn.Names, name => Assert.NotEmpty(OpenLinksIn.Describe(name)));

@@ -288,6 +288,7 @@ internal sealed partial class ChatScreen
         }
 
         await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
+        await AskDockerKeyAsync(name, cancellationToken).ConfigureAwait(false);   // a container started with a key asks for it (2026-12-09, Item #6)
     }
 
     /// <summary><c>/server docker</c> (2026-10-02): the chosen containers' rows alone, read from the engine under a spinner; a pick switches to it.</summary>

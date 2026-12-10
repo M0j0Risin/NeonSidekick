@@ -94,7 +94,7 @@ Elsewhere:
 
 | Command | What it does |
 |---|---|
-| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A word picks that kind; Docker servers are Windows only. |
+| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *+ Type a URL…* and *⚙️ Manage servers…* end the Self-hosted list. A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. |
 | `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
@@ -121,7 +121,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile add\|delete <name>`, `/profile add <name> --default\|--root`, `/profile rename <name> <new-name>` | Creates a profile from this one's settings, memories and prompts; `--default` starts from the defaults, `--root` with everything off and its own avatars, both copying nothing. Deletes or renames one. |
 | `/profile reset [<name>] [--all]` | Resets a profile to the defaults, keeping its URLs, paths, keys, avatars and session retention (and *Embedded servers enabled* with an embedded URL, *Docker servers enabled* with a chosen container's) unless `--all`. |
 | `/profile push\|pull <name>` | Copies every setting but the working directory and session retention; a pull clears the conversation. |
-| `/profile push\|pull keys <name>` | Copies the seven API keys; one the source lacks is cleared in the target, one set only by a variable isn't copied. |
+| `/profile push\|pull keys <name>` | Copies the API keys, the LLM server keys among them (merged by URL); one the source lacks is cleared in the target, one set only by a variable isn't copied. |
 | `/profile push\|pull servers <name>` | Replaces the target's server settings (server, model, reasoning, sampling, one local model, the Embedded, Docker, Anthropic and OpenAI tabs but the keys). |
 | `/profile push\|pull homeassistant <name>` | Replaces the target's Home Assistant settings (API key included) and home bar. |
 | `/profile push\|pull toolbar <name>`, `/profile push\|pull perfbar <name>`, `/profile push\|pull statusbar <name>`, `/profile push\|pull barorder <name>` | Replaces the target's toolbar, performance bar or Status bar setup, or the bars' order. |

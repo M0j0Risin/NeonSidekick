@@ -182,6 +182,9 @@ internal static class MacBrowserWindows
         }
     }
 
+    /// <summary>The window the model's own open goes to (2026-12-09, Item #1): the open one, or one started as the open's own call would.</summary>
+    internal static Task<MacBrowserWindow> OpenForDriveAsync() => OpenAsync();
+
     /// <summary><paramref name="work"/> on the main thread with the window opened there; throws <see cref="InvalidOperationException"/> with the reason.</summary>
     private static async Task<MacBrowserWindow> OpenAsync() => await Task.Run(() =>
     {
@@ -275,13 +278,15 @@ internal static class MacBrowserWindows
             : !IsAvailable ? BrowserText.MacUnavailable
             : null;
 
-        public async Task<BrowserVisit> BrowseAsync(Uri? url)
+        public async Task<BrowserVisit> BrowseAsync(Uri? url, bool activate = true)
         {
             var window = await OpenAsync().ConfigureAwait(false);
-            return await window.BrowseAsync(url).ConfigureAwait(false);
+            return await window.BrowseAsync(url, activate).ConfigureAwait(false);
         }
 
         public bool Close() => MacBrowserWindows.Close();
+
+        public IBrowserDriver Driver { get; } = new MacBrowserDriver();
 
         // Ctrl+B (2026-10-18): asked on the AppKit thread, which owns the window's check; a check under way counts before it reaches the window.
         // A main thread that does not answer within Invoke's wait has its close called off (BrowserCloseClaim, 2026-10-20, the code review's
@@ -641,7 +646,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
     }
 
     /// <summary>See <see cref="IBrowserWindow.BrowseAsync"/>.</summary>
-    public Task<BrowserVisit> BrowseAsync(Uri? url)
+    public Task<BrowserVisit> BrowseAsync(Uri? url, bool activate = true)
     {
         var done = new TaskCompletionSource<BrowserVisit>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_pendingVisits)
@@ -649,7 +654,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
             _pendingVisits.Add(done);
         }
 
-        if (!Post(() => BeginBrowse(url)))
+        if (!Post(() => BeginBrowse(url, activate)))
         {
             SettleVisits(BrowserVisit.Empty with { Failure = BrowserText.Closed });
         }
@@ -770,16 +775,17 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
     }
 
     /// <summary>Up, in front and with the keyboard (the app activated over the terminal), back from the Dock if it was there.</summary>
-    private void Show()
+    private void Show(bool activate = true)
     {
         if (SendBool(Window, Sel("isMiniaturized")) != 0)
         {
             SendVoid(Window, Sel("deminiaturize:"), 0);
         }
 
-        // On the active Space before the app is activated, so the activation finds a window here and has no reason to switch Spaces.
+        // On the active Space before the app is activated, so the activation finds a window here and has no reason to switch Spaces. The model's
+        // open (2026-12-09, Item #3) orders it front without activating the app; the page is still its first responder (unproven: mac_todo).
         SendVoid(Window, Sel("orderFrontRegardless"));
-        ShowWindow(activate: true);
+        ShowWindow(activate);
         FocusPage();
     }
 
@@ -804,7 +810,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
 
     // ── /browser ──────────────────────────────────────────────────────────
 
-    private void BeginBrowse(Uri? url)
+    private void BeginBrowse(Uri? url, bool activate)
     {
         if (_jobs.BeginVisit() is { } check)
         {
@@ -813,9 +819,11 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
 
         StopLinger();
         string address = url?.AbsoluteUri ?? MacBrowserWindows.HomeAddress();
-        DiagnosticLog.Info("Browser", $"The Browser window on {WebUi.WebUiAuth.Redacted(address)} for the user (/browser).");
+        DiagnosticLog.Info("Browser", activate
+            ? $"The Browser window on {WebUi.WebUiAuth.Redacted(address)} for the user (/browser)."
+            : $"The Browser window on {WebUi.WebUiAuth.Redacted(address)} for the model (open_url).");
         Go(address);
-        Show();
+        Show(activate);
     }
 
     // ── The view's events ─────────────────────────────────────────────────
@@ -842,6 +850,11 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         {
             DiagnosticLog.Info("Browser", BrowserText.Refused(url ?? "(none)") + ".");
             return MacNavigationPolicy.Cancel;
+        }
+
+        if (!download && !DriveAllows(url))
+        {
+            return MacNavigationPolicy.Cancel;   // the driven window's gate (2026-12-09, Item #1)
         }
 
         return download ? DownloadOrFile() : MacNavigationPolicy.Allow;
@@ -887,6 +900,11 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         {
             EndAsFile();
             return MacNavigationPolicy.Cancel;
+        }
+
+        if (DriveDownload())
+        {
+            return MacNavigationPolicy.Cancel;   // a driven page's (2026-12-09): download_file fetches files
         }
 
         return MacNavigationPolicy.Download;
@@ -1174,6 +1192,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         KeepHistoryAtClose();
         CancelDownloads();
         EndRemote();
+        _drive = null;   // the drive goes with the window (2026-12-09)
         EndPages();
         EndClears(BrowserText.Closed);
         foreach (var handler in _held.ToArray())
@@ -1219,7 +1238,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
 
     private void ShowTitle()
     {
-        string title = BrowserText.Title(_pageTitle, _jobs.Check is not null);
+        string title = BrowserText.Title(_pageTitle, _jobs.Check is not null, _drive is not null);
         if (title != _shownTitle && Alive)
         {
             _shownTitle = title;

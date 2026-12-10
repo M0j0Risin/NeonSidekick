@@ -81,7 +81,7 @@ public partial class SettingsMenuTests
         Assert.True(selfHosted < studio && studio < docker && docker < frontier, Output);
         Assert.True(Output.IndexOf("Claude Code", frontier, StringComparison.Ordinal) > frontier);
 
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // past the heading and the blank: vllm, Anthropic API, Claude Code
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // + Type a URL…, ⚙️ Manage servers… (2026-12-09), then past the heading and the blank: vllm, Anthropic API, Claude Code
         Assert.Same(claude, await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.Contains(ClaudeCliText.BandDetail, Output);   // on the band under its row
 
@@ -183,8 +183,13 @@ public partial class SettingsMenuTests
 
         int mark = Output.Length;
         var docker = new[] { DockerRow("a"), DockerRow("b") };
-        Push(Keys.Down, Keys.Enter);            // one kind: a plain list
+        Push(Keys.Down, Keys.Enter);            // the Docker rows, with /server's Self-hosted action rows (2026-12-09, Item #6) under their own heading
         Assert.Same(docker[1], await menu.PickServerAsync(docker, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        Assert.Contains("── Docker", Output[mark..]);
+        Assert.Contains(LlmServerText.TypeUrlRow, Output[mark..]);
+        mark = Output.Length;
+        Push(Keys.Down, Keys.Enter);            // one kind on a picker that isn't /server's own (no action rows): a plain list
+        Assert.Same(docker[1], await menu.PickServerAsync(docker, null, SettingsMenu.StartupServerTitle, CancellationToken.None));
         Assert.DoesNotContain("── Docker", Output[mark..]);
         pane.Dispose();
     }

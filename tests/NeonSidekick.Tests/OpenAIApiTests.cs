@@ -580,7 +580,7 @@ public class OpenAIApiTests
         Assert.False(OpenAIApi.Offered(new AppSettingsData { OpenAIApiKey = "k" }));
         Assert.True(OpenAIApi.Offered(new AppSettingsData { OpenAIApi = true, OpenAIApiKey = "k" }));
 
-        var data = new AppSettingsData { OpenAIApiKey = "openai-key", AnthropicApiKey = "claude-key", LlmApiKey = "local-key" };
+        var data = new AppSettingsData { OpenAIApiKey = "openai-key", AnthropicApiKey = "claude-key", LlmApiKey = "local-key", LlmUrl = "http://127.0.0.1:1234/v1" };   // the variable's key, for the server in use (2026-12-09)
         Assert.Equal("openai-key", ApiKeys.For(data, OpenAIApi.BaseUrl));
         Assert.Equal("claude-key", ApiKeys.For(data, ClaudeApi.BaseUrl));
         Assert.Equal("local-key", ApiKeys.For(data, new Uri("http://127.0.0.1:1234/v1")));

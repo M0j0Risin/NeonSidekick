@@ -23,6 +23,8 @@ public static class PlanTools
         "get_current_time", "date_difference", "shift_date", "list_timers",
         // the app's own manual (2026-10-02): documentation only
         "neon_help",
+        // the driven Browser window's reads (2026-12-09, the twinkling-stream plan's Item #1): the page read, pictured or scrolled, nothing changed
+        "browser_read", "browser_screenshot", "browser_scroll",
         // files
         "get_working_directory", "search_files", "file_info", "read_file", "view_image",
         // the picture favorites (2026-11-29, G10): list and view the user's favorites
@@ -106,6 +108,7 @@ public static class PlanTools
         "gitlib_stage", "gitlib_commit", "gitlib_revert", "gitlib_discard", "gitlib_delete",
         "run_command", "process", "execute_code",
         "download_file", "open_url",
+        "browser_click", "browser_type", "browser_key", "browser_back",   // 2026-12-09 (Item #1): the driven page acted on
         "favorite_edit", "favorite_copy",   // 2026-11-29 (G25): the favorites list changed; favorites copied into the working folder
         // the saved links (later still on 2026-10-13): a link saved, removed or renamed
         "web_save_link",
@@ -146,6 +149,8 @@ public static class PlanTools
     public static readonly IReadOnlySet<string> AskingTools = new HashSet<string>(StringComparer.Ordinal)
     {
         Llm.Tools.AskUserTool.ToolName, Llm.Tools.CameraCaptureTool.ToolName, Llm.Tools.ScreenCaptureTool.ToolName,
+        // The driven Browser window's reads ask for the user's own page (2026-12-09, Item #3).
+        Llm.Tools.BrowserReadTool.ToolName, Llm.Tools.BrowserScreenshotTool.ToolName, Llm.Tools.BrowserScrollTool.ToolName,
     };
 
     /// <summary>
@@ -161,6 +166,8 @@ public static class PlanTools
         Llm.Tools.MonitorInputTool.ToolName, Llm.Tools.MonitorLayoutTool.ToolName,   // the monitors' changes ask too (2026-10-23)
         Llm.Tools.MonitorSetupTool.ToolName,   // a saved setup's use asks too (2026-11-30)
         Llm.Tools.FavoriteCopyTool.ToolName,   // the favorites' copy asks every call (2026-11-29, G11)
+        // The driven Browser window's acts ask per site (2026-12-09, Item #1).
+        Llm.Tools.BrowserClickTool.ToolName, Llm.Tools.BrowserTypeTool.ToolName, Llm.Tools.BrowserKeyTool.ToolName,
         // The database changes ask on their pane too (2026-10-24, the database review's H2: an unattended pass kept them, so a session allow
         // committed with nobody watching, or the pane stalled the loop).
         Llm.Tools.SqlExecuteTool.ToolName, Llm.Tools.OracleExecuteTool.ToolName, Llm.Tools.MySqlExecuteTool.ToolName,

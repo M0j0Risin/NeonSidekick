@@ -1052,6 +1052,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void ForgetAllows()
     {
+        ForgetBrowserAllows();   // the Browser window's (2026-12-09, the twinkling-stream plan's Items #1 to #3)
         _cameraAllowed = false;
         _screenAllowed = false;
         _botCheckAllowed = false;
@@ -1629,7 +1630,8 @@ internal sealed partial class ChatScreen
         _tones = new TimerTonePlayer(tonePlayback, time);
         _jobs = new BackgroundJobs(SignalAlert, time);
         _timerTools = TimerTools(_timers);
-        _webTools = WebTools(_web, _files, _effective, SolveBotCheckAsync, WebLinkHooksFor(), _browserWindow is null ? null : OpenForTool, OpenYouTubeForToolAsync);
+        _browserControl = MakeBrowserControl();   // the drive under Web browser open browser-control (2026-12-09, the twinkling-stream plan's Item #1)
+        _webTools = WebTools(_web, _files, _effective, SolveBotCheckAsync, WebLinkHooksFor(), _browserWindow is null ? null : url => OpenForTool(url), OpenYouTubeForToolAsync, _browserControl);
         // The git tools (2026-09-20) sit on the same sandbox: the repository is looked for from a sandbox path, never above the root.
         _git = new GitAccess(_files, time);
         _auditCommits = new AuditCommitList(() => _git.ResolveCommit("", GitAccess.Head).Sha, count => _git.Log("", GitAccess.Head, count));
@@ -2078,6 +2080,8 @@ internal sealed partial class ChatScreen
         _menu.DockerContainers = _docker.ContainersAsync;
         // An advisor's Change the server (2026-11-22): /server's look-around under the advisor profile's own saved settings.
         _menu.AdvisorServerProbe = _session.ProbeServersAsync;
+        // The saved LLM servers (2026-12-09, Item #6): the editor's port search and LLM URL's Enter.
+        WireLlmServers();
         // An advisor's Change the model and the real model on its line (2026-11-22, the user's asks): its link's own list and model.
         _menu.AdvisorModelLister = _session.ListModelsForAsync;
         _menu.AdvisorLinkedModel = _session.LinkedModelOf;
@@ -5571,7 +5575,7 @@ internal sealed partial class ChatScreen
         var sql = Without(SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()), disabled);
         var mysql = Without(MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()), disabled);
         // The web, ask and session sentences (2026-10-04: /sys had left them out of its rules), read as ComposeTurnTools reads them.
-        var web = Without(WebToolsFor(_webTools, filesOffered), disabled);
+        var web = Without(WebToolsFor(WebToolsNow(effective), filesOffered), disabled);
         IReadOnlyList<AIFunction> ask = AskOffered(effective) ? Without(_askTools, disabled) : [];
         // The turn's own set, composed once and first read after Catalog(effective) below (arguments run in order) (2026-11-20, the mcp-ask
         // review's #79, #85): the MCP count, the admin sentences and the servers' notes all come from it, so /sysprompt counts the MCP tools
@@ -5768,7 +5772,7 @@ internal sealed partial class ChatScreen
         var disabled = ToolsText.DisabledSet(effective.ToolsDisabled);
         var fileTools = _fileTools;
         bool files = effective.FileTools && Without(fileTools, disabled).Count > 0;
-        var groups = SystemPromptSummary.ToolGroups(_clockTools, _timerTools, fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, WebToolsFor(_webTools, files), effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), skillInstalled: Catalog(effective).Count > 0, mcp: _mcp.ServerTools, mcpResources: _mcp.ReadTools(), mcpEnabled: effective.McpServers, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianToolsFor(_vaultTools, effective), obsidianEnabled: ObsidianOffered(effective), sql: SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()), sqlEnabled: SqlOffered(effective, _sql), comfy: _comfyTools, comfyEnabled: ComfyOffered(effective, _comfy), advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: _haTools, homeAssistantEnabled: HomeAssistantOffered(effective), print: _printTools, printEnabled: PrintOffered(effective), oracle: OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()), oracleEnabled: OracleOffered(effective, _oracle), mysql: MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()), mysqlEnabled: MySqlOffered(effective, _mysql), unc: UncToolsFor(_uncTools, effective, _unc.Catalog(), files), uncEnabled: UncOffered(effective, _unc), docker: DockerToolsFor(_dockerTools, effective), dockerEnabled: DockerOffered(effective), camera: _cameraTools, cameraEnabled: CameraOffered(effective), help: _helpTools, screen: _screenTools, screenEnabled: ScreenOffered(effective), images: _imageTools, imagesEnabled: effective.ImageTools, video: _videoTools, videoEnabled: VideoOffered(effective), sqlite: SqliteToolsFor(_sqliteTools, effective, _pane.Enabled), sqliteEnabled: SqliteOffered(effective, _sqlite), duckDb: DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled), duckDbEnabled: DuckDbOffered(effective, _duckDb), postgres: PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()), postgresEnabled: PostgresOffered(effective, _postgres), youTube: _youTubeTools, youTubeEnabled: YouTubeOffered(effective, _youTubeTools), huggingFace: _huggingFaceTools, huggingFaceEnabled: HuggingFaceOffered(effective, _huggingFaceTools), youTubeKey: YouTube.YouTubeDataApi.Key(effective) is not null, shopping: _shoppingTools, shoppingEnabled: ShoppingOffered(effective), eventLog: _eventLogTools, eventLogEnabled: EventLogOffered(effective, _eventLog, _macLog), eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective));
+        var groups = SystemPromptSummary.ToolGroups(_clockTools, _timerTools, fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, WebToolsFor(WebToolsNow(effective), files), effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), skillInstalled: Catalog(effective).Count > 0, mcp: _mcp.ServerTools, mcpResources: _mcp.ReadTools(), mcpEnabled: effective.McpServers, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianToolsFor(_vaultTools, effective), obsidianEnabled: ObsidianOffered(effective), sql: SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()), sqlEnabled: SqlOffered(effective, _sql), comfy: _comfyTools, comfyEnabled: ComfyOffered(effective, _comfy), advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: _haTools, homeAssistantEnabled: HomeAssistantOffered(effective), print: _printTools, printEnabled: PrintOffered(effective), oracle: OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()), oracleEnabled: OracleOffered(effective, _oracle), mysql: MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()), mysqlEnabled: MySqlOffered(effective, _mysql), unc: UncToolsFor(_uncTools, effective, _unc.Catalog(), files), uncEnabled: UncOffered(effective, _unc), docker: DockerToolsFor(_dockerTools, effective), dockerEnabled: DockerOffered(effective), camera: _cameraTools, cameraEnabled: CameraOffered(effective), help: _helpTools, screen: _screenTools, screenEnabled: ScreenOffered(effective), images: _imageTools, imagesEnabled: effective.ImageTools, video: _videoTools, videoEnabled: VideoOffered(effective), sqlite: SqliteToolsFor(_sqliteTools, effective, _pane.Enabled), sqliteEnabled: SqliteOffered(effective, _sqlite), duckDb: DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled), duckDbEnabled: DuckDbOffered(effective, _duckDb), postgres: PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()), postgresEnabled: PostgresOffered(effective, _postgres), youTube: _youTubeTools, youTubeEnabled: YouTubeOffered(effective, _youTubeTools), huggingFace: _huggingFaceTools, huggingFaceEnabled: HuggingFaceOffered(effective, _huggingFaceTools), youTubeKey: YouTube.YouTubeDataApi.Key(effective) is not null, shopping: _shoppingTools, shoppingEnabled: ShoppingOffered(effective), eventLog: _eventLogTools, eventLogEnabled: EventLogOffered(effective, _eventLog, _macLog), eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective));
         return groups.SelectMany(g => g.Tools.Where(t => g.Offers(t.Name)).Select(t => new CompletionItem(t.Name, t.Description))).ToList();
     }
 
@@ -7635,7 +7639,7 @@ internal sealed partial class ChatScreen
         disabled ??= TurnDisabled(effective);
         var fileTools = _fileTools;
         bool files = effective.FileTools && Without(fileTools, disabled).Count > 0;   // the turn's rule (PrepareTurn): an emptied file group is the switch off
-        return WithPlanGroup(SystemPromptSummary.OfferedOnly(SystemPromptSummary.ToolGroups(_clockTools, _timerTools, fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, WebToolsFor(_webTools, files), effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), mcp: _mcp.ServerTools, mcpResources: _mcp.ReadTools(), mcpEnabled: effective.McpServers, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianOffered(effective) ? ObsidianToolsFor(_vaultTools, effective) : null, sql: SqlOffered(effective, _sql) ? SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()) : null, comfy: ComfyOffered(effective, _comfy) ? _comfyTools : null, advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: HomeAssistantOffered(effective) ? _haTools : null, oracle: OracleOffered(effective, _oracle) ? OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()) : null, mysql: MySqlOffered(effective, _mysql) ? MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()) : null, unc: UncOffered(effective, _unc) ? UncToolsFor(_uncTools, effective, _unc.Catalog(), files) : null, docker: DockerOffered(effective) ? DockerToolsFor(_dockerTools, effective) : null, camera: CameraOffered(effective) ? _cameraTools : null, help: _helpTools, screen: ScreenOffered(effective) ? _screenTools : null, images: _imageTools, imagesEnabled: effective.ImageTools, video: VideoOffered(effective) ? _videoTools : null, sqlite: SqliteOffered(effective, _sqlite) ? SqliteToolsFor(_sqliteTools, effective, _pane.Enabled) : null, duckDb: DuckDbOffered(effective, _duckDb) ? DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled) : null, postgres: PostgresOffered(effective, _postgres) ? PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()) : null, youTube: YouTubeOffered(effective, _youTubeTools) ? YouTubeToolsFor(_youTubeTools, effective) : null, huggingFace: HuggingFaceOffered(effective, _huggingFaceTools) ? HuggingFaceToolsFor(_huggingFaceTools, effective) : null, huggingFaceEnabled: true, shopping: ShoppingOffered(effective) ? _shoppingTools : null, eventLog: EventLogOffered(effective, _eventLog, _macLog) ? _eventLogTools : null, eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective))));   // the vault group only with a vault (2026-09-22): /sys stays as it was for a profile that never names one
+        return WithPlanGroup(SystemPromptSummary.OfferedOnly(SystemPromptSummary.ToolGroups(_clockTools, _timerTools, fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, WebToolsFor(WebToolsNow(effective), files), effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), mcp: _mcp.ServerTools, mcpResources: _mcp.ReadTools(), mcpEnabled: effective.McpServers, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianOffered(effective) ? ObsidianToolsFor(_vaultTools, effective) : null, sql: SqlOffered(effective, _sql) ? SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()) : null, comfy: ComfyOffered(effective, _comfy) ? _comfyTools : null, advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: HomeAssistantOffered(effective) ? _haTools : null, oracle: OracleOffered(effective, _oracle) ? OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()) : null, mysql: MySqlOffered(effective, _mysql) ? MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()) : null, unc: UncOffered(effective, _unc) ? UncToolsFor(_uncTools, effective, _unc.Catalog(), files) : null, docker: DockerOffered(effective) ? DockerToolsFor(_dockerTools, effective) : null, camera: CameraOffered(effective) ? _cameraTools : null, help: _helpTools, screen: ScreenOffered(effective) ? _screenTools : null, images: _imageTools, imagesEnabled: effective.ImageTools, video: VideoOffered(effective) ? _videoTools : null, sqlite: SqliteOffered(effective, _sqlite) ? SqliteToolsFor(_sqliteTools, effective, _pane.Enabled) : null, duckDb: DuckDbOffered(effective, _duckDb) ? DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled) : null, postgres: PostgresOffered(effective, _postgres) ? PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()) : null, youTube: YouTubeOffered(effective, _youTubeTools) ? YouTubeToolsFor(_youTubeTools, effective) : null, huggingFace: HuggingFaceOffered(effective, _huggingFaceTools) ? HuggingFaceToolsFor(_huggingFaceTools, effective) : null, huggingFaceEnabled: true, shopping: ShoppingOffered(effective) ? _shoppingTools : null, eventLog: EventLogOffered(effective, _eventLog, _macLog) ? _eventLogTools : null, eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective))));   // the vault group only with a vault (2026-09-22): /sys stays as it was for a profile that never names one
     }
 
     /// <summary>Whether <c>execute_code</c> has a language to run (2026-09-21): the setting's languages, one of them installed.</summary>
@@ -7840,6 +7844,8 @@ internal sealed partial class ChatScreen
         _allowList.ClearSessionAllows();   // the shell's session allows were the last profile's, a reset's or a pull's (2026-11-23, the user's ask)
         _allowList.Tidy();   // scripts and entries that aren't commands leave the saved list as the profile loads (2026-11-24, the session log review)
         _memory = new MemoryStore(_settings.ProfileDirectory);
+        // The private conversation's crash record is the profile's (2026-12-09, Item #5): a switch ends a private conversation before it binds.
+        _private.Record = new PrivateRecord(_settings.ProfileDirectory, _time);
         _persona = new PersonaFile(_settings.ProfileDirectory);
         _operata = new OperataFile(_settings.ProfileDirectory);
         _vocalia = new VocaliaFile(_settings.ProfileDirectory);
@@ -8337,17 +8343,23 @@ internal sealed partial class ChatScreen
     /// <see cref="WebToolsFor"/>); <paramref name="openInWindow"/> is where <c>open_url</c> puts a link under <c>Web browser open</c>
     /// <c>browser-window</c> (the screen on Windows; null keeps the default browser).
     /// </summary>
-    public static IReadOnlyList<AIFunction> WebTools(WebAccess web, WorkingDirectory files, Func<AppSettingsData> effective, BotCheckSolver? botCheck = null, WebLinkHooks? links = null, Func<Uri, string?>? openInWindow = null, Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? openYouTube = null)
+    public static IReadOnlyList<AIFunction> WebTools(WebAccess web, WorkingDirectory files, Func<AppSettingsData> effective, BotCheckSolver? botCheck = null, WebLinkHooks? links = null, Func<Uri, string?>? openInWindow = null, Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? openYouTube = null, BrowserControl? browserControl = null)
     {
         var tools = new List<AIFunction>
         {
             new WebSearchTool(web, effective),
             new WebFetchTool(web, effective, botCheck),
-            new OpenUrlTool(web, effective, openInWindow, openYouTube),   // YouTube's links first where YouTube open links in says (2026-10-16)
+            new OpenUrlTool(web, effective, openInWindow, openYouTube, browserControl),   // YouTube's links first where YouTube open links in says (2026-10-16)
         };
         if (links is not null)
         {
             tools.AddRange([new WebLinksTool(links), new WebSaveLinkTool(links)]);
+        }
+
+        if (browserControl is not null)
+        {
+            // The Browser window's seven (2026-12-09, Item #1), before download_file; a turn offers them only under browser-control (WebToolsNow).
+            tools.AddRange(BrowserTools.For(browserControl));
         }
 
         tools.Add(new DownloadFileTool(web, files, effective, botCheck));
@@ -8359,6 +8371,13 @@ internal sealed partial class ChatScreen
     /// <see cref="DownloadFileTool"/> with them off (2026-09-18) — a download is a file write, and
     /// <c>File tools</c> off means none. The same list itself when nothing is dropped. Pure.
     /// </summary>
+    /// <summary>
+    /// The web tools as offered now: the <c>browser_*</c> tools only under <c>Web browser open</c> <c>browser-control</c> with a window to drive
+    /// and the pane (2026-12-09, Item #3: <see cref="BrowserControlOffered"/>).
+    /// </summary>
+    private IReadOnlyList<AIFunction> WebToolsNow(AppSettingsData effective) =>
+        BrowserControlOffered(effective) || !_webTools.Any(t => t is BrowserTool) ? _webTools : _webTools.Where(t => t is not BrowserTool).ToList();
+
     public static IReadOnlyList<AIFunction> WebToolsFor(IReadOnlyList<AIFunction> webTools, bool filesEnabled)
     {
         ArgumentNullException.ThrowIfNull(webTools);
@@ -9097,6 +9116,13 @@ internal sealed partial class ChatScreen
         WebSearchTool.ToolName,
         WebFetchTool.ToolName,
         OpenUrlTool.ToolName,
+        BrowserReadTool.ToolName,   // 2026-12-09 (Item #1): a page's element list is one dim line, never a flood
+        BrowserScreenshotTool.ToolName,
+        BrowserClickTool.ToolName,
+        BrowserTypeTool.ToolName,   // the typed text never reaches the transcript
+        BrowserKeyTool.ToolName,
+        BrowserScrollTool.ToolName,
+        BrowserBackTool.ToolName,
         WebSaveLinkTool.ToolName,
         DownloadFileTool.ToolName,
         ConvertToPdfTool.ToolName,
@@ -9440,7 +9466,7 @@ internal sealed partial class ChatScreen
         // Not during a /project-init pass (2026-11-23): the notes are often committed, and a memory could be copied into them.
         MemoryEnabled = MemoryMode.Enabled(effective) && !_projectInit.InPass,
         MemorySave = MemoryMode.Saves(effective) && LearnsNow(effective),   // not in a private conversation without Private learning (2026-11-25)
-        Web = _webTools,
+        Web = WebToolsNow(effective),
         WebEnabled = effective.WebTools,
         Files = _fileTools,
         FilesEnabled = effective.FileTools,
@@ -10647,7 +10673,7 @@ internal sealed partial class ChatScreen
     // The keys (/keycopy, 2026-09-28).
 
     /// <summary>The keys' names, as the settings pane's rows read; the Home Assistant API key joined them on 2026-09-28 (the user's ask; "API key", not "token", the user's call for one word across the three), the OpenAI API key on 2026-10-03.</summary>
-    private const string LlmKeyName = "LLM API key";
+    private const string LlmKeyName = "LLM server keys";   // "LLM API key" until 2026-12-09 (Item #6: each saved server keeps its own)
     private const string AnthropicKeyName = "Anthropic API key";
     private const string OpenAIKeyName = "OpenAI API key";
     internal const string HomeAssistantKeyName = "Home Assistant API key";
@@ -10674,9 +10700,13 @@ internal sealed partial class ChatScreen
         return (set, unset);
     }
 
-    /// <summary>Which of <paramref name="data"/>'s seven keys are set, the LLM's placeholder key counting as unset.</summary>
+    /// <summary>
+    /// Which of <paramref name="data"/>'s keys are set: the LLM server keys when any saved server has one or an older profile's key waits
+    /// (2026-12-09, Item #6), the placeholder counting as unset.
+    /// </summary>
     private static (bool Llm, bool Anthropic, bool OpenAI, bool HomeAssistant, bool YouTube, bool Brave, bool HuggingFace) KeysSet(AppSettingsData data) => (
-        !string.IsNullOrWhiteSpace(data.LlmApiKey) && data.LlmApiKey.Trim() != LlmEndpoint.DefaultApiKey,
+        data.LlmServers?.Any(entry => !string.IsNullOrWhiteSpace(entry.ApiKey) && entry.ApiKey.Trim() != LlmEndpoint.DefaultApiKey) == true
+            || !string.IsNullOrWhiteSpace(data.LlmServersPendingKey),
         !string.IsNullOrWhiteSpace(data.AnthropicApiKey),
         !string.IsNullOrWhiteSpace(data.OpenAIApiKey),
         !string.IsNullOrWhiteSpace(data.HomeAssistantToken),
@@ -10685,21 +10715,48 @@ internal sealed partial class ChatScreen
         !string.IsNullOrWhiteSpace(data.HuggingFaceApiKey));
 
     /// <summary>
-    /// The seven keys copied as stored, mirrored: a key unset in <paramref name="from"/> clears <paramref name="to"/>'s. A <c>dpapi:</c>
+    /// The keys copied as stored, mirrored: a key unset in <paramref name="from"/> clears <paramref name="to"/>'s. A <c>dpapi:</c>
     /// value reads the same in any profile of this Windows user on this machine, as <see cref="Profiles.KeepOnReset"/> already relies on.
+    /// The LLM server keys merge by URL (2026-12-09, Item #6): a server the target lacks is added with its key, one it has takes the source's
+    /// key or loses its own when the source's has none, and the target's other servers stay; the pending key travels with them.
     /// The values are never shown or logged.
     /// </summary>
     public static void CopyKeys(AppSettingsData from, AppSettingsData to)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
-        to.LlmApiKey = from.LlmApiKey;
+        to.LlmServers = MergedServerKeys(from.LlmServers, to.LlmServers);
+        to.LlmServersPendingKey = from.LlmServersPendingKey;
         to.AnthropicApiKey = from.AnthropicApiKey;
         to.OpenAIApiKey = from.OpenAIApiKey;
         to.HomeAssistantToken = from.HomeAssistantToken;
         to.YouTubeApiKey = from.YouTubeApiKey;
         to.WebMetasearchBraveApiKey = from.WebMetasearchBraveApiKey;
         to.HuggingFaceApiKey = from.HuggingFaceApiKey;   // 2026-12-05
+    }
+
+    /// <summary><see cref="CopyKeys"/>' merge of the saved LLM servers: the target's list with each source entry's key, matched by URL (a container by its name).</summary>
+    internal static List<SelfHostedServer>? MergedServerKeys(IReadOnlyList<SelfHostedServer>? from, IReadOnlyList<SelfHostedServer>? to)
+    {
+        if (from is null or { Count: 0 })
+        {
+            return to is null ? null : [.. to];
+        }
+
+        var merged = to is null ? new List<SelfHostedServer>() : [.. to];
+        foreach (var entry in from)
+        {
+            if (SelfHostedServers.Find(merged, entry.Url) is { } there)
+            {
+                merged[merged.IndexOf(there)] = there with { ApiKey = string.IsNullOrWhiteSpace(entry.ApiKey) ? null : entry.ApiKey };
+            }
+            else
+            {
+                merged.Add(entry);
+            }
+        }
+
+        return merged;
     }
 
     /// <summary>
@@ -10717,7 +10774,7 @@ internal sealed partial class ChatScreen
             return question;
         }
 
-        string verb = unset.Count == 1 ? "is" : "are";
+        string verb = unset.Count == 1 && unset[0] != LlmKeyName ? "is" : "are";   // "the LLM server keys are", 2026-12-09
         return pull
             ? $"{question} This profile's {KeySeries(unset)} {verb} cleared: none in \"{profile}\"."
             : $"{question} \"{profile}\"'s {KeySeries(unset)} {verb} cleared: none here.";
@@ -10745,8 +10802,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>The question before a <c>servers</c> copy (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open).</summary>
     public static string ProfileServersPrompt(string profile, bool pull = false) => pull
-        ? $"Copy \"{profile}\"'s server settings into this profile? This profile's LLM URL, model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced."
-        : $"Copy this profile's server settings into \"{profile}\"? Its LLM URL, model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced.";
+        ? $"Copy \"{profile}\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced."
+        : $"Copy this profile's server settings into \"{profile}\"? Its LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced.";
 
     /// <summary>
     /// A <c>servers</c> copy done: <c>(copied the server settings into "work": LLM URL http://…, LLM model qwen3)</c> — what the target now
@@ -13772,6 +13829,8 @@ internal sealed partial class ChatScreen
             // The profile's desktop shortcut offer (2026-10-09; per profile since 2026-10-16): first of all, before the LLM's connect (the user's call the
             // same day), so it never waits behind a scan, a server picker or the Connect page.
             await OfferShortcutAsync(cancellationToken).ConfigureAwait(false);
+            // A private conversation a crash cut short, finished as its end would have (2026-12-09, Item #5).
+            await SweepPrivateRecordsAsync(cancellationToken).ConfigureAwait(false);
             // The chat line's options ahead of the first idle read (2026-10-14, the user's report): the startup's embedded load
             // runs its live row before it, and that row had no completion lists.
             _input.Chat.SetLineOptions(MentionFolderMode.Resolve(_effective()), PastePreviewRows());
@@ -16095,6 +16154,21 @@ internal sealed partial class ChatScreen
                 return;
             }
 
+            if (ReferenceEquals(choice, SettingsMenu.ManageServersRow))
+            {
+                // The list (2026-12-09, Item #6); Esc goes back to the picker, re-listed. A server used from it connects.
+                string before = _settings.Current.LlmUrl;
+                await _menu.EditLlmServersAsync(cancellationToken, ServerListCrumb).ConfigureAwait(false);
+                if (!string.Equals(before, _settings.Current.LlmUrl, StringComparison.Ordinal) && _overriddenBy(SettingsField.LlmUrl) is null)
+                {
+                    await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
+                await HandleServerAsync(args, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
             if (EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(choice.BaseUrl))
             {
                 await UseEmbeddedRowAsync(choice, cancellationToken).ConfigureAwait(false);
@@ -16115,7 +16189,13 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            picked = choice;
+            // + Type a URL… and the 401 question (2026-12-09, Item #6): null when the user backed out.
+            if (await ResolveServerPickAsync(choice, cancellationToken).ConfigureAwait(false) is not { } ready)
+            {
+                return;
+            }
+
+            picked = ready;
         }
         else if (string.Equals(args.Trim(), DockerEndpoint.Alias, StringComparison.OrdinalIgnoreCase))
         {
@@ -16134,6 +16214,17 @@ internal sealed partial class ChatScreen
             {
                 _transcript.Error(SettingsMenu.ServerUrlError(ex.Message));
                 return;
+            }
+
+            if (SelfHostedServers.IsSelfHosted(url))
+            {
+                // A self-hosted URL in the list's form, its port looked for when it names none (2026-12-09, Item #6, rule 3: today it assumed 80).
+                if (await _menu.SearchServerPortAsync(args.Trim(), cancellationToken).ConfigureAwait(false) is not { } searched)
+                {
+                    return;
+                }
+
+                url = searched;
             }
 
             if (Llm.Anthropic.ClaudeApi.IsClaudeApi(url) && !Llm.Anthropic.ClaudeApi.Offered(effective))
@@ -16201,6 +16292,14 @@ internal sealed partial class ChatScreen
                 {
                     _transcript.Warning(SettingsMenu.ServerNotAnsweringWarning(picked.BaseUrl, picked.Result.Detail));
                 }
+                else if (await ResolveServerPickAsync(picked, cancellationToken).ConfigureAwait(false) is { } ready)
+                {
+                    picked = ready;   // the 401 question answered (2026-12-09, Item #6)
+                }
+                else
+                {
+                    return;
+                }
             }
         }
 
@@ -16223,6 +16322,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void ReportLlm(bool quiet = false)
     {
+        JoinUsedServer();   // 2026-12-09, Item #6: a self-hosted server used joins the list (nothing without an endpoint)
         if (_session.Endpoint is null)
         {
             var effective = _effective();
@@ -18022,6 +18122,7 @@ internal sealed partial class ChatScreen
         // The profile's own desktop shortcut offer (2026-10-16, per profile since the home's settings.json went): asked here as at the
         // start, before the connects, the first time a run lands on a profile not yet asked (an add, a switch, a reset all, a pull).
         await OfferShortcutAsync(cancellationToken).ConfigureAwait(false);
+        await SweepPrivateRecordsAsync(cancellationToken).ConfigureAwait(false);   // as at the start (2026-12-09, Item #5)
         if (switched)
         {
             _session.ProfileSwitched();   // the old profile's containers keep running (2026-11-14, the user's call on the review's #30)
@@ -20928,6 +21029,7 @@ internal sealed partial class ChatScreen
         }
         finally
         {
+            EndBrowserDrive();   // the turn's end gives the Browser window back to the user (2026-12-09, Item #1)
             try
             {
                 await events.DisposeAsync().ConfigureAwait(false);

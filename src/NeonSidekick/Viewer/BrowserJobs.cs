@@ -187,9 +187,15 @@ public sealed class BrowserJobs
     public bool LingerCloses() => Check is null && !Visiting;
 
     /// <summary>The page's address changed: its host recorded for the visit, unless it is a staged PDF, a Web UI sign-in link or no web page.</summary>
+    /// <summary>
+    /// Whether the model drives the window (2026-12-09, the twinkling-stream plan's Item #1): the hosts it reaches hand no cookies over, as on
+    /// Windows; the user's browsing after the drive does.
+    /// </summary>
+    public bool Driven { get; set; }
+
     public void Navigated(string? source)
     {
-        if (_visited is null || PdfView.IsOurs(source) || WebUi.WebUiAuth.IsSignInUrl(source) || BrowserPage.HostOf(source) is not { } host)
+        if (_visited is null || Driven || PdfView.IsOurs(source) || WebUi.WebUiAuth.IsSignInUrl(source) || BrowserPage.HostOf(source) is not { } host)
         {
             return;
         }

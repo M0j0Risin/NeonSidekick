@@ -20,6 +20,12 @@ public sealed class FakeBrowserWindow : IBrowserWindow
 
     public List<Uri?> Browses { get; } = new();
 
+    /// <summary>Each browse's <c>activate</c>, beside <see cref="Browses"/> (2026-12-09: the model's open under browser-control takes no keyboard).</summary>
+    public List<bool> Activations { get; } = new();
+
+    /// <summary>The driver the window offers (<see cref="IBrowserWindow.Driver"/>); null: none.</summary>
+    public IBrowserDriver? Driver { get; set; }
+
     /// <summary>The page a check clears to when no <see cref="Answer"/> is set.</summary>
     public string Html { get; set; } = "<html><head><title>Example Domain</title></head><body><h1>Example Domain</h1><p>Through the check.</p></body></html>";
 
@@ -133,9 +139,10 @@ public sealed class FakeBrowserWindow : IBrowserWindow
 
     private TaskCompletionSource<BrowserVisit>? _held;
 
-    public Task<BrowserVisit> BrowseAsync(Uri? url)
+    public Task<BrowserVisit> BrowseAsync(Uri? url, bool activate = true)
     {
         Browses.Add(url);
+        Activations.Add(activate);
         if (!HoldVisit)
         {
             return Task.FromResult(Visit);

@@ -29,9 +29,9 @@ public partial class ChatScreenTests
         _settings.Update(d => d.TtsOutput = false);
         var embedded = UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b", "gemma-4-12b-qat-uncensored"));
         PushLine("/server");
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 4; i++)
         {
-            _console.Input.PushKey(Keys.Down);  // past LM Studio and the 12B QAT Uncensored to Gemma 4 E2B, the only rows
+            _console.Input.PushKey(Keys.Down);  // past LM Studio, + Type a URL… and ⚙️ Manage servers… (2026-12-09) and the 12B QAT Uncensored to Gemma 4 E2B
         }
 
         _console.Input.PushKey(Keys.Enter);

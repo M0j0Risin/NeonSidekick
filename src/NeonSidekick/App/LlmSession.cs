@@ -124,7 +124,6 @@ internal sealed partial class LlmSession : IDisposable
 
     private IChatClient? _client;
     private AppSettingsData _effective = new();
-    private string _apiKey = LlmEndpoint.DefaultApiKey;
     private string _configuredUrl = "";
     private int _configuredContextLength;
 
@@ -591,7 +590,7 @@ internal sealed partial class LlmSession : IDisposable
         if (!result.Ok)
         {
             DiagnosticLog.Error(Category, result.Error!);
-            return new LlmEndpoint(DockerEndpoint.BaseUrl(name), saved ?? LlmEndpoint.FallbackModelId, _apiKey, DockerServerText.NotRunningSource);
+            return new LlmEndpoint(DockerEndpoint.BaseUrl(name), saved ?? LlmEndpoint.FallbackModelId, KeyAt(DockerEndpoint.BaseUrl(name)), DockerServerText.NotRunningSource);
         }
 
         var listed = result.Models.ModelIds;
@@ -600,7 +599,7 @@ internal sealed partial class LlmSession : IDisposable
         string model = saved is not null && (listed.Count == 0 || listed.Contains(saved, StringComparer.Ordinal)) ? saved
             : listed.Count > 0 ? listed[0] : saved ?? LlmEndpoint.FallbackModelId;
         var window = result.Models.ModelsJson is { } json ? ContextLengthProbe.ParseModelsWindow(json, model) : null;
-        var live = new LlmEndpoint(DockerEndpoint.BaseUrl(name), model, _apiKey, DockerServerText.Source(name, result.Port), window) { LiveUrl = result.LiveUrl };
+        var live = new LlmEndpoint(DockerEndpoint.BaseUrl(name), model, KeyAt(DockerEndpoint.BaseUrl(name)), DockerServerText.Source(name, result.Port), window) { LiveUrl = result.LiveUrl };
         KeepRun(new DockerRun(name, effective, live));
         return live;
     }
@@ -1232,7 +1231,7 @@ internal sealed partial class LlmSession : IDisposable
             // With LLM one local model off (2026-11-10) only this run's containers switched off or unticked stop here.
             _clearedAll = (await ClearGpuAsync(effective, embedded: false, server: null, spareNames: [], settle: false, phase: null, resume: null, cancellationToken, only: stops, switchedOff: stops ?? SwitchedOffRuns(effective)).ConfigureAwait(false)).All;
         }
-        return await WithExtraRowsAsync(effective, _probe.DiscoverAllAsync(LlmEndpoint.KeyOf(effective), extra: null, LlmScanMode.Resolve(effective), cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await WithExtraRowsAsync(effective, _probe.DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, LlmScanMode.Resolve(effective), cancellationToken, effective.LlmServers), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1243,7 +1242,7 @@ internal sealed partial class LlmSession : IDisposable
     public Task<IReadOnlyList<LlmServer>> ProbeServersAsync(AppSettingsData effective, Uri? extra, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        return WithExtraRowsAsync(effective, _probe.DiscoverAllAsync(LlmEndpoint.KeyOf(effective), extra, LlmScanMode.Resolve(effective), cancellationToken), cancellationToken);
+        return WithExtraRowsAsync(effective, _probe.DiscoverAllAsync(url => ApiKeys.For(effective, url), extra, LlmScanMode.Resolve(effective), cancellationToken, effective.LlmServers), cancellationToken);
     }
 
     /// <summary>
@@ -1298,13 +1297,23 @@ internal sealed partial class LlmSession : IDisposable
         return servers;
     }
 
+    /// <summary>
+    /// One URL asked for its model list with <paramref name="key"/> (2026-12-09, Item #6): the editor's port search and the 401 question's try. Never
+    /// throws.
+    /// </summary>
+    public Task<ProbeResult> ProbeWithKeyAsync(Uri url, string? key, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        return _probe.ProbeAsync(url, key, cancellationToken);
+    }
+
     /// <summary>One server asked by URL (<c>/server &lt;url&gt;</c>); the result says whether it answered.</summary>
     public async Task<LlmServer> ProbeServerAsync(Uri baseUrl, AppSettingsData effective, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(effective);
         var v1 = LlmEndpoint.NormalizeBaseUrl(baseUrl);
         var result = await _probe.ProbeAsync(v1, ApiKeys.For(effective, v1), cancellationToken, OpenAIApi.HeadersFor(effective, v1)).ConfigureAwait(false);
-        return LlmServer.From(v1, result);
+        return LlmServer.From(v1, result, SelfHostedServers.Find(effective.LlmServers, v1)?.Name);
     }
 
     /// <summary>
@@ -1416,8 +1425,9 @@ internal sealed partial class LlmSession : IDisposable
 
             // The Anthropic API's key goes with its endpoint (2026-09-27): a borrowed Anthropic API is borrowed with it.
             // The profile's key decrypted first (2026-09-28): the file keeps it DPAPI-encrypted like the other two.
-            // The embedded server's per-start key and its one model go with it too (2026-09-29).
-            string own = LlmEndpoint.KeyOf(profile);
+            // The embedded server's per-start key and its one model go with it too (2026-09-29). The profile's own key for that server is its own
+            // LLM servers entry's (2026-12-09, Item #6), else the session's for it.
+            string own = ApiKeys.For(profile, starter.BaseUrl);
             bool embedded = EmbeddedEndpoint.IsEmbedded(starter.BaseUrl);
             bool docker = DockerEndpoint.IsDocker(starter.BaseUrl);   // a chosen container (2026-10-02): its one model goes with it, as the embedded server's
             if ((embedded || docker) && starter.LiveUrl is null)
@@ -1426,7 +1436,7 @@ internal sealed partial class LlmSession : IDisposable
             }
 
             string key = ApiKeys.IsHostedApi(starter.BaseUrl) || embedded ? starter.ApiKey
-                : string.IsNullOrWhiteSpace(own) || own == LlmEndpoint.DefaultApiKey ? _apiKey : own;
+                : string.IsNullOrWhiteSpace(own) || own == LlmEndpoint.DefaultApiKey ? KeyAt(starter.BaseUrl) : own;
             endpoint = starter with { ModelId = embedded || docker ? starter.ModelId : model ?? starter.ModelId, ApiKey = key, PublishedContextLength = null };
         }
         else if (DockerEndpoint.IsDocker(profile.LlmUrl))
@@ -1488,7 +1498,7 @@ internal sealed partial class LlmSession : IDisposable
                 return (null, EmbeddedLlmText.DidNotAnswer(v1, result.Detail));
             }
 
-            endpoint = LlmEndpointProbe.Endpoint(LlmServer.From(v1, result), key, model, configured: true);
+            endpoint = LlmEndpointProbe.Endpoint(LlmServer.From(v1, result, SelfHostedServers.Find(profile.LlmServers, v1)?.Name), key, model, configured: true);
         }
 
         var timeouts = LlmTimeouts.Resolve(profile);
@@ -1601,7 +1611,10 @@ internal sealed partial class LlmSession : IDisposable
         new(EmbeddedEndpoint.BaseUrl, info.ModelId, info.ApiKey, EmbeddedLlmText.Source(info)) { LiveUrl = info.BaseUrl };
 
     /// <summary>The key a probe of <paramref name="endpoint"/> carries: an embedded server's own per-start key, else the settings'.</summary>
-    private string KeyFor(LlmEndpoint endpoint) => EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) ? endpoint.ApiKey : _apiKey;
+    private string KeyFor(LlmEndpoint endpoint) => EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) ? endpoint.ApiKey : KeyAt(endpoint.BaseUrl);
+
+    /// <summary>The key a request to <paramref name="url"/> carries under the settings of the last connect: that server's own (2026-12-09, Item #6).</summary>
+    private string KeyAt(Uri url) => ApiKeys.For(_effective, url);
 
     /// <summary><see cref="LinkAsync"/>'s problem for a borrowed server while this session has none. Pinned.</summary>
     public const string BotLinkNoServer = "no LLM URL of its own and no server connected to borrow";
@@ -1621,8 +1634,6 @@ internal sealed partial class LlmSession : IDisposable
 
         Timeouts = LlmTimeouts.Resolve(effective);
         _effective = effective;
-        string apiKey = LlmEndpoint.KeyOf(effective);
-        _apiKey = string.IsNullOrWhiteSpace(apiKey) ? LlmEndpoint.DefaultApiKey : apiKey;
         _configuredUrl = effective.LlmUrl ?? "";
         _configuredContextLength = effective.LlmContextLength;
         _embeddedEnabled = effective.EmbeddedLlmServer;
@@ -1677,7 +1688,7 @@ internal sealed partial class LlmSession : IDisposable
     }
 
     private async Task<ProbeResult?> ProbeAsync(Uri url, CancellationToken cancellationToken) =>
-        await _probe.ProbeAsync(url, ApiKeys.IsHostedApi(url) ? ApiKeys.For(_effective, url) : _apiKey, cancellationToken, OpenAIApi.HeadersFor(_effective, url)).ConfigureAwait(false);
+        await _probe.ProbeAsync(url, KeyAt(url), cancellationToken, OpenAIApi.HeadersFor(_effective, url)).ConfigureAwait(false);
 
     /// <summary>
     /// The models an advisor's <paramref name="saved"/> settings would answer on (2026-11-22, an advisor's Change the model, the user's

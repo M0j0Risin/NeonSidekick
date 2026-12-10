@@ -16,6 +16,9 @@ namespace NeonSidekick.Llm;
 /// <param name="ModelsJson">The 200 body itself, for a second reader (<see cref="ContextLengthProbe.ParseModelsWindow"/>: vLLM and SGLang publish the context window on it); null when the server gave no list.</param>
 public readonly record struct ProbeResult(bool Exists, IReadOnlyList<string> ModelIds, string Detail, string? OwnedBy = null, string? ModelsJson = null)
 {
+    /// <summary>The server answered 401 or 403 (2026-12-09, Item #6): it wants a key, which the picker and the key question read, never the detail's words.</summary>
+    public bool NeedsKey { get; init; }
+
     public static ProbeResult Missing(string detail) => new(false, Array.Empty<string>(), detail);
 }
 
@@ -192,7 +195,7 @@ public sealed class LlmEndpointProbe
                     ? $"{(int)response.StatusCode} on /v1/models; check Anthropic API key"
                     : openAI
                         ? $"{(int)response.StatusCode} on /v1/models; {OpenAIApiText.KeyHint}"
-                        : $"{(int)response.StatusCode} on /v1/models; the server wants a key");
+                        : $"{(int)response.StatusCode} on /v1/models; the server wants a key") { NeedsKey = true };
             }
 
             return ProbeResult.Missing($"{(int)response.StatusCode} on /v1/models; not an OpenAI-compatible server");
@@ -215,12 +218,13 @@ public sealed class LlmEndpointProbe
     /// Probes every candidate in parallel and returns the first <em>in list order</em> that
     /// exists, so a slow LM Studio still beats a fast Ollama. Null when nothing answered. What
     /// headless and a console without menus use; the chat screen asks <see cref="DiscoverAllAsync"/>
-    /// and lets the user choose when several answer.
+    /// and lets the user choose when several answer. Each server is asked with its own key (<paramref name="keyFor"/>, 2026-12-09, Item #6).
     /// </summary>
-    public async Task<LlmEndpoint?> DiscoverAsync(string? apiKey, ScanScope scope, CancellationToken cancellationToken)
+    public async Task<LlmEndpoint?> DiscoverAsync(Func<Uri, string> keyFor, ScanScope scope, CancellationToken cancellationToken, IReadOnlyList<SelfHostedServer>? saved = null)
     {
-        var servers = await DiscoverAllAsync(apiKey, extra: null, scope, cancellationToken).ConfigureAwait(false);
-        return servers.Count == 0 ? null : Endpoint(servers[0], apiKey, configuredModel: null, configured: false);
+        ArgumentNullException.ThrowIfNull(keyFor);
+        var servers = await DiscoverAllAsync(keyFor, extra: null, scope, cancellationToken, saved).ConfigureAwait(false);
+        return servers.FirstOrDefault(server => server.Result.Exists) is { } first ? Endpoint(first, keyFor(first.BaseUrl), configuredModel: null, configured: false) : null;
     }
 
     /// <summary>
@@ -232,26 +236,69 @@ public sealed class LlmEndpointProbe
     /// <c>remote</c> means this machine's servers stay out even when one of them is in use.
     /// Empty when nothing answered.
     ///
+    /// <para>The saved servers (<paramref name="saved"/>, 2026-12-09, Item #6: <c>LLM servers</c>, Docker entries left out) are asked under any
+    /// scope, <c>disabled</c> too (servers the user named, not a scan), and come first, in the list's order, answering or not: a silent one is a
+    /// <see cref="ProbeResult.Missing"/> row with the probe's reason, a loopback one under <see cref="ScanScope.Remote"/> isn't asked and reads
+    /// <see cref="LlmServerText.LoopbackOffUnderLan"/>. The scan's finds and the extra merge with them by normalized URL
+    /// (<see cref="SelfHostedServers.Normalize"/>), and a scanned loopback row on a saved loopback entry's port and path (<c>localhost</c> beside
+    /// the scan's <c>127.0.0.1</c>) is dropped for the saved one. Each server is asked with its own key (<paramref name="keyFor"/>): a saved
+    /// server's, else the <c>empty</c> placeholder, never another server's.</para>
+    ///
     /// <para>A network scan is one wave: a /24 is 253 hosts × six ports, every request in flight at
     /// once under the per-call ceiling, so the whole thing costs one timeout (three or four seconds)
     /// rather than minutes — a strict network monitor may notice the burst; that is the price of a
     /// scan with no pre-check. A remote miss leaves no log line of its own (1,500 of them would bury
     /// the log); the scan leaves <see cref="ScanSummary"/> instead.</para>
     ///
-    /// <para>Under <see cref="ScanScope.Disabled"/> nothing is scanned: <paramref name="extra"/> alone is asked (2026-10-22, a review: a bare
-    /// <c>/server</c> hands it the server in use, and with the scan off — the default since 2026-10-21 — nothing was asked, so a typed URL in use
-    /// met "no server set"); with no extra, the answer is empty, no request, no log line.</para>
+    /// <para>Under <see cref="ScanScope.Disabled"/> nothing is scanned: <paramref name="extra"/> and the saved servers alone are asked (2026-10-22, a
+    /// review: a bare <c>/server</c> hands it the server in use, and with the scan off — the default since 2026-10-21 — nothing was asked, so a typed
+    /// URL in use met "no server set"); with neither, the answer is empty, no request, no log line.</para>
     /// </summary>
-    public async Task<IReadOnlyList<LlmServer>> DiscoverAllAsync(string? apiKey, Uri? extra, ScanScope scope, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<LlmServer>> DiscoverAllAsync(Func<Uri, string> keyFor, Uri? extra, ScanScope scope, CancellationToken cancellationToken, IReadOnlyList<SelfHostedServer>? saved = null)
     {
+        ArgumentNullException.ThrowIfNull(keyFor);
         bool scans = LlmScanMode.Scans(scope);
-        if (!scans && extra is null)
+        var savedUrls = new List<(Uri Url, string? Name)>();
+        foreach (var entry in saved ?? [])
+        {
+            if (!SelfHostedServers.IsDockerEntry(entry) && SelfHostedServers.TryNormalize(entry.Url) is { } url && SelfHostedServers.IsSelfHosted(url)
+                && !savedUrls.Any(s => Same(s.Url, url)))
+            {
+                savedUrls.Add((url, entry.Name));
+            }
+        }
+
+        if (!scans && extra is null && savedUrls.Count == 0)
         {
             return [];
         }
 
         var (candidates, network) = Candidates(scope);
         var urls = new List<Uri>(candidates);
+        int scanned = urls.Count;
+
+        // The saved servers next, each asked unless it is this machine's under remote.
+        var savedAt = new int[savedUrls.Count];
+        for (int i = 0; i < savedUrls.Count; i++)
+        {
+            var url = savedUrls[i].Url;
+            if (scope == ScanScope.Remote && url.IsLoopback)
+            {
+                savedAt[i] = -1;
+                continue;
+            }
+
+            int at = urls.FindIndex(u => Same(u, url));
+            if (at < 0)
+            {
+                at = urls.Count;
+                urls.Add(url);
+            }
+
+            savedAt[i] = at;
+        }
+
+        int extraAt = -1;
         if (extra is not null)
         {
             var v1 = LlmEndpoint.NormalizeBaseUrl(extra);
@@ -259,30 +306,67 @@ public sealed class LlmEndpointProbe
             // The Anthropic API is never scanned for: its row is the session's to add, with its own key (2026-09-27); nor the OpenAI
             // API's (2026-10-03). Nor is the embedded model's sentinel (2026-09-29), nor the Claude CLI's (2026-09-30): their rows
             // are the session's too, and a sentinel is no place to ask.
-            if (!urls.Contains(v1) && !(scope == ScanScope.Remote && v1.IsLoopback) && !ApiKeys.IsHostedApi(v1) && !EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(v1) && !Claude.ClaudeCliEndpoint.IsClaudeCli(v1) && !Docker.DockerEndpoint.IsDocker(v1)) urls.Add(v1);
+            if (!urls.Any(u => Same(u, v1)) && !(scope == ScanScope.Remote && v1.IsLoopback) && !ApiKeys.IsHostedApi(v1) && !EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(v1) && !Claude.ClaudeCliEndpoint.IsClaudeCli(v1) && !Docker.DockerEndpoint.IsDocker(v1))
+            {
+                extraAt = urls.Count;
+                urls.Add(v1);
+            }
         }
 
-        var tasks = urls.Select(u => ProbeAsync(u, apiKey, cancellationToken)).ToArray();
+        var tasks = urls.Select(u => ProbeAsync(u, keyFor(u), cancellationToken)).ToArray();
         var results = await Task.WhenAll(tasks).ConfigureAwait(false);
 
-        // The network's candidates sit after the local ones and before the extra: [remoteStart, remoteEnd).
+        // The network's candidates sit after the local ones and before the saved and the extra: [remoteStart, remoteEnd).
         int remoteStart = !scans ? 0 : scope == ScanScope.Remote ? 0 : CandidateBaseUrls.Count;
-        int remoteEnd = remoteStart + network.Hosts.Count * CandidatePorts.Length;
+        int remoteEnd = !scans ? 0 : remoteStart + network.Hosts.Count * CandidatePorts.Length;
 
         var found = new List<LlmServer>();
+        var taken = new HashSet<int>();
+        for (int i = 0; i < savedUrls.Count; i++)
+        {
+            var (url, name) = savedUrls[i];
+            var result = savedAt[i] < 0 ? ProbeResult.Missing(LlmServerText.LoopbackOffUnderLan) : results[savedAt[i]];
+            if (savedAt[i] >= 0)
+            {
+                taken.Add(savedAt[i]);
+                Log(url, result, remote: false);
+            }
+
+            found.Add(LlmServer.From(url, result, name));
+        }
+
         int remoteAnswered = 0;
-        for (int i = 0; i < results.Length; i++)
+        for (int i = 0; i < scanned; i++)
         {
             bool remote = i >= remoteStart && i < remoteEnd;
+            if (taken.Contains(i))
+            {
+                if (remote && results[i].Exists) remoteAnswered++;
+                continue;
+            }
+
             if (results[i].Exists)
             {
-                DiagnosticLog.Info(Category, $"Found an OpenAI-compatible server at {urls[i]} ({results[i].Detail}).");
-                found.Add(LlmServer.From(urls[i], results[i]));
                 if (remote) remoteAnswered++;
+                if (urls[i].IsLoopback && savedUrls.Any(s => s.Url.IsLoopback && s.Url.Port == urls[i].Port && string.Equals(s.Url.AbsolutePath.TrimEnd('/'), urls[i].AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;   // the saved localhost entry stands for it
+                }
             }
-            else if (!remote)
+
+            Log(urls[i], results[i], remote);
+            if (results[i].Exists)
             {
-                DiagnosticLog.Debug(Category, $"{urls[i]}: {results[i].Detail}");
+                found.Add(LlmServer.From(urls[i], results[i]));
+            }
+        }
+
+        if (extraAt >= 0)
+        {
+            Log(urls[extraAt], results[extraAt], remote: false);
+            if (results[extraAt].Exists)
+            {
+                found.Add(LlmServer.From(urls[extraAt], results[extraAt]));
             }
         }
 
@@ -292,7 +376,23 @@ public sealed class LlmEndpointProbe
         }
 
         return found;
+
+        static void Log(Uri url, ProbeResult result, bool remote)
+        {
+            if (result.Exists)
+            {
+                DiagnosticLog.Info(Category, $"Found an OpenAI-compatible server at {url} ({result.Detail}).");
+            }
+            else if (!remote)
+            {
+                DiagnosticLog.Debug(Category, $"{url}: {result.Detail}");
+            }
+        }
     }
+
+    /// <summary>Whether two base URLs name one server: equal once normalized (host case and the trailing slash aside).</summary>
+    private static bool Same(Uri a, Uri b) =>
+        string.Equals(a.AbsoluteUri.TrimEnd('/'), b.AbsoluteUri.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The endpoint for a probed server: the ONE place a probe answer becomes what the client
@@ -382,6 +482,12 @@ public sealed class LlmEndpointProbe
 
             string key = ApiKeys.For(effective, v1);
             var result = await ProbeAsync(v1, key, cancellationToken, OpenAIApi.HeadersFor(effective, v1)).ConfigureAwait(false);
+            if (result.NeedsKey && SelfHostedServers.IsSelfHosted(v1))
+            {
+                // A keyed server with none saved for it (2026-12-09, Item #6): where to add it; headless says no more.
+                DiagnosticLog.Warn(Category, LlmServerText.NeedsKeyWarning(v1.AbsoluteUri));
+            }
+
             if (!result.Exists)
             {
                 // The log's line (Info since 2026-10-04, the UI review: a yellow [Llm] line on the first screen); the screen says it as a
@@ -389,12 +495,13 @@ public sealed class LlmEndpointProbe
                 DiagnosticLog.Info(Category, $"{v1} did not answer /v1/models ({result.Detail}); using it anyway because it was configured.");
             }
 
-            return Endpoint(LlmServer.From(v1, result), key, configuredModel, configured: true);
+            return Endpoint(LlmServer.From(v1, result, SelfHostedServers.Find(effective.LlmServers, v1)?.Name), key, configuredModel, configured: true);
         }
 
-        string apiKey = LlmEndpoint.KeyOf(effective);
-        var servers = await DiscoverAllAsync(apiKey, extra: null, LlmScanMode.Resolve(effective), cancellationToken).ConfigureAwait(false);
-        return servers.Count == 0 ? null : Endpoint(servers[0], apiKey, configuredModel, configured: false);
+        var servers = await DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, LlmScanMode.Resolve(effective), cancellationToken, effective.LlmServers).ConfigureAwait(false);
+        return servers.FirstOrDefault(server => server.Result.Exists) is { } first
+            ? Endpoint(first, ApiKeys.For(effective, first.BaseUrl), configuredModel, configured: false)
+            : null;
     }
 
     /// <summary>

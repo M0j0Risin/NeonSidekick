@@ -44,11 +44,17 @@ public sealed record LlmServer(Uri BaseUrl, string Name, ProbeResult Result)
 
     /// <summary>
     /// The server's own <c>owned_by</c> when it is one we recognise, else the port's conventional
-    /// owner, else <c>host:port</c>. Pinned by tests.
+    /// owner, else <c>host:port</c>. A saved name (<paramref name="savedName"/>, its <c>LLM servers</c> entry's, 2026-12-09, Item #6) wins for a
+    /// self-hosted URL: an SGLang on :1234 named "SGLang" shows as SGLang, not LM Studio. Pinned by tests.
     /// </summary>
-    public static string NameFor(Uri baseUrl, string? ownedBy)
+    public static string NameFor(Uri baseUrl, string? ownedBy, string? savedName = null)
     {
         ArgumentNullException.ThrowIfNull(baseUrl);
+        if (savedName is { Length: > 0 } && SelfHostedServers.IsSelfHosted(baseUrl))
+        {
+            return savedName;
+        }
+
         if (Anthropic.ClaudeApi.IsClaudeApi(baseUrl))
         {
             return Anthropic.ClaudeApi.ServerName;
@@ -82,6 +88,6 @@ public sealed record LlmServer(Uri BaseUrl, string Name, ProbeResult Result)
         return baseUrl.Host + ":" + baseUrl.Port.ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>A server from a probe answer, named by <see cref="NameFor"/>.</summary>
-    public static LlmServer From(Uri baseUrl, ProbeResult result) => new(baseUrl, NameFor(baseUrl, result.OwnedBy), result);
+    /// <summary>A server from a probe answer, named by <see cref="NameFor"/> (a saved name first).</summary>
+    public static LlmServer From(Uri baseUrl, ProbeResult result, string? savedName = null) => new(baseUrl, NameFor(baseUrl, result.OwnedBy, savedName), result);
 }

@@ -11,26 +11,34 @@ public enum OpenLinksInKind
 
     /// <summary>The app's own Browser window, one page at a time.</summary>
     BrowserWindow,
+
+    /// <summary>
+    /// The Browser window, and the model may read and use the page there with the <c>browser_*</c> tools (2026-12-09, the twinkling-stream
+    /// plan's Item #3: one picker, not a second switch).
+    /// </summary>
+    BrowserControl,
 }
 
 /// <summary>
-/// The setting <c>Web browser open</c> since 2026-11-06, the user's wording; <c>Web open links in</c> before that (2026-10-13, the user's ask and name): <c>default-browser</c> or <c>browser-window</c>, the
+/// The setting <c>Web browser open</c> since 2026-11-06, the user's wording; <c>Web open links in</c> before that (2026-10-13, the user's ask and name): <c>default-browser</c>, <c>browser-window</c> or (2026-12-09, Item #3) <c>browser-control</c>, the
 /// <see cref="Viewer.BrowserPrivacy"/> shape. It moves <c>open_url</c> alone (the user's call): the file tool <c>open</c>, the video
 /// window's links, <c>/docker</c>'s port links and the Browser window's own open-in-default button keep the default browser. Under
 /// <c>browser-window</c> a link goes to the Browser window when one can be had now, else to the default browser with the reason
-/// (headless, macOS, no WebView2 runtime, a bot check waiting in it). <see cref="Resolve"/> is the one place the saved string becomes the
+/// (headless, macOS, no WebView2 runtime, a bot check waiting in it). Under <c>browser-control</c> the link goes to the window too and the model
+/// drives the page there; a link the network mode or the user refused opens nowhere. <see cref="Resolve"/> is the one place the saved string becomes the
 /// enum: a hand-edited value that is neither reads as <see cref="Default"/>, with a warning once. Pure; pinned.
 /// </summary>
 public static class OpenLinksIn
 {
     public const string DefaultBrowser = "default-browser";
     public const string BrowserWindow = "browser-window";
+    public const string BrowserControl = "browser-control";
 
     /// <summary>The user's default browser, as before the setting: the compiled default, pinned by <c>AppSettingsTests</c>.</summary>
     public const string Default = DefaultBrowser;
 
     /// <summary>The choices in menu order.</summary>
-    public static readonly string[] Names = { DefaultBrowser, BrowserWindow };
+    public static readonly string[] Names = { DefaultBrowser, BrowserWindow, BrowserControl };
 
     private const string Category = "Web";
 
@@ -44,18 +52,28 @@ public static class OpenLinksIn
         {
             case DefaultBrowser: kind = OpenLinksInKind.DefaultBrowser; return true;
             case BrowserWindow: kind = OpenLinksInKind.BrowserWindow; return true;
+            case BrowserControl: kind = OpenLinksInKind.BrowserControl; return true;
             default: kind = OpenLinksInKind.DefaultBrowser; return false;
         }
     }
 
     /// <summary>The saved word for <paramref name="kind"/>.</summary>
-    public static string Name(OpenLinksInKind kind) => kind == OpenLinksInKind.BrowserWindow ? BrowserWindow : DefaultBrowser;
+    public static string Name(OpenLinksInKind kind) => kind switch
+    {
+        OpenLinksInKind.BrowserWindow => BrowserWindow,
+        OpenLinksInKind.BrowserControl => BrowserControl,
+        _ => DefaultBrowser,
+    };
+
+    /// <summary>Whether links go to the Browser window under <paramref name="kind"/>: <c>browser-window</c> or <c>browser-control</c>.</summary>
+    public static bool UsesWindow(OpenLinksInKind kind) => kind is OpenLinksInKind.BrowserWindow or OpenLinksInKind.BrowserControl;
 
     /// <summary>The menu hint next to a choice.</summary>
     public static string Describe(string name) => name switch
     {
         DefaultBrowser => "links the model opens (open_url) go to your default browser",
         BrowserWindow => "links the model opens go to the app's Browser window, one page at a time",
+        BrowserControl => "links the model opens go to the app's Browser window, and the model can read and use the page (asks per site)",
         _ => "",
     };
 

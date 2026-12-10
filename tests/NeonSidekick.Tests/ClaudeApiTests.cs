@@ -605,7 +605,7 @@ public class ClaudeApiTests
         Assert.False(ClaudeApi.Offered(new AppSettingsData { AnthropicApiKey = "k" }));
         Assert.True(ClaudeApi.Offered(new AppSettingsData { AnthropicApi = true, AnthropicApiKey = "k" }));
 
-        var data = new AppSettingsData { AnthropicApiKey = "claude-key", LlmApiKey = "local-key" };
+        var data = new AppSettingsData { AnthropicApiKey = "claude-key", LlmApiKey = "local-key", LlmUrl = "http://127.0.0.1:1234/v1" };   // the variable's key, for the server in use (2026-12-09)
         Assert.Equal("claude-key", ApiKeys.For(data, ClaudeApi.BaseUrl));
         Assert.Equal("local-key", ApiKeys.For(data, new Uri("http://127.0.0.1:1234/v1")));
         Assert.Equal("", ApiKeys.For(new AppSettingsData(), ClaudeApi.BaseUrl));

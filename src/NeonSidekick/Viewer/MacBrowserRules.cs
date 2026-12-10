@@ -292,6 +292,18 @@ public static class MacBrowserRules
         "Enter" => (36, "\r"),
         "Backspace" => (51, "\u007f"),
         "Tab" => (48, "\t"),
+        // The model's keys (2026-12-09, Item #1): only BrowserInputLimits.Model lets them through Check. AppKit's function-key characters for the rest.
+        "Escape" => (53, "\u001b"),
+        "Space" => (49, " "),
+        "ArrowLeft" => (123, "\uF702"),
+        "ArrowRight" => (124, "\uF703"),
+        "ArrowDown" => (125, "\uF701"),
+        "ArrowUp" => (126, "\uF700"),
+        "PageUp" => (116, "\uF72C"),
+        "PageDown" => (121, "\uF72D"),
+        "Home" => (115, "\uF729"),
+        "End" => (119, "\uF72B"),
+        "Delete" => (117, "\uF728"),
         _ => null,
     };
 

@@ -569,7 +569,7 @@ public sealed class SettingsArchiveTests : IDisposable
         Assert.Equal("", (string?)json["WebUiToken"]);
         Assert.Equal(7, (int)json["FutureSetting"]!);
         var reset = outcome.Lines.Single(l => l.Warn);
-        Assert.Contains("LLM API key", reset.Text);
+        Assert.Contains("LLM servers", reset.Text);   // an older profile's key reads as the row it moved to (2026-12-09)
         Assert.Contains("Web UI token", reset.Text);
         Assert.DoesNotContain("dpapi", reset.Text);
     }
@@ -1142,7 +1142,8 @@ public sealed class SettingsArchiveTests : IDisposable
     [Fact]
     public void SettingLabel_IsTheRowsName()
     {
-        Assert.Equal(SettingsMenu.FieldName(SettingsField.LlmApiKey), SettingsTransferText.SettingLabel(nameof(AppSettingsData.LlmApiKey)));
+        Assert.Equal(SettingsMenu.FieldName(SettingsField.LlmServers), SettingsTransferText.SettingLabel(nameof(AppSettingsData.LlmApiKey)));   // an older profile's key (2026-12-09)
+        Assert.Equal(SettingsMenu.FieldName(SettingsField.LlmServers), SettingsTransferText.SettingLabel(nameof(AppSettingsData.LlmServersPendingKey)));
         Assert.Equal("Web UI token", SettingsTransferText.SettingLabel(nameof(AppSettingsData.WebUiToken)));
         Assert.Equal("NoSuchKey", SettingsTransferText.SettingLabel("NoSuchKey"));
         Assert.Equal("3", SettingsTransferText.SettingLabel("3"));

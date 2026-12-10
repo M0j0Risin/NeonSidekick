@@ -409,5 +409,5 @@ internal sealed partial class LlmSession
         Volatile.Write(ref _idleUnloaded, new IdleUnload(url, model));
     }
 
-    private static string ServerNameOf(LlmEndpoint endpoint) => LlmServer.NameFor(endpoint.BaseUrl, ownedBy: null);
+    private string ServerNameOf(LlmEndpoint endpoint) => LlmServer.NameFor(endpoint.BaseUrl, ownedBy: null, SelfHostedServers.Find(_effective.LlmServers, endpoint.BaseUrl)?.Name);
 }

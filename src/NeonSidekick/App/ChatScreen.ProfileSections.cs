@@ -550,6 +550,18 @@ internal sealed partial class ChatScreen
     /// 2026-11-10 (the user's ask): <c>LLM one local model</c> and <c>Docker containers one at a time</c>, what a connect stops. 2026-11-16 (plan
     /// lucid-roaming-lantern #44): <c>Embedded idle unload (min)</c>, with the embedded tuning.
     /// </summary>
+    /// <summary>
+    /// The <c>servers</c> section's copy of the saved LLM servers (2026-12-09, Item #6): the source's URLs and names in its order, none of its keys; a
+    /// server the target already had keeps the target's key, and a target's server the source lacks stays when it holds a key, so copying servers
+    /// never wipes a key typed there (keys move only with <c>keys</c>).
+    /// </summary>
+    internal static List<SelfHostedServer>? ServersWithoutSourceKeys(IReadOnlyList<SelfHostedServer>? from, IReadOnlyList<SelfHostedServer>? to)
+    {
+        var copied = (from ?? []).Select(entry => entry with { ApiKey = Llm.SelfHostedServers.Find(to, entry.Url)?.ApiKey }).ToList();
+        copied.AddRange((to ?? []).Where(entry => !string.IsNullOrWhiteSpace(entry.ApiKey) && Llm.SelfHostedServers.Find(copied, entry.Url) is null));
+        return from is null && copied.Count == 0 ? null : copied;
+    }
+
     public static readonly IReadOnlyDictionary<ProfileSection, IReadOnlyList<(string Name, Action<AppSettingsData, AppSettingsData> Copy)>> ProfileSettingGroups =
         new Dictionary<ProfileSection, IReadOnlyList<(string Name, Action<AppSettingsData, AppSettingsData> Copy)>>
         {
@@ -557,6 +569,9 @@ internal sealed partial class ChatScreen
             [
                 (nameof(AppSettingsData.LlmScanMode), (from, to) => to.LlmScanMode = from.LlmScanMode),
                 (nameof(AppSettingsData.LlmUrl), (from, to) => to.LlmUrl = from.LlmUrl),
+                // The saved LLM servers' URLs and names (2026-12-09, Item #6), never the source's keys (keys travel with `keys`); an entry the
+                // target already had keeps the target's own key.
+                (nameof(AppSettingsData.LlmServers), (from, to) => to.LlmServers = ServersWithoutSourceKeys(from.LlmServers, to.LlmServers)),
                 (nameof(AppSettingsData.LlmModel), (from, to) => to.LlmModel = from.LlmModel),
                 (nameof(AppSettingsData.LlmReasoning), (from, to) => to.LlmReasoning = from.LlmReasoning),
                 (nameof(AppSettingsData.LlmReasoningEstimate), (from, to) => to.LlmReasoningEstimate = from.LlmReasoningEstimate),

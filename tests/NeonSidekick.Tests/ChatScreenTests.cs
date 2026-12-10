@@ -1745,7 +1745,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SettingsMenu.StartupServerTitle, output);
         Assert.Contains("LM Studio      http://127.0.0.1:1234/v1   1 chat model", output);   // the URLs padded to one column (2026-09-29)
         Assert.Contains("Ollama         http://127.0.0.1:11434/v1  1 chat model", output);
-        Assert.Contains("  · 🖥️ LLM URL: http://127.0.0.1:11434/v1", output);
+        Assert.Contains("  · 🖥️ LLM URL: self-hosted (http://127.0.0.1:11434/v1)", output);
         Assert.Contains(SettingsMenu.ModelTitle, output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);
         Assert.Equal("http://127.0.0.1:11434/v1", _settings.Current.LlmUrl);
@@ -1887,7 +1887,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SettingsMenu.ServerTitle, output);
         Assert.Contains(SettingsMenu.ModelTitle, output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);
-        Assert.Contains("  · 🖥️ LLM URL: http://127.0.0.1:11434/v1", output);
+        Assert.Contains("  · 🖥️ LLM URL: self-hosted (http://127.0.0.1:11434/v1)", output);
         Assert.Contains("  · 🖥️ LLM model: gemma", output);
         Assert.Contains("  · 🖥️ LLM reasoning: low", output);
         Assert.Equal("http://127.0.0.1:11434/v1", _settings.Current.LlmUrl);
@@ -1955,7 +1955,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.DoesNotContain(SettingsMenu.PromptTitle(SettingsMenu.ServerTitle, SettingsMenu.KeepKeys), output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);
-        Assert.Contains("  · 🖥️ LLM URL: http://127.0.0.1:5000/v1", output);
+        Assert.Contains("  · 🖥️ LLM URL: self-hosted (http://127.0.0.1:5000/v1)", output);
         Assert.Contains("  · 🖥️ LLM model: odd-b", output);
         Assert.Contains("LLM: http://127.0.0.1:5000/v1 model=odd-b (configured)", output);
         Assert.Equal(3, ModelProbes);            // startup, the one probe, the reconnect
@@ -1972,7 +1972,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains("  ! http://127.0.0.1:9/v1 did not answer /v1/models (", output);
         Assert.Contains("); using it anyway because you asked.", output);
-        Assert.Contains("  · 🖥️ LLM URL: http://127.0.0.1:9/v1", output);
+        Assert.Contains("  · 🖥️ LLM URL: self-hosted (http://127.0.0.1:9/v1)", output);
         Assert.DoesNotContain(SettingsMenu.ModelTitle, output);                             // nothing listed and no current id: the error line instead
         Assert.Contains("The server did not answer (", output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);                               // the effort is not the server's to know
@@ -2004,15 +2004,16 @@ public partial class ChatScreenTests : IDisposable
         using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), (_, _) => _chat);
         var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time);
         PushLine("/server");
+        _console.Input.PushKey(Keys.Escape);   // the saved server is listed, dim, with why it didn't answer (2026-12-09, Item #6): it joined at the start
         PushLine("/exit");
 
         Assert.Equal(0, await screen.RunAsync(CancellationToken.None));
         string output = Output;
 
         Assert.Contains("LLM: http://127.0.0.1:1234/v1 model=llama (first listed)", output);
-        Assert.Contains("✗ " + LlmSession.NoServerLine(ScanScope.Local), output);
+        Assert.Equal("http://127.0.0.1:1234/v1", Assert.Single(_settings.Current.LlmServers!).Url);
+        Assert.Contains("actively refused", output);
         Assert.DoesNotContain("🖥️ Set the URL", output);
-        Assert.DoesNotContain(SettingsMenu.PromptTitle(SettingsMenu.ServerTitle, SettingsMenu.KeepKeys), output);
         Assert.NotNull(session.Assistant);   // the session in use is untouched
         Assert.Equal("http://127.0.0.1:1234/v1", _settings.Current.LlmUrl);   // the fixture's, untouched
     }
@@ -2061,33 +2062,78 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("✗ " + LlmSession.NoServerLine(ScanScope.Disabled), output);          // the launch
-        Assert.Contains("  · 🖥️ LLM URL: http://127.0.0.1:1234/v1", output);
+        Assert.Contains("  · 🖥️ LLM URL: self-hosted (http://127.0.0.1:1234/v1)", output);
         Assert.Contains("LLM: http://127.0.0.1:1234/v1 model=llama (configured)", output);
         Assert.Equal(2, ModelProbes);                                                          // the one probe, the reconnect — no startup scan
         Assert.NotNull(_session.Endpoint);
     }
 
     [Fact]
-    public async Task Settings_UrlBlanked_UnderScanDisabled_DropsTheEndpoint_AndSaysSo()
+    public async Task Settings_LlmUrlEnter_OpensTheServerPicker_AndEscChangesNothing()
     {
-        // Connected through a saved URL; the URL blanked in /settings under the disabled scan drops the endpoint with no probe.
+        // 2026-12-09 (Item #6, the user's call): Enter on LLM URL opens /server's picker over the pane, its action rows too; Esc keeps the URL
+        // (a free-text edit until then, which could blank it).
         _settings.Update(d => { d.LlmUrl = "http://127.0.0.1:1234"; d.LlmModel = "llama"; d.LlmScanMode = "off"; });
         _geometry = new ScreenGeometry(() => null);  // the pane, so the list is tabbed
         PushLine("/settings");
-        _console.Input.PushKey(Keys.Right);   // the LLM tab, Client's second since 2026-12-06 (Tab until then: Servers' first, past the Client group); (Common 2026-10-10 to 2026-12-05) (Right until later on 2026-10-10) (the LLM tab until 2026-10-10; second since 2026-10-04, the user's order; sixth from 2026-10-03, Claude and OpenAI before it; fourth from 2026-10-02, Docker before it; third from 2026-09-19; fourth from 2026-09-18 until then): LLM URL, its first row (under the scan mode until 2026-10-10)
-        _console.Input.PushKey(Keys.Enter);          // the slot, prefilled with the URL
-        _console.Input.PushKey(Keys.Ctrl(ConsoleKey.A));
-        _console.Input.PushKey(Keys.Backspace);      // emptied
-        _console.Input.PushKey(Keys.Enter);          // an empty URL saved
+        _console.Input.PushKey(Keys.Right);   // the LLM tab, Client's second: LLM URL, its first row
+        _console.Input.PushKey(Keys.Enter);   // the picker
+        _console.Input.PushKey(Keys.Escape);  // back to the row, nothing changed
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Equal(1, ModelProbes);                                                          // the configured connect at launch only
-        Assert.Null(_session.Endpoint);
-        Assert.Contains("  · 🖥️ LLM URL: (not set; scan off)", output);
-        Assert.Contains("✗ " + LlmSession.NoServerLine(ScanScope.Disabled), output);
+        Assert.Contains(SettingsMenu.ServerTitle, output);
+        Assert.Contains(LlmServerText.TypeUrlRow, output);
+        Assert.Contains(LlmServerText.ManageRow, output);
+        Assert.Equal("http://127.0.0.1:1234", _settings.Current.LlmUrl);
+        Assert.NotNull(_session.Endpoint);
+    }
+
+    /// <summary>A server at 10.0.0.5:8000 that lists "qwen" only for <c>Bearer sk-good</c>, a 401 otherwise.</summary>
+    private void KeyedServerOn() =>
+        _http.Map("http://10.0.0.5:8000/v1/models", (request, _) => Task.FromResult(request.Headers.Authorization?.Parameter == "sk-good"
+            ? StubHttpMessageHandler.Json(HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("qwen"))
+            : new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+
+    [Fact]
+    public async Task Server_AKeyedUrl_AsksForTheKey_AndSavesItOnlyOnceTaken()
+    {
+        // 2026-12-09 (Item #6, the user's call): a 401 asks for the key; a refused one is asked again, the taken one saved encrypted on the entry.
+        KeyedServerOn();
+        PushLine("/server http://10.0.0.5:8000/v1");
+        PushLine("sk-bad");
+        PushLine("sk-good");
+        _console.Input.PushKey(Keys.Escape);   // the model picker
+        _console.Input.PushKey(Keys.Escape);   // the reasoning
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(LlmServerText.KeyPrompt("vLLM", "http://10.0.0.5:8000/v1"), output);   // port 8000's name
+        Assert.DoesNotContain("sk-bad", output);
+        Assert.DoesNotContain("sk-good", output);
+        var entry = SelfHostedServers.Find(_settings.Current.LlmServers, "http://10.0.0.5:8000/v1");
+        Assert.NotNull(entry);
+        Assert.Equal("sk-good", SettingsSecrets.Reveal(entry.ApiKey));
+        Assert.Equal("http://10.0.0.5:8000/v1", _settings.Current.LlmUrl);
+        Assert.Equal("sk-good", ApiKeys.For(_settings.Current, new Uri("http://10.0.0.5:8000/v1")));
+    }
+
+    [Fact]
+    public async Task Server_AKeyedUrl_EscAtTheKey_SavesNothing_AndKeepsTheServer()
+    {
+        KeyedServerOn();
+        PushLine("/server http://10.0.0.5:8000/v1");
+        _console.Input.PushKey(Keys.Escape);   // the key slot
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(SettingsMenu.UnchangedNotice, output);
+        Assert.Null(SelfHostedServers.Find(_settings.Current.LlmServers, "http://10.0.0.5:8000/v1"));
+        Assert.Equal("http://127.0.0.1:1234/v1", _settings.Current.LlmUrl);
     }
 
     [Fact]
@@ -2103,7 +2149,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · 🖥️ LLM URL: http://127.0.0.1:11434/v1", output);
+        Assert.Contains("  · 🖥️ LLM URL: self-hosted (http://127.0.0.1:11434/v1)", output);
         Assert.Contains("  ! " + SettingsMenu.OverrideNotice(EnvironmentOverrides.LlmUrlVariable), output);
         Assert.DoesNotContain(SettingsMenu.ModelTitle, output);
         Assert.DoesNotContain(SettingsMenu.ReasoningTitle, output);
@@ -6978,7 +7024,7 @@ public partial class ChatScreenTests : IDisposable
     public void QuietTools_AreTheMemoryClockTimerAndFileTools()
     {
         Assert.Equal(ShellToolNames.All.Order(), ChatScreen.ShellToolNames.Order());
-        string[] expected = [SaveMemoryTool.ToolName, RecallMemoryTool.ToolName, AskUserTool.ToolName, WebSearchTool.ToolName, WebFetchTool.ToolName, OpenUrlTool.ToolName, WebSaveLinkTool.ToolName, DownloadFileTool.ToolName, SessionManagerTool.ToolName, GetCurrentTimeTool.ToolName, ShiftDateTool.ToolName, DateDifferenceTool.ToolName, StartTimerTool.ToolName, StopTimerTool.ToolName, ListTimersTool.ToolName, .. FileToolNames.WithImages, GenerateImageTool.ToolName, SetSplashImageTool.ToolName, RenderPictureTool.ToolName, RenderChartTool.ToolName, RenderCollageTool.ToolName, FavoritePicturesTool.ToolName, FavoriteEditTool.ToolName, FavoriteCopyTool.ToolName, LoadSkillTool.ToolName, SkillEditorTool.ToolName, PresentPlanTool.ToolName, PresentProjectNotesTool.ToolName, PresentAuditTool.ToolName, FinishStepTool.ToolName, .. GitToolNames.All, .. ShellToolNames.All, .. UncToolNames.All];   // the image tools since 2026-09-24; present_plan 2026-09-26 (the plan is printed as it runs); the UNC tools 2026-09-30, one line as the file tools; finish_step 2026-10-18 (its 🔁 line says the report)
+        string[] expected = [SaveMemoryTool.ToolName, RecallMemoryTool.ToolName, AskUserTool.ToolName, WebSearchTool.ToolName, WebFetchTool.ToolName, OpenUrlTool.ToolName, .. BrowserTools.Names, WebSaveLinkTool.ToolName, DownloadFileTool.ToolName, SessionManagerTool.ToolName, GetCurrentTimeTool.ToolName, ShiftDateTool.ToolName, DateDifferenceTool.ToolName, StartTimerTool.ToolName, StopTimerTool.ToolName, ListTimersTool.ToolName, .. FileToolNames.WithImages, GenerateImageTool.ToolName, SetSplashImageTool.ToolName, RenderPictureTool.ToolName, RenderChartTool.ToolName, RenderCollageTool.ToolName, FavoritePicturesTool.ToolName, FavoriteEditTool.ToolName, FavoriteCopyTool.ToolName, LoadSkillTool.ToolName, SkillEditorTool.ToolName, PresentPlanTool.ToolName, PresentProjectNotesTool.ToolName, PresentAuditTool.ToolName, FinishStepTool.ToolName, .. GitToolNames.All, .. ShellToolNames.All, .. UncToolNames.All];   // the image tools since 2026-09-24; present_plan 2026-09-26 (the plan is printed as it runs); the UNC tools 2026-09-30, one line as the file tools; finish_step 2026-10-18 (its 🔁 line says the report)
         Assert.Equal(GitToolNames.All.Order(), ChatScreen.GitToolNames.Order());
         Assert.Equal(expected.Order(), ChatScreen.QuietTools.Order());
     }
@@ -6988,7 +7034,7 @@ public partial class ChatScreenTests : IDisposable
     public void QuietTools_AreTheMemoryClockTimerAndFileTools_Unix()
     {
         Assert.Equal(ShellToolNames.All.Order(), ChatScreen.ShellToolNames.Order());
-        string[] expected = [SaveMemoryTool.ToolName, RecallMemoryTool.ToolName, AskUserTool.ToolName, WebSearchTool.ToolName, WebFetchTool.ToolName, OpenUrlTool.ToolName, WebSaveLinkTool.ToolName, DownloadFileTool.ToolName, SessionManagerTool.ToolName, GetCurrentTimeTool.ToolName, ShiftDateTool.ToolName, DateDifferenceTool.ToolName, StartTimerTool.ToolName, StopTimerTool.ToolName, ListTimersTool.ToolName, .. FileToolNames.WithImages, ViewImageTool.ToolName, ImageInfoTool.ToolName, ImageEditTool.ToolName, GenerateImageTool.ToolName, SetSplashImageTool.ToolName, RenderPictureTool.ToolName, RenderChartTool.ToolName, RenderCollageTool.ToolName, FavoritePicturesTool.ToolName, FavoriteEditTool.ToolName, FavoriteCopyTool.ToolName, LoadSkillTool.ToolName, SkillEditorTool.ToolName, PresentPlanTool.ToolName, PresentProjectNotesTool.ToolName, PresentAuditTool.ToolName, FinishStepTool.ToolName, .. GitToolNames.All, .. ShellToolNames.All, .. UncToolNames.All];   // the image tools since 2026-09-24; present_plan 2026-09-26 (the plan is printed as it runs); the UNC tools 2026-09-30, one line as the file tools; present_project_notes as on Windows (2026-12-01)
+        string[] expected = [SaveMemoryTool.ToolName, RecallMemoryTool.ToolName, AskUserTool.ToolName, WebSearchTool.ToolName, WebFetchTool.ToolName, OpenUrlTool.ToolName, .. BrowserTools.Names, WebSaveLinkTool.ToolName, DownloadFileTool.ToolName, SessionManagerTool.ToolName, GetCurrentTimeTool.ToolName, ShiftDateTool.ToolName, DateDifferenceTool.ToolName, StartTimerTool.ToolName, StopTimerTool.ToolName, ListTimersTool.ToolName, .. FileToolNames.WithImages, ViewImageTool.ToolName, ImageInfoTool.ToolName, ImageEditTool.ToolName, GenerateImageTool.ToolName, SetSplashImageTool.ToolName, RenderPictureTool.ToolName, RenderChartTool.ToolName, RenderCollageTool.ToolName, FavoritePicturesTool.ToolName, FavoriteEditTool.ToolName, FavoriteCopyTool.ToolName, LoadSkillTool.ToolName, SkillEditorTool.ToolName, PresentPlanTool.ToolName, PresentProjectNotesTool.ToolName, PresentAuditTool.ToolName, FinishStepTool.ToolName, .. GitToolNames.All, .. ShellToolNames.All, .. UncToolNames.All];   // the image tools since 2026-09-24; present_plan 2026-09-26 (the plan is printed as it runs); the UNC tools 2026-09-30, one line as the file tools; present_project_notes as on Windows (2026-12-01)
         Assert.Equal(GitToolNames.All.Order(), ChatScreen.GitToolNames.Order());
         Assert.Equal(expected.Distinct().Order(), ChatScreen.QuietTools.Order());   // FileToolNames.All holds the picture tools where there are codecs (a Mac since 2026-10-07)
     }
@@ -9048,7 +9094,8 @@ public partial class ChatScreenTests : IDisposable
     public async Task Profile_Reload_ReadsTheFile_ReconnectsWhatChanged_AndKeepsTheConversation()
     {
         // /profile reload (2026-09-21): a hand edit of profile.json applied in place — the LLM reconnects for its model, the conversation stays.
-        _settings.Update(d => { d.TtsOutput = false; d.LlmModel = "before"; });
+        // The fixture's server already saved (2026-12-09, Item #6): the connect's join changes nothing the reload would count.
+        _settings.Update(d => { d.TtsOutput = false; d.LlmModel = "before"; d.LlmServers = [new("http://127.0.0.1:1234/v1")]; });
         _chat.EnqueueText("one").EnqueueText("two");
         PushLine("hi");
         PushLine("/profile reload");
@@ -10006,7 +10053,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task ProfilePushServers_Yes_WritesTheServerSettings_AndLeavesTheRestOfTheTargetAlone()
     {
         _console.Profile.Width = 320;   // the question and its keys on one row
-        Profiles.Create(_dir, "work", new AppSettingsData { LlmModel = "work-model", LlmApiKey = "work-llm", Theme = "noir", EmbeddedBackend = "cuda", DockerServers = false });
+        Profiles.Create(_dir, "work", new AppSettingsData { LlmModel = "work-model", LlmServers = [new("http://10.0.0.9:8000/v1", ApiKey: "work-llm")], Theme = "noir", EmbeddedBackend = "cuda", DockerServers = false });
         _settings.Update(d => { d.EmbeddedBackend = "vulkan"; d.DockerServers = true; d.DockerServerContainers = ["vllm_qwen"]; d.AnthropicApi = true; d.OpenAIApi = true; d.EmbeddedContextSize = 16384; });
         PushLine("/profile push servers work");
         PickYes();
@@ -10020,7 +10067,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(("vulkan", true, true, true, 16384), (work.EmbeddedBackend, work.DockerServers, work.AnthropicApi, work.OpenAIApi, work.EmbeddedContextSize));
         Assert.Equal(["vllm_qwen"], work.DockerServerContainers!);
         Assert.Equal((_settings.Current.LlmUrl, _settings.Current.LlmModel), (work.LlmUrl, work.LlmModel));
-        Assert.Equal(("work-llm", "noir"), (work.LlmApiKey, work.Theme));   // the keys are the keys section's; the rest round-trips
+        Assert.Equal(("work-llm", "noir"), (SelfHostedServers.Find(work.LlmServers, "http://10.0.0.9:8000/v1")!.ApiKey, work.Theme));   // the keys are the keys section's (a keyed server stays, 2026-12-09); the rest round-trips
         Assert.Equal(Profiles.DefaultName, _settings.ProfileName);
         Assert.Empty(_chat.Requests);
     }
@@ -10107,7 +10154,7 @@ public partial class ChatScreenTests : IDisposable
         // Each name is its settings row's (R16: servers joined ProfileSettingGroups, by property name).
         SettingsField[] fields =
             [
-                SettingsField.LlmScanMode, SettingsField.LlmUrl, SettingsField.LlmModel,
+                SettingsField.LlmScanMode, SettingsField.LlmUrl, SettingsField.LlmServers, SettingsField.LlmModel,   // the saved servers' URLs and names 2026-12-09
                 SettingsField.LlmReasoning, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace, SettingsField.LlmSamplingCards,   // 2026-10-10; the cards 2026-12-07
                 SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedGpuLayers,
                 SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter,
@@ -10132,6 +10179,7 @@ public partial class ChatScreenTests : IDisposable
         var from = new AppSettingsData
         {
             LlmScanMode = "lan", LlmUrl = "http://10.0.0.5:8000/v1", LlmModel = "qwen3",
+            LlmServers = [new("http://10.0.0.5:8000/v1", "vLLM box", "dpapi:source-key")],
             LlmReasoning = "high", LlmReasoningEstimate = "chars", LlmSamplingFromHuggingFace = true, LlmSamplingCards = false,
             LlmSampling = new() { ["*"] = new() { Temperature = 0.6 }, ["qwen3"] = new() { TopK = 20 } },
             EmbeddedLlmServer = true, EmbeddedBackend = "vulkan",   // the switch off its default: on since 2026-10-21 (off by default)
@@ -10159,14 +10207,18 @@ public partial class ChatScreenTests : IDisposable
             Assert.NotEqual(SettingsMenu.FieldValue(field, new AppSettingsData(), dir), SettingsMenu.FieldValue(field, to, dir));
         }
 
+        Assert.Null(Assert.Single(to.LlmServers!).ApiKey);   // the URL and name, never the source's key (2026-12-09)
+        var keyed = new AppSettingsData { LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "dpapi:target-key")] };
+        group.Single(g => g.Name == nameof(AppSettingsData.LlmServers)).Copy(from, keyed);
+        Assert.Equal(new SelfHostedServer("http://10.0.0.5:8000/v1", "vLLM box", "dpapi:target-key"), Assert.Single(keyed.LlmServers!));   // the target's own key stays
         Assert.NotSame(from.DockerServerContainers, to.DockerServerContainers);   // a list of its own
         Assert.NotSame(from.DockerServerMatchWords, to.DockerServerMatchWords);
         Assert.NotSame(from.LlmSampling, to.LlmSampling);   // the sampling a map of its own, every entry too
         Assert.NotSame(from.LlmSampling["qwen3"], to.LlmSampling!["qwen3"]);
         Assert.Equal(0.6, to.LlmSampling["*"].Temperature);
         Assert.Equal(20, to.LlmSampling["qwen3"].TopK);
-        Assert.Equal("Copy this profile's server settings into \"work\"? Its LLM URL, model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work"));
-        Assert.Equal("Copy \"work\"'s server settings into this profile? This profile's LLM URL, model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work", pull: true));
+        Assert.Equal("Copy this profile's server settings into \"work\"? Its LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work"));
+        Assert.Equal("Copy \"work\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work", pull: true));
         Assert.Equal("(copied the server settings into \"work\": LLM URL http://x/v1, LLM model qwen3)", ChatScreen.ProfileServersCopiedNotice("work", "http://x/v1", "qwen3"));
         Assert.Equal("(copied the server settings from \"work\": LLM URL http://x/v1, LLM model qwen3)", ChatScreen.ProfileServersCopiedNotice("work", "http://x/v1", "qwen3", pull: true));
     }
@@ -10379,7 +10431,7 @@ public partial class ChatScreenTests : IDisposable
     {
         _console.Profile.Width = 600;
         HomeServer();
-        Profiles.Create(_dir, "work", new AppSettingsData { HomeAssistantUrl = "http://old.test:8123", HomeAssistantToken = "work-ha", LlmApiKey = "work-llm", WebUiHomeControls = !new AppSettingsData().WebUiHomeControls, ToolsDisabled = ["ha_todo", "zip"] });
+        Profiles.Create(_dir, "work", new AppSettingsData { HomeAssistantUrl = "http://old.test:8123", HomeAssistantToken = "work-ha", LlmServers = [new("http://10.0.0.9:8000/v1", ApiKey: "work-llm")], WebUiHomeControls = !new AppSettingsData().WebUiHomeControls, ToolsDisabled = ["ha_todo", "zip"] });
         _settings.Update(d =>
         {
             d.HomeAssistantTools = true;
@@ -10408,7 +10460,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(["area:den"], work.HomeBarLeft!);
         Assert.Equal("Den", work.HomeBarAliases!["area:den"]);
         Assert.Equal("💡", work.HomeBarGlyphs!["entity:light.desk"]);
-        Assert.Equal("work-llm", work.LlmApiKey);   // the other keys are the keys section's
+        Assert.Equal("work-llm", SelfHostedServers.Find(work.LlmServers, "http://10.0.0.9:8000/v1")!.ApiKey);   // the other keys are the keys section's
         Assert.Equal(!new AppSettingsData().WebUiHomeControls, work.WebUiHomeControls);
         Assert.Equal(["ha_todo", "zip"], work.ToolsDisabled);
     }
@@ -10463,8 +10515,8 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task ProfilePushKeys_Yes_WritesEveryKeyIntoTheOtherProfile()
     {
-        Profiles.Create(_dir, "work", new AppSettingsData { LlmModel = "work-model", LlmApiKey = "work-llm", AnthropicApiKey = "work-claude", OpenAIApiKey = "work-openai", HomeAssistantToken = "work-ha", YouTubeApiKey = "work-yt", WebMetasearchBraveApiKey = "work-brave", HuggingFaceApiKey = "work-hf" });
-        _settings.Update(d => { d.LlmApiKey = "my-llm"; d.AnthropicApiKey = "dpapi:AQAAAN"; d.OpenAIApiKey = "dpapi:AQAAOA"; d.HomeAssistantToken = "dpapi:AQAAHA"; d.YouTubeApiKey = "dpapi:AQAAYT"; d.WebMetasearchBraveApiKey = "dpapi:AQAABR"; d.HuggingFaceApiKey = "dpapi:AQAAHF"; });
+        Profiles.Create(_dir, "work", new AppSettingsData { LlmModel = "work-model", LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "work-llm")], AnthropicApiKey = "work-claude", OpenAIApiKey = "work-openai", HomeAssistantToken = "work-ha", YouTubeApiKey = "work-yt", WebMetasearchBraveApiKey = "work-brave", HuggingFaceApiKey = "work-hf" });
+        _settings.Update(d => { d.LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "my-llm")]; d.AnthropicApiKey = "dpapi:AQAAAN"; d.OpenAIApiKey = "dpapi:AQAAOA"; d.HomeAssistantToken = "dpapi:AQAAHA"; d.YouTubeApiKey = "dpapi:AQAAYT"; d.WebMetasearchBraveApiKey = "dpapi:AQAABR"; d.HuggingFaceApiKey = "dpapi:AQAAHF"; });
         PushLine("/profile push keys work");
         PickYes();
         PushLine("/exit");
@@ -10474,7 +10526,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true), SettingsMenu.ConfirmKeys), output);
         Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true), output);
         var work = ReadProfile(Profiles.ProfileFile(_dir, "work"));
-        Assert.Equal("my-llm", work.LlmApiKey);
+        Assert.Equal("my-llm", SelfHostedServers.Find(work.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey);   // the server keys merged by URL (2026-12-09)
         Assert.Equal("dpapi:AQAAAN", work.AnthropicApiKey);   // as stored: never decrypted on the way
         Assert.Equal("dpapi:AQAAOA", work.OpenAIApiKey);   // the OpenAI API key too (2026-10-03)
         Assert.Equal("dpapi:AQAAHA", work.HomeAssistantToken);   // the Home Assistant API key too (2026-09-28)
@@ -10492,8 +10544,8 @@ public partial class ChatScreenTests : IDisposable
     {
         _console.Profile.Width = 400;   // the question and its keys on one row: 245 cells since "Anthropic API key" (2026-10-04), 301 with the YouTube API key (2026-10-05), more with the Brave Search API key (2026-11-07), the metasearch Brave API key since later that day
         // The user's call: the target ends with exactly this profile's keys; the question says which ones go.
-        Profiles.Create(_dir, "work", new AppSettingsData { LlmApiKey = "work-llm", AnthropicApiKey = "work-claude", OpenAIApiKey = "work-openai", HomeAssistantToken = "work-ha", YouTubeApiKey = "work-yt", WebMetasearchBraveApiKey = "work-brave" });
-        _settings.Update(d => { d.LlmApiKey = "my-llm"; d.AnthropicApiKey = ""; d.HomeAssistantToken = ""; });
+        Profiles.Create(_dir, "work", new AppSettingsData { LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "work-llm")], AnthropicApiKey = "work-claude", OpenAIApiKey = "work-openai", HomeAssistantToken = "work-ha", YouTubeApiKey = "work-yt", WebMetasearchBraveApiKey = "work-brave" });
+        _settings.Update(d => { d.LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "my-llm")]; d.AnthropicApiKey = ""; d.HomeAssistantToken = ""; });
         PushLine("/profile push keys work");
         PickYes();
         PushLine("/exit");
@@ -10503,7 +10555,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), SettingsMenu.ConfirmKeys), output);
         Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), output);
         var work = ReadProfile(Profiles.ProfileFile(_dir, "work"));
-        Assert.Equal("my-llm", work.LlmApiKey);
+        Assert.Equal("my-llm", SelfHostedServers.Find(work.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey);   // the server keys merged by URL (2026-12-09)
         Assert.Equal("", work.AnthropicApiKey);
         Assert.Equal("", work.OpenAIApiKey);
         Assert.Equal("", work.HomeAssistantToken);
@@ -10514,7 +10566,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task ProfilePushKeys_IntoTheDefault_FromAnotherProfile_CreatesItsFile()
     {
-        Profiles.Create(_dir, "work", new AppSettingsData { LlmApiKey = "work-llm", AnthropicApiKey = "work-claude" });
+        Profiles.Create(_dir, "work", new AppSettingsData { LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "work-llm")], AnthropicApiKey = "work-claude" });
         PushLine("/profile work");
         PushLine("/profile push keys neon");
         PickYes();
@@ -10525,7 +10577,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("neon", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), output);
         var data = ReadProfile(Profiles.ProfileFile(_dir, Profiles.DefaultName));
         // "work"'s plain keys were encrypted as it loaded (2026-09-28) and copied as stored.
-        Assert.Equal("work-llm", SettingsSecrets.Reveal(data.LlmApiKey));
+        Assert.Equal("work-llm", SettingsSecrets.Reveal(SelfHostedServers.Find(data.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey));
         Assert.Equal("work-claude", SettingsSecrets.Reveal(data.AnthropicApiKey));
         Assert.Equal(new AppSettingsData().LlmModel, data.LlmModel);
     }
@@ -10533,8 +10585,8 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task ProfilePushAndPullKeys_No_Keeps()
     {
-        Profiles.Create(_dir, "work", new AppSettingsData { LlmApiKey = "work-llm" });
-        _settings.Update(d => d.LlmApiKey = "my-llm");
+        Profiles.Create(_dir, "work", new AppSettingsData { LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "work-llm")] });
+        _settings.Update(d => d.LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "my-llm")]);
         PushLine("/profile push keys work");
         _console.Input.PushKey(Keys.Enter);   // No is on the cursor
         PushLine("/profile pull keys work");
@@ -10544,8 +10596,8 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Equal(2, output.Split("  · " + ChatScreen.KeptNotice).Length - 1);
-        Assert.Equal("work-llm", ReadProfile(Profiles.ProfileFile(_dir, "work")).LlmApiKey);
-        Assert.Equal("my-llm", _settings.Current.LlmApiKey);
+        Assert.Equal("work-llm", SelfHostedServers.Find(ReadProfile(Profiles.ProfileFile(_dir, "work")).LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey);
+        Assert.Equal("my-llm", SelfHostedServers.Find(_settings.Current.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey);
     }
 
     [Fact]
@@ -10553,7 +10605,7 @@ public partial class ChatScreenTests : IDisposable
     {
         Profiles.Create(_dir, "work", PreFlipDefaults.Data());
         File.WriteAllText(Profiles.ProfileFile(_dir, "work"), "{ not json");
-        _settings.Update(d => d.LlmApiKey = "my-llm");
+        _settings.Update(d => d.LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "my-llm")]);
         PushLine("/profile push keys work");
         PushLine("/exit");
 
@@ -10569,8 +10621,8 @@ public partial class ChatScreenTests : IDisposable
     public async Task ProfilePullKeys_Mirrors_IntoThisProfile()
     {
         _console.Profile.Width = 400;
-        Profiles.Create(_dir, "work", new AppSettingsData { LlmApiKey = "work-llm", YouTubeApiKey = "work-yt", WebMetasearchBraveApiKey = "work-brave" });
-        _settings.Update(d => { d.LlmApiKey = "my-llm"; d.AnthropicApiKey = "sk-ant-x"; d.YouTubeApiKey = "my-yt"; });
+        Profiles.Create(_dir, "work", new AppSettingsData { LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "work-llm")], YouTubeApiKey = "work-yt", WebMetasearchBraveApiKey = "work-brave" });
+        _settings.Update(d => { d.LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "my-llm")]; d.AnthropicApiKey = "sk-ant-x"; d.YouTubeApiKey = "my-yt"; });
         PushLine("/profile pull keys work");
         PickYes();
         PushLine("/exit");
@@ -10579,34 +10631,34 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true, hfSet: false), SettingsMenu.ConfirmKeys), output);
         Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true, hfSet: false), output);
-        Assert.Equal(("work-llm", "", "work-yt", "work-brave"), (_settings.Current.LlmApiKey, _settings.Current.AnthropicApiKey, _settings.Current.YouTubeApiKey, SettingsSecrets.Reveal(_settings.Current.WebMetasearchBraveApiKey)));
+        Assert.Equal(("work-llm", "", "work-yt", "work-brave"), (SelfHostedServers.Find(_settings.Current.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey, _settings.Current.AnthropicApiKey, _settings.Current.YouTubeApiKey, SettingsSecrets.Reveal(_settings.Current.WebMetasearchBraveApiKey)));
         Assert.DoesNotContain("work-llm", output);
-        Assert.Equal("work-llm", ReadProfile(Profiles.ProfileFile(_dir, "work")).LlmApiKey);   // the source untouched
+        Assert.Equal("work-llm", SelfHostedServers.Find(ReadProfile(Profiles.ProfileFile(_dir, "work")).LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey);   // the source untouched
     }
 
     [Fact]
     public void ProfileKeysText_IsPinned()
     {
         // The question's wording is the contract (the clearing clause is what makes the mirror safe to say yes to).
-        const string Question = "Copy the LLM API key, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"?";
+        const string Question = "Copy the LLM server keys, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"?";
         Assert.Equal(Question, ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
         Assert.Equal(Question + " \"work\"'s Anthropic API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
         Assert.Equal(Question + " \"work\"'s OpenAI API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: false, haSet: true, youTubeSet: true, braveSet: true));
         Assert.Equal(Question + " \"work\"'s Home Assistant API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: false, youTubeSet: true, braveSet: true));
         Assert.Equal(Question + " \"work\"'s YouTube API key and metasearch Brave API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: false, braveSet: false));
         Assert.Equal(Question + " \"work\"'s metasearch Brave API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: false));
-        Assert.Equal(Question + " \"work\"'s LLM API key and Home Assistant API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: true, openAISet: true, haSet: false, youTubeSet: true, braveSet: true));
-        Assert.Equal(Question + " \"work\"'s LLM API key, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false));
-        const string Pulled = "Copy the LLM API key, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key from \"work\" into this profile?";
+        Assert.Equal(Question + " \"work\"'s LLM server keys and Home Assistant API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: true, openAISet: true, haSet: false, youTubeSet: true, braveSet: true));
+        Assert.Equal(Question + " \"work\"'s LLM server keys, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false));
+        const string Pulled = "Copy the LLM server keys, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key from \"work\" into this profile?";
         Assert.Equal(Pulled, ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true, pull: true));
         Assert.Equal(Pulled + " This profile's Anthropic API key and OpenAI API key are cleared: none in \"work\".", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: true, youTubeSet: true, braveSet: true, pull: true));
-        Assert.Equal("(copied the LLM API key, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\")", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
-        Assert.Equal("(copied the LLM API key, the Anthropic API key and the Hugging Face API key into \"work\"; its OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false));
-        Assert.Equal("(copied the Home Assistant API key and the Hugging Face API key into \"work\"; its LLM API key, Anthropic API key, OpenAI API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: true, youTubeSet: false, braveSet: false));
-        Assert.Equal("(copied the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"; its LLM API key, Anthropic API key, OpenAI API key and Home Assistant API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true));
-        Assert.Equal("(cleared \"work\"'s LLM API key, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false));
-        Assert.Equal("(copied the LLM API key and the Hugging Face API key from \"work\"; this profile's Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true));
-        Assert.Equal("(cleared this profile's LLM API key, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true, hfSet: false));
+        Assert.Equal("(copied the LLM server keys, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\")", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
+        Assert.Equal("(copied the LLM server keys, the Anthropic API key and the Hugging Face API key into \"work\"; its OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false));
+        Assert.Equal("(copied the Home Assistant API key and the Hugging Face API key into \"work\"; its LLM server keys, Anthropic API key, OpenAI API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: true, youTubeSet: false, braveSet: false));
+        Assert.Equal("(copied the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"; its LLM server keys, Anthropic API key, OpenAI API key and Home Assistant API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true));
+        Assert.Equal("(cleared \"work\"'s LLM server keys, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false));
+        Assert.Equal("(copied the LLM server keys and the Hugging Face API key from \"work\"; this profile's Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true));
+        Assert.Equal("(cleared this profile's LLM server keys, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true, hfSet: false));
     }
 
     [Fact]

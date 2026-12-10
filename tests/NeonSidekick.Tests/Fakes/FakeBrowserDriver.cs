@@ -1,0 +1,138 @@
+using NeonSidekick.Viewer;
+using NeonSidekick.Web;
+
+namespace NeonSidekick.Tests.Fakes;
+
+/// <summary>
+/// The driven Browser window in tests (2026-12-09, the twinkling-stream plan's Item #1): a page of a given address and title, script answers by
+/// the script's kind (<see cref="Answer"/>, else the canned ones below), every input and Back recorded, the window's state as set. A click on
+/// <see cref="NavigatesTo"/> moves the page there.
+/// </summary>
+public sealed class FakeBrowserDriver : IBrowserDriver
+{
+    public string Url { get; set; } = "https://example.com/";
+
+    public string Title { get; set; } = "Example Domain";
+
+    public bool OpenedByModel { get; set; } = true;
+
+    public bool Closed { get; set; }
+
+    public int Navigations { get; set; }
+
+    public List<BrowserInput> Inputs { get; } = new();
+
+    public List<string> Hosts { get; } = new();
+
+    public List<string> Scripts { get; } = new();
+
+    public List<Uri?> Begins { get; } = new();
+
+    public int Backs { get; private set; }
+
+    public int Ends { get; private set; }
+
+    public bool Driving { get; private set; }
+
+    /// <summary>Run after each input and Back: a screen test steps its manual clock through the settling that follows.</summary>
+    public Action? Sent { get; set; }
+
+    /// <summary>False: no window is open for a drive on the user's page.</summary>
+    public bool WindowOpen { get; set; } = true;
+
+    /// <summary>An address a tap moves the page to; null: taps stay.</summary>
+    public string? NavigatesTo { get; set; }
+
+    /// <summary>The answer to a script, by its kind; null falls back to the canned ones.</summary>
+    public Func<string, string?>? Answer { get; set; }
+
+    /// <summary>The element list's JSON (<see cref="BrowserScripts.List"/>).</summary>
+    public string List { get; set; } =
+        """{"u":"https://example.com/","t":"Example Domain","g":false,"o":false,"n":2,"sy":0,"sh":900,"vh":800,"e":[{"i":1,"r":"link","n":"More information","s":"","v":true,"c":false,"k":"a1"},{"i":2,"r":"input:password","n":"Password","s":"","v":true,"c":false,"k":"b2"}]}""";
+
+    /// <summary>The resolved element's JSON (<see cref="BrowserScripts.Resolve"/>).</summary>
+    public string Target { get; set; } = """{"ok":true,"x":0.5,"y":0.25,"v":true,"c":false,"f":"","r":"link","n":"More information","h":"https://example.com/more","a":"","m":"","d":false}""";
+
+    public string Focus { get; set; } = """{"ok":true,"f":"text","r":"input:text","n":"Search","a":"","m":""}""";
+
+    public string Page { get; set; } = "<html><head><title>Example Domain</title></head><body><h1>Example Domain</h1><p>Hello.</p></body></html>";
+
+    public Task<bool> BeginAsync(BrowserDriveGate gate, Uri? opening)
+    {
+        Begins.Add(opening);
+        if (opening is null && !WindowOpen)
+        {
+            return Task.FromResult(false);
+        }
+
+        if (opening is not null)
+        {
+            Url = opening.AbsoluteUri;
+            OpenedByModel = true;
+            Navigations++;
+        }
+
+        Driving = true;
+        if (opening is not null)
+        {
+            Sent?.Invoke();
+        }
+
+        return Task.FromResult(true);
+    }
+
+    public Task<BrowserDriveState?> StateAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<BrowserDriveState?>(Closed ? BrowserDriveState.Gone : Driving ? new BrowserDriveState(Url, Title, false, true, Navigations, OpenedByModel, [], 0, false) : null);
+
+    public Task<string?> EvaluateAsync(string script, CancellationToken cancellationToken)
+    {
+        Scripts.Add(script);
+        if (Answer?.Invoke(script) is { } answer)
+        {
+            return Task.FromResult<string?>(answer);
+        }
+
+        string? canned =
+            script.Contains("A.index - 1", StringComparison.Ordinal) ? Target
+            : script.Contains("document.activeElement", StringComparison.Ordinal) && !script.Contains("const all = walk()", StringComparison.Ordinal) ? Focus
+            : script.Contains("const all = walk();\nconst items", StringComparison.Ordinal) || script.Contains("items.push", StringComparison.Ordinal) ? List
+            : script.Contains("outerHTML", StringComparison.Ordinal) ? $$"""{"u":"{{Url}}","t":"{{Title}}","h":{{System.Text.Json.JsonSerializer.Serialize(Page, FakeJson.Default.String)}},"g":false,"o":false}"""
+            : script.Contains("scrollBy", StringComparison.Ordinal) ? """{"moved":800}"""
+            : $$"""{"u":"{{Url}}","t":"{{Title}}","r":"complete","g":false,"o":false,"m":"10:20"}""";
+        return Task.FromResult<string?>(canned);
+    }
+
+    public Task<BrowserShot?> ScreenshotAsync(int maxWidth, CancellationToken cancellationToken) =>
+        Task.FromResult<BrowserShot?>(new BrowserShot([0xFF, 0xD8, 0xFF, 0xD9], 1280, 720));
+
+    public Task<string?> InputAsync(BrowserInput input, string expectedHost, CancellationToken cancellationToken)
+    {
+        Inputs.Add(input);
+        Hosts.Add(expectedHost);
+        Sent?.Invoke();
+        if (input.Kind == BrowserInputKind.Tap && NavigatesTo is { } next)
+        {
+            Url = next;
+            Navigations++;
+        }
+
+        return Task.FromResult<string?>(null);
+    }
+
+    public Task<string?> BackAsync(CancellationToken cancellationToken)
+    {
+        Backs++;
+        Navigations++;
+        Sent?.Invoke();
+        return Task.FromResult<string?>(null);
+    }
+
+    public void End()
+    {
+        Ends++;
+        Driving = false;
+    }
+}
+
+[System.Text.Json.Serialization.JsonSerializable(typeof(string))]
+internal sealed partial class FakeJson : System.Text.Json.Serialization.JsonSerializerContext;

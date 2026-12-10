@@ -71,6 +71,7 @@ public static class SettingsImportFixups
         nameof(AppSettingsData.ShellPoliceForbiddenStrings),
         nameof(AppSettingsData.AdvisorList),
         nameof(AppSettingsData.ShellIsolationReadFolders),
+        nameof(AppSettingsData.LlmServers),
     };
 
     /// <summary>
@@ -122,6 +123,31 @@ public static class SettingsImportFixups
             {
                 root[actual] = fallback;
                 reset.Add(key);
+            }
+        }
+
+        // The saved LLM servers' own keys (2026-12-09, Item #6): a key this computer can't read is dropped, the entry kept keyless.
+        if (Key(root, nameof(AppSettingsData.LlmServers)) is { } serversKey && root[serversKey] is JsonArray servers)
+        {
+            bool dropped = false;
+            foreach (var item in servers)
+            {
+                if (item is not JsonObject entry || Text(entry, nameof(SelfHostedServer.ApiKey), out string keyName) is not { } stored
+                    || stored.Trim().Length == 0 || stored.Trim() == Llm.LlmEndpoint.DefaultApiKey)
+                {
+                    continue;
+                }
+
+                if (!Readable(stored.Trim(), windows, context.Environment.Reveal))
+                {
+                    entry.Remove(keyName);
+                    dropped = true;
+                }
+            }
+
+            if (dropped)
+            {
+                reset.Add(nameof(AppSettingsData.LlmServers));
             }
         }
 

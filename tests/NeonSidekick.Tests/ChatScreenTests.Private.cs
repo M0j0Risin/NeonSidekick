@@ -728,4 +728,76 @@ public partial class ChatScreenTests
             EndPrivateMode();
         }
     }
+
+    /// <summary>
+    /// A record a crashed copy left (2026-12-09, Item #5): its picture under <c>ask</c>, in this profile, with the copy that wrote it gone (the liveness
+    /// seam swapped; put back by the returned scope).
+    /// </summary>
+    private (string Picture, string Record, IDisposable Restore) CrashedPrivateRecord()
+    {
+        string picture = Path.Combine(_settings.ProfileImagesDirectory, "camera", "left.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(picture)!);
+        File.WriteAllText(picture, "png");
+        var data = new PrivateRecordFile
+        {
+            Pid = 987_654,
+            Started = new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero),
+            Host = Environment.MachineName,
+            Stretch = "abc",
+            Pictures = "ask",
+            PictureFiles = [picture],
+        };
+        string record = Path.Combine(_settings.ProfileDirectory, PrivateRecord.FolderName, PrivateRecord.FileNameOf(data.Owner));
+        PrivateRecord.Write(record, data);
+        var (live, cannot) = (NeonSidekick.Files.OwnerLock.LiveOwner, NeonSidekick.Files.OwnerLock.CannotCheck);
+        NeonSidekick.Files.OwnerLock.LiveOwner = owner => owner == NeonSidekick.Files.OwnerLock.Me;
+        NeonSidekick.Files.OwnerLock.CannotCheck = _ => false;
+        return (picture, record, new Undo(() => (NeonSidekick.Files.OwnerLock.LiveOwner, NeonSidekick.Files.OwnerLock.CannotCheck) = (live, cannot)));
+    }
+
+    private sealed class Undo(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+
+    /// <summary>
+    /// The start finishes a crashed private conversation (2026-12-09, Item #5): under <c>ask</c> it asks once on the pane, Delete deletes the picture
+    /// for good and removes the record, and the line says so.
+    /// </summary>
+    [Fact]
+    public async Task Start_ACrashedPrivateConversation_AsksOnce_ThenDeleteDeletes()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _geometry = new ScreenGeometry(() => null);
+        var (picture, record, restore) = CrashedPrivateRecord();
+        using (restore)
+        {
+            StepsWhenIdle(Key(Keys.Char('d')), Key(Keys.Enter), Line("/exit"));
+
+            string output = await RunAsync();
+
+            Assert.False(File.Exists(picture), output);
+            Assert.False(File.Exists(record));
+            Assert.Contains(PrivateText.SweptDeletedLine(1, 0), output);
+        }
+    }
+
+    /// <summary>The same question's Esc keeps the picture as the user's: the record goes, so it is never asked about again.</summary>
+    [Fact]
+    public async Task Start_ACrashedPrivateConversation_EscKeeps_AndIsNotAskedAgain()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _geometry = new ScreenGeometry(() => null);
+        var (picture, record, restore) = CrashedPrivateRecord();
+        using (restore)
+        {
+            StepsWhenIdle(Key(Keys.Escape), Line("/exit"));
+
+            string output = await RunAsync();
+
+            Assert.True(File.Exists(picture), output);
+            Assert.False(File.Exists(record));
+            Assert.Contains(PrivateText.SweptKeptLine(1, 0), output);
+        }
+    }
 }

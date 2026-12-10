@@ -281,12 +281,12 @@ public static class BrowserWindow
             }
         }
 
-        public async Task<BrowserVisit> BrowseAsync(Uri? url)
+        public async Task<BrowserVisit> BrowseAsync(Uri? url, bool activate = true)
         {
             for (int attempt = 0; ; attempt++)
             {
                 var window = await Task.Run(Open).ConfigureAwait(false);
-                var visit = await window.BrowseAsync(url).ConfigureAwait(false);
+                var visit = await window.BrowseAsync(url, activate).ConfigureAwait(false);
                 if (!BrowserWindowThread.IsRetry(visit))
                 {
                     return visit;
@@ -300,6 +300,8 @@ public static class BrowserWindow
         }
 
         public bool Close() => BrowserWindow.Close();
+
+        public IBrowserDriver Driver { get; } = new WindowsBrowserDriver(OpenNow);
 
         // Ctrl+B (2026-10-18): a check under way counts before its job reaches the window, as Unavailable's does.
         public BrowserCloseOutcome CloseAsUser() =>
@@ -507,7 +509,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     }
 
     /// <summary>See <see cref="IBrowserWindow.BrowseAsync"/>.</summary>
-    public Task<BrowserVisit> BrowseAsync(Uri? url)
+    public Task<BrowserVisit> BrowseAsync(Uri? url, bool activate = true)
     {
         var done = new TaskCompletionSource<BrowserVisit>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_gate)
@@ -515,7 +517,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
             _pendingVisits.Add(done);
         }
 
-        if (!Post(() => BeginBrowse(url, done)))
+        if (!Post(() => BeginBrowse(url, done, activate)))
         {
             SettleUnbegun(done, BrowserVisit.Empty with { Failure = _failure ?? BrowserText.Closed });
         }
@@ -753,6 +755,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
                 DownloadStarting = OnDownloadStarting,
                 HistoryChanged = ReadHistory,
                 NavigationBegan = OnNavigationBegan,
+                DriveGate = OnDriveNavigation,
                 TopInset = _layout?.Height ?? 0,
             };
             // The staged PDFs' folder on its virtual host (2026-10-14, the PDF plan's phase 4a), made and mapped for every window, one
@@ -860,6 +863,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         EndClears(_failure ?? BrowserText.Closed);
         EndPages();
         EndRemote();
+        _drive = null;   // the drive goes with the window (2026-12-09): its tools answer that it closed
 
         var ended = _failure is { } why ? BrowserVisit.Empty with { Failure = why } : BrowserVisit.Empty;
         SettleVisits(ended);
@@ -1018,9 +1022,20 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         }
     }
 
-    // The window up and in front: the user has to click in it.
-    private void Show()
+    // The window up and in front: the user has to click in it. Without activation (2026-12-09, the model's open under browser-control) it shows
+    // where it is and the keyboard stays with whoever has it: the spike found input and pictures reach such a window as any.
+    private void Show(bool activate = true)
     {
+        if (!activate)
+        {
+            if (!IsWindowVisible(_hwnd) || IsIconic(_hwnd))
+            {
+                ShowWindow(_hwnd, SwShowNoActivate);
+            }
+
+            return;
+        }
+
         if (!IsWindowVisible(_hwnd))
         {
             ShowWindow(_hwnd, SwShow);
@@ -1127,7 +1142,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
 
     // ── /browser ─────────────────────────────────────────────────────────────
 
-    private void BeginBrowse(Uri? url, TaskCompletionSource<BrowserVisit> done)
+    private void BeginBrowse(Uri? url, TaskCompletionSource<BrowserVisit> done, bool activate)
     {
         if (_closing)
         {
@@ -1152,9 +1167,11 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         }
 
         string address = url?.AbsoluteUri ?? BrowserWindow.HomeAddress();
-        DiagnosticLog.Info("Browser", $"The Browser window on {WebUi.WebUiAuth.Redacted(address)} for the user (/browser).");   // a Web UI sign-in link's token cut (later on 2026-10-15)
+        DiagnosticLog.Info("Browser", activate
+            ? $"The Browser window on {WebUi.WebUiAuth.Redacted(address)} for the user (/browser)."   // a Web UI sign-in link's token cut (later on 2026-10-15)
+            : $"The Browser window on {WebUi.WebUiAuth.Redacted(address)} for the model (open_url).");
         Go(address);
-        Show();
+        Show(activate);
     }
 
     // A /browser visit's close: hidden, its cookies read, then closed for real. False when there is nothing to hand over.
@@ -1228,7 +1245,8 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         // A staged PDF's host is no site (2026-10-14, the PDF plan's gap 59): no cookies to hand over for it.
         if (_visited is not null && !PdfView.IsOurs(source) && !WebUi.WebUiAuth.IsSignInUrl(source) && BrowserPage.HostOf(source) is { } host)
         {
-            _visited.Add(host);
+            // A host the model reached hands no cookies over (2026-12-09, Item #1); one the user browses to after the drive does, as before.
+            (_drive is null ? _visited : _drivenHosts).Add(host);
         }
     }
 
@@ -1237,7 +1255,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     {
         if (_job is not { } job)
         {
-            return false;
+            return DriveDownload();   // a driven page's is cancelled (2026-12-09); a /browser one goes ahead
         }
 
         BrowserCheckWatch.EndAsFile(this, job);
@@ -1344,7 +1362,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
 
     private void ShowTitle()
     {
-        string title = BrowserText.Title(_pageTitle, _job is not null);
+        string title = BrowserText.Title(_pageTitle, _job is not null, _drive is not null);
         if (title != _shownTitle && _hwnd != IntPtr.Zero)
         {
             _shownTitle = title;

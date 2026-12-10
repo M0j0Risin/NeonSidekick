@@ -34,6 +34,20 @@ public enum BrowserInputKind
 public sealed record BrowserInput(BrowserInputKind Kind, double X = 0, double Y = 0, double DeltaY = 0, string? Text = null, string? Key = null);
 
 /// <summary>
+/// What one kind of sender may put into the window (2026-12-09, the twinkling-stream plan's Item #1): the most text one input carries, the keys it
+/// may press, whether a button may be held, and the words a refused key gets. <see cref="WebUi"/> is the bot check's live view, as it always was;
+/// <see cref="Model"/> the model's <c>browser_*</c> tools.
+/// </summary>
+public sealed record BrowserInputLimits(int MaxText, IReadOnlyList<string> Keys, bool Holds, string NoSuchKey)
+{
+    /// <summary>The Web UI's live view of a bot check: <see cref="BrowserRemote.MaxText"/>, <see cref="BrowserRemote.Keys"/>, holds.</summary>
+    public static BrowserInputLimits WebUi { get; } = new(BrowserRemote.MaxText, BrowserRemote.Keys, Holds: true, BrowserText.RemoteNoSuchKey);
+
+    /// <summary>The model's tools: <see cref="BrowserRemote.MaxModelText"/>, <see cref="BrowserRemote.ModelKeys"/>, no holds.</summary>
+    public static BrowserInputLimits Model { get; } = new(BrowserRemote.MaxModelText, BrowserRemote.ModelKeys, Holds: false, BrowserText.RemoteNoSuchModelKey);
+}
+
+/// <summary>
 /// The page's visible part as DevTools' <c>Page.getLayoutMetrics</c> gives it (<c>cssVisualViewport</c>): where it sits in the document and
 /// its size, in CSS pixels, and the page's zoom (CSS to device-independent pixels; Ctrl+wheel changes it).
 /// </summary>
@@ -64,12 +78,43 @@ public static class BrowserRemote
     /// <summary>The keys the page has buttons for (⏎ ⌫ ⇥). Esc has none: on a check it would only close a dialog.</summary>
     public static IReadOnlyList<string> Keys { get; } = ["Enter", "Backspace", "Tab"];
 
-    /// <summary>Why <paramref name="input"/> may not be sent, or null: a place off the view, an empty or overlong text, a key with no button.</summary>
-    public static string? Check(BrowserInput input)
+    /// <summary>The most text one of the model's inputs carries (2026-12-09, Item #1: a form's field, not a document).</summary>
+    public const int MaxModelText = 2000;
+
+    /// <summary>The keys the model's <c>browser_key</c> may press (2026-12-09, Item #1), by their names. Pinned.</summary>
+    public static IReadOnlyList<string> ModelKeys { get; } =
+        ["Enter", "Escape", "Tab", "Backspace", "Delete", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"];
+
+    /// <summary>
+    /// A key's name as the model may spell it (<c>esc</c>, <c>ESCAPE</c>, <c>pagedown</c>) turned into one of <see cref="ModelKeys"/>, or null
+    /// for one it can't press.
+    /// </summary>
+    public static string? ModelKey(string? name)
+    {
+        string trimmed = name?.Trim() ?? "";
+        if (string.Equals(trimmed, "Esc", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Escape";
+        }
+
+        return ModelKeys.FirstOrDefault(k => string.Equals(k, trimmed, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Why <paramref name="input"/> may not be sent from the Web UI's live view, or null (<see cref="BrowserInputLimits.WebUi"/>).</summary>
+    public static string? Check(BrowserInput input) => Check(input, BrowserInputLimits.WebUi);
+
+    /// <summary>
+    /// Why <paramref name="input"/> may not be sent under <paramref name="limits"/>, or null: a place off the view, an empty or overlong text, a
+    /// key it may not press, a hold it may not make.
+    /// </summary>
+    public static string? Check(BrowserInput input, BrowserInputLimits limits)
     {
         ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(limits);
         switch (input.Kind)
         {
+            case BrowserInputKind.Down or BrowserInputKind.Up when !limits.Holds:
+                return BrowserText.RemoteNoHold;
             case BrowserInputKind.Tap or BrowserInputKind.Down or BrowserInputKind.Up or BrowserInputKind.Scroll:
                 if (!InView(input.X) || !InView(input.Y))
                 {
@@ -79,12 +124,12 @@ public static class BrowserRemote
                 return input.Kind == BrowserInputKind.Scroll && !double.IsFinite(input.DeltaY) ? BrowserText.RemoteOffView : null;
             case BrowserInputKind.Text:
                 return string.IsNullOrEmpty(input.Text) ? BrowserText.RemoteNoText
-                    : input.Text.Length > MaxText ? BrowserText.RemoteTooLong(MaxText)
+                    : input.Text.Length > limits.MaxText ? BrowserText.RemoteTooLong(limits.MaxText)
                     : null;
             case BrowserInputKind.Key:
-                return input.Key is { } key && Keys.Contains(key, StringComparer.Ordinal) ? null : BrowserText.RemoteNoSuchKey;
+                return input.Key is { } key && limits.Keys.Contains(key, StringComparer.Ordinal) ? null : limits.NoSuchKey;
             default:
-                return BrowserText.RemoteNoSuchKey;
+                return limits.NoSuchKey;
         }
     }
 
@@ -239,15 +284,38 @@ public static class BrowserRemote
         w.WriteNumber("deltaY", deltaY);
     });
 
-    // Enter carries its text ("\r", the keypress a form submits on); Backspace and Tab are raw key-downs, as Chromium's own are.
-    private static IReadOnlyList<(string Method, string Json)> KeyCommands(string key)
+    /// <summary>
+    /// A key's DOM <c>key</c> and <c>code</c>, its virtual-key code and the text it types (null for a raw key-down), one arm per key and no
+    /// default that sends a real one (2026-12-09, Item #1: Tab was the fallback). Enter carries <c>"\r"</c> (the keypress a form submits on) and
+    /// Space <c>" "</c> (a raw key-down puts no space in a field); the rest are raw key-downs, as Chromium's own are. Null for any other name
+    /// (<see cref="Check(BrowserInput, BrowserInputLimits)"/> refused it first).
+    /// </summary>
+    public static (string Key, string Code, int Vk, string? Text)? KeyOf(string name) => name switch
     {
-        (string code, int vk, string? text) = key switch
+        "Enter" => ("Enter", "Enter", 13, "\r"),
+        "Space" => (" ", "Space", 32, " "),
+        "Backspace" => ("Backspace", "Backspace", 8, null),
+        "Tab" => ("Tab", "Tab", 9, null),
+        "Escape" => ("Escape", "Escape", 27, null),
+        "PageUp" => ("PageUp", "PageUp", 33, null),
+        "PageDown" => ("PageDown", "PageDown", 34, null),
+        "End" => ("End", "End", 35, null),
+        "Home" => ("Home", "Home", 36, null),
+        "ArrowLeft" => ("ArrowLeft", "ArrowLeft", 37, null),
+        "ArrowUp" => ("ArrowUp", "ArrowUp", 38, null),
+        "ArrowRight" => ("ArrowRight", "ArrowRight", 39, null),
+        "ArrowDown" => ("ArrowDown", "ArrowDown", 40, null),
+        "Delete" => ("Delete", "Delete", 46, null),
+        _ => null,
+    };
+
+    private static IReadOnlyList<(string Method, string Json)> KeyCommands(string name)
+    {
+        if (KeyOf(name) is not var (key, code, vk, text))
         {
-            "Enter" => ("Enter", 13, "\r"),
-            "Backspace" => ("Backspace", 8, (string?)null),
-            _ => ("Tab", 9, null),
-        };
+            return [];
+        }
+
         const string method = "Input.dispatchKeyEvent";
         string down = Write(w =>
         {
@@ -272,6 +340,9 @@ public static class BrowserRemote
         });
         return [(method, down), (method, up)];
     }
+
+    /// <summary>A JSON object written by <paramref name="body"/>: the driver's own DevTools parameters (2026-12-09).</summary>
+    internal static string Json(Action<Utf8JsonWriter> body) => Write(body);
 
     private static string Write(Action<Utf8JsonWriter> body)
     {

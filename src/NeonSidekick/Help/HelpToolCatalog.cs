@@ -306,7 +306,15 @@ internal static class HelpToolCatalog
         // Web
         T(WebSearchTool.ToolName, WebGroup, SettingsField.WebTools, "Searches the web and gives back the top results, from the past day, week, month or year if asked."),
         T(WebFetchTool.ToolName, WebGroup, SettingsField.WebTools, "Fetches a web page and gives back its readable text as Markdown, a part at a time, or its headings, or the passages holding given words."),
-        T(OpenUrlTool.ToolName, WebGroup, SettingsField.WebTools, "Opens a web page in the user's browser on their screen."),
+        T(OpenUrlTool.ToolName, WebGroup, SettingsField.WebTools, "Opens a web page in the user's browser on their screen; under *Web browser open* `browser-control`, in the Browser window for the browser_ tools."),
+        // The driven Browser window (2026-12-09, the twinkling-stream plan's Item #1)
+        T(BrowserReadTool.ToolName, WebGroup, SettingsField.WebTools, "Reads the page in the Browser window: its numbered elements in view, or its text.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserScreenshotTool.ToolName, WebGroup, SettingsField.WebTools, "Takes a picture of the page in the Browser window.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserClickTool.ToolName, WebGroup, SettingsField.WebTools, "Clicks an element or a point of the page in the Browser window; the first act on a site asks.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserTypeTool.ToolName, WebGroup, SettingsField.WebTools, "Types into a field of the page in the Browser window; a password or card field asks every time.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserKeyTool.ToolName, WebGroup, SettingsField.WebTools, "Presses a key (Enter, Escape, Tab, the arrows…) in the page in the Browser window.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserScrollTool.ToolName, WebGroup, SettingsField.WebTools, "Scrolls the page in the Browser window, or brings an element into view.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserBackTool.ToolName, WebGroup, SettingsField.WebTools, "Goes back one page in the Browser window.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
         T(WebLinksTool.ToolName, WebGroup, SettingsField.WebTools, "Lists the user's saved web links."),
         T(WebSaveLinkTool.ToolName, WebGroup, SettingsField.WebTools, "Saves, removes or renames one of the user's saved web links."),
         T(DownloadFileTool.ToolName, WebGroup, SettingsField.WebTools, "Downloads a file from the web into the working directory, unread and unopened, checked against a SHA-256 or SHA-512 when one is given. Shows in /downloads, where ✕ cancels it.", needs: [SettingsField.FileTools]),
@@ -351,6 +359,9 @@ internal static class HelpToolCatalog
     private static string Conn(string file, string word) => string.Format(System.Globalization.CultureInfo.InvariantCulture, ConnectionSetup, file, word);
 
     private static string PictureSetup(string device) => $"needs {device} and a model that reads pictures; it asks on the pane";
+
+    /// <summary>The browser_ tools' setup note (2026-12-09, Item #1).</summary>
+    private const string BrowserControlSetup = "under *Web browser open* `browser-control`, with the Browser window (Windows, or macOS 14 or later)";
 
     private static ToolHelp T(string name, string group, SettingsField? @switch, string does, bool headless = true, bool pane = false, IReadOnlyList<SettingsField>? needs = null, string? setup = null) =>
         new(name, group, @switch, does, headless, pane, needs ?? None, setup);
@@ -558,6 +569,8 @@ internal static class HelpToolCatalog
             SettingsField.PostgresMode => DatabaseWriteModes.IsReadWrite(data.PostgresMode),
             SettingsField.SqliteMode => SqliteModes.TryParse(data.SqliteMode, out var mode) && mode == SqliteMode.ReadWrite,
             SettingsField.DuckDbMode => DuckDbModes.TryParse(data.DuckDbMode, out var duckMode) && duckMode == DuckDbMode.ReadWrite,
+            // The browser_ tools' need (2026-12-09, the twinkling-stream plan's Item #3): Web browser open is browser-control.
+            SettingsField.WebOpenLinksIn => Web.OpenLinksIn.Resolve(data) == Web.OpenLinksInKind.BrowserControl,
             _ => ToolsText.SwitchOn(field, data),
         };
     }
@@ -571,6 +584,7 @@ internal static class HelpToolCatalog
     {
         SettingsField.MemoryMode => SettingsMenu.FieldName(field) + " is not read-write",
         SettingsField.SqlMode or SettingsField.OracleMode or SettingsField.MySqlMode or SettingsField.PostgresMode or SettingsField.SqliteMode or SettingsField.DuckDbMode => SettingsMenu.FieldName(field) + " is read-only",
+        SettingsField.WebOpenLinksIn => SettingsMenu.FieldName(field) + " is not browser-control",
         _ => ToolsText.SwitchOffReason(field),
     };
 

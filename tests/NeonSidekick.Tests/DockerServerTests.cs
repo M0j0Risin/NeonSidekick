@@ -63,7 +63,7 @@ public sealed class DockerServerTests : IDisposable
 
     private readonly Dictionary<string, int> _probeCounts = new(StringComparer.Ordinal);
 
-    private Task<ProbeResult> Probe(Uri url, CancellationToken cancellationToken)
+    private Task<ProbeResult> Probe(Uri url, string container, CancellationToken cancellationToken)
     {
         lock (_probed)
         {

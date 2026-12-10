@@ -697,6 +697,7 @@ public sealed class AppSettings : IDisposable
             var node = Node(data);
             RetiredWords.Upgrade(data);
             KvItemUpgrade.Apply(data, json);   // 2026-12-05: the KV cache item where the retired Show KV on tool bars had it
+            LlmServersUpgrade.Apply(data);   // 2026-12-09, Item #6: the single LLM API key moved onto its server's entry
             if (data.SttInterrupt && !data.SttWake)
             {
                 data.SttInterrupt = false;
@@ -934,6 +935,7 @@ public sealed class AppSettings : IDisposable
                 // A setting word retired on 2026-10-13 (the settings verbiage pass) reads as its successor; the file follows at the next save.
                 RetiredWords.Upgrade(loaded);
                 KvItemUpgrade.Apply(loaded, json);   // 2026-12-05: the KV cache an item of its own on both bars, kept where it showed
+                bool moved = LlmServersUpgrade.Apply(loaded);   // 2026-12-09, Item #6: the single LLM API key moved onto its server's entry
 
                 // The interrupt needs the wake word (2026-09-13); a profile saved before that
                 // rule loads with it off, and the file follows at the next save.
@@ -946,7 +948,7 @@ public sealed class AppSettings : IDisposable
                 // A plain key in the file — a hand edit, a file from before, the LLM API key before 2026-09-28 — is
                 // encrypted as it loads and the file written back at once (the user's call: all three keys, no
                 // retyping). A failed write keeps the encrypted values in memory for the next save to write.
-                if (SettingsSecrets.ProtectAtRest(loaded))
+                if (SettingsSecrets.ProtectAtRest(loaded) | moved)
                 {
                     try
                     {
@@ -1137,6 +1139,8 @@ public sealed class AppSettings : IDisposable
         SessionSaveThinking = source.SessionSaveThinking,
         SessionTool = source.SessionTool,
         LlmApiKey = source.LlmApiKey,
+        LlmServers = source.LlmServers is null ? null : [.. source.LlmServers],   // 2026-12-09, Item #6: the entries are records
+        LlmServersPendingKey = source.LlmServersPendingKey,
         LlmAutoCompactPercent = source.LlmAutoCompactPercent,
         LlmMaxTurns = source.LlmMaxTurns,
         LlmCompactKeepRecent = source.LlmCompactKeepRecent,

@@ -138,7 +138,7 @@ internal sealed partial class ChatScreen
     /// returned (and said through <paramref name="sink"/> when there is one). While a visit runs (<see cref="_visit"/>) the open window
     /// goes there and its close is the first visit's to report, so two opens never give two close notices or hand the cookies over twice.
     /// </summary>
-    private string OpenInBrowser(Uri? url, INoticeSink? sink)
+    private string OpenInBrowser(Uri? url, INoticeSink? sink, bool activate = true)
     {
         string opened = BotCheckText.Opened(url?.AbsoluteUri ?? BrowserPage.Blank);
         if (_browserWindow is not { } window)
@@ -156,11 +156,11 @@ internal sealed partial class ChatScreen
                 // The same window, gone to the page; its close is the first visit's to report. Followed all the same, so the staged
                 // PDFs go only when the last open's window has closed: one made just as the window closed opens a new window, and
                 // the first visit's end cleared its copy out from under it (2026-10-20, review).
-                _ = FollowVisitAsync(window, url);
+                _ = FollowVisitAsync(window, url, activate);
                 return opened;
             }
 
-            _visit = BrowseAsync(window, url);
+            _visit = BrowseAsync(window, url, activate);
         }
 
         return opened;
@@ -185,11 +185,11 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>A second open's visit, awaited only for its end (<see cref="VisitEnded"/>); a failure is the first visit's to report.</summary>
-    private async Task FollowVisitAsync(IBrowserWindow window, Uri? url)
+    private async Task FollowVisitAsync(IBrowserWindow window, Uri? url, bool activate = true)
     {
         try
         {
-            await window.BrowseAsync(url).ConfigureAwait(false);
+            await window.BrowseAsync(url, activate).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -220,14 +220,15 @@ internal sealed partial class ChatScreen
     /// cannot take it now (<see cref="IBrowserWindow.Unavailable"/>; the tool then hands it to the default browser), else the one open
     /// every caller uses, <see cref="OpenInBrowser"/>, and null. The tool's own line tells the model; the user sees the window.
     /// </summary>
-    private string? OpenForTool(Uri url)
+    /// <param name="activate">False for the model's own open under <c>browser-control</c> (2026-12-09, Item #3): the window shows without taking the keyboard.</param>
+    private string? OpenForTool(Uri url, bool activate = true)
     {
         if (_browserWindow?.Unavailable() is { } reason)
         {
             return reason;
         }
 
-        OpenInBrowser(url, sink: null);
+        OpenInBrowser(url, sink: null, activate);
         return null;
     }
 
@@ -390,12 +391,12 @@ internal sealed partial class ChatScreen
         }
     }
 
-    private async Task BrowseAsync(IBrowserWindow window, Uri? url)
+    private async Task BrowseAsync(IBrowserWindow window, Uri? url, bool activate = true)
     {
         BrowserVisit visit;
         try
         {
-            visit = await window.BrowseAsync(url).ConfigureAwait(false);
+            visit = await window.BrowseAsync(url, activate).ConfigureAwait(false);
         }
         catch (InvalidOperationException ex)
         {

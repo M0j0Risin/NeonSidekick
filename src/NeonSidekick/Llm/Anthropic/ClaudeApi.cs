@@ -8,7 +8,7 @@ namespace NeonSidekick.Llm.Anthropic;
 /// provider is told by the URL alone — a saved <see cref="AppSettingsData.LlmUrl"/> on <see cref="Host"/> is the Claude
 /// API, anything else the OpenAI-compatible path — so no second URL setting exists and a profile switch, <c>/server</c>
 /// and <c>--url</c> all route it the same way. Its key is its own (<see cref="AppSettingsData.AnthropicApiKey"/>, DPAPI in
-/// the profile), never the <c>LLM API key</c> a local server gets: switching servers must not send one's key to the other.
+/// the profile), never a self-hosted server's own key: switching servers must not send one's key to the other.
 /// </summary>
 public static class ClaudeApi
 {

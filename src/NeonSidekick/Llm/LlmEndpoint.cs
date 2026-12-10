@@ -31,26 +31,32 @@ public sealed record LlmEndpoint(Uri BaseUrl, string ModelId, string ApiKey, str
     public Uri WireUrl => LiveUrl ?? BaseUrl;
 
     /// <summary>
-    /// The <c>LLM API key</c> a request carries (2026-09-28, the key kept DPAPI-encrypted in the profile like the other two,
-    /// the user's call): a <c>dpapi:</c> value decrypted (<see cref="Settings.SettingsSecrets.Reveal"/>), a plain one — a
-    /// variable, the <see cref="DefaultApiKey"/> placeholder, a machine where DPAPI failed — as it is. An encrypted key this
-    /// Windows user cannot read (another's profile) is <see cref="DefaultApiKey"/>, said in the log: the server's 401 then says the rest.
+    /// One stored LLM server key as a request carries it (2026-09-28, the key kept DPAPI-encrypted in the profile like the other two, the user's call;
+    /// one value per saved server since 2026-12-09, Item #6): a <c>dpapi:</c> or Keychain value decrypted (<see cref="Settings.SettingsSecrets.Reveal"/>), a
+    /// plain one — a variable, the <see cref="DefaultApiKey"/> placeholder, a machine where DPAPI failed — as it is, blank as
+    /// <see cref="DefaultApiKey"/>. An encrypted key this user cannot read (another's profile) is <see cref="DefaultApiKey"/>, said in the log naming
+    /// <paramref name="whose"/>: the server's 401 then says the rest.
     /// </summary>
-    public static string KeyOf(Settings.AppSettingsData effective)
+    public static string KeyOf(string? stored, string whose)
     {
-        ArgumentNullException.ThrowIfNull(effective);
-        string stored = effective.LlmApiKey ?? "";
-        if (!Sql.WindowsCredentials.IsProtected(stored.Trim()))
+        ArgumentNullException.ThrowIfNull(whose);
+        string value = stored?.Trim() ?? "";
+        if (value.Length == 0)
         {
-            return stored;
+            return DefaultApiKey;
         }
 
-        if (Settings.SettingsSecrets.Reveal(stored) is { } key)
+        if (!Sql.WindowsCredentials.IsProtected(value))
+        {
+            return value;
+        }
+
+        if (Settings.SettingsSecrets.Reveal(value) is { } key)
         {
             return key;
         }
 
-        Diagnostics.DiagnosticLog.Warn("Llm", "The saved LLM API key could not be decrypted (another Windows user's or machine's profile?); sending none. Type it again in /settings.");
+        Diagnostics.DiagnosticLog.Warn("Llm", LlmServerText.KeyNotDecrypted(whose));
         return DefaultApiKey;
     }
 

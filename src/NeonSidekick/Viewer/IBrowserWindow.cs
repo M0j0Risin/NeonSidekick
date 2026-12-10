@@ -42,8 +42,13 @@ public interface IBrowserWindow
     /// <summary>
     /// The window on <paramref name="url"/> (the blank page for null) for the user to browse (<c>/browser</c>): completes when they close it,
     /// with the cookies for the hosts it went to. Throws <see cref="InvalidOperationException"/> with the reason when no window can be had.
+    /// <paramref name="activate"/> false (2026-12-09, the twinkling-stream plan's Item #3: <c>open_url</c> under <c>browser-control</c>) shows
+    /// the window without taking the keyboard from whoever has it; the user's own opens keep true.
     /// </summary>
-    Task<BrowserVisit> BrowseAsync(Uri? url);
+    Task<BrowserVisit> BrowseAsync(Uri? url, bool activate = true);
+
+    /// <summary>The window driven by the model (2026-12-09, Item #1); null where the window can't be driven.</summary>
+    IBrowserDriver? Driver => null;
 
     /// <summary>The open window closed without handing anything over (the app's exit, a profile switch); true when one was open.</summary>
     bool Close();
