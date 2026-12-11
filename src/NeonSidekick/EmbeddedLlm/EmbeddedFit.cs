@@ -112,12 +112,24 @@ public static class EmbeddedFit
         return Layers(effective) is EmbeddedGpuLayers.Auto or EmbeddedGpuLayers.All ? null : FitNone.LayerCount;
     }
 
-    /// <summary><paramref name="model"/>'s mark under <paramref name="effective"/> on a GPU of <paramref name="gpuBytes"/>; null where <see cref="WhyNone"/> says.</summary>
-    public static FitMark? Mark(EmbeddedModel model, AppSettingsData effective, long? gpuBytes, LlamaBackend backend)
+    /// <summary>
+    /// <paramref name="model"/>'s mark under <paramref name="effective"/> on a GPU of <paramref name="gpuBytes"/>; null where <see cref="WhyNone"/> says.
+    /// <paramref name="cpuBytes"/>: the weights' bytes llama.cpp keeps in system memory (<see cref="WeightBytes"/>).
+    /// </summary>
+    public static FitMark? Mark(EmbeddedModel model, AppSettingsData effective, long? gpuBytes, LlamaBackend backend, long? cpuBytes = null)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return Mark(WeightBytes(model, effective) + DraftContextBytes(model, effective), effective, gpuBytes, backend);
+        return Mark(WeightBytes(model, effective, cpuBytes) + DraftContextBytes(model, effective), effective, gpuBytes, backend);
     }
+
+    /// <summary>
+    /// Under this many tokens a measured context marks ⚠️ (2026-12-11, plan Item #7): twice llama.cpp's 4,096-token fit floor, about what the marks'
+    /// small allowance holds. Pinned.
+    /// </summary>
+    public const long SmallContextTokens = 8192;
+
+    /// <summary>The mark of a model whose last load got <paramref name="context"/> tokens (2026-12-11, Item #7): it loaded, so ✅, or ⚠️ under <see cref="SmallContextTokens"/>.</summary>
+    public static FitMark MeasuredMark(long context) => context < SmallContextTokens ? FitMark.SmallContext : FitMark.Fits;
 
     /// <summary>
     /// The mark for a start that loads <paramref name="loadBytes"/> (<see cref="LoadBytes"/>: files plus the draft context) under
@@ -152,7 +164,7 @@ public static class EmbeddedFit
     /// reads) − the projector's compute buffer when it is counted (<see cref="CountsProjector"/>) − the working buffer; null where no mark is given.
     /// <c>HfFit.Room</c>'s rule over a repo's files.
     /// </summary>
-    public static long? Room(EmbeddedModel model, AppSettingsData effective, long? gpuBytes, LlamaBackend backend)
+    public static long? Room(EmbeddedModel model, AppSettingsData effective, long? gpuBytes, LlamaBackend backend, long? cpuBytes = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         if (WhyNone(effective, gpuBytes, backend) is not null)
@@ -161,7 +173,7 @@ public static class EmbeddedFit
         }
 
         long projector = CountsProjector(effective) && model.Vision ? KvFitPicker.ProjectorComputeBytes : 0;
-        return Usable(gpuBytes!.Value, effective) - (WeightBytes(model, effective) + DraftContextBytes(model, effective)) - projector - ComputeBytes(backend);
+        return Usable(gpuBytes!.Value, effective) - (WeightBytes(model, effective, cpuBytes) + DraftContextBytes(model, effective)) - projector - ComputeBytes(backend);
     }
 
     /// <summary>
@@ -174,11 +186,14 @@ public static class EmbeddedFit
         return Layers(effective) != EmbeddedGpuLayers.All;
     }
 
-    /// <summary>What a start may fill of <paramref name="totalBytes"/>: less the budget's <c>--fit-target</c> when it is on, else less llama.cpp's 1 GiB.</summary>
+    /// <summary>
+    /// What a start may fill of <paramref name="totalBytes"/>: less the budget's <c>--fit-target</c> when it is on, else less llama.cpp's 1 GiB.
+    /// <c>fit</c> reads as <see cref="EmbeddedVramBudget.FitStart"/>, where a start begins (2026-12-11, plan Item #3).
+    /// </summary>
     public static long Usable(long totalBytes, AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        int budget = EmbeddedVramBudget.Effective(effective.EmbeddedVramBudget);
+        int budget = EmbeddedVramBudget.StartPercent(effective.EmbeddedVramBudget);
         long margin = budget == EmbeddedVramBudget.Off ? LlamaMarginBytes : (long)EmbeddedVramBudget.FitTargetMiB(totalBytes, budget) << 20;
         return totalBytes - margin;
     }
@@ -186,21 +201,26 @@ public static class EmbeddedFit
     /// <summary>
     /// The files a start loads (the parts <see cref="EmbeddedModelCatalog.TotalBytes"/> sums): the weights; the projector with
     /// <c>Embedded vision</c> on where pictures are readable (<see cref="Files.ImageCodecs.Available"/>, as the launch decides); the drafter
-    /// with <c>Embedded drafter</c> on.
+    /// with <c>Embedded drafter</c> on. Since 2026-12-11 (plan Item #6) the weights less what llama.cpp keeps in system memory: its input embeddings
+    /// (<paramref name="cpuBytes"/>, read from the file on disk; null → the catalog's <see cref="EmbeddedModel.CatalogCpuBytes"/>, else none, today's
+    /// cautious rule). Qwen4's 11 GB of them turned a 370k context into 39k. Disk and download sizes stay the file's.
     /// </summary>
-    public static long WeightBytes(EmbeddedModel model, AppSettingsData effective)
+    public static long WeightBytes(EmbeddedModel model, AppSettingsData effective, long? cpuBytes = null)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return FileBytes(model.Model.Bytes, model.Mmproj?.Bytes ?? 0, model.HasMtp ? model.Drafter?.Bytes ?? 0 : null, effective);
+        long weights = model.Model.Bytes - Math.Clamp(cpuBytes ?? model.CatalogCpuBytes ?? 0, 0, model.Model.Bytes);
+        return FileBytes(weights, model.Mmproj?.Bytes ?? 0, model.HasMtp ? model.Drafter?.Bytes ?? 0 : null, effective);
     }
 
     /// <summary>
     /// What a start loads, files and draft context, for weights of <paramref name="model"/> bytes, a projector of <paramref name="mmproj"/>
     /// (0 for none) and a drafter of <paramref name="drafter"/> (null for a model that doesn't draft; 0 for heads built into the weights),
-    /// counted as <see cref="WeightBytes"/> + <see cref="DraftContextBytes"/> count a catalog model (2026-12-05, shared with <c>/hf</c>).
+    /// counted as <see cref="WeightBytes"/> + <see cref="DraftContextBytes"/> count a catalog model (2026-12-05, shared with <c>/hf</c>). <paramref name="model"/>
+    /// is the GPU's share, the bytes already less what stays in system memory (2026-12-11); <paramref name="draft"/> the drafter's kind, whose draft
+    /// context it adds (<see cref="LlamaArguments.DraftContextMiB(DraftKind)"/>).
     /// </summary>
-    public static long LoadBytes(long model, long mmproj, long? drafter, AppSettingsData effective) =>
-        FileBytes(model, mmproj, drafter, effective) + (CountsDrafter(effective) && drafter is not null ? (long)LlamaArguments.DraftContextMiB << 20 : 0);
+    public static long LoadBytes(long model, long mmproj, long? drafter, AppSettingsData effective, DraftKind draft = DraftKind.Mtp) =>
+        FileBytes(model, mmproj, drafter, effective) + (CountsDrafter(effective) && drafter is not null ? (long)LlamaArguments.DraftContextMiB(draft) << 20 : 0);
 
     /// <summary>
     /// Whether a start loads the projector, so a fit counts it (2026-12-06, one home for the rule: the fit, <c>/hf</c>'s room and its
@@ -238,14 +258,14 @@ public static class EmbeddedFit
     }
 
     /// <summary>
-    /// The draft context a start adds with <c>Embedded drafter</c> on for a model that drafts (2026-12-02): <see cref="LlamaArguments.DraftContextMiB"/>,
-    /// as the launch's margin counts it, its file being in <see cref="WeightBytes"/>.
+    /// The draft context a start adds with <c>Embedded drafter</c> on for a model that drafts (2026-12-02): <see cref="LlamaArguments.DraftContextMiB(DraftKind)"/>
+    /// by its kind (2026-12-11: DFlash's 2,048, MTP's 1,344), as the launch's margin counts it, its file being in <see cref="WeightBytes"/>.
     /// </summary>
     public static long DraftContextBytes(EmbeddedModel model, AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(effective);
-        return CountsDrafter(effective) && model.HasMtp ? (long)LlamaArguments.DraftContextMiB << 20 : 0;
+        return CountsDrafter(effective) && model.HasMtp ? (long)LlamaArguments.DraftContextMiB(model.Draft) << 20 : 0;
     }
 
     /// <summary>The layers the launch passes: <c>all</c> under <c>Embedded VRAM only</c>, else the setting's effective value.</summary>

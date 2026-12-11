@@ -9,8 +9,12 @@ using NeonSidekick.Diagnostics;
 
 namespace NeonSidekick.EmbeddedLlm;
 
-/// <summary>A running embedded server: its <c>/v1</c> base on loopback, port, per-start key, backend, model id, and whether it reads images.</summary>
-public sealed record EmbeddedServerInfo(Uri BaseUrl, int Port, string ApiKey, LlamaBackend Backend, string ModelId, bool Vision, KvChoice? Kv = null, LayerSplit? Layers = null);
+/// <summary>
+/// A running embedded server: its <c>/v1</c> base on loopback, port, per-start key, backend, model id, and whether it reads images.
+/// <paramref name="FitNote"/> (2026-12-11, plan Item #3): what Embedded VRAM budget <c>fit</c>'s retries said, one sentence a line, for the
+/// transcript once (<c>LlmSession.TakeFitNote</c>); null when the first try loaded.
+/// </summary>
+public sealed record EmbeddedServerInfo(Uri BaseUrl, int Port, string ApiKey, LlamaBackend Backend, string ModelId, bool Vision, KvChoice? Kv = null, LayerSplit? Layers = null, string? FitNote = null);
 
 /// <summary>
 /// Where a running model's layers went (2026-12-04, the user's ask): <paramref name="OnGpu"/> of <paramref name="Total"/> on the GPU, the
@@ -72,6 +76,12 @@ public sealed class EmbeddedLlmException : Exception
 
     /// <summary>True when the server could not bind its port — another program took it between the check and the start; a retry on a fresh port helps.</summary>
     public bool PortInUse { get; }
+
+    /// <summary>
+    /// What Embedded VRAM only's spill refusal measured (2026-12-11, plan Item #2), null for every other failure: the service words its advice
+    /// with the settings (a suggested budget) and Embedded VRAM budget <c>fit</c> starts again from it (Item #3).
+    /// </summary>
+    public VramSpill? Spill { get; init; }
 }
 
 /// <summary>
@@ -532,7 +542,8 @@ public sealed partial class LlamaServerHost : ILlamaServerHost
         DiagnosticLog.Info(Category, EmbeddedLlmText.VramCheckSummary(report, shared));
         if (VramRefusal(report, shared) is { } refusal)
         {
-            throw new EmbeddedLlmException(EmbeddedLlmText.StartFailed(refusal), vramOnlyRefused: true);
+            // The spill rides along (2026-12-11, Item #2): the host's text stays the fallback, the service words the advice with the settings.
+            throw new EmbeddedLlmException(EmbeddedLlmText.StartFailed(refusal), vramOnlyRefused: true) { Spill = report.TotalLayers == 0 ? null : VramSpill.Check(report, shared) };
         }
     }
 

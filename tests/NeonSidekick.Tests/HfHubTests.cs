@@ -80,7 +80,7 @@ public sealed class HfHubTests
         Assert.Equal("qwen35", outcome.Value!.Architecture);
         Assert.Equal("Bearer hf_secret", stub.Requests[0].Authorization);
         Assert.Null(cdnAuthorization);
-        Assert.Equal("bytes=0-65535", range);
+        Assert.Equal("bytes=0-" + (HfHub.LayoutCapBytes - 1), range);   // the layout read's cap since 2026-12-11 (64 KB before); it stops at the table's end
     }
 
     [Fact]

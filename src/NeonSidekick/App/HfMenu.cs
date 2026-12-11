@@ -705,6 +705,9 @@ internal sealed partial class HfMenu
 
         public volatile bool HeaderDone;
         public HfKvShape? Shape;
+
+        /// <summary>The quants' bytes llama.cpp keeps in system memory, read with the shape (2026-12-11, plan Item #6); null until then or when it failed.</summary>
+        public HfInputs? Inputs;
         public long? HeaderContext;
         public bool ContextGated;
 
@@ -971,8 +974,7 @@ internal sealed partial class HfMenu
             }
 
             string field = SettingsMenu.FieldName(SettingsField.EmbeddedVramBudget);
-            int budget = EmbeddedVramBudget.Effective(now.EmbeddedVramBudget);
-            string initial = budget == EmbeddedVramBudget.Off ? EmbeddedVramBudget.OffWord : budget.ToString(CultureInfo.InvariantCulture);
+            string initial = EmbeddedVramBudget.Word(now.EmbeddedVramBudget);   // fit, off or the number (2026-12-11)
             var slot = new MenuPage(HfText.Title + " › " + field, [Markup.Escape(field)], SettingsMenu.EditKeys);
             var result = await _pane.EditAsync(slot, 0, input, initial, allowEmpty: false, cancellationToken).ConfigureAwait(false);
             if (result is not InputResult.Submitted { Text: var text })
@@ -1143,7 +1145,8 @@ internal sealed partial class HfMenu
     {
         try
         {
-            var (shape, context, failure) = await HfRepoTool.ReadShapeAsync(_hub, state.Repo, cancellationToken).ConfigureAwait(false);
+            var (shape, context, failure, inputs) = await HfRepoTool.ReadShapeAsync(_hub, state.Repo, cancellationToken).ConfigureAwait(false);
+            state.Inputs = inputs;   // the quants' bytes kept in system memory (2026-12-11, Item #6)
             state.Shape = shape;
             state.HeaderContext = context;
             state.ContextGated = failure == HfFailure.Gated;
@@ -1212,7 +1215,7 @@ internal sealed partial class HfMenu
     /// </summary>
     private IRenderable FilesContent(RepoPage state, HfQuery query)
     {
-        var fit = Fit();
+        var fit = Fit().WithInputs(state.Inputs);
         var repo = state.Repo;
         int width = BodyWidth;
         var lines = new List<IRenderable>();

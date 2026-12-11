@@ -437,9 +437,9 @@ public static class HfText
     /// <summary>The running line's server when none is known.</summary>
     public const string TheServer = "the server";
 
-    /// <summary>The header's catalog note.</summary>
+    /// <summary>The header's catalog note: "📦 catalog (2 quants)" (2026-12-11, the user's ask: "in the" said nothing). <see cref="HereNote"/>'s quant line keeps "in the catalog", where a bare word after a quant would read as a name.</summary>
     public static string InCatalog(int quants, bool installed) =>
-        CatalogGlyph + " in the catalog" + (quants > 1 ? " (" + quants.ToString(CultureInfo.InvariantCulture) + " quants)" : "") + (installed ? " · " + InstalledGlyph + " installed" : "");
+        CatalogGlyph + " catalog" + (quants > 1 ? " (" + quants.ToString(CultureInfo.InvariantCulture) + " quants)" : "") + (installed ? " · " + InstalledGlyph + " installed" : "");
 
     /// <summary>The page's "other files" line.</summary>
     public static string OtherFiles(int count, long bytes) => FileCount(count) + " · " + Size(bytes);

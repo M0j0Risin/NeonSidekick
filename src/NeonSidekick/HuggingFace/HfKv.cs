@@ -6,8 +6,14 @@ namespace NeonSidekick.HuggingFace;
 /// <summary>
 /// A model's KV cache cost, from its GGUF header (<see cref="GgufHeader"/>): <paramref name="FullBytesPerToken"/> for the layers that keep every
 /// token, and <paramref name="SlidingBytes"/> for the sliding-window layers at their window (a constant once the context passes it). f16 bytes.
+/// <paramref name="ComputeBytesPerToken"/> (2026-12-11, plan Item #6): what the compute buffer grows by per token of context, at any precision: an
+/// indexer architecture's scores, <c>-ub</c> × 4 B (Qwen4's grew about 7 KiB a token, 2,451 MiB at 319k … 3,475 MiB at 465k); 0 for the rest.
 /// </summary>
-public sealed record HfKvShape(long FullBytesPerToken, long SlidingBytes);
+public sealed record HfKvShape(long FullBytesPerToken, long SlidingBytes, long ComputeBytesPerToken = 0)
+{
+    /// <summary>What a token of context costs at <paramref name="factor"/> (the precision's share of f16): the cache's part scaled, the compute's not.</summary>
+    public double PerToken(double factor) => (FullBytesPerToken * factor) + ComputeBytesPerToken;
+}
 
 /// <summary>What a start would get for one quant: the KV precision and the context (null when even the smallest doesn't fit, or a set size doesn't hold).</summary>
 public sealed record HfContextPick(KvPrecision Precision, long? Context);
@@ -24,7 +30,13 @@ public static class HfKv
     public const int DefaultFullAttentionInterval = 4;
 
     /// <summary>Hybrid architectures whose every <c>interval</c>-th layer holds KV, the rest being recurrent.</summary>
-    public static readonly IReadOnlySet<string> IntervalHybrids = new HashSet<string>(StringComparer.Ordinal) { "qwen3next", "qwen35", "qwen35moe" };
+    public static readonly IReadOnlySet<string> IntervalHybrids = new HashSet<string>(StringComparer.Ordinal) { "qwen3next", "qwen35", "qwen35moe", "qwen4exp" };
+
+    /// <summary>
+    /// The indexer's scores per token of context (2026-12-11, plan Item #6): <c>-ub</c> × 4 B at CUDA's micro-batch of 2048, 8 KiB, the upper bound of the
+    /// 7 KiB a token measured on Qwen4 (<c>neon-neon-20261211-095047.log</c>); the smaller micro-batch elsewhere is counted the same, cautious. Pinned.
+    /// </summary>
+    public const long IndexerComputeBytesPerToken = (long)LlamaArguments.CudaBatch * 4;
 
     /// <summary>
     /// llama.cpp's SWA patterns where a GGUF leaves the key out (every n-th layer is full, the rest slide). An architecture with
@@ -66,7 +78,9 @@ public static class HfKv
         int nextn = (int)Math.Clamp(header.ArchNumber("nextn_predict_layers") ?? 0, 0, layers);
         int main = layers - nextn;
 
-        // Which layers hold KV at all: a hybrid's attention layers (and its MTP layers, dense attention), every layer otherwise.
+        // Which layers hold KV at all: a hybrid's attention layers, every layer otherwise; never an MTP (nextn) layer since 2026-12-11 (plan Item #6):
+        // llama.cpp b13146 keeps its cache in the draft context alone (filter_attn's il < n_layer()), measured "10 layers" for Qwen4's 11 and
+        // "16 layers" for Qwen3.8 27B's 17 (neon-neon-20261210-225144.log, 8,185.50 MiB at 246,528 cells, q8_0), so they were counted twice.
         var holds = new bool[layers];
         bool[]? recurrent = header.ArchFlags("attention.recurrent_layers");
         long? interval = header.ArchNumber("full_attention_interval");
@@ -77,7 +91,7 @@ public static class HfKv
             int every = (int)Math.Clamp(interval ?? DefaultFullAttentionInterval, 1, layers);
             for (int i = 0; i < layers; i++)
             {
-                holds[i] = i >= main || (recurrent is not null && i < recurrent.Length ? !recurrent[i] : (i + 1) % every == 0);
+                holds[i] = i < main && (recurrent is not null && i < recurrent.Length ? !recurrent[i] : (i + 1) % every == 0);
             }
         }
         else if (header.HasPrefix(arch + ".ssm."))
@@ -87,6 +101,10 @@ public static class HfKv
         else
         {
             Array.Fill(holds, true);
+            for (int i = main; i < layers; i++)
+            {
+                holds[i] = false;
+            }
         }
 
         // Layers that reuse an earlier one's cache add none.
@@ -162,6 +180,21 @@ public static class HfKv
             return null;
         }
 
+        // The indexer's key cache (2026-12-11, plan Item #6): one key head of indexer.key_length per token on each layer holding KV, at the cache's
+        // precision; qwen4exp keeps the raw and the pooled key side by side when it pools (compress_ratios set; src/models/qwen4exp.cpp's
+        // indexer_kpool_row = 2, llama-memory-hybrid-idx.cpp's n_embd_head_k_full), so Qwen4's 128 × 2 × 2 B = 512 B a layer, as its log measured.
+        long indexer = 0;
+        if (header.ArchNumber("attention.indexer.key_length") is { } indexerKey)
+        {
+            if (!Length(indexerKey))
+            {
+                return null;
+            }
+
+            bool pooled = arch == "qwen4exp" && header.PerLayer("attention.compress_ratios", layers)?.Any(r => r > 1) == true;
+            indexer = indexerKey * (pooled ? 2 : 1) * 2;   // f16
+        }
+
         long full = 0;
         long slide = 0;
         try
@@ -178,7 +211,7 @@ public static class HfKv
                     bool slides = sliding is not null && sliding[i];
                     long k = slides ? keySwa : keyLength.Value;
                     long v = mla ? 0 : slides ? valueSwa : valueLength.Value;
-                    long perToken = kvHeads[i] * (k + v) * 2;   // f16
+                    long perToken = (kvHeads[i] * (k + v) * 2) + indexer;   // f16
                     if (slides)
                     {
                         slide += perToken * window;
@@ -195,7 +228,7 @@ public static class HfKv
             return null;   // a window past any real one (review #53): no shape, never a negative size
         }
 
-        return full > 0 || slide > 0 ? new HfKvShape(full, slide) : null;
+        return full > 0 || slide > 0 ? new HfKvShape(full, slide, indexer > 0 ? IndexerComputeBytesPerToken : 0) : null;
 
         static bool Length(long value) => value is > 0 and <= MaxHeaderValue;
     }
@@ -225,7 +258,7 @@ public static class HfKv
             return shape.FullBytesPerToken <= 0 && left > 0 ? modelContext : null;
         }
 
-        double tokens = left / (shape.FullBytesPerToken * factor);
+        double tokens = left / shape.PerToken(factor);
         if (modelContext is > 0 and < 1024)
         {
             return tokens >= modelContext ? modelContext : null;
@@ -253,7 +286,7 @@ public static class HfKv
             return false;
         }
 
-        return shape.FullBytesPerToken <= 0 || left / (shape.FullBytesPerToken * factor) >= setContext;
+        return shape.FullBytesPerToken <= 0 || left / shape.PerToken(factor) >= setContext;
     }
 
     /// <summary>

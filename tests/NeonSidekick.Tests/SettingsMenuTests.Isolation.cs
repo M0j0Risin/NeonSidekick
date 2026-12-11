@@ -118,6 +118,7 @@ public partial class SettingsMenuTests
 
         Assert.True(_settings.Current.ShellIsolation);
         Assert.Equal([false, false], seen);   // each time while it was still off
+        Assert.Contains(NoticeGlyphs.Isolation + "Isolation adds", Output, StringComparison.Ordinal);   // under isolation's shield (2026-12-11)
     }
 
     /// <summary>

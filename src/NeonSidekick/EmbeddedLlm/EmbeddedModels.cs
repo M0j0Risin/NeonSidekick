@@ -10,6 +10,14 @@ public enum EmbeddedModelStateKind
     Absent,
     Partial,
     Installed,
+
+    /// <summary>
+    /// A weights file sits whole at its path but isn't the catalog's size (2026-12-11, plan Item #5, the user's pick): a copy of a file the catalog
+    /// has since replaced (Qwen3.8 27B NVFP4's seven tiers, re-released with the <c>.scale</c> tensors llama.cpp b13146 requires). A download only
+    /// lands at the path after its check, so it isn't one in progress. Not installed: the row says <c>update</c>, and the download deletes the old
+    /// file first (<see cref="Speech.ModelStore"/> discards a wrong-size pinned file before its disk check).
+    /// </summary>
+    Outdated,
 }
 
 /// <summary>A model's state and, when part-way, how far its download got (whole percent of both files).</summary>
@@ -19,6 +27,9 @@ public readonly record struct EmbeddedModelState(EmbeddedModelStateKind Kind, in
     public static readonly EmbeddedModelState Installed = new(EmbeddedModelStateKind.Installed, 100);
 
     public bool IsInstalled => Kind == EmbeddedModelStateKind.Installed;
+
+    /// <summary>A copy the catalog has since replaced (<see cref="EmbeddedModelStateKind.Outdated"/>).</summary>
+    public bool IsOutdated => Kind == EmbeddedModelStateKind.Outdated;
 }
 
 /// <summary>
@@ -163,10 +174,46 @@ public sealed class EmbeddedModels
             return EmbeddedModelState.Installed;
         }
 
+        if (OutdatedWeights(model) > 0)
+        {
+            return new EmbeddedModelState(EmbeddedModelStateKind.Outdated);   // 2026-12-11, Item #5
+        }
+
         long held = weights + mmproj;
         return weights == 0 && (mmproj == 0 || mmproj == mmprojBytes)
             ? EmbeddedModelState.Absent
             : new EmbeddedModelState(EmbeddedModelStateKind.Partial, (int)Math.Min(99, held * 100 / (model.Model.Bytes + mmprojBytes)));
+    }
+
+    /// <summary>
+    /// The bytes of <paramref name="model"/>'s weights files that sit whole at their paths at another size than the catalog's (2026-12-11, plan Item #5);
+    /// 0 when none does, or while a download of any part is under way (its <c>.part</c> holds bytes: that is <see cref="EmbeddedModelStateKind.Partial"/>).
+    /// </summary>
+    private long OutdatedWeights(EmbeddedModel model)
+    {
+        long old = 0;
+        foreach (var spec in EmbeddedModelCatalog.WeightSpecs(ModelsDirectory, model))
+        {
+            try
+            {
+                if (ModelStore.PartialBytes(spec.Path) > 0)
+                {
+                    return 0;
+                }
+
+                var file = new FileInfo(spec.Path);
+                if (file.Exists && file.Length != spec.ApproxBytes)
+                {
+                    old += file.Length;
+                }
+            }
+            catch (IOException)
+            {
+                return 0;
+            }
+        }
+
+        return old;
     }
 
     /// <summary>The catalog models that are installed, in catalog order.</summary>
@@ -215,7 +262,8 @@ public sealed class EmbeddedModels
     public long FreedBytes(EmbeddedModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return model.Model.Bytes + EmbeddedModelCatalog.SharedFiles(model).Where(f => !HeldByAnother(model, f)).Sum(f => f.Bytes);
+        long weights = OutdatedWeights(model) is > 0 and var old ? old : model.Model.Bytes;   // an outdated copy frees its own size (2026-12-11, Item #5)
+        return weights + EmbeddedModelCatalog.SharedFiles(model).Where(f => !HeldByAnother(model, f)).Sum(f => f.Bytes);
     }
 
     /// <summary>Whether <paramref name="backend"/>'s runtime is installed and complete.</summary>

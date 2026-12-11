@@ -57,11 +57,25 @@ public interface IEmbeddedLlm : IAsyncDisposable
     long? GpuBytes();
 
     /// <summary>
-    /// The first bytes of <paramref name="model"/>'s weights file on disk (a split model's first part), up to the GGUF header's read, for
-    /// <c>/server</c>'s context cell (2026-12-06, the user's ask); null for a model not installed or a file that can't be read. Read once per
-    /// file per run (by path, size and write time); never the network.
+    /// The metadata and tensor table of <paramref name="model"/>'s weights on disk (a split model's first part), for <c>/server</c>'s context cell
+    /// (2026-12-06, the user's ask; 64 KB of bytes until 2026-12-11, when the read went past the tokenizer, plan Item #8); null for a model not
+    /// installed or a file that can't be read. Read once per file per run (by path, size and write time); never the network.
     /// </summary>
-    byte[]? HeaderBytes(EmbeddedModel model);
+    Gguf.GgufData? Gguf(EmbeddedModel model);
+
+    /// <summary>
+    /// The bytes of <paramref name="model"/>'s weights on disk that llama.cpp keeps in system memory, its input layer over every part
+    /// (<see cref="NeonSidekick.Gguf.GgufReader.InputBytes"/>, 2026-12-11, plan Item #6: Qwen4's 11 GB of embeddings never reach the GPU); null for a
+    /// model not installed or a table that can't be read, so the fit falls back to the catalog's number or the whole file.
+    /// </summary>
+    long? CpuBytes(EmbeddedModel model);
+
+    /// <summary>
+    /// The loaded profile's measurements (2026-12-11, plan Items #3 and #7): the <c>fit</c> budget that loaded clean and the context each load got, per
+    /// model and setup. The service is one per run and knows no profile, so the screen sets it as it binds a profile (and headless at its start); null
+    /// (a bare service, the tests') saves nothing and <c>fit</c> starts at <see cref="EmbeddedVramBudget.FitStart"/>.
+    /// </summary>
+    EmbeddedFitMemory? FitMemory { get; set; }
 
     /// <summary>What a start under <paramref name="effective"/> would download for the llama.cpp runtime first: 0 when it is installed.</summary>
     long RuntimeBytesToDownload(AppSettingsData effective);
@@ -180,6 +194,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     private readonly Func<long?> _totalVram;
     private readonly Func<ILlamaServerHost> _extraHost;
     private readonly Func<string, bool>? _vcLoads;
+    private readonly Func<EmbeddedServerInfo, CancellationToken, Task<long?>>? _readContext;
     private readonly List<ExtraServer> _extras = [];
     private readonly Lock _extrasLock = new();
     private readonly SemaphoreSlim _extrasGate = new(1, 1);
@@ -203,15 +218,12 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     private readonly Lock _startingLock = new();
     private int _kills;
 
-    /// <summary>
-    /// How much of a weights file <see cref="HeaderBytes"/> reads: the GGUF header's own read (<c>HuggingFace.GgufHeader.ReadBytes</c>, 64 KB),
-    /// mirrored here so nothing under <c>EmbeddedLlm/</c> references <c>HuggingFace</c> (2026-12-06).
-    /// </summary>
-    public const int HeaderReadBytes = 64 * 1024;
+    // Gguf's reads, by path, size and write time (2026-12-06; the metadata and tensor table since 2026-12-11): a replaced file is read again.
+    private readonly Dictionary<(string Path, long Length, DateTime Written), Gguf.GgufData?> _layouts = [];
+    private readonly Lock _layoutsLock = new();
 
-    // HeaderBytes' reads, by path, size and write time (2026-12-06): a replaced file is read again.
-    private readonly Dictionary<(string Path, long Length, DateTime Written), byte[]> _headers = [];
-    private readonly Lock _headersLock = new();
+    /// <summary>The most of a weights file a layout read takes (2026-12-11): the tables end within a few MB past the tokenizer.</summary>
+    public const long LayoutCapBytes = 64L << 20;
 
     /// <param name="files">The files: catalog, installs, runtimes.</param>
     /// <param name="host">The process host.</param>
@@ -219,8 +231,13 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     /// <param name="totalVram">The biggest GPU's dedicated memory in bytes, for the VRAM budget (later on 2026-09-29); <see cref="Perf.GpuMemory.DedicatedBytes"/> when null.</param>
     /// <param name="extraHost">A host for an extra server (later on 2026-09-29, multi-server botchats); a new <see cref="LlamaServerHost"/> when null.</param>
     /// <param name="vcLoads">Stands in for the Visual C++ runtime's loader in a test (<see cref="App.VcRuntime"/>, 2026-11-04).</param>
-    public EmbeddedLlmService(EmbeddedModels files, ILlamaServerHost host, Func<string?, BackendChoice>? choose = null, Func<long?>? totalVram = null, Func<ILlamaServerHost>? extraHost = null, Func<string, bool>? vcLoads = null)
+    /// <param name="readContext">
+    /// The context a started server reports (2026-12-11, plan Item #7: <c>/props</c>' <c>n_ctx</c>), saved in <see cref="FitMemory"/> for the rows; null reads
+    /// nothing and saves no context. <see cref="Create"/> passes a <see cref="Llm.ContextLengthProbe"/> over its own loopback client; tests pass a stub.
+    /// </param>
+    public EmbeddedLlmService(EmbeddedModels files, ILlamaServerHost host, Func<string?, BackendChoice>? choose = null, Func<long?>? totalVram = null, Func<ILlamaServerHost>? extraHost = null, Func<string, bool>? vcLoads = null, Func<EmbeddedServerInfo, CancellationToken, Task<long?>>? readContext = null)
     {
+        _readContext = readContext;
         _files = files ?? throw new ArgumentNullException(nameof(files));
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _choose = choose ?? LlamaBackendDetect.Choose;
@@ -247,8 +264,16 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
             _ = Task.Run(() => LlamaRecords.Sweep(llamaDirectory));
         }
 
-        return new(new EmbeddedModels(embeddedModelsDirectory, llamaDirectory, new HttpClient { Timeout = Timeout.InfiniteTimeSpan }), new LlamaServerHost());
+        // The started server's own context (2026-12-11, Item #7): one loopback GET of /props, a short ceiling.
+        var probe = new Llm.ContextLengthProbe(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, TimeSpan.FromSeconds(5));
+        return new(
+            new EmbeddedModels(embeddedModelsDirectory, llamaDirectory, new HttpClient { Timeout = Timeout.InfiniteTimeSpan }),
+            new LlamaServerHost(),
+            readContext: async (info, cancellationToken) => (await probe.LlamaPropsAsync(info.BaseUrl, info.ApiKey, cancellationToken).ConfigureAwait(false))?.Tokens);
     }
+
+    /// <inheritdoc/>
+    public EmbeddedFitMemory? FitMemory { get; set; }
 
     public IReadOnlyList<EmbeddedModel> Catalog => _files.Catalog;
 
@@ -263,7 +288,13 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
 
     public EmbeddedModelState State(EmbeddedModel model) => _files.State(model);
 
-    public byte[]? HeaderBytes(EmbeddedModel model)
+    public Gguf.GgufData? Gguf(EmbeddedModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return _files.State(model).IsInstalled ? Layout(_files.WeightsPath(model), model.Id) : null;
+    }
+
+    public long? CpuBytes(EmbeddedModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
         if (!_files.State(model).IsInstalled)
@@ -271,7 +302,23 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
             return null;
         }
 
-        string path = _files.WeightsPath(model);
+        var tensors = new List<Gguf.GgufTensorInfo>();
+        foreach (var spec in EmbeddedModelCatalog.WeightSpecs(_files.ModelsDirectory, model))
+        {
+            if (Layout(spec.Path, model.Id) is not { TensorsComplete: true } layout)
+            {
+                return null;
+            }
+
+            tensors.AddRange(layout.Tensors);
+        }
+
+        return NeonSidekick.Gguf.GgufReader.InputBytes(tensors);
+    }
+
+    /// <summary>One file's metadata and tensor table, read once per path, size and write time (a buffered read that seeks over the tokenizer's arrays).</summary>
+    private Gguf.GgufData? Layout(string path, string id)
+    {
         try
         {
             var file = new FileInfo(path);
@@ -281,31 +328,30 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
             }
 
             var key = (path, file.Length, file.LastWriteTimeUtc);
-            lock (_headersLock)
+            lock (_layoutsLock)
             {
-                if (_headers.TryGetValue(key, out var held))
+                if (_layouts.TryGetValue(key, out var held))
                 {
                     return held;
                 }
             }
 
-            byte[] bytes;
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            Gguf.GgufData? read;
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024))
             {
-                bytes = new byte[(int)Math.Min(HeaderReadBytes, stream.Length)];
-                stream.ReadExactly(bytes);
+                read = NeonSidekick.Gguf.GgufReader.Read(stream, LayoutCapBytes);
             }
 
-            lock (_headersLock)
+            lock (_layoutsLock)
             {
-                _headers[key] = bytes;
+                _layouts[key] = read;
             }
 
-            return bytes;
+            return read;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            DiagnosticLog.Debug(Category, "Couldn't read " + model.Id + "'s header: " + ex.Message);
+            DiagnosticLog.Debug(Category, "Couldn't read " + id + "'s header: " + ex.Message);
             return null;
         }
     }
@@ -362,9 +408,9 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(effective);
-        if (!_files.State(model).IsInstalled)
+        if (_files.State(model) is { IsInstalled: false } state)
         {
-            throw new EmbeddedLlmException(EmbeddedLlmText.NotInstalled(model));
+            throw new EmbeddedLlmException(state.IsOutdated ? EmbeddedLlmText.Outdated(model) : EmbeddedLlmText.NotInstalled(model));
         }
 
         return StartOnHostAsync(_host, model, effective, phase, beforeLoad, cancellationToken);
@@ -393,9 +439,9 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(effective);
-        if (!_files.State(model).IsInstalled)
+        if (_files.State(model) is { IsInstalled: false } state)
         {
-            throw new EmbeddedLlmException(EmbeddedLlmText.NotInstalled(model));
+            throw new EmbeddedLlmException(state.IsOutdated ? EmbeddedLlmText.Outdated(model) : EmbeddedLlmText.NotInstalled(model));
         }
 
         await _extrasGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -602,7 +648,13 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         }
 
         extras.ForEach(host => host.Stop());
-        return _files.Remove(model);
+        string? failed = _files.Remove(model);
+        if (failed is null)
+        {
+            FitMemory?.Forget(model.Id);   // its measured budgets and contexts (2026-12-11, Items #3 and #7)
+        }
+
+        return failed;
     }
 
     public void Stop() => _host.Stop();
@@ -724,6 +776,12 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         // loads as on Windows; a Mac whose ImageIO failed to register still gets a blind server, which the screen handles.
         string? mmproj = _files.MmprojPath(model);   // null for a text-only model (Item #18): no --mmproj
         var (drafter, mtp) = await MtpAsync(model, effective, phase, cancellationToken).ConfigureAwait(false);
+
+        // The budget's percent (2026-12-11, Item #3): fit starts at what loaded clean for this setup, else 95.
+        var memory = FitMemory;
+        var setup = EmbeddedFitSetup.Of(model, effective, backend, _totalVram());
+        int setting = EmbeddedVramBudget.Effective(effective.EmbeddedVramBudget);
+        int percent = EmbeddedVramBudget.StartPercent(setting, setting == EmbeddedVramBudget.Fit ? memory?.Budget(setup) : null);
         var launch = new LlamaLaunch(
             _files.Executable(backend),
             backend,
@@ -736,7 +794,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
             auto,
             drafter,
             mtp,
-            FitTarget(backend, effective),
+            FitTarget(backend, percent),
             model.Draft,
             vramOnly,
             EmbeddedKvCache.Effective(effective.EmbeddedKvCache),          // 2026-12-02: fit picks in the host's start
@@ -748,18 +806,87 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         }
 
         phase?.Invoke(EmbeddedLlmText.StartingLabel(model));
-        return await host.EnsureRunningAsync(launch, model, phase, cancellationToken, beforeLoad).ConfigureAwait(false);
+        int from = percent;
+        var notes = new List<string>(EmbeddedVramBudget.FitRetries);
+        for (int retries = 0; ; retries++)
+        {
+            EmbeddedServerInfo info;
+            try
+            {
+                info = await host.EnsureRunningAsync(launch, model, phase, cancellationToken, retries == 0 ? beforeLoad : null).ConfigureAwait(false);
+            }
+            catch (EmbeddedLlmException ex) when (ex.Spill is { SharedMiB: > 0 } spill && !ex.Killed && !KilledSince(kills))
+            {
+                // Embedded VRAM only's spill refusal (2026-12-11, Items #2 and #3): with the context at fit the budget is fit's lever, so the
+                // advice names the percent that covers the spill, and fit itself starts again there while it stays at or above its floor.
+                long total = _totalVram() ?? 0;
+                bool contextFit = launch.ContextSize == EmbeddedContextSize.Default;
+                int used = launch.FitTargetMiB is null ? EmbeddedVramBudget.Off : percent;
+                int? next = contextFit ? EmbeddedVramBudget.Suggest(used, total, spill.SharedMiB) : null;
+                if (setting == EmbeddedVramBudget.Fit && contextFit && launch.FitTargetMiB is not null && spill.LayersOnCpu == 0
+                    && retries < EmbeddedVramBudget.FitRetries && next is { } lower && lower >= EmbeddedVramBudget.FitFloor(total)
+                    && !cancellationToken.IsCancellationRequested)
+                {
+                    string note = EmbeddedLlmText.FitRetried(spill.SharedMiB, percent, lower);
+                    DiagnosticLog.Info(Category, note);
+                    notes.Add(note);
+                    percent = lower;
+                    launch = launch with { FitTargetMiB = FitTarget(backend, percent) };
+                    phase?.Invoke(EmbeddedLlmText.FitRetryLabel(percent));
+                    continue;
+                }
+
+                var hint = new VramAdviceHint(contextFit, setting, used, next, setting == EmbeddedVramBudget.Fit ? from : null);
+                throw new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.VramSpilled(spill, hint)), vramOnlyRefused: true) { Spill = spill };
+            }
+
+            if (setting == EmbeddedVramBudget.Fit && launch.FitTargetMiB is not null)
+            {
+                memory?.SaveBudget(setup, percent);   // the next start goes straight there
+            }
+
+            if (notes.Count > 0)
+            {
+                info = info with { FitNote = string.Join("\n", notes) };
+            }
+
+            await RememberContextAsync(memory, info, setup, setting, percent, cancellationToken).ConfigureAwait(false);
+            return info;
+        }
+    }
+
+    /// <summary>
+    /// A clean start's context, saved for its setup (2026-12-11, plan Item #7): <c>/props</c>' <c>n_ctx</c> through <c>readContext</c>, with the KV
+    /// precision the host used; nothing when there is no memory, no reader or no answer. Never fails the start.
+    /// </summary>
+    private async Task RememberContextAsync(EmbeddedFitMemory? memory, EmbeddedServerInfo info, EmbeddedFitSetup setup, int setting, int percent, CancellationToken cancellationToken)
+    {
+        if (memory is null || _readContext is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (await _readContext(info, cancellationToken).ConfigureAwait(false) is { } context and > 0)
+            {
+                memory.SaveContext(setup, setting, percent, context, info.Kv?.Precision);
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            DiagnosticLog.Debug(Category, $"{info.ModelId}'s context wasn't read: {e.Message}");
+        }
     }
 
     /// <summary>
     /// The <c>--fit-target</c> of a launch (later on 2026-09-29, the user's ask: Embedded VRAM budget): null — llama.cpp's
     /// own 1 GiB margin — with the budget off, on the CPU backend, or when no GPU memory is read (a warning then); else the
     /// MiB that leaves the budget's share of the biggest adapter to fill. Per backend, so a CUDA start that falls back to
-    /// Vulkan keeps it.
+    /// Vulkan keeps it. <paramref name="budget"/> is the percent the start uses (<see cref="EmbeddedVramBudget.StartPercent"/>, 2026-12-11: <c>fit</c> resolved).
     /// </summary>
-    private int? FitTarget(LlamaBackend backend, AppSettingsData effective)
+    private int? FitTarget(LlamaBackend backend, int budget)
     {
-        int budget = EmbeddedVramBudget.Effective(effective.EmbeddedVramBudget);
         if (budget == EmbeddedVramBudget.Off || backend == LlamaBackend.Cpu)
         {
             return null;

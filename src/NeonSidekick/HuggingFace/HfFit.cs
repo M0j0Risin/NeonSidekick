@@ -5,7 +5,8 @@ namespace NeonSidekick.HuggingFace;
 
 /// <summary>
 /// What this PC already has, for the "already here" marks and the running comparison (2026-12-05): the embedded catalog, which of its models
-/// are installed, the embedded model running with the window its server reported, or the self-hosted model's id and server.
+/// are installed, the embedded model running with the window its server reported, or the self-hosted model's id and server. <paramref name="CpuBytes"/>
+/// (2026-12-11, plan Item #6): an installed model's bytes llama.cpp keeps in system memory, read from its file (<see cref="IEmbeddedLlm.CpuBytes"/>).
 /// </summary>
 public sealed record HfLocal(
     IReadOnlyList<EmbeddedModel> Catalog,
@@ -13,7 +14,8 @@ public sealed record HfLocal(
     EmbeddedModel? Running = null,
     long? RunningContext = null,
     string? OtherModel = null,
-    string? OtherServer = null)
+    string? OtherServer = null,
+    Func<EmbeddedModel, long?>? CpuBytes = null)
 {
     /// <summary>Nothing here: no embedded service.</summary>
     public static readonly HfLocal None = new([], _ => false);
@@ -41,6 +43,22 @@ public sealed record HfLocal(
         Running is { } running ? HfText.RunningEmbedded(running.Display, running.Quant, running.Model.Bytes, RunningContext)
         : OtherModel is { Length: > 0 } other ? HfText.RunningOther(model(other), OtherServer ?? HfText.TheServer)
         : null;
+}
+
+/// <summary>
+/// The bytes of a repo's quants that llama.cpp keeps in system memory, their input layer (2026-12-11, plan Item #6, the user's pick: one read per repo):
+/// <paramref name="Smallest"/> from the smallest quant's tensor table, a lower bound for every other (a bigger quant keeps its input layer at the same
+/// type or higher, so its GPU weights are overcounted, never under); <paramref name="Exact"/> by a quant's first path where its own later parts' tables
+/// were read (unsloth's Qwen4 keeps <c>per_layer_token_embd</c> alone in part 2: IQ4_NL up to UD-Q4_K_XL, Q5_1 in UD-Q5, Q8_0 from UD-Q6_K).
+/// </summary>
+public sealed record HfInputs(long? Smallest, IReadOnlyDictionary<string, long> Exact)
+{
+    /// <summary>The bytes for <paramref name="quant"/>: its exact count, else the smallest's, else null.</summary>
+    public long? For(HfQuant quant)
+    {
+        ArgumentNullException.ThrowIfNull(quant);
+        return quant.Paths.Count > 0 && Exact.TryGetValue(quant.Paths[0], out long exact) ? exact : Smallest;
+    }
 }
 
 /// <summary>A quant's fit: the bytes counted (exact, or the estimate), whether they are exact, and the mark (null with no marks).</summary>
@@ -95,7 +113,40 @@ public sealed class HfFit
             data.EmbeddedVramBudget = percent;
         }
 
-        return new HfFit(data, GpuBytes, Backend, Service, Local);
+        return new HfFit(data, GpuBytes, Backend, Service, Local) { Inputs = Inputs };
+    }
+
+    /// <summary>
+    /// The quants' bytes llama.cpp keeps in system memory, read from the repo's files (2026-12-11, plan Item #6); null before the read, or when it
+    /// failed: every row then keeps the whole file on the GPU, today's cautious rule.
+    /// </summary>
+    public HfInputs? Inputs { get; init; }
+
+    /// <summary>This fit with the repo's input bytes (<see cref="Inputs"/>).</summary>
+    public HfFit WithInputs(HfInputs? inputs) => new(Effective, GpuBytes, Backend, Service, Local) { Inputs = inputs };
+
+    /// <summary>
+    /// A quant's bytes kept in system memory (2026-12-11, plan Item #6): a file installed here, its own (read from disk); a catalog build, the catalog's;
+    /// else the repo's read (<see cref="Inputs"/>); 0 when unknown.
+    /// </summary>
+    public long InputBytes(HfRepo repo, HfQuant quant)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentNullException.ThrowIfNull(quant);
+        if (Local.EntryFor(repo, quant) is { } entry)
+        {
+            if (Local.Installed(entry) && Local.CpuBytes?.Invoke(entry) is { } onDisk)
+            {
+                return onDisk;
+            }
+
+            if (entry.CatalogCpuBytes is { } catalog)
+            {
+                return catalog;
+            }
+        }
+
+        return Inputs?.For(quant) ?? 0;
     }
 
     public long? GpuBytes { get; }
@@ -123,16 +174,20 @@ public sealed class HfFit
     /// <summary>What a start may fill, or null without marks.</summary>
     public long? Usable => HasMarks ? EmbeddedFit.Usable(GpuBytes!.Value, Effective) : null;
 
-    /// <summary>What a start of <paramref name="quantBytes"/> would load for <paramref name="repo"/>: its smallest projector and drafter counted by the settings' rules.</summary>
-    public long LoadBytes(HfRepo repo, long quantBytes)
+    /// <summary>
+    /// What a start of <paramref name="quantBytes"/> would load on the GPU for <paramref name="repo"/>: the weights less <paramref name="inputBytes"/> (what
+    /// llama.cpp keeps in system memory, 2026-12-11), its smallest projector and drafter counted by the settings' rules, the drafter's draft context by
+    /// its kind.
+    /// </summary>
+    public long LoadBytes(HfRepo repo, long quantBytes, long inputBytes = 0)
     {
         ArgumentNullException.ThrowIfNull(repo);
         long? drafter = repo.Drafter ? repo.Quants.DrafterBytes : null;
-        return EmbeddedFit.LoadBytes(quantBytes, repo.Vision ? repo.Quants.MmprojBytes : 0, drafter, Effective);
+        return EmbeddedFit.LoadBytes(quantBytes - Math.Clamp(inputBytes, 0, quantBytes), repo.Vision ? repo.Quants.MmprojBytes : 0, drafter, Effective, repo.Quants.DrafterKind);
     }
 
     /// <summary>The mark for one quant of <paramref name="bytes"/>, or null without marks.</summary>
-    public FitMark? Mark(HfRepo repo, long bytes) => HasMarks ? EmbeddedFit.Mark(LoadBytes(repo, bytes), Effective, GpuBytes, Backend) : null;
+    public FitMark? Mark(HfRepo repo, long bytes, long inputBytes = 0) => HasMarks ? EmbeddedFit.Mark(LoadBytes(repo, bytes, inputBytes), Effective, GpuBytes, Backend) : null;
 
     /// <summary>Every quant with its bytes (exact, else estimated from the parameters) and mark; a quant whose size can't be had is left out.</summary>
     public IReadOnlyList<HfQuantFit> Quants(HfRepo repo)
@@ -144,7 +199,7 @@ public sealed class HfFit
             long? bytes = quant.Bytes ?? (repo.Params is { } p ? HfQuants.Estimate(p, quant.Label) : null);
             if (bytes is { } b)
             {
-                list.Add(new HfQuantFit(quant, b, quant.Bytes is not null, HfQuants.IsForkOnly(quant.Label) ? null : Mark(repo, b)));
+                list.Add(new HfQuantFit(quant, b, quant.Bytes is not null, HfQuants.IsForkOnly(quant.Label) ? null : Mark(repo, b, InputBytes(repo, quant))));
             }
         }
 
@@ -155,7 +210,7 @@ public sealed class HfFit
     /// The room left for the KV cache for one quant: usable − what it loads − projector compute (when the projector is counted) − the working
     /// buffer, or null without marks.
     /// </summary>
-    public long? Room(HfRepo repo, long quantBytes)
+    public long? Room(HfRepo repo, long quantBytes, long inputBytes = 0)
     {
         if (Usable is not { } usable)
         {
@@ -163,12 +218,12 @@ public sealed class HfFit
         }
 
         bool projector = EmbeddedFit.CountsProjector(Effective) && repo.Vision;
-        return usable - LoadBytes(repo, quantBytes) - (projector ? KvFitPicker.ProjectorComputeBytes : 0) - EmbeddedFit.ComputeBytes(Backend);
+        return usable - LoadBytes(repo, quantBytes, inputBytes) - (projector ? KvFitPicker.ProjectorComputeBytes : 0) - EmbeddedFit.ComputeBytes(Backend);
     }
 
     /// <summary>The context a start would get for one quant, or null without marks.</summary>
-    public HfContextPick? Context(HfRepo repo, long quantBytes, HfKvShape shape, long? modelContext) =>
-        Room(repo, quantBytes) is { } room ? HfKv.Pick(shape, room, modelContext, Effective) : null;
+    public HfContextPick? Context(HfRepo repo, long quantBytes, HfKvShape shape, long? modelContext, long inputBytes = 0) =>
+        Room(repo, quantBytes, inputBytes) is { } room ? HfKv.Pick(shape, room, modelContext, Effective) : null;
 
     /// <summary>
     /// The context a quant's row shows (2026-12-06): <see cref="Context"/> by the quant's reconciled fit mark (<see cref="RowFor"/>), so a 🚫 row
@@ -196,7 +251,7 @@ public sealed class HfFit
             return (quant.Mark, null);
         }
 
-        var raw = Context(repo, quant.Bytes, shape, modelContext);
+        var raw = Context(repo, quant.Bytes, shape, modelContext, InputBytes(repo, quant.Quant));
         var mark = HfKv.Reconcile(quant.Mark, raw, EmbeddedFit.CanBePartlyCpu(Effective));
         return (mark, HfKv.ForMark(mark, () => raw));
     }

@@ -94,6 +94,17 @@ public sealed class ContextLengthProbe
         return found;
     }
 
+    /// <summary>
+    /// llama-server's <c>/props</c> alone (2026-12-11, plan Item #7: the embedded service's own read after a start, one loopback GET): its
+    /// <c>n_ctx</c>, or null when it doesn't answer with one.
+    /// </summary>
+    public async Task<ContextLength?> LlamaPropsAsync(Uri baseUrl, string? apiKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(baseUrl);
+        var root = LlmEndpoint.RootUrl(LlmEndpoint.NormalizeBaseUrl(baseUrl));
+        return await TierAsync(Under(root, "props"), apiKey, ParseLlamaProps, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>One request (<see cref="NativeRequest"/>); the parser's answer on a 2xx, null on anything else (logged at Debug). A body makes it a POST.</summary>
     private async Task<ContextLength?> TierAsync(Uri url, string? apiKey, Func<string, ContextLength?> parse, CancellationToken cancellationToken, string? body = null)
     {

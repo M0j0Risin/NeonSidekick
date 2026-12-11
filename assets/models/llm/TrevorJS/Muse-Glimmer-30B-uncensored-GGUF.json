@@ -8,7 +8,7 @@
     "bytes": 3847368000,
     "sha256": "31552cc1418a2b1beb1d2ab61afec163bd30bbad5c8dc294e61be53f87b86e90"
   },
-  "notes": "Abliterated Muse Glimmer 30B in Q4_K_M (2026-11-06, the user's pick). The file names are the repository's real ones at the pinned commit (its README's -uncensored-Q4_K_M.gguf doesn't exist there). F16 projector, the only one it ships; no drafter (every file is fetched from the model's own repository, so Unsloth's DFlash file can't be reused). Its card gives no sampling, so Meta's values.",
+  "notes": "Abliterated Muse Glimmer 30B in Q4_K_M (2026-11-06, the user\u0027s pick). The file names are the repository\u0027s real ones at the pinned commit (its README\u0027s -uncensored-Q4_K_M.gguf doesn\u0027t exist there). F16 projector, the only one it ships; no drafter (every file is fetched from the model\u0027s own repository, so Unsloth\u0027s DFlash file can\u0027t be reused). Its card gives no sampling, so Meta\u0027s values.",
   "builds": [
     {
       "id": "muse-glimmer-30b-uncensored",
@@ -16,7 +16,8 @@
       "file": {
         "name": "Muse-Glimmer-30B-abliterated-s1.0-Q4_K_M.gguf",
         "bytes": 16935292096,
-        "sha256": "b78d9c89c5ba42cab7f59baaeddb3726715649227eea35b11ca29fcdd7dd48d9"
+        "sha256": "b78d9c89c5ba42cab7f59baaeddb3726715649227eea35b11ca29fcdd7dd48d9",
+        "cpuBytes": 756467712
       }
     }
   ]

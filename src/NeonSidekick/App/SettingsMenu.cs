@@ -593,7 +593,7 @@ public enum SettingsField
     HintsBar,
 
     /// <summary>
-    /// Typed: off or 50 to 99 % of the biggest GPU's dedicated memory for the embedded server
+    /// Typed: fit (the default since 2026-12-11), off or 10 to 99 % (50 until 2026-12-11) of the biggest GPU's dedicated memory for the embedded server
     /// (<see cref="Settings.AppSettingsData.EmbeddedVramBudget"/>, later on 2026-09-29, the user's ask); a reconnect. The
     /// Embedded tab's row after Embedded GPU layers.
     /// </summary>
@@ -2574,10 +2574,10 @@ internal sealed partial class SettingsMenu
     /// the name column, the section's widest name plus two; -1, the row's own name's (<see cref="NameColumn"/>). Pinned.
     /// </summary>
     public static string ServerLabel(LlmServer server, int whereWidth, int detailWidth, NeonSidekick.EmbeddedLlm.FitMark? fit = null, bool inUse = false,
-        bool headed = false, string? context = null, int contextWidth = 0, int nameWidth = -1)
+        bool headed = false, string? context = null, int contextWidth = 0, int nameWidth = -1, int embeddedNameWidth = EmbeddedModelNameFloor)
     {
         ArgumentNullException.ThrowIfNull(server);
-        var (where, quant) = ServerWhereParts(server);
+        var (where, quant) = ServerWhereParts(server, embeddedNameWidth);
         string pad = new(' ', Math.Max(0, whereWidth - TextCells.Width(where + quant)));
         bool embedded = IsEmbeddedRow(server);
         var model = embedded ? EmbeddedRowModel(server) : null;
@@ -2726,7 +2726,9 @@ internal sealed partial class SettingsMenu
         int Widest(int section, Func<LlmServer, int> measure) =>
             servers.Where(s => !IsPlaceholderRow(s) && (!headed || SectionOf(s) == section)).Select(measure).DefaultIfEmpty(0).Max();
         int SectionOf(LlmServer s) => ReferenceEquals(s, LeadServerRow) ? -1 : ServerSection(s);
-        int WhereOf(LlmServer s) => ServerWhereParts(s) is var (where, quant) ? TextCells.Width(where + quant) : 0;
+        // The embedded name column (2026-12-11, Item #9): measured over the embedded rows listed, as the section's other columns are.
+        int embeddedName = EmbeddedNameColumn(servers.Where(s => !IsPlaceholderRow(s) && IsEmbeddedRow(s)).Select(EmbeddedRowModel).OfType<NeonSidekick.EmbeddedLlm.EmbeddedModel>());
+        int WhereOf(LlmServer s) => ServerWhereParts(s, embeddedName) is var (where, quant) ? TextCells.Width(where + quant) : 0;
         int NameOf(LlmServer s) => headed && (IsEmbeddedRow(s) || NeonSidekick.Docker.DockerEndpoint.IsDocker(s.BaseUrl)) ? 0 : NameColumn(s.Name);
         var cells = servers.Select(s => IsEmbeddedRow(s) ? context?.Invoke(s) : null).ToList();
         int contextWidth = cells.Select(c => c is null ? 0 : TextCells.Width(c)).DefaultIfEmpty(0).Max();
@@ -2736,16 +2738,16 @@ internal sealed partial class SettingsMenu
             : ReferenceEquals(s, ManageCatalogRow) ? Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ManageCatalogRow)
             : ReferenceEquals(s, ManageContainersRow) ? Markup.Escape(NeonSidekick.Docker.DockerServerText.ManageContainersRow)
             : widths[SectionOf(s)] is var (width, detailWidth, nameWidth)
-                ? ServerLabel(s, width, detailWidth, fit?.Invoke(s), i == inUse, headed, cells[i], contextWidth, nameWidth)
+                ? ServerLabel(s, width, detailWidth, fit?.Invoke(s), i == inUse, headed, cells[i], contextWidth, nameWidth, embeddedName)
                 : "").ToList();
     }
 
     /// <summary>
     /// A row's second column: the server's URL, or an embedded model's name (2026-09-29: the sentinel names no place)
-    /// padded to <see cref="EmbeddedModelNameWidth"/> with its quantisation after it, dim, as the catalog shows it (later
+    /// padded to <paramref name="embeddedNameWidth"/> (<see cref="EmbeddedNameColumn"/>, 2026-12-11) with its quantisation after it, dim, as the catalog shows it (later
     /// that day, the user's call: the 12B's four builds share one name). The quantisation is empty for a URL.
     /// </summary>
-    private static (string Where, string Quant) ServerWhereParts(LlmServer server)
+    private static (string Where, string Quant) ServerWhereParts(LlmServer server, int embeddedNameWidth = EmbeddedModelNameFloor)
     {
         if (NeonSidekick.Docker.DockerEndpoint.ContainerOf(server.BaseUrl) is { } container)
         {
@@ -2760,7 +2762,7 @@ internal sealed partial class SettingsMenu
         }
 
         return EmbeddedRowModel(server) is { } model
-            ? (model.Display.PadRight(EmbeddedModelNameWidth), model.Quant)
+            ? (EmbeddedNameCell(model.Display, embeddedNameWidth), model.Quant)
             : (EmbeddedRowId(server), "");
     }
 
@@ -3387,7 +3389,7 @@ internal sealed partial class SettingsMenu
             SettingsField.EmbeddedBackend => data.EmbeddedBackend,
             SettingsField.EmbeddedContextSize => data.EmbeddedContextSize == 0 ? EmbeddedContextFitLabel : Tokens(data.EmbeddedContextSize),
             SettingsField.EmbeddedGpuLayers => data.EmbeddedGpuLayers,
-            SettingsField.EmbeddedVramBudget => data.EmbeddedVramBudget == NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Off ? NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.OffWord : Percent(data.EmbeddedVramBudget),
+            SettingsField.EmbeddedVramBudget => NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Effective(data.EmbeddedVramBudget) is > 0 and var percent ? Percent(percent) : NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Word(data.EmbeddedVramBudget),
             SettingsField.EmbeddedHfDownloadType => data.EmbeddedHfDownloadType,
             SettingsField.EmbeddedIdleUnloadMinutes => Minutes(data.EmbeddedIdleUnloadMinutes),
             SettingsField.EmbeddedVision => OnOff(data.EmbeddedVision),
@@ -4915,7 +4917,7 @@ internal sealed partial class SettingsMenu
         SettingsField.OpenAIApiProject => data.OpenAIApiProject,
         SettingsField.EmbeddedContextSize => data.EmbeddedContextSize.ToString(CultureInfo.InvariantCulture),
         SettingsField.EmbeddedGpuLayers => data.EmbeddedGpuLayers,
-        SettingsField.EmbeddedVramBudget => data.EmbeddedVramBudget == NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Off ? NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.OffWord : data.EmbeddedVramBudget.ToString(CultureInfo.InvariantCulture),
+        SettingsField.EmbeddedVramBudget => NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Word(data.EmbeddedVramBudget),
 
         // The key is never put back on the line: typing replaces it, empty clears it.
         SettingsField.AnthropicApiKey => "",
@@ -6427,7 +6429,7 @@ internal sealed partial class SettingsMenu
     {
         ArgumentNullException.ThrowIfNull(filterWidest);
         string kv = KvCacheChoices().Select(c => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvButton(c.Word, c.Target ?? NeonSidekick.EmbeddedLlm.EmbeddedFitContext.Default)).MaxBy(TextCells.Width)!;
-        string budget = new[] { NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Max, NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Off }
+        string budget = new[] { NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Max, NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Off, NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Fit }
             .Select(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.VramBudgetButton).MaxBy(TextCells.Width)!;
         IReadOnlyList<MenuButton> row = [new(kv, null), new(budget, null), .. filterWidest.Select((b, k) => k == 0 ? b with { GroupStart = true } : b)];
         return TextCells.Width(MenuPane.ButtonRowLead + MenuPane.ButtonRowText(row)) <= listWidth;
@@ -8254,6 +8256,12 @@ internal sealed partial class SettingsMenu
                     return false;
                 }
 
+                if (budget == NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Fit)
+                {
+                    // Picking fit, again or anew (2026-12-11, plan Item #3): a fresh measure, the saved budgets and contexts forgotten.
+                    EmbeddedLlm?.FitMemory?.ForgetAll();
+                }
+
                 Apply(field, d => d.EmbeddedVramBudget = budget);
                 return true;
 
@@ -9583,7 +9591,7 @@ internal sealed partial class SettingsMenu
         Apply(field, data => SetToggle(field, data, on));
         if (isolationOn)
         {
-            Sink.Notice(Shell.ShellText.IsolationGrantsNotice);
+            Sink.Notice(NoticeGlyphs.Isolation + Shell.ShellText.IsolationGrantsNotice);
         }
 
         return true;
@@ -9871,7 +9879,7 @@ internal sealed partial class SettingsMenu
         {
             // What a grant does to the user's files, said before it happens (2026-11-30, the shell sandboxing plan's §4): once a run, shared with the
             // first grant's own notice (marked shown above).
-            Sink.Notice(Shell.ShellText.IsolationGrantsNotice);
+            Sink.Notice(NoticeGlyphs.Isolation + Shell.ShellText.IsolationGrantsNotice);
         }
 
         if (field == SettingsField.ThemedBackground)
@@ -10650,11 +10658,11 @@ internal sealed partial class SettingsMenu
     /// as <c>/server</c>'s row in use, nothing added, so no column moves. <paramref name="yours"/> (2026-12-10, Item #10): the 🤗 column, drawn while a
     /// listed model is from your catalog.</remarks>
     public static string EmbeddedModelLabel(NeonSidekick.EmbeddedLlm.EmbeddedModel model, NeonSidekick.EmbeddedLlm.EmbeddedModelState state, int detailWidth, long? download = null, NeonSidekick.EmbeddedLlm.FitMark? fit = null,
-        string? context = null, int contextWidth = 0, bool inUse = false, string? live = null, bool yours = false)
+        string? context = null, int contextWidth = 0, bool inUse = false, string? live = null, bool yours = false, int nameWidth = EmbeddedModelNameFloor)
     {
         ArgumentNullException.ThrowIfNull(model);
         string detail = live ?? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ModelDetail(model, state, download);
-        string name = model.Display.PadRight(EmbeddedModelNameWidth);
+        string name = EmbeddedNameCell(model.Display, nameWidth);
         string quant = model.Quant.PadRight(EmbeddedModelQuantWidth);
         return (inUse ? Theme.MarkedMarkup(name) + Theme.MarkedMarkup(quant) + Theme.DimMarkup(detail) : Markup.Escape(name) + Theme.DimMarkup(quant + detail))
             + Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns(model, detail, detailWidth, fit, context, contextWidth, yours));
@@ -10668,7 +10676,7 @@ internal sealed partial class SettingsMenu
     public static bool EmbeddedModelMatches(string filter, NeonSidekick.EmbeddedLlm.EmbeddedModel model, NeonSidekick.EmbeddedLlm.EmbeddedModelState state)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return MenuFilter.Matches(filter, model.Display, model.Quant + " " + model.Id + " " + (state.IsInstalled ? "installed" : "download")
+        return MenuFilter.Matches(filter, model.Display, model.Quant + " " + model.Id + " " + (state.IsInstalled ? "installed" : state.IsOutdated ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.StateUpdateWord : "download")
             + (model.Yours ? " " + NeonSidekick.EmbeddedLlm.EmbeddedLlmText.HfWord + " yours" : ""));
     }
 
@@ -10696,7 +10704,8 @@ internal sealed partial class SettingsMenu
         int contextWidth = cells.Select(c => c is null ? 0 : TextCells.Width(c)).DefaultIfEmpty(0).Max();
         int width = models.Count == 0 ? 0 : models.Select((m, i) => TextCells.Width(lives[i] ?? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ModelDetail(m, states[i], downloads[i]))).Max();
         bool yours = models.Any(m => m.Yours);
-        return models.Select((m, i) => EmbeddedModelLabel(m, states[i], width, downloads[i], fit?.Invoke(m), cells[i], contextWidth, ReferenceEquals(m, inUse), lives[i], yours)).ToList();
+        int nameWidth = EmbeddedNameColumn(models);   // over every catalog row, shown or not, so a filter never moves the columns (2026-12-11, Item #9)
+        return models.Select((m, i) => EmbeddedModelLabel(m, states[i], width, downloads[i], fit?.Invoke(m), cells[i], contextWidth, ReferenceEquals(m, inUse), lives[i], yours, nameWidth)).ToList();
     }
 
     /// <summary>
@@ -10759,9 +10768,11 @@ internal sealed partial class SettingsMenu
             var key = (model.Id, embedded.State(model).IsInstalled);
             if (!rows.TryGetValue(key, out var row))
             {
+                // The bytes llama.cpp keeps in system memory, read from the file on disk (2026-12-11, Item #6), else the catalog's.
+                long? cpuBytes = embedded.CpuBytes(model);
                 row = why is null
-                    ? FitRow(embedded, model, effective, NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(model, effective, gpu, backend), gpu, backend, running)
-                    : FitRow(embedded, model, effective, null, null, backend, running);
+                    ? FitRow(embedded, model, effective, NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(model, effective, gpu, backend, cpuBytes), gpu, backend, running, cpuBytes)
+                    : FitRow(embedded, model, effective, null, null, backend, running, cpuBytes);
                 rows[key] = row;
             }
 
@@ -10838,26 +10849,52 @@ internal sealed partial class SettingsMenu
     /// when no shape was read.
     /// </summary>
     private static (NeonSidekick.EmbeddedLlm.FitMark? Mark, string? Cell) FitRow(NeonSidekick.EmbeddedLlm.IEmbeddedLlm embedded, NeonSidekick.EmbeddedLlm.EmbeddedModel model,
-        AppSettingsData effective, NeonSidekick.EmbeddedLlm.FitMark? mark, long? gpu, NeonSidekick.EmbeddedLlm.LlamaBackend backend, (string ModelId, long Tokens)? running)
+        AppSettingsData effective, NeonSidekick.EmbeddedLlm.FitMark? mark, long? gpu, NeonSidekick.EmbeddedLlm.LlamaBackend backend, (string ModelId, long Tokens)? running,
+        long? cpuBytes = null)
     {
         if (running is { } live && string.Equals(live.ModelId, model.Id, StringComparison.OrdinalIgnoreCase))
         {
             return (mark, NeonSidekick.HuggingFace.HfRepo.ContextLabel(live.Tokens));
         }
 
-        if (gpu is null || !embedded.State(model).IsInstalled || embedded.HeaderBytes(model) is not { } bytes
-            || NeonSidekick.HuggingFace.GgufHeader.Parse(bytes) is not { } header
-            || NeonSidekick.HuggingFace.HfKv.FromHeader(header) is not ({ } shape, var window))
+        // The context its last load got under the same setup (2026-12-11, plan Item #7, the user's pick): shown as is, no ~, the mark following it.
+        if (gpu is not null && embedded.State(model).IsInstalled && MeasuredContext(embedded, model, effective, gpu, backend) is { } measured)
+        {
+            return (mark is null ? null : NeonSidekick.EmbeddedLlm.EmbeddedFit.MeasuredMark(measured.Context),
+                NeonSidekick.HuggingFace.HfReport.ContextCell(measured.Context, measured.Kv, null, effective));
+        }
+
+        // The whole header (2026-12-11, Item #8: keys after the tokenizer read too), a partial one only when it still gives a shape.
+        if (gpu is null || !embedded.State(model).IsInstalled || embedded.Gguf(model) is not { } layout
+            || NeonSidekick.HuggingFace.HfKv.FromHeader(NeonSidekick.HuggingFace.GgufHeader.From(layout)) is not ({ } shape, var window))
         {
             return (mark, null);
         }
 
-        var raw = NeonSidekick.EmbeddedLlm.EmbeddedFit.Room(model, effective, gpu, backend) is { } room
+        var raw = NeonSidekick.EmbeddedLlm.EmbeddedFit.Room(model, effective, gpu, backend, cpuBytes) is { } room
             ? NeonSidekick.HuggingFace.HfKv.Pick(shape, room, window, effective)
             : null;
         var reconciled = NeonSidekick.HuggingFace.HfKv.Reconcile(mark, raw, NeonSidekick.EmbeddedLlm.EmbeddedFit.CanBePartlyCpu(effective));
         var pick = NeonSidekick.HuggingFace.HfKv.ForMark(reconciled, () => raw);
         return (reconciled, pick is null ? null : NeonSidekick.HuggingFace.HfReport.ContextWords(pick, effective, ctxWord: false));
+    }
+
+    /// <summary>
+    /// The context <paramref name="model"/>'s last load got under the setup in force (2026-12-11, plan Item #7): the profile's measurement for the model,
+    /// the GPU, backend and settings, the budget as set and as it resolves (<c>fit</c>: the saved percent, else 95); null with none.
+    /// </summary>
+    internal static NeonSidekick.EmbeddedLlm.EmbeddedFitContextEntry? MeasuredContext(NeonSidekick.EmbeddedLlm.IEmbeddedLlm embedded, NeonSidekick.EmbeddedLlm.EmbeddedModel model,
+        AppSettingsData effective, long? gpu, NeonSidekick.EmbeddedLlm.LlamaBackend backend)
+    {
+        if (embedded.FitMemory is not { } memory)
+        {
+            return null;
+        }
+
+        var setup = NeonSidekick.EmbeddedLlm.EmbeddedFitSetup.Of(model, effective, backend, gpu);
+        int setting = NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Effective(effective.EmbeddedVramBudget);
+        int percent = NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.StartPercent(setting, setting == NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Fit ? memory.Budget(setup) : null);
+        return memory.Context(setup, setting, percent);
     }
 
     /// <summary>
@@ -10870,8 +10907,29 @@ internal sealed partial class SettingsMenu
     /// <summary>The catalog's quantisation column: "COMPACT-LOW" (11, esatapedico's NVFP4 tier word, later on 2026-09-29) plus two; 12 before.</summary>
     public const int EmbeddedModelQuantWidth = 13;
 
-    /// <summary>The catalog picker's name column: "Gemma 4 26B A4B QAT Uncensored" (30) plus two (later on 2026-09-29, when the 26B A4B builds joined; 28 for "Gemma 4 12B QAT Uncensored" before, 24 while the longest was 22).</summary>
-    public const int EmbeddedModelNameWidth = 32;
+    /// <summary>
+    /// The embedded name column's floor: "Gemma 4 26B A4B QAT Uncensored" (30) plus two (later on 2026-09-29, when the 26B A4B builds joined; 28 for "Gemma 4 12B
+    /// QAT Uncensored" before, 24 while the longest was 22). The column's width until 2026-12-11; since then it widens to the longest name listed
+    /// (<see cref="EmbeddedNameColumn"/>, the user's pick: your catalog's names come from the repository and ran into their quantization).
+    /// </summary>
+    public const int EmbeddedModelNameFloor = 32;
+
+    /// <summary>The embedded name column's cap (2026-12-11): a longer name is cut with <c>…</c>.</summary>
+    public const int EmbeddedModelNameCap = 48;
+
+    /// <summary>
+    /// The embedded name column for <paramref name="models"/> (2026-12-11, plan Item #9): the widest name in cells plus two, held between
+    /// <see cref="EmbeddedModelNameFloor"/> and <see cref="EmbeddedModelNameCap"/>. Pure.
+    /// </summary>
+    public static int EmbeddedNameColumn(IEnumerable<NeonSidekick.EmbeddedLlm.EmbeddedModel> models)
+    {
+        ArgumentNullException.ThrowIfNull(models);
+        int widest = models.Select(m => TextCells.Width(m.Display)).DefaultIfEmpty(0).Max();
+        return Math.Clamp(widest + 2, EmbeddedModelNameFloor, EmbeddedModelNameCap);
+    }
+
+    /// <summary>An embedded name in its column of <paramref name="width"/> cells: cut with <c>…</c> to leave two blanks, then padded. Pure.</summary>
+    public static string EmbeddedNameCell(string display, int width) => TextCells.Cell(TextCells.Cut(display, width - 2), width);
 
     /// <summary>The installed model's removal row: <c>Remove (5.2 GB)</c>, what the removal frees (<paramref name="freed"/>; the whole model when not given, 2026-10-06). Pinned.</summary>
     public static string RemoveRow(NeonSidekick.EmbeddedLlm.EmbeddedModel model, long? freed = null) =>

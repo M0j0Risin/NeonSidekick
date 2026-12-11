@@ -242,6 +242,48 @@ public partial class ChatScreenTests
         Assert.Equal(2, between.Count(c => c == '\n'));   // one blank row before the legend
     }
 
+    /// <summary>
+    /// The Files tab's 🎯 slot (Alt+B) takes <c>fit</c> (2026-12-11, plan Items #3 and #4): typed over a saved 91 it compares at fit (the button lit, reading
+    /// <c>fit</c>) and saves nothing; <c>9</c>, under the new minimum of 10, says the range and keeps the value.
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_TheBudgetSlot_TakesFit_AndRefusesNine_SavingNothing()
+    {
+        HfFixture();
+        _settings.Update(d => d.EmbeddedVramBudget = 91);
+        static Action<ScriptedInput> Typed(string text) => input =>
+        {
+            input.Push(Keys.Alt('b'));
+            for (int i = 0; i < 6; i++)
+            {
+                input.Push(Keys.Backspace);
+            }
+
+            foreach (char c in text)
+            {
+                input.Push(Keys.Char(c));
+            }
+
+            input.Push(Keys.Enter);
+        };
+        HfSteps(
+            (null, Line("/hf qwen")),
+            (HfRepoId + " ", Key(Keys.Enter)),
+            ("mmproj-F16.gguf", Typed("9")),
+            (EmbeddedLlm.EmbeddedVramBudget.Error, Typed("fit")),
+            (EmbeddedLlm.EmbeddedLlmText.VramBudgetButton(EmbeddedLlm.EmbeddedVramBudget.Fit), Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(NeonSidekick.App.SettingsMenu.FieldName(NeonSidekick.App.SettingsField.EmbeddedVramBudget) + " " + EmbeddedLlm.EmbeddedVramBudget.Error + "; keeping 91.", output);
+        Assert.Contains(EmbeddedLlm.EmbeddedLlmText.VramBudgetButton(EmbeddedLlm.EmbeddedVramBudget.Fit), output);
+        Assert.Equal(91, _settings.Current.EmbeddedVramBudget);   // a comparison, never saved
+    }
+
     /// <summary>Enter on a quant no tag names alone (NVFP4 beside NVFP4-ORIG) says so and copies nothing (2026-12-07, review #22).</summary>
     [Fact]
     public async Task HuggingFace_AQuantNoTagNamesAlone_EnterSaysSo_AndCopiesNothing()

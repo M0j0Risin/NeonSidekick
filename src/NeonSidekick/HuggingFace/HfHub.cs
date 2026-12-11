@@ -55,7 +55,7 @@ public sealed record HfOutcome<T>(T? Value, HfFailure Failure = HfFailure.None, 
 /// mode and the LAN policy apply with no check of their own; redirects followed by <see cref="HopClientHandler"/> to huggingface.co,
 /// <c>*.huggingface.co</c> and <c>*.hf.co</c> only; every request out of the cookie jar; an answer capped at 8 MB. The <c>Hugging Face API key</c> goes only to a request
 /// whose host is exactly <c>huggingface.co</c> (the CDN hop's URL is already signed, and the handler drops the header there). One per screen,
-/// shared by the pane and the tools. Never downloads a model: the one file read is a 64 KB range of a GGUF's header.
+/// shared by the pane and the tools. Never downloads a model: the one file read is a GGUF's header and tensor table (a 64 KB range until 2026-12-11).
 /// </summary>
 public sealed class HfHub : IDisposable
 {
@@ -312,30 +312,49 @@ public sealed class HfHub : IDisposable
     }
 
     /// <summary>
-    /// The first <see cref="GgufHeader.ReadBytes"/> of a weight file, parsed; a ranged read, never the whole file. A path is refused only for a
-    /// <c>.</c> or <c>..</c> segment, with its own sentence (2026-12-08, review fix #106: any <c>..</c> substring was refused, so a valid file
-    /// named <c>Model..Q4_K_M.gguf</c> read "Not a Hugging Face repo id").
+    /// The most a GGUF layout read takes of a file (2026-12-11, plan Item #6): 32 MB, past any tokenizer seen (Qwen4's tables end at 11 MB). Pinned.
+    /// </summary>
+    public const long LayoutCapBytes = 32L << 20;
+
+    /// <summary>
+    /// A weight file's header (2026-12-05; every key since 2026-12-11, plan Item #8): <see cref="GgufLayoutAsync"/>'s keys, whole, or partial when the
+    /// read stopped at its cap or its time (a file whose model keys come first still gives its shape). A path is refused only for a <c>.</c> or
+    /// <c>..</c> segment, with its own sentence (2026-12-08, review fix #106: any <c>..</c> substring was refused, so a valid file named
+    /// <c>Model..Q4_K_M.gguf</c> read "Not a Hugging Face repo id").
     /// </summary>
     public async Task<HfOutcome<GgufHeader>> HeaderAsync(string id, string path, CancellationToken cancellationToken)
     {
+        var layout = await GgufLayoutAsync(id, path, LayoutCapBytes, cancellationToken).ConfigureAwait(false);
+        return layout.Ok ? new HfOutcome<GgufHeader>(GgufHeader.From(layout.Value!)) : layout.As<GgufHeader>();
+    }
+
+    /// <summary>
+    /// A weight file's metadata and tensor table (2026-12-11, plan Item #6, the user's pick: one read per repo): one ranged GET of <c>bytes=0-(cap−1)</c>,
+    /// parsed from the response stream as it arrives (<see cref="Gguf.GgufReader"/>) and closed as soon as the table ends, so Qwen4's first part costs
+    /// its 11 MB, never the cap, and a split model's later part a few hundred bytes. Under the hub's per-call time; a read cut by it or by the cap gives
+    /// what arrived (<see cref="Gguf.GgufData.TensorsComplete"/> false). Not GGUF: <see cref="HfText.NoGgufHeader"/>.
+    /// </summary>
+    public async Task<HfOutcome<Gguf.GgufData>> GgufLayoutAsync(string id, string path, long cap, CancellationToken cancellationToken)
+    {
         if (!IsRepoId(id))
         {
-            return HfOutcome<GgufHeader>.Fail(HfFailure.BadId);
+            return HfOutcome<Gguf.GgufData>.Fail(HfFailure.BadId);
         }
 
         if (!IsRepoPath(path))
         {
-            return HfOutcome<GgufHeader>.Fail(HfFailure.BadId, HfText.BadPath);
+            return HfOutcome<Gguf.GgufData>.Fail(HfFailure.BadId, HfText.BadPath);
         }
 
         string escaped = string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
-        var got = await GetBytesAsync(new Uri(Root + id + "/resolve/main/" + escaped), range: GgufHeader.ReadBytes, GgufHeader.ReadBytes, cancellationToken).ConfigureAwait(false);
-        if (!got.Ok)
+        return await SendCoreAsync(new Uri(Root + id + "/resolve/main/" + escaped), cap, api: false, async (stream, token) =>
         {
-            return got.As<GgufHeader>();
-        }
-
-        return GgufHeader.Parse(got.Value) is { } header ? new HfOutcome<GgufHeader>(header) : HfOutcome<GgufHeader>.Fail(HfFailure.Failed, HfText.NoGgufHeader);
+            // The reader is synchronous over a buffered stream; the time budget ends it by closing the stream, and it gives what it read.
+            using var buffered = new BufferedStream(stream, 64 * 1024);
+            using var stop = token.Register(stream.Dispose);
+            var data = await Task.Run(() => Gguf.GgufReader.Read(buffered, cap), CancellationToken.None).ConfigureAwait(false);
+            return data is null ? HfOutcome<Gguf.GgufData>.Fail(HfFailure.Failed, HfText.NoGgufHeader) : new HfOutcome<Gguf.GgufData>(data);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A file's path in a repo: not blank, and no segment is <c>.</c> or <c>..</c> (review fix #106).</summary>
@@ -429,7 +448,36 @@ public sealed class HfHub : IDisposable
     /// One GET: the body up to <paramref name="cap"/>, or why there is none. YouTube's catch pattern: a linked timeout, then refused, failed,
     /// 401/403 (<see cref="HfFailure.NotFound"/> from the API, <see cref="HfFailure.Gated"/> from a repo's files) and 429.
     /// </summary>
-    private async Task<HfOutcome<byte[]>> SendAsync(Uri url, int? range, long cap, bool api, CancellationToken cancellationToken)
+    private Task<HfOutcome<byte[]>> SendAsync(Uri url, int? range, long cap, bool api, CancellationToken cancellationToken) =>
+        SendCoreAsync(url, range, api, async (stream, token) =>
+        {
+            using var buffer = new MemoryStream();
+            var chunk = new byte[64 * 1024];
+            while (buffer.Length < cap)
+            {
+                int read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, cap - buffer.Length)), token).ConfigureAwait(false);
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                buffer.Write(chunk, 0, read);
+            }
+
+            bool cut = buffer.Length >= cap && await stream.ReadAsync(chunk.AsMemory(0, 1), token).ConfigureAwait(false) > 0;
+            if (api && cut)
+            {
+                return HfOutcome<byte[]>.Fail(HfFailure.Failed, HfText.TooLarge);
+            }
+
+            return new HfOutcome<byte[]>(buffer.ToArray(), Cut: cut && range is null);
+        }, cancellationToken);
+
+    /// <summary>
+    /// <see cref="SendAsync"/>'s request and its failures, the body handed to <paramref name="read"/> as it arrives (2026-12-11, plan Item #6: the GGUF
+    /// layout read parses the stream and closes it at the tensor table's end). <paramref name="range"/> asks for bytes <c>0..range−1</c>.
+    /// </summary>
+    private async Task<HfOutcome<T>> SendCoreAsync<T>(Uri url, long? range, bool api, Func<Stream, CancellationToken, Task<HfOutcome<T>>> read, CancellationToken cancellationToken)
     {
         try
         {
@@ -455,7 +503,7 @@ public sealed class HfHub : IDisposable
             using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                return HfOutcome<byte[]>.Fail(HfFailure.RateLimited, retry: RetrySeconds(response));
+                return HfOutcome<T>.Fail(HfFailure.RateLimited, retry: RetrySeconds(response));
             }
 
             // A 401 to a request that carried the key, with the Hub's invalid-credentials message: the key itself was refused (review #17).
@@ -464,12 +512,12 @@ public sealed class HfHub : IDisposable
             if (response.StatusCode == HttpStatusCode.Unauthorized && keyed && HeaderOf(response, "X-Error-Message") == InvalidCredentials)
             {
                 DiagnosticLog.Info(Category, $"{url.AbsolutePath}: the API key was refused (401)");
-                return HfOutcome<byte[]>.Fail(HfFailure.KeyRefused);
+                return HfOutcome<T>.Fail(HfFailure.KeyRefused);
             }
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
-                return HfOutcome<byte[]>.Fail(HeaderOf(response, "X-Error-Code") switch
+                return HfOutcome<T>.Fail(HeaderOf(response, "X-Error-Code") switch
                 {
                     "GatedRepo" => HfFailure.Gated,
                     "RepoNotFound" => HfFailure.NotFound,
@@ -479,54 +527,35 @@ public sealed class HfHub : IDisposable
 
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                return HfOutcome<byte[]>.Fail(HfFailure.NotFound);
+                return HfOutcome<T>.Fail(HfFailure.NotFound);
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                return HfOutcome<byte[]>.Fail(HfFailure.Failed, HfText.HttpStatus((int)response.StatusCode));
+                return HfOutcome<T>.Fail(HfFailure.Failed, HfText.HttpStatus((int)response.StatusCode));
             }
 
             using var stream = await response.Content.ReadAsStreamAsync(budget.Token).ConfigureAwait(false);
-            using var buffer = new MemoryStream();
-            var chunk = new byte[64 * 1024];
-            while (buffer.Length < cap)
-            {
-                int read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, cap - buffer.Length)), budget.Token).ConfigureAwait(false);
-                if (read <= 0)
-                {
-                    break;
-                }
-
-                buffer.Write(chunk, 0, read);
-            }
-
-            bool cut = buffer.Length >= cap && await stream.ReadAsync(chunk.AsMemory(0, 1), budget.Token).ConfigureAwait(false) > 0;
-            if (api && cut)
-            {
-                return HfOutcome<byte[]>.Fail(HfFailure.Failed, HfText.TooLarge);
-            }
-
-            return new HfOutcome<byte[]>(buffer.ToArray(), Cut: cut && range is null);
+            return await read(stream, budget.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return HfOutcome<byte[]>.Fail(HfFailure.Timeout);
+            return HfOutcome<T>.Fail(HfFailure.Timeout);
         }
         catch (HttpRequestException ex) when (ex is NetworkRefusedException || ex.InnerException is NetworkRefusedException)
         {
             var refused = ex as NetworkRefusedException ?? (NetworkRefusedException)ex.InnerException!;
-            return HfOutcome<byte[]>.Fail(HfFailure.Refused, refused.Message);
+            return HfOutcome<T>.Fail(HfFailure.Refused, refused.Message);
         }
         catch (HttpRequestException ex)
         {
             DiagnosticLog.Info(Category, $"{url.AbsolutePath}: {ex.Message}");
-            return HfOutcome<byte[]>.Fail(HfFailure.Failed, ex.Message);
+            return HfOutcome<T>.Fail(HfFailure.Failed, ex.Message);
         }
         catch (IOException ex)
         {
             DiagnosticLog.Info(Category, $"{url.AbsolutePath}: {ex.Message}");
-            return HfOutcome<byte[]>.Fail(HfFailure.Failed, ex.Message);
+            return HfOutcome<T>.Fail(HfFailure.Failed, ex.Message);
         }
     }
 

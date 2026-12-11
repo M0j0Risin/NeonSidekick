@@ -45,11 +45,11 @@ public partial class SettingsMenuTests
         bool before = _settings.Current.EmbeddedVramOnly;
 
         Push(Keys.Alt('v'));                         // no VRAM only button since 2026-12-10: nothing opens, nothing is typed
-        Push(Keys.Alt('b'), Keys.Backspace, Keys.Backspace);
+        Push(Keys.Alt('b'), Keys.Backspace, Keys.Backspace, Keys.Backspace);   // "fit", the default since 2026-12-11
         _console.Input.PushText("85");
         Push(Keys.Enter);
         Push(Keys.Alt('b'), Keys.Backspace, Keys.Backspace);
-        _console.Input.PushText("40");
+        _console.Input.PushText("9");                // under the minimum, 10 since 2026-12-11
         Push(Keys.Enter, Keys.Escape);
         Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
 
@@ -57,7 +57,7 @@ public partial class SettingsMenuTests
         Assert.DoesNotContain("🕳️", Output);
         Assert.Equal(85, _settings.Current.EmbeddedVramBudget);
         Assert.Contains(EmbeddedLlmText.VramBudgetButton(85), Output);
-        Assert.Contains(EmbeddedVramBudget.Error, Output);   // 40: its usual error, 85 kept
+        Assert.Contains(EmbeddedVramBudget.Error, Output);   // 9: its usual error, 85 kept
         Assert.True(menu.TakeEmbeddedChangedOnServer());
         pane.Dispose();
     }

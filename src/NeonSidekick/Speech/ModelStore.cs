@@ -194,8 +194,11 @@ public sealed class ModelStore
             }
 
             // A zero-length or foreign file is the fingerprint of an interrupted download or a
-            // wrong drop-in; clearing it beats honouring it.
-            DiagnosticLog.Warn(_category, $"Discarding {path}: not {FormatName(spec.Format)} model.");
+            // wrong drop-in; clearing it beats honouring it. One of the right kind at another size is an older copy the pin has
+            // since replaced (2026-12-11, the embedded catalog's re-released files) or an incomplete one: said as such.
+            DiagnosticLog.Warn(_category, LooksLike(path, spec.Format)
+                ? $"Discarding {path}: an older or incomplete copy of {spec.Display}."
+                : $"Discarding {path}: not {FormatName(spec.Format)} model.");
             try
             {
                 File.Delete(path);

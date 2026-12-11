@@ -387,6 +387,22 @@ public static class HfReport
     }
 
     /// <summary>
+    /// A context cell (2026-12-11, plan Item #7): a measured context as llama.cpp gave it, no <c>~</c> (<c>381k</c>, with its precision under KV <c>fit</c>:
+    /// <c>381k 16-bit</c>), else the estimate's words (<see cref="ContextWords(HfContextPick, Settings.AppSettingsData, bool)"/>: <c>~354k 16-bit</c>), else null. Pure.
+    /// </summary>
+    public static string? ContextCell(long? measured, string? measuredKv, HfContextPick? estimate, Settings.AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        if (measured is > 0 and var tokens)
+        {
+            bool fitWalk = EmbeddedKvCache.Fixed(effective.EmbeddedKvCache) is null;
+            return HfRepo.ContextLabel(tokens) + (fitWalk && measuredKv is { Length: > 0 } kv ? " " + kv : "");
+        }
+
+        return estimate is null ? null : ContextWords(estimate, effective, ctxWord: false);
+    }
+
+    /// <summary>
     /// The Files tab's copy (Enter, <c>⧉  copy</c>): <c>owner/repo:TAG</c>, <see cref="QuantTag"/>'s tag for <paramref name="quant"/>; null when no
     /// tag names its file alone (2026-12-07, review #22).
     /// </summary>

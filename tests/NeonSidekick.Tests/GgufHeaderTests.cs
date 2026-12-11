@@ -24,12 +24,60 @@ public sealed class GgufHeaderTests
         Assert.Equal([4L, 4, 4], header.PerLayer("attention.head_count_kv", 3)!);
     }
 
+    /// <summary>
+    /// Every key is read, the tokenizer's skipped (2026-12-11, plan Item #8, the user's screenshot: HauhauCS's Qwen3.8 files put their model keys after
+    /// the 10 MB tokenizer arrays, and the read stopped at the first tokenizer key): <c>after.tokenizer</c> is read, the vocabulary never held.
+    /// </summary>
     [Fact]
-    public void Parse_StopsAtTheFirstTokenizerKey()
+    public void Parse_ReadsPastTheTokenizer()
     {
         var header = HfTestData.Qwen35().Header();
-        Assert.False(header.Has("after.tokenizer"));
+        Assert.Equal("read since 2026-12-11", header.String("after.tokenizer"));
         Assert.False(header.HasPrefix("tokenizer."));
+        Assert.True(header.Complete);
+    }
+
+    /// <summary>
+    /// A model's keys after a long tokenizer (2026-12-11, plan Item #8): <c>tokenizer.ggml.pre</c> third, a 2 MB vocabulary, then <c>head_count_kv</c>,
+    /// <c>embedding_length</c> and <c>general.sampling.temp</c>: all read and the shape found. Cut before the last key, <see cref="GgufHeader.Parse"/>
+    /// gives null and <see cref="GgufHeader.ParsePartial"/> the keys so far, flagged incomplete.
+    /// </summary>
+    [Fact]
+    public void KeysAfterALongTokenizer_AreRead_AndACutReadIsPartial()
+    {
+        var vocabulary = Enumerable.Range(0, 200_000).Select(i => "token" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        byte[] bytes = new HfTestData.Gguf()
+            .Str("general.architecture", "qwen35")
+            .U32("qwen35.block_count", 4)
+            .Str("tokenizer.ggml.pre", "qwen35")
+            .Strings("tokenizer.ggml.tokens", vocabulary)
+            .U32("qwen35.attention.head_count", 8)
+            .U32("qwen35.attention.head_count_kv", 2)
+            .U32("qwen35.embedding_length", 1024)
+            .U32("qwen35.attention.key_length", 128)
+            .U32("qwen35.attention.value_length", 128)
+            .F32("general.sampling.temp", 0.6f)
+            .Bytes(tokenizer: false);
+        Assert.True(bytes.Length > 2_000_000);
+
+        var header = GgufHeader.Parse(bytes)!;
+        Assert.Equal(2, header.ArchNumber("attention.head_count_kv"));
+        Assert.Equal(1024, header.ArchNumber("embedding_length"));
+        Assert.Equal(0.6, (double)header.Values["general.sampling.temp"], 3);
+        Assert.NotNull(HfKv.Of(header));
+        Assert.False(header.Has("tokenizer.ggml.pre"));
+
+        Assert.Null(GgufHeader.Parse(bytes.AsSpan(0, bytes.Length - 3)));
+        var partial = GgufHeader.ParsePartial(bytes.AsSpan(0, 64 * 1024))!;
+        Assert.False(partial.Complete);
+        Assert.Equal(4, partial.ArchNumber("block_count"));
+        Assert.Null(partial.ArchNumber("embedding_length"));
+
+        // A keys-first file cut after its model keys still yields its shape.
+        byte[] keysFirst = HfTestData.Qwen35().Strings("tokenizer.ggml.merges", vocabulary).Bytes(tokenizer: false);
+        var first = GgufHeader.ParsePartial(keysFirst.AsSpan(0, 64 * 1024))!;
+        Assert.False(first.Complete);
+        Assert.NotNull(HfKv.Of(first));
     }
 
     [Fact]

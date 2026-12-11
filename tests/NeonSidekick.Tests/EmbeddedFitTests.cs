@@ -122,7 +122,7 @@ public class EmbeddedFitTests
         // The drafter tips a model over: 18 GiB of weights and a working context fit 23, 20 with the drafter and its context (2026-12-02) only a small one.
         Assert.Equal(FitMark.Fits, EmbeddedFit.Mark(Model(18 * GiB, drafter: 2 * GiB), Plain(), Gpu, LlamaBackend.Cuda));
         Assert.Equal(FitMark.SmallContext, EmbeddedFit.Mark(Model(18 * GiB, drafter: 2 * GiB), drafter, Gpu, LlamaBackend.Cuda));
-        Assert.Equal((long)LlamaArguments.DraftContextMiB << 20, EmbeddedFit.DraftContextBytes(Model(18 * GiB, drafter: 2 * GiB), drafter));
+        Assert.Equal((long)LlamaArguments.MtpDraftContextMiB << 20, EmbeddedFit.DraftContextBytes(Model(18 * GiB, drafter: 2 * GiB), drafter));
         Assert.Equal(0, EmbeddedFit.DraftContextBytes(Model(18 * GiB, drafter: 2 * GiB), Plain()));   // drafting off
     }
 
@@ -227,6 +227,70 @@ public class EmbeddedFitTests
         var effective = Plain();
         effective.EmbeddedDrafter = true;
         Assert.Equal(5 * GiB, EmbeddedFit.LoadBytes(5 * GiB, 1 * GiB, null, effective));
-        Assert.Equal(5 * GiB + 100 * MiB + ((long)LlamaArguments.DraftContextMiB << 20), EmbeddedFit.LoadBytes(5 * GiB, 1 * GiB, 100 * MiB, effective));
+        Assert.Equal(5 * GiB + 100 * MiB + ((long)LlamaArguments.MtpDraftContextMiB << 20), EmbeddedFit.LoadBytes(5 * GiB, 1 * GiB, 100 * MiB, effective));
+    }
+
+    /// <summary>
+    /// Qwen4 35B A3B UD-Q2_K_XL at 97 % on the user's 32,187 MiB (2026-12-11, plan Item #6), your catalog's files (the projector 899,283,200 B, the Q8_0
+    /// DFlash drafter 431,124,544 B): its 11,259 MiB of input embeddings stay in system memory, the DFlash draft context is 2,048 MiB, and the room left,
+    /// 11,433 MiB, holds about 354k at 16-bit (under the 381,440 the load measured). Without the input bytes, today's whole-file rule.
+    /// </summary>
+    [Fact]
+    public void Qwen4_LeavesItsInputEmbeddings_InSystemMemory()
+    {
+        const long gpu = 32_187L << 20;
+        var model = new EmbeddedModel("qwen4-35b-a3b-ud-q2-k-xl", "Qwen4 35B A3B", "UD-Q2_K_XL", "unsloth/Qwen4-35B-A3B-GGUF", "c",
+            new EmbeddedFile("Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf", 16_161_538_144 + 11_520_258_240, "0"), new EmbeddedFile("mmproj.gguf", 899_283_200, "0"), Sampling,
+            new EmbeddedFile("dflash.gguf", 431_124_544, "0"), Draft: DraftKind.DFlash);
+        var effective = new AppSettingsData { EmbeddedVramBudget = 97, EmbeddedKvCache = EmbeddedKvCache.Sixteen, EmbeddedVision = true, EmbeddedDrafter = true };
+        long cpu = 11_259L << 20;
+        if (!Files.ImageCodecs.Available)
+        {
+            return;   // the projector is counted only where pictures read
+        }
+
+        long room = EmbeddedFit.Room(model, effective, gpu, LlamaBackend.Cuda, cpu)!.Value;
+        Assert.InRange(room >> 20, 11_430, 11_436);
+        var shape = HfKvTests.Qwen4Header() is var header ? NeonSidekick.HuggingFace.HfKv.Of(header)! : null!;
+        var pick = NeonSidekick.HuggingFace.HfKv.Pick(shape, room, 1_048_576, effective);
+        Assert.InRange(pick.Context!.Value, 350_000, 360_000);
+        Assert.True(pick.Context <= 381_440);
+        Assert.Equal(FitMark.Fits, EmbeddedFit.Mark(model, effective, gpu, LlamaBackend.Cuda, cpu));
+
+        // Without the input bytes (none read, none in the catalog): the whole file on the GPU, as before, 11,259 MiB less room.
+        Assert.Equal(room - cpu, EmbeddedFit.Room(model, effective, gpu, LlamaBackend.Cuda));
+        // The catalog's measure stands in when the disk gives none.
+        var measured = model with { Model = model.Model with { CpuBytes = cpu } };
+        Assert.Equal(room, EmbeddedFit.Room(measured, effective, gpu, LlamaBackend.Cuda));
+    }
+
+    /// <summary>
+    /// The draft context by the drafter's kind (2026-12-11, plan Item #6): DFlash's 2,048 MiB (measured 2,046 on Qwen4's), MTP's 1,344; so Muse Glimmer's
+    /// DFlash rows lose about 700 MiB of room, pinned as the intended change, and the launch's margin follows.
+    /// </summary>
+    [Fact]
+    public void TheDraftContext_FollowsTheDrafterKind()
+    {
+        var effective = Plain();
+        effective.EmbeddedDrafter = true;
+        var dflash = Model(18 * GiB, drafter: 1 * GiB) with { Draft = DraftKind.DFlash };
+        Assert.Equal(2048L << 20, EmbeddedFit.DraftContextBytes(dflash, effective));
+        Assert.Equal(1344L << 20, EmbeddedFit.DraftContextBytes(Model(18 * GiB, drafter: 1 * GiB), effective));
+        Assert.Equal(704L << 20, EmbeddedFit.DraftContextBytes(dflash, effective) - EmbeddedFit.DraftContextBytes(dflash with { Draft = DraftKind.Mtp }, effective));
+        Assert.Equal(5 * GiB + 100 * MiB + (2048L << 20), EmbeddedFit.LoadBytes(5 * GiB, 1 * GiB, 100 * MiB, effective, DraftKind.DFlash));
+        Assert.Equal(2048, LlamaArguments.DraftContextMiB(DraftKind.DFlash));
+        Assert.Equal(1344, LlamaArguments.DraftContextMiB(DraftKind.Mtp));
+
+        var launch = new LlamaLaunch(@"C:\l\llama-server.exe", LlamaBackend.Cuda, @"C:\m\m.gguf", null, "m", 0, "auto", Sampling, Mtp: true, DrafterPath: @"C:\m\dflash.gguf", Draft: DraftKind.DFlash);
+        Assert.Equal(2048 + 412, LlamaArguments.DraftMarginMiB(launch, 431_124_544));   // 2,048 + the file, rounded up to the MiB
+    }
+
+    /// <summary>A measured context's mark (2026-12-11, plan Item #7): it loaded, so ✅, or ⚠️ under twice llama.cpp's 4,096-token floor.</summary>
+    [Fact]
+    public void AMeasuredContext_MarksFits_UnlessSmall()
+    {
+        Assert.Equal(FitMark.Fits, EmbeddedFit.MeasuredMark(381_440));
+        Assert.Equal(FitMark.Fits, EmbeddedFit.MeasuredMark(8192));
+        Assert.Equal(FitMark.SmallContext, EmbeddedFit.MeasuredMark(4096));
     }
 }

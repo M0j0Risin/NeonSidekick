@@ -8,7 +8,7 @@
     "bytes": 899283680,
     "sha256": "8971ee4f331ff0a4c609374f32984b3d4e6dc086c0aa35f1d637fad1829e887f"
   },
-  "notes": "UD-Q4/Q5_K_XL, joined 2026-09-29. No MTP head or drafter. Sampling: Qwen3.6's card.",
+  "notes": "UD-Q4/Q5_K_XL, joined 2026-09-29. No MTP head or drafter. Sampling: Qwen3.6\u0027s card.",
   "builds": [
     {
       "id": "qwen3.6-35b-a3b",
@@ -16,7 +16,8 @@
       "file": {
         "name": "Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
         "bytes": 22360456160,
-        "sha256": "707a55a8a4397ecde44de0c499d3e68c1ad1d240d1da65826b4949d1043f4450"
+        "sha256": "707a55a8a4397ecde44de0c499d3e68c1ad1d240d1da65826b4949d1043f4450",
+        "cpuBytes": 540344320
       }
     },
     {
@@ -25,7 +26,8 @@
       "file": {
         "name": "Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf",
         "bytes": 26592508896,
-        "sha256": "25233af7642e3a91bd52cc4aeefdbd4a117479088e06cf1aea5b6bedb443c506"
+        "sha256": "25233af7642e3a91bd52cc4aeefdbd4a117479088e06cf1aea5b6bedb443c506",
+        "cpuBytes": 540344320
       }
     }
   ]

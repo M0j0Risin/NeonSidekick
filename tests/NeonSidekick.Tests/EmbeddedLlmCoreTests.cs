@@ -161,8 +161,8 @@ public class EmbeddedLlmCoreTests
             new[] { "qwen3.8-27b-nvfp4-very-low", "qwen3.8-27b-nvfp4-medium", "qwen3.8-27b-nvfp4-highest" }.Select(id => ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(EmbeddedModelCatalog.Find(id)!))));
         var nvfp4 = EmbeddedModelCatalog.Find("qwen3.8-27b-nvfp4-compact-low")!;
         Assert.Equal(("Qwen3.8 27B NVFP4", "COMPACT-LOW"), (nvfp4.Display, nvfp4.Quant));
-        Assert.Equal("https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/resolve/bcd7a7d3e251d4ec0fd15c72584b5eb9e0981383/Qwen3.8-27B-NVFP4-MTP-COMPACT-LOW.gguf", EmbeddedModelCatalog.Url(nvfp4, nvfp4.Model).AbsoluteUri);
-        Assert.Equal("https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/resolve/bcd7a7d3e251d4ec0fd15c72584b5eb9e0981383/mmproj-BF16.gguf", EmbeddedModelCatalog.Url(nvfp4, nvfp4.Mmproj!).AbsoluteUri);
+        Assert.Equal("https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/resolve/eabbe50f64837c4056ecd62f6348e0a0a2c572bb/Qwen3.8-27B-NVFP4-MTP-COMPACT-LOW.gguf", EmbeddedModelCatalog.Url(nvfp4, nvfp4.Model).AbsoluteUri);
+        Assert.Equal("https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/resolve/eabbe50f64837c4056ecd62f6348e0a0a2c572bb/mmproj-BF16.gguf", EmbeddedModelCatalog.Url(nvfp4, nvfp4.Mmproj!).AbsoluteUri);
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Repository == nvfp4.Repository), m => Assert.Equal(nvfp4.Mmproj, m.Mmproj));
         var gemma31 = EmbeddedModelCatalog.Find("gemma-4-31b-qat-uncensored")!;
         Assert.Equal("https://huggingface.co/HauhauCS/Gemma4-31B-QAT-Uncensored-HauhauCS-Balanced-MTP/resolve/9654466e82d83f5ebfe1518a369bc5900873abb1/mtp-gemma-4-31B-it.gguf", EmbeddedModelCatalog.Url(gemma31, gemma31.Drafter!).AbsoluteUri);
@@ -1021,7 +1021,13 @@ public class EmbeddedLlmCoreTests
     [InlineData("99", 99)]
     [InlineData("92 %", 92)]
     [InlineData("92%", 92)]
-    [InlineData("49", null)]
+    [InlineData("49", 49)]   // valid since 2026-12-11 (the minimum 10, the user's pick)
+    [InlineData("10", 10)]
+    [InlineData("10%", 10)]
+    [InlineData("9", null)]
+    [InlineData("fit", EmbeddedVramBudget.Fit)]   // 2026-12-11, Item #3
+    [InlineData(" FIT ", EmbeddedVramBudget.Fit)]
+    [InlineData("-1", null)]   // no sign taken: -1 is never fit typed as a number
     [InlineData("100", null)]
     [InlineData("-5", null)]
     [InlineData("half", null)]
@@ -1039,15 +1045,88 @@ public class EmbeddedLlmCoreTests
     [Fact]
     public void VramBudget_IsAMarginOfTheRest_InMiB()
     {
-        Assert.Equal(91, new Settings.AppSettingsData().EmbeddedVramBudget);   // 91 since 2026-12-02, the user's call   // 89 by default since 2026-11-12, the user's call (92 from 2026-11-06, 91 from 2026-09-30, off before that)
-        Assert.Equal(91, EmbeddedVramBudget.Default);
+        Assert.Equal(EmbeddedVramBudget.Fit, new Settings.AppSettingsData().EmbeddedVramBudget);   // fit since 2026-12-11, the user's pick (91 from 2026-12-02, 89 from 2026-11-12, 92 from 2026-11-06, 91 from 2026-09-30, off before that)
+        Assert.Equal(EmbeddedVramBudget.Fit, EmbeddedVramBudget.Default);
         Assert.Equal(819, EmbeddedVramBudget.FitTargetMiB(8L << 30, 90));   // 8 GiB at 90 %: 819.2 MiB left free
         Assert.Equal(1229, EmbeddedVramBudget.FitTargetMiB(24L << 30, 95));
         Assert.Equal(6144, EmbeddedVramBudget.FitTargetMiB(12L << 30, 50));
         Assert.Equal(1966, EmbeddedVramBudget.FitTargetMiB(24L << 30, 92));
-        Assert.Equal(0, EmbeddedVramBudget.Effective(49));
-        Assert.Equal("must be off or a whole percent from 50 to 99", EmbeddedVramBudget.Error);
+        Assert.Equal(0, EmbeddedVramBudget.Effective(9));   // under the minimum, 10 since 2026-12-11
+        Assert.Equal(EmbeddedVramBudget.Fit, EmbeddedVramBudget.Effective(EmbeddedVramBudget.Fit));   // fit stays itself, never off
+        Assert.Equal("must be fit, off or a whole percent from 10 to 99", EmbeddedVramBudget.Error);
         Assert.Equal("off", EmbeddedVramBudget.OffWord);
+        Assert.Equal("fit", EmbeddedVramBudget.FitWord);
+        Assert.True(EmbeddedVramBudget.IsValid(10));
+        Assert.Equal(28_968, EmbeddedVramBudget.FitTargetMiB(32_187L << 20, 10));
+    }
+
+    /// <summary>
+    /// Embedded VRAM budget fit (2026-12-11, plan Item #3): the start percent (the saved one, else 95), the floor 1 GiB below 95 on each card, and how
+    /// each value reads.
+    /// </summary>
+    [Fact]
+    public void VramBudgetFit_StartsAt95_OrTheSaved_AndStopsAtItsFloor()
+    {
+        Assert.Equal(95, EmbeddedVramBudget.StartPercent(EmbeddedVramBudget.Fit));
+        Assert.Equal(94, EmbeddedVramBudget.StartPercent(EmbeddedVramBudget.Fit, 94));
+        Assert.Equal(95, EmbeddedVramBudget.StartPercent(EmbeddedVramBudget.Fit, 97));   // a saved value above the start reads as none
+        Assert.Equal(91, EmbeddedVramBudget.StartPercent(91, 94));   // a number is itself, whatever was saved
+        Assert.Equal(EmbeddedVramBudget.Off, EmbeddedVramBudget.StartPercent(EmbeddedVramBudget.Off));
+        Assert.Equal(EmbeddedVramBudget.Off, EmbeddedVramBudget.StartPercent(7));   // invalid reads as off
+
+        Assert.Equal(92, EmbeddedVramBudget.FitFloor(32_187L << 20));   // the user's RTX 5090
+        Assert.Equal(92, EmbeddedVramBudget.FitFloor(32L << 30));
+        Assert.Equal(91, EmbeddedVramBudget.FitFloor(24L << 30));
+        Assert.Equal(89, EmbeddedVramBudget.FitFloor(16L << 30));
+        Assert.Equal(87, EmbeddedVramBudget.FitFloor(12L << 30));
+        Assert.Equal(83, EmbeddedVramBudget.FitFloor(8L << 30));
+        Assert.Equal(95, EmbeddedVramBudget.FitFloor(0));   // no total read: no room to retry
+
+        Assert.Equal("fit", EmbeddedVramBudget.Word(EmbeddedVramBudget.Fit));
+        Assert.Equal("off", EmbeddedVramBudget.Word(0));
+        Assert.Equal("92", EmbeddedVramBudget.Word(92));
+        Assert.Equal("🎯 VRAM budget: fit", EmbeddedLlmText.VramBudgetButton(EmbeddedVramBudget.Fit));
+        Assert.Equal("🎯 VRAM budget: 92%", EmbeddedLlmText.VramBudgetButton(92));
+    }
+
+    /// <summary>
+    /// The suggested budget (2026-12-11, plan Item #2, the user's log neon-neon-20261211-095047: 288 MiB spilled at 95 % on 32,187 MiB): one point is the
+    /// total ÷ 100, so the whole spill is covered at 94; with the budget off, llama.cpp's 1 GiB counts too; under the minimum or with nothing read, none.
+    /// </summary>
+    [Fact]
+    public void VramBudget_Suggest_CoversTheMeasuredSpill()
+    {
+        long total = 32_187L << 20;   // a point is 321.87 MiB
+        Assert.Equal(94, EmbeddedVramBudget.Suggest(95, total, 288));
+        Assert.Equal(94, EmbeddedVramBudget.Suggest(95, total, 321));   // just under one point
+        Assert.Equal(93, EmbeddedVramBudget.Suggest(95, total, 322));   // one MiB over: two points
+        Assert.Equal(95, EmbeddedVramBudget.Suggest(EmbeddedVramBudget.Off, total, 288));   // off: 1024 + 288 MiB free
+        Assert.Null(EmbeddedVramBudget.Suggest(12, total, 1000));   // 12 − 4 = 8: under the minimum
+        Assert.Equal(10, EmbeddedVramBudget.Suggest(11, total, 300));
+        Assert.Null(EmbeddedVramBudget.Suggest(11, total, 400));   // would land at 9
+        Assert.Null(EmbeddedVramBudget.Suggest(95, 0, 288));   // no total read
+        Assert.Null(EmbeddedVramBudget.Suggest(95, total, 0));   // no spill
+    }
+
+    /// <summary>The spill refusal's advice with the settings (2026-12-11, plan Item #2, the user's approved text), its four forms and fit's (Item #3).</summary>
+    [Fact]
+    public void VramSpilled_WithTheSettings_NamesAPercent()
+    {
+        var spill = new VramSpill(0, 41, 288);
+        const string Head = "it spilled about 288 MiB of shared GPU memory into system RAM, and Embedded VRAM only is on; ";
+        const string Tail = "close what else uses the GPU (with LLM one local model off, the app's own models count), or pick a smaller model";
+        Assert.Equal(Head + "lower Embedded VRAM budget (%) to 94 (it's 95), " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 95, 95, 94)));
+        Assert.Equal(Head + "set Embedded VRAM budget (%) to 95, " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 0, 0, 95)));
+        Assert.Equal(Head + "lower Embedded context length or set it to 0 (fit), " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(false, 95, 95, null)));
+        Assert.Equal(Head + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 12, 12, null)));
+        Assert.Equal(Head + "Embedded VRAM budget fit tried 95 % to 92 %: set Embedded VRAM budget (%) to 89, " + Tail,
+            EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, EmbeddedVramBudget.Fit, 92, 89, 95)));
+        Assert.Equal(Head + "Embedded VRAM budget fit tried 95 %: set Embedded VRAM budget (%) to 89, " + Tail,
+            EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, EmbeddedVramBudget.Fit, 95, 89, 95)));
+
+        var layers = new VramSpill(3, 41, 0);   // layers alone keep the old advice
+        Assert.Equal(EmbeddedLlmText.VramSpilled(layers), EmbeddedLlmText.VramSpilled(layers, new VramAdviceHint(true, 95, 95, 94)));
+        Assert.Equal("Embedded VRAM budget fit: about 288 MiB spilled at 95 %; starting again at 94 %.", EmbeddedLlmText.FitRetried(288, 95, 94));
     }
 
     // ── The settings' ranges ────────────────────────────────────────────────

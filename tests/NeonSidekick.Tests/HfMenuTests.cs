@@ -418,6 +418,14 @@ public sealed class HfMenuTests
         Assert.Equal("⧉  copy", HfText.CopyButton);
     }
 
+    /// <summary>The repo header's catalog note says "📦 catalog" (2026-12-11, the user's ask), the quant line's <see cref="HfText.HereNote"/> unchanged.</summary>
+    [Fact]
+    public void TheHeadersCatalogNote_SaysCatalog()
+    {
+        Assert.Equal("📦 catalog (2 quants) · ✓ installed", HfText.InCatalog(2, true));
+        Assert.Equal("📦 catalog", HfText.InCatalog(1, false));
+    }
+
     [Fact]
     public void TheFilesTab_AWontFitRow_ReadsADash_ThoughItsRoomHoldsSome()
     {

@@ -125,8 +125,8 @@ public sealed class HfRepoTool(HfHub hub, Func<HfFit> fit) : AIFunction
         }
 
         var repo = outcome.Value!;
-        var (shape, context, failure) = await ReadShapeAsync(_hub, repo, cancellationToken).ConfigureAwait(false);
-        return UntrustedText.WithNote(HfReport.RepoAnswer(repo, _fit(), shape, context, failure));
+        var (shape, context, failure, inputs) = await ReadShapeAsync(_hub, repo, cancellationToken).ConfigureAwait(false);
+        return UntrustedText.WithNote(HfReport.RepoAnswer(repo, _fit().WithInputs(inputs), shape, context, failure));
     }
 
     /// <summary>
@@ -134,29 +134,98 @@ public sealed class HfRepoTool(HfHub hub, Func<HfFit> fit) : AIFunction
     /// review #33: gated, or the key refused; null when it worked or there was nothing to read). A header whose architecture is a side file's
     /// (<see cref="HfParse.SideArchitectures"/>: a drafter named like a quant) is passed by for the next quant's, at most two reads (2026-12-07,
     /// the user's find: a dspark drafter's header gave the page <c>context 4,096</c>).
+    /// <para>Since 2026-12-11 (plan Items #6 and #8, the user's pick: one read per repo) the read goes on to the end of the tensor table in one streamed
+    /// GET (<see cref="HfHub.GgufLayoutAsync"/>): every key, past the tokenizer, and the input layer llama.cpp keeps in system memory. Each quant's later
+    /// split parts are read too (a few hundred bytes each: gguf-split puts the metadata in part 1), so a quant whose input layer sits there gets its own
+    /// bytes (<see cref="HfInputs"/>). A read that fails or hits its cap gives no input bytes, and every row keeps the file-size rule.</para>
     /// </summary>
-    public static async Task<(HfKvShape? Shape, long? Context, HfFailure? Failure)> ReadShapeAsync(HfHub hub, HfRepo repo, CancellationToken cancellationToken)
+    public static async Task<(HfKvShape? Shape, long? Context, HfFailure? Failure, HfInputs? Inputs)> ReadShapeAsync(HfHub hub, HfRepo repo, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(hub);
         ArgumentNullException.ThrowIfNull(repo);
         foreach (var quant in repo.Quants.Quants.OrderBy(q => q.Bytes ?? long.MaxValue).Take(2))
         {
-            var header = await hub.HeaderAsync(repo.Id, quant.Paths[0], cancellationToken).ConfigureAwait(false);
-            if (!header.Ok)
+            var layout = await hub.GgufLayoutAsync(repo.Id, quant.Paths[0], HfHub.LayoutCapBytes, cancellationToken).ConfigureAwait(false);
+            if (!layout.Ok)
             {
-                return (null, null, header.Failure);
+                return (null, null, layout.Failure, null);
             }
 
-            if (header.Value!.Architecture is { } arch && HfParse.SideArchitectures.Contains(arch))
+            var header = GgufHeader.From(layout.Value!);
+            if (header.Architecture is { } arch && HfParse.SideArchitectures.Contains(arch))
             {
                 continue;
             }
 
-            var (shape, context) = HfKv.FromHeader(header.Value!);
-            return (shape, context, null);
+            var (shape, context) = HfKv.FromHeader(header);
+            var inputs = layout.Value!.TensorsComplete ? await InputsAsync(hub, repo, quant, layout.Value!, cancellationToken).ConfigureAwait(false) : null;
+            return (shape, context, null, inputs);
         }
 
-        return (null, null, null);
+        return (null, null, null, null);
+    }
+
+    /// <summary>How many later parts' tables are read at once.</summary>
+    private const int PartReads = 4;
+
+    /// <summary>
+    /// The repo's input bytes (2026-12-11, plan Item #6): the smallest quant's from its first part's table and its later parts'; every other quant's
+    /// later parts read for their own input tensors, laid over the smallest's first part (the tied-embedding rule read across them). A part that
+    /// doesn't read leaves that quant on the smallest's bytes; the smallest's own failing gives none at all.
+    /// </summary>
+    private static async Task<HfInputs?> InputsAsync(HfHub hub, HfRepo repo, HfQuant smallest, Gguf.GgufData first, CancellationToken cancellationToken)
+    {
+        var laterPaths = repo.Quants.Quants.Where(q => q.Paths.Count > 1).SelectMany(q => q.Paths.Skip(1)).Distinct(StringComparer.Ordinal).ToList();
+        var tables = new System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<Gguf.GgufTensorInfo>>(StringComparer.Ordinal);
+        await Parallel.ForEachAsync(laterPaths, new ParallelOptions { MaxDegreeOfParallelism = PartReads, CancellationToken = cancellationToken }, async (path, token) =>
+        {
+            var part = await hub.GgufLayoutAsync(repo.Id, path, HfHub.LayoutCapBytes, token).ConfigureAwait(false);
+            if (part is { Ok: true, Value: { TensorsComplete: true } table })
+            {
+                tables[path] = table.Tensors;
+            }
+        }).ConfigureAwait(false);
+
+        long? Of(HfQuant quant, bool own)
+        {
+            // The first part's tensors: the smallest's own, or, for another quant, its input layer as the smallest has it (a lower bound).
+            var byName = new Dictionary<string, Gguf.GgufTensorInfo>(StringComparer.Ordinal);
+            foreach (var tensor in first.Tensors.Where(t => own || t.Name == "output.weight" || !t.Name.StartsWith("blk.", StringComparison.Ordinal)))
+            {
+                byName[tensor.Name] = tensor;
+            }
+
+            foreach (string path in quant.Paths.Skip(1))
+            {
+                if (!tables.TryGetValue(path, out var table))
+                {
+                    return null;
+                }
+
+                foreach (var tensor in table)
+                {
+                    byName[tensor.Name] = tensor;   // the quant's own wins
+                }
+            }
+
+            return Gguf.GgufReader.InputBytes(byName.Values);
+        }
+
+        if (Of(smallest, own: true) is not { } smallestBytes)
+        {
+            return null;
+        }
+
+        var exact = new Dictionary<string, long>(StringComparer.Ordinal) { [smallest.Paths[0]] = smallestBytes };
+        foreach (var quant in repo.Quants.Quants.Where(q => q.Paths.Count > 1 && !ReferenceEquals(q, smallest)))
+        {
+            if (Of(quant, own: false) is { } bytes)
+            {
+                exact[quant.Paths[0]] = Math.Max(bytes, smallestBytes);
+            }
+        }
+
+        return new HfInputs(smallestBytes, exact);
     }
 }
 

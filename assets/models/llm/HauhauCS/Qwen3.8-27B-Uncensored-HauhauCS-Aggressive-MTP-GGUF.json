@@ -9,7 +9,7 @@
     "sha256": "5681b690bcb8eb10cd28d62d078cb4e01521a3ea4880a3fc7d54de72de2dd142"
   },
   "mtpHead": true,
-  "notes": "Q4/Q5_K_P, joined 2026-09-29. The NextN head is in the weights; ...-FastMTP-32K.gguf is left out (its card says it needs HauhauCS's own llama.cpp patch). Sampling: Qwen3.8's card.",
+  "notes": "Q4/Q5_K_P, joined 2026-09-29. The NextN head is in the weights; ...-FastMTP-32K.gguf is left out (its card says it needs HauhauCS\u0027s own llama.cpp patch). Sampling: Qwen3.8\u0027s card.",
   "builds": [
     {
       "id": "qwen3.8-27b-uncensored",
@@ -17,7 +17,8 @@
       "file": {
         "name": "Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf",
         "bytes": 17923393664,
-        "sha256": "ba36dc3c2b2ff5e0aa5d71092a8894546996a6a119ae391803dda07cdc08516d"
+        "sha256": "ba36dc3c2b2ff5e0aa5d71092a8894546996a6a119ae391803dda07cdc08516d",
+        "cpuBytes": 715161600
       }
     },
     {
@@ -26,7 +27,8 @@
       "file": {
         "name": "Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q5_K_P.gguf",
         "bytes": 20218177664,
-        "sha256": "a21e22af885bd2f7c430a72b550a78f5445966e6a72d3143b0950baa0bd6d411"
+        "sha256": "a21e22af885bd2f7c430a72b550a78f5445966e6a72d3143b0950baa0bd6d411",
+        "cpuBytes": 874086400
       }
     }
   ]

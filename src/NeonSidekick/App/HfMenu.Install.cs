@@ -127,7 +127,7 @@ internal sealed partial class HfMenu
         string title = HfText.Title + " › " + repo.Id + " › " + HfText.InstallTitle;
         while (true)
         {
-            var (rows, acts, notes, fitLine, download, mark, needs) = ReviewRows(plan, embedded, shared);
+            var (rows, acts, notes, fitLine, download, mark, needs) = ReviewRows(plan, embedded, shared, state.Inputs);
             var page = new MenuPage(title, rows, HfText.InstallKeys)
             {
                 Notes = notes,
@@ -216,14 +216,17 @@ internal sealed partial class HfMenu
     /// each choice's row index, the note rows, and the figures Install needs.
     /// </summary>
     private (List<string> Rows, List<(InstallRow Row, int Index)> Acts, HashSet<int> Notes, string FitLine, long Download, FitMark? Mark, long Needs) ReviewRows(HfInstallPlan plan, IEmbeddedLlm embedded,
-        CatalogRepoFile? shared)
+        CatalogRepoFile? shared, HfInputs? inputs = null)
     {
-        var fit = Fit();
+        var fit = Fit().WithInputs(inputs);
         var effective = fit.Effective;
         long weights = HfInstall.PartsOf(plan.Repo, plan.Quant).Sum(f => f.Bytes ?? 0);
         long vision = plan.Vision?.Bytes ?? 0;
         long? drafter = plan.Drafter is { } d ? d.Bytes ?? 0 : null;
-        long needs = EmbeddedFit.LoadBytes(weights, vision, drafter, effective);
+        // The GPU's share (2026-12-11, plan Item #6): the weights less the input layer the repo page read for this quant; the picked drafter's own
+        // kind for its draft context.
+        long gpuWeights = weights - Math.Clamp(fit.InputBytes(plan.Repo, plan.Quant), 0, weights);
+        long needs = EmbeddedFit.LoadBytes(gpuWeights, vision, drafter, effective, plan.DraftKind);
         var mark = fit.HasMarks ? EmbeddedFit.Mark(needs, effective, fit.GpuBytes, fit.Backend) : null;
         bool OnDisk(HfFile f) => f.Sha256 is { } sha && File.Exists(Path.Combine(EmbeddedModelCatalog.SharedFolder(embedded.ModelsDirectory), SharedName(sha, f)));
         // The runtime's download too (2026-12-11, review #35): the first install of a backend fetches llama.cpp with the model.

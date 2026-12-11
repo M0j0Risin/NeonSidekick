@@ -313,6 +313,7 @@ public partial class ChatScreenTests
             int notice = output.IndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal);
             Assert.True(notice > 0, output);
             Assert.Equal(notice, output.LastIndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal));
+            Assert.Contains("  · " + NoticeGlyphs.Isolation + "Isolation adds", output, StringComparison.Ordinal);   // the shield (2026-12-11)
         }
         else
         {
@@ -322,6 +323,29 @@ public partial class ChatScreenTests
         }
 
         Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// Isolation's notices wear its shield (2026-12-11, the user's ask): a container's notice, queued from another thread, prints as
+    /// <c>· 🛡️ …</c>; the admin drop, through the same queue, stays bare.
+    /// </summary>
+    [Fact]
+    public async Task IsolationsNotices_WearTheShield_TheAdminDropStaysBare()
+    {
+        _console.Profile.Width = 400;
+        _settings.Update(d => d.TtsOutput = false);
+        StepsWhenIdle(
+            _ =>
+            {
+                _running!.QueueIsolationNotice(ShellText.IsolationReadFolderMissing(@"D:\Tools\bin"));
+                _running.QueueShellNotice(ShellText.AdminDroppedNote);
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · " + NoticeGlyphs.Isolation + ShellText.IsolationReadFolderMissing(@"D:\Tools\bin"), output, StringComparison.Ordinal);
+        Assert.Contains("  · " + ShellText.AdminDroppedNote, output, StringComparison.Ordinal);
     }
 
     /// <summary>A word a setting form doesn't take (2026-12-01) is that form's usage error, nothing saved; a bare <c>check</c> is its own.</summary>

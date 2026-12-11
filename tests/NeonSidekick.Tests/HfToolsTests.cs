@@ -252,13 +252,85 @@ public sealed class HfToolsTests
         using var hub = new HfHub(new HttpClient(stub), () => null);
         var repo = HfTestData.Repo("a/b", files: [new HfFile("X-Q2_K.gguf", 1_000), new HfFile("X-Q4_K_M.gguf", 2_000)]);
 
-        var (shape, context, failure) = await HfRepoTool.ReadShapeAsync(hub, repo, CancellationToken.None);
+        var (shape, context, failure, _) = await HfRepoTool.ReadShapeAsync(hub, repo, CancellationToken.None);
 
         Assert.NotNull(shape);
         Assert.Equal(262_144, context);
         Assert.Null(failure);
         Assert.Equal(2, stub.Requests.Count);
         Assert.Contains("dspark", HfParse.SideArchitectures);
+    }
+
+    /// <summary>
+    /// The repo's input bytes in one read per file (2026-12-11, plan Item #6, the user's pick): the smallest quant's first part streamed to its table's
+    /// end (token_embd, output.weight), every split quant's later part read for its own per-layer table (IQ4_NL in Q2_K, Q5_1 in Q5_K_M, as unsloth's
+    /// Qwen4), a single-file quant given the smallest's bytes (a lower bound), and the weights behind the table never fetched past what the reader took.
+    /// </summary>
+    [Fact]
+    public async Task ReadShape_ReadsEachQuantsInputBytes_FromItsOwnParts()
+    {
+        const uint IQ4NL = 20, Q5_1 = 7, Q6K = 14;
+        byte[] first = [.. HfTestData.Qwen35().Tensor("token_embd.weight", IQ4NL, 2048, 1024).Tensor("output.weight", Q6K, 2048, 1024).Tensor("blk.0.attn_q.weight", 12, 2048, 2048).Bytes(), .. new byte[500_000]];
+        byte[] Part2(uint type) => [.. new HfTestData.Gguf().Str("split.count", "2").Tensor("per_layer_token_embd.weight", type, 8192, 4096).Bytes(tokenizer: false), .. new byte[500_000]];
+        var sent = new Dictionary<string, int>(StringComparer.Ordinal);
+        var stub = new StubHttpMessageHandler();
+        void Serve(string name, byte[] body) => stub.Map("https://huggingface.co/a/b/resolve/main/" + name, (_, _) =>
+        {
+            sent[name] = sent.GetValueOrDefault(name) + 1;
+            return Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, body, "application/octet-stream"));
+        });
+        Serve("X-Q2_K-00001-of-00002.gguf", first);
+        Serve("X-Q2_K-00002-of-00002.gguf", Part2(IQ4NL));
+        Serve("X-Q5_K_M-00002-of-00002.gguf", Part2(Q5_1));
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+        var repo = HfTestData.Repo("a/b", files: [
+            new HfFile("X-Q2_K-00001-of-00002.gguf", 10_000_000), new HfFile("X-Q2_K-00002-of-00002.gguf", 10_000_000),
+            new HfFile("X-Q5_K_M-00001-of-00002.gguf", 20_000_000), new HfFile("X-Q5_K_M-00002-of-00002.gguf", 20_000_000),
+            new HfFile("X-Q8_0.gguf", 60_000_000)]);
+
+        var (shape, _, failure, inputs) = await HfRepoTool.ReadShapeAsync(hub, repo, CancellationToken.None);
+
+        Assert.NotNull(shape);
+        Assert.Null(failure);
+        long tokenEmbd = 2048L * 1024 / 32 * 18;
+        long iq4 = 8192L * 4096 / 32 * 18, q51 = 8192L * 4096 / 32 * 24;
+        Assert.NotNull(inputs);
+        Assert.Equal(tokenEmbd + iq4, inputs!.Smallest);
+        var quants = repo.Quants.Quants;
+        Assert.Equal(tokenEmbd + iq4, inputs.For(quants.Single(q => q.Label == "Q2_K")));
+        Assert.Equal(tokenEmbd + q51, inputs.For(quants.Single(q => q.Label == "Q5_K_M")));   // its own part 2
+        Assert.Equal(tokenEmbd + iq4, inputs.For(quants.Single(q => q.Label == "Q8_0")));   // one file, its table unread: the smallest's
+        Assert.Equal(1, sent["X-Q2_K-00001-of-00002.gguf"]);   // one GET for the shape and the table
+        Assert.False(sent.ContainsKey("X-Q5_K_M-00001-of-00002.gguf"));
+
+        // The fit reads them: the Q5_K_M row's GPU weights are its file less its own input bytes.
+        var fit = HfTestData.Fit().WithInputs(inputs);
+        Assert.Equal(q51 + tokenEmbd, fit.InputBytes(repo, quants.Single(q => q.Label == "Q5_K_M")));
+        Assert.Equal(0, HfTestData.Fit().InputBytes(repo, quants.Single(q => q.Label == "Q5_K_M")));   // none read: the whole file, the cautious rule
+    }
+
+    /// <summary>A later part that won't read leaves that quant on the smallest's bytes; a first part that won't read gives no input bytes at all.</summary>
+    [Fact]
+    public async Task ReadShape_AFailedPart_FallsBackToTheFileSizeRule()
+    {
+        byte[] first = HfTestData.Qwen35().Tensor("token_embd.weight", 20, 2048, 1024).Tensor("output.weight", 14, 2048, 1024).Bytes();
+        var stub = new StubHttpMessageHandler()
+            .Map("https://huggingface.co/a/b/resolve/main/X-Q2_K.gguf", (_, _) => Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, first, "application/octet-stream")))
+            .Map("https://huggingface.co/a/b/resolve/main/X-Q5_K_M-00002-of-00002.gguf", HttpStatusCode.InternalServerError, "");
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+        var repo = HfTestData.Repo("a/b", files: [
+            new HfFile("X-Q2_K.gguf", 10_000_000),
+            new HfFile("X-Q5_K_M-00001-of-00002.gguf", 20_000_000), new HfFile("X-Q5_K_M-00002-of-00002.gguf", 20_000_000)]);
+        var (_, _, _, inputs) = await HfRepoTool.ReadShapeAsync(hub, repo, CancellationToken.None);
+        long tokenEmbd = 2048L * 1024 / 32 * 18;
+        Assert.Equal(tokenEmbd, inputs!.For(repo.Quants.Quants.Single(q => q.Label == "Q5_K_M")));
+
+        var broken = new StubHttpMessageHandler().Map("https://huggingface.co/a/b/resolve/main/X-Q2_K.gguf", (_, _) =>
+            Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, first[..(first.Length - 4)], "application/octet-stream")));
+        using var cut = new HfHub(new HttpClient(broken), () => null);
+        var (shape, _, _, none) = await HfRepoTool.ReadShapeAsync(cut, HfTestData.Repo("a/b", files: [new HfFile("X-Q2_K.gguf", 10_000_000)]), CancellationToken.None);
+        Assert.NotNull(shape);   // the keys came whole
+        Assert.Null(none);       // the table didn't: no input bytes
     }
 
     [Fact]

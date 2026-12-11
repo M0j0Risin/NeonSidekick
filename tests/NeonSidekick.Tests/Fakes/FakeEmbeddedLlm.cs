@@ -145,11 +145,26 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     /// <summary>How often each model's header was asked for (2026-12-07, review #14: a pane parses each once per open).</summary>
     public Dictionary<string, int> HeaderReads { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public byte[]? HeaderBytes(EmbeddedModel model)
+    /// <summary>The profile's measurements the screen binds (2026-12-11, plan Items #3 and #7).</summary>
+    public EmbeddedFitMemory? FitMemory { get; set; }
+
+    /// <summary>The weights' header and table read from <see cref="Headers"/>' bytes (2026-12-11: the whole layout, past the tokenizer).</summary>
+    public NeonSidekick.Gguf.GgufData? Gguf(EmbeddedModel model)
     {
         HeaderReads[model.Id] = HeaderReads.GetValueOrDefault(model.Id) + 1;
-        return Headers.TryGetValue(model.Id, out var bytes) ? bytes : null;
+        if (!Headers.TryGetValue(model.Id, out var bytes))
+        {
+            return null;
+        }
+
+        using var stream = new MemoryStream(bytes, writable: false);
+        return NeonSidekick.Gguf.GgufReader.Read(stream);
     }
+
+    /// <summary>The bytes llama.cpp keeps in system memory by model id (2026-12-11, plan Item #6); a model not here reads null.</summary>
+    public Dictionary<string, long> InputBytes { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public long? CpuBytes(EmbeddedModel model) => InputBytes.TryGetValue(model.Id, out long bytes) ? bytes : null;
 
     public event Action<EmbeddedServerInfo>? MainExited;
 
@@ -229,9 +244,13 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
             throw new EmbeddedLlmException(EmbeddedLlmText.NotInstalled(model));
         }
 
-        Running = new EmbeddedServerInfo(LiveUrl, Port, Key, LlamaBackend.Cuda, model.Id, effective.EmbeddedVision, Kv, Layers);
+        Running = new EmbeddedServerInfo(LiveUrl, Port, Key, LlamaBackend.Cuda, model.Id, effective.EmbeddedVision, Kv, Layers, FitNote);
+        FitNote = null;   // said by this start alone, as the real service's
         return Running;
     }
+
+    /// <summary>What the next start's Embedded VRAM budget fit retries said (2026-12-11, plan Item #3); the start returns it once.</summary>
+    public string? FitNote { get; set; }
 
     public async Task<EmbeddedServerInfo> StartExtraAsync(EmbeddedModel model, AppSettingsData effective, ExtraOwner owner, Action<string>? phase, CancellationToken cancellationToken, Func<CancellationToken, Task>? beforeLoad = null)
     {

@@ -8,7 +8,7 @@
     "bytes": 899283072,
     "sha256": "c8e702344a81f8c226a914aa980ed6e1f604bce9374f1fed8e65c896908af414"
   },
-  "notes": "Joined 2026-09-29. Sampling: Qwen3.6's card.",
+  "notes": "Joined 2026-09-29. Sampling: Qwen3.6\u0027s card.",
   "builds": [
     {
       "id": "qwen3.6-35b-a3b-uncensored",
@@ -16,7 +16,8 @@
       "file": {
         "name": "Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf",
         "bytes": 23424536704,
-        "sha256": "8d344a4336d8ea7da0cbfc12792d1471e568be7abe8930c52260698bfd01d731"
+        "sha256": "8d344a4336d8ea7da0cbfc12792d1471e568be7abe8930c52260698bfd01d731",
+        "cpuBytes": 286064640
       }
     }
   ]

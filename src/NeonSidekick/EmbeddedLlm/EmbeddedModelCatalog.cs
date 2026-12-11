@@ -16,7 +16,14 @@ public enum DraftKind
 }
 
 /// <summary>One file of a <see cref="EmbeddedModel"/>: its name in the repository, its exact size and its SHA-256 (lowercase hex).</summary>
-public sealed record EmbeddedFile(string Name, long Bytes, string Sha256);
+public sealed record EmbeddedFile(string Name, long Bytes, string Sha256)
+{
+    /// <summary>
+    /// The bytes of this weights file llama.cpp keeps in system memory, its input layer (2026-12-11, plan Item #6: the catalog's <c>"cpuBytes"</c>,
+    /// measured by <c>tools/ModelCatalog.cs measure</c> at the pinned revision); null when not measured.
+    /// </summary>
+    public long? CpuBytes { get; init; }
+}
 
 /// <summary>The sampling a model's card recommends; passed to <c>llama-server</c> as its defaults, which a request's own values still override.</summary>
 public sealed record EmbeddedSampling(double Temperature, double TopP, int TopK);
@@ -53,6 +60,12 @@ public sealed record EmbeddedModel(
 {
     /// <summary>Whether the model can draft for itself at all: a drafter file (MTP or DFlash) or a built-in head.</summary>
     public bool HasMtp => Drafter is not null || MtpHead;
+
+    /// <summary>
+    /// The catalog's measure of the weights' bytes llama.cpp keeps in system memory (2026-12-11, plan Item #6): every weights file's
+    /// <see cref="EmbeddedFile.CpuBytes"/> summed, null when none was measured.
+    /// </summary>
+    public long? CatalogCpuBytes => WeightFiles.Any(f => f.CpuBytes is not null) ? WeightFiles.Sum(f => f.CpuBytes ?? 0) : null;
 
     /// <summary>
     /// Whether the model reads images (2026-09-29, the user's ask, for the 👁️ column): it carries a vision projector (<see cref="Mmproj"/>).

@@ -236,6 +236,19 @@ internal sealed partial class LlmSession : IDisposable
     /// <summary>The embedded server the current endpoint runs on (2026-09-29); null for any other endpoint or when it did not start.</summary>
     public EmbeddedServerInfo? EmbeddedServer { get; private set; }
 
+    // Embedded VRAM budget fit's notice of the main start (2026-12-11, plan Item #3), handed out once.
+    private string? _fitNote;
+
+    /// <summary>
+    /// What Embedded VRAM budget <c>fit</c>'s retries said on the main server's last start (<see cref="EmbeddedServerInfo.FitNote"/>, one sentence a
+    /// line), once: a later report never repeats it. A bot's or an advisor's start never sets it (logged only).
+    /// </summary>
+    public string? TakeFitNote() => Interlocked.Exchange(ref _fitNote, null);
+
+    /// <summary>Why a known model can't start: not installed, or a copy the catalog has since replaced (2026-12-11, plan Item #5).</summary>
+    private string NotInstalledOrOutdated(EmbeddedModel model) =>
+        _embedded?.State(model).IsOutdated == true ? EmbeddedLlmText.Outdated(model) : EmbeddedLlmText.NotInstalled(model);
+
     /// <summary>
     /// Whether the model in use can see pictures (2026-10-18, a run's reference pictures; here since 2026-11-21, feature idea #31, so headless
     /// reads the same test): not the embedded model without its projector, and not without image codecs. Read at each turn, so a model
@@ -526,7 +539,7 @@ internal sealed partial class LlmSession : IDisposable
         {
             string id = (effective.LlmModel ?? "").Trim();
             DiagnosticLog.Error(Category, id.Length == 0 ? EmbeddedLlmText.NoneInstalled
-                : EmbeddedModelCatalog.Find(id, _embedded.Catalog) is { } known ? EmbeddedLlmText.NotInstalled(known)
+                : EmbeddedModelCatalog.Find(id, _embedded.Catalog) is { } known ? NotInstalledOrOutdated(known)
                 : EmbeddedLlmText.UnknownModel(id));
             return null;
         }
@@ -548,6 +561,7 @@ internal sealed partial class LlmSession : IDisposable
                 : ClearGpuAsync(effective, embedded: true, server: null, spareNames: [], settle: true, phase, EmbeddedLlmText.StartingLabel(model), token);
             var info = await _embedded.StartAsync(model, effective, phase, cancellationToken, beforeLoad).ConfigureAwait(false);
             EmbeddedServer = info;
+            Volatile.Write(ref _fitNote, info.FitNote);
             return EmbeddedEndpointOf(info);
         }
         catch (EmbeddedLlmException ex)
@@ -1112,10 +1126,13 @@ internal sealed partial class LlmSession : IDisposable
             return [];
         }
 
-        return embedded.Catalog.Where(model => embedded.State(model).IsInstalled).Select(model =>
+        // A copy the catalog has since replaced is listed too (2026-12-11, plan Item #5), its detail update and what the download takes.
+        return embedded.Catalog.Where(model => embedded.State(model) is { IsInstalled: true } or { IsOutdated: true }).Select(model =>
         {
             var state = embedded.State(model);
-            var result = new ProbeResult(state.IsInstalled, [model.Id], EmbeddedLlmText.InstalledDetail(model));
+            var result = new ProbeResult(true, [model.Id], state.IsOutdated
+                ? EmbeddedLlmText.StateUpdate(embedded.BytesToDownload(model, effective.EmbeddedDrafter))
+                : EmbeddedLlmText.InstalledDetail(model));
             return new LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, result);
         }).ToList();
     }
@@ -1590,7 +1607,7 @@ internal sealed partial class LlmSession : IDisposable
             var wanted = EmbeddedModelFor(model);
             if (wanted is null)
             {
-                return (null, model is not null && EmbeddedModelCatalog.Find(model, _embedded.Catalog) is { } known ? EmbeddedLlmText.NotInstalled(known) : EmbeddedLlmText.NoneInstalled, null);
+                return (null, model is not null && EmbeddedModelCatalog.Find(model, _embedded.Catalog) is { } known ? NotInstalledOrOutdated(known) : EmbeddedLlmText.NoneInstalled, null);
             }
 
             try

@@ -9,7 +9,7 @@
     "sha256": "cbb841a9ee0636b2ec172f5bb8df2ea8dfeb01e90fe7c6126581d662a0b4e43e"
   },
   "mtpHead": true,
-  "notes": "UD-Q4/Q5/Q6_K_XL, joined 2026-09-29. The weights carry their own NextN head (qwen35.nextn_predict_layers = 1), so MTP/mtp-Qwen3.8-27B-Q4_0.gguf (that same head again, 1.37 GB) is left out. Sampling: Qwen3.8's card.",
+  "notes": "UD-Q4/Q5/Q6_K_XL, joined 2026-09-29. The weights carry their own NextN head (qwen35.nextn_predict_layers = 1), so MTP/mtp-Qwen3.8-27B-Q4_0.gguf (that same head again, 1.37 GB) is left out. Sampling: Qwen3.8\u0027s card.",
   "builds": [
     {
       "id": "qwen3.8-27b",
@@ -17,7 +17,8 @@
       "file": {
         "name": "Qwen3.8-27B-UD-Q4_K_XL.gguf",
         "bytes": 17559178144,
-        "sha256": "3f227079003add2511437e5b1e94812e363385225bf6a9b47b0054a72bc8b01e"
+        "sha256": "3f227079003add2511437e5b1e94812e363385225bf6a9b47b0054a72bc8b01e",
+        "cpuBytes": 715161600
       }
     },
     {
@@ -26,7 +27,8 @@
       "file": {
         "name": "Qwen3.8-27B-UD-Q5_K_XL.gguf",
         "bytes": 20876938144,
-        "sha256": "8601193d3d5760c37fb8ce1b43afebc69df5fb24e1fbc5a547c32e2200305276"
+        "sha256": "8601193d3d5760c37fb8ce1b43afebc69df5fb24e1fbc5a547c32e2200305276",
+        "cpuBytes": 1042944000
       }
     },
     {
@@ -35,7 +37,8 @@
       "file": {
         "name": "Qwen3.8-27B-UD-Q6_K_XL.gguf",
         "bytes": 25299061664,
-        "sha256": "701d8fa9ed214ab21bfc130cd2a7df19ca89bbef7713e2dfb19f3c63696aa917"
+        "sha256": "701d8fa9ed214ab21bfc130cd2a7df19ca89bbef7713e2dfb19f3c63696aa917",
+        "cpuBytes": 1042944000
       }
     }
   ]

@@ -27,7 +27,7 @@ internal sealed partial class ChatScreen
     {
         if (Interlocked.Exchange(ref _isolationNoticeShown, 1) == 0)
         {
-            QueueShellNotice(ShellText.IsolationGrantsNotice);
+            QueueIsolationNotice(ShellText.IsolationGrantsNotice);
         }
 
         var held = _shellPreparing.Begin(label);
@@ -43,7 +43,7 @@ internal sealed partial class ChatScreen
     {
         if (Interlocked.Exchange(ref _isolationNoticeShown, 1) == 0)
         {
-            QueueShellNotice(ShellText.IsolationGrantsNotice);
+            QueueIsolationNotice(ShellText.IsolationGrantsNotice);
         }
 
         return NoHold.Instance;
@@ -104,11 +104,15 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>A line for the transcript from another thread: queued, and the idle read or a reply's drain woken to print it.</summary>
-    private void QueueShellNotice(string text)
+    internal void QueueShellNotice(string text)
     {
         _shellNotices.Enqueue(text);
         WebNudge();
     }
+
+    /// <summary>Isolation's line for the transcript (2026-12-11, the user's ask): <see cref="QueueShellNotice"/> under the shield,
+    /// <see cref="NoticeGlyphs.Isolation"/>. The container's own notices come here too; the admin drop's stays bare.</summary>
+    internal void QueueIsolationNotice(string text) => QueueShellNotice(NoticeGlyphs.Isolation + text);
 
     /// <summary>The queued shell lines, by the transcript's one writer.</summary>
     private void PrintShellNotices()
@@ -173,7 +177,7 @@ internal sealed partial class ChatScreen
 
         if (reason is not null)
         {
-            QueueShellNotice(ShellText.IsolationFolderRefusedNotice(reason));
+            QueueIsolationNotice(ShellText.IsolationFolderRefusedNotice(reason));
         }
     }
 

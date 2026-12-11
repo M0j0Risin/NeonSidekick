@@ -368,6 +368,28 @@ public partial class ChatScreenTests
         Assert.NotNull(_session.Assistant);
     }
 
+    /// <summary>
+    /// Embedded VRAM budget fit's retry notice (2026-12-11, plan Item #3): printed under the banner though the quiet start prints no connected line,
+    /// under the 🖥️ glyph, once (a later report finds it taken); and the profile's measurements bound to the service.
+    /// </summary>
+    [Fact]
+    public async Task Startup_AFitRetry_SaysItsNoticeOnce_AndTheProfilesMemoryIsBound()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = "embedded"; d.LlmModel = "gemma-4-e2b"; });
+        var embedded = UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
+        string note = EmbeddedLlmText.FitRetried(288, 95, 94);
+        embedded.FitNote = note;
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · " + NoticeGlyphs.Llm + note, output);
+        Assert.Equal(output.IndexOf(note, StringComparison.Ordinal), output.LastIndexOf(note, StringComparison.Ordinal));   // once
+        Assert.DoesNotContain("LLM: ", output);   // the quiet start's connected line stays out
+        Assert.NotNull(embedded.FitMemory);   // BindProfile's
+        Assert.Equal(EmbeddedFitMemory.PathFor(_settings.ProfileDirectory), Path.Combine(_settings.ProfileDirectory, "configs", EmbeddedFitMemory.FileName));
+    }
+
     [Fact]
     public async Task Startup_OnAnEmbeddedModelNotInstalled_OffersTheInstall_AndNoKeepsItOff()
     {

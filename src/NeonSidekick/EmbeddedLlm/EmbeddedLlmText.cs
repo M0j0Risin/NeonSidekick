@@ -58,7 +58,7 @@ public static class EmbeddedLlmText
     public static string WontFitQuestion(long gpu, AppSettingsData settings, long needs)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        string budget = settings.EmbeddedVramBudget > 0 ? $"VRAM budget {settings.EmbeddedVramBudget}%" : "VRAM budget off";
+        string budget = EmbeddedVramBudget.Effective(settings.EmbeddedVramBudget) is > 0 and var b ? $"VRAM budget {b}%" : "VRAM budget " + EmbeddedVramBudget.Word(settings.EmbeddedVramBudget);
         string first = $"🚫 Won't fit on this GPU ({HuggingFace.HfText.Gib(gpu)}) under your settings: {KvSettingValue(settings.EmbeddedKvCache, settings.EmbeddedFitContext)} KV, "
             + $"VRAM only {(settings.EmbeddedVramOnly ? "on" : "off")}, {budget}.";
         string second = $"It needs about {ModelStore.SizeLabel(needs)} with vision and drafter."
@@ -334,9 +334,9 @@ public static class EmbeddedLlmText
     /// <summary>The KV button: <c>🎚️ KV: 8-bit</c>, <c>🎚️ KV: fit 128k</c> (<see cref="KvSettingValue"/>). Pinned.</summary>
     public static string KvButton(string setting, int fitContext) => KvButtonGlyph + " KV: " + KvSettingValue(setting, fitContext);
 
-    /// <summary>The VRAM budget button: <c>🎯 VRAM budget: 91%</c>, or <c>: off</c>. Pinned.</summary>
+    /// <summary>The VRAM budget button: <c>🎯 VRAM budget: 91%</c>, <c>: off</c>, or <c>: fit</c> (2026-12-11). Pinned.</summary>
     public static string VramBudgetButton(int budget) =>
-        VramBudgetButtonGlyph + " VRAM budget: " + (EmbeddedVramBudget.Effective(budget) is var b && b == EmbeddedVramBudget.Off ? EmbeddedVramBudget.OffWord : b.ToString(CultureInfo.InvariantCulture) + "%");
+        VramBudgetButtonGlyph + " VRAM budget: " + (EmbeddedVramBudget.Effective(budget) is > 0 and var b ? b.ToString(CultureInfo.InvariantCulture) + "%" : EmbeddedVramBudget.Word(budget));
 
     /// <summary>
     /// The settings row's two buttons (three until 2026-12-10) over <paramref name="data"/> (the effective settings, or <c>/hf</c>'s compare values), the first starting a row
@@ -374,6 +374,13 @@ public static class EmbeddedLlmText
         string files = ModelStore.SizeLabel(download ?? EmbeddedModelCatalog.TotalBytes(model));
         return runtimeBytes > 0 ? $"download {files} + llama.cpp runtime {ModelStore.SizeLabel(runtimeBytes)}" : $"download {files}";
     }
+
+    /// <summary>
+    /// The question before a copy the catalog has since replaced is downloaded again (2026-12-11, plan Item #5): the saved model at connect, or the row
+    /// picked. The old file goes first, so the download needs no room beside it. Pinned.
+    /// </summary>
+    public static string UpdateQuestion(EmbeddedModel model, long runtimeBytes, long? download = null) =>
+        $"{model.Display} has a newer file; the one here may not load in llama.cpp {LlamaRelease.Tag}. Download it now ({InstallCost(model, runtimeBytes, download)})?";
 
     /// <summary>The question before a download nobody picked in <c>/server</c> (the saved model is missing at connect).</summary>
     public static string InstallQuestion(EmbeddedModel model, long runtimeBytes, long? download = null) => $"{model.Display} is not installed. Install it now ({InstallCost(model, runtimeBytes, download)})?";
@@ -531,6 +538,7 @@ public static class EmbeddedLlmText
     {
         EmbeddedModelStateKind.Installed => Detail("installed", bytes),
         EmbeddedModelStateKind.Partial => Detail("partial", bytes) + string.Create(CultureInfo.InvariantCulture, $" · {state.Percent}%"),
+        EmbeddedModelStateKind.Outdated => Detail(StateUpdateWord, bytes),   // 2026-12-11, Item #5
         _ => Detail("download", bytes),
     };
 
@@ -569,6 +577,11 @@ public static class EmbeddedLlmText
         string.Create(CultureInfo.InvariantCulture, $"Killing llama-server {serverPid}, left running by NeonSidekick {ownerPid}, which is gone.");
 
     public static string NotInstalled(EmbeddedModel model) => $"{model.Display} is not installed; install it in /settings › Local › Embedded › Embedded models";
+
+    /// <summary>
+    /// The refusal for a copy the catalog has since replaced (2026-12-11, plan Item #5): headless, or the question unanswered. <see cref="NotInstalled"/>'s twin. Pinned.
+    /// </summary>
+    public static string Outdated(EmbeddedModel model) => $"{model.Display} has a newer file; update it in /server";
 
     public static string UnknownModel(string id) => $"'{id}' is not an embedded model; /model lists the installed ones";
 
@@ -641,6 +654,12 @@ public static class EmbeddedLlmText
     public static string StatePartial(int percent) => $"partial · {percent}%";
 
     public static string StateDownload(long bytes) => $"download {ModelStore.SizeLabel(bytes)}";
+
+    /// <summary>The state word of a copy the catalog has since replaced (2026-12-11, plan Item #5), on the rows and in the typed filter. Pinned.</summary>
+    public const string StateUpdateWord = "update";
+
+    /// <summary>The status line's words for it: <c>update 17.6 GB</c>, what the download takes. Pinned.</summary>
+    public static string StateUpdate(long bytes) => $"{StateUpdateWord} {ModelStore.SizeLabel(bytes)}";
 
     /// <summary>
     /// The page's status line: the fit mark and its word, the context cell, the state, the size, the parts: <c>✅ fits · ~157k at 16-bit · installed ·
@@ -749,11 +768,69 @@ public static class EmbeddedLlmText
         return $"it spilled {string.Join(" and ", parts)} into system RAM, and Embedded VRAM only is on; {VramAdvice}";
     }
 
+    /// <summary>
+    /// The spill refusal worded with the settings (2026-12-11, plan Item #2, the user's approved text): with the context at fit, the budget is fit's lever,
+    /// so the advice names the percent that covers the measured spill (<see cref="EmbeddedVramBudget.Suggest"/>): <c>lower Embedded VRAM budget (%) to 94
+    /// (it's 95)</c>, <c>set … to 95</c> with the budget off, and under <c>fit</c> past its floor what it tried (Item #3). With a set context the budget can't
+    /// move it under VRAM only, so the context is the advice; with no suggestion (under the budget's minimum) there's no budget clause. A spill of layers
+    /// alone keeps <see cref="VramSpilled(VramSpill)"/>'s advice. Pinned.
+    /// </summary>
+    public static string VramSpilled(VramSpill spill, VramAdviceHint hint)
+    {
+        ArgumentNullException.ThrowIfNull(spill);
+        ArgumentNullException.ThrowIfNull(hint);
+        if (spill.SharedMiB <= 0)
+        {
+            return VramSpilled(spill);
+        }
+
+        string head = VramSpilled(spill)[..^VramAdvice.Length];
+        string advice;
+        if (!hint.ContextFit)
+        {
+            advice = "lower Embedded context length or set it to 0 (fit), " + VramAdviceTail;
+        }
+        else if (hint.Suggestion is not { } next)
+        {
+            advice = VramAdviceTail;
+        }
+        else if (hint.Setting == EmbeddedVramBudget.Fit)
+        {
+            string tried = hint.TriedFrom is { } from && from != hint.Percent
+                ? string.Create(CultureInfo.InvariantCulture, $"{from} % to {hint.Percent} %")
+                : string.Create(CultureInfo.InvariantCulture, $"{hint.Percent} %");
+            advice = string.Create(CultureInfo.InvariantCulture, $"Embedded VRAM budget fit tried {tried}: set Embedded VRAM budget (%) to {next}, {VramAdviceTail}");
+        }
+        else if (hint.Percent == EmbeddedVramBudget.Off)
+        {
+            advice = string.Create(CultureInfo.InvariantCulture, $"set Embedded VRAM budget (%) to {next}, {VramAdviceTail}");
+        }
+        else
+        {
+            advice = string.Create(CultureInfo.InvariantCulture, $"lower Embedded VRAM budget (%) to {next} (it's {hint.Percent}), {VramAdviceTail}");
+        }
+
+        return head + advice;
+    }
+
+    /// <summary>The advice's end, every form's. Pinned.</summary>
+    private const string VramAdviceTail = "close what else uses the GPU (with LLM one local model off, the app's own models count), or pick a smaller model";
+
+    /// <summary>
+    /// Embedded VRAM budget <c>fit</c>'s notice after a spill it started again from (2026-12-11, plan Item #3), printed once under the 🖥️ glyph. Pinned.
+    /// </summary>
+    public static string FitRetried(long spillMiB, int from, int to) =>
+        string.Create(CultureInfo.InvariantCulture, $"Embedded VRAM budget fit: about {spillMiB} MiB spilled at {from} %; starting again at {to} %.");
+
+    /// <summary>The spinner while <c>fit</c> starts again (2026-12-11, Item #3). Pinned.</summary>
+    public static string FitRetryLabel(int percent) =>
+        string.Create(CultureInfo.InvariantCulture, $"🦙 starting again at {percent} % (fit)…");
+
     /// <summary>Embedded VRAM only's refusal of a load whose allocation failed: with every layer on the GPU, it does not fit (2026-10-01). Pinned.</summary>
     public const string VramDidNotFit = "it does not fit in VRAM with every layer on the GPU, and Embedded VRAM only is on; " + VramAdvice;
 
     /// <summary>What to lower when a VRAM-only load does not fit.</summary>
-    private const string VramAdvice = "set Embedded context length to 0 (fit) or lower it, lower Embedded VRAM budget (%), close what else uses the GPU (with LLM one local model off, the app's own models count), or pick a smaller model";
+    private const string VramAdvice = "set Embedded context length to 0 (fit) or lower it, lower Embedded VRAM budget (%), " + VramAdviceTail;
 
     /// <summary>Embedded VRAM only's refusal on the CPU backend, which has no VRAM to stay in (2026-10-01). Pinned.</summary>
     public const string VramOnlyOnCpu = "Embedded VRAM only is on, but the backend is the CPU; choose CUDA or Vulkan in Embedded backend, or turn Embedded VRAM only off";
@@ -799,3 +876,10 @@ public static class EmbeddedLlmText
 
     private static string Tail(string tail) => string.IsNullOrWhiteSpace(tail) ? "" : ": " + tail.Trim();
 }
+
+/// <summary>
+/// What the spill refusal's advice knows of the settings (2026-12-11, plan Item #2): whether the context is at fit, the budget as set and the percent
+/// the start used (<see cref="EmbeddedVramBudget.Off"/> for off), the suggestion (<see cref="EmbeddedVramBudget.Suggest"/>), and under <c>fit</c> the
+/// percent it started from (Item #3).
+/// </summary>
+public sealed record VramAdviceHint(bool ContextFit, int Setting, int Percent, int? Suggestion, int? TriedFrom = null);

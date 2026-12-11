@@ -134,7 +134,7 @@ public static partial class HelpSettings
         SettingsField.EmbeddedKvCache => "The KV cache's precision: fit 128k (32k to 256k) picks the most precise one that holds that much; 16-bit, 8-bit (half the memory) or 4-bit (a quarter).",
         SettingsField.EmbeddedBackend => "Which llama.cpp build runs the model: auto picks CUDA, then Vulkan, then the CPU; or choose cuda, vulkan or cpu. The row shows what auto picked.",
         SettingsField.EmbeddedVramOnly => "Keeps the whole model on the GPU: every layer goes there, and the server stops, saying what to lower, if it does not all fit.",
-        SettingsField.EmbeddedVramBudget => "How full the GPU may be after the embedded load (other programs count): off, or 50–99 %. To fit, the context shrinks first, then layers move to the CPU, which is much slower.",
+        SettingsField.EmbeddedVramBudget => "How full the GPU may be after the embedded load (other programs count): fit (95 %, lowered after a spill), off, or 10–99 %. The context shrinks first, then layers move to the CPU (much slower).",
         SettingsField.EmbeddedGpuLayers => "The model's layers on the GPU: auto (as many as free VRAM holds) or a number (0 runs on the CPU). Unused while VRAM only is on: every layer goes on the GPU.",
         SettingsField.EmbeddedCpuLayers => "The running model's layers llama.cpp left in system memory, read at its load; set by GPU layers and the VRAM budget. Shown only.",
         SettingsField.EmbeddedVision => "Loads the model's vision projector so it can read images, at the cost of more memory (about 1 GB for most models). Off, images are refused.",

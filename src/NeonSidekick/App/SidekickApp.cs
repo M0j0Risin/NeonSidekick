@@ -1609,6 +1609,12 @@ public sealed partial class SidekickApp
                     }
                 }
                 : null;
+            // The profile's measured budgets and contexts (2026-12-11, plan Items #3 and #7): the screen binds its own as it binds a profile.
+            if (session.Embedded is { } fitEmbedded)
+            {
+                fitEmbedded.FitMemory = EmbeddedLlm.EmbeddedFitMemory.Load(_settings.ProfileDirectory);
+            }
+
             try
             {
                 await session.ConnectAsync(EffectiveSettings, phase, cancellationToken).ConfigureAwait(false);
@@ -1620,6 +1626,14 @@ public sealed partial class SidekickApp
             }
 
             await HeadlessInfoLineAsync(session.Endpoint is null ? HeadlessNoServerLine(LlmScanMode.Resolve(EffectiveSettings)) : LlmSession.ConnectedLine(session.Endpoint)).ConfigureAwait(false);
+            if (session.TakeFitNote() is { } fitNote)
+            {
+                // Embedded VRAM budget fit's retries (2026-12-11, Item #3): bare, as headless's notices are.
+                foreach (string line in fitNote.Split('\n'))
+                {
+                    await HeadlessNoticeLineAsync("[notice] " + line).ConfigureAwait(false);
+                }
+            }
             try
             {
                 await mcp.ConnectAllAsync(EffectiveSettings, null, cancellationToken).ConfigureAwait(false);

@@ -172,8 +172,9 @@ public static class SettingsArchive
         {
             // The MCP sign-ins (2026-11-21) stay behind too: sealed for this user and computer, so sign in again on the other one.
             // The project skills' trust (2026-11-23): a decision about folders on this PC, never carried to another. The workflows (configs/comfy) first.
+            // The embedded model's measured budgets and contexts (2026-12-11): this machine's GPU, never another's.
             return IsComfyItem(s) || (s.Length == 2 && HasExtension(s[1], ".json") && !Is(s[1], Viewer.BrowserHistory.FileName) && !Is(s[1], Mcp.McpTokenStore.FileName)
-                && !Is(s[1], Skills.ProjectSkillTrust.FileName) && !IsShellIsolationFile(s[1]));
+                && !Is(s[1], Skills.ProjectSkillTrust.FileName) && !IsShellIsolationFile(s[1]) && !Is(s[1], EmbeddedLlm.EmbeddedFitMemory.FileName));
         }
 
         return IsCatalogItem(s);

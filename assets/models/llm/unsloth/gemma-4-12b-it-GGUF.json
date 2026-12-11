@@ -13,7 +13,7 @@
     "bytes": 465109248,
     "sha256": "145db9094bc0f85f1701e255a2ed216dcc9800fc8bc8631ad00905b456bd451b"
   },
-  "notes": "Joined 2026-09-29 (the user's picks), UD-Q5/Q6_K_XL and BF16 later that day. F16 projector (half the size of F32 at no visible cost). Root mtp-*.gguf drafter (gemma4-assistant), shared by every quant. Sampling: Google's Gemma 4 card.",
+  "notes": "Joined 2026-09-29 (the user\u0027s picks), UD-Q5/Q6_K_XL and BF16 later that day. F16 projector (half the size of F32 at no visible cost). Root mtp-*.gguf drafter (gemma4-assistant), shared by every quant. Sampling: Google\u0027s Gemma 4 card.",
   "builds": [
     {
       "id": "gemma-4-12b",
@@ -21,7 +21,8 @@
       "file": {
         "name": "gemma-4-12b-it-UD-Q4_K_XL.gguf",
         "bytes": 7366423360,
-        "sha256": "90fd944d227e9d9b68e7e2c7d5b57b79d4c66ed521b0919fbbd932cf834f6f8e"
+        "sha256": "90fd944d227e9d9b68e7e2c7d5b57b79d4c66ed521b0919fbbd932cf834f6f8e",
+        "cpuBytes": 0
       }
     },
     {
@@ -30,7 +31,8 @@
       "file": {
         "name": "gemma-4-12b-it-UD-Q5_K_XL.gguf",
         "bytes": 8606021440,
-        "sha256": "d9d55dbb17c73cf274cc1e701a1564a5b35ec03ffde474e7c6c93c3562d8d825"
+        "sha256": "d9d55dbb17c73cf274cc1e701a1564a5b35ec03ffde474e7c6c93c3562d8d825",
+        "cpuBytes": 0
       }
     },
     {
@@ -39,7 +41,8 @@
       "file": {
         "name": "gemma-4-12b-it-UD-Q6_K_XL.gguf",
         "bytes": 10685012800,
-        "sha256": "70d04059c74be85c5e709921f05acac412b8b8f24f3ee7dd07e91ddc5f4d4de8"
+        "sha256": "70d04059c74be85c5e709921f05acac412b8b8f24f3ee7dd07e91ddc5f4d4de8",
+        "cpuBytes": 0
       }
     },
     {
@@ -48,7 +51,8 @@
       "file": {
         "name": "gemma-4-12b-it-BF16.gguf",
         "bytes": 23832066656,
-        "sha256": "5a5eefea73350705c6753105b725a51301d653e8d6646173db29a7e8da8e6efd"
+        "sha256": "5a5eefea73350705c6753105b725a51301d653e8d6646173db29a7e8da8e6efd",
+        "cpuBytes": 0
       }
     }
   ]

@@ -7,7 +7,10 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.EmbeddedLlm;
 
-/// <summary>One file of a catalog build: its name in the repository, its exact size and its SHA-256 (lowercase hex).</summary>
+/// <summary>
+/// One file of a catalog build: its name in the repository, its exact size and its SHA-256 (lowercase hex), and for a weights file the bytes
+/// llama.cpp keeps in system memory (<see cref="CpuBytes"/>, 2026-12-11).
+/// </summary>
 public sealed class CatalogFileEntry
 {
     public string Name { get; set; } = "";
@@ -15,6 +18,13 @@ public sealed class CatalogFileEntry
     public long Bytes { get; set; }
 
     public string Sha256 { get; set; } = "";
+
+    /// <summary>
+    /// The weights file's input layer, which llama.cpp keeps in system memory (2026-12-11, plan Item #6): <c>tools/ModelCatalog.cs measure</c> reads each
+    /// file's tensor table at its pinned revision; null (left out) when not measured, and the fit then counts the whole file.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? CpuBytes { get; set; }
 }
 
 /// <summary>A repository's drafter: a file and its kind, <c>mtp</c> (the default) or <c>dflash</c>.</summary>
@@ -283,7 +293,7 @@ public static partial class EmbeddedCatalogFile
         return JsonSerializer.Serialize(file, EmbeddedCatalogJsonContext.Default.CatalogRepoFile).Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
     }
 
-    private static EmbeddedFile ToFile(CatalogFileEntry entry) => new(entry.Name, entry.Bytes, entry.Sha256);
+    private static EmbeddedFile ToFile(CatalogFileEntry entry) => new(entry.Name, entry.Bytes, entry.Sha256) { CpuBytes = entry.CpuBytes is >= 0 and var cpu && cpu <= entry.Bytes ? cpu : null };
 
     /// <summary>The file's card: its own (Item #18) when it carries one, else the built-in card it names; null for neither.</summary>
     private static SamplingCard? CardOf(CatalogRepoFile file) =>

@@ -13,7 +13,7 @@
     "bytes": 251939328,
     "sha256": "7272d97595f0d4c74bd7b623492b7dbdaafd8b7c72f329a8270ba4eca68f768a"
   },
-  "notes": "Joined 2026-09-29. F16 projector, root MTP drafter. Sampling: Gemma 4's card.",
+  "notes": "Joined 2026-09-29. F16 projector, root MTP drafter. Sampling: Gemma 4\u0027s card.",
   "builds": [
     {
       "id": "gemma-4-26b-a4b-qat",
@@ -21,7 +21,8 @@
       "file": {
         "name": "gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf",
         "bytes": 14249047104,
-        "sha256": "a7c5bc715f5ff8e99a3e8901ce7d2b42b402c669bf24f7c5250747633d0f5891"
+        "sha256": "a7c5bc715f5ff8e99a3e8901ce7d2b42b402c669bf24f7c5250747633d0f5891",
+        "cpuBytes": 0
       }
     }
   ]

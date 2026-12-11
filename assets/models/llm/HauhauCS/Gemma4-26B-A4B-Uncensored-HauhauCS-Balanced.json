@@ -8,7 +8,7 @@
     "bytes": 1193058368,
     "sha256": "9422eeb070cc7f6e412d34d03e2fb4693bb90dcdba4a0294150de28a04f4e12c"
   },
-  "notes": "Q4/Q5/Q6_K_P, joined 2026-09-29. No drafter shipped. Sampling: Gemma 4's card (its own card the same).",
+  "notes": "Q4/Q5/Q6_K_P, joined 2026-09-29. No drafter shipped. Sampling: Gemma 4\u0027s card (its own card the same).",
   "builds": [
     {
       "id": "gemma-4-26b-a4b-uncensored",
@@ -16,7 +16,8 @@
       "file": {
         "name": "Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-Q4_K_P.gguf",
         "bytes": 16916915296,
-        "sha256": "295121f61edeedaa8604bcaf3171831981c546c3a10a210cea87dc992eb429ae"
+        "sha256": "295121f61edeedaa8604bcaf3171831981c546c3a10a210cea87dc992eb429ae",
+        "cpuBytes": 0
       }
     },
     {
@@ -25,7 +26,8 @@
       "file": {
         "name": "Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-Q5_K_P.gguf",
         "bytes": 19317146976,
-        "sha256": "11bbd396b30cccfcf16eb76383ad9e743d68b3983742daa4b2b2731f77cafa15"
+        "sha256": "11bbd396b30cccfcf16eb76383ad9e743d68b3983742daa4b2b2731f77cafa15",
+        "cpuBytes": 0
       }
     },
     {
@@ -34,7 +36,8 @@
       "file": {
         "name": "Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-Q6_K_P.gguf",
         "bytes": 22758955104,
-        "sha256": "e468cbb7ec1a58dd341475eccb9614d3bc2423aadca40ac6caf887bcfc637349"
+        "sha256": "e468cbb7ec1a58dd341475eccb9614d3bc2423aadca40ac6caf887bcfc637349",
+        "cpuBytes": 0
       }
     }
   ]

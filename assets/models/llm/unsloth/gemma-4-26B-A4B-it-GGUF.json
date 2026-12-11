@@ -13,7 +13,7 @@
     "bytes": 461766816,
     "sha256": "6326fb9f5e487aa8dcdd313a091e3c67724cb2a666ec3b7d2895b5b26d93ed1b"
   },
-  "notes": "The MoE (4B active of 26B), UD-Q4/Q5/Q6_K_XL, joined 2026-09-29 (the user's picks). F16 projector, root MTP drafter. Sampling: Gemma 4's card.",
+  "notes": "The MoE (4B active of 26B), UD-Q4/Q5/Q6_K_XL, joined 2026-09-29 (the user\u0027s picks). F16 projector, root MTP drafter. Sampling: Gemma 4\u0027s card.",
   "builds": [
     {
       "id": "gemma-4-26b-a4b",
@@ -21,7 +21,8 @@
       "file": {
         "name": "gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf",
         "bytes": 17010980576,
-        "sha256": "ef728c8e0c337fd1067b947af006e38a9ef2419e56feced4fd29b4bf0636e30c"
+        "sha256": "ef728c8e0c337fd1067b947af006e38a9ef2419e56feced4fd29b4bf0636e30c",
+        "cpuBytes": 0
       }
     },
     {
@@ -30,7 +31,8 @@
       "file": {
         "name": "gemma-4-26B-A4B-it-UD-Q5_K_XL.gguf",
         "bytes": 21217769184,
-        "sha256": "d7553b64566bcb0b8b7d712e12e80213f3f02e756ab17099628925ce2e39e597"
+        "sha256": "d7553b64566bcb0b8b7d712e12e80213f3f02e756ab17099628925ce2e39e597",
+        "cpuBytes": 0
       }
     },
     {
@@ -39,7 +41,8 @@
       "file": {
         "name": "gemma-4-26B-A4B-it-UD-Q6_K_XL.gguf",
         "bytes": 23295391456,
-        "sha256": "b01ee10a1423c17f9c4384f1fc569726b8782c5403557ff138ceb9468ca49d6b"
+        "sha256": "b01ee10a1423c17f9c4384f1fc569726b8782c5403557ff138ceb9468ca49d6b",
+        "cpuBytes": 0
       }
     }
   ]

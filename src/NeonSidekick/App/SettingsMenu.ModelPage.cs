@@ -125,6 +125,7 @@ internal sealed partial class SettingsMenu
             string words = downloading ? DownloadWordsOf(embedded.ModelsDirectory, model) ?? EmbeddedLlmText.StateDownloading
                 : installed ? EmbeddedLlmText.StateInstalled
                 : state.Kind == EmbeddedModelStateKind.Partial ? EmbeddedLlmText.StatePartial(state.Percent)
+                : state.IsOutdated ? EmbeddedLlmText.StateUpdate(embedded.BytesToDownload(model, effective.EmbeddedDrafter))   // 2026-12-11, Item #5
                 : EmbeddedLlmText.StateDownload(embedded.BytesToDownload(model, effective.EmbeddedDrafter));
             string status = EmbeddedLlmText.ModelStatusLine(fit.Value.Mark?.Invoke(model), fit.Value.Context?.Invoke(model), words, EmbeddedModelCatalog.TotalBytes(model));
 
@@ -158,6 +159,11 @@ internal sealed partial class SettingsMenu
                 if (state.Kind == EmbeddedModelStateKind.Partial)
                 {
                     acts.Add((ModelAct.RemovePartial, RemovePartialRow));
+                }
+
+                if (state.IsOutdated)
+                {
+                    acts.Add((ModelAct.Remove, EmbeddedLlmText.RemoveFreesRow(embedded.FreedBytes(model), SharedStays(embedded, model))));   // the old copy (2026-12-11, Item #5)
                 }
             }
 

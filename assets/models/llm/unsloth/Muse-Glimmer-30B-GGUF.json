@@ -14,7 +14,7 @@
     "sha256": "27d9a805fa29b943cfb6ad4843367cd4eaaaf06bd452d8cc3e00a2cd18a677bc",
     "kind": "dflash"
   },
-  "notes": "Meta's Muse Glimmer 30B (2026-09-30, the user's pick): a dense 30B with its own perception encoder; the pinned llama.cpp knows muse-glimmer, its projector and its <atem:function_calls> tool calls. No F16 projector, so Q8_0 (2 GB; BF16 is 3.85 GB), the user's pick. The drafter is DFlash, not MTP (dflash-kquant.gguf, measured 3.1x on an RTX 5090 by Meta's card). Sampling: Meta's card (1.0, 0.95, 64). esatapedico's NVFP4 tiers wait for llama.cpp#27178.",
+  "notes": "Meta\u0027s Muse Glimmer 30B (2026-09-30, the user\u0027s pick): a dense 30B with its own perception encoder; the pinned llama.cpp knows muse-glimmer, its projector and its \u003Catem:function_calls\u003E tool calls. No F16 projector, so Q8_0 (2 GB; BF16 is 3.85 GB), the user\u0027s pick. The drafter is DFlash, not MTP (dflash-kquant.gguf, measured 3.1x on an RTX 5090 by Meta\u0027s card). Sampling: Meta\u0027s card (1.0, 0.95, 64). esatapedico\u0027s NVFP4 tiers wait for llama.cpp#27178.",
   "builds": [
     {
       "id": "muse-glimmer-30b",
@@ -22,7 +22,8 @@
       "file": {
         "name": "Muse-Glimmer-30B-UD-Q4_K_XL.gguf",
         "bytes": 15878222368,
-        "sha256": "82bece304887a313ece08400bc030f6066c7bff5b906b0cd40308ec8a409fd38"
+        "sha256": "82bece304887a313ece08400bc030f6066c7bff5b906b0cd40308ec8a409fd38",
+        "cpuBytes": 756467712
       }
     },
     {
@@ -31,7 +32,8 @@
       "file": {
         "name": "Muse-Glimmer-30B-UD-Q5_K_XL.gguf",
         "bytes": 21789618976,
-        "sha256": "97a66c4b41d9e778af7cdfa43508e08dbf765fb5049b740c69ad815e5191c637"
+        "sha256": "97a66c4b41d9e778af7cdfa43508e08dbf765fb5049b740c69ad815e5191c637",
+        "cpuBytes": 1103182080
       }
     }
   ]

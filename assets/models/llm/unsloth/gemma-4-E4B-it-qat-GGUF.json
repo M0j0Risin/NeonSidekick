@@ -13,7 +13,7 @@
     "bytes": 59678016,
     "sha256": "423074e537504b4f9ec5eafed5c639fac82c96631626efccacdd3c4039b20605"
   },
-  "notes": "Joined 2026-09-29. Sampling: Gemma 4's card.",
+  "notes": "Joined 2026-09-29. Sampling: Gemma 4\u0027s card.",
   "builds": [
     {
       "id": "gemma-4-e4b-qat",
@@ -21,7 +21,8 @@
       "file": {
         "name": "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
         "bytes": 4215695776,
-        "sha256": "df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3"
+        "sha256": "df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3",
+        "cpuBytes": 1585446912
       }
     }
   ]

@@ -48,7 +48,8 @@ public sealed class EmbeddedCatalogFileTests
     {
         var gemma = EmbeddedModelCatalog.Find("gemma-4-12b")!;
         Assert.Equal(("Gemma 4 12B", "UD-Q4_K_XL", "unsloth/gemma-4-12b-it-GGUF", Hex40), (gemma.Display, gemma.Quant, gemma.Repository, gemma.Revision));
-        Assert.Equal(new EmbeddedFile("gemma-4-12b-it-UD-Q4_K_XL.gguf", 7_366_423_360, "90fd944d227e9d9b68e7e2c7d5b57b79d4c66ed521b0919fbbd932cf834f6f8e"), gemma.Model);
+        Assert.Equal(new EmbeddedFile("gemma-4-12b-it-UD-Q4_K_XL.gguf", 7_366_423_360, "90fd944d227e9d9b68e7e2c7d5b57b79d4c66ed521b0919fbbd932cf834f6f8e") { CpuBytes = 0 }, gemma.Model);   // tied embeddings: all on the GPU (2026-12-11)
+        Assert.Equal(1_614_807_040, EmbeddedModelCatalog.Find("gemma-4-e2b")!.CatalogCpuBytes);   // E2B's per-layer embeddings, measured (2026-12-11, plan Item #6)
         Assert.Equal(new EmbeddedFile("mmproj-F16.gguf", 175_115_840, "91f086971e56d7a7d8d39e271873fccdb49541bd259d6e02c401a4f1cb7a219e"), gemma.Mmproj);
         Assert.Equal("mtp-gemma-4-12b-it.gguf", gemma.Drafter!.Name);
         Assert.Equal(SamplingCards.Gemma4, gemma.Card);
@@ -180,7 +181,7 @@ public sealed class EmbeddedCatalogFileTests
             Display = model.Display,
             Card = model.Card!.Name,
             Mmproj = new CatalogFileEntry { Name = model.Mmproj!.Name, Bytes = model.Mmproj!.Bytes, Sha256 = model.Mmproj!.Sha256 },
-            Builds = [new CatalogBuild { Id = model.Id, Quant = model.Quant, File = new CatalogFileEntry { Name = model.Model.Name, Bytes = model.Model.Bytes, Sha256 = model.Model.Sha256 } }],
+            Builds = [new CatalogBuild { Id = model.Id, Quant = model.Quant, File = new CatalogFileEntry { Name = model.Model.Name, Bytes = model.Model.Bytes, Sha256 = model.Model.Sha256, CpuBytes = model.Model.CpuBytes } }],
         };
 
         var (models, problems) = EmbeddedCatalogFile.Load(new Dictionary<string, string> { [model.Repository + ".json"] = EmbeddedCatalogFile.Write(file) });

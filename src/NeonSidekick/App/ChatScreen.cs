@@ -1773,7 +1773,7 @@ internal sealed partial class ChatScreen
         _shellContainer = shellContainer;
         if (shellContainer is not null)
         {
-            shellContainer.Notice += QueueShellNotice;
+            shellContainer.Notice += QueueIsolationNotice;
             // The worker's grants ahead (the start's, a /cwd's new folder) show as a launch's do: the lower rule's item, and the grants notice
             // ahead of the run's first grant (2026-12-01, the live check: nothing set this, so a grant ahead ran silently).
             shellContainer.Preparing = ShellPreparingFor;
@@ -7847,6 +7847,12 @@ internal sealed partial class ChatScreen
         _memory = new MemoryStore(_settings.ProfileDirectory);
         // The private conversation's crash record is the profile's (2026-12-09, Item #5): a switch ends a private conversation before it binds.
         _private.Record = new PrivateRecord(_settings.ProfileDirectory, _time);
+        // The embedded service's measured budgets and contexts are the profile's (2026-12-11, plan Items #3 and #7).
+        if (_session.Embedded is { } fitEmbedded)
+        {
+            fitEmbedded.FitMemory = NeonSidekick.EmbeddedLlm.EmbeddedFitMemory.Load(_settings.ProfileDirectory);
+        }
+
         _persona = new PersonaFile(_settings.ProfileDirectory);
         _operata = new OperataFile(_settings.ProfileDirectory);
         _vocalia = new VocaliaFile(_settings.ProfileDirectory);
@@ -15714,7 +15720,9 @@ internal sealed partial class ChatScreen
             && EmbeddedLlm.EmbeddedModelCatalog.Find(effective.LlmModel, embedded.Catalog) is { } named
             && !embedded.State(named).IsInstalled
             && _menu.CanShowMenus()
-            && await _menu.ConfirmAsync(EmbeddedLlm.EmbeddedLlmText.InstallQuestion(named, embedded.RuntimeBytesToDownload(effective), embedded.BytesToDownload(named, effective.EmbeddedDrafter)), cancellationToken).ConfigureAwait(false))
+            && await _menu.ConfirmAsync(embedded.State(named).IsOutdated   // a copy the catalog has since replaced (2026-12-11, Item #5)
+                ? EmbeddedLlm.EmbeddedLlmText.UpdateQuestion(named, embedded.RuntimeBytesToDownload(effective), embedded.BytesToDownload(named, effective.EmbeddedDrafter))
+                : EmbeddedLlm.EmbeddedLlmText.InstallQuestion(named, embedded.RuntimeBytesToDownload(effective), embedded.BytesToDownload(named, effective.EmbeddedDrafter)), cancellationToken).ConfigureAwait(false))
         {
             await StartEmbeddedDownloadAsync(named, () => ConnectLlmAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
             return;
@@ -15900,6 +15908,13 @@ internal sealed partial class ChatScreen
 
         if (!embedded.State(model).IsInstalled)
         {
+            // A copy the catalog has since replaced (2026-12-11, plan Item #5): asked first, since the old file goes before the download.
+            if (embedded.State(model).IsOutdated && _menu.CanShowMenus()
+                && !await _menu.ConfirmAsync(EmbeddedLlm.EmbeddedLlmText.UpdateQuestion(model, embedded.RuntimeBytesToDownload(_effective()), embedded.BytesToDownload(model, _effective().EmbeddedDrafter)), cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
+
             if (!(_jobs.Running(BackgroundJobKind.EmbeddedDownload) && string.Equals(_downloading?.Id, model.Id, StringComparison.Ordinal))
                 && reasoning && _overriddenBy(SettingsField.LlmUrl) is null)
             {
@@ -16371,6 +16386,16 @@ internal sealed partial class ChatScreen
     private void ReportLlm(bool quiet = false)
     {
         JoinUsedServer();   // 2026-12-09, Item #6: a self-hosted server used joins the list (nothing without an endpoint)
+        if (_session.TakeFitNote() is { } fitNote)
+        {
+            // Embedded VRAM budget fit's retries (2026-12-11, Item #3): first and whatever quiet is (the start's report is quiet), taken once so a redraw
+            // never repeats it.
+            foreach (string line in fitNote.Split('\n'))
+            {
+                _transcript.Notice(NoticeGlyphs.Llm + line);
+            }
+        }
+
         if (_session.Endpoint is null)
         {
             var effective = _effective();

@@ -31,6 +31,14 @@ public sealed record HfQuantSet(IReadOnlyList<HfQuant> Quants, IReadOnlyList<HfF
 
     /// <summary>The smallest drafter's size (0 with none or no size).</summary>
     public long DrafterBytes => Drafters.Where(f => f.Bytes is not null).Select(f => f.Bytes!.Value).DefaultIfEmpty(0).Min();
+
+    /// <summary>
+    /// The kind of the smallest drafter, the one <see cref="DrafterBytes"/> counts (2026-12-11, plan Item #6): DFlash by its name
+    /// (<see cref="HfInstall.IsDFlash"/>), else MTP; its draft context follows it (<see cref="EmbeddedLlm.LlamaArguments.DraftContextMiB(EmbeddedLlm.DraftKind)"/>).
+    /// </summary>
+    public EmbeddedLlm.DraftKind DrafterKind => Drafters.Where(f => f.Bytes is not null).MinBy(f => f.Bytes!.Value) is { } smallest && HfInstall.IsDFlash(smallest.Path)
+        ? EmbeddedLlm.DraftKind.DFlash
+        : EmbeddedLlm.DraftKind.Mtp;
 }
 
 /// <summary>

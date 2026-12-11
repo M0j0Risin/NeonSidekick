@@ -33,11 +33,78 @@ public sealed class HfKvTests
     }
 
     [Fact]
-    public void Hybrid_TheMtpLayers_HoldKvToo()
+    public void Hybrid_TheMtpLayers_HoldNoKv_InTheMainContext()
     {
-        // 41 blocks with 1 MTP: 40 main → 10 full attention, plus the MTP layer = 11 × 2 heads × 512 × 2.
-        Assert.Equal(new HfKvShape(11 * 2048, 0), HfKv.Of(HfTestData.Qwen35MoeMtp().Header()));
+        // 41 blocks with 1 MTP: 40 main → 10 full attention = 10 × 2 heads × 512 × 2. The MTP layer's cache is the draft context's alone
+        // (2026-12-11, plan Item #6: llama.cpp b13146 logs "10 layers" for Qwen4's 11; 11 counted until then, the layer twice).
+        Assert.Equal(new HfKvShape(10 * 2048, 0), HfKv.Of(HfTestData.Qwen35MoeMtp().Header()));
     }
+
+    /// <summary>
+    /// Qwen4's shape (2026-12-11, plan Item #6), from its header's keys (neon-neon-20261211-095047.log): 10 attention layers of 2 KV heads × (256 + 256) × 2 B,
+    /// plus the indexer's raw and pooled key, 128 × 2 × 2 B = 512 B a layer: 25,600 B a token at f16, as the log's 6,235 + 1,558.75 MiB at 319,232 cells;
+    /// the indexer's scores add 8 KiB a token at any precision. The MTP layer (blk.40) holds none.
+    /// </summary>
+    [Fact]
+    public void Qwen4_CountsTenLayers_AndTheIndexersCache()
+    {
+        var header = Qwen4Header();
+        var shape = HfKv.Of(header)!;
+        Assert.Equal(new HfKvShape(25_600, 0, 8192), shape);
+        Assert.Contains("qwen4exp", HfKv.IntervalHybrids);
+        Assert.Equal(25_600 + 8192, shape.PerToken(1.0));
+        Assert.Equal((25_600 * 0.53125) + 8192, shape.PerToken(0.53125));   // q8_0's share scales the cache, never the compute
+
+        // The log's cache at 319,232 cells: 6,235 MiB of KV and 1,558.75 MiB of indexer keys.
+        Assert.Equal((6235.0 + 1558.75) * 1_048_576, 25_600.0 * 319_232);
+
+        // Room for 11,433 MiB (the plan's sum at 97 % on 32,187 MiB) holds about 354k at f16.
+        long? context = HfKv.Context(shape, 11_433L << 20, KvPrecision.Sixteen, 1_048_576);
+        Assert.InRange(context!.Value, 350_000, 360_000);
+        Assert.True(context <= 381_440);   // under what the load measured
+    }
+
+    /// <summary>
+    /// Qwen3.8 27B's shape (2026-12-11, plan Item #6, neon-neon-20261210-225144.log: <c>qwen35</c>, 65 blocks, nextn 1, 246,528 cells, 16 layers,
+    /// 8,185.50 MiB at q8_0): 16 layers holding KV, 2,176 B a layer a token at q8_0, so 4,096 at f16; 17 were counted until then.
+    /// </summary>
+    [Fact]
+    public void Qwen38_CountsSixteenLayers_AsTheLogsCache()
+    {
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "qwen35")
+            .U32("qwen35.block_count", 65)
+            .U32("qwen35.nextn_predict_layers", 1)
+            .U32("qwen35.full_attention_interval", 4)
+            .U32("qwen35.attention.head_count", 24)
+            .U32("qwen35.attention.head_count_kv", 4)
+            .U32("qwen35.attention.key_length", 256)
+            .U32("qwen35.attention.value_length", 256)
+            .Header();
+        var shape = HfKv.Of(header)!;
+        Assert.Equal(16 * 4 * 512 * 2, shape.FullBytesPerToken);   // 16 layers
+        Assert.Equal(8_185.50 * 1_048_576, 16 * 2_176.0 * 246_528);   // the log's q8_0 cache: 2,176 B a layer a token
+        Assert.Equal(2_176.0, 4 * 512 * 2 * EmbeddedKvCache.Factor(KvPrecision.Eight));
+    }
+
+    /// <summary>Qwen4 35B A3B's header keys that shape its cache, as the user's UD-Q2_K_XL file has them.</summary>
+    internal static GgufHeader Qwen4Header() => new HfTestData.Gguf()
+        .Str("general.architecture", "qwen4exp")
+        .U32("qwen4exp.block_count", 41)
+        .U32("qwen4exp.context_length", 1_048_576)
+        .U32("qwen4exp.embedding_length", 2048)
+        .U32("qwen4exp.attention.head_count", 16)
+        .U32("qwen4exp.attention.head_count_kv", 2)
+        .U32("qwen4exp.attention.key_length", 256)
+        .U32("qwen4exp.attention.value_length", 256)
+        .U32("qwen4exp.nextn_predict_layers", 1)
+        .U32("qwen4exp.full_attention_interval", 4)
+        .Bools("qwen4exp.attention.recurrent_layers", [.. Enumerable.Range(0, 41).Select(i => i < 40 && (i + 1) % 4 != 0)])
+        .U32("qwen4exp.attention.indexer.head_count", 4)
+        .U32("qwen4exp.attention.indexer.key_length", 128)
+        .U32("qwen4exp.attention.indexer.top_k", 2048)
+        .U32s("qwen4exp.attention.compress_ratios", [.. Enumerable.Range(0, 41).Select(i => (uint)((i + 1) % 4 == 0 || i == 40 ? 4 : 0))])
+        .Header();
 
     [Fact]
     public void Hybrid_RecurrentLayers_OverrideTheInterval()

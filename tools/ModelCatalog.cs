@@ -12,9 +12,13 @@
 //     dotnet run tools/ModelCatalog.cs -- update <owner/repo> [--dry-run]
 //         moves the file to the repository's latest commit and reads every listed file again, printing what changed.
 //     dotnet run tools/ModelCatalog.cs -- check
-//         every file of every catalog file against Hugging Face at its pinned commit (size and SHA-256); exit 1 on a mismatch. No writes.
+//         every file of every catalog file against Hugging Face at its pinned commit (size and SHA-256, and a weights file's cpuBytes); exit 1 on a
+//         mismatch. No writes.
+//     dotnet run tools/ModelCatalog.cs -- measure <owner/repo> | --all
+//         reads each weights file's tensor table at its pinned commit (one ranged, streamed GET, closed at the table's end) and writes its
+//         "cpuBytes": the input layer llama.cpp keeps in system memory (2026-12-11, plan Item #6). Never moves a revision. add and update fill it too.
 //     dotnet run tools/ModelCatalog.cs -- --self-test
-//         the projector, drafter and quant picks and the merge over a canned listing; no network.
+//         the projector, drafter and quant picks, the merge and the input-layer split over a canned listing; no network.
 //
 // Outputs: the JSON files only (committed). After a change: build and run the tests (EmbeddedCatalogFileTests holds every file to loading clean).
 
@@ -22,6 +26,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.Gguf;
 using NeonSidekick.Llm;
 
 const string Api = "https://huggingface.co/api/models/";
@@ -34,6 +39,7 @@ try
             "add" => await AddAsync(args[1..]),
             "update" => await UpdateAsync(args[1..]),
             "check" => await CheckAsync(),
+            "measure" => await MeasureCommandAsync(args[1..]),
             "--self-test" => SelfTest(),
             _ => Usage(),
         };
@@ -47,7 +53,7 @@ catch (CatalogToolException ex)
 static int Usage()
 {
     Console.Error.WriteLine("usage: dotnet run tools/ModelCatalog.cs -- add <owner/repo> --quant <q> [--quant …] [--display \"…\"] [--card \"…\"] [--id <prefix>] [--revision <sha>]");
-    Console.Error.WriteLine("       dotnet run tools/ModelCatalog.cs -- update <owner/repo> [--dry-run] | check | --self-test");
+    Console.Error.WriteLine("       dotnet run tools/ModelCatalog.cs -- update <owner/repo> [--dry-run] | measure <owner/repo>|--all | check | --self-test");
     return 2;
 }
 
@@ -104,6 +110,7 @@ static async Task<int> AddAsync(string[] rest)
     }
 
     var file = Build(listing, quants, display ?? existing?.Display, card ?? existing?.Card, prefix, existing);
+    await MeasureAsync(http, file, onlyMissing: true);
     Save(path, file);
     Console.WriteLine($"wrote {path}: {file.Builds.Count} builds, card {file.Card}, projector {file.Mmproj!.Name}, drafter {file.Drafter?.Name ?? "none"}");
     return 0;
@@ -133,7 +140,8 @@ static async Task<int> UpdateAsync(string[] rest)
             changes++;
         }
 
-        return new CatalogFileEntry { Name = name, Bytes = now.Bytes, Sha256 = now.Sha256 };
+        // An unchanged file keeps its measure (2026-12-11); a changed one is measured again.
+        return new CatalogFileEntry { Name = name, Bytes = now.Bytes, Sha256 = now.Sha256, CpuBytes = now.Sha256 == old.Sha256 ? old.CpuBytes : null };
     }
 
     file.Revision = listing.Revision;
@@ -160,6 +168,7 @@ static async Task<int> UpdateAsync(string[] rest)
     Console.WriteLine(changes == 0 ? "  every file unchanged" : $"  {changes} files changed");
     if (!dry)
     {
+        await MeasureAsync(http, file, onlyMissing: true);
         Save(path, file);
     }
 
@@ -195,10 +204,120 @@ static async Task<int> CheckAsync()
 
             Console.WriteLine($"{verdict,-8} {file.Repository}/{name}");
         }
+
+        // The measured input bytes (2026-12-11): each build's weights read again at their pin.
+        foreach (var build in file.Builds)
+        {
+            var entries = build.Parts is { Count: > 0 } parts ? parts : [build.File!];
+            if (entries.All(e => e.CpuBytes is null))
+            {
+                continue;
+            }
+
+            var tables = new List<IReadOnlyList<GgufTensorInfo>>();
+            foreach (var entry in entries)
+            {
+                tables.Add(await TableAsync(http, file.Repository, build.Revision ?? file.Revision, entry.Name));
+            }
+
+            var measured = SplitInputBytes(tables);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                bool same = entries[i].CpuBytes == measured[i];
+                bad += same ? 0 : 1;
+                Console.WriteLine($"{(same ? "OK" : "CPU " + measured[i]),-8} {file.Repository}/{entries[i].Name} cpuBytes");
+            }
+        }
     }
 
     Console.WriteLine($"{files} files, {bad} mismatched");
     return bad == 0 ? 0 : 1;
+}
+
+// ── cpuBytes (2026-12-11, plan Item #6): the weights' input layer, which llama.cpp keeps in system memory ─────────────────────────────
+
+static async Task<int> MeasureCommandAsync(string[] rest)
+{
+    if (rest.Length == 0)
+    {
+        return Usage();
+    }
+
+    var paths = rest[0] == "--all"
+        ? Directory.EnumerateFiles(CatalogRoot(), "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToList()
+        : [FileFor(rest[0])];
+    using var http = Client();
+    foreach (string path in paths)
+    {
+        var file = File.Exists(path) ? Read(path) : throw new CatalogToolException("no catalog file at " + path);
+        string revision = file.Revision;
+        await MeasureAsync(http, file, onlyMissing: false);
+        if (file.Revision != revision)
+        {
+            throw new CatalogToolException("a revision moved");   // never: the measure reads at the pins
+        }
+
+        Save(path, file);
+    }
+
+    return 0;
+}
+
+/// <summary>Every build's weights files measured at their pins (each build's own revision, else the file's); <paramref name="onlyMissing"/> skips measured ones.</summary>
+static async Task MeasureAsync(HttpClient http, CatalogRepoFile file, bool onlyMissing)
+{
+    foreach (var build in file.Builds)
+    {
+        var entries = build.Parts is { Count: > 0 } parts ? parts : [build.File!];
+        if (onlyMissing && entries.All(e => e.CpuBytes is not null))
+        {
+            continue;
+        }
+
+        string revision = build.Revision ?? file.Revision;
+        var tables = new List<IReadOnlyList<GgufTensorInfo>>();
+        foreach (var entry in entries)
+        {
+            tables.Add(await TableAsync(http, file.Repository, revision, entry.Name));
+        }
+
+        var bytes = SplitInputBytes(tables);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            entries[i].CpuBytes = bytes[i];
+            Console.WriteLine($"  {file.Repository}/{entries[i].Name}: cpuBytes {bytes[i]} ({bytes[i] / 1_048_576.0:0.##} MiB)");
+        }
+    }
+}
+
+/// <summary>One file's tensor table at <paramref name="revision"/>: a ranged GET read as it streams and closed at the table's end.</summary>
+static async Task<IReadOnlyList<GgufTensorInfo>> TableAsync(HttpClient http, string repository, string revision, string name)
+{
+    const long cap = 64L << 20;
+    string url = "https://huggingface.co/" + repository + "/resolve/" + revision + "/" + string.Join('/', name.Split('/').Select(Uri.EscapeDataString));
+    using var request = new HttpRequestMessage(HttpMethod.Get, url);
+    request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, cap - 1);
+    using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+    if (!response.IsSuccessStatusCode)
+    {
+        throw new CatalogToolException($"{repository}/{name}: Hugging Face answered {(int)response.StatusCode}");
+    }
+
+    using var stream = new BufferedStream(await response.Content.ReadAsStreamAsync(), 64 * 1024);
+    var data = GgufReader.Read(stream, cap);
+    return data is { TensorsComplete: true } ? data.Tensors : throw new CatalogToolException($"{repository}/{name}: the tensor table didn't read whole");
+}
+
+/// <summary>
+/// Each part's input bytes (the app's <see cref="GgufReader.InputBytes"/>), the tied-embedding rule read across every part: with an output.weight in
+/// any part, token_embd stays in system memory wherever it sits. An unknown tensor type is an error, never a guess.
+/// </summary>
+static long[] SplitInputBytes(IReadOnlyList<IReadOnlyList<GgufTensorInfo>> parts)
+{
+    bool ownOutput = parts.Any(p => p.Any(t => t.Name == "output.weight"));
+    var marker = new GgufTensorInfo("output.weight", 0, [1]);
+    return [.. parts.Select(p => GgufReader.InputBytes(ownOutput && !p.Any(t => t.Name == "output.weight") ? [.. p, marker] : p)
+        ?? throw new CatalogToolException("a tensor type the reader doesn't know"))];
 }
 
 static HttpClient Client()
@@ -382,6 +501,17 @@ static int SelfTest()
         "a split quant's parts, in order, with their folder");
     var (models, problems) = EmbeddedCatalogFile.Load(new Dictionary<string, string> { [split.Repository + ".json"] = EmbeddedCatalogFile.Write(split) });
     Expect(problems.Count == 0 && models.Count == 3 && models.Any(m => m.Parts.Count == 2 && m.Model.Bytes == 200), "the app's loader takes it, the split whole");
+    // The input layer split across parts (2026-12-11): token_embd in part 1 counted because part 1 has output.weight; per_layer_token_embd in part 2.
+    GgufTensorInfo T(string n, uint type, params long[] dims) => new(n, type, dims);
+    var bytes = SplitInputBytes([
+        [T("token_embd.weight", 20, 2048, 1024), T("output.weight", 14, 2048, 1024), T("blk.0.attn_q.weight", 12, 2048, 2048)],
+        [T("per_layer_token_embd.weight", 20, 8192, 4096)]]);
+    Expect(bytes.SequenceEqual([2048L * 1024 / 32 * 18, 8192L * 4096 / 32 * 18]), "each part's input layer, the tied rule across the parts");
+    var tied = SplitInputBytes([[T("token_embd.weight", 20, 2048, 1024)], [T("per_layer_token_embd.weight", 20, 8192, 4096)]]);
+    Expect(tied.SequenceEqual([0L, 8192L * 4096 / 32 * 18]), "no output.weight anywhere: token_embd is the GPU's too");
+    var entry = new CatalogFileEntry { Name = "x.gguf", Bytes = 10, Sha256 = Hash('a'), CpuBytes = 4 };
+    var round = EmbeddedCatalogFile.Write(new CatalogRepoFile { Repository = "o/r", Revision = new string('1', 40), Display = "X", Card = "Gemma 4", Mmproj = file.Mmproj, Builds = [new CatalogBuild { Id = "x", Quant = "Q4", File = entry }] });
+    Expect(round.Contains("\"cpuBytes\": 4", StringComparison.Ordinal), "cpuBytes is written");
     Console.WriteLine(failures == 0 ? "self-test passed" : failures + " failed");
     return failures == 0 ? 0 : 1;
 }

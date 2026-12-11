@@ -103,12 +103,25 @@ public static class LlamaArguments
     /// <para>The draft context keeps the main micro-batch and an f16 cache (the user's pick, option B: precision and speed over memory). Measured
     /// that day through the server (8-bit main cache, 131k, a fresh 44k-token prompt, three runs): <c>--spec-draft-n-ubatch 512</c> cut its compute
     /// buffer to 196 MiB for prompt reading 3,265 → 3,172 tok/s (−2.8%); an 8-bit draft cache (<c>-ctkd</c>/<c>-ctvd</c>) shrank its cache by 240 MiB
-    /// and grew its compute buffer by 560. Neither is passed.</para> Pinned.
+    /// and grew its compute buffer by 560. Neither is passed.</para> Pinned. MTP's since 2026-12-11 (<see cref="DraftContextMiB(DraftKind)"/>).
     /// </summary>
-    public const int DraftContextMiB = 1344;
+    public const int MtpDraftContextMiB = 1344;
 
     /// <summary>
-    /// The draft model's share of the margin (2026-12-02): <see cref="DraftContextMiB"/> and a drafter file's size, or nothing without drafting.
+    /// A DFlash drafter's draft context beyond its file, in MiB (2026-12-11, plan Item #6, the user's log neon-neon-20261211-095047): 2,046 MiB measured
+    /// on Qwen4 35B A3B's Q8_0 DFlash drafter at <c>-ub 2048</c> (KV 20, compute 2,026), where the MTP head's 1,344 had been counted, so 700 MiB fed the
+    /// spills. The compute is mostly the drafter's logits buffer, <c>-ub</c> × its vocabulary × 4 B: 1,940 of Qwen4's 2,026 (248,320 tokens). Muse
+    /// Glimmer's DFlash drafter (202,048 tokens) would take about 1,680, so 2,048 overcounts it by about 360 MiB: cautious, and no log of it exists to pin.
+    /// Pinned.
+    /// </summary>
+    public const int DFlashDraftContextMiB = 2048;
+
+    /// <summary>The draft context <paramref name="kind"/> takes beyond any drafter file (2026-12-11): <see cref="MtpDraftContextMiB"/> or <see cref="DFlashDraftContextMiB"/>.</summary>
+    public static int DraftContextMiB(DraftKind kind) => kind == DraftKind.DFlash ? DFlashDraftContextMiB : MtpDraftContextMiB;
+
+    /// <summary>
+    /// The draft model's share of the margin (2026-12-02): <see cref="DraftContextMiB(DraftKind)"/> (by the launch's kind since 2026-12-11) and a drafter
+    /// file's size, or nothing without drafting.
     /// The probe's margin and the server's <c>--fit-target</c> both add it (<see cref="ServerFitTargetMiB"/>), so a budget means the whole GPU.
     /// </summary>
     public static int DraftMarginMiB(LlamaLaunch launch, long drafterBytes)
@@ -120,7 +133,7 @@ public static class LlamaArguments
         }
 
         long file = launch.DrafterPath is not null ? drafterBytes : 0;
-        return DraftContextMiB + (int)Math.Ceiling(file / 1_048_576.0);
+        return DraftContextMiB(launch.Draft) + (int)Math.Ceiling(file / 1_048_576.0);
     }
 
     /// <summary>
@@ -333,30 +346,57 @@ public static class EmbeddedContextSize
 
 /// <summary>
 /// The <c>Embedded VRAM budget</c> setting (later on 2026-09-29, the user's ask: "a maximum VRAM budget, like 92%, to force it
-/// to stay at or under that amount"): <see cref="Off"/> — llama.cpp's own fit margin of 1 GiB per device — or a whole percent
+/// to stay at or under that amount"): <see cref="Fit"/>, <see cref="Off"/> — llama.cpp's own fit margin of 1 GiB per device — or a whole percent
 /// from <see cref="Min"/> to <see cref="Max"/> of the biggest GPU's dedicated memory, the rest passed as <c>--fit-target</c>
-/// (<see cref="LlamaArguments"/>). <see cref="Default"/> is 91 % since 2026-12-02 (the user's call, once the drafting head counted in the margin
-/// made the budget the whole GPU's: 91 % measured 90.3 % at the load; 89 % from 2026-11-12, 92 % from 2026-11-06, 91 % from 2026-09-30, off
-/// before that): a profile keeps the budget it saved.
+/// (<see cref="LlamaArguments"/>). <see cref="Default"/> is <see cref="Fit"/> since 2026-12-11 (the user's pick; 91 % from 2026-12-02, 89 % from
+/// 2026-11-12, 92 % from 2026-11-06, 91 % from 2026-09-30, off before that): a profile keeps the budget it saved.
+/// <para><see cref="Fit"/> (2026-12-11, the user's idea: a spill "within a percent or two of the mark" should lower the budget itself, not refuse):
+/// a start at the model's saved budget for its setup, else <see cref="FitStart"/>; under Embedded VRAM only with the context at fit, a shared-memory
+/// spill starts again at <see cref="Suggest"/>'s percent, at most <see cref="FitRetries"/> times and never under <see cref="FitFloor"/>, and a clean
+/// load saves its percent (<see cref="EmbeddedFitMemory"/>). The user's picks that day: at most 1 GiB below the start in at most two retries (two points
+/// until later that day: 644 MiB on 32 GiB but 164 MiB on 8 GiB, while a spill is fit's estimate missing by a few hundred MiB whatever the card), the
+/// budget saved per model, <c>fit</c> the default. 95 % (my recommendation): the day's two loads fell just under it (one clean at 95, one needing 94),
+/// and it leaves 1.6 GiB of 32 GiB free, more than llama.cpp's own 1 GiB. 1 GiB covers every spill measured: 288 MiB that day, 527 MiB past free VRAM
+/// (2026-10-01), the 756 MiB false spill (2026-12-02).</para>
+/// <para><see cref="Min"/> is 10 since 2026-12-11 (the user's pick; 50 until then): the budget is how full the whole GPU may be after the load, so a low
+/// one keeps room for what loads later on the card (ComfyUI keeping 20 GiB of 32 free is about 37 %). Lower is almost surely a typo.</para>
 /// </summary>
 public static class EmbeddedVramBudget
 {
     public const int Off = 0;
 
-    /// <summary>A new profile's budget. Pinned.</summary>
-    public const int Default = 91;
-    public const int Min = 50;
+    /// <summary>The self-lowering budget (2026-12-11). Stored as −1, which <see cref="Parse"/> never reads from a typed number (no sign taken). Pinned.</summary>
+    public const int Fit = -1;
+
+    /// <summary>A new profile's budget: <see cref="Fit"/> since 2026-12-11. Pinned.</summary>
+    public const int Default = Fit;
+    public const int Min = 10;
     public const int Max = 99;
 
     /// <summary>How <see cref="Off"/> reads and is typed. Pinned.</summary>
     public const string OffWord = "off";
 
+    /// <summary>How <see cref="Fit"/> reads and is typed. Pinned.</summary>
+    public const string FitWord = "fit";
+
+    /// <summary>Where <see cref="Fit"/> starts with nothing saved, and what fit marks and room read it as. Pinned.</summary>
+    public const int FitStart = 95;
+
+    /// <summary>How far below <see cref="FitStart"/> the margin may grow, in MiB (<see cref="FitFloor"/>). Pinned.</summary>
+    public const int FitDropMiB = 1024;
+
+    /// <summary>The most starts again after the first. Pinned.</summary>
+    public const int FitRetries = 2;
+
     /// <summary>The settings-menu wording for a bad value. Pinned.</summary>
-    public const string Error = "must be off or a whole percent from 50 to 99";
+    public const string Error = "must be fit, off or a whole percent from 10 to 99";
 
-    public static bool IsValid(int value) => value == Off || value is >= Min and <= Max;
+    public static bool IsValid(int value) => value == Off || value == Fit || value is >= Min and <= Max;
 
-    /// <summary>A typed value (trimmed, any case, a trailing <c>%</c> allowed): <c>off</c> or 0 is <see cref="Off"/>, 50 to 99 itself, anything else null.</summary>
+    /// <summary>
+    /// A typed value (trimmed, any case, a trailing <c>%</c> allowed): <c>fit</c> is <see cref="Fit"/>, <c>off</c> or 0 is <see cref="Off"/>,
+    /// <see cref="Min"/> to <see cref="Max"/> itself, anything else null (a sign is never taken, so <c>-1</c> is no <see cref="Fit"/>).
+    /// </summary>
     public static int? Parse(string? text)
     {
         string value = (text ?? "").Trim();
@@ -365,12 +405,70 @@ public static class EmbeddedVramBudget
             return Off;
         }
 
+        if (string.Equals(value, FitWord, StringComparison.OrdinalIgnoreCase))
+        {
+            return Fit;
+        }
+
         value = value.TrimEnd('%').TrimEnd();
-        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int percent) && IsValid(percent) ? percent : null;
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int percent) && percent != Fit && IsValid(percent) ? percent : null;
     }
 
-    /// <summary>What a start uses: the setting when valid, else <see cref="Off"/>.</summary>
+    /// <summary>What a start uses: the setting when valid (<see cref="Fit"/> kept as itself), else <see cref="Off"/>.</summary>
     public static int Effective(int value) => IsValid(value) ? value : Off;
+
+    /// <summary>The value as the settings row, the 🎯 button and the typed slot show it: <c>fit</c>, <c>off</c> or the number.</summary>
+    public static string Word(int value) => Effective(value) switch
+    {
+        Fit => FitWord,
+        Off => OffWord,
+        var percent => percent.ToString(CultureInfo.InvariantCulture),
+    };
+
+    /// <summary>
+    /// The percent a start or a reader uses (2026-12-11): <see cref="Fit"/> → <paramref name="saved"/> (the model's measured budget for its
+    /// setup) or <see cref="FitStart"/>; <see cref="Off"/> → <see cref="Off"/>; a number → itself; an invalid value → <see cref="Off"/>.
+    /// </summary>
+    public static int StartPercent(int setting, int? saved = null) => Effective(setting) switch
+    {
+        Fit => saved is >= Min and <= FitStart ? saved.Value : FitStart,
+        var value => value,
+    };
+
+    /// <summary>
+    /// The lowest percent <see cref="Fit"/> retries down to on a GPU of <paramref name="totalBytes"/>: ⌈<see cref="FitStart"/> − <see cref="FitDropMiB"/> ÷
+    /// (total MiB ÷ 100)⌉ — 92 on 32 GiB, 91 on 24, 89 on 16, 87 on 12, 83 on 8. <see cref="FitStart"/> with no total read. Pinned.
+    /// </summary>
+    public static int FitFloor(long totalBytes)
+    {
+        if (totalBytes <= 0)
+        {
+            return FitStart;
+        }
+
+        double point = totalBytes / 1_048_576.0 / 100;
+        return Math.Max(Min, (int)Math.Ceiling(FitStart - (FitDropMiB / point) - 1e-9));
+    }
+
+    /// <summary>
+    /// The budget that covers a measured shared-memory spill (2026-12-11, Item #2, the user's run: 288 MiB at 95 % on 32,187 MiB → 94): one point is
+    /// the total MiB ÷ 100; with a budget on, <paramref name="budget"/> − ⌈spill ÷ point⌉; with it off (llama.cpp's 1 GiB), ⌊100 − (1024 + spill) ÷ point⌋,
+    /// held to <see cref="Max"/>. A clean load sits about 100 MiB above its buffers, so the whole measured spill covers that baseline too. Null under
+    /// <see cref="Min"/>, with no total read, or with no spill. <paramref name="budget"/> is a percent or <see cref="Off"/>, never <see cref="Fit"/>.
+    /// </summary>
+    public static int? Suggest(int budget, long totalBytes, long spillMiB)
+    {
+        if (totalBytes <= 0 || spillMiB <= 0)
+        {
+            return null;
+        }
+
+        double point = totalBytes / 1_048_576.0 / 100;
+        int percent = budget == Off
+            ? Math.Min(Max, (int)Math.Floor(100 - ((1024 + spillMiB) / point)))
+            : budget - (int)Math.Ceiling(spillMiB / point);
+        return percent >= Min ? percent : null;
+    }
 
     /// <summary>The margin in MiB that leaves <paramref name="percent"/> of <paramref name="totalBytes"/> to fill: (100 − p) % of it, rounded half away from zero. Pinned.</summary>
     public static int FitTargetMiB(long totalBytes, int percent) =>

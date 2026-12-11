@@ -97,6 +97,59 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Equal(39_000, _files.InstalledBytes());
     }
 
+    /// <summary>
+    /// A copy the catalog has since replaced (2026-12-11, plan Item #5: Qwen3.8 27B NVFP4's re-released tiers): whole at its path at another size reads
+    /// Outdated, not absent; a download under way beside it stays Partial; it is no installed model; its removal frees its own size; the install
+    /// replaces it (the store discards the wrong-size file before its disk check) and it reads Installed.
+    /// </summary>
+    [Fact]
+    public async Task State_AnOlderCopy_IsOutdated_AndTheInstallReplacesIt()
+    {
+        byte[] old = FakeModelFiles.GgufBytes(25_000);
+        Directory.CreateDirectory(Path.Combine(ModelsDir, "tiny-model"));
+        Directory.CreateDirectory(SharedDir);
+        File.WriteAllBytes(_files.WeightsPath(_model), old);
+        File.WriteAllBytes(_files.MmprojPath(_model)!, _mmproj);
+
+        var state = _files.State(_model);
+        Assert.Equal(EmbeddedModelStateKind.Outdated, state.Kind);
+        Assert.True(state.IsOutdated);
+        Assert.False(state.IsInstalled);
+        Assert.Empty(_files.Installed());
+        Assert.Equal(old.Length + _mmproj.Length, _files.FreedBytes(_model));   // its own size, not the catalog's
+        Assert.Equal(_weights.Length, _files.BytesToDownload(_model));
+        Assert.True(NeonSidekick.App.SettingsMenu.EmbeddedModelMatches("update", _model, state));
+        Assert.False(NeonSidekick.App.SettingsMenu.EmbeddedModelMatches("download", _model, state));
+
+        string partial = ModelStore.PartialPath(_files.WeightsPath(_model));
+        File.WriteAllBytes(partial, _weights[..100]);
+        Assert.Equal(EmbeddedModelStateKind.Partial, _files.State(_model).Kind);   // a download under way beside it
+        File.Delete(partial);
+
+        var result = await _files.InstallAsync(_model, null, CancellationToken.None);
+        Assert.True(result.Ok, result.Detail);
+        Assert.Equal(_weights, File.ReadAllBytes(_files.WeightsPath(_model)));
+        Assert.Equal(EmbeddedModelState.Installed, _files.State(_model));
+    }
+
+    [Fact]
+    public async Task AnOutdatedModel_IsRefusedToStart_WithItsOwnWords()
+    {
+        Directory.CreateDirectory(Path.Combine(ModelsDir, "tiny-model"));
+        Directory.CreateDirectory(SharedDir);
+        File.WriteAllBytes(_files.WeightsPath(_model), FakeModelFiles.GgufBytes(25_000));
+        File.WriteAllBytes(_files.MmprojPath(_model)!, _mmproj);
+        await using var service = new EmbeddedLlmService(_files, new FakeLlamaServerHost(), Cuda, () => 8L << 30);
+
+        var refused = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData(), null, CancellationToken.None));
+        Assert.Equal("Tiny Model has a newer file; update it in /server", refused.Message);
+        Assert.Equal(EmbeddedLlmText.Outdated(_model), refused.Message);
+        Assert.Equal("update    · 39 KB", EmbeddedLlmText.RowDetail(new EmbeddedModelState(EmbeddedModelStateKind.Outdated), 39_000));
+        Assert.Equal("update 17.6 GB", EmbeddedLlmText.StateUpdate(17_570_822_724));
+        Assert.Equal("Tiny Model has a newer file; the one here may not load in llama.cpp " + LlamaRelease.Tag + ". Download it now (download 30 KB)?",
+            EmbeddedLlmText.UpdateQuestion(_model, 0, 30_000));
+    }
+
     [Fact]
     public void State_CountsTheParts_OfAParallelDownload()
     {
@@ -489,24 +542,38 @@ public class EmbeddedModelsTests : IDisposable
     private static BackendChoice Cuda(string? _) => new(LlamaBackend.Cuda, "test driver");
 
     [Fact]
-    public async Task HeaderBytes_ReadTheWeightsHead_OncePerFile_NullWhenNotInstalled()
+    public async Task Gguf_ReadsTheWeightsLayout_OncePerFile_NullWhenNotInstalled()
     {
-        // 2026-12-06 (/server's context cell, the user's ask): from disk, never the network; read again only when the file changes.
+        // 2026-12-06 (/server's context cell, the user's ask): from disk, never the network; read again only when the file changes. The whole
+        // metadata and tensor table since 2026-12-11 (plan Items #6 and #8), the input layer counted over every part.
         await using var service = new EmbeddedLlmService(_files, new FakeLlamaServerHost(), Cuda);
-        Assert.Null(service.HeaderBytes(_model));
+        Assert.Null(service.Gguf(_model));
+        Assert.Null(service.CpuBytes(_model));
 
-        InstallByHand();
-        string path = _files.WeightsPath(_model);
-        var first = service.HeaderBytes(_model);
-        Assert.Equal(_weights[..Math.Min(EmbeddedLlmService.HeaderReadBytes, _weights.Length)], first);   // a short file: all of it
+        Directory.CreateDirectory(Path.Combine(ModelsDir, "tiny-model"));
+        Directory.CreateDirectory(SharedDir);
+        byte[] layout = new HfTestData.Gguf().Str("general.architecture", "llama")
+            .Tensor("token_embd.weight", 8, 2048, 1000).Tensor("output.weight", 14, 2048, 1000).Tensor("blk.0.attn_q.weight", 12, 2048, 2048).Bytes();
+        byte[] weights = [.. layout, .. new byte[_weights.Length - layout.Length]];
+        var model = _model with { Model = new EmbeddedFile("tiny.gguf", weights.Length, FakeModelFiles.Sha256(weights)) };
+        var files = new EmbeddedModels(ModelsDir, LlamaDir, new HttpClient(_http), [model], Runtime);
+        await using var reading = new EmbeddedLlmService(files, new FakeLlamaServerHost(), Cuda);
+        string path = files.WeightsPath(model);
+        File.WriteAllBytes(path, weights);
+        File.WriteAllBytes(files.MmprojPath(model)!, _mmproj);
+
+        var first = reading.Gguf(model);
+        Assert.NotNull(first);
+        Assert.Equal("llama", first!.Values["general.architecture"]);
+        Assert.True(first.TensorsComplete);
+        Assert.Equal(2048L * 1000 / 32 * 34, reading.CpuBytes(model));   // token_embd at Q8_0, its own output.weight beside it
 
         var stamp = File.GetLastWriteTimeUtc(path);
-        File.WriteAllBytes(path, new byte[_weights.Length]);      // garbage, the same size and stamp: the cached bytes
+        File.WriteAllBytes(path, new byte[weights.Length]);      // garbage, the same size and stamp: the cached read
         File.SetLastWriteTimeUtc(path, stamp);
-        Assert.Same(first, service.HeaderBytes(_model));
+        Assert.Same(first, reading.Gguf(model));
         File.SetLastWriteTimeUtc(path, stamp.AddMinutes(1));      // a new stamp: read again
-        Assert.Equal(new byte[_weights.Length], service.HeaderBytes(_model));
-        Assert.Equal(64 * 1024, EmbeddedLlmService.HeaderReadBytes);
+        Assert.Null(reading.Gguf(model));
     }
 
     [Fact]
@@ -765,8 +832,8 @@ public class EmbeddedModelsTests : IDisposable
         await service.StartAsync(_model, new AppSettingsData { EmbeddedVramBudget = 90 }, null, CancellationToken.None);
         await service.StartAsync(_model, new AppSettingsData { EmbeddedVramBudget = 95 }, null, CancellationToken.None);
         await service.StartAsync(_model, new AppSettingsData { EmbeddedVramBudget = EmbeddedVramBudget.Off }, null, CancellationToken.None);
-        await service.StartAsync(_model, new AppSettingsData(), null, CancellationToken.None);   // 91 %, the default since 2026-12-02 (89 % from 2026-11-12, 901 MiB)
-        Assert.Equal(new int?[] { 819, 410, null, 737 }, host.Launches.Select(l => l.FitTargetMiB));
+        await service.StartAsync(_model, new AppSettingsData(), null, CancellationToken.None);   // fit, the default since 2026-12-11: no memory bound, so 95 % (91 % from 2026-12-02, 737 MiB)
+        Assert.Equal(new int?[] { 819, 410, null, 410 }, host.Launches.Select(l => l.FitTargetMiB));
         Assert.NotEqual(host.Launches[0], host.Launches[1]);   // a budget change restarts the server
 
         // No GPU memory read: llama.cpp's own margin. The CPU backend: no fit target at all.
@@ -784,6 +851,161 @@ public class EmbeddedModelsTests : IDisposable
 
         Assert.Null(unread.Launches.Single().FitTargetMiB);
         Assert.Null(cpu.Launches.Single().FitTargetMiB);
+    }
+
+    // ── The spill's advice and Embedded VRAM budget fit (2026-12-11, plan Items #2 and #3) ─────
+
+    /// <summary>The user's RTX 5090: 32,187 MiB, a point 321.87 MiB.</summary>
+    private const long Gpu5090 = 32_187L << 20;
+
+    /// <summary>The host's spill refusal, as <c>CheckVramAsync</c> throws it, with <paramref name="sharedMiB"/> beyond the buffers.</summary>
+    private static EmbeddedLlmException Spilled(long sharedMiB, int layersOnCpu = 0)
+    {
+        var spill = new VramSpill(layersOnCpu, 41, sharedMiB);
+        return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.VramSpilled(spill)), vramOnlyRefused: true) { Spill = spill };
+    }
+
+    /// <summary>A launch's percent, read back from its fit target on the 5090.</summary>
+    private static int PercentOf(LlamaLaunch launch) =>
+        Enumerable.Range(EmbeddedVramBudget.Min, EmbeddedVramBudget.Max - EmbeddedVramBudget.Min + 1).Single(p => EmbeddedVramBudget.FitTargetMiB(Gpu5090, p) == launch.FitTargetMiB);
+
+    [Fact]
+    public async Task ASpill_UnderANumberedBudget_NamesThePercentThatCoversIt()
+    {
+        // The user's log (neon-neon-20261211-095047): 288 MiB at 95 % with the context at fit → 94; a set context gets no budget clause.
+        InstallByHand();
+        var host = new FakeLlamaServerHost { Fail = _ => Spilled(288) };
+        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090);
+
+        var atFit = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramBudget = 95, EmbeddedVramOnly = true }, null, CancellationToken.None));
+        Assert.Contains("lower Embedded VRAM budget (%) to 94 (it's 95), close what else", atFit.Message);
+        Assert.True(atFit.VramOnlyRefused);
+        Assert.Single(host.Launches);   // a number never retries
+
+        var set = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramBudget = 95, EmbeddedVramOnly = true, EmbeddedContextSize = 16_384 }, null, CancellationToken.None));
+        Assert.Contains("lower Embedded context length or set it to 0 (fit), close what else", set.Message);
+        Assert.DoesNotContain("Embedded VRAM budget (%) to", set.Message);
+
+        var off = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramBudget = EmbeddedVramBudget.Off, EmbeddedVramOnly = true }, null, CancellationToken.None));
+        Assert.Contains("set Embedded VRAM budget (%) to 95, close what else", off.Message);
+    }
+
+    [Fact]
+    public async Task Fit_AfterASpill_StartsAgainLower_SavesIt_AndGoesStraightThereNextTime()
+    {
+        InstallByHand();
+        string profile = Path.Combine(_home, "profiles", "neon");
+        var host = new FakeLlamaServerHost { Fail = launch => PercentOf(launch) > 94 ? Spilled(288) : null };
+        var phases = new List<string>();
+        await using (var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090) { FitMemory = EmbeddedFitMemory.Load(profile) })
+        {
+            var info = await service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, phases.Add, CancellationToken.None);
+            Assert.Equal([95, 94], host.Launches.Select(PercentOf));
+            Assert.Equal(EmbeddedLlmText.FitRetried(288, 95, 94), info.FitNote);
+            Assert.Contains(EmbeddedLlmText.FitRetryLabel(94), phases);
+        }
+
+        // A new run (the memory read from the file): straight to 94, no note.
+        var again = new FakeLlamaServerHost { Fail = launch => PercentOf(launch) > 94 ? Spilled(288) : null };
+        await using (var service = new EmbeddedLlmService(_files, again, Cuda, () => Gpu5090) { FitMemory = EmbeddedFitMemory.Load(profile) })
+        {
+            var info = await service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, null, CancellationToken.None);
+            Assert.Equal([94], again.Launches.Select(PercentOf));
+            Assert.Null(info.FitNote);
+        }
+
+        // A bare service (no memory) starts at 95 and saves nothing.
+        var bare = new FakeLlamaServerHost();
+        await using (var service = new EmbeddedLlmService(_files, bare, Cuda, () => Gpu5090))
+        {
+            await service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, null, CancellationToken.None);
+            Assert.Equal([95], bare.Launches.Select(PercentOf));
+        }
+    }
+
+    [Fact]
+    public async Task Fit_RetriesAtMostTwice_AndNeverUnderItsFloor()
+    {
+        InstallByHand();
+        var host = new FakeLlamaServerHost { Fail = _ => Spilled(288) };
+        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090) { FitMemory = EmbeddedFitMemory.Load(Path.Combine(_home, "p")) };
+
+        // Every try spills: 95, 94, 93, then the refusal with the tried range.
+        var refused = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, null, CancellationToken.None));
+        Assert.Equal([95, 94, 93], host.Launches.Select(PercentOf));
+        Assert.Contains("Embedded VRAM budget fit tried 95 % to 93 %: set Embedded VRAM budget (%) to 92, close what else", refused.Message);
+
+        // A spill past 1 GiB: 95 − 5 = 90 is under the 5090's floor of 92, so the refusal at once, naming 90.
+        host.Launches.Clear();
+        host.Fail = _ => Spilled(1500);
+        var big = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, null, CancellationToken.None));
+        Assert.Single(host.Launches);
+        Assert.Contains("Embedded VRAM budget fit tried 95 %: set Embedded VRAM budget (%) to 90, close what else", big.Message);
+    }
+
+    [Fact]
+    public async Task Fit_NeverRetries_ASetContext_ALayerSpill_OutOfMemory_OrACancel()
+    {
+        InstallByHand();
+        var host = new FakeLlamaServerHost { Fail = _ => Spilled(288) };
+        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090);
+
+        await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true, EmbeddedContextSize = 16_384 }, null, CancellationToken.None));
+        Assert.Single(host.Launches);
+
+        host.Launches.Clear();
+        host.Fail = _ => Spilled(0, layersOnCpu: 3);
+        var layers = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, null, CancellationToken.None));
+        Assert.Single(host.Launches);
+        Assert.Contains(EmbeddedLlmText.VramSpilled(new VramSpill(3, 41, 0)), layers.Message);   // the old advice
+
+        host.Launches.Clear();
+        host.Fail = _ => new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.VramDidNotFit), vramOnlyRefused: true);
+        await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, null, CancellationToken.None));
+        Assert.Single(host.Launches);
+
+        host.Launches.Clear();
+        using var cancel = new CancellationTokenSource();
+        host.Fail = _ =>
+        {
+            cancel.Cancel();
+            return Spilled(288);
+        };
+        await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, null, cancel.Token));
+        Assert.Single(host.Launches);
+    }
+
+    /// <summary>The service's own /props read after a clean start (2026-12-11, plan Item #7): saved under the setup; none read, none saved.</summary>
+    [Fact]
+    public async Task ACleanStart_SavesItsContext_ForItsSetup()
+    {
+        InstallByHand();
+        string profile = Path.Combine(_home, "profiles", "ctx");
+        var memory = EmbeddedFitMemory.Load(profile);
+        long? answer = 381_440;
+        var host = new FakeLlamaServerHost();
+        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090, readContext: (_, _) => Task.FromResult(answer)) { FitMemory = memory };
+
+        var settings = new AppSettingsData { EmbeddedVramOnly = true, EmbeddedVramBudget = 97 };
+        await service.StartAsync(_model, settings, null, CancellationToken.None);
+        var setup = EmbeddedFitSetup.Of(_model, settings, LlamaBackend.Cuda, Gpu5090);
+        Assert.Equal(381_440, memory.Context(setup, 97, 97)?.Context);
+        Assert.Null(memory.Context(setup, 95, 95));   // another budget, another setup
+        Assert.Equal(381_440, EmbeddedFitMemory.Load(profile).Context(setup, 97, 97)?.Context);   // on disk
+
+        answer = null;
+        var other = new AppSettingsData { EmbeddedVramOnly = true, EmbeddedVramBudget = 96 };
+        await service.StartAsync(_model, other, null, CancellationToken.None);
+        Assert.Null(memory.Context(EmbeddedFitSetup.Of(_model, other, LlamaBackend.Cuda, Gpu5090), 96, 96));
+
+        // A failed start saves nothing; the removal drops the model's entries.
+        host.Fail = _ => Spilled(288);
+        answer = 200_000;
+        var failed = new AppSettingsData { EmbeddedVramOnly = true, EmbeddedVramBudget = 90 };
+        await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, failed, null, CancellationToken.None));
+        Assert.Null(memory.Context(EmbeddedFitSetup.Of(_model, failed, LlamaBackend.Cuda, Gpu5090), 90, 90));
+        Assert.Null(service.Remove(_model));
+        Assert.Null(memory.Context(setup, 97, 97));
     }
 
     // ── MTP (2026-09-29) ─────────────────────────────────────────────────────

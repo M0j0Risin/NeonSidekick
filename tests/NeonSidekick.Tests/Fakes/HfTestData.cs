@@ -144,6 +144,15 @@ internal static class HfTestData
             return this;
         }
 
+        private readonly List<(string Name, uint Type, long[] Dims)> _tensors = [];
+
+        /// <summary>A tensor table entry after the keys (2026-12-11, plan Item #6): its name, GGML type and dimensions.</summary>
+        public Gguf Tensor(string name, uint type, params long[] dims)
+        {
+            _tensors.Add((name, type, dims));
+            return this;
+        }
+
         /// <summary>The head's bytes, a tokenizer key (with a long vocabulary) after the entries unless <paramref name="tokenizer"/> is false.</summary>
         public byte[] Bytes(bool tokenizer = true)
         {
@@ -159,19 +168,32 @@ internal static class HfTestData
                 }
 
                 all.Add(("tokenizer.ggml.tokens", 9, [.. vocab]));
-                all.Add(("after.tokenizer", 8, Utf8("never read")));
+                all.Add(("after.tokenizer", 8, Utf8("read since 2026-12-11")));
             }
 
             var head = new List<byte>();
             head.AddRange(U32Bytes(0x46554747));
             head.AddRange(U32Bytes(Version));
-            head.AddRange(U64Bytes(0));
+            head.AddRange(U64Bytes((ulong)_tensors.Count));
             head.AddRange(U64Bytes((ulong)all.Count));
             foreach (var (key, type, value) in all)
             {
                 head.AddRange(Utf8(key));
                 head.AddRange(U32Bytes(type));
                 head.AddRange(value);
+            }
+
+            foreach (var (name, type, dims) in _tensors)
+            {
+                head.AddRange(Utf8(name));
+                head.AddRange(U32Bytes((uint)dims.Length));
+                foreach (long dim in dims)
+                {
+                    head.AddRange(U64Bytes((ulong)dim));
+                }
+
+                head.AddRange(U32Bytes(type));
+                head.AddRange(U64Bytes(0));
             }
 
             return [.. head];

@@ -21,7 +21,8 @@
       "file": {
         "name": "Gemma4-31B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf",
         "bytes": 18687062176,
-        "sha256": "71667f9e601a4b914a98425c59150b731f6e15d260d661dbd1f1ee07469fc7db"
+        "sha256": "71667f9e601a4b914a98425c59150b731f6e15d260d661dbd1f1ee07469fc7db",
+        "cpuBytes": 0
       }
     }
   ]

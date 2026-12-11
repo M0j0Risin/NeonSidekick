@@ -58,6 +58,11 @@ public static class NoticeGlyphs
     /// <summary>Timers (the hint row's clock).</summary>
     public const string Timer = NeonSidekick.Timers.TimerText.StatusGlyph + " ";
 
+    /// <summary>Shell isolation's notices (2026-12-11, the user's ask): the lower rule's shield while isolation sets up, one source with it,
+    /// so the start's grants note, a missing read folder, items it can't reach and a refused folder read as isolation's.
+    /// The admin drop's line goes through the same queue but isn't isolation, so it stays bare.</summary>
+    public const string Isolation = NeonSidekick.Shell.ShellText.IsolationRuleGlyph + " ";
+
     /// <summary>The working directory: <c>/cwd</c>, <c>/explore</c>.</summary>
     public const string Folder = "📂 ";
 

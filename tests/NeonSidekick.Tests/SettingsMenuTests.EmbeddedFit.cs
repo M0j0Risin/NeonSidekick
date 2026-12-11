@@ -259,6 +259,74 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
+    /// A file whose model keys come after its tokenizer (2026-12-11, plan Item #8, the user's screenshot: HauhauCS's Qwen3.8 rows had ✅ and no context)
+    /// gets its context cell; and a model whose last load under this setup was measured shows that context, no ~ (Item #7), until the setup changes.
+    /// </summary>
+    [Fact]
+    public async Task Server_KeysAfterTheTokenizer_GiveACell_AndAMeasuredLoad_ShowsItsOwn()
+    {
+        _console.Profile.Width = 240;
+        var (menu, pane) = PaneMenu();
+        byte[] late = new HfTestData.Gguf()
+            .Str("general.architecture", "qwen35")
+            .Str("tokenizer.ggml.pre", "qwen35")
+            .Strings("tokenizer.ggml.tokens", [.. Enumerable.Range(0, 20_000).Select(i => "t" + i)])
+            .U32("qwen35.block_count", 32)
+            .U32("qwen35.context_length", 262144)
+            .U32("qwen35.embedding_length", 4096)
+            .U32("qwen35.attention.head_count", 16)
+            .U32("qwen35.attention.head_count_kv", 4)
+            .U32("qwen35.attention.key_length", 256)
+            .U32("qwen35.attention.value_length", 256)
+            .U32("qwen35.full_attention_interval", 4)
+            .Bytes(tokenizer: false);
+        Assert.True(late.Length > NeonSidekick.HuggingFace.GgufHeader.ReadBytes);   // the keys sit past the old 64 KB read
+        var fake = new FakeEmbeddedLlm { Gpu = TwelveGiB }.Installed("gemma-4-e2b");
+        fake.Headers["gemma-4-e2b"] = late;
+        menu.EmbeddedLlm = fake;
+        var servers = new[] { Server(1234, "LM Studio", "lm"), new LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new ProbeResult(true, ["gemma-4-e2b"], "4.3 GB")) };
+
+        Push(Keys.Enter);
+        Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        Assert.Matches(@"4\.3 GB  ~\d+k", Output);
+
+        // Its last load under this setup got 381,440 (2026-12-11, Item #7): the row reads 381k, no ~.
+        fake.FitMemory = EmbeddedFitMemory.Load(Path.Combine(_settings.ProfileDirectory));
+        var effective = _settings.Current;
+        var model = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
+        var setup = EmbeddedFitSetup.Of(model, effective, fake.Backend(effective).Backend, TwelveGiB);
+        int setting = EmbeddedVramBudget.Effective(effective.EmbeddedVramBudget);
+        fake.FitMemory.SaveContext(setup, setting, EmbeddedVramBudget.StartPercent(setting), 381_440, KvPrecision.Sixteen);
+        int mark = Output.Length;
+        Push(Keys.Enter);
+        Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        Assert.Contains("4.3 GB  " + NeonSidekick.HuggingFace.HfRepo.ContextLabel(381_440), Output[mark..]);
+        Assert.DoesNotMatch(@"4\.3 GB  ~", Output[mark..]);
+
+        // Another budget is another setup: the estimate again.
+        _settings.Update(d => d.EmbeddedVramBudget = 80);
+        mark = Output.Length;
+        Push(Keys.Enter);
+        Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        Assert.Matches(@"4\.3 GB  ~\d+k", Output[mark..]);
+        pane.Dispose();
+    }
+
+    /// <summary>A context cell's words (2026-12-11, plan Item #7): measured as is, with its precision under KV fit; else the estimate's; else none.</summary>
+    [Fact]
+    public void ContextCell_IsTheMeasured_ElseTheEstimate()
+    {
+        var fit = new NeonSidekick.Settings.AppSettingsData { EmbeddedKvCache = EmbeddedKvCache.Fit };
+        var fixedKv = new NeonSidekick.Settings.AppSettingsData { EmbeddedKvCache = EmbeddedKvCache.Sixteen };
+        string label = NeonSidekick.HuggingFace.HfRepo.ContextLabel(381_440);
+        Assert.DoesNotContain("~", label);
+        Assert.Equal(label + " 16-bit", NeonSidekick.HuggingFace.HfReport.ContextCell(381_440, "16-bit", null, fit));
+        Assert.Equal(label, NeonSidekick.HuggingFace.HfReport.ContextCell(381_440, "16-bit", null, fixedKv));
+        Assert.Equal("~354k", NeonSidekick.HuggingFace.HfReport.ContextCell(null, null, new NeonSidekick.HuggingFace.HfContextPick(KvPrecision.Sixteen, 354 * 1024), fixedKv));
+        Assert.Null(NeonSidekick.HuggingFace.HfReport.ContextCell(null, null, null, fit));
+    }
+
+    /// <summary>
     /// An installed model whose header holds a KV cache too big for any context reads 🚫 and a dash on <c>/server</c>, never ✅ beside — (2026-12-07,
     /// review #23): the mark is the context cell's reconciled one.
     /// </summary>

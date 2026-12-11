@@ -57,4 +57,25 @@ public partial class SidekickAppTests
         Assert.Equal(["gemma-4-e2b"], embedded.Starts);
         Assert.False(_settings.Current.EmbeddedLlmServer);   // the run's, never saved
     }
+
+    /// <summary>
+    /// Headless says Embedded VRAM budget fit's retry as a bare <c>[notice]</c> line after its connected line (2026-12-11, plan Item #3), once, and binds
+    /// the profile's measurements to the service.
+    /// </summary>
+    [Fact]
+    public async Task Headless_AFitRetry_IsANoticeLine_AfterTheConnectedLine()
+    {
+        var embedded = new FakeEmbeddedLlm().Installed("gemma-4-e2b");
+        string note = EmbeddedLlmText.FitRetried(288, 95, 94);
+        embedded.FitNote = note;
+        _http.Map("http://127.0.0.1:59999/props", HttpStatusCode.OK, "{\"default_generation_settings\":{\"n_ctx\":32768}}");
+
+        string output = await Headless("", options: SidekickOptions.Parse(["--url", "embedded"]), embeddedLlm: () => embedded);
+
+        int connected = output.IndexOf("LLM: " + EmbeddedEndpoint.BaseUrl, StringComparison.Ordinal);
+        int notice = output.IndexOf("[notice] " + note, StringComparison.Ordinal);
+        Assert.True(connected >= 0 && notice > connected, output);
+        Assert.Equal(output.IndexOf(note, StringComparison.Ordinal), output.LastIndexOf(note, StringComparison.Ordinal));   // once
+        Assert.NotNull(embedded.FitMemory);
+    }
 }

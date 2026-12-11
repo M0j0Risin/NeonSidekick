@@ -77,7 +77,7 @@ public partial class SettingsMenuTests
         Assert.Equal("fit", SettingsMenu.EmbeddedContextFitLabel);
         Assert.Equal(SettingsMenu.EmbeddedContextFitLabel, SettingsMenu.FieldValue(SettingsField.EmbeddedContextSize, data, "C:\\p"));
         Assert.Equal("32,768 tokens", SettingsMenu.FieldValue(SettingsField.EmbeddedContextSize, new AppSettingsData { EmbeddedContextSize = 32_768 }, "C:\\p"));
-        Assert.Equal("91 %", SettingsMenu.FieldValue(SettingsField.EmbeddedVramBudget, data, "C:\\p"));   // 91 since 2026-12-02   // 89 by default since 2026-11-12 (the user's call; 92 from 2026-11-06)
+        Assert.Equal("fit", SettingsMenu.FieldValue(SettingsField.EmbeddedVramBudget, data, "C:\\p"));   // fit since 2026-12-11 (91 from 2026-12-02, 89 from 2026-11-12, 92 from 2026-11-06)
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.EmbeddedVramBudget, new AppSettingsData { EmbeddedVramBudget = 0 }, "C:\\p"));
         Assert.Equal("92 %", SettingsMenu.FieldValue(SettingsField.EmbeddedVramBudget, new AppSettingsData { EmbeddedVramBudget = 92 }, "C:\\p"));
         Assert.Equal("auto", SettingsMenu.FieldValue(SettingsField.EmbeddedGpuLayers, data, "C:\\p"));
@@ -105,7 +105,7 @@ public partial class SettingsMenuTests
         Assert.Equal("  ⚡  " + EmbeddedLlmText.VisionGlyph, EmbeddedLlmText.CapabilityColumns(e2b with { ToolCalls = false }, "", 0));   // a blank last slot leaves no trailing blanks
         Assert.True(EmbeddedModelCatalog.Models.All(m => m.Vision && m.ToolCalls));   // every catalog model does both today
         Assert.Equal("Gemma 4 26B A4B QAT Uncensored  ", SettingsMenu.EmbeddedModelLabel(EmbeddedModelCatalog.Find("gemma-4-26b-a4b-qat-uncensored")!, EmbeddedModelState.Absent)[..32]);   // the longest name, two to spare
-        Assert.Equal(32, SettingsMenu.EmbeddedModelNameWidth);
+        Assert.Equal(32, SettingsMenu.EmbeddedModelNameFloor);
         Assert.Equal("Remove (frees 4.3 GB)", SettingsMenu.RemoveRow(e2b));   // the model page's words since 2026-12-09 (Item #19)
         Assert.Equal("Install and use (download 4.3 GB + llama.cpp runtime 577 MB)", SettingsMenu.InstallRow(e2b, 577_081_932));
         Assert.Equal("vulkan  [#9A8BB8]any GPU: NVIDIA, AMD, Intel[/]", SettingsMenu.EmbeddedBackendLabel("vulkan"));
@@ -117,7 +117,7 @@ public partial class SettingsMenuTests
         var row = new Llm.LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new Llm.ProbeResult(false, ["gemma-4-e2b"], "download  · 4.2 GB"));
 
         // The name padded as the catalog pads it, the quantisation dim after it (2026-09-29: the 12B's builds share a name).
-        Assert.Equal("Embedded       " + Theme.ColorMarkup(Theme.Ink, "Gemma 4 E2B".PadRight(SettingsMenu.EmbeddedModelNameWidth)) + Theme.DimMarkup("UD-Q4_K_XL  download  · 4.2 GB") + Marks, SettingsMenu.ServerLabel(row));
+        Assert.Equal("Embedded       " + Theme.ColorMarkup(Theme.Ink, "Gemma 4 E2B".PadRight(SettingsMenu.EmbeddedModelNameFloor)) + Theme.DimMarkup("UD-Q4_K_XL  download  · 4.2 GB") + Marks, SettingsMenu.ServerLabel(row));
         // In a list each section's details are padded to its widest (2026-12-06: the embedded rows among themselves), the drafter column
         // after; a scanned server's row has none.
         var lm = new Llm.LlmServer(new Uri("http://127.0.0.1:1234/v1"), "LM Studio", new Llm.ProbeResult(true, ["m"], "1 chat model, and more"));
@@ -131,13 +131,13 @@ public partial class SettingsMenuTests
         var small = new Llm.LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new Llm.ProbeResult(true, ["gemma-4-e2b"], "4.3 GB"));
         var headed = SettingsMenu.ServerLabels([lm, big, small], headed: true);
         Assert.StartsWith("LM Studio      ", headed[0], StringComparison.Ordinal);
-        Assert.StartsWith(Theme.ColorMarkup(Theme.Ink, "Gemma 4 12B".PadRight(SettingsMenu.EmbeddedModelNameWidth)), headed[1], StringComparison.Ordinal);
+        Assert.StartsWith(Theme.ColorMarkup(Theme.Ink, "Gemma 4 12B".PadRight(SettingsMenu.EmbeddedModelNameFloor)), headed[1], StringComparison.Ordinal);
         string Plain(string markup) => Spectre.Console.Markup.Remove(markup);
         int EndOf(string label, string size) => Plain(label).IndexOf(size, StringComparison.Ordinal) + size.Length;
         Assert.Equal(EndOf(headed[1], "11.3 GB"), EndOf(headed[2], "4.3 GB"));
         Assert.Contains("   4.3 GB", Plain(headed[2]));
         var marked = SettingsMenu.ServerLabels([lm, big], headed: true, inUse: 1);
-        Assert.StartsWith(Theme.MarkedMarkup("") + Theme.MarkedMarkup("Gemma 4 12B".PadRight(SettingsMenu.EmbeddedModelNameWidth)), marked[1], StringComparison.Ordinal);   // the mark covers the model's name alone
+        Assert.StartsWith(Theme.MarkedMarkup("") + Theme.MarkedMarkup("Gemma 4 12B".PadRight(SettingsMenu.EmbeddedModelNameFloor)), marked[1], StringComparison.Ordinal);   // the mark covers the model's name alone
         Assert.Equal("LLM servers: Embedded Gemma 4 E2B UD-Q4_K_XL", SettingsMenu.ServerListLine([row]));
     }
 
@@ -164,6 +164,47 @@ public partial class SettingsMenuTests
         Assert.StartsWith(Theme.MarkedMarkup("") + Theme.MarkedMarkup(address), SettingsMenu.ServerLabels([lm, docker], headed: true, inUse: 1)[1], StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A long name widens the embedded name column (2026-12-11, plan Item #9, the user's screenshot: your catalog's "OpenUncensored Qwen4 35B A3B Uncensored"
+    /// ran into its quantization): the widest name plus two, 32 the floor and 48 the cap (a longer name cut with …); /server measures the rows listed,
+    /// the catalog every row, so a filter never moves its columns.
+    /// </summary>
+    [Fact]
+    public void ALongEmbeddedName_WidensTheColumn_TheQuantsInLine()
+    {
+        var gemma = EmbeddedModelCatalog.Find("gemma-4-12b")!;
+        var longName = gemma with { Id = "openuncensored-qwen4-35b-a3b-uncensored-q2-k", Display = "OpenUncensored Qwen4 35B A3B Uncensored", Quant = "Q2_K", Yours = true };
+        var tooLong = gemma with { Id = "x", Display = new string('n', 60) };
+        Assert.Equal(32, SettingsMenu.EmbeddedNameColumn(EmbeddedModelCatalog.Models));
+        Assert.Equal(41, SettingsMenu.EmbeddedNameColumn([gemma, longName]));
+        Assert.Equal(48, SettingsMenu.EmbeddedNameColumn([tooLong]));
+        Assert.Equal(new string('n', 45) + "…  ", SettingsMenu.EmbeddedNameCell(tooLong.Display, 48));
+        Assert.Equal(32, SettingsMenu.EmbeddedModelNameFloor);
+        Assert.Equal(48, SettingsMenu.EmbeddedModelNameCap);
+
+        string Plain(string markup) => Spectre.Console.Markup.Remove(markup);
+        EmbeddedModelCatalog.SetYours([longName]);
+        try
+        {
+            var rows = new[] { gemma, longName }.Select(m => new Llm.LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new Llm.ProbeResult(true, [m.Id], EmbeddedLlmText.InstalledDetail(m)))).ToList();
+            var labels = SettingsMenu.ServerLabels(rows, headed: true).Select(Plain).ToList();
+            Assert.StartsWith("OpenUncensored Qwen4 35B A3B Uncensored  Q2_K", labels[1], StringComparison.Ordinal);
+            Assert.Equal(41, labels[0].IndexOf(gemma.Quant, StringComparison.Ordinal));   // every row's quant in line
+            Assert.Equal(41, labels[1].IndexOf("Q2_K", StringComparison.Ordinal));
+            var alone = Plain(SettingsMenu.ServerLabels([rows[0]], headed: true)[0]);
+            Assert.Equal(32, alone.IndexOf(gemma.Quant, StringComparison.Ordinal));   // without it listed, 32 as before
+        }
+        finally
+        {
+            EmbeddedModelCatalog.SetYours([]);
+        }
+
+        // The catalog measures every row, shown or not.
+        var catalog = SettingsMenu.EmbeddedModelLabels([gemma, longName], _ => EmbeddedModelState.Absent).Select(Plain).ToList();
+        Assert.Equal(41, catalog[0].IndexOf(gemma.Quant, StringComparison.Ordinal));
+        Assert.Equal(41, catalog[1].IndexOf("Q2_K", StringComparison.Ordinal));
+    }
+
     /// <summary>The catalog's model in use drawn marked (2026-12-09, Item #5): its name and quantization in the marked style, the columns where they were.</summary>
     [Fact]
     public void TheCatalogsModelInUse_IsMarked_NoColumnMoves()
@@ -172,10 +213,10 @@ public partial class SettingsMenuTests
         var state = new EmbeddedModelState(EmbeddedModelStateKind.Installed);
         string plain = SettingsMenu.EmbeddedModelLabel(model, state, 20);
         string marked = SettingsMenu.EmbeddedModelLabel(model, state, 20, inUse: true);
-        Assert.StartsWith(Theme.MarkedMarkup(model.Display.PadRight(SettingsMenu.EmbeddedModelNameWidth)), marked, StringComparison.Ordinal);
+        Assert.StartsWith(Theme.MarkedMarkup(model.Display.PadRight(SettingsMenu.EmbeddedModelNameFloor)), marked, StringComparison.Ordinal);
         Assert.Equal(Spectre.Console.Markup.Remove(plain), Spectre.Console.Markup.Remove(marked));
         var labels = SettingsMenu.EmbeddedModelLabels([model, EmbeddedModelCatalog.Models[1]], _ => state, inUse: model);
-        Assert.Contains(Theme.MarkedMarkup(model.Display.PadRight(SettingsMenu.EmbeddedModelNameWidth)), labels[0], StringComparison.Ordinal);
+        Assert.Contains(Theme.MarkedMarkup(model.Display.PadRight(SettingsMenu.EmbeddedModelNameFloor)), labels[0], StringComparison.Ordinal);
         Assert.DoesNotContain("bold", labels[1], StringComparison.Ordinal);
     }
 
@@ -549,8 +590,8 @@ public partial class SettingsMenuTests
         Push(Keys.Enter);
         Push(Keys.Up, Keys.Enter);              // Embedded VRAM budget (%) (later on 2026-09-29; above the GPU layers since 2026-12-04)
         Backspace(10);
-        _console.Input.PushText("49");
-        Push(Keys.Enter);                       // refused
+        _console.Input.PushText("9");
+        Push(Keys.Enter);                       // refused: under 10 (2026-12-11; 50 until then)
         Push(Keys.Enter);
         Backspace(10);
         _console.Input.PushText("93 %");
@@ -568,7 +609,7 @@ public partial class SettingsMenuTests
         Assert.Contains("Embedded GPU layers " + EmbeddedGpuLayers.Error + "; keeping auto.", Output);
         Assert.Equal(93, _settings.Current.EmbeddedVramBudget);
         Assert.Contains("Embedded context length " + EmbeddedContextSize.Error + "; keeping 0.", Output);   // fit, the default since later on 2026-09-29
-        Assert.Contains("Embedded VRAM budget (%) " + EmbeddedVramBudget.Error + "; keeping 91.", Output);   // the default since 2026-11-12 (92 from 2026-11-06, 91 from 2026-09-30)
+        Assert.Contains("Embedded VRAM budget (%) " + EmbeddedVramBudget.Error + "; keeping fit.", Output);   // the default since 2026-12-11 (91 from 2026-12-02)
         pane.Dispose();
     }
 

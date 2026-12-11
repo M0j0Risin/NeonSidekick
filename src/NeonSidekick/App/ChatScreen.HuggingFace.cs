@@ -71,7 +71,8 @@ internal sealed partial class ChatScreen
             running,
             running is null ? null : session.DetectedContextLength?.Tokens,   // the server's own, never a configured figure (review #65)
             running is null ? other : null,
-            endpoint?.BaseUrl.Host);
+            endpoint?.BaseUrl.Host,
+            embedded.CpuBytes);   // an installed file's own input bytes (2026-12-11, Item #6)
         return new HfFit(effective, embedded.GpuBytes(), embedded.Backend(effective).Backend, service: true, local);
     }
 
