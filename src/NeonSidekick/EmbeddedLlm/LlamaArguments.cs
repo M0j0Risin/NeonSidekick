@@ -217,7 +217,7 @@ public static class LlamaArguments
     /// <summary>
     /// The <c>llama-fit-params</c> line for <paramref name="launch"/> with its cache in <paramref name="kv"/> (2026-12-02, <i>Embedded KV cache</i>
     /// <c>fit</c>): everything of the launch that changes memory and nothing else, since the tool refuses <c>--mmproj</c>, <c>-md</c>,
-    /// <c>-ngld</c>, <c>--spec-type</c> and the server's flags with "invalid argument" (checked against b12262): <c>-m</c>, the launch's
+    /// <c>-ngld</c>, <c>--spec-type</c> and the server's flags with "invalid argument" (checked against b12262, and b13146 on 2026-12-10): <c>-m</c>, the launch's
     /// <c>-ngl</c>, <c>-c</c> when set, <c>--parallel 1</c>, the batch on CUDA, the cache types and <c>--fit-target</c> as
     /// <paramref name="marginMiB"/> (the launch's margin plus the projector's and the drafter's memory, <see cref="KvFitPicker.MarginMiB"/>).
     /// The flags shared with <see cref="Build"/> come from the same code. Pinned.

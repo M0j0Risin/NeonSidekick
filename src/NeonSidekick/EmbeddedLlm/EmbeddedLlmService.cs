@@ -560,7 +560,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
                 return await StartOnAsync(host, choice.Backend, model, effective, auto, phase, beforeLoad, kills, cancellationToken).ConfigureAwait(false);
             }
             catch (EmbeddedLlmException ex) when (auto && choice.Backend == LlamaBackend.Cuda && !ex.RuntimeMissing && !ex.VramOnlyRefused && !ex.Killed
-                && !cancellationToken.IsCancellationRequested && !KilledSince(kills))
+                && !ex.ModelUnreadable && !cancellationToken.IsCancellationRequested && !KilledSince(kills))
             {
                 // Out of memory is no broken CUDA (2026-11-11, the review of the one-local-model change): with LLM one local model off the
                 // GPU may hold another model this time only, so the next start asks for CUDA again. Vulkan is still tried once now.

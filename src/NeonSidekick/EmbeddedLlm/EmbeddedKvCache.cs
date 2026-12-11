@@ -134,8 +134,11 @@ public static class EmbeddedFitContext
     }
 }
 
-/// <summary>One <c>llama-fit-params</c> run's end: its exit code and its standard output.</summary>
-public readonly record struct FitProbeResult(int ExitCode, string Output);
+/// <summary>
+/// One <c>llama-fit-params</c> run's end: its exit code, its standard output, and its standard error (2026-12-10: where a model it couldn't read
+/// says why, <see cref="LlamaServerHost.LoadFailure"/>).
+/// </summary>
+public readonly record struct FitProbeResult(int ExitCode, string Output, string Errors = "");
 
 /// <summary>The seam over <c>llama-fit-params</c> (2026-12-02), so the pick is tested without a GPU.</summary>
 public interface IFitProbe
@@ -191,14 +194,14 @@ public sealed class LlamaFitProbe : IFitProbe
 
         ChildJob.Assign(process);
         var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var errors = process.StandardError.ReadToEndAsync(cancellationToken);   // drained, so a full pipe never stalls it; the log has the server's own
+        var errors = process.StandardError.ReadToEndAsync(cancellationToken);   // drained, so a full pipe never stalls it; read for a model it couldn't load
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(Timeout);
         try
         {
             await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
             await Task.WhenAll(output, errors).ConfigureAwait(false);
-            return new FitProbeResult(process.ExitCode, await output.ConfigureAwait(false));
+            return new FitProbeResult(process.ExitCode, await output.ConfigureAwait(false), await errors.ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
@@ -232,12 +235,15 @@ public sealed class LlamaFitProbe : IFitProbe
 /// <summary>
 /// <i>Embedded KV cache</i> <c>fit</c>'s pick (2026-12-02, option A, the user's pick), run inside the host's start, after the old server has stopped
 /// (it reads free memory now). With <i>Embedded context length</i> set: the first precision <c>llama-fit-params</c> passes with that <c>-c</c>
-/// (exit 0 means it holds; measured against b12262: <c>-c 32768</c> "no changes needed", <c>-c 200000</c> "failed to fit … abort", exit 1). Unset:
+/// (exit 0 means it holds; measured against b12262: <c>-c 32768</c> "no changes needed", <c>-c 200000</c> "failed to fit … abort", exit 1;
+/// and b13146 (2026-12-10): <c>-c 32768 -ngl -2</c> on stdout, exit 0, and "failed to fit … abort", exit 1). Unset:
 /// <c>16-bit</c>, then <c>8-bit</c> taken only when its fitted context is larger, stopping once one reaches the target, then <c>4-bit</c> the same
 /// way; within <see cref="TargetSlack"/> of the target counts as reaching it (the user's call). The tool never prints more than the model's own
 /// window, so a lower precision that doesn't raise the context means the window is reached
 /// and the more precise cache keeps it. A run that fails or prints no <c>-c</c> doesn't reach; when nothing passes, or the tool is missing
 /// (it isn't in <see cref="LlamaRelease.RequiredFiles"/>, so an old folder may lack it), the launch takes <c>16-bit</c> with one warning.
+/// A run that couldn't read the model at all (2026-12-10, <see cref="LlamaServerHost.LoadFailure"/> on its stderr) stops the tries at once:
+/// no precision would read it, so it is <c>16-bit</c> with a warning naming the reason, and the start says the rest.
 /// </summary>
 public static partial class KvFitPicker
 {
@@ -308,6 +314,12 @@ public static partial class KvFitPicker
         }
     }
 
+    /// <summary>The pick for a failed run whose stderr says the model couldn't be read, else null.</summary>
+    private static Pick? Unreadable(FitProbeResult run) =>
+        run.ExitCode != 0 && LlamaServerHost.LoadFailure(run.Errors) is { } reason
+            ? new Pick(KvPrecision.Sixteen, EmbeddedLlmText.FitPickUnreadable(reason), Warn: true, EmbeddedLlmText.KvWhyUnreadable)
+            : null;
+
     /// <summary>
     /// Picks the precision for <paramref name="launch"/> (its <see cref="LlamaLaunch.KvCache"/> <c>fit</c>): <paramref name="tool"/> is the
     /// <c>llama-fit-params</c> path, null when it isn't there.
@@ -327,6 +339,11 @@ public static partial class KvFitPicker
             foreach (var precision in EmbeddedKvCache.FitOrder)
             {
                 var run = await RunProbeAsync(probe, tool, launch, precision, marginMiB, cancellationToken).ConfigureAwait(false);
+                if (Unreadable(run) is { } unreadable)
+                {
+                    return unreadable;
+                }
+
                 tried.Add(EmbeddedKvCache.Word(precision) + (run.ExitCode == 0 ? " holds it" : " doesn't"));
                 if (run.ExitCode == 0)
                 {
@@ -345,6 +362,11 @@ public static partial class KvFitPicker
         foreach (var precision in EmbeddedKvCache.FitOrder)
         {
             var run = await RunProbeAsync(probe, tool, launch, precision, marginMiB, cancellationToken).ConfigureAwait(false);
+            if (Unreadable(run) is { } unreadable)
+            {
+                return unreadable;
+            }
+
             int? context = run.ExitCode == 0 ? FittedContext(run.Output) : null;
             tried.Add(EmbeddedKvCache.Word(precision) + " " + (context is { } c ? c.ToString("N0", CultureInfo.InvariantCulture) : "no fit"));
             if (context is not { } fitted)

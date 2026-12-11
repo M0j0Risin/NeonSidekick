@@ -199,7 +199,7 @@ public class EmbeddedModelsTests : IDisposable
         Assert.True(result.Ok, result.Detail);
         Assert.True(_files.RuntimeInstalled(LlamaBackend.Cuda));
         Assert.Equal(0, _files.RuntimeBytesToDownload(LlamaBackend.Cuda));
-        Assert.Equal(Path.Combine(LlamaDir, "b12262-cuda", "llama-server.exe"), _files.Executable(LlamaBackend.Cuda));
+        Assert.Equal(Path.Combine(LlamaDir, LlamaRelease.Tag + "-cuda", "llama-server.exe"), _files.Executable(LlamaBackend.Cuda));
         Assert.Equal("present", (await _files.EnsureRuntimeAsync(LlamaBackend.Cuda, null, CancellationToken.None)).Detail);
     }
 
@@ -261,7 +261,7 @@ public class EmbeddedModelsTests : IDisposable
 
         _files.PruneOldRuntimes();
 
-        Assert.Equal(["b12262-cuda", "bx-cpu", "notes"], Directory.EnumerateDirectories(LlamaDir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal([LlamaRelease.Tag + "-cuda", "bx-cpu", "notes"], Directory.EnumerateDirectories(LlamaDir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
 
     // ── Shared projectors and drafters (2026-10-06) ──────────────────────────
@@ -971,6 +971,23 @@ public class EmbeddedModelsTests : IDisposable
         await service.StartAsync(_model, new AppSettingsData(), null, CancellationToken.None);
         Assert.Equal(LlamaBackend.Vulkan, host.Launches[^1].Backend);   // straight to Vulkan now
         Assert.Equal(3, host.Launches.Count);
+    }
+
+    [Fact]
+    public async Task AutoCuda_AModelItCantRead_TriesNoVulkan_AndKeepsCuda()
+    {
+        // The file is the cause, not the backend (2026-12-10, the user's Qwen4 on b12262): no Vulkan try, and the next start still asks for CUDA.
+        InstallByHand();
+        var host = new FakeLlamaServerHost { Fail = l => l.Backend == LlamaBackend.Cuda ? new EmbeddedLlmException("can't load", modelUnreadable: true) : null };
+        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => 8L << 30);
+
+        var failed = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData(), null, CancellationToken.None));
+
+        Assert.True(failed.ModelUnreadable);
+        Assert.Equal([LlamaBackend.Cuda], host.Launches.Select(l => l.Backend));
+        Assert.Equal(LlamaBackend.Cuda, service.Backend(new AppSettingsData()).Backend);
+        host.Fail = null;
+        Assert.Equal(LlamaBackend.Cuda, (await service.StartAsync(_model, new AppSettingsData(), null, CancellationToken.None)).Backend);
     }
 
     [Fact]

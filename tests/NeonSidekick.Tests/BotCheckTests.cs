@@ -372,6 +372,8 @@ public sealed class BotCheckTests : IDisposable
         Assert.Equal("NeonSidekick browser", BrowserText.Title(null, solving: false));
         Assert.Equal("Example Domain · NeonSidekick browser", BrowserText.Title(" Example Domain ", solving: false));
         Assert.Equal("Bot check · Just a moment... · NeonSidekick browser", BrowserText.Title("Just a moment...", solving: true));
+        Assert.Equal("model · Example Domain · NeonSidekick browser", BrowserText.Title("Example Domain", solving: false, driven: true));   // 2026-12-10, the user's word
+        Assert.Equal("Bot check · Example Domain · NeonSidekick browser", BrowserText.Title("Example Domain", solving: true, driven: true));   // a check's lead wins
         Assert.Contains("in use by another copy of the app", BrowserText.Failed("Environment", unchecked((int)0x8007139F)), StringComparison.Ordinal);
         Assert.Equal("the Browser window's browser could not start (WebView2 Controller, 0x80004005)", BrowserText.Failed("Controller", unchecked((int)0x80004005)));
     }

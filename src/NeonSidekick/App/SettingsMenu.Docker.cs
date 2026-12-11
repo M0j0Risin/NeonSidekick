@@ -133,7 +133,8 @@ internal sealed partial class SettingsMenu
     /// Not a reconnect: a container ticked or unticked here counts at the next <c>/server</c> or connect, so the one in use
     /// never stops as a side effect of the list. True when anything changed.
     /// </summary>
-    private async Task<bool> EditDockerServerContainersAsync(CancellationToken cancellationToken)
+    /// <remarks><paramref name="title"/> (2026-12-10): <c>/server</c>'s <see cref="DockerServerText.ManageContainersRow"/> names the settings' own place.</remarks>
+    internal async Task<bool> EditDockerServerContainersAsync(CancellationToken cancellationToken, string? title = null)
     {
         if (DockerContainers is not { } read)
         {
@@ -171,7 +172,7 @@ internal sealed partial class SettingsMenu
         {
             var saved = _settings.Current.DockerServerContainers;
             var on = (saved ?? []).Select(n => n.Trim()).ToHashSet(StringComparer.Ordinal);
-            var page = new MenuPage(Crumb(FieldName(SettingsField.DockerServerContainers)), containers.Select(c => DockerServerRow(c, on.Contains(c.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
+            var page = new MenuPage(title ?? Crumb(FieldName(SettingsField.DockerServerContainers)), containers.Select(c => DockerServerRow(c, on.Contains(c.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
             var picked = await PickChecklistAsync(page, Math.Min(cursor, containers.Count - 1), cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
@@ -197,6 +198,9 @@ internal sealed partial class SettingsMenu
             changed = true;
         }
     }
+
+    /// <summary>The checklist's title from <c>/server</c> (2026-12-10, the user's ask): where it lives in Settings, <c>⚙️ Settings › Local › Docker server containers</c>. Pinned.</summary>
+    public static string DockerContainersCrumb => GroupCrumb(SettingsTab.Docker) + " › " + FieldName(SettingsField.DockerServerContainers);
 
     /// <summary>
     /// The <c>Docker server match words</c> list (2026-10-10, the user's ask), <see cref="EditForbiddenStringsAsync"/>'s twin:

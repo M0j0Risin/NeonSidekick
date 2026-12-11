@@ -174,7 +174,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
-| `/hf` | type to search, ←/→ move in it · F6 sort (or click `sorted by …`) · Tab completes while a word is offered · F5 refresh · Esc clears the search, then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
+| `/hf` | type to search, ←/→ move in it · F6 sort (or click `sorted by …`) · Tab completes while a word is offered · F5 refresh · Esc or the search row's ✕ clears the search, Esc then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
 | `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the set buttons (Alt+letter) act on All or a category's tab only · Shift+Del clears it (asks) · type to filter |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · Alt+A add · Alt+E edit (a long one in the draft editor) · Alt+R or Del removes, Alt+C or Shift+Del clears all (both ask) · Alt+F adds the draft · Alt+T to the draft line · Alt+M save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
@@ -203,7 +203,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | An MCP call's approval | `d` deny · `o` once · `s` session · `v` the arguments · Esc denies |
 | The project file's approval | `d` deny · `o` once · `s` session · Esc denies: the model's change to `NEON.md`, `AGENTS.md` or `CLAUDE.md` |
 | **Servers and processes** | |
-| `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) |
+| `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
 | *Embedded models* | type to filter (name, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X uncensored |
 | Model page (*Embedded models*, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download* (keeps the partial), *Forget* (🤗 hf models), the link to the other view, *Copy file name* (`/hf`) |
 | `/hf` install page | Enter changes a row (name, weights, vision, drafter, sampling) · I installs · Esc cancels, nothing written |
@@ -635,7 +635,7 @@ Where YouTube videos play under *YouTube open links in* `youtube-window`, the de
 A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebKit: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac)). When you close it, its cookies go to the web tools.
 
 * **What opens it:** the web tools, for a bot check ([TOOLS.md](TOOLS.md#the-browser-window)), which a Web UI page can also see and drive with *Web UI bot check control* on ([A bot check from the page](#a-bot-check-from-the-page)). `/browser [url]` opens it for you (bare, on *Web browser home page*).
-* **Driven by the model** (*Web browser open* `browser-control`): its title says so and it doesn't take the keyboard; closing it stops the drive ([TOOLS.md](TOOLS.md#driving-the-browser-window)).
+* **Driven by the model** (*Web browser open* `browser-control`): its title starts *model* and it doesn't take the keyboard; closing it stops the drive ([TOOLS.md](TOOLS.md#driving-the-browser-window)).
 * **The bar:** back, forward, reload (✕ stops a load), home, a padlock (https) or a warning (http), the address box, Go, and open in your default browser.
 * **The address box:** words that aren't an address search with *Web search method* (DuckDuckGo's site under `metasearch`, which has no results page); `file:`, `javascript:` and local paths are refused.
 * **Keys:** Ctrl+W closes; F5 or Ctrl+R reloads; Alt+← / Alt+→ go back and forward; Ctrl+L, Alt+D or F6 go to the address box (Esc there restores it).

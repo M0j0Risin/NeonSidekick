@@ -58,7 +58,7 @@ public sealed class EmbeddedLlmMacTests : IDisposable
         return path;
     }
 
-    private string Server => Path.Combine(Path.GetFullPath(_llama), "b12262-metal", "llama-server");
+    private string Server => Path.Combine(Path.GetFullPath(_llama), LlamaRelease.Tag + "-metal", "llama-server");
 
     private List<int> Sweep(Dictionary<int, long> starts, Dictionary<int, string>? executables = null)
     {
@@ -147,7 +147,7 @@ public sealed class EmbeddedLlmMacTests : IDisposable
 
         Directory.CreateDirectory(Path.GetDirectoryName(Server)!);
         File.WriteAllText(Server, "");   // realpath resolves what exists, as the runtime's executable does
-        string? path = LlamaRecords.Write(folder, self.Id, self, Path.Combine(link, "b12262-metal", "llama-server"));
+        string? path = LlamaRecords.Write(folder, self.Id, self, Path.Combine(link, LlamaRelease.Tag + "-metal", "llama-server"));
 
         Assert.Equal(Server, LlamaRecords.Parse(File.ReadAllText(path!))!.Executable);
         File.Delete(path!);

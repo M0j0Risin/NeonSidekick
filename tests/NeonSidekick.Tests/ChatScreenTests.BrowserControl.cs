@@ -232,7 +232,8 @@ public partial class ChatScreenTests
 
         await RunAsync();
 
-        Assert.Single(BrowserShotsUnder(FilesFolder));
+        Assert.Single(BrowserShotsUnder(ScreenFolder));   // beside screen_capture's (2026-12-10, the user's catch), never in the working folder
+        Assert.Empty(BrowserShotsUnder(FilesFolder));
         Assert.Contains(_chat.Requests.Last().SelectMany(m => m.Contents), c => c is DataContent { MediaType: "image/jpeg" });
     }
 
@@ -247,6 +248,7 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(audit, l => l.Contains("not saved", StringComparison.Ordinal));
 
         Assert.Empty(BrowserShotsUnder(FilesFolder));
+        Assert.Empty(BrowserShotsUnder(ScreenFolder));
         Assert.Contains(_chat.Requests.Last().SelectMany(m => m.Contents), c => c is DataContent { MediaType: "image/jpeg" });
         Assert.Equal(before, BrowserShotsUnder(ChatScreen.PictureTempFolder));   // written there, and deleted at the exit's private end
     }

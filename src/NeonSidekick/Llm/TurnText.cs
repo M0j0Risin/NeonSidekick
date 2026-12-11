@@ -194,4 +194,11 @@ public static class TurnText
         ArgumentNullException.ThrowIfNull(notice);
         return notice.AskAgain && !loopPass ? notice.Text + AskAgain : notice.Text;
     }
+
+    /// <summary>
+    /// The log line when a chat template doesn't take the asked reasoning effort (2026-12-10, <see cref="TemplateEfforts"/>): <c>The chat template
+    /// takes no reasoning effort medium (it takes low, high, xhigh), so high goes out.</c> Pinned.
+    /// </summary>
+    public static string EffortSnapped(string asked, IReadOnlyList<string> levels, string sent) =>
+        $"The chat template takes no reasoning effort {asked} (it takes {string.Join(", ", levels)}), so {sent} goes out.";
 }

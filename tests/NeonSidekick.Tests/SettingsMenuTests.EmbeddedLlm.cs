@@ -142,7 +142,8 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
-    /// Under the Docker heading a Docker row starts at its <c>docker:</c> address, no <c>Docker</c> name (2026-12-09, Item #3, the user's ask), and each
+    /// Under the Docker heading a Docker row starts at its container's name, no <c>Docker</c> name (2026-12-09, Item #3, the user's ask) and no
+    /// <c>docker:</c> before it (2026-12-10, the user's ask; the no-pane list keeps the address), and each
     /// headed section's columns are measured among its own rows; unheaded the name stays and one width spans every row; the in-use mark covers the address.
     /// </summary>
     [Fact]
@@ -150,7 +151,8 @@ public partial class SettingsMenuTests
     {
         var docker = new Llm.LlmServer(NeonSidekick.Docker.DockerEndpoint.BaseUrl("sglang_a"), "Docker", new Llm.ProbeResult(true, ["m"], "running"));
         var lm = new Llm.LlmServer(new Uri("http://127.0.0.1:1234/v1/a/long/path/for/width"), "LM Studio", new Llm.ProbeResult(true, ["m"], "1 chat model"));
-        string address = NeonSidekick.Docker.DockerServerText.UrlDisplay("sglang_a");
+        const string address = "sglang_a";
+        Assert.Contains(NeonSidekick.Docker.DockerServerText.UrlDisplay("sglang_a"), SettingsMenu.ServerListLine([docker]), StringComparison.Ordinal);
         string Plain(string markup) => Spectre.Console.Markup.Remove(markup);
 
         var headed = SettingsMenu.ServerLabels([lm, docker], headed: true);

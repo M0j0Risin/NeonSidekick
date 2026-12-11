@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using NeonSidekick.App;
+using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.Llm;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Speech;
@@ -133,7 +134,7 @@ public class AboutTextTests
             AboutText.Components.Select(c => c.Name));   // A to Z, case ignored (2026-12-09, Item #21)
         Assert.Equal(AboutText.Components.Select(c => c.Name).Order(StringComparer.OrdinalIgnoreCase), AboutText.Components.Select(c => c.Name));
         Assert.Equal(29, AboutText.Components.Count);   // SearXNG.Net and HtmlAgilityPack since 2026-11-06; DuckDB.NET since 2026-10-25; ASP.NET Core and the Pkcs pin since 2026-10-14; WebView2 since 2026-10-05; Npgsql since 2026-10-04; the Gemma 4 row gone 2026-10-03; ODP.NET Core and MySqlConnector since 2026-09-30; llama.cpp and the Gemma 4 models since 2026-09-29; SqlClient and ScriptDom since 2026-09-23
-        Assert.Equal("b12262", Assert.Single(AboutText.Components, c => c.Name == "llama.cpp (llama-server)").Version);
+        Assert.Equal(LlamaRelease.Tag, Assert.Single(AboutText.Components, c => c.Name == "llama.cpp (llama-server)").Version);
         Assert.All(AboutText.Components, c => Assert.False(string.IsNullOrWhiteSpace(c.License)));
     }
 
@@ -198,7 +199,7 @@ public class AboutTextTests
         Assert.Equal(["Runtime", "OS", "Executable", "Home", "Profile", "Models", "LLM servers", "Embedded", "Speech"], rows.Select(r => r.Label));
         Assert.Equal(@"D:\Apps\NeonSidekick\NeonSidekick.exe", rows[2].Value);
         Assert.Equal(@"C:\Users\chris\.neonsidekick\profiles\default", rows[4].Value);
-        Assert.Equal("llama.cpp b12262 · runtimes in " + Path.Combine(Facts.HomeDirectory, "llama") + " · models in " + Path.Combine(Facts.ModelsDirectory, "llm"), rows[7].Value);   // 2026-09-29
+        Assert.Equal("llama.cpp " + LlamaRelease.Tag + " · runtimes in " + Path.Combine(Facts.HomeDirectory, "llama") + " · models in " + Path.Combine(Facts.ModelsDirectory, "llm"), rows[7].Value);   // 2026-09-29
         Assert.Equal(AboutText.SpeechLine, rows[8].Value);
         Assert.Equal("(unknown)", AboutText.AboutRows(Facts with { ExecutablePath = null })[2].Value);
     }

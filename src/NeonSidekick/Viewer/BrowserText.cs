@@ -10,13 +10,13 @@ public static class BrowserText
     /// <summary>What a title says while a bot check waits on the user.</summary>
     public const string SolvingLead = "Bot check";
 
-    /// <summary>What a title says while the model drives the window (2026-12-09, the twinkling-stream plan's Item #1).</summary>
-    public const string DrivenLead = "Driven by the model";
+    /// <summary>What a title says while the model drives the window (2026-12-09, the twinkling-stream plan's Item #1; <c>model</c> since 2026-12-10, the user's word, "Driven by the model" before). Pinned.</summary>
+    public const string DrivenLead = "model";
 
     /// <summary>
     /// The window's title: the page's and the app's, <c>Example Domain · NeonSidekick browser</c>; while a bot check waits on the user
     /// <c>Bot check · Just a moment... · NeonSidekick browser</c>; while the model drives it (<paramref name="driven"/>, 2026-12-09)
-    /// <c>Driven by the model · Example Domain · NeonSidekick browser</c>. A check's lead wins. Pinned.
+    /// <c>model · Example Domain · NeonSidekick browser</c>. A check's lead wins. Pinned.
     /// </summary>
     public static string Title(string? pageTitle, bool solving, bool driven = false)
     {

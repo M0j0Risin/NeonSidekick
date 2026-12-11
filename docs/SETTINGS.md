@@ -68,7 +68,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 |---|---|---|
 | LLM URL | The server in use: a self-hosted URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`. Enter opens the `/server` picker. Empty: the app scans, then you pick at startup. | empty |
 | LLM model | The model id; empty takes the first the server lists. `/model` picks one. | empty (first listed) |
-| LLM reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). | `none` |
+| LLM reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). On llama.cpp, a level the model's template refuses goes out as the nearest it takes. | `none` |
 | LLM one local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
 | LLM offer tools | Whether the model gets any tools; off for chat templates with no tool role. A change starts a new conversation. | on |
 | LLM max tool iterations | Tool round trips one message may make (1–10000). | 10000 |
@@ -237,7 +237,7 @@ The catalog, one row per model; the pane lists each build with its size.
 
 * **NVFP4 builds** need the CUDA backend on an NVIDIA Blackwell GPU (RTX 50 series or newer); a Mac's catalog leaves them out.
 * **Downloads** are checked against Hugging Face's SHA-256; a stopped one resumes when you pick the model again.
-* **llama.cpp** downloads on first start (577 MB for CUDA, 33 MB Vulkan, 19 MB CPU, 12 MB Metal). If CUDA won't start under `auto`, the app tries Vulkan.
+* **llama.cpp** downloads on first start (662 MB for CUDA, 39 MB Vulkan, 26 MB CPU, 17 MB Metal). If CUDA won't start under `auto`, the app tries Vulkan, unless the model itself can't be read.
 * **The server** listens on `127.0.0.1` only, with a fresh key, and stops when you pick another server ([LLM one local model](#llm)) or quit. One runs at a time, besides a `multi-server` botchat's or advisor's extras.
 * **Files** (under the home folder): weights in `models\llm\<id>\`, shared projectors and drafters in `models\llm\_shared\`, llama.cpp in `llama\`. `/about` shows them.
 * **Sampling** follows each model card: its thinking or no-thinking values, by `/reasoning`; `/sampling` overrides it.

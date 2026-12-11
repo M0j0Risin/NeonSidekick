@@ -16189,9 +16189,18 @@ internal sealed partial class ChatScreen
 
             // The catalog's way in (2026-12-09, Item #19; 📦 Manage catalog… since 2026-12-10, with nothing installed too): installed rows read from disk after the catalog.
             var choice = await _menu.PickServerAsync(servers, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId,
-                embeddedRows: () => _session.EmbeddedRows(_effective()), embeddedEmpty: EmbeddedOffered && _session.Embedded is { } offered && !offered.Catalog.Any(m => offered.State(m).IsInstalled)).ConfigureAwait(false);
+                embeddedRows: () => _session.EmbeddedRows(_effective()), embeddedEmpty: EmbeddedOffered && _session.Embedded is { } offered && !offered.Catalog.Any(m => offered.State(m).IsInstalled),
+                dockerOffered: DockerServersOffered(_effective())).ConfigureAwait(false);
             if (await ServerSettingsSavedAsync(choice, cancellationToken).ConfigureAwait(false) || choice is null)
             {
+                return;
+            }
+
+            if (ReferenceEquals(choice, SettingsMenu.ManageContainersRow))
+            {
+                // 🐳 Manage containers… (2026-12-10, the user's ask): Docker server containers' checklist, then the picker again, re-listed.
+                await _menu.EditDockerServerContainersAsync(cancellationToken, SettingsMenu.DockerContainersCrumb).ConfigureAwait(false);
+                await HandleServerAsync(args, cancellationToken).ConfigureAwait(false);
                 return;
             }
 

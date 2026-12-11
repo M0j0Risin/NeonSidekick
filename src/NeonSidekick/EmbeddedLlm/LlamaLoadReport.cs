@@ -5,7 +5,8 @@ namespace NeonSidekick.EmbeddedLlm;
 
 /// <summary>
 /// What <c>llama-server</c>'s load lines say about where the model went (2026-10-01, the user's ask: Embedded VRAM only),
-/// read from the log at <c>-lv 4</c> — at the default level 3 build b11258 prints none of them. Measured that day on an
+/// read from the log at <c>-lv 4</c> — at the default level 3 build b11258 prints none of them (b13146 prints the same lines at 4,
+/// 2026-12-10, CUDA and Vulkan). Measured that day on an
 /// RTX 5090 (CUDA and Vulkan), the lines it keeps:
 /// <list type="bullet">
 /// <item><c>load_tensors: offloaded 66/66 layers to GPU</c>, once per model loaded (the weights, a drafter): fewer than all

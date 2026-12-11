@@ -244,6 +244,7 @@ internal sealed partial class HfMenu
             ],
             CaptionBlanksRuled = true,   // rules above and below Search: (2026-12-06, the user's ask)
             CaptionLink = (HfText.SortedBy(sortTitle), SortIndex),
+            CaptionClear = true,   // the search row's ✕ (2026-12-10, the user's ask: as the draft row's)
             FilterCaret = caret,
             TabButtons = true,
             HideLoneTab = true,
@@ -907,7 +908,7 @@ internal sealed partial class HfMenu
                 .. SettingButtons(),
             ],
             ButtonLine = () => state.ButtonLine,
-            ButtonGutter = HfQuantColumns.Gutter,
+            ButtonGutter = SettingsRowLead.Length,
         };
         var card = new InfoTab(HfText.CardTab, () => CardContent(state))
         {
@@ -1233,7 +1234,7 @@ internal sealed partial class HfMenu
         // its ✅ sits over the rows' marks, goes last (2026-12-10), naming only the marks the rows carry (Item #7).
         state.ButtonLine = lines.Count;
         var settingButtons = EmbeddedLlmText.SettingsButtons(fit.Effective, (_what.Kv is not null, _what.Budget is not null));
-        lines.Add(new FittedMarkup(Gutter + InfoPane.ButtonRowMarkup([.. settingButtons.Select(b => b.Title)], Enumerable.Range(0, settingButtons.Count).Where(i => settingButtons[i].On).ToHashSet())));
+        lines.Add(new FittedMarkup(SettingsRowLead + InfoPane.ButtonRowMarkup([.. settingButtons.Select(b => b.Title)], Enumerable.Range(0, settingButtons.Count).Where(i => settingButtons[i].On).ToHashSet())));
         var quants = fit.Quants(repo);
         bool context = state.Shape is not null && fit.HasMarks;
         long? modelContext = state.HeaderContext ?? repo.Context;
@@ -1473,6 +1474,12 @@ internal sealed partial class HfMenu
 
     /// <summary>The cursor's gutter as blanks (<see cref="HfQuantColumns.Gutter"/>): every Files-tab row and the fit legend start with it.</summary>
     private static readonly string Gutter = new(' ', HfQuantColumns.Gutter);
+
+    /// <summary>
+    /// The settings row's lead: the gutter less one, since each title carries a space before it, so 🎚️ sits in the marks' column as the legend's ✅
+    /// does (2026-12-10, the user's ask, as <c>/server</c>'s <see cref="MenuPane.ButtonRowLead"/>). Its clicks are read from the same cell.
+    /// </summary>
+    private static readonly string SettingsRowLead = new(' ', HfQuantColumns.Gutter - 1);
 
     /// <summary>
     /// The Files tab's fit legend (<see cref="HfReport.LegendRow"/>, or why there are no marks) wrapped to <paramref name="width"/> less the gutter,

@@ -58,7 +58,7 @@ public static class EmbeddedFit
     /// <summary>
     /// The working buffer at <c>-ub 2048</c> on CUDA: 1 GiB. Measured 2026-12-02 on Qwen3.8 27B Q5 (RTX 5090, b12262): the running server's
     /// CUDA0 compute buffer was 242 MiB at the default 512 and 969 MiB at 2048 (the server started at each, 102,656 tokens, all layers on the GPU;
-    /// <c>llama-fit-params</c> had projected 557 and 2,228 MiB, the same four times). Pinned.
+    /// <c>llama-fit-params</c> had projected 557 and 2,228 MiB, the same four times). b13146 (2026-12-10) measured 969 MiB again, same start. Pinned.
     /// </summary>
     public const long CudaComputeBytes = 1L << 30;
 

@@ -51,6 +51,18 @@ public static class DockerServerText
     /// <summary>A container's URL as the settings and the picker show it: <c>docker:sglang_qwen</c>.</summary>
     public static string UrlDisplay(string name) => DockerEndpoint.AliasPrefix + name;
 
+    /// <summary>
+    /// <c>/server</c>'s row ending the Docker section (2026-12-10, the user's ask, as <c>⚙️ Manage servers…</c> ends Self-hosted and <c>📦 Manage
+    /// catalog…</c> Embedded): opens <i>Docker server containers</i>. Pinned.
+    /// </summary>
+    public const string ManageContainersRow = DockerText.Glyph + " Manage containers…";
+
+    /// <summary>The <see cref="ManageContainersRow"/>'s band. Pinned.</summary>
+    public const string ManageContainersBand = "Choose which Docker containers are LLM servers";
+
+    /// <summary>The Docker section's note while Docker servers are on and no container is chosen (2026-12-10, the user's pick), over the row. Pinned.</summary>
+    public const string NoContainersLabel = "No container chosen as a server";
+
     /// <summary>The log line when a container answers.</summary>
     public static string Ready(string name, Uri url, string detail) => $"{name} answers on {url} ({detail}).";
 

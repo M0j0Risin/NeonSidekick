@@ -378,7 +378,7 @@ public static class EmbeddedLlmText
     /// <summary>The question before a download nobody picked in <c>/server</c> (the saved model is missing at connect).</summary>
     public static string InstallQuestion(EmbeddedModel model, long runtimeBytes, long? download = null) => $"{model.Display} is not installed. Install it now ({InstallCost(model, runtimeBytes, download)})?";
 
-    /// <summary>The llama.cpp runtime's display name: <c>llama.cpp b12262 (cuda)</c>.</summary>
+    /// <summary>The llama.cpp runtime's display name: <c>llama.cpp b13146 (cuda)</c>.</summary>
     public static string RuntimeDisplay(LlamaBackend backend) => $"llama.cpp {LlamaRelease.Tag} ({LlamaRelease.Name(backend)})";
 
     public static string VerifyingLabel(string display) => $"verifying {display}…";
@@ -407,6 +407,13 @@ public static class EmbeddedLlmText
     public static string FitPickNone(IReadOnlyList<string> tried, int target, bool set) =>
         "Embedded KV cache fit: " + string.Join(", ", tried) + "; none reached the " + TargetWords(target, set) + ", so the cache is 16-bit.";
 
+    /// <summary>
+    /// The warning when <c>llama-fit-params</c> couldn't read the model at all (2026-12-10: Qwen4 on b12262 read as "16-bit no fit, 8-bit no fit,
+    /// 4-bit no fit"): the cache is 16-bit and the start says why it fails. Pinned.
+    /// </summary>
+    public static string FitPickUnreadable(string reason) =>
+        "Embedded KV cache fit: llama-fit-params couldn't read the model (" + reason + "), so the cache is 16-bit.";
+
     private static string TargetWords(int target, bool set) =>
         set ? "context length " + target.ToString("N0", CultureInfo.InvariantCulture) : "context target " + EmbeddedFitContext.Label(target);
 
@@ -430,6 +437,9 @@ public static class EmbeddedLlmText
 
     /// <summary><c>none reaches 128k</c>: every check failed.</summary>
     public static string KvWhyNoneReaches(int target) => "none reaches " + EmbeddedFitContext.Label(target);
+
+    /// <summary><c>llama-fit-params</c> couldn't read the model (2026-12-10).</summary>
+    public const string KvWhyUnreadable = "the model didn't load";
 
     /// <summary>The runtime folder has no <c>llama-fit-params</c>.</summary>
     public const string KvWhyMissing = "llama-fit-params is missing";
@@ -540,7 +550,7 @@ public static class EmbeddedLlmText
 
     private static string Detail(string state, long bytes) => state.PadRight(StateWidth) + " · " + ModelStore.SizeLabel(bytes);
 
-    /// <summary>The endpoint's source phrase once running: <c>embedded llama.cpp b12262 cuda on 127.0.0.1:53121</c>.</summary>
+    /// <summary>The endpoint's source phrase once running: <c>embedded llama.cpp b13146 cuda on 127.0.0.1:53121</c>.</summary>
     public static string Source(EmbeddedServerInfo info) =>
         string.Create(CultureInfo.InvariantCulture, $"embedded llama.cpp {LlamaRelease.Tag} {LlamaRelease.Name(info.Backend)} on 127.0.0.1:{info.Port}");
 
@@ -665,6 +675,13 @@ public static class EmbeddedLlmText
         string.Create(CultureInfo.InvariantCulture, $"llama-server was not ready after {waited.TotalSeconds:0} s");
 
     public static string CudaFallback(string detail) => $"CUDA did not start ({detail}); trying Vulkan";
+
+    /// <summary>
+    /// A model the pinned llama.cpp couldn't read (2026-12-10, the user's Qwen4 35B A3B on b12262): <c>llama.cpp b13146 can't load Qwen4 35B A3B:
+    /// unknown pre-tokenizer type: 'qwen4' (a newer llama.cpp may be needed)</c>; <paramref name="model"/> null reads "the model". Pinned.
+    /// </summary>
+    public static string ModelUnreadable(string? model, string reason) =>
+        $"llama.cpp {LlamaRelease.Tag} can't load {(string.IsNullOrWhiteSpace(model) ? "the model" : model)}: {reason} (a newer llama.cpp may be needed)";
 
     /// <summary>A start the kill switch (Ctrl+Alt+X, 2026-10-01) stopped mid-load: what the connect logs, at Info. Pinned.</summary>
     public static string KilledStart(EmbeddedModel model) => $"{model.Display} was unloaded (Ctrl+Alt+X) before it finished loading";

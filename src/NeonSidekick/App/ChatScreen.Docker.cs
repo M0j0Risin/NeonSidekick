@@ -291,7 +291,16 @@ internal sealed partial class ChatScreen
         await AskDockerKeyAsync(name, cancellationToken).ConfigureAwait(false);   // a container started with a key asks for it (2026-12-09, Item #6)
     }
 
-    /// <summary><c>/server docker</c> (2026-10-02): the chosen containers' rows alone, read from the engine under a spinner; a pick switches to it.</summary>
+    /// <summary>
+    /// Whether Docker containers can be LLM servers here (2026-12-10, <c>/server</c>'s 🐳 Manage containers…): the host is there (Windows) and
+    /// <i>Docker servers enabled</i> is on.
+    /// </summary>
+    private bool DockerServersOffered(AppSettingsData effective) => _session.DockerServers is not null && OperatingSystem.IsWindows() && effective.DockerServers;
+
+    /// <summary>
+    /// <c>/server docker</c> (2026-10-02): the chosen containers' rows alone, read from the engine under a spinner; a pick switches to it. Since
+    /// 2026-12-10 the list ends with 🐳 Manage containers… (with none chosen, the note and the row), which opens the checklist and lists again.
+    /// </summary>
     private async Task PickDockerServerAsync(AppSettingsData effective, CancellationToken cancellationToken)
     {
         if (_session.DockerServers is not { } servers || !OperatingSystem.IsWindows())
@@ -306,23 +315,42 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (DockerEndpoint.ChosenNames(effective).Count == 0)
+        while (true)
         {
-            _transcript.Error(DockerServerText.NoneChosenError);
-            return;
-        }
+            effective = _effective();
+            if (DockerEndpoint.ChosenNames(effective).Count == 0 && !_pane.Enabled)
+            {
+                _transcript.Error(DockerServerText.NoneChosenError);   // without the pane there is no checklist to open
+                return;
+            }
 
-        var list = await _transcript.WithSpinnerAsync(DockerText.Working, () => servers.ListAsync(effective, cancellationToken)).ConfigureAwait(false);
-        if (list.Error is not null)
-        {
-            _transcript.Error(list.Error);
-            return;
-        }
+            IReadOnlyList<Llm.LlmServer> rows = [];
+            if (DockerEndpoint.ChosenNames(effective).Count > 0)
+            {
+                var list = await _transcript.WithSpinnerAsync(DockerText.Working, () => servers.ListAsync(effective, cancellationToken)).ConfigureAwait(false);
+                if (list.Error is not null)
+                {
+                    _transcript.Error(list.Error);
+                    return;
+                }
 
-        if (await _menu.PickServerAsync(LlmSession.DockerRows(list), _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, kind: SettingsMenu.ServerListKind.Docker).ConfigureAwait(false) is { } row
-            && DockerEndpoint.ContainerOf(row.BaseUrl) is { } name)
-        {
-            await UseDockerAsync(name, cancellationToken).ConfigureAwait(false);
+                rows = LlmSession.DockerRows(list);
+            }
+
+            var row = await _menu.PickServerAsync(rows, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, kind: SettingsMenu.ServerListKind.Docker,
+                dockerOffered: true).ConfigureAwait(false);
+            if (ReferenceEquals(row, SettingsMenu.ManageContainersRow))
+            {
+                await _menu.EditDockerServerContainersAsync(cancellationToken, SettingsMenu.DockerContainersCrumb).ConfigureAwait(false);
+                continue;
+            }
+
+            if (row is not null && DockerEndpoint.ContainerOf(row.BaseUrl) is { } name)
+            {
+                await UseDockerAsync(name, cancellationToken).ConfigureAwait(false);
+            }
+
+            return;
         }
     }
 

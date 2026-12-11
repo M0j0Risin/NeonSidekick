@@ -316,6 +316,13 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public (string Text, int Button)? CaptionLink { get; init; }
 
     /// <summary>
+    /// A clear button on the caption's search row (2026-12-10, the user's ask: as the draft row's ✕ clears the draft): <see cref="ScreenPane.ClearGlyph"/>
+    /// at the right end of the row holding <see cref="MenuPane.GhostCaret"/>, one blank after it, while <see cref="Filter"/> has text and the row leaves
+    /// it room; a click on it or the cell either side clears the filter as Esc's first press does (<see cref="MenuPick.Filter"/> empty). False: none.
+    /// </summary>
+    public bool CaptionClear { get; init; }
+
+    /// <summary>
     /// A caret in the <see cref="Filter"/> (2026-12-06, the user's ask: <c>/hf</c>'s ←/→ move in its search): its index in the text, on for this
     /// page. ←/→ (no modifiers) come back as <see cref="MenuPick.FilterCaret"/> with no <see cref="MenuPick.Filter"/>; typing, Backspace, Del and a
     /// paste act at it (<see cref="MenuFilter.EditAt"/>, <see cref="MenuFilter.PastedAt"/>) and come back with both. The host draws it. Null
@@ -584,6 +591,28 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
 
         return top;
     }
+
+    /// <summary>
+    /// The page's last row when no stop follows <paramref name="cursor"/> and the rows after it are <see cref="Notes"/> (2026-12-10: the catalog's legend
+    /// under its rows), so a view on the last stop shows them; <paramref name="cursor"/> itself otherwise (a stop below it, or a heading). Pure.
+    /// </summary>
+    public int TailRow(int cursor)
+    {
+        if (Notes is null || cursor < 0 || cursor >= Rows.Count - 1)
+        {
+            return cursor;
+        }
+
+        for (int r = cursor + 1; r < Rows.Count; r++)
+        {
+            if (IsStop(r) || !Notes.Contains(r))
+            {
+                return cursor;
+            }
+        }
+
+        return Rows.Count - 1;
+    }
 }
 
 /// <summary>
@@ -752,6 +781,12 @@ public sealed class MenuPane : INoticeSink
     public const string Pointer = "▸ ";
     public const string NoPointer = "  ";
 
+    /// <summary>
+    /// The lead of a page's own button rows (<see cref="MenuPage.ButtonsAt"/>): one cell, since each title carries a space before it, so the first
+    /// glyph starts in the rows' first column (2026-12-10, the user's ask: <c>/server</c>'s 🎚️ sat a cell right of the names under it).
+    /// </summary>
+    public const string ButtonRowLead = " ";
+
     /// <summary>The <see cref="DoubleClick"/> key of a click off the pane (2026-09-18): no list row, and never the pairing's own −1.</summary>
     public const int OutsideRow = -2;
 
@@ -826,6 +861,10 @@ public sealed class MenuPane : INoticeSink
 
     /// <summary>The caption's rows as last drawn (2026-12-06), after the short window's cut: a click on a legend button reads its row here.</summary>
     private IReadOnlyList<CaptionRow> _captionLayout = [];
+
+    // The caption's clear button as last drawn (2026-12-10, MenuPage.CaptionClear): its caption row (-1 for none) and its column.
+    private int _clearRow = -1;
+    private int _clearColumn;
     private int _stripRows = 1;
 
     // The status lines' rows as drawn, or the spacer's one (2026-11-07): a status added or cleared since the last draw moves no click.
@@ -1559,6 +1598,19 @@ public sealed class MenuPane : INoticeSink
                             return new MenuPick(page.Tab, _cursor, Button: (page.Buttons?.Count ?? 0) + legendRow.FirstButton + legendPress, Sub: page.Sub);
                         }
                     }
+                    else if (page.CaptionClear && _clearRow >= 0 && at - _stripRows == _clearRow && at - _stripRows < _captionRows
+                        && click.X >= _clearColumn - 1 && click.X <= _clearColumn + 1 && page.Filter is { Length: > 0 })
+                    {
+                        // The search row's ✕ (2026-12-10, MenuPage.CaptionClear): the filter cleared, as Esc's first press clears it.
+                        if (_pane.DropsStaleClick(click, at, _clicks))
+                        {
+                            continue;
+                        }
+
+                        _clicks.Reset();
+                        _status.Clear();
+                        return new MenuPick(page.Tab, _cursor, Filter: "", Sub: page.Sub);
+                    }
                     else if (at >= _stripRows && at < _stripRows + _captionRows && at - _stripRows < _captionLayout.Count
                         && _captionLayout[at - _stripRows] is { LinkStart: >= 0 } linkRow && page.CaptionLink is { } captionLink)
                     {
@@ -1604,7 +1656,7 @@ public sealed class MenuPane : INoticeSink
                         _clicks.Reset();
                         // Row k of the buttons (MenuButton.RowStart, 2026-12-09): a hit among that row's titles, its index in the whole list.
                         var (rowFirst, rowOwn) = ButtonRows(rowButtons)[buttonLine];
-                        if (InfoPane.ButtonRowAt(Titles(rowOwn), click.X - TextCells.Width(NoPointer)) is int rowPress)
+                        if (InfoPane.ButtonRowAt(Titles(rowOwn), click.X - TextCells.Width(ButtonRowLead)) is int rowPress)
                         {
                             _status.Clear();
                             return new MenuPick(page.Tab, _cursor, Button: rowFirst + rowPress, Sub: page.Sub);
@@ -2468,14 +2520,29 @@ public sealed class MenuPane : INoticeSink
         _captionLayout = layout;
         var caption = layout.Select(row => (row.Text, row.Dim)).ToList();
         // A blank row is a space: Rows adds a line break only after a child that rendered something.
-        // The completion's ghost (2026-12-05, /hf): dim after the caret on its one row, every other row as ever.
-        var ghost = page.CaptionGhost is { Length: > 0 } offered ? GhostAt(caption, offered, _listWidth) : null;
+        // The search row's ✕ (2026-12-10, MenuPage.CaptionClear): the caret's row, while the filter has text and the row leaves room for it and a blank.
+        _clearRow = -1;
+        _clearColumn = _listWidth - 2;
+        if (page.CaptionClear && page.Filter is { Length: > 0 } && _listWidth > 4)
+        {
+            int at = layout.ToList().FindIndex(row => row.Buttons is null && !row.Rule && row.Text.Contains(GhostCaret, StringComparison.Ordinal));
+            if (at >= 0 && TextCells.Width(layout[at].Text) <= _listWidth - 4)
+            {
+                _clearRow = at;
+            }
+        }
+
+        // The completion's ghost (2026-12-05, /hf): dim after the caret on its one row, every other row as ever; short of the ✕ when it is drawn.
+        var ghost = page.CaptionGhost is { Length: > 0 } offered ? GhostAt(caption, offered, _clearRow >= 0 ? _listWidth - 4 : _listWidth) : null;
+        string ClearEnd(int at, string drawn) => at != _clearRow ? ""
+            : new string(' ', Math.Max(0, _clearColumn - TextCells.Width(drawn))) + Theme.StyleMarkup(Theme.Hint, ScreenPane.ClearGlyph);
         var captionLines = Drawn(layout.Select((row, at) => row.Buttons is { } legend
             ? new FittedMarkup(InfoPane.ButtonRowMarkup(Titles(legend), Lit(legend), Breaks(legend)))
             : row.Rule
             ? new Markup(Theme.StyleMarkup(Theme.PaneRule, new string(ScreenPane.RuleGlyph, Math.Max(1, _listWidth)))).Overflow(Overflow.Crop)   // 2026-12-06
             : (IRenderable)new Markup(
-                row.Text.Length == 0 ? " " : CaptionRowMarkup(row, page.CaptionLink?.Text) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : ""),
+                row.Text.Length == 0 ? " " : CaptionRowMarkup(row, page.CaptionLink?.Text) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : "")
+                    + ClearEnd(at, row.Text + (ghost is { } h && h.Row == at ? h.Ghost : "")),
                 row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
         _captionRows = captionLines.Count;
         int header = Header;
@@ -2513,6 +2580,12 @@ public sealed class MenuPane : INoticeSink
             {
                 // The cursor at the top of a section (2026-10-03): its heading and gap come into view with it.
                 _first = lead;
+            }
+            else if (_cursor != _clickedRow && page.TailRow(_cursor) is int tail && tail > _cursor && tail - _cursor < capacity - 2
+                && tail >= _first + capacity - 1)
+            {
+                // The cursor on the last stop (2026-12-10): the notes under it, the catalog's legend, come into view with it.
+                _first = tail - (capacity - 1) + 1;
             }
 
             (_first, _shown) = Viewport(page.Rows.Count, _cursor, capacity, _first);
@@ -2565,7 +2638,7 @@ public sealed class MenuPane : INoticeSink
             lines.Add(page.Headings is { } headings && headings.Contains(r)
                 ? new SectionRule(r == _cursor && page.HeadingStops ? $"[{Theme.MenuHighlight.ToMarkup()}]{Pointer}[/]" + page.Rows[r] : page.Rows[r])
                 : page.ButtonsAt is int buttonsAt && page.Buttons is { Count: > 0 } rowButtons && ButtonRowMarkupAt(rowButtons, r - buttonsAt) is { } buttonRow
-                    ? new FittedMarkup(NoPointer + buttonRow)
+                    ? new FittedMarkup(ButtonRowLead + buttonRow)
                 : new FittedMarkup(RowMarkup(page.Rows[r], r == _cursor)));
         }
 

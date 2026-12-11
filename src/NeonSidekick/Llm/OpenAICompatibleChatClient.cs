@@ -117,6 +117,7 @@ public sealed class OpenAICompatibleChatClient : IChatClient
         ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        options = await WithTemplateEffortAsync(options, cancellationToken).ConfigureAwait(false);
         var response = await _wrapped.GetResponseAsync(WithReasoningBack(WithCallArguments(ConversationHistory.DocumentsAsText(messages)), PreservesThinking(options)), WithRawFields(options), cancellationToken).ConfigureAwait(false);
         if (response.Usage is { } usage)
         {
@@ -151,6 +152,7 @@ public sealed class OpenAICompatibleChatClient : IChatClient
         // and what a server left in <think> tags (a filter of its own that only watches; the update goes on unchanged).
         var thinking = new StringBuilder();
         ThinkTagFilter? tags = null;
+        options = await WithTemplateEffortAsync(options, cancellationToken).ConfigureAwait(false);
         // An attached PDF goes as its text (2026-10-14, the PDF plan's phase 3): the adapter would send a file part this wire's servers refuse.
         await foreach (var update in _wrapped.GetStreamingResponseAsync(WithReasoningBack(WithCallArguments(ConversationHistory.DocumentsAsText(messages)), PreservesThinking(options)), WithRawFields(options), cancellationToken).ConfigureAwait(false))
         {
@@ -259,6 +261,64 @@ public sealed class OpenAICompatibleChatClient : IChatClient
     }
 
     private bool _llamaCpp;
+
+    /// <summary>The template's efforts from <c>/props</c>, asked once per client (<see cref="TemplateEffortsAsync"/>).</summary>
+    private Task<TemplateEfforts?>? _efforts;
+
+    /// <summary>The efforts whose snap was logged, so each says so once per client.</summary>
+    private readonly HashSet<ReasoningEffort> _snapsSaid = [];
+
+    /// <summary>
+    /// <paramref name="options"/> with its reasoning effort as the chat template takes it (2026-12-10, the user's Qwen4 35B A3B on b13146 refused
+    /// <c>medium</c> with a 400 on every turn): on the embedded server or one detected as llama.cpp (<see cref="LlamaCpp"/>), a level its
+    /// <c>/props</c> lists as rejected goes out as the nearest it takes (<see cref="TemplateEfforts.Snap"/>), logged once. Thinking off, no
+    /// effort, any other server, or a <c>/props</c> that doesn't say: as they came.
+    /// </summary>
+    internal async Task<ChatOptions?> WithTemplateEffortAsync(ChatOptions? options, CancellationToken cancellationToken)
+    {
+        if (options?.Reasoning is not { Effort: { } asked } reasoning || asked == ReasoningEffort.None
+            || !(EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(Endpoint.BaseUrl) || LlamaCpp))
+        {
+            return options;
+        }
+
+        var efforts = await TemplateEffortsAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (efforts is null || efforts.Snap(asked) is var sent && sent == asked)
+        {
+            return options;
+        }
+
+        lock (_snapsSaid)
+        {
+            if (_snapsSaid.Add(asked))
+            {
+                DiagnosticLog.Info("Llm", TurnText.EffortSnapped(TemplateEfforts.Word(asked)!, efforts.Levels, TemplateEfforts.Word(sent)!));
+            }
+        }
+
+        var shaped = options.Clone();
+        shaped.Reasoning = new ReasoningOptions { Effort = sent, Output = reasoning.Output };
+        return shaped;
+    }
+
+    /// <summary>The template's efforts, the first caller's <c>/props</c> read shared by the rest (a race starts a second read, harmless).</summary>
+    private Task<TemplateEfforts?> TemplateEffortsAsync()
+    {
+        if (Volatile.Read(ref _efforts) is { } asked)
+        {
+            return asked;
+        }
+
+        var started = ReadTemplateEffortsAsync();
+        return Interlocked.CompareExchange(ref _efforts, started, null) ?? started;
+    }
+
+    private async Task<TemplateEfforts?> ReadTemplateEffortsAsync()
+    {
+        var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "props");
+        string? props = await NativeRequest.TextAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", CancellationToken.None).ConfigureAwait(false);
+        return TemplateEfforts.Parse(props);
+    }
 
     /// <summary>The characters' estimate: the length over <see cref="ConversationCompactor.CharsPerToken"/>, rounded up.</summary>
     internal static long CharacterEstimate(string thinking) =>

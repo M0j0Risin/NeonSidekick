@@ -258,22 +258,22 @@ public class EmbeddedLlmCoreTests
     public void TheRelease_IsPinned_PerBackend()
     {
         Assert.Matches("^b[0-9]+$", LlamaRelease.Tag);
-        Assert.Equal(["llama-b12262-bin-win-cuda-13.5-x64.zip", "cudart-llama-bin-win-cuda-13.5-x64.zip"], LlamaRelease.Assets(LlamaBackend.Cuda).Select(a => a.Name));
-        Assert.Equal(["llama-b12262-bin-win-vulkan-x64.zip"], LlamaRelease.Assets(LlamaBackend.Vulkan).Select(a => a.Name));
-        Assert.Equal(["llama-b12262-bin-win-cpu-x64.zip"], LlamaRelease.Assets(LlamaBackend.Cpu).Select(a => a.Name));
+        Assert.Equal(["llama-b13146-bin-win-cuda-13.5-x64.zip", "cudart-llama-bin-win-cuda-13.5-x64.zip"], LlamaRelease.Assets(LlamaBackend.Cuda).Select(a => a.Name));
+        Assert.Equal(["llama-b13146-bin-win-vulkan-x64.zip"], LlamaRelease.Assets(LlamaBackend.Vulkan).Select(a => a.Name));
+        Assert.Equal(["llama-b13146-bin-win-cpu-x64.zip"], LlamaRelease.Assets(LlamaBackend.Cpu).Select(a => a.Name));
         foreach (var backend in Enum.GetValues<LlamaBackend>())
         {
             Assert.All(LlamaRelease.Assets(backend), a => Assert.Matches("^[0-9a-f]{64}$", a.Sha256));
             Assert.Contains(LlamaRelease.ServerFile(backend), LlamaRelease.RequiredFiles(backend));
-            Assert.Contains(backend == LlamaBackend.Metal ? "libmtmd.0.dylib" : "mtmd.dll", LlamaRelease.RequiredFiles(backend));
+            Assert.Contains(backend == LlamaBackend.Metal ? "libmtmd.1.dylib" : "mtmd.dll", LlamaRelease.RequiredFiles(backend));
         }
 
         Assert.Contains("cudart64_13.dll", LlamaRelease.RequiredFiles(LlamaBackend.Cuda));
         Assert.Contains("ggml-vulkan.dll", LlamaRelease.RequiredFiles(LlamaBackend.Vulkan));
-        Assert.Equal("https://github.com/ggml-org/llama.cpp/releases/download/b12262/llama-b12262-bin-win-vulkan-x64.zip", LlamaRelease.Url(LlamaRelease.Assets(LlamaBackend.Vulkan)[0]).AbsoluteUri);
-        Assert.Equal(Path.Combine("C:", "home", "llama", "b12262-cuda"), LlamaRelease.Folder(Path.Combine("C:", "home", "llama"), LlamaBackend.Cuda));
-        Assert.Equal("597 MB", ModelStore.SizeLabel(LlamaRelease.Bytes(LlamaBackend.Cuda)));
-        Assert.Equal("llama.cpp b12262 (vulkan)", EmbeddedLlmText.RuntimeDisplay(LlamaBackend.Vulkan));
+        Assert.Equal("https://github.com/ggml-org/llama.cpp/releases/download/b13146/llama-b13146-bin-win-vulkan-x64.zip", LlamaRelease.Url(LlamaRelease.Assets(LlamaBackend.Vulkan)[0]).AbsoluteUri);
+        Assert.Equal(Path.Combine("C:", "home", "llama", LlamaRelease.Tag + "-cuda"), LlamaRelease.Folder(Path.Combine("C:", "home", "llama"), LlamaBackend.Cuda));
+        Assert.Equal("662 MB", ModelStore.SizeLabel(LlamaRelease.Bytes(LlamaBackend.Cuda)));
+        Assert.Equal("llama.cpp " + LlamaRelease.Tag + " (vulkan)", EmbeddedLlmText.RuntimeDisplay(LlamaBackend.Vulkan));
 
         var spec = LlamaRelease.Spec(Path.Combine("C:", "llama"), LlamaBackend.Cuda);
         Assert.Equal(2, spec.Parts.Count);
@@ -380,25 +380,25 @@ public class EmbeddedLlmCoreTests
     public void TheMetalBuild_IsPinned_WithItsLinksAndTheirFiles()
     {
         var tarball = Assert.Single(LlamaRelease.Assets(LlamaBackend.Metal));
-        Assert.Equal(new LlamaAsset("llama-b12262-bin-macos-arm64.tar.gz", 16_857_745, "c52efb2ff664010329d00a6b88aa253ecb50096999201a69838ae28211161f0a"), tarball);
+        Assert.Equal(new LlamaAsset("llama-b13146-bin-macos-arm64.tar.gz", 17_276_688, "e00958feecabd205a904fe6a3bab7083ec39bd47ee2915cb926d810cda1f8c32"), tarball);
         Assert.Equal(Speech.ModelFormat.TarGz, Speech.ModelStore.ArchiveFormat(tarball.Name));
         Assert.Equal("metal", LlamaRelease.Name(LlamaBackend.Metal));
         Assert.Equal("llama-server", LlamaRelease.ServerFile(LlamaBackend.Metal));
         Assert.Equal("llama-server.exe", LlamaRelease.ServerFile(LlamaBackend.Cuda));
-        Assert.EndsWith(Path.Combine("b12262-metal", "llama-server"), LlamaRelease.Executable("llama", LlamaBackend.Metal), StringComparison.Ordinal);
+        Assert.EndsWith(Path.Combine(LlamaRelease.Tag + "-metal", "llama-server"), LlamaRelease.Executable("llama", LlamaBackend.Metal), StringComparison.Ordinal);
         var files = LlamaRelease.RequiredFiles(LlamaBackend.Metal);
 
-        // Every .0 link dyld loads by, and the versioned file it points at: a dangling link still passes File.Exists.
+        // Every .1 link dyld loads by (b13146's load commands, 2026-12-10), and the versioned file it points at: a dangling link still passes File.Exists.
         foreach (var library in new[] { "libllama-common", "libllama", "libmtmd" })
         {
-            Assert.Contains(library + ".0.dylib", files);
-            Assert.Contains(library + ".0.9.0.dylib", files);
+            Assert.Contains(library + ".1.dylib", files);
+            Assert.Contains(library + ".1.1.1.dylib", files);
         }
 
         foreach (var library in new[] { "libggml", "libggml-base", "libggml-cpu", "libggml-blas", "libggml-metal", "libggml-rpc" })
         {
-            Assert.Contains(library + ".0.dylib", files);
-            Assert.Contains(library + ".0.29.0.dylib", files);
+            Assert.Contains(library + ".1.dylib", files);
+            Assert.Contains(library + ".1.2.0.dylib", files);
         }
 
         Assert.Contains("libllama-server-impl.dylib", files);
@@ -503,6 +503,7 @@ public class EmbeddedLlmCoreTests
         Assert.Equal(1024 + 1344 + 400, KvFitPicker.MarginMiB(Launch(mmproj: null) with { Mtp = true, DrafterPath = @"C:\m\mtp.gguf" }, 0, 400L << 20));
         Assert.Equal(1024, KvFitPicker.MarginMiB(Launch(mmproj: null) with { DrafterPath = @"C:\m\mtp.gguf" }, 0, 400L << 20));   // drafting off
         Assert.Equal(12800, KvFitPicker.FittedContext("-c 12800 -ngl -2\n"));
+        Assert.Equal(460_544, KvFitPicker.FittedContext("-c 460544 -ngl -2\n"));   // b13146's whole stdout, Qwen4 35B A3B on an RTX 5090 (2026-12-10)
         Assert.Null(KvFitPicker.FittedContext("failed to fit"));
         Assert.Null(KvFitPicker.FittedContext("-ngl -2"));
     }
@@ -649,6 +650,98 @@ public class EmbeddedLlmCoreTests
         Assert.DoesNotContain("flash attention", LlamaServerHost.EarlyExit(1, "the last lines", raw: "other", kv: KvPrecision.Four).Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The user's Qwen4 35B A3B on b12262 (2026-12-10, CUDA; their log, paths shortened): the lines llama-server printed before it exited. The
+    /// three "failed to load model" lines after the cause pushed it out of the error tail.
+    /// </summary>
+    private static readonly string[] Qwen4OnB12262 =
+    [
+        "0.00.384.520 I llama_prepare_model_devices: using device CUDA0 (NVIDIA GeForce RTX 5090) (0000:01:00.0) - 30991 MiB free",
+        "0.00.456.008 E llama_model_load: error loading model: error loading model vocabulary: unknown pre-tokenizer type: 'qwen4'",
+        "0.00.456.015 E llama_model_load_from_file_impl: failed to load model",
+        @"0.00.456.018 E cmn  common_init_: failed to load model 'C:\m\Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf'",
+        @"0.00.456.020 E srv    load_model: failed to load model, 'C:\m\Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf'",
+        "0.00.456.109 I srv    operator(): operator(): cleaning up before exit...",
+        "0.00.457.509 E srv  server_run_i: exiting due to model loading error",
+    ];
+
+    /// <summary>b12262's <c>llama-fit-params</c> on the same model (2026-12-10, its stderr on a console, so colored).</summary>
+    private const string Qwen4FitErrorsOnB12262 =
+        "\u001b[34m0.00.288.805\u001b[0m \u001b[31mE llama_model_load: error loading model: error loading model vocabulary: unknown pre-tokenizer type: 'qwen4'\u001b[0m\n"
+        + "\u001b[34m0.00.288.811\u001b[0m \u001b[31mE llama_model_load_from_file_impl: failed to load model\u001b[0m\n"
+        + "\u001b[34m0.00.288.852\u001b[0m \u001b[31mE common_fit_params: encountered an error while trying to fit params to free device memory: failed to load model\u001b[0m\n"
+        + "\u001b[34m0.00.288.855\u001b[0m \u001b[31mE llama_fit_params: failed to fit CLI arguments to free memory, exiting...\u001b[0m\n";
+
+    /// <summary>
+    /// A model the runtime can't read (2026-12-10, the user's Qwen4 on b12262): the start says why, names the build, and is marked unreadable so
+    /// auto keeps CUDA; an allocation llama.cpp words the same way, or a load report that saw memory run out, stays an ordinary early exit.
+    /// </summary>
+    [Fact]
+    public void AnEarlyExit_AModelTheRuntimeCantRead_SaysWhy_AndIsUnreadable()
+    {
+        string raw = string.Join("\n", Qwen4OnB12262);
+        string tail = LlamaServerHost.ErrorLines(Qwen4OnB12262);
+        Assert.StartsWith(Qwen4OnB12262[1] + " / ", tail, StringComparison.Ordinal);   // the cause leads
+        Assert.EndsWith(Qwen4OnB12262[^1], tail, StringComparison.Ordinal);
+        Assert.Equal("unknown pre-tokenizer type: 'qwen4'", LlamaServerHost.LoadFailure(raw));
+
+        var unreadable = LlamaServerHost.EarlyExit(1, tail, raw: raw, model: "Qwen4 35B A3B");
+        Assert.True(unreadable.ModelUnreadable);
+        Assert.False(unreadable.PortInUse);
+        Assert.Equal("the embedded model did not start: llama.cpp " + LlamaRelease.Tag + " can't load Qwen4 35B A3B: unknown pre-tokenizer type: 'qwen4' (a newer llama.cpp may be needed)",
+            unreadable.Message);
+        Assert.Equal("llama.cpp " + LlamaRelease.Tag + " can't load the model: x (a newer llama.cpp may be needed)", EmbeddedLlmText.ModelUnreadable(null, "x"));
+
+        // The load report saw memory run out: the old early exit, the fallback kept.
+        var memory = LlamaServerHost.EarlyExit(1, tail, raw: raw, model: "Qwen4 35B A3B", outOfMemory: true);
+        Assert.False(memory.ModelUnreadable);
+        Assert.Contains(Qwen4OnB12262[1], memory.Message, StringComparison.Ordinal);
+
+        foreach (string line in new[]
+        {
+            "E llama_model_load: error loading model: unable to allocate CUDA0 buffer",
+            "error loading model: cudaMalloc failed: out of memory",
+            "error loading model: failed to allocate Vulkan0 buffer of size 1073741824",
+            "error loading model: ggml_backend_dev_init failed",
+        })
+        {
+            Assert.Null(LlamaServerHost.LoadFailure(line));
+            Assert.False(LlamaServerHost.EarlyExit(1, line, raw: line, model: "m").ModelUnreadable);
+        }
+
+        // The fit tool's colored stderr reads the same; nothing, or no load line, is no reason.
+        Assert.Equal("unknown pre-tokenizer type: 'qwen4'", LlamaServerHost.LoadFailure(Qwen4FitErrorsOnB12262));
+        Assert.Null(LlamaServerHost.LoadFailure(null));
+        Assert.Null(LlamaServerHost.LoadFailure("main: loading model\nexiting due to HTTP server error"));
+
+        // Without a load line the tail is what it was: the last three error lines, else the last three.
+        Assert.Equal("a error / b fail", LlamaServerHost.ErrorLines(["x", "a error", "b fail"]));
+        Assert.Equal("x / y / z", LlamaServerHost.ErrorLines(["w", "x", "y", "z"]));
+    }
+
+    /// <summary>
+    /// A model <c>llama-fit-params</c> can't read (2026-12-10: Qwen4 on b12262 read as "16-bit no fit, 8-bit no fit, 4-bit no fit"): one try, then
+    /// 16-bit with the reason, for a set length and the target alike; an allocation's words go on through the precisions.
+    /// </summary>
+    [Fact]
+    public async Task ThePick_AModelTheToolCantRead_StopsAtOnce_InBothBranches()
+    {
+        foreach (var launch in new[] { Launch(context: 0) with { KvCache = EmbeddedKvCache.Fit }, Launch(context: 200_000) with { KvCache = EmbeddedKvCache.Fit } })
+        {
+            var probe = new FakeFitProbe(_ => new FitProbeResult(1, "", Qwen4FitErrorsOnB12262));
+            var pick = await PickAsync(probe, launch);
+            Assert.Equal((KvPrecision.Sixteen, true), (pick.Precision, pick.Warn));
+            Assert.Equal("Embedded KV cache fit: llama-fit-params couldn't read the model (unknown pre-tokenizer type: 'qwen4'), so the cache is 16-bit.", pick.Reason);
+            Assert.Equal("the model didn't load", pick.Why);
+            Assert.Single(probe.Tried);
+        }
+
+        var memory = new FakeFitProbe(_ => new FitProbeResult(1, "", "E llama_model_load: error loading model: unable to allocate CUDA0 buffer"));
+        var none = await PickAsync(memory, Launch(context: 0) with { KvCache = EmbeddedKvCache.Fit });
+        Assert.Equal(EmbeddedKvCache.FitOrder.Length, memory.Tried.Count);
+        Assert.Equal("none reaches 128k", none.Why);
+    }
+
     [Fact]
     public void Arguments_WithMtp_DraftWithTheFile_OrTheWeightsOwnHead()
     {
@@ -762,6 +855,32 @@ public class EmbeddedLlmCoreTests
         Assert.True(empty.Loaded);
         Assert.Null(empty.MainLayers);   // no layer line: unknown, the rows blank
         Assert.Equal(new LayerSplit(66, 66), report.MainLayers);
+    }
+
+    /// <summary>b13146's load lines at -lv 4 (2026-12-10, the user's Qwen4 35B A3B, CUDA, the weights' load): read as b11258's were.</summary>
+    private static readonly string[] CudaLoadB13146 =
+    [
+        "0.01.449.963 I common_fit_params: successfully fit params to free device memory",
+        "0.02.640.357 I load_tensors: offloaded 42/42 layers to GPU",
+        "0.02.640.361 I load_tensors:   CPU_Mapped model buffer size =   272.81 MiB",
+        "0.02.640.362 I load_tensors:        CUDA0 model buffer size = 12070.71 MiB",
+        "0.06.296.364 I llama_context: constructing llama_context",
+        "0.06.296.879 I llama_context:  CUDA_Host  output buffer size =     0.95 MiB",
+        "0.06.359.164 I llama_kv_cache:      CUDA0 KV buffer size =  5710.00 MiB",
+        "0.06.361.016 I llama_memory_recurrent:      CUDA0 RS buffer size =    69.81 MiB",
+        "0.06.422.886 I sched_reserve:      CUDA0 compute buffer size =  2263.16 MiB",
+        "0.06.422.892 I sched_reserve:  CUDA_Host compute buffer size =   370.19 MiB",
+        "0.08.059.589 I srv  server_run_i: model loaded",
+    ];
+
+    [Fact]
+    public void ALoadReport_ReadsB13146sLinesAsB11258s()
+    {
+        var report = LlamaLoadReport.Parse(CudaLoadB13146);
+        Assert.Equal(new LayerSplit(42, 42), report.MainLayers);
+        Assert.Equal(371.14, report.HostBufferMiB, 2);   // the two CUDA_Host buffers
+        Assert.False(report.OutOfMemory);
+        Assert.True(report.Loaded);
     }
 
     /// <summary>
@@ -961,8 +1080,8 @@ public class EmbeddedLlmCoreTests
         Assert.Equal("download  · 4.2 GB", EmbeddedLlmText.RowDetail(EmbeddedModelState.Absent, 4_170_150_816));
         Assert.Equal("partial   · 4.2 GB · 42%", EmbeddedLlmText.RowDetail(new EmbeddedModelState(EmbeddedModelStateKind.Partial, 42), 4_170_150_816));
         Assert.Equal(9, EmbeddedLlmText.StateWidth);   // "installed", the longest word
-        Assert.Equal("embedded llama.cpp b12262 cuda on 127.0.0.1:53121", EmbeddedLlmText.Source(new EmbeddedServerInfo(new Uri("http://127.0.0.1:53121/v1"), 53121, "k", LlamaBackend.Cuda, "m", true)));
-        Assert.Equal("Gemma 4 E2B is not installed. Install it now (download 4.3 GB + llama.cpp runtime 597 MB)?", EmbeddedLlmText.InstallQuestion(e2b, LlamaRelease.Bytes(LlamaBackend.Cuda)));   // its MTP drafter counts since 2026-09-29
+        Assert.Equal("embedded llama.cpp " + LlamaRelease.Tag + " cuda on 127.0.0.1:53121", EmbeddedLlmText.Source(new EmbeddedServerInfo(new Uri("http://127.0.0.1:53121/v1"), 53121, "k", LlamaBackend.Cuda, "m", true)));
+        Assert.Equal("Gemma 4 E2B is not installed. Install it now (download 4.3 GB + llama.cpp runtime 662 MB)?", EmbeddedLlmText.InstallQuestion(e2b, LlamaRelease.Bytes(LlamaBackend.Cuda)));   // its MTP drafter counts since 2026-09-29
         Assert.Equal("download 4.3 GB", EmbeddedLlmText.InstallCost(e2b, 0));
         Assert.Equal("Gemma 4 E2B's MTP drafter could not be downloaded, so it starts without MTP: timed out", EmbeddedLlmText.DrafterFailed(e2b, "timed out"));
         Assert.Equal("Muse Glimmer 30B's DFlash drafter could not be downloaded, so it starts without DFlash: timed out", EmbeddedLlmText.DrafterFailed(EmbeddedModelCatalog.Find("muse-glimmer-30b")!, "timed out"));

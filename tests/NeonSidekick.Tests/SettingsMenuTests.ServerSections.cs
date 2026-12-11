@@ -95,6 +95,72 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
+    /// 🐳 Manage containers… (2026-12-10, the user's ask, as the catalog's and the servers' Manage rows): it ends the Docker section after a blank row,
+    /// before Frontier, its band says what it opens, and Enter returns it for the screen to open the checklist; the rows show the container's name,
+    /// no <c>docker:</c>. Not without Docker servers offered, nor on the startup picker.
+    /// </summary>
+    [Fact]
+    public async Task Server_ManageContainers_EndsTheDockerSection_AndEnterReturnsIt()
+    {
+        _console.Profile.Width = 200;
+        _console.Profile.Height = 50;
+        var (menu, pane) = PaneMenu();
+        var anthropic = new LlmServer(ClaudeApi.BaseUrl, "Anthropic API", new ProbeResult(true, ["claude"], "1 chat model"));
+        var servers = new[] { Server(1234, "LM Studio", "lm"), DockerRow("sglang_a"), DockerRow("vllm_b"), anthropic };
+
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // from LM Studio: Manage servers…, sglang_a, vllm_b, then 🐳 Manage containers…
+        Assert.Same(SettingsMenu.ManageContainersRow, await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None, dockerOffered: true));
+
+        int docker = Output.IndexOf("── Docker", StringComparison.Ordinal);
+        int last = Output.IndexOf("vllm_b", docker, StringComparison.Ordinal);
+        int row = Output.IndexOf(DockerServerText.ManageContainersRow, docker, StringComparison.Ordinal);
+        int frontier = Output.IndexOf("── Frontier", docker, StringComparison.Ordinal);
+        Assert.True(docker >= 0 && last > docker && row > last && frontier > row, Output);
+        Assert.DoesNotContain("docker:sglang_a", Output);
+        Assert.Contains("\n  sglang_a ", Output);
+        Assert.Contains(DockerServerText.ManageContainersBand, Output);
+        Assert.Equal("🐳 Manage containers…", DockerServerText.ManageContainersRow);
+        Assert.Equal("⚙️ Settings › Local › Docker server containers", SettingsMenu.DockerContainersCrumb);
+
+        int mark = Output.Length;
+        Push(Keys.Escape);
+        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));   // not offered: no row
+        Push(Keys.Escape);
+        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.StartupServerTitle, CancellationToken.None, dockerOffered: true));
+        Assert.DoesNotContain(DockerServerText.ManageContainersRow, Output[mark..]);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// With Docker servers on and no container chosen (2026-12-10, the user's pick): the Docker heading over a dim note and 🐳 Manage containers…;
+    /// a typed filter matching no container drops both.
+    /// </summary>
+    [Fact]
+    public async Task Server_NoContainerChosen_TheDockerHeadingKeepsTheNoteAndTheRow_AFilterDropsThem()
+    {
+        _console.Profile.Width = 200;
+        _console.Profile.Height = 50;
+        var (menu, pane) = PaneMenu();
+        var servers = new[] { Server(1234, "LM Studio", "lm") };
+
+        Push(Keys.Down, Keys.Down, Keys.Enter);   // from LM Studio: Manage servers…, then past the note: 🐳 Manage containers…
+        Assert.Same(SettingsMenu.ManageContainersRow, await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None, dockerOffered: true));
+        int docker = Output.IndexOf("── Docker", StringComparison.Ordinal);
+        int note = Output.IndexOf(DockerServerText.NoContainersLabel, StringComparison.Ordinal);
+        Assert.True(docker >= 0 && note > docker && Output.IndexOf(DockerServerText.ManageContainersRow, note, StringComparison.Ordinal) > note, Output);
+
+        int mark = Output.Length;
+        _console.Input.PushText("lm");
+        Push(Keys.Escape, Keys.Escape);
+        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None, dockerOffered: true));
+        int typedFrom = Output.IndexOf("Filter: lm", mark, StringComparison.Ordinal);
+        string typed = Output[Output.LastIndexOf("LLM server", typedFrom, StringComparison.Ordinal)..typedFrom];
+        Assert.DoesNotContain(DockerServerText.NoContainersLabel, typed);
+        Assert.DoesNotContain(DockerServerText.ManageContainersRow, typed);
+        pane.Dispose();
+    }
+
+    /// <summary>
     /// <c>/server</c>'s control row (2026-12-10, Item #7, the user's pick): the settings buttons │ the filter buttons on one row when their widest titles
     /// fit, two rows in a narrow window; a size press never changes which.
     /// </summary>
@@ -114,6 +180,8 @@ public partial class SettingsMenuTests
         var kvLines = Output.Split('\n').Where(l => l.Contains(EmbeddedLlmText.KvButtonGlyph + " KV: ", StringComparison.Ordinal)).ToList();
         Assert.True(kvLines.Count >= 4, "the open and each press");
         Assert.All(kvLines, l => Assert.Equal(joined, l.Contains(" │ 📏 size: ", StringComparison.Ordinal)));
+        Assert.All(kvLines, l => Assert.StartsWith("  " + EmbeddedLlmText.KvButtonGlyph, l));   // 🎚️ in the rows' first column, as "Gemma" under it (2026-12-10)
+        Assert.Contains("\n  Gemma 4 E2B", Output);
         Assert.Contains("📏 size: 16GB · ", Output);
         pane.Dispose();
     }

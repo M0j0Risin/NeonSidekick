@@ -112,6 +112,9 @@ public partial class ChatScreenTests
         string settingsRow = frame[..frame.IndexOf('\n', StringComparison.Ordinal)];
         Assert.Contains(EmbeddedLlm.EmbeddedLlmText.VramBudgetButtonGlyph + " VRAM budget: ", settingsRow);
         Assert.DoesNotContain("VRAM only", settingsRow);
+        // 🎚️ in the marks' column, as the legend's first glyph and /server's (2026-12-10, the user's ask): two cells in, one less than the gutter and a space.
+        Assert.Contains("\n  " + EmbeddedLlm.EmbeddedLlmText.KvButtonGlyph + " KV: ", output);
+        Assert.DoesNotContain("\n   " + EmbeddedLlm.EmbeddedLlmText.KvButtonGlyph, output);
         int heading = frame.IndexOf("Quant ", StringComparison.Ordinal);
         int side = frame.IndexOf("mmproj-F16.gguf", StringComparison.Ordinal);
         int other = frame.IndexOf(HfText.OtherName + " ", side, StringComparison.Ordinal);

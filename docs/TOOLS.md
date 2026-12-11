@@ -83,7 +83,7 @@ Under *Web browser open* `browser-control`, the model reads and uses the page in
 * **Network mode:** holds the model's page loads and the page's frames by their address, as it does `web_fetch`; a refused one opens nothing. What a page fetches inside itself isn't held, nor a name that changes address within a minute.
 * **Forms:** one the model submits is judged before it goes and keeps its fields. One a page submits by script to a site not looked up yet loads without them.
 * **Never the app's own pages:** the Web UI, its sign-in links and staged PDFs are refused.
-* **While it drives:** the title starts *Driven by the model*, the window doesn't take the keyboard, and downloads are cancelled (`download_file` fetches files). Closing the window stops it.
+* **While it drives:** the title starts *model*, the window doesn't take the keyboard, and downloads are cancelled (`download_file` fetches files). Closing the window stops it.
 * **Cookies:** sites the model reached hand no cookies to the web tools, even one you visited before, until you visit it again yourself.
 * **Page text is data:** names and text come fenced (`⟪ ⟫`). Once a site is allowed, text on it can still steer the model's clicks there.
 * **Older pages shrink:** each answer lists the page as it is; an older one keeps its first line, and an older screenshot is left out.

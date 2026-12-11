@@ -152,7 +152,14 @@ internal sealed partial class ChatScreen
                 Embedded = EmbeddedOffered ? _session.Embedded : null,
                 Reply = onWatcher ? Reply : ReplyRun.Idle,
             };
-            var draftOrNull = await menu.ShowAsync(search, cancellationToken, open).ConfigureAwait(false);
+            // One held visit (2026-12-10, the user's ask, as /usage's): a quant's model page, the install review and the KV and budget pickers open
+            // over the menu pane at /hf's height, and the repo page comes back at it, never shrunk to their few rows.
+            string? draftOrNull;
+            using (_pane.HoldVisit())
+            {
+                draftOrNull = await menu.ShowAsync(search, cancellationToken, open).ConfigureAwait(false);
+            }
+
             if (onWatcher)
             {
                 // Under a reply (Item #19): a model handed over or a jump is dropped, never left to fire at a later close.

@@ -270,8 +270,10 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A screenshot of the driven page kept as a screenshot is (Item #1): in the Screen capture output folder as <c>browser-yyyyMMdd-HHmmss.jpg</c>,
-    /// marked as the screen's; in a private conversation a temp file instead, deleted at its end whatever <c>Private pictures</c> says (Item #4).
+    /// A screenshot of the driven page kept as a screenshot is (Item #1): in the Screen output folder under the profile's <c>images</c> as
+    /// <c>browser-yyyyMMdd-HHmmss.jpg</c>, marked as the screen's; in a private conversation a temp file instead, deleted at its end whatever
+    /// <c>Private pictures</c> says (Item #4). Through <see cref="_images"/>, as <c>screen_capture</c>'s (2026-12-10, the user's catch: it went
+    /// through the working folder's sandbox, so the shots landed in <c>&lt;working folder&gt;\screen</c>).
     /// </summary>
     private Task<ImageAttachment?> SaveBrowserShotAsync(BrowserShot shot, CancellationToken cancellationToken)
     {
@@ -294,14 +296,14 @@ internal sealed partial class ChatScreen
             else
             {
                 string relative = Camera.CameraCapture.Under(Camera.CameraCapture.OutputFolder(_effective().ScreenOutputFolder), stem);
-                var (written, error) = MadeFiles.Unlisted(() => Images.ImageOutput.WriteNumbered(_files, relative, ".jpg", shot.Jpeg));
+                var (written, error) = MadeFiles.Unlisted(() => Images.ImageOutput.WriteNumbered(_images, relative, ".jpg", shot.Jpeg));
                 if (error is not null)
                 {
                     DiagnosticLog.Warn(BrowserControlText.Category, "The browser screenshot was not saved: " + error);
                     return Task.FromResult<ImageAttachment?>(null);
                 }
 
-                _ = _files.Resolve(written.Relative, forWrite: false, out full);
+                _ = _images.Resolve(written.Relative, forWrite: false, out full);
             }
 
             return Task.FromResult<ImageAttachment?>(new ImageAttachment(full, shot.Jpeg, ImageFile.Jpeg, shot.Width, shot.Height) { Screen = true });

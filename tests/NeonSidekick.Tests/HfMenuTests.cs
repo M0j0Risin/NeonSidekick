@@ -38,6 +38,7 @@ public sealed class HfMenuTests
         Assert.Equal(ConsoleKey.F6, sort.NamedKey);
         Assert.Equal(("sorted by new", HfMenu.SortIndex), page.CaptionLink);
         Assert.Equal(("sorted by downloads", HfMenu.SortIndex), HfMenu.ListPage(View(loaded: Loaded)).Page.CaptionLink);
+        Assert.True(page.CaptionClear);   // the search row's ✕ (2026-12-10, the user's ask)
         Assert.Equal(HfMenu.SortIndex + 1, HfMenu.LegendIndex);
         Assert.True(page.CaptionBlanksRuled);
         Assert.True(page.TabButtons && page.HideLoneTab);

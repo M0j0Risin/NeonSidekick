@@ -1086,11 +1086,11 @@ public class MenuPaneTests : IDisposable
         pane.Show();
         var menu = new MenuPane(pane, keys);
         input.PushClick(12, 100);                        // the title: no buttons there now
-        input.PushClick(9, 103);                         // the dot between: a miss
+        input.PushClick(8, 103);                         // the dot between: a miss (one cell's lead since 2026-12-10)
         input.PushClick(12, 103);                        // edit
         Assert.Equal(new MenuPick(0, 0, Button: 1), await menu.PickAsync(page, 0, CancellationToken.None));
         Assert.Contains("\n" + Titled("Settings") + "\n", Output);
-        Assert.Contains("\n▸ one\n   clear · edit", Output);
+        Assert.Contains("\n▸ one\n  clear · edit", Output);   // the first title in the rows' first column (2026-12-10, the user's ask)
 
         input.PushClick(5, 103);                         // clear
         Assert.Equal(new MenuPick(0, 0, Button: 0), await menu.PickAsync(page, 0, CancellationToken.None));
@@ -2457,6 +2457,51 @@ public class MenuPaneTests : IDisposable
         input.Push(Keys.Escape);
         Assert.Null(await menu.PickAsync(page, 0, CancellationToken.None));
         Assert.Contains(Theme.StyleMarkup(Theme.TabIdle, "sorted by name"), MenuPane.CaptionRowMarkup(MenuPane.CaptionLayout(page, 40, 3)[0], "sorted by name"));
+        menu.Close();
+    }
+
+    /// <summary>
+    /// The search row's ✕ (2026-12-10, the user's ask: as the draft row's): drawn at the row's right end, one blank after it, while the filter has text;
+    /// a click on it clears the filter as Esc's first press does; a click elsewhere on the row is nothing; none with the filter empty.
+    /// </summary>
+    [Fact]
+    public async Task TheCaptionClear_DrawsAtTheSearchRowsEnd_AndAClickClearsTheFilter()
+    {
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var menu = new MenuPane(pane, keys);
+        var page = Page("one", "two") with
+        {
+            CaptionKeepLines = true,
+            Caption = "\nSearch: qwen" + MenuPane.GhostCaret + "\n\n2 found",
+            Filter = "qwen",
+            FilterCaret = 4,
+            CaptionClear = true,
+        };
+        int x = _console.Profile.Width - 2;   // as the draft row's: the ✕, one blank after it
+        int row = -1;
+        for (int y = 100; y < 106 && row < 0; y++)
+        {
+            input.PushClick(x, y);
+            input.Push(Keys.Char('x'));
+            if (await menu.PickAsync(page, 0, CancellationToken.None) is { Filter: "" })
+            {
+                row = y;
+            }
+        }
+
+        Assert.True(row > 100, "the search row");
+        string drawn = _console.Output.Split('\n').Last(l => l.Contains("Search: qwen", StringComparison.Ordinal));
+        Assert.Equal(x, TextCells.Width(drawn[..drawn.IndexOf(ScreenPane.ClearGlyph, StringComparison.Ordinal)]));
+        input.PushClick(3, row);   // "Search": nothing, so the typed x lands
+        input.Push(Keys.Char('x'));
+        Assert.Equal("qwenx", (await menu.PickAsync(page, 0, CancellationToken.None))?.Filter);
+
+        int before = _console.Output.Length;
+        input.Push(Keys.Escape);
+        await menu.PickAsync(page with { Filter = "", FilterCaret = 0, Caption = "\nSearch: " + MenuPane.GhostCaret + "\n\n2 found" }, 0, CancellationToken.None);
+        Assert.DoesNotContain(ScreenPane.ClearGlyph, _console.Output[before..]);   // nothing typed: no ✕
         menu.Close();
     }
 

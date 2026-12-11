@@ -98,6 +98,29 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
+    /// A catalog longer than the pane (2026-12-10, the user's screenshot: "1–42 of 44", the legend out of reach): End brings the legend under the last
+    /// row into view with it.
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_ALongCatalog_TheLastRowBringsTheLegendIntoView()
+    {
+        var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [.. EmbeddedModelCatalog.Models.Where(m => !m.Uncensored)], Gpu = TwelveGiB });
+        _console.Profile.Height = 24;
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Down, Keys.Enter);            // the catalog
+        Push(Keys.Alt('s'), Keys.Alt('s'), Keys.Alt('s'));   // fits, 8GB, 16GB, any: every row, far more than the pane holds
+        Push(Keys.End);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        string afterEnd = Output[Output.LastIndexOf(EmbeddedLlmText.KvButtonGlyph + " KV: ", StringComparison.Ordinal)..];
+        Assert.Contains("▼", Output);   // the list runs past the pane
+        Assert.Contains(HuggingFace.HfText.GpuPart(TwelveGiB), afterEnd);   // the legend's end, in view with the last row
+        pane.Dispose();
+    }
+
+    /// <summary>
     /// The model in use marked 🚫 (2026-12-02, the user's call): the catalog opens on <c>size: any</c>, so its row shows with the cursor on it;
     /// S then goes to fits, as it always did.
     /// </summary>

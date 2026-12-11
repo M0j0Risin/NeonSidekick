@@ -18,7 +18,8 @@ public enum LlamaBackend
 public sealed record LlamaAsset(string Name, long Bytes, string Sha256);
 
 /// <summary>
-/// The llama.cpp build the embedded model runs on (2026-09-29; b12262 since 2026-11-12), pinned by tag, asset name, size and SHA-256 and downloaded
+/// The llama.cpp build the embedded model runs on (2026-09-29; b13146 since 2026-12-10, the user's ask: Qwen4, whose <c>qwen4</c>
+/// pre-tokenizer b12262 refused), pinned by tag, asset name, size and SHA-256 and downloaded
 /// on first use into <c>&lt;home&gt;/llama/&lt;tag&gt;-&lt;backend&gt;/</c> — never shipped beside the exe (the CUDA
 /// runtime alone is 420 MB). Pinning, not "latest", because the numbered builds are llama.cpp's pre-releases (its
 /// <c>/releases/latest</c> is a tag with no zips at all) and because flags and asset names do drift.
@@ -26,7 +27,7 @@ public sealed record LlamaAsset(string Name, long Bytes, string Sha256);
 /// <para>To move to a newer build: <c>gh api repos/ggml-org/llama.cpp/releases/tags/&lt;tag&gt;</c> lists
 /// <c>.assets[]</c> with <c>name</c>, <c>size</c> and <c>digest</c> (<c>sha256:…</c>); update <see cref="Tag"/> and
 /// the three assets per backend below, check the zips still hold <see cref="RequiredFiles"/> (the CUDA major version is
-/// in the runtime's DLL names), and run the gated live test. The previous build's folder is pruned after the new one
+/// in the runtime's DLL names, and a Mac's library versions are in <see cref="MetalFiles"/>), and run the gated live test. The previous build's folder is pruned after the new one
 /// installs (<see cref="EmbeddedModels.PruneOldRuntimes"/>).</para>
 ///
 /// <para>Windows x64 only (<see cref="EmbeddedEndpoint.Offered"/>). CUDA is the 13.x build: its kernels cover Blackwell
@@ -42,10 +43,10 @@ public sealed record LlamaAsset(string Name, long Bytes, string Sha256);
 /// to Vulkan. The Windows arm64 builds: <see cref="EmbeddedEndpoint.Offered"/> is x64 there.</para>
 ///
 /// <para>Metal (2026-10-07, the Mac port's Stage 2): the <c>macos-arm64</c> tarball is the Metal build, the only one a Mac
-/// gets (<see cref="LlamaBackendDetect"/>). Unlike the zips it is a <c>.tar.gz</c> with one top folder (<c>llama-b12262/</c>,
+/// gets (<see cref="LlamaBackendDetect"/>). Unlike the zips it is a <c>.tar.gz</c> with one top folder (<c>llama-b13146/</c>,
 /// which <see cref="ModelStore"/> unwraps), because a Mac build needs what a zip drops: the executable bits and the
 /// <c>lib*.0.dylib</c> symlinks. <c>llama-server</c> loads its libraries as <c>@rpath/lib*.0.dylib</c> with rpath
-/// <c>@loader_path</c>, and those names are links to the versioned files — so <see cref="RequiredFiles"/> names both, a
+/// <c>@loader_path</c>, and those names are links to the versioned files (read from b13146's Mach-O load commands on the PC, 2026-12-10) — so <see cref="RequiredFiles"/> names both, a
 /// dangling link being something .NET's <c>File.Exists</c> still counts. The binaries arrive with an ad-hoc linker
 /// signature and the download carries no quarantine flag, so they run as unpacked (checked that day on an M4: no
 /// <c>codesign</c>, no <c>xattr</c>). The shaders are inside <c>libggml-metal</c>; there is no <c>.metallib</c> to ship.</para>
@@ -53,7 +54,7 @@ public sealed record LlamaAsset(string Name, long Bytes, string Sha256);
 public static class LlamaRelease
 {
     /// <summary>The pinned build.</summary>
-    public const string Tag = "b12262";
+    public const string Tag = "b13146";
 
     /// <summary>Where the assets are downloaded from: <c>&lt;base&gt;&lt;tag&gt;/&lt;asset&gt;</c>.</summary>
     public const string DownloadBase = "https://github.com/ggml-org/llama.cpp/releases/download/";
@@ -64,11 +65,11 @@ public static class LlamaRelease
     /// <summary>The Metal build's server executable (2026-10-07): no extension on a Mac.</summary>
     public const string MacServerExecutable = "llama-server";
 
-    private static readonly LlamaAsset CpuZip = new("llama-b12262-bin-win-cpu-x64.zip", 25_044_988, "7d28975f1acc6c142954c4a0d1dfb9c3a3a13736c41f898890748cc067487d7a");
-    private static readonly LlamaAsset VulkanZip = new("llama-b12262-bin-win-vulkan-x64.zip", 38_007_544, "07717635401eb384ef640c0ebd7d8d2abd17d73e69023930d62149d2d528344a");
-    private static readonly LlamaAsset CudaZip = new("llama-b12262-bin-win-cuda-13.5-x64.zip", 171_015_108, "86354c7c12be7c4912990e309762f51ff44f9f0a6007442fc4aa11fbe2cb936d");
+    private static readonly LlamaAsset CpuZip = new("llama-b13146-bin-win-cpu-x64.zip", 25_679_655, "8664888616ebdfbccf2c0bc0f41506631c36eaff766e220deaf40a5d8a28cdc8");
+    private static readonly LlamaAsset VulkanZip = new("llama-b13146-bin-win-vulkan-x64.zip", 38_788_427, "58b409381586c749e74fca92e13223056a1723180e15600c27fc421a69b32257");
+    private static readonly LlamaAsset CudaZip = new("llama-b13146-bin-win-cuda-13.5-x64.zip", 235_825_454, "131525629ffb25a675002e8a106d2e7f5225c74eae80a2e696d8fde6991e8b3b");
     private static readonly LlamaAsset CudaRuntimeZip = new("cudart-llama-bin-win-cuda-13.5-x64.zip", 426_314_199, "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba");
-    private static readonly LlamaAsset MetalTarball = new("llama-b12262-bin-macos-arm64.tar.gz", 16_857_745, "c52efb2ff664010329d00a6b88aa253ecb50096999201a69838ae28211161f0a");
+    private static readonly LlamaAsset MetalTarball = new("llama-b13146-bin-macos-arm64.tar.gz", 17_276_688, "e00958feecabd205a904fe6a3bab7083ec39bd47ee2915cb926d810cda1f8c32");
 
     /// <summary>The files every backend's folder must hold: the server (a 9 KB launcher and its implementation), llama, ggml and the multimodal library.</summary>
     private static readonly string[] CommonFiles = [ServerExecutable, "llama-server-impl.dll", "llama.dll", "ggml.dll", "ggml-base.dll", "mtmd.dll"];
@@ -76,20 +77,21 @@ public static class LlamaRelease
     /// <summary>
     /// The Metal build's files (2026-10-07): the server, its implementation and every library it loads, each as the
     /// versioned file and as the <c>.0</c> link dyld asks for (the tarball also holds the unversioned links and the other
-    /// tools, which nothing here needs).
+    /// tools, which nothing here needs). b13146 (2026-12-10) moved the links from <c>.0</c> to <c>.1</c> and the files to <c>1.1.1</c> (llama,
+    /// mtmd, common) and <c>1.2.0</c> (ggml): an old list would leave a Mac's runtime never complete.
     /// </summary>
     private static readonly string[] MetalFiles =
     [
         MacServerExecutable, "libllama-server-impl.dylib",
-        "libllama-common.0.dylib", "libllama-common.0.9.0.dylib",
-        "libllama.0.dylib", "libllama.0.9.0.dylib",
-        "libmtmd.0.dylib", "libmtmd.0.9.0.dylib",
-        "libggml.0.dylib", "libggml.0.29.0.dylib",
-        "libggml-base.0.dylib", "libggml-base.0.29.0.dylib",
-        "libggml-cpu.0.dylib", "libggml-cpu.0.29.0.dylib",
-        "libggml-blas.0.dylib", "libggml-blas.0.29.0.dylib",
-        "libggml-metal.0.dylib", "libggml-metal.0.29.0.dylib",
-        "libggml-rpc.0.dylib", "libggml-rpc.0.29.0.dylib",
+        "libllama-common.1.dylib", "libllama-common.1.1.1.dylib",
+        "libllama.1.dylib", "libllama.1.1.1.dylib",
+        "libmtmd.1.dylib", "libmtmd.1.1.1.dylib",
+        "libggml.1.dylib", "libggml.1.2.0.dylib",
+        "libggml-base.1.dylib", "libggml-base.1.2.0.dylib",
+        "libggml-cpu.1.dylib", "libggml-cpu.1.2.0.dylib",
+        "libggml-blas.1.dylib", "libggml-blas.1.2.0.dylib",
+        "libggml-metal.1.dylib", "libggml-metal.1.2.0.dylib",
+        "libggml-rpc.1.dylib", "libggml-rpc.1.2.0.dylib",
     ];
 
     /// <summary>The archives <paramref name="backend"/> needs, in download order.</summary>

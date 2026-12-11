@@ -39,10 +39,17 @@ internal sealed partial class ChatScreen
             Uri? inUse = _session.ShownBaseUrl ?? (BlankLlmUrl(effective) || !Uri.TryCreate(effective.LlmUrl, UriKind.Absolute, out var saved) ? null : saved);
             var servers = await _transcript.WithSpinnerAsync(SearchLabel(effective, ServerSearchLabel), () => _session.ProbeServersAsync(effective, inUse, cancellationToken)).ConfigureAwait(false);
             DrainDiagnostics();
-            var choice = await _menu.PickServerAsync(servers, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId, close: false).ConfigureAwait(false);
+            var choice = await _menu.PickServerAsync(servers, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId, close: false,
+                dockerOffered: DockerServersOffered(effective)).ConfigureAwait(false);
             if (choice is null)
             {
                 return Done(changed);
+            }
+
+            if (ReferenceEquals(choice, SettingsMenu.ManageContainersRow))
+            {
+                await _menu.EditDockerServerContainersAsync(cancellationToken, SettingsMenu.DockerContainersCrumb).ConfigureAwait(false);
+                continue;   // back to the picker, re-listed (2026-12-10)
             }
 
             if (ReferenceEquals(choice, SettingsMenu.ManageServersRow))

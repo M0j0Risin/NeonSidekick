@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using NeonSidekick.Diagnostics;
 
 namespace NeonSidekick.EmbeddedLlm;
@@ -30,9 +31,10 @@ public sealed record KvChoice(KvPrecision Precision, string? Why);
 /// <summary>An embedded-model failure the user reads as it is (a start that failed, a runtime that would not install, a model not installed).</summary>
 public sealed class EmbeddedLlmException : Exception
 {
-    public EmbeddedLlmException(string message, bool portInUse = false, bool runtimeMissing = false, bool vramOnlyRefused = false, bool killed = false, bool visualCppMissing = false)
+    public EmbeddedLlmException(string message, bool portInUse = false, bool runtimeMissing = false, bool vramOnlyRefused = false, bool killed = false, bool visualCppMissing = false, bool modelUnreadable = false)
         : base(message)
     {
+        ModelUnreadable = modelUnreadable;
         VisualCppMissing = visualCppMissing;
         PortInUse = portInUse;
         RuntimeMissing = runtimeMissing;
@@ -61,6 +63,12 @@ public sealed class EmbeddedLlmException : Exception
 
     /// <summary>True when the llama.cpp runtime could not be installed (a download failed): nothing was started, so it says nothing about the backend.</summary>
     public bool RuntimeMissing { get; }
+
+    /// <summary>
+    /// True when llama.cpp couldn't read the model itself (2026-12-10, the user's Qwen4 35B A3B on b12262: "unknown pre-tokenizer type: 'qwen4'"):
+    /// the file is the cause, not the backend, so <c>auto</c> neither tries Vulkan nor gives up on CUDA for the run (<see cref="LlamaServerHost.LoadFailure"/>).
+    /// </summary>
+    public bool ModelUnreadable { get; }
 
     /// <summary>True when the server could not bind its port — another program took it between the check and the start; a retry on a fresh port helps.</summary>
     public bool PortInUse { get; }
@@ -136,7 +144,7 @@ public interface ILlamaServerHost : IAsyncDisposable
 /// and a server killed between ready and its record is never reported running.</item>
 /// </list>
 /// </summary>
-public sealed class LlamaServerHost : ILlamaServerHost
+public sealed partial class LlamaServerHost : ILlamaServerHost
 {
     private const string Category = "EmbeddedLlm";
     private const int TailLines = 40;
@@ -590,7 +598,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
                     throw new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.VramDidNotFit), vramOnlyRefused: true);
                 }
 
-                throw EarlyExit(process.ExitCode, ErrorTail(), raw: RawTail(), kv: StartKv());
+                throw EarlyExit(process.ExitCode, ErrorTail(), raw: RawTail(), kv: StartKv(), model: model.Display, outOfMemory: ReportOutOfMemory());
             }
 
             try
@@ -750,6 +758,15 @@ public sealed class LlamaServerHost : ILlamaServerHost
         }
     }
 
+    /// <summary>Whether the start in progress's load lines include a failed device allocation, VRAM only or not (2026-12-10, <see cref="LoadFailure"/>'s guard).</summary>
+    private bool ReportOutOfMemory()
+    {
+        lock (_state)
+        {
+            return _report?.OutOfMemory == true;
+        }
+    }
+
     /// <summary>The start in progress's cache.</summary>
     private KvPrecision StartKv()
     {
@@ -759,7 +776,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
         }
     }
 
-    /// <summary>The lines that say what went wrong: those mentioning an error or failure among the last kept, else the last three.</summary>
+    /// <summary>The lines that say what went wrong (<see cref="ErrorLines"/>).</summary>
     private string ErrorTail()
     {
         string[] lines;
@@ -768,17 +785,70 @@ public sealed class LlamaServerHost : ILlamaServerHost
             lines = _tail.ToArray();
         }
 
-        var errors = lines.Where(l => l.Contains("error", StringComparison.OrdinalIgnoreCase) || l.Contains("fail", StringComparison.OrdinalIgnoreCase)).TakeLast(3).ToArray();
-        return string.Join(" / ", errors.Length > 0 ? errors : lines.TakeLast(3));
+        return ErrorLines(lines);
     }
+
+    /// <summary>
+    /// The lines that say what went wrong: those mentioning an error or failure among the last kept, else the last three. A model load's own
+    /// error line leads when there is one (2026-12-10: three "failed to load model" lines after it pushed the cause out). Pure.
+    /// </summary>
+    internal static string ErrorLines(IReadOnlyList<string> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        string? load = lines.LastOrDefault(l => LoadErrorPattern().IsMatch(l));
+        var errors = lines.Where(l => !ReferenceEquals(l, load)
+                && (l.Contains("error", StringComparison.OrdinalIgnoreCase) || l.Contains("fail", StringComparison.OrdinalIgnoreCase)))
+            .TakeLast(load is null ? 3 : 2).ToList();
+        if (load is not null)
+        {
+            errors.Insert(0, load);
+        }
+
+        return string.Join(" / ", errors.Count > 0 ? errors : lines.TakeLast(3));
+    }
+
+    /// <summary>
+    /// Why llama.cpp couldn't read the model, from its output (2026-12-10, the user's Qwen4 35B A3B on b12262): the text after the last
+    /// <c>error loading model…: </c> on the last line that has one, so <c>error loading model: error loading model vocabulary: unknown pre-tokenizer
+    /// type: 'qwen4'</c> gives <c>unknown pre-tokenizer type: 'qwen4'</c>. Null when there is none, and when the reason is memory or a backend's
+    /// (llama.cpp reports a failed allocation the same way: "unable to allocate CUDA0 buffer"), which stays an ordinary early exit and keeps
+    /// <c>auto</c>'s fallback. The server and <c>llama-fit-params</c> word it alike (both checked on b12262; the words are in b13146's <c>llama.dll</c>). Colors are dropped first. Pure.
+    /// </summary>
+    public static string? LoadFailure(string? output)
+    {
+        string? reason = null;
+        foreach (var line in ColorPattern().Replace(output ?? "", "").Split('\n'))
+        {
+            var matches = LoadErrorPattern().Matches(line);
+            if (matches.Count > 0)
+            {
+                var last = matches[^1];
+                reason = line[(last.Index + last.Length)..].Trim();
+            }
+        }
+
+        return string.IsNullOrEmpty(reason) || EmbeddedLlmService.OutOfMemory(reason) || NotTheFile().IsMatch(reason) ? null : reason;
+    }
+
+    [GeneratedRegex(@"error loading model[^:]*: ", RegexOptions.CultureInvariant)]
+    private static partial Regex LoadErrorPattern();
+
+    [GeneratedRegex(@"allocate|buffer|CUDA|Vulkan|ggml_backend", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex NotTheFile();
+
+    [GeneratedRegex(@"\x1b\[[0-9;]*m", RegexOptions.CultureInvariant)]
+    private static partial Regex ColorPattern();
 
     /// <summary>
     /// What a server that ended before it was ready throws. A DLL it couldn't find, when that's the Visual C++ runtime (2026-11-04), gets the
     /// runtime's text. Only the one DLL the server itself imports bars the CUDA to Vulkan fallback, since the next build needs that too (2026-11-04, review P4-10: an older redist lacking <c>msvcp140_1</c> plus a missing CUDA DLL stopped a Vulkan build that would have run). <paramref name="vcLoads"/> stands in for the loader in a test.
     /// </summary>
     /// A quantized cache on a backend where flash attention stays off (2026-12-02: llama.cpp's "quantized V cache requires flash_attn to be
-    /// enabled", in <paramref name="raw"/>, all the kept lines) says which setting to change.
-    public static EmbeddedLlmException EarlyExit(int code, string tail, Func<string, bool>? vcLoads = null, string? raw = null, KvPrecision kv = KvPrecision.Sixteen)
+    /// enabled", in <paramref name="raw"/>, all the kept lines) says which setting to change. A model llama.cpp couldn't read (2026-12-10,
+    /// <see cref="LoadFailure"/>) says so with the reason and is <see cref="EmbeddedLlmException.ModelUnreadable"/>, unless the load report saw
+    /// memory run out (<paramref name="outOfMemory"/>); <paramref name="model"/> is the model's display name.
+    public static EmbeddedLlmException EarlyExit(int code, string tail, Func<string, bool>? vcLoads = null, string? raw = null, KvPrecision kv = KvPrecision.Sixteen,
+        string? model = null, bool outOfMemory = false)
     {
         if (code == App.VcRuntime.DllNotFoundExitCode && App.VcRuntime.Missing(vcLoads) is { } library)
         {
@@ -794,13 +864,18 @@ public sealed class LlamaServerHost : ILlamaServerHost
         // and keeps only "exiting due to HTTP server error" (2026-12-05, a review finding): it is looked for in every kept line.
         bool portInUse = tail.Contains("bind", StringComparison.OrdinalIgnoreCase)
             || (raw ?? tail).Contains(BindRefusal, StringComparison.OrdinalIgnoreCase);
+        if (!portInUse && !outOfMemory && LoadFailure(raw ?? tail) is { } reason)
+        {
+            return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.ModelUnreadable(model, reason)), modelUnreadable: true);
+        }
+
         return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.ExitedEarly(code, tail)), portInUse);
     }
 
-    /// <summary>The words of llama.cpp's refusal of a quantized V cache without flash attention (b12262). Pinned.</summary>
+    /// <summary>The words of llama.cpp's refusal of a quantized V cache without flash attention (b12262; still in b13146's <c>llama.dll</c>, 2026-12-10). Pinned.</summary>
     public const string FlashAttentionRefusal = "requires flash_attn";
 
-    /// <summary>The words of llama.cpp's failure to bind its port (b12262, <c>server-http.cpp</c>): a port taken since it was picked. Pinned.</summary>
+    /// <summary>The words of llama.cpp's failure to bind its port (b12262, <c>server-http.cpp</c>; still in b13146's, 2026-12-10): a port taken since it was picked. Pinned.</summary>
     public const string BindRefusal = "couldn't bind";
 
     /// <summary>A loopback port the OS has free right now; the server binds it a moment later (a race <see cref="PortRetries"/> covers).</summary>

@@ -2655,9 +2655,17 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public static readonly LlmServer ManageCatalogRow = new(new Uri("http://manage-catalog.invalid/v1"), "", new ProbeResult(false, [], "", null, null));
 
-    /// <summary>Whether a row is one of the picker's own rows, no server: the lead row and the two Manage rows, labelled by reference.</summary>
+    /// <summary>
+    /// <c>/server</c>'s <see cref="NeonSidekick.Docker.DockerServerText.ManageContainersRow"/> ending the Docker section (2026-12-10, the user's ask): a
+    /// sentinel compared by reference, returned when picked (the screen opens <i>Docker server containers</i>, then lists the servers again). Its URL
+    /// names no place.
+    /// </summary>
+    public static readonly LlmServer ManageContainersRow = new(new Uri("http://manage-containers.invalid/v1"), "", new ProbeResult(false, [], "", null, null));
+
+    /// <summary>Whether a row is one of the picker's own rows, no server: the lead row and the three Manage rows, labelled by reference.</summary>
     private static bool IsPlaceholderRow(LlmServer server) =>
-        ReferenceEquals(server, LeadServerRow) || ReferenceEquals(server, ManageServersRow) || ReferenceEquals(server, ManageCatalogRow);
+        ReferenceEquals(server, LeadServerRow) || ReferenceEquals(server, ManageServersRow) || ReferenceEquals(server, ManageCatalogRow)
+        || ReferenceEquals(server, ManageContainersRow);
 
     /// <summary>The <see cref="ManageServersRow"/>'s band. Pinned.</summary>
     public const string ManageServersBand = "Add, change or remove saved servers and their keys";
@@ -2726,6 +2734,7 @@ internal sealed partial class SettingsMenu
             Name: Math.Max(ServerNameWidth, Widest(e, NameOf))));
         return servers.Select((s, i) => ReferenceEquals(s, ManageServersRow) ? Markup.Escape(LlmServerText.ManageRow)
             : ReferenceEquals(s, ManageCatalogRow) ? Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ManageCatalogRow)
+            : ReferenceEquals(s, ManageContainersRow) ? Markup.Escape(NeonSidekick.Docker.DockerServerText.ManageContainersRow)
             : widths[SectionOf(s)] is var (width, detailWidth, nameWidth)
                 ? ServerLabel(s, width, detailWidth, fit?.Invoke(s), i == inUse, headed, cells[i], contextWidth, nameWidth)
                 : "").ToList();
@@ -2740,8 +2749,9 @@ internal sealed partial class SettingsMenu
     {
         if (NeonSidekick.Docker.DockerEndpoint.ContainerOf(server.BaseUrl) is { } container)
         {
-            // A chosen Docker container (2026-10-02): its name, the sentinel naming no place.
-            return (NeonSidekick.Docker.DockerServerText.UrlDisplay(container), "");
+            // A chosen Docker container (2026-10-02): its name, the sentinel naming no place; no docker: before it since 2026-12-10 (the user's ask:
+            // the Docker heading or the name column says it; /server docker:<name> still takes the prefix).
+            return (container, "");
         }
 
         if (!NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(server.BaseUrl))
@@ -5920,7 +5930,7 @@ internal sealed partial class SettingsMenu
     /// </param>
     public async Task<LlmServer?> PickServerAsync(IReadOnlyList<LlmServer> servers, Uri? current, string title, CancellationToken cancellationToken, string? currentModel = null,
         (string Row, string Band)? lead = null, bool close = true, Func<IReadOnlyList<LlmServer>>? embeddedRows = null, bool embeddedEmpty = false,
-        ServerListKind kind = ServerListKind.All)
+        ServerListKind kind = ServerListKind.All, bool dockerOffered = false)
     {
         ArgumentNullException.ThrowIfNull(servers);
         ArgumentNullException.ThrowIfNull(title);
@@ -5959,6 +5969,13 @@ internal sealed partial class SettingsMenu
             // 📦 Manage catalog… ending the Embedded section (2026-12-10, the user's ask), only while the embedded server is offered (the caller
             // passes embeddedRows on every bare /server) and the pane is up. Last, after the cursor and the row in use are found, so no index shifts.
             servers = [.. servers, ManageCatalogRow];
+        }
+
+        if (dockerOffered && title == ServerTitle && lead is null && kind != ServerListKind.Embedded && _pane.Enabled)
+        {
+            // 🐳 Manage containers… ending the Docker section (2026-12-10, the user's ask), while Docker servers are on (the caller says), with no
+            // container chosen too (a note over it then). Last, as above.
+            servers = [.. servers, ManageContainersRow];
         }
 
         if (actions)
@@ -6037,8 +6054,12 @@ internal sealed partial class SettingsMenu
             : 1;
     }
 
-    /// <summary>A picker row's section: <see cref="ServerSection"/>'s, the <see cref="ManageCatalogRow"/> sentinel Embedded's (never by its URL).</summary>
-    private static int SectionOfRow(LlmServer server) => ReferenceEquals(server, ManageCatalogRow) ? 0 : ServerSection(server);
+    /// <summary>
+    /// A picker row's section: <see cref="ServerSection"/>'s, the <see cref="ManageCatalogRow"/> sentinel Embedded's and <see cref="ManageContainersRow"/>
+    /// Docker's (never by their URLs).
+    /// </summary>
+    private static int SectionOfRow(LlmServer server) =>
+        ReferenceEquals(server, ManageCatalogRow) ? 0 : ReferenceEquals(server, ManageContainersRow) ? 2 : ServerSection(server);
 
     /// <summary>The headings of <see cref="ServerSection"/>'s sections, in order: the settings tabs' own titles, so the two never disagree (2026-12-06). Pinned.</summary>
     public static IReadOnlyList<string> ServerSectionTitles => [EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, FrontierTabTitle];
@@ -6131,6 +6152,8 @@ internal sealed partial class SettingsMenu
         IReadOnlyList<LlmServer> servers = initial;
         // The catalog's way in (2026-12-10): its row, added by PickServerAsync only on /server itself while the embedded server is offered.
         bool catalogRow = servers.Any(s => ReferenceEquals(s, ManageCatalogRow));
+        // Docker's way to its checklist (2026-12-10): its row, added by PickServerAsync while Docker servers are on.
+        bool containersRow = servers.Any(s => ReferenceEquals(s, ManageContainersRow));
         // Uncensored lit when the row the pane opens on is an uncensored build (later on 2026-09-30, the user's pick), so it shows. Its button
         // only while an uncensored build is listed (2026-12-06, the user's ask: lit with none installed, it emptied the section).
         var filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.For(
@@ -6185,7 +6208,17 @@ internal sealed partial class SettingsMenu
                     catalogActions.Clear();
                 }
 
-                bool headed = Enumerable.Range(1, 4).Count(g => g == 1 ? embeddedShown || groups[1].Count > 0 : groups[g].Count > 0) >= 2;
+                // 🐳 Manage containers… a group of its own after Docker's rows (2026-12-10), as the catalog's after Embedded's: with no container
+                // chosen, the Docker heading over a dim note and the row; a typed filter matching no container drops both.
+                var containerActions = groups[3].Where(i => ReferenceEquals(servers[i], ManageContainersRow)).ToList();
+                groups[3].RemoveAll(i => ReferenceEquals(servers[i], ManageContainersRow));
+                bool dockerShown = groups[3].Count > 0 || (containerActions.Count > 0 && text.Length == 0);
+                if (!dockerShown)
+                {
+                    containerActions.Clear();
+                }
+
+                bool headed = Enumerable.Range(1, 4).Count(g => g == 1 ? embeddedShown || groups[1].Count > 0 : g == 3 ? dockerShown : groups[g].Count > 0) >= 2;
                 // The Self-hosted action row (2026-12-09, Item #6) a group of its own after the servers, a blank row before it; with no
                 // self-hosted server shown it is the section's row itself, under its heading.
                 var actions = groups[2].Where(i => IsServerActionRow(servers[i])).ToList();
@@ -6215,10 +6248,12 @@ internal sealed partial class SettingsMenu
                     : null;
                 IReadOnlyList<IReadOnlyList<string>>? embeddedTails = embeddedShown && legendRows.Count > 0 ? [legendRows] : null;
                 var labels = headed ? headedLabels : plainLabels;
-                var placed = new List<List<int>> { groups[0], groups[1], catalogActions, groups[2], actions, groups[3], groups[4] };
+                IReadOnlyList<IReadOnlyList<string>>? dockerLeads = dockerShown && groups[3].Count == 0 ? [[Theme.DimMarkup(NeonSidekick.Docker.DockerServerText.NoContainersLabel)]] : null;
+                var placed = new List<List<int>> { groups[0], groups[1], catalogActions, groups[2], actions, groups[3], containerActions, groups[4] };
                 var ruled = RuledRows.Of(placed.Select(g => (IReadOnlyList<string>)g.Select(i => labels[i]).ToList()).ToList(),
-                    [headings[0], headings[1], null, headings[2], null, headings[3], headings[4]],
-                    [null, embeddedLeads, null, null, null, null, null], gap: true, tails: [null, embeddedTails, null, null, null, null, null], spaced: new HashSet<int> { 2, 4 });
+                    [headings[0], headings[1], null, headings[2], null, headings[3], null, headings[4]],
+                    [null, embeddedLeads, null, null, null, dockerLeads, null, null], gap: true, tails: [null, embeddedTails, null, null, null, null, null, null],
+                    spaced: new HashSet<int> { 2, 4, 6 });
                 var order = placed.SelectMany(g => g).ToList();
                 bool noMatch = text.Length > 0 && shown.Count == 0;
                 int ItemAt(int row) => noMatch ? -1 : ruled.ItemOf(row);
@@ -6234,6 +6269,7 @@ internal sealed partial class SettingsMenu
                         ? (ReferenceEquals(servers[order[item]], LeadServerRow) && lead is { } first ? new MenuFooter(first.Band)
                             : ReferenceEquals(servers[order[item]], ManageCatalogRow) ? new MenuFooter(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ManageCatalogBand)
                             : ReferenceEquals(servers[order[item]], ManageServersRow) ? new MenuFooter(ManageServersBand)
+                            : ReferenceEquals(servers[order[item]], ManageContainersRow) ? new MenuFooter(NeonSidekick.Docker.DockerServerText.ManageContainersBand)
                             : ServerFooter(servers[order[item]], _settings.Current.LlmServers ?? []))
                         : null,
                 };
@@ -6371,6 +6407,8 @@ internal sealed partial class SettingsMenu
         bool Matches(LlmServer server) =>
             // 📦 Manage catalog… (2026-12-10): hidden by a typed filter only when no embedded model matches it.
             ReferenceEquals(server, ManageCatalogRow) ? text.Length == 0 || servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl) && ServerMatches(text, s))
+            // 🐳 Manage containers… (2026-12-10): likewise, by the containers.
+            : ReferenceEquals(server, ManageContainersRow) ? text.Length == 0 || servers.Any(s => NeonSidekick.Docker.DockerEndpoint.IsDocker(s.BaseUrl) && ServerMatches(text, s))
             // The action row (2026-12-09, Item #6): hidden by a typed filter only when no self-hosted server matches it.
             : IsServerActionRow(server) ? text.Length == 0 || servers.Any(s => !IsPlaceholderRow(s) && ServerSection(s) == 1 && ServerMatches(text, s))
             : ReferenceEquals(server, LeadServerRow) && lead is { } first ? MenuFilter.Matches(text, first.Row, null) : ServerMatches(text, server);
@@ -6392,7 +6430,7 @@ internal sealed partial class SettingsMenu
         string budget = new[] { NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Max, NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Off }
             .Select(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.VramBudgetButton).MaxBy(TextCells.Width)!;
         IReadOnlyList<MenuButton> row = [new(kv, null), new(budget, null), .. filterWidest.Select((b, k) => k == 0 ? b with { GroupStart = true } : b)];
-        return TextCells.Width(MenuPane.NoPointer + MenuPane.ButtonRowText(row)) <= listWidth;
+        return TextCells.Width(MenuPane.ButtonRowLead + MenuPane.ButtonRowText(row)) <= listWidth;
     }
 
     /// <summary>The index of the row standing for <paramref name="row"/> in <paramref name="servers"/>: the same URL and first model; -1 for none.</summary>
