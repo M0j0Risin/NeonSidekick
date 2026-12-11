@@ -16,7 +16,7 @@ public partial class ChatScreenTests
     private const string HfApi = "https://huggingface.co/api/models";
     private const string HfRepoId = "unsloth/Qwen3-8B-GGUF";
 
-    private void HfFixture(bool pane = true, string? repoJson = null)
+    private void HfFixture(bool pane = true, string? repoJson = null, string? listExtra = null)
     {
         _settings.Update(d => d.TtsOutput = false);
         _console.Profile.Height = 40;
@@ -27,7 +27,7 @@ public partial class ChatScreenTests
         }
 
         string list = "[" + string.Join(',',
-            HfTestData.RepoJson(HfRepoId, ["Qwen3-8B-Q4_K_M.gguf", "Qwen3-8B-Q8_0.gguf", "mmproj-F16.gguf"]),
+            HfTestData.RepoJson(HfRepoId, ["Qwen3-8B-Q4_K_M.gguf", "Qwen3-8B-Q8_0.gguf", "mmproj-F16.gguf"], extra: listExtra),
             HfTestData.RepoJson("bartowski/gemma-3-12b-GGUF", ["gemma-3-12b-Q4_K_M.gguf"], total: 12_000_000_000, arch: "gemma3")) + "]";
         string repo = "{\"id\":\"" + HfRepoId + "\",\"downloads\":1200,\"likes\":30,\"cardData\":{\"license\":\"apache-2.0\"},\"siblings\":["
             + "{\"rfilename\":\"Qwen3-8B-Q4_K_M.gguf\",\"size\":5000000000},{\"rfilename\":\"Qwen3-8B-Q8_0.gguf\",\"size\":8700000000},"
@@ -196,7 +196,8 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(HfText.Title, output);
-        Assert.Contains("bartowski/gemma-3-12b-GGUF", output);
+        Assert.Contains("bartowski", output);   // the owner in its own column since 2026-12-11
+        Assert.Contains("gemma-3-12b-GGUF", output);
         Assert.Contains(HfText.Title + " · " + HfRepoId, output);   // the repo page itself; no "Opening …" line since 2026-12-07 (the user's ask)
         Assert.DoesNotContain("Opening " + HfRepoId, output);
         Assert.Contains("Qwen3-8B-Q8_0.gguf", output);
@@ -529,14 +530,14 @@ public partial class ChatScreenTests
         var f5 = new ConsoleKeyInfo('\0', ConsoleKey.F5, shift: false, alt: false, control: false);
         HfStepsWhen(
             (() => true, Line("/hf catalog")),
-            (() => _console.Output.Contains(HfMuseId + " ", StringComparison.Ordinal), Key(f5)),
+            (() => _console.Output.Contains(HfName(HfMuseId) + " ", StringComparison.Ordinal), Key(f5)),
             (() => HfReads(HfMuseId) == 2 && HfSearches == 2, Key(Keys.Escape)),   // the search
             (() => true, Key(Keys.Escape)),   // the list
             (() => true, Line("/exit")));
 
         string output = await RunAsync();
 
-        Assert.Contains(HfMuseId, output);
+        Assert.Contains(HfName(HfMuseId), output);
         Assert.Contains("2 of 3", output);   // the merged list counted: Qwen and gemma loaded, Muse added
         Assert.Equal(2, HfReads(HfMuseId));
         Assert.Equal(0, HfReads(HfRepoId));   // on the page already: never read alone
@@ -549,7 +550,7 @@ public partial class ChatScreenTests
         HfCatalogFixture("muse");
         HfStepsWhen(
             (() => true, Line("/hf installed")),
-            (() => _console.Output.Contains(HfMuseId + " ", StringComparison.Ordinal), Key(Keys.Escape)),
+            (() => _console.Output.Contains(HfName(HfMuseId) + " ", StringComparison.Ordinal), Key(Keys.Escape)),
             (() => true, Key(Keys.Escape)),
             (() => true, Line("/exit")));
 
@@ -582,7 +583,7 @@ public partial class ChatScreenTests
         HfFixture();
         HfStepsWhen(
             (() => true, Line("/hf")),
-            (() => _console.Output.Contains(HfRepoId + " ", StringComparison.Ordinal), Key(Keys.Key(ConsoleKey.F6))),
+            (() => _console.Output.Contains(HfName(HfRepoId) + " ", StringComparison.Ordinal), Key(Keys.Key(ConsoleKey.F6))),
             (() => HfSearches == 2, Key(Keys.Key(ConsoleKey.F6))),
             (() => HfSearches == 3, Key(Keys.Key(ConsoleKey.F6))),
             (() => HfSearches == 4, Key(Keys.Key(ConsoleKey.F6))),
@@ -606,10 +607,13 @@ public partial class ChatScreenTests
         }
 
         string after = output[at..];
-        int bartowski = after.IndexOf("bartowski/gemma-3-12b-GGUF", StringComparison.Ordinal);
-        int unsloth = after.IndexOf(HfRepoId, StringComparison.Ordinal);
+        int bartowski = after.IndexOf("gemma-3-12b-GGUF", StringComparison.Ordinal);
+        int unsloth = after.IndexOf(HfName(HfRepoId), StringComparison.Ordinal);
         return bartowski >= 0 && unsloth > bartowski;
     }
+
+    // A repo's name, as the list's own column shows it after the owner's (2026-12-11).
+    private static string HfName(string id) => id[(id.IndexOf('/', StringComparison.Ordinal) + 1)..];
 
     /// <summary>While a repo's page is read, the list's title says so (2026-12-08, review fix #112); Esc there goes back to the list.</summary>
     [Fact]
@@ -660,5 +664,46 @@ public partial class ChatScreenTests
 
         Assert.Contains(HfText.SearchCut(App.HfMenu.FilterMaxLength), output);
         Assert.Contains(_http.Requests, r => r.Uri.AbsoluteUri.Contains("search=" + q + "&", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The trending score (2026-12-11, the user's pick): the band under the list says <c>trending 1,210</c>, and the repo page's second line <c>🔥 1,210</c>
+    /// after ♥, taken from the loaded list's row (the page's own read carries none).
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_TheTrendingScore_IsInTheBand_AndOnTheRepoPage()
+    {
+        HfFixture(listExtra: "\"trendingScore\":1210.3");
+        HfSteps(
+            (null, Line("/hf qwen")),
+            (HfText.TrendingWords(1210.3), Key(Keys.Enter)),
+            (HfText.TrendingPart(1210.3), Key(Keys.Escape)),   // the page
+            (null, Key(Keys.Escape)),   // the search
+            (null, Key(Keys.Escape)),   // the list
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfText.LikesPart(30) + " · " + HfText.TrendingPart(1210.3), output);
+        Assert.Contains(_http.Requests, r => r.Uri.AbsoluteUri.Contains("expand%5B%5D=trendingScore", StringComparison.Ordinal));
+    }
+
+    /// <summary>A repo the loaded list gives no score: the band and the page leave the part out, never 0.</summary>
+    [Fact]
+    public async Task HuggingFace_NoScore_NoTrendingPart()
+    {
+        HfFixture();
+        HfSteps(
+            (null, Line("/hf qwen")),
+            (HfRepoId + " ", Key(Keys.Enter)),
+            ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain("trending ", output);
+        Assert.DoesNotContain("🔥", output);
     }
 }

@@ -2123,6 +2123,12 @@ internal sealed partial class ChatScreen
         _menu.InstallOnly = InstallOnlyAsync;
         _menu.DownloadingNow = DownloadingOrQueued;
         _menu.StopDownload = StopDownloadKeepingAsync;
+        // The page's Vision and Drafter pickers (2026-12-11): the repository's files at the build's commit.
+        _menu.RepoAt = async (model, token) =>
+        {
+            var read = await _hfHub.RepoAtAsync(model.Repository, model.Revision, token).ConfigureAwait(false);
+            return read.Ok ? (read.Value, null) : (null, _hfHub.Sentence(read, model.Repository));
+        };
         BindProfile();
         // --private, NEONSIDEKICK_PRIVATE or Private at start (2026-11-25): taken here, before the first frame, the Web UI and any line.
         StartPrivateIfSet();

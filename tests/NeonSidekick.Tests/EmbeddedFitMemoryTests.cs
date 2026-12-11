@@ -11,7 +11,7 @@ public sealed class EmbeddedFitMemoryTests : IDisposable
 {
     private readonly string _profile = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));
 
-    private static readonly EmbeddedFitSetup Setup = new("qwen4-35b-a3b-ud-q2-k-xl", 32_187, LlamaBackend.Cuda, "fit", 0, 131_072, true, true);
+    private static readonly EmbeddedFitSetup Setup = new("qwen4-35b-a3b-ud-q2-k-xl", 32_187, LlamaBackend.Cuda, "fit", 0, 131_072, "3f9a1c0d2e4b5a69", "81c2aa07d3e5f610");
 
     public void Dispose()
     {
@@ -48,8 +48,10 @@ public sealed class EmbeddedFitMemoryTests : IDisposable
             Setup with { KvCache = "8-bit" },
             Setup with { ContextSize = 16_384 },
             Setup with { FitContext = 65_536 },
-            Setup with { Vision = false },
-            Setup with { Drafter = false },
+            Setup with { Vision = EmbeddedFitSetup.Off },
+            Setup with { Drafter = EmbeddedFitSetup.Off },
+            Setup with { Vision = "0f1e2d3c4b5a6978" },   // another projector of the same model (2026-12-11, the per-build choice)
+            Setup with { Drafter = EmbeddedFitSetup.Head },
         ];
         Assert.Equal(changed.Length, changed.Select(s => s.Key).Append(Setup.Key).Distinct().Count() - 1);
         Assert.Equal(Setup.Key, (Setup with { ModelId = Setup.ModelId.ToUpperInvariant() }).Key);   // ids match in any case

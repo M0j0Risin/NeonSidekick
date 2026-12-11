@@ -537,6 +537,7 @@ public static class EmbeddedLlmText
     public static string RowDetail(EmbeddedModelState state, long bytes) => state.Kind switch
     {
         EmbeddedModelStateKind.Installed => Detail("installed", bytes),
+        EmbeddedModelStateKind.Partial when state.WeightsWhole => Detail(StateVisionMissing, bytes),   // only the projector to fetch (2026-12-11)
         EmbeddedModelStateKind.Partial => Detail("partial", bytes) + string.Create(CultureInfo.InvariantCulture, $" · {state.Percent}%"),
         EmbeddedModelStateKind.Outdated => Detail(StateUpdateWord, bytes),   // 2026-12-11, Item #5
         _ => Detail("download", bytes),
@@ -635,11 +636,11 @@ public static class EmbeddedLlmText
     public const string CopyFileNameRow = "Copy file name";
 
     /// <summary>
-    /// Remove's row: what it frees, and a shared vision or drafter file that stays because another installed build uses it
-    /// (<c>Remove (frees 24.5 GB; the vision file stays, Qwen4 35B A3B UD-IQ1_M uses it)</c>). Pinned.
+    /// Remove's row: what it frees, and each kind of shared file that stays because another installed build uses it, vision before drafter, never
+    /// naming a build (2026-12-11, the user's ask: listing each model was far too long): <c>Remove (frees 27.7 GB; vision stays, drafter stays)</c>. Pinned.
     /// </summary>
-    public static string RemoveFreesRow(long freed, IReadOnlyList<(string Kind, string User)> stays) =>
-        $"Remove (frees {ModelStore.SizeLabel(freed)}" + string.Concat(stays.Select(s => $"; the {s.Kind} file stays, {s.User} uses it")) + ")";
+    public static string RemoveFreesRow(long freed, IReadOnlyList<string> stays) =>
+        $"Remove (frees {ModelStore.SizeLabel(freed)}" + (stays.Count == 0 ? "" : "; " + string.Join(", ", stays.Select(kind => kind + " stays"))) + ")";
 
     /// <summary>A shared file's kind in Remove's words: <c>vision</c> for the projector, else <c>drafter</c>.</summary>
     public const string VisionKind = "vision";
@@ -652,6 +653,14 @@ public static class EmbeddedLlmText
     public const string StateDownloading = "downloading";
 
     public static string StatePartial(int percent) => $"partial · {percent}%";
+
+    /// <summary>
+    /// The state of a model whose weights are whole and only its vision projector is missing (2026-12-11, a switch to one not on disk, its download
+    /// stopped), in place of <c>partial · 97%</c>: the rows' word and the status line's <see cref="StateVisionToDownload"/>. Pinned.
+    /// </summary>
+    public const string StateVisionMissing = "vision file to download";
+
+    public static string StateVisionToDownload(long bytes) => $"{StateVisionMissing} · {ModelStore.SizeLabel(bytes)}";
 
     public static string StateDownload(long bytes) => $"download {ModelStore.SizeLabel(bytes)}";
 
@@ -674,6 +683,92 @@ public static class EmbeddedLlmText
             ModelStore.SizeLabel(bytes) + (parts > 1 ? $" ({parts} parts)" : ""),
             origin,
         }.Where(p => p is { Length: > 0 }));
+
+    // ── The model page's alias, vision and drafter (2026-12-11, the user's asks): set per build, built-ins too (EmbeddedBuildChoices) ──
+
+    /// <summary>The Alias row: <c>Alias: Qwen4 35B Open</c>, or <c>Alias: none</c>. Pinned.</summary>
+    public static string AliasRow(string? alias) => "Alias: " + (alias ?? "none");
+
+    /// <summary>The alias edit's crumb part and keys (the home bar's rename's shape). Pinned; in <c>ConsistencyPassTests.Hints</c>.</summary>
+    public const string AliasCrumb = "Alias";
+
+    public const string AliasKeys = "Enter = save · blank = the catalog name · Esc = keep";
+
+    /// <summary>Why an alias can't be a name. Pinned.</summary>
+    public const string AliasBlank = "An alias needs at least one character.";
+
+    public const string AliasControl = "An alias is one line, without control characters.";
+
+    public static string AliasTooLong(int cells) => string.Create(CultureInfo.InvariantCulture, $"An alias fits in {cells} cells; shorten it.");
+
+    /// <summary>The notice when an alias is set: <c>Qwen4 35B Open is now the name for OpenUncensored Qwen4 35B A3B Uncensored Q2_K</c>. Pinned.</summary>
+    public static string AliasSet(string alias, EmbeddedModel model) => $"{alias} is now the name for {model.CatalogDisplay} {model.Quant}";
+
+    /// <summary>The notice when it's cleared. Pinned.</summary>
+    public static string AliasCleared(EmbeddedModel model) => $"{model.CatalogDisplay} {model.Quant} is back to its catalog name";
+
+    /// <summary>The Vision row: <c>Vision: mmproj-F16.gguf · 928 MB</c>, or <c>Vision: none (text only)</c>. Pinned.</summary>
+    public static string VisionRow(EmbeddedFile? file) => "Vision: " + (file is null ? "none (text only)" : FileWords(file));
+
+    /// <summary>The Drafter row: <c>Drafter: MTP · mtp-…Q8_0.gguf · 1.9 GB</c>, <c>Drafter: the weights' own head</c> or <c>Drafter: none</c>. Pinned.</summary>
+    public static string DrafterRow(EmbeddedModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return "Drafter: " + (model.Drafter is { } drafter ? DraftName(model.Draft) + " · " + FileWords(drafter) : model.MtpHead ? HeadWords : "none");
+    }
+
+    /// <summary>A drafter that is the weights' own MTP head (Qwen3.8's NextN layer). Pinned.</summary>
+    public const string HeadWords = "the weights' own head";
+
+    /// <summary>A shared file in the rows: its name on disk and its size.</summary>
+    public static string FileWords(EmbeddedFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return EmbeddedModelCatalog.DiskName(file) + " · " + ModelStore.SizeLabel(file.Bytes);
+    }
+
+    /// <summary>The pickers' crumb parts. Pinned.</summary>
+    public const string VisionCrumb = "Vision";
+
+    public const string DrafterCrumb = "Drafter";
+
+    /// <summary>The pickers' notes: the catalog's own pick, a file already on disk, the one in use. Pinned.</summary>
+    public const string CatalogPickNote = "catalog's pick";
+
+    public const string OnDiskWord = "on disk";
+
+    public const string InUseWord = "in use";
+
+    /// <summary>A picker row: the tag padded, the file and its notes, the catalog's pick last: <c>F16     mmproj-F16.gguf · 928 MB · on disk · in use   catalog's pick</c>. Pinned.</summary>
+    public static string PickerRow(string tag, string words, bool onDisk, bool inUse, bool catalogPick) =>
+        tag.PadRight(PickerTagWidth) + words + (onDisk ? " · " + OnDiskWord : "") + (inUse ? " · " + InUseWord : "") + (catalogPick ? "   " + CatalogPickNote : "");
+
+    /// <summary>The pickers' tag column: <c>DFlash</c> (6) plus two.</summary>
+    public const int PickerTagWidth = 8;
+
+    /// <summary>The None rows' tag and words. Pinned.</summary>
+    public const string NoneTag = "None";
+
+    public const string NoVisionWords = "text only, no vision";
+
+    public const string NoDrafterWords = "no drafter for this build";
+
+    /// <summary>The notice while the repository's files are read. Pinned.</summary>
+    public const string ReadingHf = "reading Hugging Face…";
+
+    /// <summary>The switch's notice: <c>Vision for Qwen4 35B A3B UD-Q2_K_XL: mmproj-BF16.gguf; old file stays</c>, the extras after. Pinned.</summary>
+    public static string Switched(string kind, EmbeddedModel model, EmbeddedFile? file, string? fate, bool running, bool drafterOff) =>
+        $"{kind} for {model.Display} {model.Quant}: " + (file is null ? "none" : EmbeddedModelCatalog.DiskName(file))
+        + (fate is null ? "" : "; " + fate)
+        + (running ? "; applies at its next load" : "")
+        + (drafterOff ? "; downloads when Embedded drafter is on" : "");
+
+    /// <summary>The old file's fate in the switch's notice (section 5's short words). Pinned.</summary>
+    public static string FateFreed(long bytes) => "freed " + ModelStore.SizeLabel(bytes);
+
+    public const string FateStays = "old file stays";
+
+    public const string FateLater = "old file goes when it's unused";
 
     /// <summary>The question before a partly downloaded model's files go (2026-09-29, the user's ask). Pinned.</summary>
     public static string RemovePartialQuestion(EmbeddedModel model) => $"Remove the partial download of {model.Display}?";

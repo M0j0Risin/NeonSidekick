@@ -290,7 +290,7 @@ public sealed class HfMenuTests
         Assert.True(width < 160);
         string narrow = HfMenu.RowMarkup(Loaded[1], fit, width, columns);
         Assert.Contains("⬇", narrow);
-        Assert.Contains("bartowski/gemma", narrow);
+        Assert.Contains("bartowski  gemma", narrow);   // the owner in its own column (2026-12-11)
     }
 
     /// <summary>A row has no quant, size or fit mark since 2026-12-07 (the user's call): the id, the sizes, the capabilities, the marks, ⬇ and ♥.</summary>
@@ -586,5 +586,85 @@ public sealed class HfMenuTests
         Assert.Contains(HfText.CatalogGlyph, narrow);
         Assert.Contains(HfText.InstalledGlyph, narrow);
         Assert.Contains(HfText.GatedGlyph, narrow);
+    }
+
+    // ── The owner column (2026-12-11, the user's ask: careful with the dynamic widths) ──
+
+    private static readonly IReadOnlyList<HfRepo> Owners =
+    [
+        HfTestData.Repo("unsloth/Qwen4-35B-A3B-GGUF", parameters: 35_000_000_000),
+        HfTestData.Repo("OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF", parameters: 35_000_000_000),
+        HfTestData.Repo("0bservexx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF", parameters: 27_000_000_000),
+        HfTestData.Repo("noslash", parameters: 1_000_000_000),
+    ];
+
+    [Fact]
+    public void TheOwner_IsItsOwnColumn_TheNameStartsOnOneCell_AndEveryRowIsAsWideAsTheWholeIdsWas()
+    {
+        var fit = HfTestData.Fit();
+        var columns = HfColumns.Of(Owners);
+        Assert.Equal("OpenUncensored".Length, columns.Owner);
+        foreach (int width in new[] { 80, 120, 160, 200 })
+        {
+            var rows = Owners.Select(r => Plain(HfMenu.RowMarkup(r, fit, width, columns))).ToList();
+            Assert.All(rows, row => Assert.Equal(TextCells.Width(rows[0]), TextCells.Width(row)));
+            int nameAt = columns.Owner + 2;
+            Assert.All(rows.Zip(Owners), pair => Assert.StartsWith(pair.Second.Name[..4], pair.First[nameAt..], StringComparison.Ordinal));
+            // The row's cells are what the whole id's were: the gutterless id cell, its gap, and the same rest.
+            var whole = columns with { Owner = HfColumns.OwnerFloor };
+            Assert.Equal(TextCells.Width(rows[0]), TextCells.Width(Plain(HfMenu.RowMarkup(Owners[0], fit, width, whole))));
+        }
+
+        Assert.StartsWith(new string(' ', columns.Owner) + "  noslash", Plain(HfMenu.RowMarkup(Owners[3], fit, 160, columns)), StringComparison.Ordinal);
+        string cut = Plain(HfMenu.RowMarkup(Owners[2], fit, 120, columns));
+        Assert.Contains("…", cut[(columns.Owner + 2)..]);   // a long name is cut at its end
+    }
+
+    [Fact]
+    public void TheOwnerColumn_IsHeldBetweenItsFloorAndCap_ALongOwnerCutToTheCap()
+    {
+        Assert.Equal(HfColumns.OwnerFloor, HfColumns.Of([HfTestData.Repo("a/b")]).Owner);
+        var long20 = HfTestData.Repo(new string('o', 20) + "/model-GGUF");
+        var columns = HfColumns.Of([long20]);
+        Assert.Equal(HfColumns.OwnerCap, columns.Owner);
+        string row = Plain(HfMenu.RowMarkup(long20, HfTestData.Fit(), 160, columns));
+        Assert.Equal(new string('o', 15) + "…", row[..16]);
+    }
+
+    [Fact]
+    public void AFilter_ThatHidesTheWidestOwner_LeavesTheOwnerColumnAsItWas()
+    {
+        var all = HfMenu.ListPage(View(loaded: Owners));
+        var filtered = HfMenu.ListPage(View(text: "unsloth", loaded: Owners));
+        Assert.Single(filtered.Shown);
+        string row = Spectre.Console.Markup.Remove(filtered.Page.Tabs![0].Rows[0]);
+        Assert.Equal("unsloth".PadRight("OpenUncensored".Length) + "  Qwen4", row[..("OpenUncensored".Length + 7)]);
+        Assert.Equal(Spectre.Console.Markup.Remove(all.Page.Tabs![0].Rows[0]), row);
+    }
+
+    [Fact]
+    public void Narrowing_DropsHeartThenDownloadsThenCapabilities_ThenCutsTheNameToEight_ThenTheOwnerToFour()
+    {
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF", parameters: 35_000_000_000);
+        var columns = HfColumns.Of([repo]);
+        int heartGone = Enumerable.Range(20, 181).Reverse().First(w => !HfMenu.RowMarkup(repo, fit, w, columns).Contains('♥'));
+        string atHeart = Plain(HfMenu.RowMarkup(repo, fit, heartGone, columns));
+        Assert.StartsWith("OpenUncensored  ", atHeart, StringComparison.Ordinal);   // the owner whole while the optional columns give way
+        int ownerCut = Enumerable.Range(10, 191).Reverse().First(w => !Plain(HfMenu.RowMarkup(repo, fit, w, columns)).StartsWith("OpenUncensored", StringComparison.Ordinal));
+        string first = Plain(HfMenu.RowMarkup(repo, fit, ownerCut, columns));
+        string name = first[(first.IndexOf("  ", StringComparison.Ordinal) + 2)..];
+        Assert.Equal(HfColumns.NameLeast, TextCells.Width(name[..name.IndexOf("  ", StringComparison.Ordinal)]));   // the name at its least first
+        string narrowest = Plain(HfMenu.RowMarkup(repo, fit, 0, columns));
+        Assert.StartsWith("Ope…  Qwen4-3…", narrowest, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheBand_ShowsTrending_AfterUpdated_AndLeavesItOutWithNone()
+    {
+        var repo = HfTestData.Repo("AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF");
+        string with = HfReport.Footer(repo with { Trending = 1210.3 }, HfLocal.None);
+        Assert.Contains("· updated 2026-11-25 · trending 1,210 · ", with);
+        Assert.DoesNotContain("trending", HfReport.Footer(repo, HfLocal.None));
     }
 }

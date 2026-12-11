@@ -51,9 +51,12 @@ public static partial class HfSearch
     /// <summary>The API's root.</summary>
     public const string ApiRoot = "https://huggingface.co/api/models";
 
-    /// <summary>The fields a list asks for. The chat templates fit: 1.7 MB for 100 repos, 1.39 MB of it templates (probed 2026-12-05).</summary>
+    /// <summary>
+    /// The fields a list asks for. The chat templates fit: 1.7 MB for 100 repos, 1.39 MB of it templates (probed 2026-12-05). <c>trendingScore</c> since
+    /// 2026-12-11 (the band's and the repo page's figure): listed, it comes back under every sort, not only the trending one.
+    /// </summary>
     public static readonly IReadOnlyList<string> Expand =
-        ["downloads", "likes", "lastModified", "createdAt", "pipeline_tag", "tags", "gated", "cardData", "siblings", "gguf"];
+        ["downloads", "likes", "lastModified", "createdAt", "pipeline_tag", "tags", "gated", "cardData", "siblings", "gguf", "trendingScore"];
 
     [GeneratedRegex(@"^(?:UD-)?(?:PQ2_0|IQ[1-4](?:_[A-Z]+)?|Q[2-8](?:_[A-Z0-9]+)*|BF16|F16|F32|MXFP4(?:_MOE)?|NVFP4)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QuantWord();

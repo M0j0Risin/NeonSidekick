@@ -35,9 +35,23 @@ internal sealed record HfListView(
 /// context, each right-aligned), each as wide as its widest text among the rows shown, never under its floor, so a short list doesn't jump
 /// narrow and the active part keeps its place with no MoE row in view. The best fit's two columns went on 2026-12-07 (the user's call: an
 /// estimate that misled; fit is on a repo's Files tab, from the real sizes). Pure.
+/// <para>The owner's column (2026-12-11, the user's ask: <c>unsloth</c> │ <c>Qwen4-35B-A3B-GGUF</c>, with care over the dynamic widths): the widest owner
+/// over the whole loaded list, <see cref="OwnerFloor"/> to <see cref="OwnerCap"/> cells, so typing a filter never moves it; the name takes every
+/// cell left.</para>
 /// </summary>
-internal sealed record HfColumns(int Params, int Active, int Context)
+internal sealed record HfColumns(int Params, int Active, int Context, int Owner = HfColumns.OwnerFloor)
 {
+    /// <summary>The owner column's floor and cap (2026-12-11): a longer owner is cut with <c>…</c> to exactly the cap.</summary>
+    public const int OwnerFloor = 6;
+
+    public const int OwnerCap = 16;
+
+    /// <summary>Past the name's 8 cells, the owner gives way down to this (a very narrow window still shows <c>uns…</c>).</summary>
+    public const int OwnerLeast = 4;
+
+    /// <summary>The name's least before the owner gives way (the whole id's least until 2026-12-11).</summary>
+    public const int NameLeast = 8;
+
     /// <summary>The parameters' floor: <c>1049B</c>.</summary>
     public const int ParamsFloor = 5;
 
@@ -50,7 +64,8 @@ internal sealed record HfColumns(int Params, int Active, int Context)
     /// <summary>The sizes' cells, two spaces between the parts.</summary>
     public int Sizes => Params + 2 + Active + 2 + Context;
 
-    public static HfColumns Of(IReadOnlyList<HfRepo> shown)
+    /// <summary>The columns over <paramref name="shown"/>; the owner's over <paramref name="owners"/> (the whole loaded list, <c>ListPage</c>'s), <paramref name="shown"/> when null.</summary>
+    public static HfColumns Of(IReadOnlyList<HfRepo> shown, IReadOnlyList<HfRepo>? owners = null)
     {
         ArgumentNullException.ThrowIfNull(shown);
         var sizes = shown.Select(HfReport.SizeParts).ToList();
@@ -58,7 +73,8 @@ internal sealed record HfColumns(int Params, int Active, int Context)
         return new HfColumns(
             Widest(sizes.Select(s => s.Params), ParamsFloor),
             Widest(sizes.Select(s => s.Active), ActiveFloor),
-            Widest(sizes.Select(s => s.Context), ContextFloor));
+            Widest(sizes.Select(s => s.Context), ContextFloor),
+            Math.Min(OwnerCap, Widest((owners ?? shown).Select(r => r.Owner), OwnerFloor)));
     }
 }
 
@@ -96,7 +112,7 @@ internal sealed partial class HfMenu
     /// <summary>The pause after the last key before Hugging Face is asked again: one request per pause, not per key.</summary>
     public static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(600);
 
-    /// <summary>The shortest the id column gets before ♥, then ⬇, then the capability columns give way.</summary>
+    /// <summary>The shortest the owner and name columns get together (their two spaces counted) before ♥, then ⬇, then the capability columns give way.</summary>
     public const int MinIdCells = 28;
 
     /// <summary>The ⟳ button's index and the hidden F5's, on the list page; the legend's buttons follow from <see cref="LegendIndex"/>.</summary>
@@ -216,7 +232,7 @@ internal sealed partial class HfMenu
         var fit = view.Fit;
         var shown = view.Loaded is { } loaded ? loaded.Where(r => HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).ToList() : [];
         int width = Math.Max(MinIdCells + 20, view.Width);
-        var columns = HfColumns.Of(shown);
+        var columns = HfColumns.Of(shown, view.Loaded);   // the owner over every loaded row, so a filter never moves it (2026-12-11)
         var rows = shown.Select(r => RowMarkup(r, fit, width, columns)).ToList();
         bool placeholder = rows.Count == 0;
         if (placeholder)
@@ -320,6 +336,9 @@ internal sealed partial class HfMenu
     /// after the capabilities. Every column is set to its exact width (<see cref="TextCells.Cell"/>, 2026-12-06, the user's ask: a cut id pushed
     /// the rest a cell right), the gaps two spaces. On a narrow window ♥ goes first, then ⬇, then the capability columns; the id is cut last,
     /// with an ellipsis. Every part escaped. Pure.
+    /// <para>The id in two columns since 2026-12-11 (the user's ask): the owner in <see cref="HfColumns.Owner"/> cells, then the name in every cell
+    /// left, so the row's cells are what the whole id's were and nothing to its right moves. Past that the name is cut first, to
+    /// <see cref="HfColumns.NameLeast"/>, then the owner, to <see cref="HfColumns.OwnerLeast"/>.</para>
     /// </summary>
     public static string RowMarkup(HfRepo repo, HfFit fit, int width, HfColumns columns)
     {
@@ -343,7 +362,10 @@ internal sealed partial class HfMenu
             optional.RemoveAt(optional.Count - 1);
         }
 
-        string id = TextCells.Cell(repo.Id, Math.Max(8, width - Fixed())) + "  ";
+        int idCells = Math.Max(HfColumns.NameLeast, width - Fixed());
+        int ownerCells = Math.Clamp(idCells - 2 - HfColumns.NameLeast, HfColumns.OwnerLeast, columns.Owner);
+        int nameCells = Math.Max(HfColumns.NameLeast, idCells - 2 - ownerCells);
+        string id = TextCells.Cell(repo.Owner, ownerCells) + "  " + TextCells.Cell(repo.Name, nameCells) + "  ";
         string capsShown = optional.Count > 0 ? optional[0] : "";
         string rest = string.Concat(optional.Skip(1));
         return Markup.Escape(id) + Markup.Escape(sizes) + Markup.Escape(here) + Markup.Escape(capsShown) + Markup.Escape(gate) + Theme.DimMarkup(rest);
@@ -763,7 +785,8 @@ internal sealed partial class HfMenu
             return null;
         }
 
-        var state = new RepoPage(read.Value!);
+        // The trending score from the loaded list's row (2026-12-11): the page's own read carries none; no row, no part (the catalog's jump, a fill's row).
+        var state = new RepoPage(read.Value! with { Trending = LoadedTrending(id) });
         var loads = Task.WhenAll(LoadHeaderAsync(state, cancellationToken), LoadCardAsync(state, cancellationToken));
         var query = HfSearch.Parse(_text);
         var tabs = Tabs(state, query);
@@ -823,6 +846,15 @@ internal sealed partial class HfMenu
             }
 
             return _draft;
+        }
+    }
+
+    /// <summary>The trending score of the loaded list's row for <paramref name="id"/> (the case ignored), or null with no such row.</summary>
+    private double? LoadedTrending(string id)
+    {
+        lock (_gate)
+        {
+            return _loaded?.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase))?.Trending;
         }
     }
 
@@ -1027,7 +1059,18 @@ internal sealed partial class HfMenu
         string crumb = HfText.Title + " › " + state.Repo.Id + " › " + state.FileQuants[stop].Label;
         try
         {
-            return await models.ModelPageAsync(embedded, model, ModelPageView.HuggingFace, crumb, cancellationToken, reply: Reply, copy: () =>
+            // The pickers read the page's own repo when it is at the build's commit (2026-12-11), else the repo at that commit.
+            Func<EmbeddedModel, CancellationToken, Task<(HfRepo? Repo, string? Error)>> repoAt = async (m, token) =>
+            {
+                if (string.Equals(state.Repo.Revision, m.Revision, StringComparison.OrdinalIgnoreCase))
+                {
+                    return (state.Repo, null);
+                }
+
+                var read = await _hub.RepoAtAsync(m.Repository, m.Revision, token).ConfigureAwait(false);
+                return read.Ok ? (read.Value, null) : (null, _hub.Sentence(read, m.Repository));
+            };
+            return await models.ModelPageAsync(embedded, model, ModelPageView.HuggingFace, crumb, cancellationToken, reply: Reply, repoAt: repoAt, copy: () =>
             {
                 var (ok, line) = CopyQuantLine(state, stop);
                 if (ok)
@@ -1345,6 +1388,11 @@ internal sealed partial class HfMenu
 
         what.Add(HfText.LicenseWords(repo, UntrustedText.OneLine));
         var here = new List<string> { HfText.DownloadsPart(repo.Downloads), HfText.LikesPart(repo.Likes) };
+        if (repo.Trending is { } trending)
+        {
+            here.Add(HfText.TrendingPart(trending));   // after ♥ (2026-12-11, the user's pick): the loaded list's figure, RepoPageAsync's merge
+        }
+
         if (repo.Updated is { } updated)
         {
             here.Add(HfText.UpdatedPart(updated));

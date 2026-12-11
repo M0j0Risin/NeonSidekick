@@ -68,6 +68,7 @@ public class ConsistencyPassTests
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.ProjectHint),   // /usage › Automata › Project, read-only (2026-11-28, Item #18), its source toggle since 2026-11-29
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord),   // /usage › Automata › Prompt's source toggle (2026-11-29)
         ToolsText.ShellTabKeys,   // Core › Shell's d and e (2026-12-02)
+        EmbeddedLlmText.AliasKeys,   // the model page's alias edit (2026-12-11)
         // /hf's hints (2026-12-06, the 2026-12-06 UI asks: none was here, so the 119 cells and the key spelling never saw them).
         NeonSidekick.HuggingFace.HfText.HintIdle, NeonSidekick.HuggingFace.HfText.HintTyped, NeonSidekick.HuggingFace.HfText.HintOffer,
         InfoPane.StopsHint(NeonSidekick.HuggingFace.HfText.FileStopKeys, cells: 119),   // drops its scroll and move keys to fit (2026-12-09, Item #15)

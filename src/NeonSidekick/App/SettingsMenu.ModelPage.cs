@@ -1,4 +1,5 @@
 using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.HuggingFace;
 using NeonSidekick.UI;
 using Spectre.Console;
 
@@ -38,6 +39,9 @@ internal sealed record ModelJump(EmbeddedModel Model, bool ToHuggingFace);
 /// <item>installed: <i>Use now</i> (<i>already in use</i> does nothing) and <i>Remove</i>, which names a shared file another installed build keeps;</item>
 /// </list>
 /// then the link to the other view, <c>/hf</c>'s <i>Copy file name</i>, and Back.
+/// <para>Since 2026-12-11 (the user's asks) <i>Alias</i> in every state, and <i>Vision</i> and <i>Drafter</i> while the model isn't downloading: each set
+/// for this build alone, built-ins too (<see cref="EmbeddedBuildChoices"/>), the pickers listing the repository's files at the build's commit
+/// (<see cref="RepoAt"/>).</para>
 /// </summary>
 internal sealed partial class SettingsMenu
 {
@@ -56,6 +60,12 @@ internal sealed partial class SettingsMenu
     /// removal's stop, which drops the run's end because the files are about to go.
     /// </summary>
     public Func<EmbeddedModel, Task>? StopDownload { get; set; }
+
+    /// <summary>
+    /// The model's repository at its pinned commit (2026-12-11, <see cref="HfHub.RepoAtAsync"/>), for the Vision and Drafter pickers: the repo, or why
+    /// not in a sentence. Null (headless, a test without it): both rows are hidden. <c>/hf</c> passes its own read to the page instead.
+    /// </summary>
+    public Func<EmbeddedModel, CancellationToken, Task<(HfRepo? Repo, string? Error)>>? RepoAt { get; set; }
 
     // A jump to the other view, taken by the screen once the panes close (Item #19).
     private ModelJump? _modelJump;
@@ -85,6 +95,9 @@ internal sealed partial class SettingsMenu
         InstallAndUse,
         InstallOnly,
         RemovePartial,
+        Alias,
+        Vision,
+        Drafter,
         Forget,
         StopDownload,
         ShowOther,
@@ -98,11 +111,18 @@ internal sealed partial class SettingsMenu
     /// is the caller's fit read (the catalog's, so no header is read twice); without it the page reads its own once.
     /// </summary>
     /// <param name="reply">The reply under the pane when the page opens outside <c>/settings</c> (<c>/hf</c>); null keeps the settings visit's own.</param>
+    /// <param name="crumbOf">The crumb of the model as re-read each pass (2026-12-11: the catalog's, so an alias renames it at once); <paramref name="crumb"/> when null.</param>
+    /// <param name="repoAt">The page's own read of the repository (<c>/hf</c>'s); <see cref="RepoAt"/> when null.</param>
     public async Task<ModelPageEnd> ModelPageAsync(IEmbeddedLlm embedded, EmbeddedModel model, ModelPageView view, string crumb, CancellationToken cancellationToken, Func<bool>? copy = null,
-        (Func<EmbeddedModel, FitMark?>? Mark, Func<EmbeddedModel, string?>? Context)? fit = null, ReplyRun? reply = null)
+        (Func<EmbeddedModel, FitMark?>? Mark, Func<EmbeddedModel, string?>? Context)? fit = null, ReplyRun? reply = null, Func<EmbeddedModel, string>? crumbOf = null,
+        Func<EmbeddedModel, CancellationToken, Task<(HfRepo? Repo, string? Error)>>? repoAt = null)
     {
         ArgumentNullException.ThrowIfNull(embedded);
         ArgumentNullException.ThrowIfNull(model);
+        repoAt ??= RepoAt;
+        string id = model.Id;
+        HfRepo? repo = null;   // one read serves both pickers for the visit
+        ModelAct? lastAct = null;
         if (reply is { } under)
         {
             _reply = under;   // the removal's and the link's rules read it
@@ -117,17 +137,23 @@ internal sealed partial class SettingsMenu
         int cursor = 0;
         while (true)
         {
+            // Re-read by id (2026-12-11): an alias, a projector or a drafter switch reloads the catalog, whose models are new instances.
+            model = embedded.Catalog.FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) ?? model;
+            string title = crumbOf?.Invoke(model) ?? crumb;
             var effective = EffectiveNow();
             var state = embedded.State(model);
+            bool sideMissing = state.Kind == EmbeddedModelStateKind.Partial && state.WeightsWhole;   // only the projector to fetch (2026-12-11)
             bool downloading = DownloadingNow?.Invoke(model) == true;
             bool installed = !downloading && state.IsInstalled;
             bool running = string.Equals(embedded.Running?.ModelId, model.Id, StringComparison.OrdinalIgnoreCase);
             string words = downloading ? DownloadWordsOf(embedded.ModelsDirectory, model) ?? EmbeddedLlmText.StateDownloading
                 : installed ? EmbeddedLlmText.StateInstalled
+                : sideMissing ? EmbeddedLlmText.StateVisionToDownload(model.Mmproj?.Bytes ?? 0)
                 : state.Kind == EmbeddedModelStateKind.Partial ? EmbeddedLlmText.StatePartial(state.Percent)
                 : state.IsOutdated ? EmbeddedLlmText.StateUpdate(embedded.BytesToDownload(model, effective.EmbeddedDrafter))   // 2026-12-11, Item #5
                 : EmbeddedLlmText.StateDownload(embedded.BytesToDownload(model, effective.EmbeddedDrafter));
-            string status = EmbeddedLlmText.ModelStatusLine(fit.Value.Mark?.Invoke(model), fit.Value.Context?.Invoke(model), words, EmbeddedModelCatalog.TotalBytes(model));
+            string status = EmbeddedLlmText.ModelStatusLine(fit.Value.Mark?.Invoke(model), fit.Value.Context?.Invoke(model), words, EmbeddedModelCatalog.TotalBytes(model),
+                origin: model.HasAlias ? model.CatalogDisplay : null);   // the catalog's own name after an alias (2026-12-11)
 
             var acts = new List<(ModelAct Act, string Label)>();
             if (downloading)
@@ -156,7 +182,11 @@ internal sealed partial class SettingsMenu
                     acts.Add((ModelAct.InstallOnly, EmbeddedLlmText.InstallOnlyRow));
                 }
 
-                if (state.Kind == EmbeddedModelStateKind.Partial)
+                if (sideMissing)
+                {
+                    acts.Add((ModelAct.Remove, EmbeddedLlmText.RemoveFreesRow(embedded.FreedBytes(model), SharedStays(embedded, model))));   // never the whole weights as "partial"
+                }
+                else if (state.Kind == EmbeddedModelStateKind.Partial)
                 {
                     acts.Add((ModelAct.RemovePartial, RemovePartialRow));
                 }
@@ -165,6 +195,14 @@ internal sealed partial class SettingsMenu
                 {
                     acts.Add((ModelAct.Remove, EmbeddedLlmText.RemoveFreesRow(embedded.FreedBytes(model), SharedStays(embedded, model))));   // the old copy (2026-12-11, Item #5)
                 }
+            }
+
+            // The build's own choices (2026-12-11, the user's asks): the alias in any state, vision and drafter while it isn't downloading.
+            acts.Add((ModelAct.Alias, EmbeddedLlmText.AliasRow(model.HasAlias ? model.Display : null)));
+            if (!downloading && repoAt is not null)
+            {
+                acts.Add((ModelAct.Vision, EmbeddedLlmText.VisionRow(model.Mmproj)));
+                acts.Add((ModelAct.Drafter, EmbeddedLlmText.DrafterRow(model)));
             }
 
             if (model.Yours && !downloading)
@@ -184,10 +222,15 @@ internal sealed partial class SettingsMenu
             }
 
             acts.Add((ModelAct.Back, BackRow));
+            if (lastAct is { } was && acts.FindIndex(a => a.Act == was) is >= 0 and var again)
+            {
+                cursor = again;   // the same row after the rows changed under it (a switch, an alias)
+            }
+
             // The status line and a blank over the rows (notes, never stops); without the pane the prompt's title carries it.
             bool paned = _pane.Enabled;
             List<string> head = paned ? [Theme.DimMarkup(status), ""] : [];
-            var page = new MenuPage(paned ? crumb : crumb + " · " + status, [.. head, .. acts.Select(a => Markup.Escape(a.Label))], PickKeys)
+            var page = new MenuPage(paned ? title : title + " · " + status, [.. head, .. acts.Select(a => Markup.Escape(a.Label))], PickKeys)
             {
                 Notes = paned ? new HashSet<int> { 0, 1 } : null,
             };
@@ -197,8 +240,29 @@ internal sealed partial class SettingsMenu
             }
 
             cursor = row - head.Count;
+            lastAct = acts[cursor].Act;
             switch (acts[cursor].Act)
             {
+                case ModelAct.Alias:
+                    await EditAliasAsync(embedded, model, title, cancellationToken).ConfigureAwait(false);
+                    continue;
+                case ModelAct.Vision:
+                case ModelAct.Drafter:
+                    if (repo is null)
+                    {
+                        Sink.Notice(EmbeddedLlmText.ReadingHf);
+                        var (read, error) = await repoAt!(model, cancellationToken).ConfigureAwait(false);
+                        if (read is null)
+                        {
+                            Sink.Error(error ?? HfText.Unreadable);
+                            continue;
+                        }
+
+                        repo = read;
+                    }
+
+                    await SwitchFileAsync(embedded, model, repo, acts[cursor].Act == ModelAct.Vision, title, cancellationToken).ConfigureAwait(false);
+                    continue;
                 case ModelAct.InstallAndUse when !await InstallAnywayAsync(embedded, model, fit.Value.Mark?.Invoke(model), effective, cancellationToken).ConfigureAwait(false):
                     continue;
                 case ModelAct.UseNow:
@@ -294,6 +358,7 @@ internal sealed partial class SettingsMenu
                 return false;
             }
 
+            EmbeddedBuildChoices.Forget(folder, model.Id);   // its alias, vision and drafter go with it (2026-12-11); Remove keeps them
             embedded.ReloadCatalog();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -307,23 +372,185 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The shared files Remove leaves (Item #19): each vision or drafter file of <paramref name="model"/> another installed build uses, with that
-    /// build's name (the first one), as <see cref="EmbeddedModels"/>' Remove keeps them.
+    /// The kinds of shared file Remove leaves (Item #19; kinds only since 2026-12-11, the user's ask): each of <paramref name="model"/>'s vision and
+    /// drafter files another installed build uses, vision first, each kind once, as <see cref="EmbeddedModels"/>' Remove keeps them. It reads the
+    /// model's current files, so it follows a switch.
     /// </summary>
-    internal static IReadOnlyList<(string Kind, string User)> SharedStays(IEmbeddedLlm embedded, EmbeddedModel model)
+    internal static IReadOnlyList<string> SharedStays(IEmbeddedLlm embedded, EmbeddedModel model)
     {
-        var stays = new List<(string Kind, string User)>();
+        var stays = new List<string>();
         foreach (var file in EmbeddedModelCatalog.SharedFiles(model))
         {
-            var other = embedded.Catalog.FirstOrDefault(o => !string.Equals(o.Id, model.Id, StringComparison.OrdinalIgnoreCase)
+            bool kept = embedded.Catalog.Any(o => !string.Equals(o.Id, model.Id, StringComparison.OrdinalIgnoreCase)
                 && EmbeddedModelCatalog.Uses(o, file) && embedded.State(o).IsInstalled);
-            if (other is not null)
+            string kind = string.Equals(file.Sha256, model.Mmproj?.Sha256, StringComparison.OrdinalIgnoreCase) ? EmbeddedLlmText.VisionKind : EmbeddedLlmText.DrafterKind;
+            if (kept && !stays.Contains(kind))
             {
-                string kind = string.Equals(file.Sha256, model.Mmproj?.Sha256, StringComparison.OrdinalIgnoreCase) ? EmbeddedLlmText.VisionKind : EmbeddedLlmText.DrafterKind;
-                stays.Add((kind, other.Display + " " + other.Quant));
+                stays.Add(kind);
             }
         }
 
         return stays;
+    }
+
+    /// <summary>
+    /// The alias edit (2026-12-11, the user's ask): a line prefilled with the name shown (the alias, else the catalog name), on the pane or, without it,
+    /// the plain prompt (<see cref="EditTextAsync"/>'s two paths, field-free). A blank or the catalog name clears it, a bad one is the pane's error, Esc
+    /// changes nothing; a save reloads the catalog so every view takes the name.
+    /// </summary>
+    private async Task EditAliasAsync(IEmbeddedLlm embedded, EmbeddedModel model, string crumb, CancellationToken cancellationToken)
+    {
+        string title = crumb + " › " + EmbeddedLlmText.AliasCrumb;
+        InputResult result;
+        if (_pane.Enabled)
+        {
+            result = await _pane.EditAsync(new MenuPage(title, [], EmbeddedLlmText.AliasKeys), 0, _input, model.Display, allowEmpty: true, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            Flow.Notice(PromptTitle(title, EmbeddedLlmText.AliasKeys));
+            result = await _input.ReadAsync(model.Display, remember: false, allowEmpty: true, cancellationToken: cancellationToken, escapeCancels: true).ConfigureAwait(false);
+        }
+
+        if (result is not InputResult.Submitted submitted)
+        {
+            return;
+        }
+
+        string typed = submitted.Text.Trim();
+        string? alias = typed.Length == 0 || string.Equals(typed, model.CatalogDisplay, StringComparison.Ordinal) ? null : typed;
+        if (alias == (model.HasAlias ? model.Display : null))
+        {
+            return;
+        }
+
+        if (alias is not null && EmbeddedBuildChoices.AliasProblem(alias) is { } problem)
+        {
+            Sink.Error(problem);
+            return;
+        }
+
+        try
+        {
+            EmbeddedBuildChoices.SetAlias(embedded.ModelsDirectory, model.Id, alias);
+            embedded.ReloadCatalog();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Sink.Error(ex.Message);
+            return;
+        }
+
+        Sink.Notice(alias is null ? EmbeddedLlmText.AliasCleared(model) : EmbeddedLlmText.AliasSet(alias, model));
+    }
+
+    /// <summary>One picker row's choice: the file (null for None), its drafting kind, and whether it is the catalog's own pick.</summary>
+    private readonly record struct FileChoice(EmbeddedFile? File, DraftKind Kind, bool CatalogPick);
+
+    /// <summary>
+    /// The Vision or Drafter picker (2026-12-11, the user's asks, <c>HfMenu.PickFileAsync</c>'s shape): the catalog's pick first, then the repository's
+    /// other files at the build's commit, then None (first, as the catalog's pick, when that is none). A new pick is written for this build alone
+    /// (<see cref="EmbeddedBuildChoices"/>), the catalog read again, the old file dropped when nothing uses it, a new projector (and a new drafter with
+    /// Embedded drafter on) downloaded through the queue, and the switch said.
+    /// </summary>
+    private async Task SwitchFileAsync(IEmbeddedLlm embedded, EmbeddedModel model, HfRepo repo, bool vision, string crumb, CancellationToken cancellationToken)
+    {
+        var catalogued = model.Catalogued ?? model;
+        EmbeddedFile? catalogPick = vision ? catalogued.Mmproj : catalogued.Drafter;
+        EmbeddedFile? current = vision ? model.Mmproj : model.Drafter;
+        var listed = (vision ? repo.Quants.Mmproj : repo.Quants.Drafters).Where(HfInstall.Checkable)
+            .Select(f => new FileChoice(new EmbeddedFile(f.Path, f.Bytes!.Value, f.Sha256!.ToLowerInvariant()), HfInstall.IsDFlash(f.Path) ? DraftKind.DFlash : DraftKind.Mtp, false))
+            .Where(c => catalogPick is null || !SameFile(c.File, catalogPick))
+            .ToList();
+        var none = new FileChoice(null, DraftKind.Mtp, catalogPick is null);
+        List<FileChoice> choices = catalogPick is { } pick
+            ? [new FileChoice(pick, catalogued.Draft, true), .. listed, none]
+            : [none, .. listed];
+        string NoneWords() => vision ? EmbeddedLlmText.NoVisionWords : catalogued.MtpHead ? EmbeddedLlmText.HeadWords : EmbeddedLlmText.NoDrafterWords;
+        string Tag(FileChoice c) => c.File is null ? EmbeddedLlmText.NoneTag
+            : vision ? HfInstall.Precision(c.File.Name) ?? "" : EmbeddedLlmText.DraftName(c.Kind);
+        var rows = choices.Select(c => Markup.Escape(EmbeddedLlmText.PickerRow(Tag(c), c.File is null ? NoneWords() : EmbeddedLlmText.FileWords(c.File),
+            c.File is not null && File.Exists(EmbeddedModelCatalog.SharedPath(embedded.ModelsDirectory, c.File)), SameFile(c.File, current), c.CatalogPick))).ToList();
+        int at = Math.Max(0, choices.FindIndex(c => SameFile(c.File, current)));
+        var page = new MenuPage(crumb + " › " + (vision ? EmbeddedLlmText.VisionCrumb : EmbeddedLlmText.DrafterCrumb), rows, PickKeys);
+        if (await PickAsync(page, at, cancellationToken).ConfigureAwait(false) is not int picked || picked < 0 || picked >= choices.Count
+            || SameFile(choices[picked].File, current))
+        {
+            return;   // Esc, or the one in use: nothing changes
+        }
+
+        if (vision && ReplyRunsOn(embedded, model))
+        {
+            Sink.Notice(NotWhileReplyRunsNotice);   // the state changes under the reply (Remove's rule)
+            return;
+        }
+
+        var chosen = choices[picked];
+        try
+        {
+            if (chosen.CatalogPick)
+            {
+                if (vision)
+                {
+                    EmbeddedBuildChoices.ClearVision(embedded.ModelsDirectory, model.Id);
+                }
+                else
+                {
+                    EmbeddedBuildChoices.ClearDrafter(embedded.ModelsDirectory, model.Id);
+                }
+            }
+            else if (vision)
+            {
+                EmbeddedBuildChoices.SetVision(embedded.ModelsDirectory, model.Id, chosen.File);
+            }
+            else
+            {
+                EmbeddedBuildChoices.SetDrafter(embedded.ModelsDirectory, model.Id, chosen.File, chosen.Kind);
+            }
+
+            embedded.ReloadCatalog();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Sink.Error(ex.Message);
+            return;
+        }
+
+        var switched = embedded.Catalog.FirstOrDefault(m => string.Equals(m.Id, model.Id, StringComparison.OrdinalIgnoreCase)) ?? model;
+        string? fate = current is null ? null : embedded.DropUnusedShared(current) switch
+        {
+            SharedDrop.Freed => EmbeddedLlmText.FateFreed(current.Bytes),
+            SharedDrop.Stays => EmbeddedLlmText.FateStays,
+            SharedDrop.Later => EmbeddedLlmText.FateLater,
+            _ => null,
+        };
+
+        bool missing = chosen.File is { } file && !File.Exists(EmbeddedModelCatalog.SharedPath(embedded.ModelsDirectory, file));
+        bool drafterOn = EffectiveNow().EmbeddedDrafter;
+        bool queued = true;
+        if (missing && (vision || drafterOn) && InstallOnly is { } install)
+        {
+            queued = await install(switched, cancellationToken).ConfigureAwait(false);
+        }
+
+        bool running = string.Equals(embedded.Running?.ModelId, model.Id, StringComparison.OrdinalIgnoreCase)
+            || embedded.Extras.Any(e => string.Equals(e.ModelId, model.Id, StringComparison.OrdinalIgnoreCase));
+        Sink.Notice(EmbeddedLlmText.Switched(vision ? EmbeddedLlmText.VisionCrumb : EmbeddedLlmText.DrafterCrumb, switched, chosen.File, fate, running, drafterOff: !vision && missing && !drafterOn));
+        if (!queued)
+        {
+            Sink.Notice(Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(switched.Display, switched.Quant)));
+        }
+    }
+
+    private static bool SameFile(EmbeddedFile? a, EmbeddedFile? b) =>
+        a is null ? b is null : b is not null && string.Equals(a.Sha256, b.Sha256, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether a reply runs on <paramref name="model"/>: the saved LLM names it, or its server, main or extra, is the one answering (Remove's rule).</summary>
+    private bool ReplyRunsOn(IEmbeddedLlm embedded, EmbeddedModel model)
+    {
+        var saved = _settings.Current;
+        bool named = EmbeddedEndpoint.IsEmbedded(saved.LlmUrl) && string.Equals(saved.LlmModel.Trim(), model.Id, StringComparison.OrdinalIgnoreCase);
+        return _reply.Running && (named || string.Equals(embedded.Running?.ModelId, model.Id, StringComparison.Ordinal)
+            || embedded.Extras.Any(e => string.Equals(e.ModelId, model.Id, StringComparison.OrdinalIgnoreCase)));
     }
 }

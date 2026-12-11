@@ -93,6 +93,21 @@ public class LlmSessionEmbeddedTests
     }
 
     [Fact]
+    public async Task AnEmbeddedUrl_WithNoModel_AnAliasReSortingTheCatalog_ChangesNotWhichLoads()
+    {
+        // 2026-12-11: an alias re-sorts the lists, never which model a blank LLM model loads (the catalog files' own order).
+        var alpha = EmbeddedModelCatalog.Find("gemma-4-12b")! with { Id = "alpha", Display = "Alpha" };
+        var zeta = EmbeddedModelCatalog.Find("gemma-4-12b")! with { Id = "zeta", Display = "Zeta" };
+        var aliased = zeta with { Display = "Aardvark", Catalogued = zeta };
+        var embedded = new FakeEmbeddedLlm { Catalog = [aliased, alpha] }.Installed("alpha", "zeta");
+        using var session = Session(embedded);
+
+        Assert.True(await session.ConnectAsync(Embedded(), CancellationToken.None));
+
+        Assert.Equal(["alpha"], embedded.Starts);
+    }
+
+    [Fact]
     public async Task AnEmbeddedModelNotInstalled_ConnectsNothing_AndSaysSo()
     {
         using var session = Session();

@@ -22,14 +22,49 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
 
     private readonly Dictionary<string, EmbeddedModelState> _states = new(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyList<EmbeddedModel> Catalog { get; init; } = EmbeddedModelCatalog.Models;
+    // The catalog as set, and as the per-build choices last laid over it (2026-12-11).
+    private IReadOnlyList<EmbeddedModel> _base = EmbeddedModelCatalog.Models;
+    private IReadOnlyList<EmbeddedModel>? _applied;
+
+    /// <summary>The catalog as set; after a <see cref="ReloadCatalog"/> with a real <see cref="ModelsDirectory"/>, with its <c>builds.json</c> choices laid over.</summary>
+    public IReadOnlyList<EmbeddedModel> Catalog
+    {
+        get => _applied ?? _base;
+        init => _base = value;
+    }
 
     public string ModelsDirectory { get; init; } = @"C:\home\models\llm";
 
-    /// <summary>Called by <see cref="ReloadCatalog"/> (your catalog's Forget and install, Item #18); the fake's catalog stays as set.</summary>
+    /// <summary>Called by <see cref="ReloadCatalog"/> (your catalog's Forget and install, Item #18).</summary>
     public Action? OnReload { get; set; }
 
-    public void ReloadCatalog() => OnReload?.Invoke();
+    /// <summary>
+    /// <see cref="OnReload"/>, then (2026-12-11) the per-build choices read from <see cref="ModelsDirectory"/> when it exists, laid over the catalog as
+    /// set and sorted as the real one sorts once a choice applies; the catalog as set otherwise.
+    /// </summary>
+    public void ReloadCatalog()
+    {
+        OnReload?.Invoke();
+        if (!Directory.Exists(ModelsDirectory))
+        {
+            return;
+        }
+
+        var choices = EmbeddedBuildChoices.Read(ModelsDirectory);
+        _applied = choices.Builds.Count == 0 ? null
+            : [.. EmbeddedBuildChoices.Apply(_base, choices).OrderBy(m => m.Display, StringComparer.Ordinal).ThenBy(m => m.Model.Bytes)];
+    }
+
+    /// <summary>The old files a switch handed back (2026-12-11), and what each drop answers (<see cref="SharedDrop.Freed"/> unless a test says).</summary>
+    public List<EmbeddedFile> Dropped { get; } = new();
+
+    public Func<EmbeddedFile, SharedDrop> Drop { get; set; } = _ => SharedDrop.Freed;
+
+    public SharedDrop DropUnusedShared(EmbeddedFile file)
+    {
+        Dropped.Add(file);
+        return Drop(file);
+    }
 
     public string LlamaDirectory { get; init; } = @"C:\home\llama";
 
@@ -102,6 +137,13 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     public FakeEmbeddedLlm Partial(string id, int percent)
     {
         _states[id] = new EmbeddedModelState(EmbeddedModelStateKind.Partial, percent);
+        return this;
+    }
+
+    /// <summary>Whole weights and only the projector missing (2026-12-11: a vision switch whose download stopped).</summary>
+    public FakeEmbeddedLlm VisionMissing(string id, int percent = 97)
+    {
+        _states[id] = new EmbeddedModelState(EmbeddedModelStateKind.Partial, percent) { WeightsWhole = true };
         return this;
     }
 

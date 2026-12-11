@@ -58,6 +58,21 @@ public sealed record EmbeddedModel(
     bool ToolCalls = true,
     DraftKind Draft = DraftKind.Mtp)
 {
+    /// <summary>
+    /// The build as the catalog gives it, before its per-build choices (2026-12-11, <see cref="EmbeddedBuildChoices.Apply(EmbeddedModel, EmbeddedBuildChoiceSet)"/>:
+    /// an alias, a projector, a drafter); null for a build with none. The model page's pickers read the catalog's own pick from it.
+    /// </summary>
+    public EmbeddedModel? Catalogued { get; init; }
+
+    /// <summary>
+    /// The catalog's own name (2026-12-11, the user's ask: an alias for a long name): <see cref="Display"/> unless the build carries an alias, which
+    /// <see cref="Display"/> then is. Read for the uncensored mark, the typed filters' second name and the model page's status line.
+    /// </summary>
+    public string CatalogDisplay => Catalogued?.Display ?? Display;
+
+    /// <summary>Whether the build shows an alias in place of its catalog name.</summary>
+    public bool HasAlias => !string.Equals(Display, CatalogDisplay, StringComparison.Ordinal);
+
     /// <summary>Whether the model can draft for itself at all: a drafter file (MTP or DFlash) or a built-in head.</summary>
     public bool HasMtp => Drafter is not null || MtpHead;
 
@@ -114,10 +129,11 @@ public sealed record EmbeddedModel(
     /// Whether the model is an uncensored build (later on 2026-09-29, for the model lists' <c>uncensored</c> filter). Since 2026-12-10 (the
     /// user's ask: one rule everywhere, as <c>/hf</c>'s) one of <see cref="EmbeddedModelCatalog.UncensoredStems"/>, any case, in
     /// <see cref="Display"/>, <see cref="Id"/> or <see cref="Repository"/>, or <see cref="UncensoredFlag"/>; the name's "Uncensored" alone before.
+    /// The catalog's name, never an alias (2026-12-11, <see cref="CatalogDisplay"/>): an alias without the word keeps the mark.
     /// Every HauhauCS build and TrevorJS's Muse Glimmer match, and no other built-in. Computed, never cached: tests copy models
     /// <c>with { Id, Repository }</c>. A handful of short <c>Contains</c> per model as a list draws.
     /// </summary>
-    public bool Uncensored => UncensoredFlag || EmbeddedModelCatalog.SaysUncensored(Display) || EmbeddedModelCatalog.SaysUncensored(Id)
+    public bool Uncensored => UncensoredFlag || EmbeddedModelCatalog.SaysUncensored(CatalogDisplay) || EmbeddedModelCatalog.SaysUncensored(Id)
         || EmbeddedModelCatalog.SaysUncensored(Repository);   // one mark for every such build since 2026-10-14 (the user's ask): the aggressive kind, ⛓️‍💥⚔️, retired
 }
 
@@ -179,7 +195,18 @@ public static class EmbeddedModelCatalog
 
     internal static void SetYours(IReadOnlyList<EmbeddedModel> yours) => _yours = yours;
 
-    /// <summary>The model whose id is <paramref name="id"/> (any case, trimmed), or null; with no list, the built-ins, then yours.</summary>
+    // The per-build choices as last read (2026-12-11), laid over the built-ins by the lookups that name no list.
+    private static volatile EmbeddedBuildChoiceSet _choices = EmbeddedBuildChoiceSet.Empty;
+
+    /// <summary>The per-build choices the embedded models folder last read (2026-12-11, <see cref="EmbeddedBuildChoices"/>); none before.</summary>
+    public static EmbeddedBuildChoiceSet BuildChoices => _choices;
+
+    internal static void SetBuildChoices(EmbeddedBuildChoiceSet choices) => _choices = choices ?? EmbeddedBuildChoiceSet.Empty;
+
+    /// <summary>
+    /// The model whose id is <paramref name="id"/> (any case, trimmed), or null; with no list, the built-ins with their per-build choices
+    /// (<see cref="BuildChoices"/>, 2026-12-11: <c>/server</c>'s rows and the sampling card see an alias, projector and drafter), then yours (read with them).
+    /// </summary>
     public static EmbeddedModel? Find(string? id, IReadOnlyList<EmbeddedModel>? models = null)
     {
         string wanted = (id ?? "").Trim();
@@ -187,7 +214,7 @@ public static class EmbeddedModelCatalog
         {
             if (string.Equals(model.Id, wanted, StringComparison.OrdinalIgnoreCase))
             {
-                return model;
+                return models is null && !model.Yours ? EmbeddedBuildChoices.Apply(model, _choices) : model;
             }
         }
 

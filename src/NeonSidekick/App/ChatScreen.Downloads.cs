@@ -930,10 +930,26 @@ internal sealed partial class ChatScreen
     // off (a resume is an install, and nothing is downloaded to be used then).
     private bool CanResume(DownloadEntry entry, PartialFile? partial) =>
         _session.Embedded is { } embedded && _effective().EmbeddedLlmServer
-        && (partial is { Runtime: true } || (partial?.Model ?? ModelNamed(embedded, entry.Name)) is not null);
+        && (partial is { Runtime: true } || (partial?.Model ?? ModelNamed(embedded, entry)) is not null);
 
-    private static EmbeddedModel? ModelNamed(IEmbeddedLlm embedded, string name) =>
-        embedded.Catalog.FirstOrDefault(m => string.Equals(DownloadText.ModelName(m.Display, m.Quant), name, StringComparison.Ordinal));
+    /// <summary>
+    /// The catalog model a paused row names: the one whose folder is the row's target (a pick's row targets the model's folder), else by its name
+    /// (2026-12-11: an alias set while the row waited renamed the model, and the name alone found none).
+    /// </summary>
+    internal static EmbeddedModel? ModelNamed(IEmbeddedLlm embedded, DownloadEntry entry)
+    {
+        if (entry.Target.Length > 0)
+        {
+            string target = Path.GetFullPath(entry.Target).TrimEnd('\\', '/');
+            if (embedded.Catalog.FirstOrDefault(m => string.Equals(Path.GetFullPath(EmbeddedModelCatalog.Folder(embedded.ModelsDirectory, m)).TrimEnd('\\', '/'), target,
+                StringComparison.OrdinalIgnoreCase)) is { } byFolder)
+            {
+                return byFolder;
+            }
+        }
+
+        return embedded.Catalog.FirstOrDefault(m => string.Equals(DownloadText.ModelName(m.Display, m.Quant), entry.Name, StringComparison.Ordinal));
+    }
 
     /// <summary>▶: an install-only pick of the model (or the runtime, of the partial's own backend), queued behind a running one as any pick is.</summary>
     private async Task ResumeDownloadAsync(DownloadEntry entry, PartialFile? partial)
@@ -949,7 +965,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if ((partial?.Model ?? ModelNamed(embedded, entry.Name)) is not { } model)
+        if ((partial?.Model ?? ModelNamed(embedded, entry)) is not { } model)
         {
             return;
         }

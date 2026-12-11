@@ -326,6 +326,13 @@ public static partial class EmbeddedCatalogFile
         {
             foreach (string path in Directory.EnumerateFiles(folder, "*.json", SearchOption.AllDirectories))
             {
+                // A repository's file always sits under <owner>/ (2026-12-11): a JSON file at the folder's top (builds.json, the per-build choices,
+                // EmbeddedBuildChoices) is never a broken catalog file.
+                if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(path))?.TrimEnd('\\', '/'), Path.GetFullPath(folder).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 files[Path.GetRelativePath(folder, path).Replace('\\', '/')] = File.ReadAllText(path);
             }
         }
@@ -600,7 +607,8 @@ public static partial class EmbeddedCatalogFile
         return build.File is not { } weights ? "no weights file" : FileEntryProblem(weights.Name, weights.Bytes, weights.Sha256);
     }
 
-    private static string? FileEntryProblem(string name, long bytes, string sha256) =>
+    /// <summary>Why one file entry breaks the catalog's rules (a usable name, a size above zero, a 64-hex SHA-256), or null; the per-build choices' rule too (2026-12-11).</summary>
+    internal static string? FileEntryProblem(string name, long bytes, string sha256) =>
         !UsableName(name) ? "a file has no usable name"
         : bytes <= 0 ? name + ": the size must be above zero"
         : !Sha256().IsMatch(sha256) ? name + ": the SHA-256 is no 64 lowercase hex"

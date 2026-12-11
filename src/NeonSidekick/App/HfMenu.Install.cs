@@ -336,6 +336,8 @@ internal sealed partial class HfMenu
         try
         {
             EmbeddedCatalogFile.SaveYours(embedded.ModelsDirectory, entry);
+            // A choice kept for this id by a build whose catalog file went by hand would attach to the new one (2026-12-11): it goes first.
+            EmbeddedBuildChoices.Forget(embedded.ModelsDirectory, plan.Id);
             embedded.ReloadCatalog();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

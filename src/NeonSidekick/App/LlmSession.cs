@@ -1077,7 +1077,9 @@ internal sealed partial class LlmSession : IDisposable
             return EmbeddedModelCatalog.Find(id, _embedded.Catalog) is { } named && _embedded.State(named).IsInstalled ? named : null;
         }
 
-        return _embedded.Catalog.FirstOrDefault(m => _embedded.State(m).IsInstalled);
+        // The catalog files' own order (2026-12-11): an alias re-sorts the lists, never which model a blank LLM model loads.
+        return _embedded.Catalog.Where(m => _embedded.State(m).IsInstalled)
+            .OrderBy(m => m.CatalogDisplay, StringComparer.Ordinal).ThenBy(m => m.Model.Bytes).FirstOrDefault();
     }
 
     /// <summary>

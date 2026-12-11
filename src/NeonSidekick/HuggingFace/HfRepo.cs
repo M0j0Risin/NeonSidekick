@@ -43,6 +43,12 @@ public sealed partial record HfRepo(
     /// <summary>The commit the answer described (its <c>sha</c>, 40 hex; Item #18: an install pins it), or null.</summary>
     public string? Revision { get; init; }
 
+    /// <summary>
+    /// The Hub's trending score (2026-12-11, the user's pick: the band under the list and the repo page, never a column): the search answer's
+    /// <c>trendingScore</c>, which may be fractional; null when not given (the single-repo read carries none).
+    /// </summary>
+    public double? Trending { get; init; }
+
     /// <summary>The owner, before the slash.</summary>
     public string Owner => Id[..Math.Max(0, Id.IndexOf('/', StringComparison.Ordinal))];
 

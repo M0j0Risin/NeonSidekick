@@ -196,4 +196,15 @@ public sealed class HfParseTests
         Assert.Equal(HfParse.MaxCount, wrapped.Params);
         Assert.Null(wrapped.Context);
     }
+
+    [Fact]
+    public void TheTrendingScore_IsRead_WholeOrFractional_ElseNone()
+    {
+        static double? Trending(string? extra) => HfParse.Repo(HfTestData.RepoJson("a/b-GGUF", ["b-Q4_K_M.gguf"], extra: extra))!.Trending;
+        Assert.Equal(41, Trending("\"trendingScore\":41"));
+        Assert.Equal(1210.3, Trending("\"trendingScore\":1210.3"));
+        Assert.Null(Trending(null));
+        Assert.Null(Trending("\"trendingScore\":-3"));
+        Assert.Null(Trending("\"trendingScore\":\"hot\""));
+    }
 }

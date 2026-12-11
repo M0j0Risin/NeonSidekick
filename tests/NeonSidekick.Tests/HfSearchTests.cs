@@ -329,4 +329,12 @@ public sealed class HfSearchTests
         Assert.NotEqual(HfSearch.ServerKey(HfSearch.Parse("qwen gated catalog")), HfSearch.ServerKey(HfSearch.Parse("qwen gated installed")));
         Assert.Equal(gated, HfSearch.ServerKey(HfSearch.Parse("qwen gated vision")));
     }
+
+    [Fact]
+    public void TheServerQuery_AsksForTheTrendingScore_UnderEverySort()
+    {
+        // 2026-12-11: listed, the score comes back under any sort, not only the trending one.
+        Assert.Contains("trendingScore", HfSearch.Expand);
+        Assert.Contains("expand%5B%5D=trendingScore", HfSearch.ServerQuery(HfQuery.Empty, "downloads", true).AbsoluteUri);
+    }
 }

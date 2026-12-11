@@ -20,6 +20,18 @@ public enum EmbeddedModelStateKind
     Outdated,
 }
 
+/// <summary>
+/// What became of an old projector or drafter a switch left (2026-12-11, <see cref="EmbeddedModels.DropUnusedShared"/>): another installed build keeps
+/// it, it was deleted, it goes at a later catalog read (a running server holds it), or it wasn't on disk.
+/// </summary>
+public enum SharedDrop
+{
+    Stays,
+    Freed,
+    Later,
+    Absent,
+}
+
 /// <summary>A model's state and, when part-way, how far its download got (whole percent of both files).</summary>
 public readonly record struct EmbeddedModelState(EmbeddedModelStateKind Kind, int Percent = 0)
 {
@@ -27,6 +39,13 @@ public readonly record struct EmbeddedModelState(EmbeddedModelStateKind Kind, in
     public static readonly EmbeddedModelState Installed = new(EmbeddedModelStateKind.Installed, 100);
 
     public bool IsInstalled => Kind == EmbeddedModelStateKind.Installed;
+
+    /// <summary>
+    /// A <see cref="EmbeddedModelStateKind.Partial"/> whose weights are all whole (2026-12-11, the per-build choice): only the vision projector is
+    /// missing, as after a switch to one not on disk. The rows say <c>vision file to download</c>, and the page offers Remove (frees …), never
+    /// <c>Remove (the partial download)</c>, whose removal would delete the whole weights.
+    /// </summary>
+    public bool WeightsWhole { get; init; }
 
     /// <summary>A copy the catalog has since replaced (<see cref="EmbeddedModelStateKind.Outdated"/>).</summary>
     public bool IsOutdated => Kind == EmbeddedModelStateKind.Outdated;
@@ -91,6 +110,9 @@ public sealed class EmbeddedModels
     /// <summary>
     /// Reads your catalog again (2026-12-09, Item #18: after an install from <c>/hf</c> or a Forget): the built-ins and yours, by name then size.
     /// A catalog given to the constructor (a test's) reads yours too only when <paramref name="force"/>.
+    /// <para>Since 2026-12-11 (the user's asks) the per-build choices too (<see cref="EmbeddedBuildChoices"/>: an alias, a projector, a drafter), laid
+    /// over the built-ins and yours before the sort, which always runs, so an aliased build sits at its alias's place. Then the leftovers a switch
+    /// couldn't delete are tried again (<see cref="DropUnusedShared"/>'s rule).</para>
     /// </summary>
     public void ReloadCatalog(bool force = false)
     {
@@ -99,14 +121,65 @@ public sealed class EmbeddedModels
             return;
         }
 
-        var yours = EmbeddedCatalogFile.LoadYours(ModelsDirectory, _builtIn)
-            .Where(m => !(OperatingSystem.IsMacOS() && m.Nvfp4)).ToList();
+        var choices = EmbeddedBuildChoices.Read(ModelsDirectory);
+        var yours = EmbeddedBuildChoices.Apply(EmbeddedCatalogFile.LoadYours(ModelsDirectory, _builtIn)
+            .Where(m => !(OperatingSystem.IsMacOS() && m.Nvfp4)).ToList(), choices);
         if (_readsYours)
         {
             EmbeddedModelCatalog.SetYours(yours);
+            EmbeddedModelCatalog.SetBuildChoices(choices);
         }
 
-        _catalog = yours.Count == 0 ? _builtIn : [.. _builtIn.Concat(yours).OrderBy(m => m.Display, StringComparer.Ordinal).ThenBy(m => m.Model.Bytes)];
+        _catalog = [.. EmbeddedBuildChoices.Apply(_builtIn, choices).Concat(yours).OrderBy(m => m.Display, StringComparer.Ordinal).ThenBy(m => m.Model.Bytes)];
+        if (choices.Leftovers.Count > 0)
+        {
+            foreach (var file in EmbeddedBuildChoices.TakeLeftovers(ModelsDirectory))
+            {
+                DropUnusedShared(file);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The old projector or drafter a switch left (2026-12-11, the per-build choice): deleted, with its part-way downloads, unless a model in the catalog
+    /// uses it and has weights on disk, whole or part-way (Remove's rule, <see cref="HeldByAnother"/>), or it is being fetched. A delete that fails (a
+    /// running server holds it, Windows) records it as a leftover, tried again at a later catalog read.
+    /// </summary>
+    public SharedDrop DropUnusedShared(EmbeddedFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        string path = EmbeddedModelCatalog.SharedPath(ModelsDirectory, file);
+        if (Catalog.Any(m => EmbeddedModelCatalog.Uses(m, file) && WeightsHeld(m) > 0) || InFlight(path))
+        {
+            return SharedDrop.Stays;
+        }
+
+        bool whole = IsWhole(path, file.Bytes);
+        if (!File.Exists(path) && Partials(path).Count == 0)
+        {
+            return SharedDrop.Absent;
+        }
+
+        try
+        {
+            DeleteWithPartials(path);
+            DiagnosticLog.Info(Category, $"Deleted {path}: no model uses it now.");
+            return whole ? SharedDrop.Freed : SharedDrop.Absent;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Info(Category, $"Left {path} for a later catalog read: {ex.Message}");
+            try
+            {
+                EmbeddedBuildChoices.AddLeftover(ModelsDirectory, file);
+            }
+            catch (IOException again)
+            {
+                DiagnosticLog.Warn(Category, $"Could not record {path} to delete later: {again.Message}");
+            }
+
+            return SharedDrop.Later;
+        }
     }
 
     public string ModelsDirectory { get; }
@@ -182,7 +255,10 @@ public sealed class EmbeddedModels
         long held = weights + mmproj;
         return weights == 0 && (mmproj == 0 || mmproj == mmprojBytes)
             ? EmbeddedModelState.Absent
-            : new EmbeddedModelState(EmbeddedModelStateKind.Partial, (int)Math.Min(99, held * 100 / (model.Model.Bytes + mmprojBytes)));
+            : new EmbeddedModelState(EmbeddedModelStateKind.Partial, (int)Math.Min(99, held * 100 / (model.Model.Bytes + mmprojBytes)))
+            {
+                WeightsWhole = weights == model.Model.Bytes,   // only the projector to fetch: a switch's (2026-12-11), never "the partial download"
+            };
     }
 
     /// <summary>

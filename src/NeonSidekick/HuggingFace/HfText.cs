@@ -667,6 +667,16 @@ public static class HfText
     public static string UpdatedPart(DateTimeOffset updated) => "updated " + updated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// The trending score (2026-12-11, the user's pick), a whole number with thousands separators: the band's <c>trending 1,210</c>, worded as
+    /// <see cref="UpdatedPart"/> is, and the repo page's <c>🔥 1,210</c>, glyphed as <see cref="DownloadsPart"/> and <see cref="LikesPart"/>. Pinned.
+    /// </summary>
+    public static string TrendingWords(double score) => "trending " + TrendingFigure(score);
+
+    public static string TrendingPart(double score) => "🔥 " + TrendingFigure(score);
+
+    private static string TrendingFigure(double score) => Math.Round(score, MidpointRounding.AwayFromZero).ToString("N0", CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// The gated part, with the header read's note when the context needs the key: <c>🔒 gated</c>, <c>🔒 gated: context needs the key</c> (the
     /// page, <c>hf_repo</c>, <c>hf_search</c> and the footer since 2026-12-08, review fix #136; "gated" said twice until then).
     /// </summary>

@@ -190,9 +190,21 @@ public sealed class EmbeddedFitMemory
 /// <summary>
 /// Everything a start's measure depends on (2026-12-11, plan Item #3): the model, the GPU's total, the backend, KV cache, context length, fit target,
 /// vision and drafter. A change to any is a fresh measure. <see cref="ContextKey"/> adds the budget as set and as resolved (Item #7).
+/// <para>Vision and drafter name their files since 2026-12-11 (the per-build choice, <see cref="EmbeddedBuildChoices"/>): the first 16 hex of the
+/// projector's and the drafter's SHA-256, <see cref="Head"/> for the weights' own head, <see cref="Off"/> for none or switched off, so an F16-to-F32
+/// projector or a Q8_0-to-Q4_0 drafter is a fresh measure too, not a fit measured with the other file.</para>
 /// </summary>
-public sealed record EmbeddedFitSetup(string ModelId, long GpuMiB, LlamaBackend Backend, string KvCache, int ContextSize, int FitContext, bool Vision, bool Drafter)
+public sealed record EmbeddedFitSetup(string ModelId, long GpuMiB, LlamaBackend Backend, string KvCache, int ContextSize, int FitContext, string Vision, string Drafter)
 {
+    /// <summary>Vision or drafter not in the load.</summary>
+    public const string Off = "off";
+
+    /// <summary>The drafter is the weights' own MTP head (no drafter file).</summary>
+    public const string Head = "head";
+
+    /// <summary>A shared file's part of a key: the first 16 hex of its SHA-256, lower case.</summary>
+    internal static string FilePart(EmbeddedFile file) => file.Sha256.Length >= 16 ? file.Sha256[..16].ToLowerInvariant() : file.Sha256.ToLowerInvariant();
+
     /// <summary>The setup of <paramref name="model"/> under <paramref name="effective"/> on <paramref name="backend"/> with a GPU of <paramref name="totalBytes"/>.</summary>
     public static EmbeddedFitSetup Of(EmbeddedModel model, AppSettingsData effective, LlamaBackend backend, long? totalBytes)
     {
@@ -205,8 +217,8 @@ public sealed record EmbeddedFitSetup(string ModelId, long GpuMiB, LlamaBackend 
             EmbeddedKvCache.Effective(effective.EmbeddedKvCache),
             EmbeddedContextSize.Effective(effective.EmbeddedContextSize),
             EmbeddedFitContext.Effective(effective.EmbeddedFitContext),
-            effective.EmbeddedVision && model.Vision,
-            effective.EmbeddedDrafter && model.HasMtp);
+            effective.EmbeddedVision && model.Mmproj is { } mmproj ? FilePart(mmproj) : Off,
+            !effective.EmbeddedDrafter ? Off : model.Drafter is { } drafter ? FilePart(drafter) : model.MtpHead ? Head : Off);
     }
 
     /// <summary>The model's part of a key: its id, lower case.</summary>
@@ -214,7 +226,7 @@ public sealed record EmbeddedFitSetup(string ModelId, long GpuMiB, LlamaBackend 
 
     /// <summary>The budget's key.</summary>
     public string Key => string.Create(CultureInfo.InvariantCulture,
-        $"{IdPart(ModelId)}|{GpuMiB}|{LlamaRelease.Name(Backend)}|kv {KvCache}|ctx {ContextSize}|fit {FitContext}|vision {(Vision ? "on" : "off")}|drafter {(Drafter ? "on" : "off")}");
+        $"{IdPart(ModelId)}|{GpuMiB}|{LlamaRelease.Name(Backend)}|kv {KvCache}|ctx {ContextSize}|fit {FitContext}|vision {Vision}|drafter {Drafter}");
 
     /// <summary>The context's key: <see cref="Key"/> and the budget as set and as it resolved.</summary>
     public string ContextKey(int budgetSetting, int percent) => string.Create(CultureInfo.InvariantCulture,

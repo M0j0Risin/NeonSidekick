@@ -511,4 +511,19 @@ public sealed class HfHubTests
         fine.Headers.TryAddWithoutValidation("RateLimit", "\"api\";r=0;t=7");
         Assert.Equal(7, HfHub.RetrySeconds(fine));
     }
+
+    [Fact]
+    public async Task RepoAt_ReadsTheRepoAtItsCommit_AndRefusesARevisionThatIsntOne()
+    {
+        const string commit = "0314792d7f1f7e229411f620751375812bb9faf2";
+        var stub = new StubHttpMessageHandler().Map(Api + "/unsloth/gemma-4-E2B-it-GGUF/revision/" + commit, HttpStatusCode.OK,
+            HfTestData.RepoJson("unsloth/gemma-4-E2B-it-GGUF", ["mmproj-BF16.gguf"]));
+        using var hub = Hub(stub);
+
+        var read = await hub.RepoAtAsync("unsloth/gemma-4-E2B-it-GGUF", commit.ToUpperInvariant(), CancellationToken.None);
+
+        Assert.True(read.Ok);
+        Assert.Equal(Api + "/unsloth/gemma-4-E2B-it-GGUF/revision/" + commit + "?blobs=true", Assert.Single(stub.Requests).Uri.AbsoluteUri);
+        Assert.Equal(HfFailure.BadId, (await hub.RepoAtAsync("unsloth/gemma-4-E2B-it-GGUF", "main", CancellationToken.None)).Failure);
+    }
 }

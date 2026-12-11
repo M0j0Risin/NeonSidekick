@@ -24,6 +24,7 @@ The models NeonSidekick can download and run itself, one JSON file per Hugging F
 - Optional: `"mtpHead": true` (the weights carry their own MTP head), `"toolCalls": false`, `"nvfp4": true` (a Mac leaves the build out), `"uncensored": true` (an `/hf` install writes it when the repository's id or tags say uncensored; a name or repository with uncensored, abliterated or heretic needs none). A build may set its own `"display"`.
 - A build may set its own `"revision"` (its weights pinned at another commit than the file's; the projector and drafter stay at the file's) and its own `"nvfp4"`. An install from `/hf` writes these when a repository's builds differ; `update` moves every build to the file's commit.
 - A split quant lists `"parts"` (each `name`, `bytes`, `sha256`, the first `-00001-of-…` part first) in place of `"file"`; a name keeps its folder in the repository.
+- `<home>/models/llm/_catalog/builds.json` overrides one build's name (its alias), `mmproj` and `drafter`, that build only, built-ins too; the model page writes it.
 - `"mmproj"` may be left out for a text-only model; `"sampling"` (`name`, `thinking`, optional `noThinking`, `source`) may stand in for `"card"`. Both serve your own catalog, `<home>/models/llm/_catalog/`, which `/hf` installs write in this format.
 - The order is computed: by name, then the weights' size, smallest first.
 

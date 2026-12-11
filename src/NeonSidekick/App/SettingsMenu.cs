@@ -2679,7 +2679,10 @@ internal sealed partial class SettingsMenu
         ArgumentNullException.ThrowIfNull(server);
         string band = NeonSidekick.Claude.ClaudeCliEndpoint.IsClaudeCli(server.BaseUrl) ? " " + NeonSidekick.Claude.ClaudeCliText.BandDetail
             : IsYoursRow(server) ? " " + NeonSidekick.EmbeddedLlm.EmbeddedLlmText.HfWord + " yours" : "";
-        return MenuFilter.Matches(filter, server.Name, server.BaseUrl + " " + server.Result.Detail + band + " " + string.Join(' ', server.Result.ModelIds));
+        // An embedded row by its model's name too, the alias and the catalog's (2026-12-11): the row's name is the server's.
+        string names = NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(server.BaseUrl) && EmbeddedRowModel(server) is { } model
+            ? " " + model.Display + (model.HasAlias ? " " + model.CatalogDisplay : "") : "";
+        return MenuFilter.Matches(filter, server.Name, server.BaseUrl + " " + server.Result.Detail + band + names + " " + string.Join(' ', server.Result.ModelIds));
     }
 
     /// <summary>
@@ -10574,11 +10577,23 @@ internal sealed partial class SettingsMenu
 
             // The model page (2026-12-09, Item #19): one page for the catalog and /hf; a model handed over or a jump closes the pane.
             var model = embedded.Catalog[cursor];
-            string crumb = Crumb(FieldName(SettingsField.EmbeddedModels)) + " › " + model.Display + " " + model.Quant;
-            if (await ModelPageAsync(embedded, model, ModelPageView.Catalog, crumb, cancellationToken,
-                fit: (marks.Fit, marks.Context is { } pageCell ? m => pageCell(EmbeddedCatalogRow(m)) : null)).ConfigureAwait(false) == ModelPageEnd.Closed)
+            string CrumbOf(NeonSidekick.EmbeddedLlm.EmbeddedModel m) => Crumb(FieldName(SettingsField.EmbeddedModels)) + " › " + m.Display + " " + m.Quant;
+            var catalogBefore = embedded.Catalog;
+            if (await ModelPageAsync(embedded, model, ModelPageView.Catalog, CrumbOf(model), cancellationToken,
+                fit: (marks.Fit, marks.Context is { } pageCell ? m => pageCell(EmbeddedCatalogRow(m)) : null), crumbOf: CrumbOf).ConfigureAwait(false) == ModelPageEnd.Closed)
             {
                 return true;
+            }
+
+            if (!ReferenceEquals(catalogBefore, embedded.Catalog))
+            {
+                // A reload (an alias, a vision or drafter switch, a Forget; 2026-12-11) makes new instances and may re-sort: the cursor and the marks
+                // follow their models by id, and the fit marks are read again (a new projector or drafter changes the fit).
+                int IndexOf(string id) => embedded.Catalog.ToList().FindIndex(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
+                cursor = IndexOf(model.Id) is >= 0 and var moved ? moved : cursor;
+                marked = marked is null ? null : IndexOf(marked.Id) is >= 0 and var m1 ? embedded.Catalog[m1] : null;
+                inUse = inUse is null ? null : IndexOf(inUse.Id) is >= 0 and var m2 ? embedded.Catalog[m2] : null;
+                marks = FitMarks();
             }
 
             // A Forget (Item #18) shrinks the catalog: the cursor stays in it.
@@ -10676,7 +10691,8 @@ internal sealed partial class SettingsMenu
     public static bool EmbeddedModelMatches(string filter, NeonSidekick.EmbeddedLlm.EmbeddedModel model, NeonSidekick.EmbeddedLlm.EmbeddedModelState state)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return MenuFilter.Matches(filter, model.Display, model.Quant + " " + model.Id + " " + (state.IsInstalled ? "installed" : state.IsOutdated ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.StateUpdateWord : "download")
+        // The catalog's own name too (2026-12-11): an aliased build is found by either name.
+        return MenuFilter.Matches(filter, model.Display, (model.HasAlias ? model.CatalogDisplay + " " : "") + model.Quant + " " + model.Id + " " + (state.IsInstalled ? "installed" : state.IsOutdated ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.StateUpdateWord : "download")
             + (model.Yours ? " " + NeonSidekick.EmbeddedLlm.EmbeddedLlmText.HfWord + " yours" : ""));
     }
 
@@ -10933,7 +10949,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The installed model's removal row: <c>Remove (5.2 GB)</c>, what the removal frees (<paramref name="freed"/>; the whole model when not given, 2026-10-06). Pinned.</summary>
     public static string RemoveRow(NeonSidekick.EmbeddedLlm.EmbeddedModel model, long? freed = null) =>
-        NeonSidekick.EmbeddedLlm.EmbeddedLlmText.RemoveFreesRow(freed ?? NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.TotalBytes(model), []);   // "frees" since 2026-12-09 (Item #19)
+        NeonSidekick.EmbeddedLlm.EmbeddedLlmText.RemoveFreesRow(freed ?? NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.TotalBytes(model), Array.Empty<string>());   // "frees" since 2026-12-09 (Item #19)
 
     /// <summary>The install row: <c>Install (download 5.2 GB + llama.cpp runtime 577 MB)</c>, the files not yet on disk (<paramref name="download"/>). Pinned.</summary>
     public static string InstallRow(NeonSidekick.EmbeddedLlm.EmbeddedModel model, long runtimeBytes, long? download = null) =>

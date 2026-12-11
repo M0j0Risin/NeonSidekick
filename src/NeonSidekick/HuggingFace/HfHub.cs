@@ -196,6 +196,27 @@ public sealed class HfHub : IDisposable
         return HfParse.Repo(got.Value) is { } repo ? new HfOutcome<HfRepo>(repo) : HfOutcome<HfRepo>.Fail(HfFailure.Failed, HfText.Unreadable);
     }
 
+    /// <summary>
+    /// The repository at one commit (2026-12-11, the model page's Vision and Drafter: <c>/api/models/{id}/revision/{revision}?blobs=true</c>), so every
+    /// file it lists is one the build's pinned URL serves (<see cref="EmbeddedLlm.EmbeddedModelCatalog.Url"/>). A revision that isn't 40 hex is a bad id.
+    /// </summary>
+    public async Task<HfOutcome<HfRepo>> RepoAtAsync(string id, string revision, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(revision);
+        if (!IsRepoId(id) || revision.Length != 40 || !revision.All(char.IsAsciiHexDigit))
+        {
+            return HfOutcome<HfRepo>.Fail(HfFailure.BadId);
+        }
+
+        var got = await GetTextAsync(new Uri(HfSearch.ApiRoot + "/" + id + "/revision/" + revision.ToLowerInvariant() + "?blobs=true"), api: true, cancellationToken).ConfigureAwait(false);
+        if (!got.Ok)
+        {
+            return got.As<HfRepo>();
+        }
+
+        return HfParse.Repo(got.Value) is { } repo ? new HfOutcome<HfRepo>(repo) : HfOutcome<HfRepo>.Fail(HfFailure.Failed, HfText.Unreadable);
+    }
+
     /// <summary>The most single-repo reads <see cref="CatalogFillAsync"/> runs at once.</summary>
     public const int CatalogFillParallel = 4;
 

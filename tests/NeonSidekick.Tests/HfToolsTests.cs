@@ -469,6 +469,9 @@ public sealed class HfToolsTests
         Assert.Contains(HfText.DownloadsPart(1500), line);
         Assert.Contains(HfText.QuantsPart("Q4_K_M"), line);
         Assert.Equal("⬇ 1.5k", HfText.DownloadsPart(1500));
+        Assert.Equal("trending 1,210", HfText.TrendingWords(1210.3));   // 2026-12-11: the band's, worded as updated is
+        Assert.Equal("🔥 1,210", HfText.TrendingPart(1210.3));          // the repo page's, glyphed as ⬇ and ♥ are
+        Assert.Equal("🔥 41", HfText.TrendingPart(41));
         Assert.Equal("🔒 gated", HfText.GatedPart(contextGated: false));
         Assert.Equal("🔒 gated: context needs the key", HfText.GatedPart(contextGated: true));
         Assert.Equal("unsloth/X · 8B · ⬇ 1.5k", ChatScreen.HfPrintedLine(HfTestData.Repo("unsloth/X", parameters: 8_000_000_000, tools: false, downloads: 1500,

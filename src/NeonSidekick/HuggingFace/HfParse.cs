@@ -121,6 +121,8 @@ public static partial class HfParse
         // are the main model's and stay. The drafter condition keeps a small distill named "0.6B … from 32B" on its own header's count.
         // The commit (Item #18): the answer's sha, 40 hex only.
         repo = repo with { Revision = Text(e, "sha") is { Length: 40 } commit && commit.All(char.IsAsciiHexDigit) ? commit.ToLowerInvariant() : null };
+        // The trending score (2026-12-11): a search's, finite and not negative, else none.
+        repo = repo with { Trending = Double(e, "trendingScore") is { } trending && double.IsFinite(trending) && trending >= 0 ? trending : null };
         return repo.Drafter && fromName is { } named && total is { } read && read < named / 2
             ? repo with { Params = named, ParamsFromName = true }
             : repo;
@@ -217,6 +219,9 @@ public static partial class HfParse
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number
             ? v.TryGetInt64(out long n) ? n : Saturate(v.GetDouble())
             : null;
+
+    private static double? Double(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out double d) ? d : null;
 
     /// <summary>A number past a long's range held at its ends (2026-12-08, review fix #58), never a wrapped one; NaN as 0.</summary>
     private static long Saturate(double value) =>

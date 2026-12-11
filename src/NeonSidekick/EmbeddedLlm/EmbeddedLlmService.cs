@@ -107,6 +107,12 @@ public interface IEmbeddedLlm : IAsyncDisposable
     {
     }
 
+    /// <summary>
+    /// The old projector or drafter a switch on the model page left (2026-12-11, the per-build choice): deleted unless another model on disk uses it, or
+    /// recorded to go at a later catalog read when a running server holds it (<see cref="EmbeddedModels.DropUnusedShared"/>).
+    /// </summary>
+    SharedDrop DropUnusedShared(EmbeddedFile file);
+
     /// <summary>Stops the server, if any.</summary>
     void Stop();
 
@@ -279,6 +285,9 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
 
     /// <inheritdoc/>
     public void ReloadCatalog() => _files.ReloadCatalog();
+
+    /// <inheritdoc/>
+    public SharedDrop DropUnusedShared(EmbeddedFile file) => _files.DropUnusedShared(file);
 
     public string ModelsDirectory => _files.ModelsDirectory;
 

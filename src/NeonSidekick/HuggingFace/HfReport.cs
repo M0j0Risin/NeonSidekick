@@ -97,6 +97,11 @@ public static class HfReport
             first.Add(HfText.UpdatedPart(updated));
         }
 
+        if (repo.Trending is { } trending)
+        {
+            first.Add(HfText.TrendingWords(trending));   // 2026-12-11, the user's pick: the band, never a column
+        }
+
         if (repo.Pipeline is { } pipeline)
         {
             first.Add(UntrustedText.OneLine(pipeline));
