@@ -14,8 +14,12 @@ namespace NeonSidekick.Llm;
 /// </summary>
 public static class ApiKeys
 {
-    /// <summary>The key a request to <paramref name="baseUrl"/> carries.</summary>
-    public static string For(AppSettingsData effective, Uri? baseUrl)
+    /// <summary>
+    /// The key a request to <paramref name="baseUrl"/> carries. <paramref name="chosen"/>: the endpoint being built is the one the connect settled on
+    /// while LLM URL is blank (2026-12-10, review #36: a discovered server never got the variable, since nothing is "in use" before a URL is saved);
+    /// a scan's probes never pass it, so the variable still goes to one server only.
+    /// </summary>
+    public static string For(AppSettingsData effective, Uri? baseUrl, bool chosen = false)
     {
         ArgumentNullException.ThrowIfNull(effective);
         if (ClaudeApi.IsClaudeApi(baseUrl))
@@ -29,7 +33,8 @@ public static class ApiKeys
         }
 
         string variable = effective.LlmApiKey?.Trim() ?? "";
-        if (variable.Length > 0 && variable != LlmEndpoint.DefaultApiKey && (baseUrl is null || InUse(effective, baseUrl)))
+        if (variable.Length > 0 && variable != LlmEndpoint.DefaultApiKey
+            && (baseUrl is null || InUse(effective, baseUrl) || (chosen && string.IsNullOrWhiteSpace(effective.LlmUrl))))
         {
             return LlmEndpoint.KeyOf(variable, LlmServerText.ListName);
         }
@@ -54,6 +59,31 @@ public static class ApiKeys
 
         return SelfHostedServers.TryNormalize(effective.LlmUrl) is { } inUse
             && string.Equals(inUse.AbsoluteUri.TrimEnd('/'), SelfHostedServers.TryNormalize(baseUrl.AbsoluteUri)?.AbsoluteUri.TrimEnd('/'), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Whether <c>NEONSIDEKICK_LLM_API_KEY</c> is set (2026-12-10, review #32, the user's call: the variable wins for the server in use, so the 401
+    /// question is skipped while it is, and a line says it is in force).
+    /// </summary>
+    public static bool VariableSet(AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return effective.LlmApiKey?.Trim() is { Length: > 0 } variable && variable != LlmEndpoint.DefaultApiKey;
+    }
+
+    /// <summary>
+    /// Whether two LLM URLs name one server (2026-12-10, review #51): equal as written, or equal once normalized as the saved list reads them
+    /// (<c>http://host:8000</c> and <c>http://host:8000/v1/</c>), the rule <see cref="InUse"/> reads by.
+    /// </summary>
+    public static bool SameServer(string? a, string? b)
+    {
+        if (string.Equals(a, b, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return SelfHostedServers.TryNormalize(a) is { } x && SelfHostedServers.TryNormalize(b) is { } y
+            && string.Equals(x.AbsoluteUri.TrimEnd('/'), y.AbsoluteUri.TrimEnd('/'), StringComparison.Ordinal);
     }
 
     /// <summary>Whether <paramref name="baseUrl"/> is a paid hosted API (the Anthropic API or the OpenAI API), not a local server.</summary>

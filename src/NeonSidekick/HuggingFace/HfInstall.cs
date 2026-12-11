@@ -72,7 +72,8 @@ public static class HfInstall
 
     /// <summary>
     /// Why <paramref name="quant"/> can't be installed, or null: a gated repository, no commit to pin, a file the answer gave no size or SHA-256 for
-    /// (not LFS), or a quant a catalog already holds (Item #19's Install only serves that one).
+    /// (not LFS), or a quant a catalog already holds (Item #19's Install only serves that one). Since 2026-12-10 also a quant only a llama.cpp fork
+    /// runs (review #52) and an NVFP4 build on a Mac (review #64).
     /// </summary>
     public static string? Problem(HfRepo repo, HfQuant quant, HfLocal local)
     {
@@ -94,7 +95,51 @@ public static class HfInstall
             return HfText.InstallCatalogued;
         }
 
-        return PartsOf(repo, quant).Any(f => f.Bytes is not > 0 || f.Sha256 is null) ? HfText.InstallNoHash : null;
+        if (HfQuants.IsForkOnly(quant.Label))
+        {
+            return HfText.InstallForkOnly;
+        }
+
+        if (OperatingSystem.IsMacOS() && IsNvfp4(quant))
+        {
+            return HfText.InstallNvfp4OnMac;
+        }
+
+        return PartsOf(repo, quant).Any(f => !Checkable(f)) ? HfText.InstallNoHash : null;
+    }
+
+    /// <summary>Whether a file has the size and SHA-256 a download is checked against (2026-12-10, review #10: side files too).</summary>
+    public static bool Checkable(HfFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return file.Bytes is > 0 && file.Sha256 is { Length: > 0 };
+    }
+
+    /// <summary>Why the plan as it stands can't be installed, or null: <see cref="Problem"/> on its weights, then a picked projector or drafter that isn't <see cref="Checkable"/>.</summary>
+    public static string? PlanProblem(HfInstallPlan plan, HfLocal local)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (Problem(plan.Repo, plan.Quant, local) is { } problem)
+        {
+            return problem;
+        }
+
+        foreach (var side in new[] { plan.Vision, plan.Drafter })
+        {
+            if (side is not null && !Checkable(side))
+            {
+                return HfText.InstallSideNoHash(HfQuants.FileName(side.Path));
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether a quant is an NVFP4 build (<c>UD-</c> looked past, any case).</summary>
+    public static bool IsNvfp4(HfQuant quant)
+    {
+        ArgumentNullException.ThrowIfNull(quant);
+        return string.Equals(quant.Bare, "NVFP4", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The quant's weights files as the repository lists them, in part order (one for a single file).</summary>
@@ -267,7 +312,11 @@ public static class HfInstall
         return set.Temperature is null && set.TopP is null && set.TopK is null && set.MinP is null ? null : set;
     }
 
-    /// <summary>The sampling a GGUF's header carries (<see cref="GgufSamplingKeys"/>), or null with none.</summary>
+    /// <summary>
+    /// The sampling a GGUF's header carries (<see cref="GgufSamplingKeys"/>), or null with none. Each value is read as a server's is (2026-12-10, review
+    /// #63: a header's <c>1e30</c> or NaN was saved as it came, and a huge <c>top_k</c> cast to garbage): rounded to 6 places and kept only when its
+    /// field accepts it (<see cref="SamplingField.Accepts"/>: finite, in range, whole for <c>top_k</c>).
+    /// </summary>
     public static LlmSamplingEntry? FromGguf(GgufHeader? header)
     {
         if (header is null)
@@ -275,21 +324,25 @@ public static class HfInstall
             return null;
         }
 
-        double? Read(string key) => header.Values.TryGetValue(key, out var value) ? value switch
+        double? Read((string Key, SamplingKey Field) entry)
         {
-            double d => d,
-            float f => f,
-            long l => l,
-            int i => i,
-            _ => null,
-        } : null;
+            double? raw = header.Values.TryGetValue(entry.Key, out var value) ? value switch
+            {
+                double d => d,
+                float f => f,
+                long l => l,
+                int i => i,
+                _ => null,
+            } : null;
+            return raw is { } read && Math.Round(read, 6) is var rounded && SamplingField.For(entry.Field).Accepts(rounded) ? rounded : null;
+        }
 
         var set = new LlmSamplingEntry
         {
-            Temperature = Read(GgufSamplingKeys[0].Key),
-            TopP = Read(GgufSamplingKeys[1].Key),
-            TopK = Read(GgufSamplingKeys[2].Key) is { } k ? (int)k : null,
-            MinP = Read(GgufSamplingKeys[3].Key),
+            Temperature = Read(GgufSamplingKeys[0]),
+            TopP = Read(GgufSamplingKeys[1]),
+            TopK = Read(GgufSamplingKeys[2]) is { } k ? (int)k : null,
+            MinP = Read(GgufSamplingKeys[3]),
         };
         return set.Temperature is null && set.TopP is null && set.TopK is null && set.MinP is null ? null : set;
     }
@@ -349,7 +402,7 @@ public static class HfInstall
         var parts = PartsOf(plan.Repo, plan.Quant);
         // The repository path whole (a split's parts sit in a folder): the download's URL; the disk keeps the bare name.
         static CatalogFileEntry Of(HfFile f) => new() { Name = f.Path, Bytes = f.Bytes ?? 0, Sha256 = f.Sha256 ?? "" };
-        var build = new CatalogBuild { Id = plan.Id, Quant = plan.Quant.Label };
+        var build = new CatalogBuild { Id = plan.Id, Quant = plan.Quant.Label, Nvfp4 = IsNvfp4(plan.Quant) ? true : null };   // per build (review #64)
         if (parts.Count > 1)
         {
             build.Parts = [.. parts.Select(Of)];

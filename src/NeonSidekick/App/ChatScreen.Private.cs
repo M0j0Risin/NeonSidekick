@@ -697,15 +697,11 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The file checkpoints made while private removed with their saved files (<see cref="Files.ICheckpointStore.RemoveNow"/>), in <paramref name="profile"/>.</summary>
-    private void RemovePrivateCheckpoints(string profile)
-    {
-        var ids = _private.TakeCheckpoints();
-        if (ids.Count > 0 && _checkpoints is { } store)
-        {
-            store.RemoveNow(profile, ids);
-        }
-    }
+    /// <summary>
+    /// The file checkpoints made while private removed with their saved files (<see cref="Files.ICheckpointStore.RemoveNow"/>), in <paramref name="profile"/>;
+    /// they stay on the crash record until the store says they went (<see cref="PrivateConversation.RemoveCheckpointsAsync"/>).
+    /// </summary>
+    private void RemovePrivateCheckpoints(string profile) => _ = _private.RemoveCheckpointsAsync(_checkpoints, profile);
 
     /// <summary>
     /// A restore (<c>/sessions</c>, its pane, the mid-turn hand-over, the page's resume): outside a private conversation <see cref="RestoreSession"/> as ever.

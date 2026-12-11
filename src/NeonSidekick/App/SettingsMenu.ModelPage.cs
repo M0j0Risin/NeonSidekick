@@ -277,12 +277,21 @@ internal sealed partial class SettingsMenu
         }
 
         string folder = embedded.ModelsDirectory;
-        if (!EmbeddedCatalogFile.ForgetYours(folder, model))
+        try
         {
+            if (!EmbeddedCatalogFile.ForgetYours(folder, model))
+            {
+                return false;
+            }
+
+            embedded.ReloadCatalog();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Sink.Error(ex.Message);   // the file unreadable or held (2026-12-10, review #30, #31): left as it was, and said
             return false;
         }
 
-        embedded.ReloadCatalog();
         Sink.Notice(EmbeddedLlmText.Forgotten(model));
         return true;
     }

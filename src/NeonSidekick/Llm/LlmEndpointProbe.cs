@@ -224,7 +224,53 @@ public sealed class LlmEndpointProbe
     {
         ArgumentNullException.ThrowIfNull(keyFor);
         var servers = await DiscoverAllAsync(keyFor, extra: null, scope, cancellationToken, saved).ConfigureAwait(false);
-        return servers.FirstOrDefault(server => server.Result.Exists) is { } first ? Endpoint(first, keyFor(first.BaseUrl), configuredModel: null, configured: false) : null;
+        return FirstUsable(servers) is { } first ? Endpoint(first, keyFor(first.BaseUrl), configuredModel: null, configured: false) : null;
+    }
+
+    /// <summary>
+    /// The server a connect with no URL takes (2026-12-10, review #2, #47): the first that answered without wanting a key, else the first that
+    /// answered at all (it wants one), else null. A saved server listed first but silent, or one that answered 401 or 403, no longer beats a working
+    /// one after it.
+    /// </summary>
+    public static LlmServer? FirstUsable(IEnumerable<LlmServer> servers)
+    {
+        ArgumentNullException.ThrowIfNull(servers);
+        var list = servers as IReadOnlyList<LlmServer> ?? servers.ToList();
+        return list.FirstOrDefault(s => s.Result.Exists && !s.Result.NeedsKey) ?? list.FirstOrDefault(s => s.Result.Exists);
+    }
+
+    /// <summary>
+    /// The pending key's taker (2026-12-10, review #28, #68): handed the server's URL and the stored key once the server accepted it, to save it on
+    /// the server's entry and clear it (<see cref="Settings.LlmServersUpgrade.Accept"/>). Null: never offered.
+    /// </summary>
+    public Action<Uri, string>? PendingKeyAccepted { get; set; }
+
+    /// <summary>
+    /// An older profile's pending key (<see cref="AppSettingsData.LlmServersPendingKey"/>) offered to <paramref name="url"/> (2026-12-10, review #28,
+    /// #68): only to a self-hosted server that answered 401 or 403 (<paramref name="result"/>) with no key of its own, only while the variable isn't
+    /// set and a taker is wired; tried, and handed to <see cref="PendingKeyAccepted"/> only once accepted. The key to send and the accepted answer;
+    /// null when it wasn't offered or was refused. Never throws.
+    /// </summary>
+    public async Task<(string Key, ProbeResult Result)?> TryPendingKeyAsync(AppSettingsData effective, Uri url, ProbeResult result, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        ArgumentNullException.ThrowIfNull(url);
+        string stored = effective.LlmServersPendingKey?.Trim() ?? "";
+        if (PendingKeyAccepted is not { } accepted || !result.NeedsKey || stored.Length == 0 || ApiKeys.VariableSet(effective)
+            || !SelfHostedServers.IsSelfHosted(url) || SelfHostedServers.Find(effective.LlmServers, url) is { ApiKey.Length: > 0 })
+        {
+            return null;
+        }
+
+        string key = LlmEndpoint.KeyOf(stored, LlmServerText.ListName);
+        var again = await ProbeAsync(url, key, cancellationToken).ConfigureAwait(false);
+        if (!again.Exists || again.NeedsKey)
+        {
+            return null;
+        }
+
+        accepted(url, stored);
+        return (key, again);
     }
 
     /// <summary>
@@ -416,7 +462,7 @@ public sealed class LlmEndpointProbe
             : "probed " + server.BaseUrl;
         string modelId = configuredModel ?? FirstOrFallback(server.Result.ModelIds);
         var published = server.Result.ModelsJson is { } json ? ContextLengthProbe.ParseModelsWindow(json, modelId) : null;
-        return new LlmEndpoint(server.BaseUrl, modelId, NormalizeKey(apiKey), source, published);
+        return new LlmEndpoint(server.BaseUrl, modelId, NormalizeKey(apiKey), source, published) { NeedsKey = server.Result.NeedsKey };
     }
 
     /// <summary>
@@ -482,6 +528,11 @@ public sealed class LlmEndpointProbe
 
             string key = ApiKeys.For(effective, v1);
             var result = await ProbeAsync(v1, key, cancellationToken, OpenAIApi.HeadersFor(effective, v1)).ConfigureAwait(false);
+            if (await TryPendingKeyAsync(effective, v1, result, cancellationToken).ConfigureAwait(false) is { } pending)
+            {
+                (key, result) = pending;   // an older profile's key, accepted and saved on the server's entry (review #28, #68)
+            }
+
             if (result.NeedsKey && SelfHostedServers.IsSelfHosted(v1))
             {
                 // A keyed server with none saved for it (2026-12-09, Item #6): where to add it; headless says no more.
@@ -499,9 +550,20 @@ public sealed class LlmEndpointProbe
         }
 
         var servers = await DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, LlmScanMode.Resolve(effective), cancellationToken, effective.LlmServers).ConfigureAwait(false);
-        return servers.FirstOrDefault(server => server.Result.Exists) is { } first
-            ? Endpoint(first, ApiKeys.For(effective, first.BaseUrl), configuredModel, configured: false)
-            : null;
+        if (FirstUsable(servers) is not { } first)
+        {
+            return null;
+        }
+
+        // The server settled on gets the variable (review #36) and, wanting a key it has none of, the pending one (review #28, #68).
+        string firstKey = ApiKeys.For(effective, first.BaseUrl, chosen: true);
+        if (await TryPendingKeyAsync(effective, first.BaseUrl, first.Result, cancellationToken).ConfigureAwait(false) is { } taken)
+        {
+            firstKey = taken.Key;
+            first = LlmServer.From(first.BaseUrl, taken.Result, SelfHostedServers.Find(effective.LlmServers, first.BaseUrl)?.Name);
+        }
+
+        return Endpoint(first, firstKey, configuredModel, configured: false);
     }
 
     /// <summary>

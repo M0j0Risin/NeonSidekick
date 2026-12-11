@@ -68,6 +68,18 @@ internal sealed partial class SettingsMenu
             : LlmServerText.SelfHostedValue(shown);
     }
 
+    /// <summary>
+    /// The server in use as a connect reads it: LLM URL and the key it gets (2026-12-10, review #18). Read before and after the list, a difference
+    /// means a reconnect; adding or naming another server changes neither, so nothing reconnects (an embedded model in use least of all).
+    /// </summary>
+    internal (string Url, string Key) ServerInUse()
+    {
+        var effective = Effective?.Invoke() ?? _settings.Current;
+        string url = effective.LlmUrl ?? "";
+        string key = Uri.TryCreate(url.Trim(), UriKind.Absolute, out var parsed) ? ApiKeys.For(effective, parsed) : "";
+        return (url, key);
+    }
+
     /// <summary>Whether <paramref name="entry"/> is the server <c>LLM URL</c> names.</summary>
     private static bool InUse(AppSettingsData data, SelfHostedServer entry) =>
         SelfHostedServers.Find([entry], data.LlmUrl) is not null;
@@ -149,10 +161,13 @@ internal sealed partial class SettingsMenu
         }
     }
 
-    /// <summary><c>u</c> and <c>Use this server</c>: <c>LLM URL</c> saved as <c>/server</c>'s pick saves it (a Docker entry is chosen in <c>/server</c>, never here).</summary>
+    /// <summary>
+    /// <c>u</c> and <c>Use this server</c>: <c>LLM URL</c> saved as <c>/server</c>'s pick saves it (a Docker entry is chosen in <c>/server</c>, never
+    /// here). False for the server already in use (2026-12-10, review #51): nothing changed, so nothing reconnects.
+    /// </summary>
     private bool UseLlmServer(SelfHostedServer entry)
     {
-        if (SelfHostedServers.IsDockerEntry(entry) || SelfHostedServers.TryNormalize(entry.Url) is not { } url)
+        if (SelfHostedServers.IsDockerEntry(entry) || SelfHostedServers.TryNormalize(entry.Url) is not { } url || InUse(_settings.Current, entry))
         {
             return false;
         }
@@ -165,7 +180,9 @@ internal sealed partial class SettingsMenu
     private async Task<bool> RemoveLlmServerAsync(SelfHostedServer entry, CancellationToken cancellationToken)
     {
         string name = EntryName(entry);
-        string question = LlmServerText.RemoveQuestion(name) + (InUse(_settings.Current, entry) ? "\n" + LlmServerText.RemoveInUseLine : "");
+        bool docker = SelfHostedServers.IsDockerEntry(entry);
+        bool inUse = InUse(_settings.Current, entry);
+        string question = LlmServerText.RemoveQuestion(name) + (inUse ? "\n" + (docker ? LlmServerText.RemoveInUseDockerLine : LlmServerText.RemoveInUseLine) : "");
         var asking = new MenuPage(question, ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
         if (await PickAsync(asking, 0, cancellationToken).ConfigureAwait(false) != 1)
         {
@@ -173,7 +190,18 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        _settings.Update(d => d.LlmServers = d.LlmServers?.Where(e => e != entry).ToList());
+        // The server in use goes with LLM URL and LLM model, the model being that server's (2026-12-10, review #24, the user's call): the next connect
+        // scans, so it can't come back keyless by the join rule. A container's key-only entry drops only its key.
+        bool clear = inUse && !docker;
+        _settings.Update(d =>
+        {
+            d.LlmServers = d.LlmServers?.Where(e => e != entry).ToList();
+            if (clear)
+            {
+                d.LlmUrl = "";
+                d.LlmModel = "";
+            }
+        });
         Sink.Notice(LlmServerText.RemovedNotice(name));
         return true;
     }
@@ -445,9 +473,16 @@ internal sealed partial class SettingsMenu
 
             if (item == useItem)
             {
-                bool saved = draft != original && SaveLlmServer(original, draft);
-                if (saved)
+                // A draft whose save was refused (a name taken) is never used (2026-12-10, review #8): the page stays, the problem said.
+                bool saved = false;
+                if (draft != original)
                 {
+                    if (!SaveLlmServer(original, draft))
+                    {
+                        continue;
+                    }
+
+                    saved = true;
                     original = draft;
                 }
 
@@ -458,7 +493,7 @@ internal sealed partial class SettingsMenu
             {
                 var typed = await EditLineAsync(new MenuPage(title + " › " + name + " › " + LlmServerText.UrlRow, [LlmServerText.UrlBand], EditKeys), draft.Url, mask: false, cancellationToken).ConfigureAwait(false);
                 if (typed is InputResult.Submitted { Text: var text } && text.Trim().Length > 0
-                    && await ResolveTypedUrlAsync(text.Trim(), Reveal(draft.ApiKey), cancellationToken).ConfigureAwait(false) is { } url)
+                    && await ResolveTypedUrlAsync(text.Trim(), key: null, cancellationToken).ConfigureAwait(false) is { } url)   // no key to a new address's ports (review #11)
                 {
                     if (SelfHostedServers.Find((_settings.Current.LlmServers ?? []).Where(e => e != original).ToList(), url) is not null)
                     {
@@ -490,9 +525,10 @@ internal sealed partial class SettingsMenu
         }
     }
 
-    private static string? Reveal(string? stored) => string.IsNullOrWhiteSpace(stored) ? null : SettingsSecrets.Reveal(stored);
-
-    /// <summary>The draft saved over <paramref name="original"/> (its place kept), the name checked again; true when it was.</summary>
+    /// <summary>
+    /// The draft saved over <paramref name="original"/> (its place kept), the name checked again; true when it was. The server in use whose URL
+    /// changed moves LLM URL with it, the model kept (2026-12-10, review #16).
+    /// </summary>
     private bool SaveLlmServer(SelfHostedServer original, SelfHostedServer draft)
     {
         if (SelfHostedServers.NameProblem(draft.Name, _settings.Current.LlmServers, original) is { } problem)
@@ -501,8 +537,15 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
+        bool moves = !SelfHostedServers.IsDockerEntry(original) && InUse(_settings.Current, original)
+            && !string.Equals(original.Url, draft.Url, StringComparison.Ordinal) && SelfHostedServers.TryNormalize(draft.Url) is not null;
         _settings.Update(d =>
         {
+            if (moves && SelfHostedServers.TryNormalize(draft.Url) is { } moved)
+            {
+                d.LlmUrl = moved.ToString();
+            }
+
             var list = d.LlmServers is null ? new List<SelfHostedServer>() : [.. d.LlmServers];
             int at = list.IndexOf(original);
             if (at >= 0)

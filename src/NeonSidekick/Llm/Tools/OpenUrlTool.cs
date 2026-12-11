@@ -79,6 +79,9 @@ public sealed class OpenUrlTool : AIFunction, IAcceptsArguments
     private readonly Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? _openYouTube;
     private readonly BrowserControl? _control;
 
+    /// <summary>Whether the <c>browser_*</c> tools are offered now (2026-12-10, review #60: the pane to ask on included); null: whenever there is a drive.</summary>
+    private readonly Func<bool>? _controlOffered;
+
     /// <param name="web">The default browser's opener (<see cref="WebAccess.OpenUrl"/>).</param>
     /// <param name="effective">The settings in force, read at each call for <c>Web browser open</c>; null keeps the default browser.</param>
     /// <param name="openInWindow">Opens a link in the Browser window and returns null, or returns why it cannot now (<c>IBrowserWindow.Unavailable</c>)
@@ -86,13 +89,15 @@ public sealed class OpenUrlTool : AIFunction, IAcceptsArguments
     /// <param name="openYouTube">A YouTube link played where <c>YouTube open links in</c> says (2026-10-16; <c>ChatScreen.OpenYouTubeForToolAsync</c>),
     /// or passed on; null (headless) passes every link on.</param>
     /// <param name="control">The Browser window's drive under <c>browser-control</c> (2026-12-09); null keeps <c>browser-window</c>'s open.</param>
-    public OpenUrlTool(WebAccess web, Func<AppSettingsData>? effective = null, Func<Uri, string?>? openInWindow = null, Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? openYouTube = null, BrowserControl? control = null)
+    public OpenUrlTool(WebAccess web, Func<AppSettingsData>? effective = null, Func<Uri, string?>? openInWindow = null, Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? openYouTube = null, BrowserControl? control = null,
+        Func<bool>? controlOffered = null)
     {
         _web = web ?? throw new ArgumentNullException(nameof(web));
         _effective = effective;
         _openInWindow = openInWindow;
         _openYouTube = openYouTube;
         _control = control;
+        _controlOffered = controlOffered;
     }
 
     public override string Name => ToolName;
@@ -118,7 +123,7 @@ public sealed class OpenUrlTool : AIFunction, IAcceptsArguments
     private bool InWindow => _openInWindow is not null && _effective is not null && OpenLinksIn.UsesWindow(OpenLinksIn.Resolve(_effective()));
 
     /// <summary>Whether the model's link opens driven (2026-12-09, Item #3): <c>browser-control</c>, a window, and a drive given.</summary>
-    private bool Driven => InWindow && _control is not null && OpenLinksIn.Resolve(_effective!()) == OpenLinksInKind.BrowserControl;
+    private bool Driven => InWindow && _control is not null && OpenLinksIn.Resolve(_effective!()) == OpenLinksInKind.BrowserControl && (_controlOffered?.Invoke() ?? true);
 
     /// <summary>Opens each link and describes what happened. The argument reading is <see cref="InvokeCoreAsync"/>'s.</summary>
     public string Open(IReadOnlyList<string> urls)

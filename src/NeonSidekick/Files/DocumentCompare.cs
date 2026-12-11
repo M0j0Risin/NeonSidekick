@@ -198,11 +198,32 @@ public static partial class DocumentCompare
     /// </summary>
     public const char SoftHyphen = '\u00AD';
 
-    // Two sentences the keys match whose words still differ by a hyphen, neither joined over a line's end (review #4).
-    private static bool HyphenChange(IReadOnlyList<Unit> old, int i, IReadOnlyList<Unit> @new, int j) =>
-        i >= 0 && i < old.Count && j >= 0 && j < @new.Count
-        && !old[i].Text.Contains(SoftHyphen) && !@new[j].Text.Contains(SoftHyphen)
-        && !string.Equals(old[i].Text, @new[j].Text, StringComparison.Ordinal);
+    // Two sentences the keys match whose words still differ by a hyphen (review #4). Word by word since 2026-12-10 (review #59: a join anywhere in
+    // the sentence forgave every other word's hyphen): a pair of words that differ is forgiven only when one of the two was joined over a line's end.
+    private static bool HyphenChange(IReadOnlyList<Unit> old, int i, IReadOnlyList<Unit> @new, int j)
+    {
+        if (i < 0 || i >= old.Count || j < 0 || j >= @new.Count || string.Equals(old[i].Text, @new[j].Text, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string[] before = old[i].Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        string[] after = @new[j].Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (before.Length != after.Length)
+        {
+            return true;
+        }
+
+        for (int k = 0; k < before.Length; k++)
+        {
+            if (!string.Equals(before[k], after[k], StringComparison.Ordinal) && !before[k].Contains(SoftHyphen) && !after[k].Contains(SoftHyphen))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // The sentence as its side wrote it, by its index, a join's mark left out; the diff line's own (the key) should the index ever fall outside.
     private static string TextOf(IReadOnlyList<Unit> units, int index, string line) =>

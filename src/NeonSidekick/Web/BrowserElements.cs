@@ -13,7 +13,8 @@ public sealed record BrowserElementList(
     string Url, string Title, bool Gate, bool Ours, int Total, int ScrollY, int ScrollHeight, int ViewHeight, IReadOnlyList<BrowserElement> Items);
 
 /// <summary>An element found again for an act (<see cref="Viewer.BrowserScripts.Resolve"/>), or why not (<see cref="Why"/>: gone, changed).</summary>
-public sealed record BrowserTarget(bool Ok, string? Why, double X, double Y, bool InView, bool Covered, string Field, string Role, string Name, string Href, string Action, string Method, bool Disabled);
+public sealed record BrowserTarget(bool Ok, string? Why, double X, double Y, bool InView, bool Covered, string Field, string Role, string Name, string Href, string Action, string Method, bool Disabled,
+    bool Submits = false);
 
 /// <summary>The driven page's state (<see cref="Viewer.BrowserScripts.State"/>), its DOM mark (<see cref="Dom"/>) for the settle.</summary>
 public sealed record BrowserPageState(string Url, string Title, string ReadyState, bool Gate, bool Ours, string Dom);
@@ -49,11 +50,11 @@ public static class BrowserElements
 
     public static BrowserTarget? ParseTarget(string? json) => Read(json, root => new BrowserTarget(
         Bool(root, "ok"), root.TryGetProperty("why", out var why) ? why.GetString() : null, Num(root, "x"), Num(root, "y"), Bool(root, "v"), Bool(root, "c"),
-        Str(root, "f"), Str(root, "r"), Str(root, "n"), Str(root, "h"), Str(root, "a"), Str(root, "m"), Bool(root, "d")));
+        Str(root, "f"), Str(root, "r"), Str(root, "n"), Str(root, "h"), Str(root, "a"), Str(root, "m"), Bool(root, "d"), Bool(root, "s")));
 
     /// <summary>The focused element (<see cref="Viewer.BrowserScripts.Focused"/>) as a target with no place: Ok false when nothing has the focus.</summary>
     public static BrowserTarget? ParseFocus(string? json) => Read(json, root => new BrowserTarget(
-        Bool(root, "ok"), null, 0, 0, true, false, Str(root, "f"), Str(root, "r"), Str(root, "n"), "", Str(root, "a"), Str(root, "m"), false));
+        Bool(root, "ok"), null, 0, 0, true, false, Str(root, "f"), Str(root, "r"), Str(root, "n"), "", Str(root, "a"), Str(root, "m"), false, Bool(root, "s")));
 
     public static BrowserPageState? ParseState(string? json) => Read(json, root =>
         new BrowserPageState(Str(root, "u"), Str(root, "t"), Str(root, "r"), Bool(root, "g"), Bool(root, "o"), Str(root, "m")));

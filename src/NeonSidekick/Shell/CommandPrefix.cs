@@ -1837,6 +1837,46 @@ public static partial class CommandPrefix
         return !readThrough || (name == "time" && slash < 0) ? 0 : ReadThrough(tokens, at, grammar!, env: name == "env");
     }
 
+    /// <summary>
+    /// How many words at <paramref name="at"/> stand before the command a prefix program runs, the program's own word included (2026-12-10,
+    /// review #15: the SQLite police's not-there-yet check read <c>nohup ./a.sh</c>, <c>sudo ./a.sh</c> and <c>env X=1 ./a.sh</c> as running
+    /// nothing): a <see cref="ReadThroughRunners"/> runner by its grammar (<c>timeout</c>'s duration, <c>env</c>'s <c>NAME=value</c> words); an
+    /// <see cref="UnreadableRunners"/> one, or a read-through one with an option its grammar doesn't know, with the flags and assignments
+    /// after it. 0 when the word is no such program, or one by a path outside the system's folders. The same lists <see cref="RunnerSkip"/>
+    /// reads, so a runner added there is stepped over here too.
+    /// </summary>
+    internal static int PrefixWords(List<string> words, int at)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+        string program = Program(words[at]);
+        int slash = program.LastIndexOf('/');
+        string name = program[(slash + 1)..];
+        if (slash >= 0 && program[..(slash + 1)] is not ("/usr/bin/" or "/bin/" or "/usr/sbin/" or "/sbin/"))
+        {
+            return 0;
+        }
+
+        bool readThrough = ReadThroughRunners.TryGetValue(name, out var grammar);
+        if (!readThrough && !UnreadableRunners.Contains(name))
+        {
+            return 0;
+        }
+
+        int skip = readThrough ? ReadThrough(words, at, grammar!, env: name == "env") : AskSkip;
+        if (skip > 0)
+        {
+            return skip;
+        }
+
+        int i = at + 1;
+        while (i < words.Count && (words[i].StartsWith('-') || words[i].Contains('=', StringComparison.Ordinal)))
+        {
+            i++;
+        }
+
+        return i - at;
+    }
+
     /// <summary>Whether a <c>timeout</c> line is Windows' wait (<c>timeout /t 5 /nobreak</c>, <c>timeout 5</c>), which runs nothing.</summary>
     private static bool WindowsTimeout(List<string> tokens, int at) =>
         tokens.Skip(at + 1).All(t => t.ToLowerInvariant() is "/t" or "-t" or "/nobreak" or "-nobreak" || (t.TrimStart('-').Length > 0 && t.TrimStart('-').All(char.IsAsciiDigit)));

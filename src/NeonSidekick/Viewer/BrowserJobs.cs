@@ -128,6 +128,9 @@ public sealed class BrowserJobs
 
     private HashSet<string>? _visited;
     private readonly List<string> _visitOrder = [];
+
+    /// <summary>Hosts reached while driven (2026-12-10, review #21): handed nothing over, even one visited before the drive, until visited after it.</summary>
+    private readonly HashSet<string> _driven = new(StringComparer.OrdinalIgnoreCase);
     private bool _harvested;
 
     /// <summary>The check the window is on, or null.</summary>
@@ -140,7 +143,7 @@ public sealed class BrowserJobs
     public bool Harvested => _harvested;
 
     /// <summary>The hosts the visit went to, in the order first seen, at most <see cref="MaxVisitedHosts"/>.</summary>
-    public IReadOnlyList<string> HarvestHosts => _visitOrder.Take(MaxVisitedHosts).ToList();
+    public IReadOnlyList<string> HarvestHosts => _visitOrder.Where(h => !_driven.Contains(h)).Take(MaxVisitedHosts).ToList();
 
     /// <summary>
     /// A check asked for: the new one (kept open after when a visit holds the window), and the older one to give up without closing, if any.
@@ -186,20 +189,35 @@ public sealed class BrowserJobs
     /// <summary>The linger ran out: whether the window closes (no check came, no visit began meanwhile).</summary>
     public bool LingerCloses() => Check is null && !Visiting;
 
-    /// <summary>The page's address changed: its host recorded for the visit, unless it is a staged PDF, a Web UI sign-in link or no web page.</summary>
     /// <summary>
     /// Whether the model drives the window (2026-12-09, the twinkling-stream plan's Item #1): the hosts it reaches hand no cookies over, as on
     /// Windows; the user's browsing after the drive does.
     /// </summary>
     public bool Driven { get; set; }
 
+    /// <summary>
+    /// The page's address changed: its host recorded for the visit, unless it is a staged PDF, a Web UI sign-in link or no web page. While
+    /// <see cref="Driven"/> the host is kept apart instead (2026-12-10, review #21); the user's own visit after the drive takes it back.
+    /// </summary>
     public void Navigated(string? source)
     {
-        if (_visited is null || Driven || PdfView.IsOurs(source) || WebUi.WebUiAuth.IsSignInUrl(source) || BrowserPage.HostOf(source) is not { } host)
+        if (PdfView.IsOurs(source) || WebUi.WebUiAuth.IsSignInUrl(source) || BrowserPage.HostOf(source) is not { } host)
         {
             return;
         }
 
+        if (Driven)
+        {
+            _driven.Add(host);
+            return;
+        }
+
+        if (_visited is null)
+        {
+            return;
+        }
+
+        _driven.Remove(host);
         if (_visited.Add(host))
         {
             _visitOrder.Add(host);

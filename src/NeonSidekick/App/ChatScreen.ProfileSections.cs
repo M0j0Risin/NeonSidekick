@@ -558,7 +558,12 @@ internal sealed partial class ChatScreen
     internal static List<SelfHostedServer>? ServersWithoutSourceKeys(IReadOnlyList<SelfHostedServer>? from, IReadOnlyList<SelfHostedServer>? to)
     {
         var copied = (from ?? []).Select(entry => entry with { ApiKey = Llm.SelfHostedServers.Find(to, entry.Url)?.ApiKey }).ToList();
-        copied.AddRange((to ?? []).Where(entry => !string.IsNullOrWhiteSpace(entry.ApiKey) && Llm.SelfHostedServers.Find(copied, entry.Url) is null));
+        foreach (var kept in (to ?? []).Where(entry => !string.IsNullOrWhiteSpace(entry.ApiKey) && Llm.SelfHostedServers.Find(copied, entry.Url) is null))
+        {
+            // A kept server's name the source gave another server is left off (2026-12-10, review #54, the list's rule).
+            copied.Add(Llm.SelfHostedServers.NameProblem(kept.Name, copied, null) is null ? kept : kept with { Name = null });
+        }
+
         return from is null && copied.Count == 0 ? null : copied;
     }
 

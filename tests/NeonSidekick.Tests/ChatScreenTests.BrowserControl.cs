@@ -86,6 +86,9 @@ public partial class ChatScreenTests
 
     private static (string, Dictionary<string, object?>) Click(int element) => ("browser_click", new() { ["element"] = element });
 
+    // A list read first: a number no list gave is refused (2026-12-10, review #65).
+    private static (string, Dictionary<string, object?>) ReadList() => ("browser_read", new());
+
     private static (string, Dictionary<string, object?>) OpenUrl(string url) => (OpenUrlTool.ToolName, new() { ["url"] = url });
 
     /// <summary><see cref="RunAsync"/>, with the Browser audit lines it logged.</summary>
@@ -155,7 +158,7 @@ public partial class ChatScreenTests
     public async Task BrowserControl_ASessionAllow_CoversTheSitesNextClick_UntilNew()
     {
         var (_, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [ForSession, Once], ["click it twice", "/new", "and again"], "Clicked.",
-            Click(1), Click(1));
+            ReadList(), Click(1), Click(1));
         _chat.Enqueue(FakeChatClient.Call("d0", "browser_click", new Dictionary<string, object?> { ["element"] = 1 }));
         _chat.EnqueueText("Again.");
 
@@ -168,7 +171,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task BrowserControl_OnceAsksAgain_AndDenyIsTheModelsAnswer_SendingNothing()
     {
-        var (_, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [Once, Deny], ["click it twice"], "Stopped.", Click(1), Click(1));
+        var (_, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [Once, Deny], ["click it twice"], "Stopped.", ReadList(), Click(1), Click(1));
 
         var (_, audit) = await RunBrowserAsync();
 

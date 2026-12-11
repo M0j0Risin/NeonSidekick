@@ -85,6 +85,40 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Equal(["i.py"], Missing("echo hi > log.txt; Write-Output x && python i.py"));
     }
 
+    /// <summary>
+    /// The scripts a line runs past an interpreter's flags, a prefix program, a new line or a shell keyword (2026-12-10, review #15, #39:
+    /// <c>bash -x ./a.sh</c>, <c>nohup ./a.sh</c> and a <c>./a.sh</c> on the next line ran unread).
+    /// </summary>
+    [Fact]
+    public void AMissingScript_IsFound_PastFlagsPrefixesNewLinesAndKeywords()
+    {
+        string dot = OperatingSystem.IsWindows() ? ".\\" : "./";
+        IReadOnlyList<string> Missing(string line) => SqlitePolice.MissingScripts(line, _root, _root);
+
+        Assert.Equal(["a.sh"], Missing("bash -x ./a.sh"));
+        Assert.Equal(["a.sh"], Missing("bash -x a.sh"));
+        Assert.Equal(["a.ps1"], Missing("powershell -NoProfile -File " + dot + "a.ps1"));
+        Assert.Equal(["a.py"], Missing("python -X utf8 a.py"));
+        Assert.Empty(Missing("bash -c ./a.sh"));   // inline code: the word is a command line, not a file
+        Assert.Equal(["n.sh"], Missing("nohup ./n.sh"));
+        Assert.Equal(["s.sh"], Missing("sudo ./s.sh"));
+        Assert.Equal(["s.sh"], Missing("sudo -E ./s.sh"));
+        Assert.Equal(["t.sh"], Missing("timeout 5 ./t.sh"));
+        Assert.Equal(["e.sh"], Missing("env X=1 ./e.sh"));
+        Assert.Equal(["e.sh"], Missing("nohup bash e.sh"));
+        Assert.Equal(["l.sh"], Missing("echo hi > l.sh\n./l.sh"));
+        Assert.Equal(["l.ps1"], Missing("Set-Content l.ps1 x\r\n. " + dot + "l.ps1"));
+        Assert.Equal(["l.sh"], Missing("echo x > l.sh\nsource l.sh"));
+        Assert.Equal(["k.sh"], Missing("if true; then ./k.sh; fi"));
+        Assert.Equal(["k.sh"], Missing("for f in 1; do ./k.sh; done"));
+
+        // The 2026-12-09 lines still pass, and a word after a non-runner stays a word.
+        Assert.Empty(Missing("Move-Item -LiteralPath (Convert-Path w2.txt) -Destination (Join-Path (Convert-Path .) w6.txt)"));
+        Assert.Empty(Missing("Set-Content ./notes.txt hi"));
+        Assert.Empty(Missing("echo then ./x.sh"));
+        Assert.Empty(Missing("git log --format=%H -- ./x.sh"));
+    }
+
     [Fact]
     public void AMissingScript_PassesOnlyWhenAsked_AndEveryOtherCheckStillRuns()
     {

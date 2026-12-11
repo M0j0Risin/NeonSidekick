@@ -92,6 +92,50 @@ public sealed class BrowserScriptsPageTests
         Assert.True(BrowserElements.ParseList(await page.TextAsync(BrowserScripts.List(all: false)))!.Ours);
     }
 
+    private const string SecretsFixture =
+        "<!doctype html><html><head><title>Secrets</title></head><body>"
+        + "<input id=shown type=password aria-label='Shown' value='x'><input id=code autocomplete='one-time-code' aria-label='Code' value='123456'>"
+        + "<input name=user_pass aria-label='Pass' value='y'><input name=city aria-label='City' value='Paris'>"
+        + "<form action='/a' method='get'><button type=submit formaction='https://other.test/b' formmethod='post'>Send</button></form>"
+        + "<div style='height:3000px'></div><a href='/far'>Far away</a></body></html>";
+
+    /// <summary>
+    /// The secret-field rule (2026-12-10, review #27, #66): a password shown as text stays one, as do a one-time code and a field named for a
+    /// password; the submitter's own formaction and formmethod are its target (review #4, #38); an untouched resolve neither scrolls nor focuses
+    /// (review #22, #35).
+    /// </summary>
+    [Fact]
+    public async Task SecretFields_TheSubmittersTarget_AndAnUntouchedResolve()
+    {
+        await using var page = await HeadlessPage.StartAsync(offline: true);
+        if (page is null)
+        {
+            return;
+        }
+
+        await GoAsync(page, SecretsFixture);
+        Assert.NotNull(BrowserElements.ParseList(await page.TextAsync(BrowserScripts.List(all: false))));   // seen once as a password
+        await page.EvalAsync("document.getElementById('shown').type = 'text'; 1");
+        var list = BrowserElements.ParseList(await page.TextAsync(BrowserScripts.List(all: true)))!;
+        string State(string name) => list.Items.First(i => i.Name == name).State;
+        Assert.Equal("filled", State("Shown"));
+        Assert.Equal("filled", State("Code"));
+        Assert.Equal("filled", State("Pass"));
+        Assert.Equal("value: Paris", State("City"));
+        Assert.DoesNotContain(list.Items, i => i.State.Contains("123456", StringComparison.Ordinal));
+
+        var sendItem = list.Items.First(i => i.Name == "Send");
+        var send = BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.Resolve(sendItem.Index, sendItem.Key)))!;
+        Assert.Equal(("https://other.test/b", "post", true), (send.Action, send.Method, send.Submits));
+
+        var farItem = list.Items.First(i => i.Name == "Far away");
+        var untouched = BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.Resolve(farItem.Index, farItem.Key, focus: true, touch: false)))!;
+        Assert.True(untouched.Ok);
+        Assert.False(untouched.InView);   // not scrolled to
+        Assert.Equal("0", await page.TextAsync("String(window.scrollY)"));
+        Assert.True(BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.Resolve(farItem.Index, farItem.Key)))!.InView);
+    }
+
     // The fixture written into the blank page (a data: address would be judged by GoAsync's own address check).
     private static async Task GoAsync(HeadlessPage page, string html)
     {

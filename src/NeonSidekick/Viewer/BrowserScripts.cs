@@ -67,11 +67,16 @@ public static class BrowserScripts
           if (el.alt) return clip(el.alt, 80);
           return clip(el.title || el.name || '', 80);
         };
+        const SECRET = (globalThis.__neonSecret = globalThis.__neonSecret || new WeakSet());
+        const attr = (el, n) => Element.prototype.getAttribute.call(el, n) || '';
         const fieldOf = el => {
-          const t = el.tagName.toLowerCase(), ty = typeOf(el), ac = String(el.autocomplete || '').toLowerCase();
+          const t = el.tagName.toLowerCase(), ty = typeOf(el);
+          const ac = attr(el, 'autocomplete').toLowerCase().split(/\s+/), ids = attr(el, 'name') + ' ' + attr(el, 'id');
           if (t === 'input' && ty === 'file') return 'file';
-          if (t === 'input' && ty === 'password') return 'password';
-          if (ac.startsWith('cc-') || /card.?number|cardnumber|cvc|cvv|security.?code/i.test((el.name || '') + ' ' + (el.id || ''))) return 'card';
+          if (t === 'input' && ty === 'password') { SECRET.add(el); return 'password'; }
+          if (SECRET.has(el)) return 'password';
+          if (ac.some(a => a === 'current-password' || a === 'new-password' || a === 'one-time-code') || /(^|[^a-z])(pass|pwd|otp)/i.test(ids)) return 'password';
+          if (ac.some(a => a.startsWith('cc-')) || /card.?number|cardnumber|cvc|cvv|security.?code/i.test(ids)) return 'card';
           if (t === 'textarea' || el.isContentEditable || (t === 'input' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'range', 'color'].includes(ty))) return 'text';
           return '';
         };
@@ -114,6 +119,18 @@ public static class BrowserScripts
           }
           return { x: cx / vw, y: cy / vh, inView, covered };
         };
+        const targetOf = el => {
+          const abs = v => { try { return v ? new URL(v, document.baseURI).href : ''; } catch (e) { return ''; } };
+          const link = el.closest ? el.closest('a') : null;
+          const h = link ? abs(attr(link, 'href') || attr(link, 'xlink:href')) : '';
+          const tag = el.tagName.toUpperCase(), ty = typeOf(el);
+          const s = tag === 'BUTTON' ? ty !== 'button' && ty !== 'reset' : (tag === 'INPUT' && ['submit', 'image'].includes(ty));
+          const form = el.form || (el.closest ? el.closest('form') : null);
+          if (!form) return { h, a: '', m: '', s };
+          const fa = (s && attr(el, 'formaction')) || attr(form, 'action');
+          const fm = (s && attr(el, 'formmethod')) || attr(form, 'method') || 'get';
+          return { h, a: fa ? abs(fa) : location.href, m: String(fm).toLowerCase(), s };
+        };
         const gated = () => !!document.querySelector('iframe[src*="challenges.cloudflare.com"],iframe[src*="hcaptcha.com"],iframe[src*="recaptcha"],#challenge-form,#cf-challenge-running');
         const ours = () => !!document.querySelector('meta[name="__MARKER__"]');
         """;
@@ -137,23 +154,18 @@ public static class BrowserScripts
         if (!el) return JSON.stringify({ ok: false, why: 'gone' });
         const role = roleOf(el), name = nameOf(el);
         if (A.k && keyOf(el, role, name) !== A.k) return JSON.stringify({ ok: false, why: 'changed' });
-        el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        if (A.touch) el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
         const f = fieldOf(el);
-        if (A.focus && f !== 'file') {
+        if (A.touch && A.focus && f !== 'file') {
           el.focus();
           if (A.clear) {
             if (typeof el.select === 'function' && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) el.select();
             else if (el.isContentEditable) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
           }
         }
-        const p = placeOf(el);
-        const form = el.form || el.closest('form');
-        const submits = el.tagName === 'BUTTON' ? typeOf(el) !== 'button' && typeOf(el) !== 'reset' : (el.tagName === 'INPUT' && ['submit', 'image'].includes(typeOf(el)));
+        const p = placeOf(el), to = targetOf(el);
         return JSON.stringify({
-          ok: true, x: p.x, y: p.y, v: p.inView, c: p.covered, f, r: role, n: name,
-          h: el.tagName === 'A' && el.href ? String(el.href) : '',
-          a: form && submits ? String(form.action || location.href) : '',
-          m: form && submits ? String(form.method || 'get').toLowerCase() : '',
+          ok: true, x: p.x, y: p.y, v: p.inView, c: p.covered, f, r: role, n: name, h: to.h, a: to.a, m: to.m, s: to.s,
           d: !!(el.disabled || el.getAttribute('aria-disabled') === 'true')
         });
         """;
@@ -165,8 +177,8 @@ public static class BrowserScripts
           if (typeof el.select === 'function' && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) el.select();
           else if (el.isContentEditable) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
         }
-        const form = el.form || el.closest('form');
-        return JSON.stringify({ ok: true, f: fieldOf(el), r: roleOf(el), n: nameOf(el), a: form ? String(form.action || location.href) : '', m: form ? String(form.method || 'get').toLowerCase() : '' });
+        const to = targetOf(el);
+        return JSON.stringify({ ok: true, f: fieldOf(el), r: roleOf(el), n: nameOf(el), a: to.a, m: to.m, s: to.s });
         """;
 
     private const string ScrollBody = """
@@ -190,15 +202,18 @@ public static class BrowserScripts
     public static string List(bool all) => Build(ListBody, w => w.WriteBoolean("all", all));
 
     /// <summary>
-    /// Element <paramref name="index"/> found again (its fingerprint <paramref name="key"/> checked when given), scrolled into view, focused with
-    /// <paramref name="focus"/> (its contents selected with <paramref name="clear"/>), and its place, field kind, link and form's address.
+    /// Element <paramref name="index"/> found again (its fingerprint <paramref name="key"/> checked when given), and its place, field kind, link and
+    /// form's address and method (the submitter's own <c>formaction</c>/<c>formmethod</c> first, read past a clobbering field). With
+    /// <paramref name="touch"/> it is scrolled into view and focused with <paramref name="focus"/> (its contents selected with <paramref name="clear"/>);
+    /// without, the page is left as it is (2026-12-10, review #22, #35: the act's ask comes between the two reads).
     /// </summary>
-    public static string Resolve(int index, string? key, bool focus = false, bool clear = false) => Build(ResolveBody, w =>
+    public static string Resolve(int index, string? key, bool focus = false, bool clear = false, bool touch = true) => Build(ResolveBody, w =>
     {
         w.WriteNumber("index", index);
         w.WriteString("k", key ?? "");
         w.WriteBoolean("focus", focus);
         w.WriteBoolean("clear", clear);
+        w.WriteBoolean("touch", touch);
     });
 
     /// <summary>The focused element's field kind and form (its contents selected with <paramref name="clear"/>).</summary>

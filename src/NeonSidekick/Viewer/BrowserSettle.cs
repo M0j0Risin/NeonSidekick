@@ -1,7 +1,10 @@
 namespace NeonSidekick.Viewer;
 
-/// <summary>One look at the driven page while an act settles: page loads begun so far, whether it still loads, and a cheap mark of its DOM.</summary>
-public sealed record SettleLook(int Navigations, bool Loading, string Dom);
+/// <summary>
+/// One look at the driven page while an act settles: page loads begun so far, whether it still loads, a cheap mark of its DOM, and whether a load
+/// the gate holds waits on a lookup or the user (2026-12-10, review #41).
+/// </summary>
+public sealed record SettleLook(int Navigations, bool Loading, string Dom, bool Pending = false);
 
 /// <summary>How an act's settling ended.</summary>
 public enum SettleEnd
@@ -23,7 +26,10 @@ public enum SettleEnd
 /// The wait after a click, a key, typing, a scroll or Back (2026-12-09, the twinkling-stream plan's Item #1), before the tool reads the page
 /// again: looked at every <see cref="Poll"/>. A page load begun within <see cref="NavigationWindow"/> is waited for to finish and its DOM to stay
 /// still <see cref="Still"/>, at most <see cref="MostAfterNavigation"/>; else the DOM alone still <see cref="Still"/>, at most
-/// <see cref="MostWithout"/>. A look that gets no answer ends it as <see cref="SettleEnd.NoAnswer"/>. Pure over <see cref="TimeProvider"/>.
+/// <see cref="MostWithout"/>. Two looks in a row that get no answer end it as <see cref="SettleEnd.NoAnswer"/>; one while a page loads is the
+/// load's document going (2026-12-10, review #55). While a load the gate holds waits (a lookup, the user's answer) nothing ends it but the turn's
+/// cancel, and its clocks start again once it clears (review #41: the answer said the page stayed while the question was open). Pure over
+/// <see cref="TimeProvider"/>.
 /// </summary>
 public static class BrowserSettle
 {
@@ -42,13 +48,41 @@ public static class BrowserSettle
         long stillSince = start;
         string? lastDom = null;
         bool navigated = false;
+        bool loading = false;
+        int missed = 0;
         while (true)
         {
             await Task.Delay(Poll, time, cancellationToken).ConfigureAwait(false);
             var seen = await look(cancellationToken).ConfigureAwait(false);
             if (seen is null)
             {
-                return SettleEnd.NoAnswer;
+                if (!loading && !navigated && ++missed >= 2)
+                {
+                    return SettleEnd.NoAnswer;
+                }
+
+                if ((loading || navigated) && time.GetElapsedTime(start) >= MostAfterNavigation)
+                {
+                    return SettleEnd.TimedOut;
+                }
+
+                if (!loading && !navigated)
+                {
+                    continue;   // one missed look: asked again
+                }
+
+                stillSince = time.GetTimestamp();   // the page between documents: still loading
+                continue;
+            }
+
+            missed = 0;
+            loading = seen.Loading;
+            if (seen.Pending)
+            {
+                // A held load waits on a lookup or the user: nothing ends the settle, and its clocks start again once it clears.
+                start = stillSince = time.GetTimestamp();
+                lastDom = null;
+                continue;
             }
 
             TimeSpan elapsed = time.GetElapsedTime(start);

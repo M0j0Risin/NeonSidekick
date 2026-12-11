@@ -146,6 +146,7 @@ static async Task<int> UpdateAsync(string[] rest)
 
     foreach (var build in file.Builds)
     {
+        build.Revision = null;   // a build pinned at its own commit (an install from /hf, 2026-12-10) moves to the file's with the rest
         if (build.Parts is { Count: > 0 } parts)
         {
             build.Parts = [.. parts.Select(p => Again(p.Name, p))];   // split weights (2026-12-09, Item #18)
@@ -172,16 +173,19 @@ static async Task<int> CheckAsync()
     foreach (string path in Directory.EnumerateFiles(CatalogRoot(), "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
     {
         var file = Read(path);
-        var listing = await ReadAsync(http, file.Repository, file.Revision);
-        IEnumerable<(string Name, long Bytes, string Sha)> listed =
+        // Each build's weights at its own pin when it has one (2026-12-10, review #9: a build's revision), the rest at the file's.
+        var listings = new Dictionary<string, Listing>(StringComparer.Ordinal);
+        async Task<Listing> At(string revision) => listings.TryGetValue(revision, out var known) ? known : listings[revision] = await ReadAsync(http, file.Repository, revision);
+        IEnumerable<(string Name, long Bytes, string Sha, string Revision)> listed =
         [
-            (file.Mmproj!.Name, file.Mmproj.Bytes, file.Mmproj.Sha256),
-            .. file.Drafter is { } d ? [(d.Name, d.Bytes, d.Sha256)] : Array.Empty<(string, long, string)>(),
-            .. file.Builds.SelectMany(b => b.Parts is { Count: > 0 } parts ? parts : [b.File!]).Select(f => (f.Name, f.Bytes, f.Sha256)),
+            .. file.Mmproj is { } m ? [(m.Name, m.Bytes, m.Sha256, file.Revision)] : Array.Empty<(string, long, string, string)>(),
+            .. file.Drafter is { } d ? [(d.Name, d.Bytes, d.Sha256, file.Revision)] : Array.Empty<(string, long, string, string)>(),
+            .. file.Builds.SelectMany(b => (b.Parts is { Count: > 0 } parts ? parts : [b.File!]).Select(f => (f.Name, f.Bytes, f.Sha256, b.Revision ?? file.Revision))),
         ];
-        foreach (var (name, bytes, sha) in listed)
+        foreach (var (name, bytes, sha, revision) in listed)
         {
             files++;
+            var listing = await At(revision);
             var found = listing.Files.FirstOrDefault(f => f.Name == name);
             string verdict = found is null ? "MISSING" : found.Bytes != bytes ? "SIZE " + found.Bytes : found.Sha256 != sha ? "SHA-256 " + found.Sha256 : "OK";
             if (verdict != "OK")

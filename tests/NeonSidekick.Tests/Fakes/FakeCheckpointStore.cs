@@ -120,13 +120,21 @@ public sealed class FakeCheckpointStore : ICheckpointStore
     /// <summary>How often <see cref="PruneOwed"/> was called.</summary>
     public int OwedPrunes { get; private set; }
 
-    public void RemoveNow(string profileDirectory, IReadOnlyCollection<string> ids)
+    /// <summary>What <see cref="RemoveNow"/>'s task answers (true: every store's refs went); false lets a test keep the ids on a private record.</summary>
+    public bool RemoveNowResult { get; set; } = true;
+
+    public Task<bool> RemoveNow(string profileDirectory, IReadOnlyCollection<string> ids)
     {
         lock (Records)
         {
             RemovedNow.AddRange(ids);
-            Records.RemoveAll(r => ids.Contains(r.Id));
+            if (RemoveNowResult)
+            {
+                Records.RemoveAll(r => ids.Contains(r.Id));
+            }
         }
+
+        return Task.FromResult(RemoveNowResult);
     }
 
     public void PruneOwed() => OwedPrunes++;

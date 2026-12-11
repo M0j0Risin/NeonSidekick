@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using NeonSidekick.Diagnostics;
@@ -109,8 +110,14 @@ public sealed class BrowserControlTests
 
     // ── The gate ────────────────────────────────────────────────────────────
 
-    private static BrowserNavigationGate Gate(NetworkReach reach, FetchOutcome? preflight = null, Func<Uri, bool>? own = null, TimeProvider? time = null, Action? asked = null) =>
-        new(() => reach, (_, _, _) => { asked?.Invoke(); return Task.FromResult(preflight); }, own ?? (_ => false), time ?? TimeProvider.System);
+    private static BrowserNavigationGate Gate(NetworkReach reach, FetchOutcome? preflight = null, Func<Uri, bool>? own = null, TimeProvider? time = null, Action? asked = null,
+        bool resolves = true) =>
+        new(() => reach, (_, _, _) =>
+        {
+            asked?.Invoke();
+            IReadOnlyList<IPAddress> addresses = resolves ? [IPAddress.Parse("93.184.216.34")] : [];
+            return Task.FromResult<(FetchOutcome?, IReadOnlyList<IPAddress>?)>((preflight, addresses));
+        }, own ?? (_ => false), time ?? TimeProvider.System);
 
     [Theory]
     [InlineData("http://localhost:5173/")]
@@ -171,6 +178,47 @@ public sealed class BrowserControlTests
         Assert.Equal(SettleEnd.NoAnswer, await BrowserSettle.WaitAsync(_ => Task.FromResult<SettleLook?>(null), 0, TimeProvider.System, CancellationToken.None));
     }
 
+    /// <summary>
+    /// One missed look while a page loads is its document going, not a dialog (2026-12-10, review #55); a load the gate holds keeps the settle from
+    /// ending Stayed while the user answers (review #41), and the load the yes lets through is waited for.
+    /// </summary>
+    [Fact]
+    public async Task Settle_AMissedLookWhileLoading_AndAHeldLoad_AreWaitedFor()
+    {
+        int looks = 0;
+        Assert.Equal(SettleEnd.Navigated, await BrowserSettle.WaitAsync(_ => Task.FromResult(++looks switch
+        {
+            1 => new SettleLook(1, true, "a"),
+            2 => null,
+            _ => new SettleLook(1, false, "b"),
+        }), 0, TimeProvider.System, CancellationToken.None));
+
+        looks = 0;
+        Assert.Equal(SettleEnd.Navigated, await BrowserSettle.WaitAsync(_ => Task.FromResult<SettleLook?>(++looks < 20
+            ? new SettleLook(0, false, "same", Pending: true)
+            : new SettleLook(1, false, "same")), 0, TimeProvider.System, CancellationToken.None));
+        Assert.True(looks >= 20);   // past MostWithout's 3 s and the 0.5 s window while the question was open
+    }
+
+    /// <summary>
+    /// Under lan a name spelled as the LAN's is looked up, not let through (2026-12-10, review #6); a lookup that failed is no answer and is never
+    /// kept (review #14): refused under lan, asked about under internet.
+    /// </summary>
+    [Fact]
+    public async Task TheGate_LooksUpALanSpelledNameUnderLan_AndAFailedLookupIsNoAnswer()
+    {
+        Assert.Equal(NavigationVerdict.Check, Gate(NetworkReach.LocalAreaNetwork).JudgeNow(new Uri("http://printer.local/")));
+
+        int asks = 0;
+        var lan = Gate(NetworkReach.LocalAreaNetwork, resolves: false, asked: () => asks++);
+        var url = new Uri("https://nowhere.example/");
+        Assert.Equal(NavigationVerdict.Refuse, (await lan.AdmitAsync(url, CancellationToken.None)).Verdict);
+        Assert.Equal(NavigationVerdict.Check, lan.JudgeNow(url));   // never kept
+        await lan.AdmitAsync(url, CancellationToken.None);
+        Assert.Equal(2, asks);
+        Assert.Equal(NavigationVerdict.AskLocal, (await Gate(NetworkReach.Internet, resolves: false).AdmitAsync(url, CancellationToken.None)).Verdict);
+    }
+
     // ── The tools ───────────────────────────────────────────────────────────
 
     private sealed class Asks
@@ -194,7 +242,7 @@ public sealed class BrowserControlTests
         public string? Busy { get; set; }
     }
 
-    private static (BrowserControl Control, FakeBrowserDriver Driver, Asks Asks) Control()
+    private static (BrowserControl Control, FakeBrowserDriver Driver, Asks Asks) Control(Func<Uri, string?>? open = null, bool shotFails = false)
     {
         var driver = new FakeBrowserDriver();
         var asks = new Asks();
@@ -203,11 +251,11 @@ public sealed class BrowserControlTests
             Driver = driver,
             Gate = () => new BrowserDriveGate(_ => NavigationVerdict.Go, (_, _, _) => Task.FromResult(true)),
             Admit = (url, _) => { asks.Admits.Add(url.AbsoluteUri); return Task.FromResult(asks.AdmitAnswer); },
-            Open = _ => null,
+            Open = open ?? (_ => null),
             UserPage = (url, _) => { asks.UserPages.Add(url.Host); return Task.FromResult(asks.UserPageAnswer); },
             Act = (url, what, _) => { asks.Acts.Add(url.Host + " " + what); return Task.FromResult(asks.ActAnswer); },
             Secret = (url, field, _) => { asks.Secrets.Add(url.Host + " " + field); return Task.FromResult(asks.SecretAnswer); },
-            SaveShot = (shot, _) => Task.FromResult<ImageAttachment?>(new ImageAttachment("browser-1.jpg", shot.Jpeg, ImageFile.Jpeg, shot.Width, shot.Height) { Screen = true }),
+            SaveShot = (shot, _) => Task.FromResult<ImageAttachment?>(shotFails ? null : new ImageAttachment("browser-1.jpg", shot.Jpeg, ImageFile.Jpeg, shot.Width, shot.Height) { Screen = true }),
             Unavailable = () => asks.Busy,
             Time = TimeProvider.System,
         });
@@ -277,15 +325,31 @@ public sealed class BrowserControlTests
     public async Task Click_ADeniedAct_SendsNothing()
     {
         var (control, driver, asks) = Control();
+        await Call(new BrowserReadTool(control));
         asks.ActAnswer = BrowserControlText.Denied;
         Assert.Equal(BrowserControlText.Denied, await Call(new BrowserClickTool(control), ("element", 1)));
         Assert.Empty(driver.Inputs);
+    }
+
+    /// <summary>A number no list gave is refused with the list, and nothing asked or sent (2026-12-10, review #65); listed, the same number works.</summary>
+    [Fact]
+    public async Task Click_ANumberNoListGave_IsRefusedWithTheList()
+    {
+        var (control, driver, asks) = Control();
+        string answer = (string)(await Call(new BrowserClickTool(control), ("element", 1)))!;
+        Assert.StartsWith(BrowserControlText.NotListed(1), answer, StringComparison.Ordinal);
+        Assert.Contains("[1] link ⟪More information⟫", answer, StringComparison.Ordinal);
+        Assert.Empty(asks.Acts);
+        Assert.Empty(driver.Inputs);
+        await Call(new BrowserClickTool(control), ("element", 1));   // the refusal's list gave it
+        Assert.Single(driver.Inputs);
     }
 
     [Fact]
     public async Task Click_ALinkToAnotherSite_IsJudgedFirst_AndARefusalSendsNothing()
     {
         var (control, driver, asks) = Control();
+        await Call(new BrowserReadTool(control));
         driver.Target = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"","r":"link","n":"Admin","h":"http://192.168.1.1/","a":"","m":"","d":false}""";
         asks.AdmitAnswer = BrowserControlText.Denied;
         string answer = (string)(await Call(new BrowserClickTool(control), ("element", 1)))!;
@@ -298,6 +362,7 @@ public sealed class BrowserControlTests
     public async Task Click_AChangedPage_ACoveredOne_AFileField_SendNothing()
     {
         var (control, driver, _) = Control();
+        await Call(new BrowserReadTool(control));
         driver.Target = """{"ok":false,"why":"changed"}""";
         Assert.StartsWith(BrowserControlText.Changed, (string)(await Call(new BrowserClickTool(control), ("element", 1)))!, StringComparison.Ordinal);
         driver.Target = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":true,"f":"","r":"button","n":"Buy","h":"","a":"","m":"","d":false}""";
@@ -305,6 +370,114 @@ public sealed class BrowserControlTests
         driver.Target = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"file","r":"input:file","n":"Upload","h":"","a":"","m":"","d":false}""";
         Assert.Equal(BrowserControlText.FileField, await Call(new BrowserClickTool(control), ("element", 1)));
         Assert.Empty(driver.Inputs);
+    }
+
+    /// <summary>
+    /// A load between the read before the question and the input sends nothing and lists the page again (2026-12-10, review #34); keys that went
+    /// partly say what went and that the rest didn't (review #61); each act's window is closed once it settles (review #7).
+    /// </summary>
+    [Fact]
+    public async Task ALoadDuringTheAsk_SendsNothing_APartialKeyRunSaysSo_AndTheActEnds()
+    {
+        var (control, driver, _) = Control();
+        await Call(new BrowserReadTool(control));
+        driver.Target = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"text","r":"input:text","n":"Search","h":"","a":"","m":"","d":false}""";
+        driver.LoadDuringAsk = true;
+        string moved = (string)(await Call(new BrowserTypeTool(control), ("text", "neon"), ("element", 1)))!;
+        Assert.StartsWith(BrowserControlText.PageMarker + BrowserControlText.PageChanged, moved, StringComparison.Ordinal);
+        Assert.Contains("[1] link", moved, StringComparison.Ordinal);
+        Assert.Empty(driver.Inputs);
+
+        driver.AcceptInputs = 1;
+        string partly = (string)(await Call(new BrowserKeyTool(control), ("key", "Tab"), ("times", 3)))!;
+        Assert.Single(driver.Inputs);
+        Assert.Contains(BrowserControlText.RestNotSent(BrowserControlText.PageChanged), partly, StringComparison.Ordinal);
+        Assert.Equal(2, driver.ActsEnded);   // the refused input's, then the partial run's
+    }
+
+    /// <summary>A refused load and a cancelled download reach the next answer once (2026-12-10, review #40), not emptied by the settle's looks.</summary>
+    [Fact]
+    public async Task RefusedLoads_ReachTheNextAnswer_Once()
+    {
+        var (control, driver, _) = Control();
+        await Call(new BrowserReadTool(control));
+        driver.Refused.Add("http://192.168.1.1/admin");
+        driver.DownloadsCancelled = 1;
+        string first = (string)(await Call(new BrowserClickTool(control), ("element", 1)))!;
+        Assert.Contains("192.168.1.1/admin", first, StringComparison.Ordinal);
+        Assert.Contains(BrowserControlText.DownloadsCancelled(1), first, StringComparison.Ordinal);
+        Assert.DoesNotContain("192.168.1.1", (string)(await Call(new BrowserReadTool(control)))!, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// An act that lands on a page the model may not use (the user's, and the user says no) answers what it did, with no address and no list,
+    /// and ends the drive (2026-12-10, review #1, #7).
+    /// </summary>
+    [Fact]
+    public async Task AnActThatLandsOnTheUsersPage_AsksBeforeShowingIt()
+    {
+        var (control, driver, asks) = Control();
+        await Call(new BrowserReadTool(control));
+        asks.UserPageAnswer = BrowserControlText.Denied;
+        driver.Answer = _ =>
+        {
+            if (driver.Inputs.Count > 0)
+            {
+                driver.OpenedByModel = false;   // the act's load reached a page the user had before
+            }
+
+            return null;
+        };
+        string answer = (string)(await Call(new BrowserClickTool(control), ("element", 1)))!;
+        Assert.Contains(BrowserControlText.ReachedNotShown, answer, StringComparison.Ordinal);
+        Assert.EndsWith(BrowserControlText.Denied, answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("Elements in view", answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("URL:", answer, StringComparison.Ordinal);
+        Assert.Equal(1, driver.Ends);
+    }
+
+    /// <summary>
+    /// A form that posts, on this site too, is judged before the click and let through once (2026-12-10, review #3, #33, #38), so its load keeps
+    /// its body and isn't asked about again.
+    /// </summary>
+    [Fact]
+    public async Task APostingForm_IsJudgedFirst_AndLetThroughOnce()
+    {
+        var (control, driver, asks) = Control();
+        await Call(new BrowserReadTool(control));
+        driver.Target = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"","r":"button","n":"Sign in","h":"","a":"https://example.com/login","m":"post","s":true,"d":false}""";
+        await Call(new BrowserClickTool(control), ("element", 1));
+        Assert.Equal(["https://example.com/login"], asks.Admits);
+        Assert.Equal(["https://example.com/login"], driver.AdmittedOnce.Select(u => u.AbsoluteUri));
+        Assert.Single(driver.Inputs);
+    }
+
+    /// <summary>A key that edits a focused password field asks every time, as typing does (2026-12-10, review #56); a move key asks the act's question.</summary>
+    [Fact]
+    public async Task AKeyOnAPasswordField_AsksTheSecretQuestion()
+    {
+        var (control, driver, asks) = Control();
+        driver.Focus = """{"ok":true,"f":"password","r":"input:password","n":"Password","a":"","m":""}""";
+        await Call(new BrowserKeyTool(control), ("key", "Space"));
+        await Call(new BrowserKeyTool(control), ("key", "Backspace"));
+        Assert.Equal(["example.com password", "example.com password"], asks.Secrets);
+        await Call(new BrowserKeyTool(control), ("key", "Tab"));
+        Assert.Equal(["example.com press keys"], asks.Acts);
+    }
+
+    /// <summary>An open the window refuses undoes the drive's let-through (2026-12-10, review #23); a screenshot not saved is none to click on (review #45).</summary>
+    [Fact]
+    public async Task ARefusedOpen_IsUndone_AndAnUnsavedShotIsNone()
+    {
+        var (control, driver, _) = Control(open: _ => "busy");
+        string answer = await control.OpenAsync(new Uri("https://example.org/"), CancellationToken.None);
+        Assert.Equal(BrowserControlText.NotOpened("https://example.org/", "busy"), answer);
+        Assert.Equal(1, driver.OpensCancelled);
+
+        var (shots, shotDriver, _) = Control(shotFails: true);
+        Assert.Equal(BrowserControlText.ShotNotSaved, await Call(new BrowserScreenshotTool(shots)));
+        Assert.Equal(BrowserControlText.NoShot, await Call(new BrowserClickTool(shots), ("x", 10.0), ("y", 10.0)));
+        Assert.Empty(shotDriver.Inputs);
     }
 
     [Fact]
@@ -319,12 +492,17 @@ public sealed class BrowserControlTests
         await Call(new BrowserClickTool(control), ("x", 640.0), ("y", 360.0));
         var tap = Assert.Single(driver.Inputs);
         Assert.Equal((0.5, 0.5), (tap.X, tap.Y));
+
+        // A scroll moves what the screenshot showed (review #45): its points are gone with it.
+        await Call(new BrowserScrollTool(control), ("direction", "down"));
+        Assert.Equal(BrowserControlText.NoShot, await Call(new BrowserClickTool(control), ("x", 640.0), ("y", 360.0)));
     }
 
     [Fact]
     public async Task Type_APasswordField_AsksEveryTime_AndTheTextNeverReachesTheLog()
     {
         var (control, driver, asks) = Control();
+        await Call(new BrowserReadTool(control));
         driver.Target = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"password","r":"input:password","n":"Password","h":"","a":"","m":"","d":false}""";
         var heard = new List<string>();
         void Heard(DiagnosticEvent e) => heard.Add(e.Message);
@@ -430,6 +608,32 @@ public sealed class BrowserControlTests
         Assert.Equal(BrowserControlText.PageMarker + "Clicked one\n" + BrowserControlText.Superseded, ((FunctionResultContent)stubbed[1].Contents[0]).Result);
         Assert.Equal("not a page\nsecond line", ((FunctionResultContent)stubbed[3].Contents[0]).Result);
         Assert.Equal(page2, ((FunctionResultContent)stubbed[5].Contents[0]).Result);
+        Assert.Equal(0, ConversationCompactor.StubSupersededBrowserPages(stubbed).Stubbed);
+    }
+
+    /// <summary>
+    /// An older answer whose first line holds a fence keeps the note on its stub (2026-12-10, review #12); every page answer of the newest round
+    /// stays whole (review #44).
+    /// </summary>
+    [Fact]
+    public void AFencedFirstLine_KeepsTheNote_AndTheNewestRoundStaysWhole()
+    {
+        static ChatMessage Call(string id) => new(ChatRole.Assistant, [new FunctionCallContent(id, "browser_click")]);
+        string fenced = BrowserControlText.PageMarker + "Clicked ⟪Sign in⟫ on example.com\nTitle: ⟪A⟫" + "\n" + UntrustedText.QuoteNote;
+        string click = BrowserControlText.PageMarker + "Clicked two\nTitle: ⟪B⟫";
+        string read = BrowserControlText.PageMarker + "Read the page\nTitle: ⟪B⟫";
+        var messages = new List<ChatMessage>
+        {
+            Call("1"), new(ChatRole.Tool, [new FunctionResultContent("1", fenced)]),
+            new(ChatRole.Assistant, [new FunctionCallContent("2", "browser_click"), new FunctionCallContent("3", "browser_read")]),
+            new(ChatRole.Tool, [new FunctionResultContent("2", click), new FunctionResultContent("3", read)]),
+        };
+        var (stubbed, count) = ConversationCompactor.StubSupersededBrowserPages(messages);
+        Assert.Equal(1, count);
+        string stub = (string)((FunctionResultContent)stubbed[1].Contents[0]).Result!;
+        Assert.Equal(UntrustedText.WithNote(BrowserControlText.PageMarker + "Clicked ⟪Sign in⟫ on example.com\n" + BrowserControlText.Superseded), stub);
+        Assert.EndsWith(UntrustedText.QuoteNote, stub, StringComparison.Ordinal);
+        Assert.Equal([click, read], stubbed[3].Contents.Cast<FunctionResultContent>().Select(r => (string)r.Result!));
         Assert.Equal(0, ConversationCompactor.StubSupersededBrowserPages(stubbed).Stubbed);
     }
 

@@ -832,7 +832,8 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
     {
         if (!mainFrame)
         {
-            return MacNavigationPolicy.Allow;   // frames go where they go, as on Windows
+            // Frames go where they go, but while driven they are held by the gate as on Windows (2026-12-10, review #5).
+            return download || DriveFrameAllows(url) ? MacNavigationPolicy.Allow : MacNavigationPolicy.Cancel;
         }
 
         if (url is not null && url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
@@ -910,7 +911,11 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         return MacNavigationPolicy.Download;
     }
 
-    public void Started() => RefreshBar();
+    public void Started()
+    {
+        DriveStarted();   // the driven count, one per main-frame load (2026-12-10, review #43)
+        RefreshBar();
+    }
 
     public void Finished()
     {

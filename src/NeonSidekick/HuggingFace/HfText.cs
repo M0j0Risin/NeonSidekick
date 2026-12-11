@@ -536,6 +536,18 @@ public static class HfText
     /// <summary>A weights file without a size or SHA-256 (not stored in LFS). Pinned.</summary>
     public const string InstallNoHash = "a weights file has no SHA-256 to check a download against";
 
+    /// <summary>A projector or drafter picked without a size or SHA-256 (2026-12-10, review #10): named, since the weights' line says weights.</summary>
+    public static string InstallSideNoHash(string file) => file + " has no SHA-256 to check a download against";
+
+    /// <summary>A quant only a llama.cpp fork runs (2026-12-10, review #52): the app's runtime can't load it.</summary>
+    public const string InstallForkOnly = "this quant " + ForkOnlyNote + ", which the app doesn't run";
+
+    /// <summary>An NVFP4 build on a Mac (2026-12-10, review #64): the built-in catalog leaves these out there too.</summary>
+    public const string InstallNvfp4OnMac = "an NVFP4 build doesn't run on a Mac";
+
+    /// <summary>A build whose weights a built-in model already has (2026-12-10, review #31): your catalog would leave it out at load.</summary>
+    public const string InstallBuiltInWeights = "these weights are a built-in model's: open it from the embedded catalog";
+
     /// <summary>The Files tab's install button (Alt+I) and the review page's own. Pinned.</summary>
     public const string InstallButton = "⬇ install";
 

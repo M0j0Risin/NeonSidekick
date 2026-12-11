@@ -58,7 +58,29 @@ public static class BrowserControlText
 
     public const string NotAField = "That element takes no typing.";
 
-    public static string HostChanged(string host) => $"The page moved to another site before the input went, so nothing was sent (it had been on {host}).";
+    public static string HostChanged(string host) => HostChangedLead + $" before the input went, so nothing was sent (it had been on {host}).";
+
+    private const string HostChangedLead = "The page moved to another site";
+
+    /// <summary>A page load on the same site while the act's question was open (2026-12-10, review #34): nothing sent, the page listed again.</summary>
+    public const string PageChanged = "A new page loaded while the question was open, so nothing was sent. Here it is now:";
+
+    /// <summary>Whether an input's refusal says the page moved on (<see cref="HostChanged"/>, <see cref="PageChanged"/>): the answer lists the page again.</summary>
+    public static bool Moved(string? why) =>
+        why is not null && (why.StartsWith(HostChangedLead, StringComparison.Ordinal) || why == PageChanged);
+
+    /// <summary>Keys or typing that went partly (2026-12-10, review #61): what went is said first, then why the rest didn't.</summary>
+    public static string RestNotSent(string why) => "The rest wasn't sent: " + why;
+
+    /// <summary>A number no list gave (2026-12-10, review #65): its fingerprint can't be checked, so nothing is done.</summary>
+    public static string NotListed(int index) =>
+        $"[{index.ToString(CultureInfo.InvariantCulture)}] wasn't in a list you read, so nothing was done. Here is the list:";
+
+    /// <summary>A screenshot that couldn't be saved (2026-12-10, review #45): none taken, so no point of it is clicked on.</summary>
+    public const string ShotNotSaved = "The screenshot couldn't be saved (the log says why), so there is none to click on.";
+
+    /// <summary>The page an act reached is one the model may not use (2026-12-10, review #1): neither its address nor its list is shown.</summary>
+    public const string ReachedNotShown = "the page it reached isn't one the model may use, so it isn't shown.";
 
     public const string Denied = "The user denied it: don't retry unless the user asks.";
 

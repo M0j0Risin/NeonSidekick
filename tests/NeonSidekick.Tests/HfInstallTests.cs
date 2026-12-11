@@ -150,6 +150,64 @@ public sealed class HfInstallTests
         Assert.Equal((HfSamplingFrom.LlamaDefaults, HfText.LlamaDefaultsName), (none.From, none.Name));
     }
 
+    /// <summary>
+    /// A header's values are read as a server's are (2026-12-10, review #63): one out of its field's range, not finite, or a top_k too big for an
+    /// int is left out, not saved as it came.
+    /// </summary>
+    [Fact]
+    public void TheGgufsOwnValues_OutOfRange_AreLeftOut()
+    {
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "llama")
+            .F32("general.sampling.temp", 1e30f)
+            .F32("general.sampling.top_p", float.NaN)
+            .U64("general.sampling.top_k", 3_000_000_000)
+            .F32("general.sampling.min_p", 0.05f)
+            .Header();
+        var set = HfInstall.FromGguf(header)!;
+        Assert.Equal((null, null, null, 0.05), (set.Temperature, set.TopP, set.TopK, set.MinP));
+
+        var none = new HfTestData.Gguf().Str("general.architecture", "llama").F32("general.sampling.temp", float.PositiveInfinity).Header();
+        Assert.Null(HfInstall.FromGguf(none));
+    }
+
+    /// <summary>
+    /// A fork-only quant is refused (2026-12-10, review #52), and a picked projector or drafter without a hash is named (review #10); the page
+    /// offers only side files a download can be checked against.
+    /// </summary>
+    [Fact]
+    public void AForkOnlyQuant_AndAnUncheckableSideFile_AreRefused()
+    {
+        var repo = HfTestData.Repo("acme/Tern-GGUF", [
+            new HfFile("Tern-Q2_0.gguf", 4_000, ShaA),
+            new HfFile("Tern-Q4_K_M.gguf", 4_000, ShaB),
+            new HfFile("mmproj-F16.gguf", 900, null),
+        ]) with { Revision = Commit };
+        Assert.Equal(HfText.InstallForkOnly, HfInstall.Problem(repo, Quant(repo, "Q2_0"), HfLocal.None));
+
+        var quant = Quant(repo, "Q4_K_M");
+        var sampling = HfInstall.Defaults();
+        var plan = new HfInstallPlan(repo, quant, "Tern", "tern-q4", repo.Quants.Mmproj[0], null, sampling);
+        Assert.False(HfInstall.Checkable(repo.Quants.Mmproj[0]));
+        Assert.Equal(HfText.InstallSideNoHash("mmproj-F16.gguf"), HfInstall.PlanProblem(plan, HfLocal.None));
+        Assert.Null(HfInstall.PlanProblem(plan with { Vision = null }, HfLocal.None));
+    }
+
+    /// <summary>An NVFP4 build's entry marks the build, not the file (2026-12-10, review #64), so a second quant in the same repository stays plain.</summary>
+    [Fact]
+    public void AnNvfp4Entry_MarksItsBuildOnly()
+    {
+        var repo = HfTestData.Repo("acme/Acme-NVFP4", [new HfFile("Acme-NVFP4.gguf", 4_000, ShaA)]) with { Revision = Commit };
+        var plan = new HfInstallPlan(repo, Quant(repo, "NVFP4"), "Acme", "acme-nvfp4", null, null, HfInstall.Defaults());
+        var entry = HfInstall.Entry(plan);
+
+        Assert.Null(entry.Nvfp4);
+        Assert.True(Assert.Single(entry.Builds).Nvfp4);
+        Assert.Null(HfInstall.Entry(Plan(Acme(), "Q4_K_M")).Builds[0].Nvfp4);
+    }
+
+    private static HfInstallPlan Plan(HfRepo repo, string label) => new(repo, Quant(repo, label), "Acme 7B", "acme-q4", null, null, HfInstall.Defaults());
+
     [Fact]
     public void TheGgufsOwnValues_AndAGenerationConfig_ReadAsSets()
     {

@@ -317,11 +317,11 @@ public static class PrivateRecordSweep
             return null;
         }
 
-        // The checkpoints first, whatever Private pictures says, as an end's are; with no store the ids stay on the record.
+        // The checkpoints first, whatever Private pictures says, as an end's are; with no store, or one that couldn't remove them all
+        // (2026-12-10, review #20), the ids stay on the record.
         var ids = record.Checkpoints.Where(id => id.Length > 0).Distinct(StringComparer.Ordinal).ToList();
-        if (ids.Count > 0 && checkpoints is { } store)
+        if (ids.Count > 0 && checkpoints is { } store && await store.RemoveNow(profileDirectory, ids).ConfigureAwait(false))
         {
-            store.RemoveNow(profileDirectory, ids);
             ids = [];
         }
 
@@ -356,8 +356,13 @@ public static class PrivateRecordSweep
             bool? answer = ask is null ? null : await ask(pictures, pdfs).ConfigureAwait(false);
             if (answer is null)
             {
-                // Nobody to ask: the pictures and the record wait for a start that can (the checkpoints already went).
+                // Nobody to ask: the pictures and the record wait for a start that can (the checkpoints already went). The temp copies, spill logs
+                // and owed files go now all the same, as the doc says they always do (2026-12-10, review #25); what fails stays owed.
+                var left = conversation.DeleteFiles(deletePictures: false, isOpen);
                 DiagnosticLog.Info(PrivateText.Category, PrivateText.SweepLeftLogLine(pictures, pdfs));
+                record.TempCopies = [];
+                record.SpillLogs = [];
+                record.Owed = [.. left.Failed.Distinct(StringComparer.OrdinalIgnoreCase)];
                 record.Checkpoints = ids;
                 PrivateRecord.Write(path, record);
                 return null;

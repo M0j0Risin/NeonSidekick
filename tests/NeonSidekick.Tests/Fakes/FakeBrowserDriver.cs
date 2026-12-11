@@ -32,6 +32,28 @@ public sealed class FakeBrowserDriver : IBrowserDriver
 
     public int Ends { get; private set; }
 
+    /// <summary>The act windows closed (<see cref="IBrowserDriver.EndAct"/>) and the opens undone (<see cref="IBrowserDriver.CancelOpen"/>).</summary>
+    public int ActsEnded { get; private set; }
+
+    public int OpensCancelled { get; private set; }
+
+    /// <summary>The targets let through once (<see cref="IBrowserDriver.AdmitOnce"/>).</summary>
+    public List<Uri> AdmittedOnce { get; } = new();
+
+    /// <summary>The page loads refused and downloads cancelled the next take reports (2026-12-10, review #40), emptied by it.</summary>
+    public List<string> Refused { get; } = new();
+
+    public int DownloadsCancelled { get; set; }
+
+    /// <summary>A held load waits (the settle's <see cref="BrowserDriveState.Pending"/>).</summary>
+    public bool Pending { get; set; }
+
+    /// <summary>A page load begins between the read before the ask and the input: the input refuses as a driver does (review #34).</summary>
+    public bool LoadDuringAsk { get; set; }
+
+    /// <summary>Inputs the fake sends before it refuses the rest as a moved page would (null: all of them).</summary>
+    public int? AcceptInputs { get; set; }
+
     public bool Driving { get; private set; }
 
     /// <summary>Run after each input and Back: a screen test steps its manual clock through the settling that follows.</summary>
@@ -82,7 +104,21 @@ public sealed class FakeBrowserDriver : IBrowserDriver
     }
 
     public Task<BrowserDriveState?> StateAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<BrowserDriveState?>(Closed ? BrowserDriveState.Gone : Driving ? new BrowserDriveState(Url, Title, false, true, Navigations, OpenedByModel, [], 0, false) : null);
+        Task.FromResult<BrowserDriveState?>(Closed ? BrowserDriveState.Gone : Driving ? new BrowserDriveState(Url, Title, false, true, Navigations, OpenedByModel, Pending, false) : null);
+
+    public Task<BrowserDriveEvents> TakeEventsAsync(CancellationToken cancellationToken)
+    {
+        var taken = new BrowserDriveEvents([.. Refused], DownloadsCancelled);
+        Refused.Clear();
+        DownloadsCancelled = 0;
+        return Task.FromResult(taken);
+    }
+
+    public void AdmitOnce(Uri url) => AdmittedOnce.Add(url);
+
+    public void EndAct() => ActsEnded++;
+
+    public void CancelOpen() => OpensCancelled++;
 
     public Task<string?> EvaluateAsync(string script, CancellationToken cancellationToken)
     {
@@ -105,10 +141,31 @@ public sealed class FakeBrowserDriver : IBrowserDriver
     public Task<BrowserShot?> ScreenshotAsync(int maxWidth, CancellationToken cancellationToken) =>
         Task.FromResult<BrowserShot?>(new BrowserShot([0xFF, 0xD8, 0xFF, 0xD9], 1280, 720));
 
-    public Task<string?> InputAsync(BrowserInput input, string expectedHost, CancellationToken cancellationToken)
+    public Task<string?> InputAsync(BrowserInput input, string expectedSite, int expectedNavigations, CancellationToken cancellationToken)
     {
+        if (LoadDuringAsk)
+        {
+            LoadDuringAsk = false;
+            Navigations++;
+        }
+
+        if (expectedNavigations != Navigations)
+        {
+            return Task.FromResult<string?>(BrowserControlText.PageChanged);
+        }
+
+        if (AcceptInputs is { } left)
+        {
+            if (left <= 0)
+            {
+                return Task.FromResult<string?>(BrowserControlText.PageChanged);
+            }
+
+            AcceptInputs = left - 1;
+        }
+
         Inputs.Add(input);
-        Hosts.Add(expectedHost);
+        Hosts.Add(expectedSite);
         Sent?.Invoke();
         if (input.Kind == BrowserInputKind.Tap && NavigatesTo is { } next)
         {

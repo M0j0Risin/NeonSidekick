@@ -83,6 +83,31 @@ public sealed class IsolatedPythonStartupTests : IDisposable
         Assert.False(File.Exists(Path.Combine(outside, IsolatedPythonStartup.FileName)));
     }
 
+    /// <summary>
+    /// The checked write (2026-12-10, review #17): a link planted after the links were taken out is refused by the open handle's own path, and
+    /// the file it leads to keeps its text; a write inside replaces shorter text whole and sets the time on the handle.
+    /// </summary>
+    [WindowsFact]
+    public void ContainerFileWrite_RefusesAHandleThatLeadsOut_AndWritesInside()
+    {
+        string outside = Path.Combine(_base, "outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "ignore"), "theirs");
+        string link = Path.Combine(_container, "git");
+        Junction.Make(link, outside);
+
+        Assert.Throws<IOException>(() => ContainerFileWrite.Write(_container, Path.Combine(link, "ignore"), "ours"u8));
+        Assert.Equal("theirs", File.ReadAllText(Path.Combine(outside, "ignore")));
+
+        string inside = Path.Combine(_container, "own.txt");
+        File.WriteAllText(inside, "a much longer text than the next");
+        var stamp = new DateTime(2021, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        Assert.True(ContainerFileWrite.Write(_container, inside, "short"u8, stamp));
+        Assert.Equal("short", File.ReadAllText(inside));
+        Assert.Equal(stamp, File.GetLastWriteTimeUtc(inside));
+        Assert.False(ContainerFileWrite.Write(_container, inside, "short"u8));   // the same bytes: not written again
+    }
+
     [Fact]
     public void PathFor_PutsOursFirst_ThenTheLaunchsOwn()
     {

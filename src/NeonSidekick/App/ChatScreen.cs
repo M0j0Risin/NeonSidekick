@@ -1631,7 +1631,8 @@ internal sealed partial class ChatScreen
         _jobs = new BackgroundJobs(SignalAlert, time);
         _timerTools = TimerTools(_timers);
         _browserControl = MakeBrowserControl();   // the drive under Web browser open browser-control (2026-12-09, the twinkling-stream plan's Item #1)
-        _webTools = WebTools(_web, _files, _effective, SolveBotCheckAsync, WebLinkHooksFor(), _browserWindow is null ? null : url => OpenForTool(url), OpenYouTubeForToolAsync, _browserControl);
+        _webTools = WebTools(_web, _files, _effective, SolveBotCheckAsync, WebLinkHooksFor(), _browserWindow is null ? null : url => OpenForTool(url), OpenYouTubeForToolAsync, _browserControl,
+            () => BrowserControlOffered(_effective()));   // a lambda: the pane is made after the tools (review #60)
         // The git tools (2026-09-20) sit on the same sandbox: the repository is looked for from a sandbox path, never above the root.
         _git = new GitAccess(_files, time);
         _auditCommits = new AuditCommitList(() => _git.ResolveCommit("", GitAccess.Head).Sha, count => _git.Log("", GitAccess.Head, count));
@@ -8343,13 +8344,14 @@ internal sealed partial class ChatScreen
     /// <see cref="WebToolsFor"/>); <paramref name="openInWindow"/> is where <c>open_url</c> puts a link under <c>Web browser open</c>
     /// <c>browser-window</c> (the screen on Windows; null keeps the default browser).
     /// </summary>
-    public static IReadOnlyList<AIFunction> WebTools(WebAccess web, WorkingDirectory files, Func<AppSettingsData> effective, BotCheckSolver? botCheck = null, WebLinkHooks? links = null, Func<Uri, string?>? openInWindow = null, Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? openYouTube = null, BrowserControl? browserControl = null)
+    public static IReadOnlyList<AIFunction> WebTools(WebAccess web, WorkingDirectory files, Func<AppSettingsData> effective, BotCheckSolver? botCheck = null, WebLinkHooks? links = null, Func<Uri, string?>? openInWindow = null, Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? openYouTube = null, BrowserControl? browserControl = null,
+        Func<bool>? browserControlOffered = null)
     {
         var tools = new List<AIFunction>
         {
             new WebSearchTool(web, effective),
             new WebFetchTool(web, effective, botCheck),
-            new OpenUrlTool(web, effective, openInWindow, openYouTube, browserControl),   // YouTube's links first where YouTube open links in says (2026-10-16)
+            new OpenUrlTool(web, effective, openInWindow, openYouTube, browserControl, browserControlOffered),   // YouTube's links first where YouTube open links in says (2026-10-16)
         };
         if (links is not null)
         {
@@ -10690,7 +10692,11 @@ internal sealed partial class ChatScreen
     {
         var set = new List<string>();
         var unset = new List<string>();
-        (llmSet ? set : unset).Add(LlmKeyName);
+        if (llmSet)
+        {
+            set.Add(LlmKeyName);   // never "cleared" (2026-12-10, review #19): the merge keeps a target's server keys the source lacks
+        }
+
         (claudeSet ? set : unset).Add(AnthropicKeyName);
         (openAISet ? set : unset).Add(OpenAIKeyName);
         (haSet ? set : unset).Add(HomeAssistantKeyName);
@@ -10717,8 +10723,9 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The keys copied as stored, mirrored: a key unset in <paramref name="from"/> clears <paramref name="to"/>'s. A <c>dpapi:</c>
     /// value reads the same in any profile of this Windows user on this machine, as <see cref="Profiles.KeepOnReset"/> already relies on.
-    /// The LLM server keys merge by URL (2026-12-09, Item #6): a server the target lacks is added with its key, one it has takes the source's
-    /// key or loses its own when the source's has none, and the target's other servers stay; the pending key travels with them.
+    /// The LLM server keys merge by URL (2026-12-09, Item #6): a server the target lacks is added when the source keys it, one it has takes the
+    /// source's key when there is one, and the target's other servers and keys stay (2026-12-10, review #19, #54: the words named them cleared,
+    /// and a keyless or same-named entry was copied whole); the pending key travels only when the source has one.
     /// The values are never shown or logged.
     /// </summary>
     public static void CopyKeys(AppSettingsData from, AppSettingsData to)
@@ -10726,7 +10733,11 @@ internal sealed partial class ChatScreen
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
         to.LlmServers = MergedServerKeys(from.LlmServers, to.LlmServers);
-        to.LlmServersPendingKey = from.LlmServersPendingKey;
+        if (!string.IsNullOrWhiteSpace(from.LlmServersPendingKey))
+        {
+            to.LlmServersPendingKey = from.LlmServersPendingKey;
+        }
+
         to.AnthropicApiKey = from.AnthropicApiKey;
         to.OpenAIApiKey = from.OpenAIApiKey;
         to.HomeAssistantToken = from.HomeAssistantToken;
@@ -10746,17 +10757,22 @@ internal sealed partial class ChatScreen
         var merged = to is null ? new List<SelfHostedServer>() : [.. to];
         foreach (var entry in from)
         {
+            bool keyed = !string.IsNullOrWhiteSpace(entry.ApiKey) && entry.ApiKey.Trim() != LlmEndpoint.DefaultApiKey;
             if (SelfHostedServers.Find(merged, entry.Url) is { } there)
             {
-                merged[merged.IndexOf(there)] = there with { ApiKey = string.IsNullOrWhiteSpace(entry.ApiKey) ? null : entry.ApiKey };
+                if (keyed)
+                {
+                    merged[merged.IndexOf(there)] = there with { ApiKey = entry.ApiKey };
+                }
             }
-            else
+            else if (keyed)
             {
-                merged.Add(entry);
+                // A name the target already uses for another server is left off (the list's rule, SelfHostedServers.NameProblem).
+                merged.Add(SelfHostedServers.NameProblem(entry.Name, merged, null) is null ? entry : entry with { Name = null });
             }
         }
 
-        return merged;
+        return to is null && merged.Count == 0 ? null : merged;
     }
 
     /// <summary>
@@ -13838,6 +13854,7 @@ internal sealed partial class ChatScreen
             // setup holds the loop (a zero grace: their ends are quiet and print at the loop top). Voice (Whisper can take VRAM) and MCP after.
             await ConnectSpeechAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
             bool connectPage = await ConnectLlmCoreAsync(cancellationToken, quiet: true, startup: true).ConfigureAwait(false);
+            await AskKeyAfterConnectAsync(cancellationToken).ConfigureAwait(false);   // a saved server's 401 (2026-12-10, review #50)
             await ConnectVoiceAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
             await ConnectMcpAsync(cancellationToken, grace: SetupGrace).ConfigureAwait(false);
             // The splash drawn first fitted again over what the connects wrote under it (2026-10-11; drawn here until then, so a
@@ -15591,7 +15608,8 @@ internal sealed partial class ChatScreen
             // for the servers that did, or when only embedded rows stand; ESC takes the first server that answered, never a
             // embedded model — starting one loads gigabytes, which only a pick should do.
             // A chosen container's row (2026-10-02) is no answer either: ESC never starts one.
-            var answered = servers.Where(s => !EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl) && !DockerEndpoint.IsDocker(s.BaseUrl)).ToList();
+            // A saved server that didn't answer is listed (a row to fix) but is no answer (2026-12-10, review #2).
+            var answered = servers.Where(s => !EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl) && !DockerEndpoint.IsDocker(s.BaseUrl) && s.Result.Exists).ToList();
             var picked = answered.Count > 1 || startup || answered.Count == 0
                 ? await _menu.PickServerAsync(servers, null, SettingsMenu.StartupServerTitle, cancellationToken).ConfigureAwait(false)
                 : null;
@@ -15618,10 +15636,33 @@ internal sealed partial class ChatScreen
             LlmEndpoint endpoint;
             if (picked is null)
             {
-                endpoint = LlmEndpointProbe.Endpoint(answered[0], Llm.ApiKeys.For(effective, answered[0].BaseUrl), ConfiguredModel(effective), configured: false);
+                // Esc or the one answer: the first that needs no key, else the first that does (2026-12-10, review #2, #47), which goes through the
+                // key question as a pick would (review #29); the server settled on gets the variable (review #36).
+                var first = LlmEndpointProbe.FirstUsable(answered)!;
+                if (first.Result.NeedsKey)
+                {
+                    if (await ResolveServerPickAsync(first, cancellationToken).ConfigureAwait(false) is not { } keyed)
+                    {
+                        ReportLlm(quiet);
+                        return _session.Endpoint is null;
+                    }
+
+                    first = keyed;
+                }
+
+                effective = _effective();
+                endpoint = LlmEndpointProbe.Endpoint(first, Llm.ApiKeys.For(effective, first.BaseUrl, chosen: true), ConfiguredModel(effective), configured: false);
             }
             else
             {
+                // The 401 question for a pick that wants a key (2026-12-10, review #29), as /server asks it; Esc there connects nothing.
+                if (await ResolveServerPickAsync(picked, cancellationToken).ConfigureAwait(false) is not { } ready)
+                {
+                    ReportLlm(quiet);
+                    return _session.Endpoint is null;
+                }
+
+                picked = ready;
                 // /server's walk (2026-09-23, the user's call): the URL saved, then the model over the list the
                 // discovery already holds, then the reasoning level — one connect after, no second request.
                 _menu.SaveServer(picked.BaseUrl);
@@ -16157,9 +16198,10 @@ internal sealed partial class ChatScreen
             if (ReferenceEquals(choice, SettingsMenu.ManageServersRow))
             {
                 // The list (2026-12-09, Item #6); Esc goes back to the picker, re-listed. A server used from it connects.
-                string before = _settings.Current.LlmUrl;
+                // A reconnect only when the server in use or its key changed (2026-12-10, review #18): adding or naming another one leaves it alone.
+                var before = _menu.ServerInUse();
                 await _menu.EditLlmServersAsync(cancellationToken, ServerListCrumb).ConfigureAwait(false);
-                if (!string.Equals(before, _settings.Current.LlmUrl, StringComparison.Ordinal) && _overriddenBy(SettingsField.LlmUrl) is null)
+                if (_menu.ServerInUse() != before && _overriddenBy(SettingsField.LlmUrl) is null)
                 {
                     await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
                     return;
@@ -16175,11 +16217,8 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            if (SettingsMenu.DockerRowOnPort([choice], _session.ShownBaseUrl) is not null)
+            if (KeepsServerInUse(choice))
             {
-                // The row the cursor opened on for a saved loopback address on a running container's port (2026-11-24, the last-7 review's #54):
-                // Enter there keeps the address and the model, as an Esc would; /server docker and /server docker:<name> still move it on.
-                _transcript.Notice(SettingsMenu.UnchangedNotice);
                 return;
             }
 
@@ -16256,7 +16295,7 @@ internal sealed partial class ChatScreen
                     return;
                 }
 
-                var embeddedChoice = await _menu.PickServerAsync(rows, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId,
+                var embeddedChoice = await _menu.PickServerAsync(rows, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId, kind: SettingsMenu.ServerListKind.Embedded,
                     embeddedRows: () => _session.EmbeddedRows(_effective())).ConfigureAwait(false);
                 if (!await ServerSettingsSavedAsync(embeddedChoice, cancellationToken).ConfigureAwait(false) && embeddedChoice is { } row)
                 {
@@ -18131,6 +18170,7 @@ internal sealed partial class ChatScreen
         // As the start (2026-12-02): Kokoro during the model's load, and no setup holds the loop.
         await ConnectSpeechAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
         bool connectPage = await ConnectLlmCoreAsync(cancellationToken, quiet: true, startup: false).ConfigureAwait(false);
+        await AskKeyAfterConnectAsync(cancellationToken).ConfigureAwait(false);   // as at the start (review #50)
         await ConnectVoiceAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
         await ConnectMcpAsync(cancellationToken, grace: SetupGrace).ConfigureAwait(false);
         // The Web UI as the new profile says (2026-10-14): its port, its reach, its token — a phone signed in to the old one signs in again.

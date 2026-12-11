@@ -63,8 +63,8 @@ internal sealed record WebViewProfile(string BrowserArguments, string? HostName,
 ///
 /// <para>Navigation: <c>NavigationStarting</c> sees top-level navigations only, and cancels each one off the page's host
 /// (<see cref="VideoPage.IsOurs"/>): a script's <c>location.href</c>, a link out of the player. The embed's iframe and the
-/// <c>iframe_api</c> script are not top-level (they would come through <c>FrameNavigationStarting</c>, not subscribed), so the
-/// filter never gets in the player's way. A link the player opens in a new window (the YouTube logo, "Watch on YouTube")
+/// <c>iframe_api</c> script are not top-level (they would come through <c>FrameNavigationStarting</c>, subscribed for the Browser profile
+/// alone since 2026-12-10, review #5: the driven window's frames), so the filter never gets in the player's way. A link the player opens in a new window (the YouTube logo, "Watch on YouTube")
 /// becomes <see cref="Popup"/>, handled so no browser window of WebView2's opens; the caller gives it to the default browser.
 /// No watch-page fallback for an embed YouTube refuses (the user's call): that would mean letting youtube.com, its consent and
 /// sign-in pages through the filter.</para>
@@ -146,6 +146,9 @@ internal sealed unsafe partial class WebViewHost
     /// is a redirect's hop; false cancels it. Null lets every one through.
     /// </summary>
     public Func<string, bool, bool>? DriveGate { get; set; }
+
+    /// <summary>The driven Browser window's gate on a frame's load (2026-12-10, review #5): false cancels it. Null lets every one through.</summary>
+    public Func<string, bool>? DriveFrameGate { get; set; }
 
     /// <summary>
     /// The pixels at the top of the window the view leaves alone (2026-10-13, the Browser window's navigation bar); 0, the whole
@@ -583,6 +586,7 @@ internal sealed unsafe partial class WebViewHost
             step = step < 0 ? step : Subscribe(_webView, IidDocumentTitleChanged, OnTitleChanged, AddDocumentTitleChanged);
             step = step < 0 ? step : Subscribe(_webView, IidSourceChanged, OnSourceChanged, AddSourceChanged);
             step = step < 0 ? step : Subscribe(_webView, IidHistoryChanged, OnHistoryChanged, AddHistoryChanged);
+            step = step < 0 ? step : Subscribe(_webView, IidNavigationStarting, OnFrameNavigationStarting, AddFrameNavigationStarting);
             step = step < 0 ? step : QueryInterface(_webView, IidWebView2_4, out _webView4);
             step = step < 0 ? step : Subscribe(_webView4, IidDownloadStarting, OnDownloadStarting, AddDownloadStarting);
         }
@@ -639,6 +643,15 @@ internal sealed unsafe partial class WebViewHost
             }
 
             NavigationBegan?.Invoke(uri ?? "");
+        }
+    }
+
+    // A frame's load in the Browser window: the drive's gate only (2026-12-10, review #5); the profile's own filter is the top-level's.
+    private void OnFrameNavigationStarting(nint sender, nint args)
+    {
+        if (!_closed && DriveFrameGate is { } gate && !gate(NavigationUri(args) ?? ""))
+        {
+            CancelNavigation(args);
         }
     }
 

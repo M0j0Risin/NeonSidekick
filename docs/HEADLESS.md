@@ -203,7 +203,7 @@ Each flag lasts one run and outranks its variable and the saved setting. Each ex
 
 | Flag | In a headless run | Example |
 |---|---|---|
-| `--url <url>` | The LLM server: a URL, or `embedded`, `claude-code` or `docker:<container>` (below). Its key is its *LLM servers* entry's, or `NEONSIDEKICK_LLM_API_KEY`, never on the command line; a server wanting a key it lacks is a warning line. | `--url http://gpu-box:8080/v1` |
+| `--url <url>` | The LLM server: a URL, or `embedded`, `claude-code` or `docker:<container>` (below). Its key is its *LLM servers* entry's, or `NEONSIDEKICK_LLM_API_KEY`, never on the command line; a server wanting a key it lacks is a warning line. An older profile's LLM API key is tried there and kept on its entry once accepted. | `--url http://gpu-box:8080/v1` |
 | `--model <id>` | The model; with `--url`, pins both for a reproducible run. | `--url http://127.0.0.1:1234/v1 --model gemma-3-27b-it` |
 | `--cwd <path>` | The working directory, for the file, GitLib, shell and download tools. | `--cwd D:\Repo\MyApp` |
 | `--profile <name>` | The profile (else `NEONSIDEKICK_PROFILE`, else `neon`). An unknown name exits with code 2. | `--profile automation` |

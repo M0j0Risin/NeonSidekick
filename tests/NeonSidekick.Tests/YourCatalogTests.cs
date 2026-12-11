@@ -70,6 +70,92 @@ public sealed class YourCatalogTests : IDisposable
         Assert.False(File.Exists(EmbeddedCatalogFile.YoursPath(_models, "acme/Acme-7B-GGUF")));
     }
 
+    /// <summary>
+    /// A second install at a newer commit keeps the older build's own pin (2026-12-10, review #9): its weights are fetched at the commit its size and
+    /// hash came from, the projector at the file's.
+    /// </summary>
+    [Fact]
+    public void ASecondInstallAtANewCommit_KeepsTheOlderBuildsPin()
+    {
+        const string Newer = "0123456789abcdef0123456789abcdef01234567";
+        EmbeddedCatalogFile.SaveYours(_models, Entry());
+        var second = Entry(id: "acme-7b-q8", quant: "Q8_0", hash: 'd');
+        second.Revision = Newer;
+        EmbeddedCatalogFile.SaveYours(_models, second);
+
+        var both = EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models);
+        var old = both.Single(m => m.Id == "acme-7b-q4");
+        var now = both.Single(m => m.Id == "acme-7b-q8");
+        Assert.Equal((Newer, Hex40), (old.Revision, old.WeightsRevision));
+        Assert.Equal((Newer, Newer), (now.Revision, now.WeightsRevision));
+        Assert.Contains("/resolve/" + Hex40 + "/", EmbeddedModelCatalog.Url(old, old.Model).AbsoluteUri, StringComparison.Ordinal);
+        Assert.Contains("/resolve/" + Newer + "/", EmbeddedModelCatalog.Url(old, old.Mmproj!).AbsoluteUri, StringComparison.Ordinal);
+    }
+
+    /// <summary>The NVFP4 flag stays with the build it was installed for (2026-12-10, review #64): a plain quant added later doesn't unmark it.</summary>
+    [Fact]
+    public void AnNvfp4Build_StaysMarked_WhenAPlainQuantJoinsIt()
+    {
+        var nvfp4 = Entry(id: "acme-7b-nvfp4", quant: "NVFP4", hash: 'e');
+        nvfp4.Nvfp4 = true;
+        EmbeddedCatalogFile.SaveYours(_models, nvfp4);
+        EmbeddedCatalogFile.SaveYours(_models, Entry());
+
+        var both = EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models);
+        Assert.True(both.Single(m => m.Id == "acme-7b-nvfp4").Nvfp4);
+        Assert.False(both.Single(m => m.Id == "acme-7b-q4").Nvfp4);
+    }
+
+    /// <summary>
+    /// A file there that isn't a catalog file is never written over (2026-12-10, review #30): the save and Forget throw, and the file stays as it was.
+    /// Forget by repository and id takes back a build nothing loaded (review #31).
+    /// </summary>
+    [Fact]
+    public void AnUnreadableFile_IsLeftAsItIs_AndForgetByIdTakesABuildOut()
+    {
+        string path = EmbeddedCatalogFile.YoursPath(_models, "acme/Acme-7B-GGUF");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "{ not json");
+
+        var ex = Assert.Throws<IOException>(() => EmbeddedCatalogFile.SaveYours(_models, Entry()));
+        Assert.Equal(EmbeddedLlmText.YourCatalogUnreadable("Acme-7B-GGUF.json"), ex.Message);
+        Assert.Throws<IOException>(() => EmbeddedCatalogFile.ForgetYours(_models, "acme/Acme-7B-GGUF", "acme-7b-q4"));
+        Assert.Equal("{ not json", File.ReadAllText(path));
+
+        File.Delete(path);
+        EmbeddedCatalogFile.SaveYours(_models, Entry());
+        Assert.True(EmbeddedCatalogFile.ForgetYours(_models, "acme/Acme-7B-GGUF", "acme-7b-q4"));
+        Assert.False(File.Exists(path));
+    }
+
+    /// <summary>A file name no disk can hold, or one that roots itself, is refused (2026-12-10, review #13), as is an own card out of range (review #63).</summary>
+    [Theory]
+    [InlineData("C:x.gguf")]
+    [InlineData("a/./b.gguf")]
+    [InlineData("a//b.gguf")]
+    [InlineData("a?.gguf")]
+    public void ABadFileName_IsRefused(string name)
+    {
+        var entry = Entry();
+        entry.Builds[0].File!.Name = name;
+        EmbeddedCatalogFile.SaveYours(_models, entry);
+
+        Assert.Empty(EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models));
+    }
+
+    [Fact]
+    public void AnOwnCardOutOfRange_IsRefused()
+    {
+        EmbeddedCatalogFile.SaveYours(_models, Entry(sampling: new CatalogSampling { Name = "own", Thinking = new LlmSamplingEntry { Temperature = 9 } }));
+
+        Assert.Empty(EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models));
+        var (_, problems) = EmbeddedCatalogFile.Load(new Dictionary<string, string>
+        {
+            ["acme/Acme-7B-GGUF.json"] = File.ReadAllText(EmbeddedCatalogFile.YoursPath(_models, "acme/Acme-7B-GGUF")),
+        });
+        Assert.Contains(problems, p => p.Contains("temperature must be 0 to 2", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void ATextOnlyEntry_HasNoVision_AndCountsNoProjector()
     {

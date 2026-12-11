@@ -62,24 +62,21 @@ public static class LlmServersUpgrade
     private static SelfHostedServer? Find(AppSettingsData data, string? url) => SelfHostedServers.Find(data.LlmServers, url);
 
     /// <summary>
-    /// The pending key (an older profile's, held since its URL wasn't self-hosted) given to the server at <paramref name="url"/> as it joins, when
-    /// its entry has none: the entry's key set, the pending key cleared. True when it moved (the caller says so in one line).
+    /// The pending key (an older profile's, held since its URL wasn't self-hosted) accepted by the server at <paramref name="url"/> (2026-12-10, review
+    /// #28, #68: until then it went to whichever server joined first, unasked): the server added or keyed with it, the pending key cleared, in one
+    /// write. Offered only to a server that answered 401 or 403 with no key of its own, and saved only once it answered with it
+    /// (<see cref="Llm.LlmEndpointProbe.TryPendingKeyAsync"/>).
     /// </summary>
-    public static bool TakePending(AppSettingsData data, Uri url)
+    public static void Accept(AppSettingsData data, Uri url, string stored)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(url);
-        string pending = data.LlmServersPendingKey?.Trim() ?? "";
-        if (pending.Length == 0 || data.LlmServers is not { } list || SelfHostedServers.Find(list, url) is not { } entry || entry.ApiKey is { Length: > 0 }
-            || SelfHostedServers.IsDockerEntry(entry))
+        ArgumentException.ThrowIfNullOrWhiteSpace(stored);
+        if (SelfHostedServers.Added(data.LlmServers, url, stored) is { } list)
         {
-            return false;
+            data.LlmServers = list;
         }
 
-        var copy = new List<SelfHostedServer>(list);
-        copy[copy.IndexOf(entry)] = entry with { ApiKey = pending };
-        data.LlmServers = copy;
         data.LlmServersPendingKey = "";
-        return true;
     }
 }

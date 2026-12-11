@@ -41,8 +41,9 @@ internal sealed partial class ChatScreen
             return null;
         }
 
+        // The fetcher's judgement with its addresses (2026-12-10, review #14): a lookup that failed is told from one that passed.
         _browserNavigation = new BrowserNavigationGate(() => NetworkMode.Resolve(_effective()),
-            (host, reach, token) => _web.Fetcher.PreflightAsync(host, WebAccess.Options(_effective()) with { Reach = reach }, token),
+            (host, reach, token) => _web.Fetcher.AdmitAsync(host, WebAccess.Options(_effective()) with { Reach = reach }, token),
             IsOwnPage, _time);
         return new BrowserControl(new BrowserControlHooks
         {
@@ -56,6 +57,7 @@ internal sealed partial class ChatScreen
             SaveShot = SaveBrowserShotAsync,
             Unavailable = () => _browserWindow?.Unavailable(),
             Time = _time,
+            RefreshOwnPages = RefreshOwnPagesAsync,
         })
         {
             OwnPage = IsOwnPage,
@@ -72,7 +74,10 @@ internal sealed partial class ChatScreen
     /// <summary>The turn's end: the drive over, the window the user's (Item #1).</summary>
     private void EndBrowserDrive() => _browserControl?.End();
 
-    /// <summary>Whether <paramref name="url"/> is one of the app's own pages: the Web UI (its port here), its sign-in link, a staged PDF.</summary>
+    /// <summary>
+    /// Whether <paramref name="url"/> is one of the app's own pages: the Web UI (its port here), its sign-in link, a staged PDF, and since 2026-12-10
+    /// (review #62) the Web UI's HTTPS address, typed or found at Tailscale Serve (<see cref="RefreshOwnPagesAsync"/>), while it serves.
+    /// </summary>
     private bool IsOwnPage(Uri url)
     {
         if (WebUi.WebUiAuth.IsSignInUrl(url.AbsoluteUri) || PdfView.IsOurs(url.AbsoluteUri))
@@ -81,7 +86,51 @@ internal sealed partial class ChatScreen
         }
 
         int port = _webUiController.Port;
-        return port > 0 && url.Port == port && (LanPolicy.IsPrivateHost(url.Host) || LanPolicy.SpelledLan(url.Host));
+        if (port > 0 && url.Port == port && (LanPolicy.IsPrivateHost(url.Host) || LanPolicy.SpelledLan(url.Host)))
+        {
+            return true;
+        }
+
+        if (!_webUiController.Serving)
+        {
+            return false;
+        }
+
+        string site = BrowserControl.SiteKey(url);
+        foreach (string? address in new[] { WebUi.WebUiHttpsSetting.Address(_effective().WebUiHttpsAddress), _ownHttpsAddress })
+        {
+            if (address is not null && Uri.TryCreate(address, UriKind.Absolute, out var https) && string.Equals(BrowserControl.SiteKey(https), site, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The Web UI's HTTPS address the last refresh found (a typed one, or Tailscale Serve's); null with none.</summary>
+    private volatile string? _ownHttpsAddress;
+
+    /// <summary>
+    /// The Web UI's HTTPS address read again as a drive begins (2026-12-10, review #62): <see cref="IsOwnPage"/> is asked on the window's thread and
+    /// can't ask Tailscale, so what this finds is kept for it. Nothing while the Web UI doesn't serve; a failed ask keeps the last answer.
+    /// </summary>
+    private async Task RefreshOwnPagesAsync(CancellationToken cancellationToken)
+    {
+        if (!_webUiController.Serving)
+        {
+            _ownHttpsAddress = null;
+            return;
+        }
+
+        try
+        {
+            _ownHttpsAddress = (await WebUiHttpsAsync(_effective(), cancellationToken).ConfigureAwait(false)).Https?.Address ?? _ownHttpsAddress;
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            DiagnosticLog.Debug(BrowserControlText.Category, "The Web UI's HTTPS address wasn't read: " + ex.Message);
+        }
     }
 
     /// <summary>The gate a drive runs under: the network gate's verdict, a local host already allowed for the session let through.</summary>
@@ -91,7 +140,8 @@ internal sealed partial class ChatScreen
             var verdict = _browserNavigation!.JudgeNow(url);
             return verdict == NavigationVerdict.AskLocal && Held(_browserLocalSites, url) ? NavigationVerdict.Go : verdict;
         },
-        async (url, verdict, _) => await AdmitBrowserPageAsync(url, _browserAskToken).ConfigureAwait(false) is null);
+        async (url, verdict, _) => await AdmitBrowserPageAsync(url, _browserAskToken).ConfigureAwait(false) is null,
+        async (url, token) => await _browserNavigation!.AdmitAsync(url, token).ConfigureAwait(false));   // a frame's host looked up, nobody asked (review #5)
 
     /// <summary>A page the model loads: refused by the network mode, asked for when local under <c>internet</c> (Item #2); null to go.</summary>
     private async Task<string?> AdmitBrowserPageAsync(Uri url, CancellationToken cancellationToken)
@@ -103,6 +153,11 @@ internal sealed partial class ChatScreen
             case NavigationVerdict.Go:
                 return null;
             case NavigationVerdict.AskLocal:
+                if (Held(_browserLocalSites, url))
+                {
+                    return null;   // allowed for the session: no question, unattended passes too (2026-12-10, review #49)
+                }
+
                 if (BarredAsk() is { } barred)
                 {
                     return barred;
@@ -120,6 +175,11 @@ internal sealed partial class ChatScreen
     private async Task<string?> AllowUserPageAsync(Uri page, CancellationToken cancellationToken)
     {
         _browserAskToken = cancellationToken;
+        if (Held(_browserUserPages, page))
+        {
+            return null;   // review #49, as an act's allow is read first
+        }
+
         if (BarredAsk() is { } barred)
         {
             return barred;

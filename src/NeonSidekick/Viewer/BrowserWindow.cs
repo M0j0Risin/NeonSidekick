@@ -756,6 +756,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
                 HistoryChanged = ReadHistory,
                 NavigationBegan = OnNavigationBegan,
                 DriveGate = OnDriveNavigation,
+                DriveFrameGate = OnDriveFrame,
                 TopInset = _layout?.Height ?? 0,
             };
             // The staged PDFs' folder on its virtual host (2026-10-14, the PDF plan's phase 4a), made and mapped for every window, one
@@ -1192,7 +1193,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         TerminalHandoff.ReturnFocus(_hwnd);
         _chrome.RememberPosition(BrowserWindow.Placed);
         ShowWindow(_hwnd, SwHide);
-        var hosts = _visited.Take(MaxVisitedHosts).ToArray();
+        var hosts = HandedOverHosts();
         SetTimer(_hwnd, HarvestTimer, (uint)HarvestTimeout.TotalMilliseconds, IntPtr.Zero);
         if (!_host.CallDevTools("Network.getAllCookies", "{}", (hr, json) => EndVisit(hr >= 0 ? BrowserAnswers.CookiesFor(json, hosts) : [], close: true)))
         {
@@ -1205,13 +1206,17 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     private void EndVisit(IReadOnlyList<BrowserCookie> cookies, bool close = true)
     {
         KillTimer(_hwnd, HarvestTimer);
-        var hosts = _visited is null ? [] : _visited.Take(MaxVisitedHosts).ToArray();
+        var hosts = HandedOverHosts();
         SettleVisits(new BrowserVisit(cookies, hosts, _identity));
         if (close && _alive)
         {
             PostMessageW(_hwnd, WmClose, IntPtr.Zero, IntPtr.Zero);
         }
     }
+
+    // The visit's hosts whose cookies are handed over: never one the model reached while driving (2026-12-10, review #21: a host the user visited
+    // before the drive handed over the drive's cookies with its own), until the user visits it again after the drive.
+    private string[] HandedOverHosts() => _visited is null ? [] : _visited.Where(h => !_drivenHosts.Contains(h)).Take(MaxVisitedHosts).ToArray();
 
     // ── Events ───────────────────────────────────────────────────────────────
 
@@ -1246,7 +1251,15 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         if (_visited is not null && !PdfView.IsOurs(source) && !WebUi.WebUiAuth.IsSignInUrl(source) && BrowserPage.HostOf(source) is { } host)
         {
             // A host the model reached hands no cookies over (2026-12-09, Item #1); one the user browses to after the drive does, as before.
-            (_drive is null ? _visited : _drivenHosts).Add(host);
+            if (_drive is null)
+            {
+                _visited.Add(host);
+                _drivenHosts.Remove(host);
+            }
+            else
+            {
+                _drivenHosts.Add(host);
+            }
         }
     }
 

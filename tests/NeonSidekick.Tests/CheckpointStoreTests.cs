@@ -283,11 +283,28 @@ public sealed class CheckpointStoreTests : IDisposable
         string id = _rig.Turn(files => files.WriteText("a.txt", "b", overwrite: true));
         string blob = OnlyBlob();
 
-        _rig.Store.RemoveNow(_rig.Profile, [id]);
+        await _rig.Store.RemoveNow(_rig.Profile, [id]);
         await _rig.Store.FlushAsync();
 
         Assert.Empty(Refs());
         Assert.False(HasObject(blob));
+    }
+
+    /// <summary>
+    /// The removal's task says whether every store's refs went (2026-12-10, review #20): true after a removal, false when a store can't be opened,
+    /// so a private record keeps the ids for the next start.
+    /// </summary>
+    [Fact]
+    public async Task RemoveNow_AnswersWhetherEveryStoreWasReached()
+    {
+        File.WriteAllText(_rig.PathOf("a.txt"), "private words");
+        string id = _rig.Turn(files => files.WriteText("a.txt", "b", overwrite: true));
+        Assert.True(await _rig.Store.RemoveNow(_rig.Profile, [id]));
+
+        string other = _rig.Turn(files => files.WriteText("a.txt", "c", overwrite: true));
+        Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(StorePath)!, "broken-0000.git"));   // a store folder that is no repository
+        Assert.False(await _rig.Store.RemoveNow(_rig.Profile, [other]));
+        Assert.True(await _rig.Store.RemoveNow(_rig.Profile, []));
     }
 
     /// <summary>A writer begun meanwhile keeps the store: the ref goes, the prune is owed and runs once the store is free (PruneOwed, the exit's).</summary>
@@ -299,7 +316,7 @@ public sealed class CheckpointStoreTests : IDisposable
         string blob = OnlyBlob();
         var writer = _rig.Store.Begin(_rig.Profile, _rig.Root, "later")!;
 
-        _rig.Store.RemoveNow(_rig.Profile, [id]);
+        await _rig.Store.RemoveNow(_rig.Profile, [id]);
         await _rig.Store.FlushAsync();
         Assert.Empty(Refs());
         Assert.True(HasObject(blob));

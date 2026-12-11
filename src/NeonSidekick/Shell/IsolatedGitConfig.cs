@@ -81,12 +81,9 @@ public static class IsolatedGitConfig
             }
 
             Directory.CreateDirectory(xdg);
-            bool ignoreCopied = CopyOrClear(ExcludesSource(global, userFolder, home, xdgConfigHome, ForbiddenSources(userFolder)), ignore);
+            bool ignoreCopied = CopyOrClear(containerFolder, ExcludesSource(global, userFolder, home, xdgConfigHome, ForbiddenSources(userFolder)), ignore);
             string text = ConfigText(global, fallbackName ?? "", fallbackEmail ?? "", ignoreCopied ? ignore : null);
-            if (!File.Exists(config) || File.ReadAllText(config) != text)
-            {
-                File.WriteAllText(config, text, new UTF8Encoding(false));
-            }
+            ContainerFileWrite.Write(containerFolder, config, new UTF8Encoding(false).GetBytes(text));   // by its handle (2026-12-10, review #17)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -208,8 +205,12 @@ public static class IsolatedGitConfig
         return folders;
     }
 
-    /// <summary>Copies <paramref name="source"/> to <paramref name="target"/> when it changed; no source (or an oversized one) deletes a stale copy. Whether a copy is there.</summary>
-    private static bool CopyOrClear(string? source, string target)
+    /// <summary>
+    /// Copies <paramref name="source"/> to <paramref name="target"/> when it changed; no source (or an oversized one) deletes a stale copy. Whether
+    /// a copy is there. Since 2026-12-10 (review #17) the bytes go through <see cref="ContainerFileWrite"/> and the time is set on its handle, never
+    /// by path, so a link planted since the links were taken out is refused.
+    /// </summary>
+    private static bool CopyOrClear(string containerFolder, string? source, string target)
     {
         var info = source is null ? null : new FileInfo(source);
         if (info is null || !info.Exists || info.Length > MaxFileBytes)
@@ -225,8 +226,7 @@ public static class IsolatedGitConfig
         var copied = new FileInfo(target);
         if (!(copied.Exists && copied.Length == info.Length && copied.LastWriteTimeUtc == info.LastWriteTimeUtc))
         {
-            File.Copy(info.FullName, target, overwrite: true);
-            File.SetLastWriteTimeUtc(target, info.LastWriteTimeUtc);
+            ContainerFileWrite.Write(containerFolder, target, File.ReadAllBytes(info.FullName), info.LastWriteTimeUtc);
         }
 
         return true;

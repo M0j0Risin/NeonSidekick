@@ -38,6 +38,21 @@ public static class ShellLaunchers
         "-X", "-W", "--require", "--import", "-ExecutionPolicy", "-ep", "-WindowStyle", "-ConfigurationName", "--allow-read", "--loader",
     };
 
+    /// <summary>
+    /// Whether <paramref name="option"/> is one of <see cref="InlineOptions"/> (2026-12-10, review #15): a one-letter <c>-x</c> option by its exact
+    /// case (python's <c>-E</c> is a flag, node's <c>-e</c> inline code), every other one without case (PowerShell's <c>-command</c>, cmd's <c>/C</c>).
+    /// </summary>
+    public static bool IsInlineOption(string option) => Holds(InlineOptions, option);
+
+    /// <summary>Whether <paramref name="option"/> is one of <see cref="ValueOptions"/>, one-letter ones by exact case (python's <c>-X utf8</c>, bash's <c>-x</c> flag).</summary>
+    public static bool IsValueOption(string option) => Holds(ValueOptions, option);
+
+    private static bool Holds(IReadOnlySet<string> options, string option)
+    {
+        ArgumentNullException.ThrowIfNull(option);
+        return options.Contains(option) && (option.Length != 2 || option[0] != '-' || options.Any(o => string.Equals(o, option, StringComparison.Ordinal)));
+    }
+
     /// <summary>The programs that run the line they're given (2026-11-05, review P22-5): <c>cmd /c rd /s /q C:\Users\me</c> passed where <c>rm -rf C:\Users\me</c> didn't.</summary>
     public static readonly IReadOnlySet<string> ShellPrograms = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {

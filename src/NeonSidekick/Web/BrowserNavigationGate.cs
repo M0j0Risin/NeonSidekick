@@ -18,15 +18,19 @@ public sealed class BrowserNavigationGate
     public static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(60);
 
     private readonly Func<NetworkReach> _reach;
-    private readonly Func<string, NetworkReach, CancellationToken, Task<FetchOutcome?>> _preflight;
+    private readonly Func<string, NetworkReach, CancellationToken, Task<(FetchOutcome? Refused, IReadOnlyList<IPAddress>? Addresses)>> _preflight;
     private readonly Func<Uri, bool> _ownPage;
     private readonly TimeProvider _time;
     private readonly ConcurrentDictionary<(string Host, NetworkReach Reach), (NavigationVerdict Verdict, long At)> _cache = new();
 
     /// <param name="reach">The live <c>Web browser network mode</c>.</param>
-    /// <param name="preflight">The fetcher's pre-check for a host under a reach (<see cref="WebFetcher.PreflightAsync"/>): the refusal, or null.</param>
+    /// <param name="preflight">
+    /// The fetcher's judgement of a host under a reach (<see cref="WebFetcher.AdmitAsync"/>): the refusal, and the addresses it judged — none for a
+    /// name that didn't resolve (2026-12-10, review #14: the refusal alone read a failed lookup as a good one).
+    /// </param>
     /// <param name="ownPage">Whether an address is one of the app's own pages.</param>
-    public BrowserNavigationGate(Func<NetworkReach> reach, Func<string, NetworkReach, CancellationToken, Task<FetchOutcome?>> preflight, Func<Uri, bool> ownPage, TimeProvider time)
+    public BrowserNavigationGate(Func<NetworkReach> reach, Func<string, NetworkReach, CancellationToken, Task<(FetchOutcome? Refused, IReadOnlyList<IPAddress>? Addresses)>> preflight,
+        Func<Uri, bool> ownPage, TimeProvider time)
     {
         _reach = reach ?? throw new ArgumentNullException(nameof(reach));
         _preflight = preflight ?? throw new ArgumentNullException(nameof(preflight));
@@ -55,9 +59,16 @@ public sealed class BrowserNavigationGate
         }
 
         string host = url.Host;
-        if (LanPolicy.IsPrivateHost(host) || LanPolicy.SpelledLan(host))
+        if (LanPolicy.IsPrivateHost(host))
         {
             return reach == NetworkReach.Internet ? NavigationVerdict.AskLocal : NavigationVerdict.Go;
+        }
+
+        // A name spelled as the LAN's (a .local, a single label) is asked about under internet, as web_fetch refuses it; under lan it is looked up
+        // like any name, and LanPolicy.Admit decides by where it resolves (2026-12-10, review #6: it was let through unresolved).
+        if (LanPolicy.SpelledLan(host) && reach == NetworkReach.Internet)
+        {
+            return NavigationVerdict.AskLocal;
         }
 
         if (IPAddress.TryParse(host.Trim('[', ']'), out _))
@@ -82,7 +93,16 @@ public sealed class BrowserNavigationGate
         }
 
         var reach = _reach();
-        var refused = await _preflight(url.Host, reach, cancellationToken).ConfigureAwait(false);
+        var (refused, addresses) = await _preflight(url.Host, reach, cancellationToken).ConfigureAwait(false);
+        if (refused is null && addresses is { Count: 0 })
+        {
+            // A lookup that failed is no answer (review #14): refused under lan, asked about under internet, and never kept, so the next load asks
+            // the resolver again.
+            return reach == NetworkReach.LocalAreaNetwork
+                ? (NavigationVerdict.Refuse, WebText.InternetRefused(url.Host))
+                : (NavigationVerdict.AskLocal, null);
+        }
+
         var verdict = refused switch
         {
             FetchOutcome.LanRefused => NavigationVerdict.AskLocal,   // a name that resolves into the LAN, under internet

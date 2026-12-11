@@ -499,6 +499,27 @@ public class MacBrowserTests
         Assert.Same(identity, visit.Identity);
     }
 
+    /// <summary>
+    /// A host reached while driven hands nothing over, even one visited before the drive (2026-12-10, review #21), until the user visits it
+    /// again after the drive.
+    /// </summary>
+    [Fact]
+    public void Jobs_AHostReachedWhileDriven_IsLeftOut_UntilVisitedAfter()
+    {
+        var jobs = new BrowserJobs();
+        jobs.BeginVisit();
+        jobs.Navigated("https://example.com/");
+        jobs.Navigated("https://other.test/");
+        jobs.Driven = true;
+        jobs.Navigated("https://example.com/account");
+        jobs.Navigated("https://shop.test/");
+        jobs.Driven = false;
+        Assert.Equal(["other.test"], jobs.Visit([], BrowserIdentity.Safari("26.6")).Hosts);
+
+        jobs.Navigated("https://example.com/");   // the user's own visit after the drive
+        Assert.Equal(["example.com", "other.test"], jobs.Visit([], BrowserIdentity.Safari("26.6")).Hosts);
+    }
+
     // ── The keys ─────────────────────────────────────────────────────────
 
     private const ulong Cmd = MacKeys.CommandFlag;

@@ -1,3 +1,4 @@
+using NeonSidekick.Diagnostics;
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.HuggingFace;
 using NeonSidekick.Llm;
@@ -99,8 +100,11 @@ internal sealed partial class HfMenu
         var sampling = await HfInstall.FindSamplingAsync(_hub, repo, quant, cancellationToken).ConfigureAwait(false);
         var found = sampling;
         string name = HfInstall.DefaultName(repo.Id);
+        // Only side files a download can be checked against are offered (2026-12-10, review #10), as the Weights picker leaves out fork-only quants.
+        var projectors = repo.Quants.Mmproj.Where(HfInstall.Checkable).ToList();
+        var drafters = repo.Quants.Drafters.Where(HfInstall.Checkable).ToList();
         var plan = new HfInstallPlan(repo, quant, name, HfInstall.UniqueId(HfInstall.IdOf(name, quant.Label), embedded.Catalog),
-            HfInstall.SuggestedVision(repo.Quants.Mmproj), HfInstall.SuggestedDrafter(repo.Quants.Drafters, quant), sampling);
+            HfInstall.SuggestedVision(projectors), HfInstall.SuggestedDrafter(drafters, quant), sampling);
         int cursor = 0;
         string title = HfText.Title + " › " + repo.Id + " › " + HfText.InstallTitle;
         while (true)
@@ -145,13 +149,13 @@ internal sealed partial class HfMenu
                         {
                             Quant = picked,
                             Id = HfInstall.UniqueId(HfInstall.IdOf(plan.Name, picked.Label), embedded.Catalog),
-                            Drafter = HfInstall.SuggestedDrafter(repo.Quants.Drafters, picked),
+                            Drafter = HfInstall.SuggestedDrafter(drafters, picked),
                         };
                     }
 
                     break;
                 case InstallRow.Vision:
-                    plan = plan with { Vision = await PickFileAsync(title + " › " + HfText.VisionRow, HfText.VisionNone, repo.Quants.Mmproj, plan.Vision, f => HfInstall.Precision(f.Path) ?? "", cancellationToken).ConfigureAwait(false) ?? plan.Vision };
+                    plan = plan with { Vision = await PickFileAsync(title + " › " + HfText.VisionRow, HfText.VisionNone, projectors, plan.Vision, f => HfInstall.Precision(f.Path) ?? "", cancellationToken).ConfigureAwait(false) ?? plan.Vision };
                     if (_noneChosen)
                     {
                         plan = plan with { Vision = null };
@@ -159,7 +163,7 @@ internal sealed partial class HfMenu
 
                     break;
                 case InstallRow.Drafter:
-                    plan = plan with { Drafter = await PickFileAsync(title + " › " + HfText.DrafterRow, HfText.DrafterNone, repo.Quants.Drafters, plan.Drafter, f => HfInstall.IsDFlash(f.Path) ? "DFlash" : "MTP", cancellationToken).ConfigureAwait(false) ?? plan.Drafter };
+                    plan = plan with { Drafter = await PickFileAsync(title + " › " + HfText.DrafterRow, HfText.DrafterNone, drafters, plan.Drafter, f => HfInstall.IsDFlash(f.Path) ? "DFlash" : "MTP", cancellationToken).ConfigureAwait(false) ?? plan.Drafter };
                     if (_noneChosen)
                     {
                         plan = plan with { Drafter = null };
@@ -220,7 +224,7 @@ internal sealed partial class HfMenu
         Row(InstallRow.Drafter, HfText.DrafterRow, plan.Drafter is { } dr ? (HfInstall.IsDFlash(dr.Path) ? "DFlash" : "MTP") + " · " + HfQuants.FileName(dr.Path) + " · " + Speech.ModelStore.SizeLabel(dr.Bytes ?? 0) + (OnDisk(dr) ? " · " + HfText.OnDisk : "") : HfText.DrafterNone, "");
         Row(InstallRow.Sampling, HfText.SamplingRow, plan.Sampling.Name + " · " + plan.Sampling.Values, HfText.SamplingFromWords(plan.Sampling));
         rows.Add("");
-        bool room = free is not { } f2 || f2 >= download;
+        bool room = free is not { } f2 || f2 >= download + Speech.ModelStore.DiskHeadroomBytes;
         string downloadLine = HfText.InstallDownloadLine(download, embedded.ModelsDirectory, free);
         rows.Add(room ? Theme.DimMarkup(downloadLine) : Theme.ColorMarkup(Theme.Bad, downloadLine));
         rows.Add("");
@@ -236,18 +240,13 @@ internal sealed partial class HfMenu
     private static string SharedName(string sha, HfFile file) =>
         Path.GetFileName(EmbeddedModelCatalog.SharedPath("x", new EmbeddedFile(HfQuants.FileName(file.Path), file.Bytes ?? 0, sha)));
 
-    /// <summary>The free space on the models folder's drive, or null when it can't be read.</summary>
-    private static long? FreeBytes(string folder)
-    {
-        try
-        {
-            return Path.GetPathRoot(Path.GetFullPath(folder)) is { Length: > 0 } root ? new DriveInfo(root).AvailableFreeSpace : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return null;
-        }
-    }
+    /// <summary>
+    /// The free space the install may use on the models folder's volume, or null when it can't be read: the folder's own volume (a Mac's external
+    /// disk, not <c>/</c>) less what the downloads running there still have to write, as the download's own check reads it (2026-12-10, review #37).
+    /// Room means the download plus <see cref="Speech.ModelStore.DiskHeadroomBytes"/>.
+    /// </summary>
+    private static long? FreeBytes(string folder) =>
+        Speech.ModelStore.FreeBytesOn(folder) is { } free ? Math.Max(0, free - Downloads.DownloadRegistry.Current.PendingBytesOn(folder)) : null;
 
     /// <summary>
     /// Install (Item #18): refused with too little room (nothing written), the 🚫 question for a model that won't fit, then the entry written into
@@ -255,7 +254,22 @@ internal sealed partial class HfMenu
     /// </summary>
     private async Task<bool> InstallPlanAsync(SettingsMenu models, IEmbeddedLlm embedded, HfInstallPlan plan, long download, FitMark? mark, long needs, CancellationToken cancellationToken)
     {
-        if (FreeBytes(embedded.ModelsDirectory) is { } free && free < download)
+        // The plan as it stands now (2026-12-10, review #10: the page's first check saw the first quant only; a re-picked one went unchecked).
+        if (HfInstall.PlanProblem(plan, _fit().Local) is { } problem)
+        {
+            _pane.Error(problem);
+            return false;
+        }
+
+        // Weights a built-in has would be left out of your catalog at load (review #31): refused before anything is written.
+        var weights = HfInstall.PartsOf(plan.Repo, plan.Quant);
+        if (EmbeddedModelCatalog.Models.Any(b => b.WeightFiles.Any(w => weights.Any(f => string.Equals(f.Sha256, w.Sha256, StringComparison.OrdinalIgnoreCase)))))
+        {
+            _pane.Error(HfText.InstallBuiltInWeights);
+            return false;
+        }
+
+        if (FreeBytes(embedded.ModelsDirectory) is { } free && free < download + Speech.ModelStore.DiskHeadroomBytes)
         {
             _pane.Error(HfText.InstallNoRoom(download, free));
             return false;
@@ -266,10 +280,31 @@ internal sealed partial class HfMenu
             return false;
         }
 
-        EmbeddedCatalogFile.SaveYours(embedded.ModelsDirectory, HfInstall.Entry(plan));
-        embedded.ReloadCatalog();
+        var entry = HfInstall.Entry(plan);
+        try
+        {
+            EmbeddedCatalogFile.SaveYours(embedded.ModelsDirectory, entry);
+            embedded.ReloadCatalog();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _pane.Error(ex.Message);   // the file left as it was, or the write refused (review #30, #31)
+            return false;
+        }
+
         if (EmbeddedModelCatalog.Find(plan.Id, embedded.Catalog) is not { } model)
         {
+            // Written but not loaded back (a rule it broke is in the log): taken back out, so your catalog holds no build nothing shows.
+            try
+            {
+                EmbeddedCatalogFile.ForgetYours(embedded.ModelsDirectory, entry.Repository, plan.Id);
+                embedded.ReloadCatalog();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                DiagnosticLog.Warn(KvFitPicker.Category, "your catalog: " + plan.Id + " wasn't taken back out: " + ex.Message);
+            }
+
             _pane.Error(HfText.InstallNotRead);
             return false;
         }

@@ -150,6 +150,19 @@ public sealed class DocumentCompareTests
         Assert.Empty(Diff(joined, before).Hunks);
     }
 
+    /// <summary>Review #59 (2026-12-10): a join in one word forgives that word only; another word's hyphen in the same sentence is still a change.</summary>
+    [Fact]
+    public void AJoinInOneWord_DoesNotForgiveAnotherWordsHyphen()
+    {
+        var joined = DocumentCompare.FromPages([(1, "The com-\npany will re-sign the form. It ships today.")]);
+        var plain = DocumentCompare.FromMarkdown("The company will resign the form. It ships today.", paragraphs: false);
+        var hunk = Assert.Single(Diff(joined, plain).Hunks);
+        Assert.Contains("+ The company will resign the form.", hunk.Lines);
+
+        var same = DocumentCompare.FromMarkdown("The company will re-sign the form. It ships today.", paragraphs: false);
+        Assert.Empty(Diff(joined, same).Hunks);
+    }
+
     [Fact]
     public void TooManyDistinctSentences_IsNull()
     {

@@ -17,6 +17,9 @@ internal sealed partial class MacBrowserWindow
     private MacDrive? _drive;
     private int _modelDepth;
 
+    /// <summary>The page the last drive ended on (2026-12-10, review #57).</summary>
+    private string? _stoppedAt;
+
     private sealed class MacDrive(BrowserDriveGate gate)
     {
         public BrowserDriveGate Gate { get; } = gate;
@@ -29,6 +32,17 @@ internal sealed partial class MacBrowserWindow
 
         public string? Admitted { get; set; }
 
+        /// <summary>The next started load is a re-sent hop of one already counted (2026-12-10, review #43): not counted again.</summary>
+        public bool SkipCount { get; set; }
+
+        public string? AdmittedOnce { get; set; }
+
+        public bool ActOpen { get; set; }
+
+        public int DepthBeforeOpen { get; set; }
+
+        public int Pending { get; set; }
+
         public List<string> Refused { get; } = [];
 
         public int Downloads { get; set; }
@@ -39,12 +53,24 @@ internal sealed partial class MacBrowserWindow
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!Post(() =>
         {
-            var run = _drive ?? new MacDrive(gate);
-            _drive = run;
+            var run = _drive;
+            if (run is null)
+            {
+                if (opening is null && _stoppedAt is { } was && !string.Equals(was, Source ?? "", StringComparison.Ordinal))
+                {
+                    _modelDepth = 0;   // a page the user moved to since the last drive (review #57)
+                }
+
+                run = new MacDrive(gate);
+                _drive = run;
+            }
+
             _jobs.Driven = true;
             if (opening is not null)
             {
                 run.Admitted = opening.AbsoluteUri;
+                run.DepthBeforeOpen = _modelDepth;
+                run.ActOpen = true;
                 _modelDepth = 0;
             }
 
@@ -60,10 +86,124 @@ internal sealed partial class MacBrowserWindow
 
     public void EndDrive() => Post(() =>
     {
+        _stoppedAt = Source;
         _drive = null;
         _jobs.Driven = false;
         ShowTitle();
     });
+
+    public void EndDriveAct() => Post(() =>
+    {
+        if (_drive is { } run)
+        {
+            run.ActOpen = false;
+            run.BackPending = false;
+        }
+    });
+
+    public void DriveAdmitOnce(Uri url) => Post(() =>
+    {
+        if (_drive is { } run)
+        {
+            run.AdmittedOnce = Llm.Tools.BrowserControl.SiteKey(url);
+        }
+    });
+
+    public void CancelDriveOpen() => Post(() =>
+    {
+        if (_drive is { } run)
+        {
+            run.Admitted = null;
+            run.ActOpen = false;
+            _modelDepth = run.DepthBeforeOpen;
+        }
+    });
+
+    public Task<BrowserDriveEvents> DriveTakeEventsAsync()
+    {
+        var done = new TaskCompletionSource<BrowserDriveEvents>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!Post(() =>
+        {
+            if (_drive is not { } run)
+            {
+                done.TrySetResult(BrowserDriveEvents.None);
+                return;
+            }
+
+            var taken = new BrowserDriveEvents(run.Refused.ToArray(), run.Downloads);
+            run.Refused.Clear();
+            run.Downloads = 0;
+            done.TrySetResult(taken);
+        }))
+        {
+            done.TrySetResult(BrowserDriveEvents.None);
+        }
+
+        return done.Task;
+    }
+
+    /// <summary>
+    /// A main-frame load started (<c>webView:didStartProvisionalNavigation:</c>), counted here since 2026-12-10 (review #43: WebKit's navigation
+    /// action carries no redirect flag, so counting each decision counted every hop): one per load, its server redirects belonging to it. Not
+    /// driven, or between the model's acts: the page is the user's (review #7).
+    /// </summary>
+    private void DriveStarted()
+    {
+        if (_drive is not { } run)
+        {
+            _modelDepth = 0;
+            return;
+        }
+
+        if (run.SkipCount)
+        {
+            run.SkipCount = false;
+            return;
+        }
+
+        run.Navigations++;
+        if (!run.ActOpen)
+        {
+            _modelDepth = 0;
+            return;
+        }
+
+        if (run.BackPending)
+        {
+            run.BackPending = false;
+            _modelDepth = Math.Max(0, _modelDepth - 1);
+        }
+        else
+        {
+            _modelDepth++;
+        }
+    }
+
+    /// <summary>The gate on a frame's load while driven (2026-12-10, review #5), as <c>BrowserWindowThread.OnDriveFrame</c> on Windows.</summary>
+    private bool DriveFrameAllows(string? url)
+    {
+        if (_drive is not { } run || url is null || !Uri.TryCreate(url, UriKind.Absolute, out var target) || target.Scheme is not ("http" or "https"))
+        {
+            return true;
+        }
+
+        switch (run.Gate.Judge(target))
+        {
+            case NavigationVerdict.Go:
+                return true;
+            case NavigationVerdict.Check:
+                if (run.Gate.Warm is { } warm)
+                {
+                    _ = Task.Run(() => warm(target, CancellationToken.None));
+                }
+
+                return true;
+            default:
+                run.Refused.Add(target.AbsoluteUri);
+                DiagnosticLog.Info(Web.BrowserControlText.Category, Web.BrowserControlText.AuditRefusedLoad(WebUi.WebUiAuth.Redacted(target.AbsoluteUri), "a frame refused"));
+                return false;
+        }
+    }
 
     public Task<BrowserDriveState?> DriveStateAsync()
     {
@@ -76,12 +216,8 @@ internal sealed partial class MacBrowserWindow
                 return;
             }
 
-            var refused = run.Refused.ToArray();
-            run.Refused.Clear();
-            int downloads = run.Downloads;
-            run.Downloads = 0;
             done.TrySetResult(new BrowserDriveState(Source ?? "", _pageTitle ?? "", MacBrowserKit.Loading(_web), MacBrowserKit.CanGoBack(_web),
-                run.Navigations, _modelDepth > 0, refused, downloads, Closed: false));
+                run.Navigations, _modelDepth > 0, run.Pending > 0, Closed: false));
         }))
         {
             done.TrySetResult(BrowserDriveState.Gone);
@@ -142,12 +278,12 @@ internal sealed partial class MacBrowserWindow
         return done.Task;
     }
 
-    public Task<string?> DriveInputAsync(BrowserInput input, string expectedHost)
+    public Task<string?> DriveInputAsync(BrowserInput input, string expectedSite, int expectedNavigations)
     {
         var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!Post(() =>
         {
-            if (_drive is null || _web == 0)
+            if (_drive is not { } run || _web == 0)
             {
                 done.TrySetResult(Web.BrowserControlText.Closed);
                 return;
@@ -159,12 +295,20 @@ internal sealed partial class MacBrowserWindow
                 return;
             }
 
-            if (!string.Equals(BrowserPage.HostOf(Source ?? "") ?? "", expectedHost, StringComparison.OrdinalIgnoreCase))
+            string site = Uri.TryCreate(Source ?? "", UriKind.Absolute, out var shown) ? Llm.Tools.BrowserControl.SiteKey(shown) : "";
+            if (!string.Equals(site, expectedSite, StringComparison.Ordinal))
             {
-                done.TrySetResult(Web.BrowserControlText.HostChanged(expectedHost));
+                done.TrySetResult(Web.BrowserControlText.HostChanged(expectedSite));
                 return;
             }
 
+            if (run.Navigations != expectedNavigations)
+            {
+                done.TrySetResult(Web.BrowserControlText.PageChanged);
+                return;
+            }
+
+            run.ActOpen = true;
             done.TrySetResult(SendTo(input) ? null : Web.BrowserControlText.DialogMaybe);
         }))
         {
@@ -192,6 +336,7 @@ internal sealed partial class MacBrowserWindow
             }
 
             run.BackPending = true;
+            run.ActOpen = true;
             SendVoid(_web, Sel("goBack"));
             done.TrySetResult(null);
         }))
@@ -207,8 +352,7 @@ internal sealed partial class MacBrowserWindow
     {
         if (_drive is not { } run)
         {
-            _modelDepth = 0;   // the user's own load
-            return true;
+            return true;   // the user's own load (counted by DriveStarted)
         }
 
         if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var target))
@@ -216,18 +360,27 @@ internal sealed partial class MacBrowserWindow
             return true;
         }
 
+        // A decision while a load is under way is a hop of it (review #43): a re-sent one isn't counted again.
+        bool hop = _web != 0 && MacBrowserKit.Loading(_web);
         if (string.Equals(run.Admitted, target.AbsoluteUri, StringComparison.Ordinal))
         {
             run.Admitted = null;
-            CountDrive(run);
             return true;
+        }
+
+        if (run.AdmittedOnce is { } once && !hop)
+        {
+            run.AdmittedOnce = null;   // the act's target (review #3, #33), taken by the next load
+            if (string.Equals(once, Llm.Tools.BrowserControl.SiteKey(target), StringComparison.Ordinal))
+            {
+                return true;
+            }
         }
 
         var verdict = run.Gate.Judge(target);
         switch (verdict)
         {
             case NavigationVerdict.Go:
-                CountDrive(run);
                 return true;
             case NavigationVerdict.Refuse:
                 run.Refused.Add(target.AbsoluteUri);
@@ -235,11 +388,13 @@ internal sealed partial class MacBrowserWindow
                 return false;
             default:
                 long generation = ++run.Generation;
+                run.Pending++;
                 _ = Task.Run(() => run.Gate.Admit(target, verdict, CancellationToken.None)).ContinueWith(asked =>
                 {
                     bool admitted = asked.Status == TaskStatus.RanToCompletion && asked.Result;
-                    Post(() =>
+                    if (!Post(() =>
                     {
+                        run.Pending = Math.Max(0, run.Pending - 1);
                         if (_drive != run || run.Generation != generation)
                         {
                             return;
@@ -252,24 +407,14 @@ internal sealed partial class MacBrowserWindow
                         }
 
                         run.Admitted = target.AbsoluteUri;
+                        run.SkipCount = hop;
                         Go(target.AbsoluteUri);
-                    });
+                    }))
+                    {
+                        run.Pending = Math.Max(0, run.Pending - 1);
+                    }
                 }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
                 return false;
-        }
-    }
-
-    private void CountDrive(MacDrive run)
-    {
-        run.Navigations++;
-        if (run.BackPending)
-        {
-            run.BackPending = false;
-            _modelDepth = Math.Max(0, _modelDepth - 1);
-        }
-        else
-        {
-            _modelDepth++;
         }
     }
 
@@ -329,7 +474,17 @@ internal sealed class MacBrowserDriver : IBrowserDriver
 
         _window = window;
         _gate = gate;
-        bool begun = await window.BeginDriveAsync(gate, opening).WaitAsync(Wait).ConfigureAwait(false);
+        bool begun;
+        try
+        {
+            begun = await window.BeginDriveAsync(gate, opening).WaitAsync(Wait).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            window.EndDrive();   // the queued begin undone (2026-12-10, review #58)
+            begun = false;
+        }
+
         if (!begun)
         {
             _gate = null;
@@ -337,6 +492,33 @@ internal sealed class MacBrowserDriver : IBrowserDriver
 
         return begun;
     }
+
+    public async Task<BrowserDriveEvents> TakeEventsAsync(CancellationToken cancellationToken)
+    {
+        if (Live() is not { } window)
+        {
+            return BrowserDriveEvents.None;
+        }
+
+        try
+        {
+            return await window.DriveTakeEventsAsync().WaitAsync(Wait, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return BrowserDriveEvents.None;
+        }
+    }
+
+    public void AdmitOnce(Uri url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        Live()?.DriveAdmitOnce(url);
+    }
+
+    public void EndAct() => Live()?.EndDriveAct();
+
+    public void CancelOpen() => Live()?.CancelDriveOpen();
 
     public async Task<BrowserDriveState?> StateAsync(CancellationToken cancellationToken)
     {
@@ -354,7 +536,7 @@ internal sealed class MacBrowserDriver : IBrowserDriver
     public async Task<BrowserShot?> ScreenshotAsync(int maxWidth, CancellationToken cancellationToken) =>
         Live() is { } window ? await Waited(window.DriveScreenshotAsync(maxWidth), cancellationToken).ConfigureAwait(false) : null;
 
-    public async Task<string?> InputAsync(BrowserInput input, string expectedHost, CancellationToken cancellationToken)
+    public async Task<string?> InputAsync(BrowserInput input, string expectedSite, int expectedNavigations, CancellationToken cancellationToken)
     {
         if (Live() is not { } window)
         {
@@ -363,7 +545,7 @@ internal sealed class MacBrowserDriver : IBrowserDriver
 
         try
         {
-            return await window.DriveInputAsync(input, expectedHost).WaitAsync(Wait, cancellationToken).ConfigureAwait(false);
+            return await window.DriveInputAsync(input, expectedSite, expectedNavigations).WaitAsync(Wait, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {

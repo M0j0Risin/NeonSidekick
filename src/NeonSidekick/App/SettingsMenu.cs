@@ -5887,7 +5887,8 @@ internal sealed partial class SettingsMenu
     /// </param>
     /// <param name="embeddedEmpty">The embedded server is offered and no model is installed (Item #19): the Embedded heading keeps one row, <see cref="EmptyEmbeddedRow"/>.</param>
     public async Task<LlmServer?> PickServerAsync(IReadOnlyList<LlmServer> servers, Uri? current, string title, CancellationToken cancellationToken, string? currentModel = null,
-        (string Row, string Band)? lead = null, bool close = true, Func<IReadOnlyList<LlmServer>>? embeddedRows = null, bool embeddedEmpty = false)
+        (string Row, string Band)? lead = null, bool close = true, Func<IReadOnlyList<LlmServer>>? embeddedRows = null, bool embeddedEmpty = false,
+        ServerListKind kind = ServerListKind.All)
     {
         ArgumentNullException.ThrowIfNull(servers);
         ArgumentNullException.ThrowIfNull(title);
@@ -5917,14 +5918,17 @@ internal sealed partial class SettingsMenu
         // above, so the two never disagree; none when no row stands for the address (and the startup picker, with no current).
         int inUse = cursor;
         bool found = cursor >= 0;
-        bool full = title == ServerTitle && lead is null;   // /server itself: the settings row, the catalog's way in, the empty row (Items #2, #19)
+        // /server itself: the settings row, the catalog's way in, the empty row (Items #2, #19), and the Self-hosted action rows (Item #6); since
+        // 2026-12-10 (review #46) by the list's kind: /server embedded keeps the embedded rows' extras, /server docker none of them.
+        bool full = title == ServerTitle && lead is null && kind != ServerListKind.Docker;
+        bool actions = full && kind == ServerListKind.All;
         if (full && embeddedEmpty && !servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl)))
         {
             // Last, after the cursor and the row in use are found, so no index shifts (2026-12-09, Item #19).
             servers = [.. servers, EmptyEmbeddedRow];
         }
 
-        if (full)
+        if (actions)
         {
             // The Self-hosted section's two action rows (2026-12-09, Item #6, the user's mockup): after a blank row at the section's end. Last, as above.
             servers = [.. servers, TypeUrlServerRow, ManageServersRow];
@@ -5977,6 +5981,17 @@ internal sealed partial class SettingsMenu
         }
 
         return chosen;
+    }
+
+    /// <summary>
+    /// Which list <see cref="PickServerAsync"/> shows (2026-12-10, review #46): bare <c>/server</c> and <c>LLM URL</c>'s picker (every extra row),
+    /// <c>/server embedded</c> (the empty Embedded row and the settings row, both about embedded models) or <c>/server docker</c> (none).
+    /// </summary>
+    public enum ServerListKind
+    {
+        All,
+        Embedded,
+        Docker,
     }
 
     /// <summary>
@@ -6330,7 +6345,8 @@ internal sealed partial class SettingsMenu
     {
         ArgumentNullException.ThrowIfNull(baseUrl);
         string url = baseUrl.ToString();
-        bool changed = !string.Equals(_settings.Current.LlmUrl, url, StringComparison.Ordinal);
+        // The same server spelled another way (a URL saved before the list's form, without /v1) is no change: its model stays (2026-12-10, review #51).
+        bool changed = !Llm.ApiKeys.SameServer(_settings.Current.LlmUrl, url);
         Apply(SettingsField.LlmUrl, d =>
         {
             d.LlmUrl = url;
@@ -6751,7 +6767,9 @@ internal sealed partial class SettingsMenu
 
         if (field == SettingsField.LlmServers)
         {
-            return await EditLlmServersAsync(cancellationToken).ConfigureAwait(false);
+            // A change counts (a reconnect at the close) only when the server in use moved or its key did (2026-12-10, review #18).
+            var before = ServerInUse();
+            return await EditLlmServersAsync(cancellationToken).ConfigureAwait(false) && ServerInUse() != before;
         }
 
         if (field == SettingsField.LlmUrl && ServerPickerRun is { } serverPicker)

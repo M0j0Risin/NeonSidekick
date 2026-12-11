@@ -64,6 +64,21 @@ public sealed class CatalogBuild
     /// <summary>Split weights' files in order (2026-12-09, Item #18), in place of <see cref="File"/>: <c>-00001-of-00002.gguf</c> first.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<CatalogFileEntry>? Parts { get; set; }
+
+    /// <summary>
+    /// The commit this build's weights are pinned at, when it isn't the file's <see cref="CatalogRepoFile.Revision"/> (2026-12-10, review #9: a second
+    /// install from <c>/hf</c> at a newer commit moved every older build's pin with it, so their sizes and hashes no longer matched what the URL
+    /// served). Left out for the file's own; the projector and drafter are always fetched at the file's.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Revision { get; set; }
+
+    /// <summary>
+    /// This build is NVFP4, when the file's <see cref="CatalogRepoFile.Nvfp4"/> doesn't say it for every build (2026-12-10, review #64: one repository
+    /// may hold an NVFP4 build and a Q4_K_M one). Left out to take the file's.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Nvfp4 { get; set; }
 }
 
 /// <summary>
@@ -241,8 +256,9 @@ public static partial class EmbeddedCatalogFile
                     drafter, file.MtpHead == true, file.ToolCalls != false, draft)
                 {
                     Card = card,
-                    Nvfp4 = file.Nvfp4 == true,
+                    Nvfp4 = (build.Nvfp4 ?? file.Nvfp4) == true,
                     Parts = parts,
+                    BuildRevision = build.Revision,
                 });
             }
         }
@@ -324,39 +340,67 @@ public static partial class EmbeddedCatalogFile
     /// <summary>
     /// Adds <paramref name="entry"/>'s builds to your catalog (Item #18): into the repository's file when there is one (its other builds kept, a
     /// build with the same id replaced; the entry's repository-wide fields win, so the newest pin stands), else a new file. Written atomically.
+    /// <para>
+    /// Since 2026-12-10: a kept build keeps what it was installed by (review #9, #64): when the entry's pin or NVFP4 flag differs from the file's,
+    /// each kept build without its own gets the file's (<see cref="CatalogBuild.Revision"/>, <see cref="CatalogBuild.Nvfp4"/>). A file there that
+    /// can't be read or doesn't parse is never overwritten (review #30): an <see cref="IOException"/> says so, and the caller shows it.
+    /// </para>
     /// </summary>
     public static string SaveYours(string modelsDirectory, CatalogRepoFile entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         string path = YoursPath(modelsDirectory, entry.Repository);
-        var merged = entry;
-        if (File.Exists(path) && ReadFile(path) is { } existing)
+        if (ReadFile(path) is { } existing)
         {
             var ids = entry.Builds.Select(b => b.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            entry.Builds = [.. existing.Builds.Where(b => !ids.Contains(b.Id)), .. entry.Builds];
-            merged = entry;
+            var kept = existing.Builds.Where(b => !ids.Contains(b.Id)).ToList();
+            foreach (var build in kept)
+            {
+                if (build.Revision is null && !string.Equals(existing.Revision, entry.Revision, StringComparison.OrdinalIgnoreCase))
+                {
+                    build.Revision = existing.Revision;
+                }
+
+                if (build.Nvfp4 is null && (existing.Nvfp4 == true) != (entry.Nvfp4 == true))
+                {
+                    build.Nvfp4 = existing.Nvfp4 == true;
+                }
+            }
+
+            entry.Builds = [.. kept, .. entry.Builds];
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        Files.WorkingDirectory.WriteAtomically(path, System.Text.Encoding.UTF8.GetBytes(Write(merged)));
+        Files.WorkingDirectory.WriteAtomically(path, System.Text.Encoding.UTF8.GetBytes(Write(entry)));
         return path;
     }
 
     /// <summary>
     /// Takes <paramref name="model"/>'s build out of your catalog (Item #18's Forget): the file goes when it was the last build. False when it
-    /// wasn't there.
+    /// wasn't there; an <see cref="IOException"/> when the file can't be read or doesn't parse (2026-12-10, review #30).
     /// </summary>
     public static bool ForgetYours(string modelsDirectory, EmbeddedModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        string path = YoursPath(modelsDirectory, model.Repository);
-        if (!File.Exists(path) || ReadFile(path) is not { } file)
+        return ForgetYours(modelsDirectory, model.Repository, model.Id);
+    }
+
+    /// <summary>
+    /// <see cref="ForgetYours(string, EmbeddedModel)"/> by repository and build id (2026-12-10, review #31: an install whose entry didn't load back
+    /// has no model to name, and its build is taken back out by these).
+    /// </summary>
+    public static bool ForgetYours(string modelsDirectory, string repository, string id)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        ArgumentNullException.ThrowIfNull(id);
+        string path = YoursPath(modelsDirectory, repository);
+        if (ReadFile(path) is not { } file)
         {
             return false;
         }
 
         int before = file.Builds.Count;
-        file.Builds = [.. file.Builds.Where(b => !string.Equals(b.Id, model.Id, StringComparison.OrdinalIgnoreCase))];
+        file.Builds = [.. file.Builds.Where(b => !string.Equals(b.Id, id, StringComparison.OrdinalIgnoreCase))];
         if (file.Builds.Count == before)
         {
             return false;
@@ -374,15 +418,27 @@ public static partial class EmbeddedCatalogFile
         return true;
     }
 
+    /// <summary>
+    /// Your catalog's file for a repository: null when there is none; an <see cref="IOException"/> (<see cref="EmbeddedLlmText.YourCatalogUnreadable"/>)
+    /// when one is there but doesn't parse, and the read's own when it can't be read (2026-12-10, review #30: either read as none, and the save
+    /// wrote the new entry alone over every other build).
+    /// </summary>
     private static CatalogRepoFile? ReadFile(string path)
     {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        string text = File.ReadAllText(path);
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllText(path), EmbeddedCatalogJsonContext.Default.CatalogRepoFile);
+            return JsonSerializer.Deserialize(text, EmbeddedCatalogJsonContext.Default.CatalogRepoFile)
+                ?? throw new IOException(EmbeddedLlmText.YourCatalogUnreadable(Path.GetFileName(path)));
         }
         catch (JsonException)
         {
-            return null;
+            throw new IOException(EmbeddedLlmText.YourCatalogUnreadable(Path.GetFileName(path)));
         }
     }
 
@@ -415,6 +471,13 @@ public static partial class EmbeddedCatalogFile
             {
                 return "its own sampling card has no name or no thinking set";
             }
+
+            // Its values held to the ranges the built-in cards are (2026-12-10, review #63).
+            string? range = SamplingCards.RangeProblem(own.Thinking) ?? (own.NoThinking is { } plain ? SamplingCards.RangeProblem(plain) : null);
+            if (range is not null)
+            {
+                return "its own sampling card: " + range;
+            }
         }
         else if (SamplingCards.ByName(file.Card) is null)
         {
@@ -443,6 +506,11 @@ public static partial class EmbeddedCatalogFile
             return "the id must be lowercase letters, digits, dots, dashes or underscores, never _shared or _catalog";
         }
 
+        if (build.Revision is { } pinned && !Revision().IsMatch(pinned))
+        {
+            return "the build's revision is no 40-hex commit";
+        }
+
         if (string.IsNullOrWhiteSpace(build.Quant))
         {
             return "no quant";
@@ -460,8 +528,18 @@ public static partial class EmbeddedCatalogFile
     }
 
     private static string? FileEntryProblem(string name, long bytes, string sha256) =>
-        string.IsNullOrWhiteSpace(name) || name.Contains("..", StringComparison.Ordinal) || name.Contains('\\') || name.StartsWith('/') || name.EndsWith('/') ? "a file has no usable name"
+        !UsableName(name) ? "a file has no usable name"
         : bytes <= 0 ? name + ": the size must be above zero"
         : !Sha256().IsMatch(sha256) ? name + ": the SHA-256 is no 64 lowercase hex"
         : null;
+
+    /// <summary>
+    /// A file's name in the repository that can be a path below the model's folder: slash-separated segments, none empty, <c>.</c> or <c>..</c>, none
+    /// holding a character no file name may (2026-12-10, review #13: <c>C:x.gguf</c> passed and on Windows named a file on drive C), never rooted.
+    /// </summary>
+    private static bool UsableName(string name) =>
+        !string.IsNullOrWhiteSpace(name) && !name.Contains('\\') && !Path.IsPathRooted(name)
+        && name.Split('/').All(segment => segment.Length > 0 && segment is not ("." or "..")
+            && segment.IndexOfAny([':', '<', '>', '"', '|', '?', '*']) < 0 && segment.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            && !segment.Any(char.IsControl));
 }

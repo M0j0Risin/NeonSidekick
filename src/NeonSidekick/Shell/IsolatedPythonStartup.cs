@@ -69,7 +69,8 @@ public static class IsolatedPythonStartup
 
     /// <summary>
     /// Writes the file (only when its text differs) and returns its folder; null with no container folder or on a failure (logged). Every step
-    /// below the container's folder is one the container can write, so a link at any of them is taken out first (<see cref="ContainerLinks"/>).
+    /// below the container's folder is one the container can write, so a link at any of them is taken out first (<see cref="ContainerLinks"/>),
+    /// and the file is written through <see cref="ContainerFileWrite"/>, which refuses a handle that a link planted since leads out (2026-12-10).
     /// </summary>
     public static string? Write(string containerFolder, string workingFolder)
     {
@@ -100,11 +101,7 @@ public static class IsolatedPythonStartup
             }
 
             Directory.CreateDirectory(folder);
-            if (!File.Exists(file) || File.ReadAllText(file) != Text)
-            {
-                File.WriteAllText(file, Text, new UTF8Encoding(false));
-            }
-
+            ContainerFileWrite.Write(containerFolder, file, new UTF8Encoding(false).GetBytes(Text));   // by its handle: a link planted since is refused
             return folder;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

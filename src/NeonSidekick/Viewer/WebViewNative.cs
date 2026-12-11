@@ -106,6 +106,7 @@ internal static unsafe partial class WebViewNative
     private const int GetSettingsSlot = 3;
     private const int NavigateSlot = 5;
     private const int AddNavigationStartingSlot = 7;
+    private const int AddFrameNavigationStartingSlot = 17;   // the same handler and args as NavigationStarting (2026-12-10, review #5)
     private const int ExecuteScriptSlot = 29;
     private const int PostWebMessageAsJsonSlot = 32;
     private const int AddWebMessageReceivedSlot = 34;
@@ -271,6 +272,9 @@ internal static unsafe partial class WebViewNative
     }
 
     internal static int AddNavigationStarting(nint webView, nint handler) => Subscribe(webView, AddNavigationStartingSlot, handler);
+
+    /// <summary><c>add_FrameNavigationStarting</c>: a frame's load, for the driven Browser window's gate (2026-12-10, review #5); its args are a navigation's.</summary>
+    internal static int AddFrameNavigationStarting(nint webView, nint handler) => Subscribe(webView, AddFrameNavigationStartingSlot, handler);
 
     internal static int AddWebMessageReceived(nint webView, nint handler) => Subscribe(webView, AddWebMessageReceivedSlot, handler);
 

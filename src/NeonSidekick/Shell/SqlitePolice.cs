@@ -248,11 +248,11 @@ public static partial class SqlitePolice
             {
                 // An interpreter option: an inline command or a module ends the search (2026-10-22, the shell-review fixes: `bash -c echo hi`
                 // read `echo` as a script); a value option's value is stepped over; any other flag leaves the script still to come.
-                if (ShellLaunchers.InlineOptions.Contains(word))
+                if (ShellLaunchers.IsInlineOption(word))
                 {
                     afterInterpreter = false;
                 }
-                else if (ShellLaunchers.ValueOptions.Contains(word))
+                else if (ShellLaunchers.IsValueOption(word))
                 {
                     skipValue = true;
                 }
@@ -317,6 +317,11 @@ public static partial class SqlitePolice
     /// word only there, and a <c>./x</c> word runs only there or after a runner (<c>Set-Content ./notes.txt hi</c> makes the file, it
     /// doesn't run it). <see cref="ScriptWords"/> is left as it is: it only picks files that exist to read, and reading one more is the safe side.
     /// </para>
+    /// <para>
+    /// Since 2026-12-10 (review #15, #39) a statement also starts on a new line, after a shell keyword (<c>then</c>, <c>do</c>, <c>else</c>…)
+    /// and after a prefix program's words (<see cref="CommandPrefix.PrefixWords"/>: <c>nohup</c>, <c>env X=1</c>, <c>timeout 5</c>, <c>sudo</c>),
+    /// and an interpreter's flags leave its script still to come (<c>bash -x a.sh</c>, <c>powershell -File .\a.ps1</c>).
+    /// </para>
     /// </summary>
     public static IReadOnlyList<string> MissingScripts(string command, string workdir, string root)
     {
@@ -324,12 +329,30 @@ public static partial class SqlitePolice
         ArgumentNullException.ThrowIfNull(workdir);
         ArgumentNullException.ThrowIfNull(root);
         var missing = new List<string>();
-        bool afterInterpreter = false;
-        bool atStart = true;
-        foreach (Match token in Token().Matches(command))
+        MatchCollection tokens = Token().Matches(command);
+        var words = new List<string>(tokens.Count);
+        foreach (Match token in tokens)
         {
-            string raw = token.Value;
-            string word = raw.Trim('"', '\'', '`', '(', ')', ';', ',', '&', '|', '{', '}');
+            words.Add(token.Value.Trim('"', '\'', '`', '(', ')', ';', ',', '&', '|', '{', '}'));
+        }
+
+        bool afterInterpreter = false;
+        bool skipValue = false;
+        bool atStart = true;
+        int stepTo = -1;   // the end of a prefix program's own words (nohup, env X=1, timeout 5, sudo)
+        int end = 0;
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            string raw = tokens[i].Value;
+            string word = words[i];
+            if (command.AsSpan(end, tokens[i].Index - end).ContainsAny('\n', '\r'))
+            {
+                atStart = true;   // a new line is a new statement (2026-12-10, review #39)
+                afterInterpreter = skipValue = false;
+                stepTo = -1;
+            }
+
+            end = tokens[i].Index + tokens[i].Length;
             bool breaks = raw is "&&" or "||" or ";" or "|" or "&" || raw.EndsWith(';') || raw.EndsWith('|') || raw.EndsWith('&');
             bool opensOnly = raw is "(" or "{" or "$(" or "@(";
             if (word.Length == 0 || opensOnly)
@@ -337,7 +360,22 @@ public static partial class SqlitePolice
                 if (breaks || opensOnly)
                 {
                     atStart = true;   // a bare break or opener: a statement starts next
+                    afterInterpreter = skipValue = false;
+                    stepTo = -1;
+                }
+
+                continue;
+            }
+
+            if (i < stepTo || skipValue)
+            {
+                // A prefix program's own words, or an interpreter option's value: the command or script after them keeps its place.
+                skipValue = false;
+                if (breaks)
+                {
+                    atStart = true;
                     afterInterpreter = false;
+                    stepTo = -1;
                 }
 
                 continue;
@@ -346,6 +384,29 @@ public static partial class SqlitePolice
             bool starts = atStart || raw.StartsWith('(') || raw.StartsWith('{')
                 || raw.StartsWith("$(", StringComparison.Ordinal) || raw.StartsWith("@(", StringComparison.Ordinal);
             bool flag = word.StartsWith('-') || (word.StartsWith('/') && word.Length == 2);
+            if (afterInterpreter && flag)
+            {
+                // An interpreter's option (2026-12-10, review #15: bash -x ./a.sh ran unread): inline code or a module ends the search, a
+                // value option's value is stepped over, any other flag leaves the script still to come, as ScriptWords reads them.
+                afterInterpreter = !breaks && !ShellLaunchers.IsInlineOption(word);
+                skipValue = afterInterpreter && ShellLaunchers.IsValueOption(word);
+                atStart = breaks;
+                continue;
+            }
+
+            if (starts && !afterInterpreter && raw is "then" or "do" or "else" or "elif" or "if" or "while" or "until" or "!")
+            {
+                atStart = true;   // a shell keyword: the command after it starts a statement (review #39)
+                continue;
+            }
+
+            if (starts && !afterInterpreter && CommandPrefix.PrefixWords(words, i) is > 0 and var prefix)
+            {
+                stepTo = i + prefix;   // nohup ./a.sh, sudo ./a.sh: the command after the prefix program starts the statement
+                atStart = true;
+                continue;
+            }
+
             bool dotPath = word.StartsWith("./", StringComparison.Ordinal) || word.StartsWith(".\\", StringComparison.Ordinal);
             bool runs = (afterInterpreter && !flag) || (dotPath && starts);
             string program = Path.GetFileNameWithoutExtension(word.Replace('\\', '/').Split('/')[^1]);

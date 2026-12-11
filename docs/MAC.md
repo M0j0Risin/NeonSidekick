@@ -190,7 +190,7 @@ kgetcred MSSQLSvc/sqlhost.test.example.edu:1451@TEST.EXAMPLE.EDU             # a
 Not yet tried on a Mac:
 * **`/update` from a real release:** the install, a second copy waiting, and whether the Web UI's firewall question comes back.
 * **A bot check with the screen locked** (covered or minimized works, [above](#the-browser-window-on-a-mac)).
-* **The model driving the Browser window** (*Web browser open* `browser-control`): its reads, clicks, typing and keys, and whether typing reaches a window that isn't in front.
+* **The model driving the Browser window** (*Web browser open* `browser-control`): its reads, clicks, typing and keys, whether typing reaches a window that isn't in front, and the network mode's hold on a page's frames.
 * **Event logs under a standard account, or from a terminal without Full Disk Access.**
 * **A private conversation's copies** skipped by a clipboard manager (they're marked concealed and transient).
 * **Whether the unified log would follow links inside a `.logarchive`** (the app refuses one), and skipping install.log's lines from a reset clock on a real log.

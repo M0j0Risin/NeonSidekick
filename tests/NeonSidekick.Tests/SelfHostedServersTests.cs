@@ -198,11 +198,66 @@ public sealed class SelfHostedServersTests
         Assert.Null(embedded.LlmServers);
         Assert.Equal("k", embedded.LlmServersPendingKey);
 
-        embedded.LlmServers = [new("http://10.0.0.5:8000/v1")];
-        Assert.True(LlmServersUpgrade.TakePending(embedded, new Uri("http://10.0.0.5:8000")));
-        Assert.Equal("k", Assert.Single(embedded.LlmServers).ApiKey);
+        // Accepted by a server (2026-12-10, review #28, #68): the server added with it, the pending key cleared, in one write.
+        LlmServersUpgrade.Accept(embedded, new Uri("http://10.0.0.5:8000"), "k");
+        Assert.Equal("k", Assert.Single(embedded.LlmServers!).ApiKey);
         Assert.Equal("", embedded.LlmServersPendingKey);
-        Assert.False(LlmServersUpgrade.TakePending(embedded, new Uri("http://10.0.0.5:8000")));
+    }
+
+    /// <summary>
+    /// The variable reaches the server a blank LLM URL settles on, and only it (2026-12-10, review #36); two spellings of one server are the same
+    /// server (review #51).
+    /// </summary>
+    [Fact]
+    public void TheVariable_ReachesTheChosenServer_WhenLlmUrlIsBlank_AndNoScanProbe()
+    {
+        var data = new AppSettingsData { LlmUrl = "", LlmApiKey = "secret" };
+        var url = new Uri("http://10.0.0.5:8000/v1");
+        Assert.Equal(LlmEndpoint.DefaultApiKey, ApiKeys.For(data, url));
+        Assert.Equal("secret", ApiKeys.For(data, url, chosen: true));
+        Assert.Equal(LlmEndpoint.DefaultApiKey, ApiKeys.For(new AppSettingsData { LlmUrl = "http://10.0.0.9:8000/v1", LlmApiKey = "secret" }, url, chosen: true));
+        Assert.True(ApiKeys.VariableSet(data));
+        Assert.False(ApiKeys.VariableSet(new AppSettingsData { LlmApiKey = LlmEndpoint.DefaultApiKey }));
+
+        Assert.True(ApiKeys.SameServer("http://10.0.0.5:8000", "http://10.0.0.5:8000/v1/"));
+        Assert.False(ApiKeys.SameServer("http://10.0.0.5:8000", "http://10.0.0.6:8000/v1"));
+    }
+
+    /// <summary>
+    /// The keys copy keeps the target's server keys the source lacks and adds only keyed servers, a name the target uses left off; the pending key
+    /// travels only when the source has one; the servers copy drops a kept server's name the source took (2026-12-10, review #19, #54).
+    /// </summary>
+    [Fact]
+    public void TheKeysCopy_KeepsTheTargetsKeys_AndAddsOnlyKeyedServers()
+    {
+        List<SelfHostedServer> from = [new("http://a:8000/v1", Name: "gpu", ApiKey: "ka"), new("http://b:8000/v1", Name: "nokey"), new("http://c:8000/v1", Name: "home", ApiKey: "kc")];
+        List<SelfHostedServer> to = [new("http://a:8000/v1", ApiKey: "ta"), new("http://d:8000/v1", Name: "home", ApiKey: "td"), new("http://b:8000/v1", ApiKey: "tb")];
+
+        var merged = ChatScreen.MergedServerKeys(from, to)!;
+
+        Assert.Equal(["http://a:8000/v1", "http://d:8000/v1", "http://b:8000/v1", "http://c:8000/v1"], merged.Select(e => e.Url));
+        Assert.Equal(["ka", "td", "tb", "kc"], merged.Select(e => e.ApiKey));
+        Assert.Null(merged[3].Name);   // "home" is the target's d
+
+        var target = new AppSettingsData { LlmServersPendingKey = "kept" };
+        ChatScreen.CopyKeys(new AppSettingsData(), target);
+        Assert.Equal("kept", target.LlmServersPendingKey);
+
+        var servers = ChatScreen.ServersWithoutSourceKeys([new("http://a:8000/v1", Name: "home")], [new("http://d:8000/v1", Name: "home", ApiKey: "td")])!;
+        Assert.Equal(new (string?, string?)[] { ("home", null), (null, "td") }, servers.Select(e => (e.Name, e.ApiKey)));
+    }
+
+    /// <summary>The first usable server: one that answered without wanting a key beats a saved silent one and a keyed one before it (2026-12-10, review #2, #47).</summary>
+    [Fact]
+    public void FirstUsable_PrefersAnAnswerWithoutAKey()
+    {
+        var silent = LlmServer.From(new Uri("http://10.0.0.1:8000/v1"), ProbeResult.Missing("no"), "saved");
+        var keyed = LlmServer.From(new Uri("http://10.0.0.2:8000/v1"), new ProbeResult(true, [], "401") { NeedsKey = true }, null);
+        var open = LlmServer.From(new Uri("http://localhost:1234/v1"), new ProbeResult(true, ["m"], "1 model"), null);
+
+        Assert.Same(open, LlmEndpointProbe.FirstUsable([silent, keyed, open]));
+        Assert.Same(keyed, LlmEndpointProbe.FirstUsable([silent, keyed]));
+        Assert.Null(LlmEndpointProbe.FirstUsable([silent]));
     }
 
     [Fact]

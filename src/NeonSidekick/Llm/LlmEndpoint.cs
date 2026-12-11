@@ -27,6 +27,12 @@ public sealed record LlmEndpoint(Uri BaseUrl, string ModelId, string ApiKey, str
     /// </summary>
     public Uri? LiveUrl { get; init; }
 
+    /// <summary>
+    /// The server answered 401 or 403 when the endpoint was built (2026-12-10, review #50): the start's and a profile switch's connect ask for its
+    /// key once (<c>ChatScreen.AskKeyAfterConnectAsync</c>), as a <c>/server</c> pick does.
+    /// </summary>
+    public bool NeedsKey { get; init; }
+
     /// <summary>The base URL requests are posted to: <see cref="LiveUrl"/> when set, else <see cref="BaseUrl"/>.</summary>
     public Uri WireUrl => LiveUrl ?? BaseUrl;
 

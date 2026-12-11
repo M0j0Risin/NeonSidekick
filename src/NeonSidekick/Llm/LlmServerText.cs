@@ -141,7 +141,16 @@ public static class LlmServerText
     public static string RemoveQuestion(string name) => $"Remove {name} from the LLM servers? Its key goes too.";
 
     /// <summary>The removal's second line for the server in use.</summary>
-    public const string RemoveInUseLine = "It's the server in use; LLM URL stays as it is.";
+    public const string RemoveInUseLine = "It's the server in use: LLM URL and LLM model are cleared, and the next connect looks for a server.";
+
+    /// <summary>The second line for a container's key-only entry in use (2026-12-10, review #24): only its key goes.</summary>
+    public const string RemoveInUseDockerLine = "It's the container in use; it stays in use without the key.";
+
+    /// <summary>
+    /// The 401 question skipped while <c>NEONSIDEKICK_LLM_API_KEY</c> is set (2026-12-10, review #32, the user's call): the variable goes to the
+    /// server in use and wins over a saved key, so a key typed here would never be sent.
+    /// </summary>
+    public const string VariableInForce = "NEONSIDEKICK_LLM_API_KEY is set, so it is the key the server in use gets; no key was asked for.";
 
     /// <summary>The one line when an older profile's key reaches the first server that joins.</summary>
     public static string PendingKeyAttached(string name) => $"The LLM API key from before went to {name} (LLM servers).";

@@ -51,6 +51,13 @@ public sealed class PrivateConversation
     private readonly List<string> _tempCopies = new();
     private readonly List<string> _owed = new();
     private readonly List<string> _checkpoints = new();
+
+    /// <summary>
+    /// The checkpoints an end took for removal, kept on the record until the store says they went (2026-12-10, review #20: the record dropped them
+    /// once the end began, while the removal waited behind the commits, so a crash in between left them for good). Kept past a reset, as
+    /// <see cref="_owed"/> is.
+    /// </summary>
+    private readonly List<string> _owedCheckpoints = new();
     private PrivateRecord? _record;
     private volatile bool _recording;
 
@@ -84,7 +91,7 @@ public sealed class PrivateConversation
         lock (_gate)
         {
             bool live = _recording && state.Id.Length > 0;
-            if (!live && _owed.Count == 0)
+            if (!live && _owed.Count == 0 && _checkpoints.Count == 0 && _owedCheckpoints.Count == 0)
             {
                 return null;
             }
@@ -101,7 +108,7 @@ public sealed class PrivateConversation
                 TempCopies = live ? [.. _tempCopies] : [],
                 SpillLogs = live ? [.. _spillLogs] : [],
                 Owed = [.. _owed],
-                Checkpoints = live ? [.. _checkpoints] : [],
+                Checkpoints = [.. _checkpoints, .. _owedCheckpoints.Where(id => !_checkpoints.Contains(id, StringComparer.Ordinal))],   // whatever the end says (review #20)
             };
         }
     }
@@ -240,15 +247,61 @@ public sealed class PrivateConversation
         Recorded();
     }
 
-    /// <summary>The checkpoints made while private, taken for the end's removal (the list emptied).</summary>
+    /// <summary>
+    /// The checkpoints made while private, taken for the end's removal (the list emptied); they stay on the record (<see cref="_owedCheckpoints"/>)
+    /// until <see cref="CheckpointsRemoved"/> says they went.
+    /// </summary>
     public IReadOnlyList<string> TakeCheckpoints()
     {
         lock (_gate)
         {
             var taken = _checkpoints.ToList();
             _checkpoints.Clear();
+            _owedCheckpoints.AddRange(taken.Where(id => !_owedCheckpoints.Contains(id, StringComparer.Ordinal)));
             return taken;
         }
+    }
+
+    /// <summary>The store's answer for checkpoints <see cref="TakeCheckpoints"/> gave: when they went, they leave the record; otherwise they stay for the next start's sweep.</summary>
+    public void CheckpointsRemoved(IReadOnlyCollection<string> ids, bool removed)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (!removed)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            _owedCheckpoints.RemoveAll(ids.Contains);
+        }
+
+        _record?.Changed(now: true);
+    }
+
+    /// <summary>
+    /// The end's checkpoint removal (2026-12-10, review #20, one for the screen's two ends and headless's): the checkpoints made while private
+    /// taken and queued in <paramref name="store"/>, each left on the record until the store answers that it went. With no store there is nothing to
+    /// remove them with, and they leave the record as before. The task ends with the store's answer; never throws.
+    /// </summary>
+    public Task RemoveCheckpointsAsync(Files.ICheckpointStore? store, string profileDirectory)
+    {
+        ArgumentNullException.ThrowIfNull(profileDirectory);
+        var ids = TakeCheckpoints();
+        if (ids.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (store is null)
+        {
+            CheckpointsRemoved(ids, removed: true);
+            return Task.CompletedTask;
+        }
+
+        return store.RemoveNow(profileDirectory, ids).ContinueWith(
+            task => CheckpointsRemoved(ids, task.IsCompletedSuccessfully && task.Result),
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
     /// <summary>

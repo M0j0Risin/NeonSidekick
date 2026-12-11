@@ -30,6 +30,9 @@ internal sealed partial class ChatScreen
     private async Task<bool> ServerFromSettingsAsync(CancellationToken cancellationToken)
     {
         bool changed = false;
+        // A change to the embedded settings made from the picker's settings row is folded into the answer on every return (2026-12-10, review #26):
+        // the pane's close reconnects for it, as /server applies it at once.
+        bool Done(bool result) => _menu.TakeEmbeddedChangedOnServer() | result;
         while (true)
         {
             var effective = _effective();
@@ -39,12 +42,14 @@ internal sealed partial class ChatScreen
             var choice = await _menu.PickServerAsync(servers, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId, close: false).ConfigureAwait(false);
             if (choice is null)
             {
-                return changed;
+                return Done(changed);
             }
 
             if (ReferenceEquals(choice, SettingsMenu.ManageServersRow))
             {
-                changed |= await _menu.EditLlmServersAsync(cancellationToken, ServerListCrumb).ConfigureAwait(false);
+                var before = _menu.ServerInUse();   // a change counts only for the server in use (review #18)
+                await _menu.EditLlmServersAsync(cancellationToken, ServerListCrumb).ConfigureAwait(false);
+                changed |= _menu.ServerInUse() != before;
                 continue;   // back to the picker, re-listed
             }
 
@@ -53,16 +58,21 @@ internal sealed partial class ChatScreen
                 if (choice.Result.ModelIds.Count > 0)
                 {
                     _menu.SaveEmbeddedModel(choice.Result.ModelIds[0]);
-                    return true;
+                    return Done(true);
                 }
 
                 continue;
             }
 
+            if (KeepsServerInUse(choice))
+            {
+                return Done(changed);
+            }
+
             if (DockerEndpoint.ContainerOf(choice.BaseUrl) is { } container)
             {
                 _menu.SaveServer(DockerEndpoint.BaseUrl(container));
-                return true;
+                return Done(true);   // its key asked at the pane's reconnect, as the start's (review #50)
             }
 
             if (await ResolveServerPickAsync(choice, cancellationToken).ConfigureAwait(false) is not { } picked)
@@ -71,10 +81,31 @@ internal sealed partial class ChatScreen
             }
 
             _menu.SaveServer(picked.BaseUrl);
-            await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken).ConfigureAwait(false);
-            await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
-            return true;
+            if (_overriddenBy(SettingsField.LlmUrl) is null)
+            {
+                // The model and reasoning asked only when the saved URL is the one in force (review #53), as /server does.
+                await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken).ConfigureAwait(false);
+                await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
+            }
+
+            return Done(true);
         }
+    }
+
+    /// <summary>
+    /// Whether a pick keeps the server in use as it is (2026-12-10, review #53, one rule for <c>/server</c> and LLM URL's picker): the row the cursor
+    /// opened on for a saved loopback address on a running container's port (2026-11-24, the last-7 review's #54); Enter there keeps the address and
+    /// the model, as an Esc would, said with the unchanged notice. <c>/server docker</c> and <c>/server docker:&lt;name&gt;</c> still move it on.
+    /// </summary>
+    private bool KeepsServerInUse(LlmServer choice)
+    {
+        if (SettingsMenu.DockerRowOnPort([choice], _session.ShownBaseUrl) is null)
+        {
+            return false;
+        }
+
+        _transcript.Notice(SettingsMenu.UnchangedNotice);
+        return true;
     }
 
     /// <summary>
@@ -100,9 +131,28 @@ internal sealed partial class ChatScreen
             }
         }
 
-        return picked.Result.NeedsKey && SelfHostedServers.IsSelfHosted(picked.BaseUrl)
-            ? await AskKeyForAsync(picked, cancellationToken).ConfigureAwait(false)
-            : picked;
+        if (!picked.Result.NeedsKey || !SelfHostedServers.IsSelfHosted(picked.BaseUrl))
+        {
+            return picked;
+        }
+
+        var effective = _effective();
+        if (ApiKeys.VariableSet(effective))
+        {
+            // The variable wins for the server in use (2026-12-10, review #32, the user's call): a key typed here would never be sent.
+            _transcript.Notice(LlmServerText.VariableInForce);
+            return picked;
+        }
+
+        if (await _session.TryPendingKeyAsync(effective, picked.BaseUrl, picked.Result, cancellationToken).ConfigureAwait(false) is { } taken)
+        {
+            // An older profile's key, accepted by this server and saved on its entry (review #28, #68).
+            string? name = SelfHostedServers.Find(_settings.Current.LlmServers, picked.BaseUrl)?.Name;
+            _transcript.Notice(LlmServerText.PendingKeyAttached(name ?? picked.BaseUrl.Authority));
+            return LlmServer.From(picked.BaseUrl, taken.Result, name);
+        }
+
+        return await AskKeyForAsync(picked, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -158,6 +208,12 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        if (ApiKeys.VariableSet(_effective()))
+        {
+            _transcript.Notice(LlmServerText.VariableInForce);   // the variable goes to the container in use too (2026-12-10, review #32)
+            return;
+        }
+
         if (await _menu.AskServerKeyAsync(name, DockerEndpoint.AliasPrefix + name, (key, token) => _session.ProbeWithKeyAsync(live, key, token), cancellationToken).ConfigureAwait(false) is not { } stored)
         {
             return;
@@ -168,9 +224,49 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// The 401 question after the start's or a profile switch's connect (2026-12-10, review #50: only a <c>/server</c> pick asked, though
+    /// SETTINGS.md says a saved server's 401 asks): a self-hosted server in use that answered 401 or 403, or a container in use that does, has its key
+    /// asked once per server per run, then one reconnect. Never without menus, nor while the variable is set (it is the key then).
+    /// </summary>
+    private async Task AskKeyAfterConnectAsync(CancellationToken cancellationToken)
+    {
+        var effective = _effective();
+        if (!_menu.CanShowMenus() || ApiKeys.VariableSet(effective) || _session.Endpoint is not { } endpoint)
+        {
+            return;
+        }
+
+        if (DockerEndpoint.ContainerOf(endpoint.BaseUrl) is { } container)
+        {
+            if (_keyAsked.Add(DockerEndpoint.AliasPrefix + container))
+            {
+                await AskDockerKeyAsync(container, cancellationToken).ConfigureAwait(false);
+            }
+
+            return;
+        }
+
+        if (!endpoint.NeedsKey || !SelfHostedServers.IsSelfHosted(endpoint.BaseUrl) || !_keyAsked.Add(endpoint.BaseUrl.AbsoluteUri))
+        {
+            return;
+        }
+
+        var wanting = new ProbeResult(true, Array.Empty<string>(), "") { NeedsKey = true };
+        var server = LlmServer.From(endpoint.BaseUrl, wanting, SelfHostedServers.Find(effective.LlmServers, endpoint.BaseUrl)?.Name);
+        if (await AskKeyForAsync(server, cancellationToken).ConfigureAwait(false) is not null)
+        {
+            await ConnectLlmAsync(cancellationToken, quiet: true).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The servers whose key <see cref="AskKeyAfterConnectAsync"/> asked for this run: an Esc isn't asked again at every reconnect.</summary>
+    private readonly HashSet<string> _keyAsked = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// A self-hosted server used joins the list (2026-12-09, Item #6, the user's ask): after a connect to it by any path, unless the URL is an
-    /// override's (<c>--url</c>, the variable: overrides never write the profile) or the server didn't answer. An older profile's pending key goes to
-    /// the first one that joins, said in one line. Quiet otherwise (the log says it).
+    /// override's (<c>--url</c>, the variable: overrides never write the profile) or the server didn't answer. Quiet (the log says it). An older
+    /// profile's pending key no longer goes to the first one that joins (2026-12-10, review #28, #68): it is offered where the endpoint is chosen,
+    /// to a server that wants a key, and saved only once accepted.
     /// </summary>
     private void JoinUsedServer()
     {
@@ -185,24 +281,6 @@ internal sealed partial class ChatScreen
         {
             _settings.Update(d => d.LlmServers = list);
             DiagnosticLog.Info("Llm", LlmServerText.AddedNotice(url.Authority));
-        }
-
-        if (string.IsNullOrWhiteSpace(_settings.Current.LlmServersPendingKey))
-        {
-            return;
-        }
-
-        string? name = null;
-        _settings.Update(d =>
-        {
-            if (LlmServersUpgrade.TakePending(d, url))
-            {
-                name = SelfHostedServers.Find(d.LlmServers, url)?.Name ?? url.Authority;
-            }
-        });
-        if (name is not null)
-        {
-            _transcript.Notice(LlmServerText.PendingKeyAttached(name));
         }
     }
 }

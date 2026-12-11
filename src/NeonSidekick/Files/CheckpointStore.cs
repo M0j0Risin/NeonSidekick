@@ -104,8 +104,13 @@ public interface ICheckpointStore
     /// (2026-11-26, the review's #31, the user's call: a private conversation's checkpoints go at its end). Queued behind the commits still running,
     /// as <see cref="RemoveSessions"/> is; a store a writer holds (any lease here, or another process's turn) is skipped and owed a floorless prune,
     /// tried again at the store's next queued job and by <see cref="PruneOwed"/>.
+    /// <para>
+    /// The task answers whether every store's refs went (2026-12-10, review #20: a private conversation dropped the ids from its record as soon as
+    /// the removal was queued, so a crash before it ran left the checkpoints for good): false when a store couldn't be opened or changed, or the
+    /// stores couldn't be listed. A prune left owed isn't a failure: it is retried.
+    /// </para>
     /// </summary>
-    void RemoveNow(string profileDirectory, IReadOnlyCollection<string> ids);
+    Task<bool> RemoveNow(string profileDirectory, IReadOnlyCollection<string> ids);
 
     /// <summary>The floorless prunes <see cref="RemoveNow"/> owes, tried now (the app's exit, beside <see cref="FlushPending"/>); a store still busy stays owed.</summary>
     void PruneOwed();
@@ -673,13 +678,13 @@ public sealed class CheckpointStore : ICheckpointStore
         }
     }
 
-    public void RemoveNow(string profileDirectory, IReadOnlyCollection<string> ids)
+    public Task<bool> RemoveNow(string profileDirectory, IReadOnlyCollection<string> ids)
     {
         ArgumentNullException.ThrowIfNull(profileDirectory);
         ArgumentNullException.ThrowIfNull(ids);
         if (ids.Count == 0)
         {
-            return;
+            return Task.FromResult(true);
         }
 
         var wanted = new HashSet<string>(ids, StringComparer.Ordinal);
@@ -687,12 +692,13 @@ public sealed class CheckpointStore : ICheckpointStore
         {
             // Behind every commit in flight, as RemoveSessions: a commit landing after the removal would put its ref back.
             var before = Task.WhenAll(_pending.ToList());
-            Task task = null!;
+            Task<bool> task = null!;
             task = before.ContinueWith(_ =>
             {
+                bool removed = false;
                 try
                 {
-                    RemoveWhere(profileDirectory, name => wanted.Contains(name[(name.LastIndexOf('/') + 1)..]));
+                    removed = RemoveWhere(profileDirectory, name => wanted.Contains(name[(name.LastIndexOf('/') + 1)..]));
                     foreach (string store in StorePaths(profileDirectory))
                     {
                         // No lease of ours is held here (own: 0): a turn begun meanwhile stores blobs before its ref lands, and keeps them.
@@ -707,6 +713,7 @@ public sealed class CheckpointStore : ICheckpointStore
                 }
                 catch (Exception ex)
                 {
+                    removed = false;
                     DiagnosticLog.Warn(Category, $"Could not remove a private conversation's file checkpoints: {ex.Message}");
                 }
                 finally
@@ -716,8 +723,11 @@ public sealed class CheckpointStore : ICheckpointStore
                         _pending.Remove(task);
                     }
                 }
+
+                return removed;
             }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
             _pending.Add(task);
+            return task;
         }
     }
 
@@ -756,9 +766,11 @@ public sealed class CheckpointStore : ICheckpointStore
         }
     }
 
-    private void RemoveWhere(string profileDirectory, Func<string, bool> match)
+    /// <summary>Removes the matching refs in every store; whether every store was reached (false when one couldn't be opened or changed, or the stores couldn't be listed).</summary>
+    private bool RemoveWhere(string profileDirectory, Func<string, bool> match)
     {
-        foreach (string store in StorePaths(profileDirectory))
+        List<string> stores = StorePaths(profileDirectory, out bool reached);
+        foreach (string store in stores)
         {
             try
             {
@@ -778,9 +790,12 @@ public sealed class CheckpointStore : ICheckpointStore
             }
             catch (Exception ex) when (Failure(ex))
             {
+                reached = false;
                 DiagnosticLog.Warn(Category, $"Could not remove checkpoints in {store}: {ex.Message}");
             }
         }
+
+        return reached;
     }
 
     // ---- retention, the prune, the sweep ----
@@ -1286,8 +1301,12 @@ public sealed class CheckpointStore : ICheckpointStore
     }
 
     /// <summary>The profile's stores (never one being purged).</summary>
-    private static List<string> StorePaths(string profileDirectory)
+    private static List<string> StorePaths(string profileDirectory) => StorePaths(profileDirectory, out _);
+
+    /// <summary>The profile's stores; <paramref name="listed"/> false when the folder is there but couldn't be listed (an empty list then means nothing).</summary>
+    private static List<string> StorePaths(string profileDirectory, out bool listed)
     {
+        listed = true;
         string folder = FolderOf(profileDirectory);
         if (!Directory.Exists(folder))
         {
@@ -1300,6 +1319,7 @@ public sealed class CheckpointStore : ICheckpointStore
         }
         catch (Exception ex) when (Failure(ex))
         {
+            listed = false;
             return [];
         }
     }

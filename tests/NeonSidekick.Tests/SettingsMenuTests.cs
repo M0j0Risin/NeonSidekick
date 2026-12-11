@@ -249,7 +249,8 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Down, Keys.Enter);            // Save
         Push(Keys.Escape, Keys.Escape);
 
-        Assert.Equal(SettingsChanges.Llm, await _menu.ShowAsync(CancellationToken.None));
+        // A server added that isn't the one in use reconnects nothing (2026-12-10, review #18).
+        Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
 
         var entry = Assert.Single(_settings.Current.LlmServers!);
         Assert.Equal("http://192.168.1.101:1234/v1", entry.Url);
@@ -273,10 +274,62 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Char('y'), Keys.Enter);
         Push(Keys.Escape, Keys.Escape);
 
-        Assert.Equal(SettingsChanges.Llm, await menu.ShowAsync(CancellationToken.None));
+        Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));   // not the server in use: no reconnect (review #18)
         pane.Dispose();
         Assert.Empty(_settings.Current.LlmServers!);
         Assert.Contains(LlmServerText.RemovedNotice("vLLM box"), Output);
+    }
+
+    /// <summary>
+    /// Removing the server in use clears LLM URL and LLM model with it, so the next connect scans (2026-12-10, review #24, the user's call), and the
+    /// question says so; the pane reconnects.
+    /// </summary>
+    [Fact]
+    public async Task LlmServers_RemovingTheServerInUse_ClearsLlmUrlAndModel()
+    {
+        _settings.Update(d =>
+        {
+            d.LlmServers = [new SelfHostedServer("http://10.0.0.5:8000/v1", "vLLM box", "sk-old")];
+            d.LlmUrl = "http://10.0.0.5:8000/v1";
+            d.LlmModel = "qwen";
+        });
+        var (menu, pane) = PaneMenu();
+        GoTo(SettingsTab.SelfHosted);
+        Push(Keys.Down, Keys.Enter);            // LLM servers
+        Push(Keys.Down, Keys.Delete);           // the server in use: Del asks, the second line saying what goes with it
+        Push(Keys.Char('y'), Keys.Enter);
+        Push(Keys.Escape, Keys.Escape);
+
+        Assert.Equal(SettingsChanges.Llm, await menu.ShowAsync(CancellationToken.None));
+        pane.Dispose();
+        Assert.Empty(_settings.Current.LlmServers!);
+        Assert.Equal(("", ""), (_settings.Current.LlmUrl, _settings.Current.LlmModel));
+    }
+
+    /// <summary>The server in use whose URL is edited moves LLM URL with it, its model kept (2026-12-10, review #16).</summary>
+    [Fact]
+    public async Task LlmServers_EditingTheInUseServersUrl_MovesLlmUrl()
+    {
+        _settings.Update(d =>
+        {
+            d.LlmServers = [new SelfHostedServer("http://10.0.0.5:8000/v1", "vLLM box")];
+            d.LlmUrl = "http://10.0.0.5:8000/v1";
+            d.LlmModel = "qwen";
+        });
+        var (menu, pane) = PaneMenu();
+        GoTo(SettingsTab.SelfHosted);
+        Push(Keys.Down, Keys.Enter);            // LLM servers
+        Push(Keys.Down, Keys.Enter);            // the server's page, on URL
+        Push(Keys.Enter, Keys.Ctrl(ConsoleKey.A), Keys.Backspace);
+        _console.Input.PushText("http://10.0.0.6:8000/v1");
+        Push(Keys.Enter, Keys.Escape);          // leave: Keep editing / Save / Discard
+        Push(Keys.Down, Keys.Enter);            // Save
+        Push(Keys.Escape, Keys.Escape);
+
+        Assert.Equal(SettingsChanges.Llm, await menu.ShowAsync(CancellationToken.None));
+        pane.Dispose();
+        Assert.Equal("http://10.0.0.6:8000/v1", Assert.Single(_settings.Current.LlmServers!).Url);
+        Assert.Equal(("http://10.0.0.6:8000/v1", "qwen"), (_settings.Current.LlmUrl, _settings.Current.LlmModel));
     }
 
     [Fact]

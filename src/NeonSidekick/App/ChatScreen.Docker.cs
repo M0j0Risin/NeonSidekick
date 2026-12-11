@@ -319,7 +319,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (await _menu.PickServerAsync(LlmSession.DockerRows(list), _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken).ConfigureAwait(false) is { } row
+        if (await _menu.PickServerAsync(LlmSession.DockerRows(list), _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, kind: SettingsMenu.ServerListKind.Docker).ConfigureAwait(false) is { } row
             && DockerEndpoint.ContainerOf(row.BaseUrl) is { } name)
         {
             await UseDockerAsync(name, cancellationToken).ConfigureAwait(false);

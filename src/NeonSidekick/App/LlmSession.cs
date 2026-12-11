@@ -1307,6 +1307,10 @@ internal sealed partial class LlmSession : IDisposable
         return _probe.ProbeAsync(url, key, cancellationToken);
     }
 
+    /// <summary>The pending key offered to a server that wants one (<see cref="LlmEndpointProbe.TryPendingKeyAsync"/>, 2026-12-10, review #28, #68).</summary>
+    public Task<(string Key, ProbeResult Result)?> TryPendingKeyAsync(AppSettingsData effective, Uri url, ProbeResult result, CancellationToken cancellationToken) =>
+        _probe.TryPendingKeyAsync(effective, url, result, cancellationToken);
+
     /// <summary>One server asked by URL (<c>/server &lt;url&gt;</c>); the result says whether it answered.</summary>
     public async Task<LlmServer> ProbeServerAsync(Uri baseUrl, AppSettingsData effective, CancellationToken cancellationToken)
     {

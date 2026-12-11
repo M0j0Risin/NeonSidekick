@@ -744,5 +744,12 @@ public static class EmbeddedLlmText
         return string.Create(CultureInfo.InvariantCulture, $"Embedded VRAM only: {report.OffloadedLayers}/{report.TotalLayers} layers on the GPU, host buffers {report.HostBufferMiB:0} MiB, shared GPU memory {shared}.");
     }
 
+    /// <summary>
+    /// Your catalog's file for a repository is there but isn't a catalog file (2026-12-10, review #30): the install and Forget leave it as it is and
+    /// say so, rather than writing over every other build in it.
+    /// </summary>
+    public static string YourCatalogUnreadable(string file) =>
+        $"Your catalog's {file} couldn't be read as a catalog file, so it was left as it is. Fix or remove it, then try again.";
+
     private static string Tail(string tail) => string.IsNullOrWhiteSpace(tail) ? "" : ": " + tail.Trim();
 }

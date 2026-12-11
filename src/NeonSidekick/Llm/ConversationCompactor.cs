@@ -1100,8 +1100,9 @@ public static partial class ConversationCompactor
     /// <summary>
     /// The list with every driven-page answer but the newest cut to its first line (2026-12-09, the twinkling-stream plan's Item #4): a browsing
     /// run otherwise carried every old element list (up to 4,000 characters each) to the next compaction. A page answer is told by its leading
-    /// <see cref="Web.BrowserControlText.PageMarker"/>, never by the setting (which may have changed since); the newest stays whole, and an older one
-    /// becomes its first line and <see cref="Web.BrowserControlText.Superseded"/>. An older <c>browser_screenshot</c>'s picture goes too: in the
+    /// <see cref="Web.BrowserControlText.PageMarker"/>, never by the setting (which may have changed since); the newest round's stay whole (since
+    /// 2026-12-10, review #44: every one of them, not only its last), and an older one becomes its first line and
+    /// <see cref="Web.BrowserControlText.Superseded"/>, with the fence note when that line holds a fence (review #12). An older <c>browser_screenshot</c>'s picture goes too: in the
     /// carrier of its round (credited to <c>browser_screenshot</c>), only the parts whose file name starts <c>browser-</c> become
     /// <see cref="PictureBudget.LeftOutPart"/>, the round's other pictures kept. Run eagerly after a round that held a page answer — a deliberate
     /// exception to <see cref="StubSupersededPlans"/>' rule, since the message rewritten is a round or two back — and first in a compaction.
@@ -1156,8 +1157,10 @@ public static partial class ConversationCompactor
                 List<AIContent>? rebuilt = null;
                 for (int c = 0; c < message.Contents.Count; c++)
                 {
+                    // Every page answer of the newest round stays whole (2026-12-10, review #44: a round that clicked and then read kept only the read);
+                    // an older one is cut to its first line, the fence note kept when that line holds a fence (review #12).
                     if (message.Contents[c] is FunctionResultContent { Result: string text } page && IsPageAnswer(page)
-                        && !(i == newestMessage && page.CallId == newestCall) && !text.EndsWith(Web.BrowserControlText.Superseded, StringComparison.Ordinal))
+                        && i != newestMessage && !Tools.UntrustedText.WithoutNote(text).EndsWith(Web.BrowserControlText.Superseded, StringComparison.Ordinal))
                     {
                         int end = text.IndexOf('\n', StringComparison.Ordinal);
                         string first = end < 0 ? text : text[..end];
@@ -1167,7 +1170,7 @@ public static partial class ConversationCompactor
                         }
 
                         rebuilt ??= new List<AIContent>(message.Contents);
-                        rebuilt[c] = new FunctionResultContent(page.CallId, first + "\n" + Web.BrowserControlText.Superseded);
+                        rebuilt[c] = new FunctionResultContent(page.CallId, Tools.UntrustedText.WithNote(first + "\n" + Web.BrowserControlText.Superseded));
                         stubbed++;
                         entries?.Add(new PrunedEntry(UnknownTool, text.Length - first.Length));
                     }

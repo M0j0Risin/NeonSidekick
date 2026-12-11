@@ -87,6 +87,54 @@ internal static partial class AppContainerNative
     [LibraryImport("kernel32.dll")]
     internal static partial nint LocalFree(nint memory);
 
+    // A handle's own path (2026-12-10, review #17: the container's startup files were written by path after its links were taken out, so a
+    // link planted in between carried the write out; ContainerFileWrite checks the open handle's final path instead).
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", SetLastError = true)]
+    private static unsafe partial uint GetFinalPathNameByHandle(SafeHandle file, char* path, uint length, uint flags);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial Microsoft.Win32.SafeHandles.SafeFileHandle OpenFolderHandle(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+
+    /// <summary>The final path of an open handle, <c>\\?\</c> taken off (<c>\\?\UNC\</c> back to <c>\\</c>); null on a failure.</summary>
+    internal static unsafe string? FinalPath(SafeHandle handle)
+    {
+        const uint normalized = 0;
+        char[] buffer = new char[1024];
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            uint length;
+            fixed (char* chars = buffer)
+            {
+                length = GetFinalPathNameByHandle(handle, chars, (uint)buffer.Length, normalized);
+            }
+
+            if (length == 0)
+            {
+                return null;
+            }
+
+            if (length < buffer.Length)
+            {
+                string path = new(buffer, 0, (int)length);
+                return path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase) ? @"\\" + path[8..]
+                    : path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path[4..] : path;
+            }
+
+            buffer = new char[length + 1];
+        }
+
+        return null;
+    }
+
+    /// <summary>The final path of a folder (opened for no access, links followed); null on a failure.</summary>
+    internal static string? FinalFolderPath(string folder)
+    {
+        const uint shareAll = 0x7, openExisting = 3, backupSemantics = 0x02000000;
+        using var handle = OpenFolderHandle(folder, 0, shareAll, 0, openExisting, backupSemantics, 0);
+        return handle.IsInvalid ? null : FinalPath(handle);
+    }
+
     [LibraryImport("ole32.dll")]
     internal static partial void CoTaskMemFree(nint memory);
 

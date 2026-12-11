@@ -186,7 +186,8 @@ public static class SamplingCards
         return (cards, rules, problems);
     }
 
-    private static string? RangeProblem(LlmSamplingEntry set) =>
+    /// <summary>Why a set's values are out of the cards' ranges, or null (internal since 2026-12-10, review #63: your catalog's own cards are held to them too).</summary>
+    internal static string? RangeProblem(LlmSamplingEntry set) =>
         set.Temperature is < 0 or > 2 ? "temperature must be 0 to 2"
         : set.TopP is < 0 or > 1 ? "top_p must be 0 to 1"
         : set.TopK is < 0 ? "top_k must be 0 or more"

@@ -47,6 +47,36 @@ public class LlmEndpointProbeTests
         Assert.Contains(((int)status).ToString(), result.Detail);
     }
 
+    /// <summary>
+    /// An older profile's pending key is offered only to a server that wants a key and has none, tried, and handed over only once accepted
+    /// (2026-12-10, review #28, #68); with the variable set it is never offered (review #32).
+    /// </summary>
+    [Fact]
+    public async Task ThePendingKey_GoesOnlyToAServerThatAcceptsIt()
+    {
+        const string Remote = "http://10.0.0.5:8000/v1/models";
+        var (stub, probe) = Probe();
+        stub.Map(Remote, (request, _) => Task.FromResult(new HttpResponseMessage(
+            request.Headers.Authorization?.Parameter == "old-key" ? HttpStatusCode.OK : HttpStatusCode.Unauthorized)
+        {
+            Content = new StringContent(StubHttpMessageHandler.ModelsJson("qwen"), System.Text.Encoding.UTF8, "application/json"),
+        }));
+        var accepted = new List<(Uri Url, string Stored)>();
+        probe.PendingKeyAccepted = (url, stored) => accepted.Add((url, stored));
+        var url = new Uri("http://10.0.0.5:8000/v1");
+        var wants = new ProbeResult(true, [], "401") { NeedsKey = true };
+
+        var taken = await probe.TryPendingKeyAsync(new AppSettingsData { LlmServersPendingKey = "old-key" }, url, wants, CancellationToken.None);
+        Assert.Equal("old-key", taken!.Value.Key);
+        Assert.Equal(["qwen"], taken.Value.Result.ModelIds);
+        Assert.Equal((url, "old-key"), Assert.Single(accepted));
+
+        Assert.Null(await probe.TryPendingKeyAsync(new AppSettingsData { LlmServersPendingKey = "wrong" }, url, wants, CancellationToken.None));
+        Assert.Null(await probe.TryPendingKeyAsync(new AppSettingsData { LlmServersPendingKey = "old-key", LlmApiKey = "variable" }, url, wants, CancellationToken.None));
+        Assert.Null(await probe.TryPendingKeyAsync(new AppSettingsData { LlmServersPendingKey = "old-key" }, url, new ProbeResult(true, ["m"], "ok"), CancellationToken.None));
+        Assert.Single(accepted);
+    }
+
     [Fact]
     public async Task OtherStatus_IsNotAServer()
     {
@@ -301,8 +331,8 @@ public class LlmEndpointProbeTests
     public async Task Resolve_AnEncryptedKey_IsSentDecrypted()
     {
         // 2026-09-28: the profile keeps the key DPAPI-encrypted; the server gets the key itself. Since 2026-12-09 (Item #6) the configured URL's is
-        // the variable's (carried in LlmApiKey) and a saved server's its own entry's, while a server only the scan found gets the placeholder:
-        // the variable's key never goes to another host.
+        // the variable's (carried in LlmApiKey) and a saved server's its own entry's. Since 2026-12-10 (review #36) the server a blank LLM URL
+        // settles on gets the variable's too, as the one in use; the scan's probes never do (ThePendingKey_… and the scan tests hold that).
         if (!OperatingSystem.IsWindows())
         {
             return;
@@ -314,10 +344,11 @@ public class LlmEndpointProbeTests
         stub.Map("http://myhost:5000/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("m"));
 
         var discovered = await probe.ResolveAsync(new AppSettingsData { LlmApiKey = stored, LlmScanMode = "local" }, CancellationToken.None);
+        Assert.DoesNotContain(stub.Requests, r => r.Authorization?.Contains("sk-real", StringComparison.Ordinal) == true);   // the scan's probe sent none
         var configured = await probe.ResolveAsync(new AppSettingsData { LlmUrl = "http://myhost:5000", LlmApiKey = stored }, CancellationToken.None);
         var saved = await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "local", LlmServers = [new(LmStudio.Replace("/models", "", StringComparison.Ordinal), ApiKey: stored)] }, CancellationToken.None);
 
-        Assert.Equal("empty", discovered!.ApiKey);
+        Assert.Equal("sk-real", discovered!.ApiKey);
         Assert.Equal("sk-real", configured!.ApiKey);
         Assert.Equal("sk-real", saved!.ApiKey);
     }

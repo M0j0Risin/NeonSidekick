@@ -33,6 +33,9 @@ internal sealed unsafe partial class BrowserWindowThread
     /// <summary>The hosts reached while driven: never handed cookies over (a model-driven visit gives <c>web_fetch</c> nothing).</summary>
     private readonly HashSet<string> _drivenHosts = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The page the last drive ended on (2026-12-10, review #57): a drive begun on another one found it the user's.</summary>
+    private string? _stoppedAt;
+
     private sealed class DriveRun(BrowserDriveGate gate)
     {
         public BrowserDriveGate Gate { get; } = gate;
@@ -45,6 +48,21 @@ internal sealed unsafe partial class BrowserWindowThread
 
         /// <summary>The one address let through without a judgement: the model's own open, or a page the user was asked about and let through.</summary>
         public string? Admitted { get; set; }
+
+        /// <summary>The re-sent <see cref="Admitted"/> load was a redirect's hop, so it doesn't count again (2026-12-10, review #43).</summary>
+        public bool AdmittedRedirect { get; set; }
+
+        /// <summary>The act's target's site let through once (<see cref="IBrowserDriver.AdmitOnce"/>), taken by the next top-level load.</summary>
+        public string? AdmittedOnce { get; set; }
+
+        /// <summary>An act's window is open (2026-12-10, review #7): the loads it starts are the model's; others make the page the page's own.</summary>
+        public bool ActOpen { get; set; }
+
+        /// <summary>The page ownership before the open (<see cref="IBrowserDriver.CancelOpen"/>).</summary>
+        public int DepthBeforeOpen { get; set; }
+
+        /// <summary>Loads the gate holds while a lookup or a question runs (review #41).</summary>
+        public int Pending { get; set; }
 
         public List<string> Refused { get; } = [];
 
@@ -67,11 +85,24 @@ internal sealed unsafe partial class BrowserWindowThread
                 return;
             }
 
-            var run = _drive ?? new DriveRun(gate);
-            _drive = run;
+            var run = _drive;
+            if (run is null)
+            {
+                // On the page shown: one the user moved to since the last drive ended is theirs (2026-12-10, review #57).
+                if (opening is null && _stoppedAt is { } was && !string.Equals(was, _barState.Source ?? "", StringComparison.Ordinal))
+                {
+                    _modelDepth = 0;
+                }
+
+                run = new DriveRun(gate);
+                _drive = run;
+            }
+
             if (opening is not null)
             {
                 run.Admitted = opening.AbsoluteUri;
+                run.DepthBeforeOpen = _modelDepth;
+                run.ActOpen = true;
                 _modelDepth = 0;   // the open's load makes it 1
             }
 
@@ -95,8 +126,63 @@ internal sealed unsafe partial class BrowserWindowThread
             return;
         }
 
+        _stoppedAt = _barState.Source;
         _drive = null;
         ShowTitle();
+    }
+
+    /// <summary>The act's window closed (<see cref="IBrowserDriver.EndAct"/>).</summary>
+    public void EndDriveAct() => Post(() =>
+    {
+        if (_drive is { } run)
+        {
+            run.ActOpen = false;
+            run.BackPending = false;   // a same-document Back started no load (review #67)
+        }
+    });
+
+    /// <summary>A load to <paramref name="url"/>'s site let through once (<see cref="IBrowserDriver.AdmitOnce"/>).</summary>
+    public void DriveAdmitOnce(Uri url) => Post(() =>
+    {
+        if (_drive is { } run)
+        {
+            run.AdmittedOnce = Llm.Tools.BrowserControl.SiteKey(url);
+        }
+    });
+
+    /// <summary>The open undone (<see cref="IBrowserDriver.CancelOpen"/>).</summary>
+    public void CancelDriveOpen() => Post(() =>
+    {
+        if (_drive is { } run)
+        {
+            run.Admitted = null;
+            run.ActOpen = false;
+            _modelDepth = run.DepthBeforeOpen;
+        }
+    });
+
+    /// <summary>The refused loads and cancelled downloads, taken (<see cref="IBrowserDriver.TakeEventsAsync"/>).</summary>
+    public Task<BrowserDriveEvents> DriveTakeEventsAsync()
+    {
+        var done = new TaskCompletionSource<BrowserDriveEvents>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!Post(() =>
+        {
+            if (_drive is not { } run)
+            {
+                done.TrySetResult(BrowserDriveEvents.None);
+                return;
+            }
+
+            var taken = new BrowserDriveEvents(run.Refused.ToArray(), run.Downloads);
+            run.Refused.Clear();
+            run.Downloads = 0;
+            done.TrySetResult(taken);
+        }))
+        {
+            done.TrySetResult(BrowserDriveEvents.None);
+        }
+
+        return done.Task;
     }
 
     /// <summary>Whether a drive is on (read off the thread: a hint, not a promise).</summary>
@@ -113,12 +199,8 @@ internal sealed unsafe partial class BrowserWindowThread
                 return;
             }
 
-            var refused = run.Refused.ToArray();
-            run.Refused.Clear();
-            int downloads = run.Downloads;
-            run.Downloads = 0;
             done.TrySetResult(new BrowserDriveState(_barState.Source ?? "", _pageTitle ?? "", _barState.Loading, _host is { IsCreated: true } host && host.CanGoBack,
-                run.Navigations, _modelDepth > 0, refused, downloads, Closed: false));
+                run.Navigations, _modelDepth > 0, run.Pending > 0, Closed: false));
         }))
         {
             done.TrySetResult(BrowserDriveState.Gone);
@@ -276,10 +358,11 @@ internal sealed unsafe partial class BrowserWindowThread
     private double _drivePixelsPerDip = 1;
 
     /// <summary>
-    /// <paramref name="input"/> into the page under the model's limits, only while the page is still on <paramref name="expectedHost"/> — read in
-    /// the same work item as the send, so a page that moved on meanwhile gets nothing. Null once sent, else why not.
+    /// <paramref name="input"/> into the page under the model's limits, only while the page is still on <paramref name="expectedSite"/> and no load
+    /// has begun since <paramref name="expectedNavigations"/> — read in the same work item as the send, so a page that moved on meanwhile gets
+    /// nothing. Null once sent (the act's window open), else why not.
     /// </summary>
-    public Task<string?> DriveInputAsync(BrowserInput input, string expectedHost)
+    public Task<string?> DriveInputAsync(BrowserInput input, string expectedSite, int expectedNavigations)
     {
         var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!Post(() =>
@@ -299,19 +382,26 @@ internal sealed unsafe partial class BrowserWindowThread
             Unminimize();
             ReadDriveViewport(host, viewport =>
             {
-                string host2 = BrowserPage.HostOf(_barState.Source ?? "") ?? "";
-                if (!string.Equals(host2, expectedHost, StringComparison.OrdinalIgnoreCase))
+                string site = Uri.TryCreate(_barState.Source ?? "", UriKind.Absolute, out var shown) ? Llm.Tools.BrowserControl.SiteKey(shown) : "";
+                if (!string.Equals(site, expectedSite, StringComparison.Ordinal))
                 {
-                    done.TrySetResult(Web.BrowserControlText.HostChanged(expectedHost));
+                    done.TrySetResult(Web.BrowserControlText.HostChanged(expectedSite));
                     return;
                 }
 
-                if (viewport is null || _drive is null)
+                if (viewport is null || _drive is not { } run)
                 {
                     done.TrySetResult(Web.BrowserControlText.DialogMaybe);
                     return;
                 }
 
+                if (run.Navigations != expectedNavigations)
+                {
+                    done.TrySetResult(Web.BrowserControlText.PageChanged);   // a load on the same site while the question was open (review #34)
+                    return;
+                }
+
+                run.ActOpen = true;
                 Send(host, BrowserRemote.Commands(input, viewport), 0, ok => done.TrySetResult(ok ? null : Web.BrowserControlText.DialogMaybe));
             });
         }))
@@ -340,6 +430,7 @@ internal sealed unsafe partial class BrowserWindowThread
             }
 
             run.BackPending = true;
+            run.ActOpen = true;
             host.GoBack();
             done.TrySetResult(null);
         }))
@@ -384,8 +475,20 @@ internal sealed unsafe partial class BrowserWindowThread
         if (string.Equals(run.Admitted, url.AbsoluteUri, StringComparison.Ordinal))
         {
             run.Admitted = null;
-            Count(run, redirected);
+            Count(run, redirected || run.AdmittedRedirect);   // a re-sent hop is still its load's (review #43)
+            run.AdmittedRedirect = false;
             return true;
+        }
+
+        if (!redirected && run.AdmittedOnce is { } once)
+        {
+            // The act's target, judged and asked about before the act (review #3, #33): taken by this load whatever its site.
+            run.AdmittedOnce = null;
+            if (string.Equals(once, Llm.Tools.BrowserControl.SiteKey(url), StringComparison.Ordinal))
+            {
+                Count(run, redirected: false);
+                return true;
+            }
         }
 
         var verdict = run.Gate.Judge(url);
@@ -400,7 +503,39 @@ internal sealed unsafe partial class BrowserWindowThread
                 return false;
             default:
                 long generation = ++run.Generation;
-                _ = AdmitLaterAsync(run, url, verdict, generation);
+                run.Pending++;
+                _ = AdmitLaterAsync(run, url, verdict, generation, redirected);
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// The gate on a frame's load while driven (2026-12-10, review #5, the user's call: frames only), on the window's thread: an http or https frame
+    /// is judged by the drive's gate, a refusal and a local page under <c>internet</c> cancelled and named in the next answer (a frame never asks);
+    /// a name not looked up yet goes, and is looked up in the background so the next load from it is judged by the cache. Not driven, or another
+    /// scheme (<c>about:srcdoc</c>, <c>data:</c>, <c>blob:</c>): it goes.
+    /// </summary>
+    private bool OnDriveFrame(string uri)
+    {
+        if (_drive is not { } run || !Uri.TryCreate(uri, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
+        {
+            return true;
+        }
+
+        switch (run.Gate.Judge(url))
+        {
+            case NavigationVerdict.Go:
+                return true;
+            case NavigationVerdict.Check:
+                if (run.Gate.Warm is { } warm)
+                {
+                    _ = Task.Run(() => warm(url, CancellationToken.None));
+                }
+
+                return true;
+            default:
+                run.Refused.Add(url.AbsoluteUri);
+                DiagnosticLog.Info(Web.BrowserControlText.Category, Web.BrowserControlText.AuditRefusedLoad(WebUi.WebUiAuth.Redacted(url.AbsoluteUri), "a frame refused"));
                 return false;
         }
     }
@@ -413,6 +548,12 @@ internal sealed unsafe partial class BrowserWindowThread
         }
 
         run.Navigations++;
+        if (!run.ActOpen)
+        {
+            _modelDepth = 0;   // a load the page started between the model's acts: the page is no longer the model's (review #7)
+            return;
+        }
+
         if (run.BackPending)
         {
             run.BackPending = false;
@@ -425,7 +566,7 @@ internal sealed unsafe partial class BrowserWindowThread
     }
 
     // Off the window's thread (a lookup, a question), then back on it. Continuations: the class is unsafe, which await is not allowed in.
-    private Task AdmitLaterAsync(DriveRun run, Uri url, NavigationVerdict verdict, long generation) =>
+    private Task AdmitLaterAsync(DriveRun run, Uri url, NavigationVerdict verdict, long generation, bool redirected) =>
         Task.Run(() => run.Gate.Admit(url, verdict, CancellationToken.None)).ContinueWith(asked =>
         {
             if (asked.IsFaulted)
@@ -433,13 +574,14 @@ internal sealed unsafe partial class BrowserWindowThread
                 DiagnosticLog.Debug(Web.BrowserControlText.Category, "A page load's check failed: " + asked.Exception?.GetBaseException().Message);
             }
 
-            AdmitAnswered(run, url, generation, asked.Status == TaskStatus.RanToCompletion && asked.Result);
+            AdmitAnswered(run, url, generation, asked.Status == TaskStatus.RanToCompletion && asked.Result, redirected);
         }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
-    private void AdmitAnswered(DriveRun run, Uri url, long generation, bool admitted)
+    private void AdmitAnswered(DriveRun run, Uri url, long generation, bool admitted, bool redirected)
     {
-        Post(() =>
+        if (!Post(() =>
         {
+            run.Pending = Math.Max(0, run.Pending - 1);
             if (_drive != run || run.Generation != generation)
             {
                 return;   // the drive ended, or a newer load started
@@ -452,8 +594,12 @@ internal sealed unsafe partial class BrowserWindowThread
             }
 
             run.Admitted = url.AbsoluteUri;
+            run.AdmittedRedirect = redirected;
             _host?.Navigate(url.AbsoluteUri);
-        });
+        }))
+        {
+            run.Pending = Math.Max(0, run.Pending - 1);
+        }
     }
 
     /// <summary>A download while driven: cancelled and counted (the model fetches files with download_file).</summary>
@@ -601,7 +747,18 @@ internal sealed class WindowsBrowserDriver(Func<BrowserWindowThread?> openNow) :
 
         _window = window;
         _gate = gate;
-        bool begun = await window.BeginDriveAsync(gate, opening).WaitAsync(Wait).ConfigureAwait(false);
+        bool begun;
+        try
+        {
+            begun = await window.BeginDriveAsync(gate, opening).WaitAsync(Wait).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // The window didn't answer (an alert(), 2026-12-10, review #58): no drive, and its queued begin undone by an end queued after it.
+            window.EndDrive();
+            begun = false;
+        }
+
         if (!begun)
         {
             _gate = null;
@@ -609,6 +766,33 @@ internal sealed class WindowsBrowserDriver(Func<BrowserWindowThread?> openNow) :
 
         return begun;
     }
+
+    public async Task<BrowserDriveEvents> TakeEventsAsync(CancellationToken cancellationToken)
+    {
+        if (Live() is not { } window)
+        {
+            return BrowserDriveEvents.None;
+        }
+
+        try
+        {
+            return await window.DriveTakeEventsAsync().WaitAsync(Wait, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return BrowserDriveEvents.None;
+        }
+    }
+
+    public void AdmitOnce(Uri url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        Live()?.DriveAdmitOnce(url);
+    }
+
+    public void EndAct() => Live()?.EndDriveAct();
+
+    public void CancelOpen() => Live()?.CancelDriveOpen();
 
     public async Task<BrowserDriveState?> StateAsync(CancellationToken cancellationToken)
     {
@@ -626,14 +810,14 @@ internal sealed class WindowsBrowserDriver(Func<BrowserWindowThread?> openNow) :
     public async Task<BrowserShot?> ScreenshotAsync(int maxWidth, CancellationToken cancellationToken) =>
         Live() is { } window ? await Waited(window.DriveScreenshotAsync(maxWidth), cancellationToken).ConfigureAwait(false) : null;
 
-    public async Task<string?> InputAsync(BrowserInput input, string expectedHost, CancellationToken cancellationToken)
+    public async Task<string?> InputAsync(BrowserInput input, string expectedSite, int expectedNavigations, CancellationToken cancellationToken)
     {
         if (Live() is not { } window)
         {
             return Web.BrowserControlText.Closed;
         }
 
-        var sending = window.DriveInputAsync(input, expectedHost);
+        var sending = window.DriveInputAsync(input, expectedSite, expectedNavigations);
         try
         {
             return await sending.WaitAsync(Wait, cancellationToken).ConfigureAwait(false);

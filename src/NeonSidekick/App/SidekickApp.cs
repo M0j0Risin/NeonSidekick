@@ -433,6 +433,12 @@ public sealed partial class SidekickApp
         _headlessInputRedirected = headlessInputRedirected;
         _smokeChecks = smokeChecks ?? (() => SmokeChecks.Run(AppContext.BaseDirectory, ModelsDirectory));
         _probe = probe ?? new LlmEndpointProbe(new HttpClient());
+        // An older profile's pending key, saved on the server that accepted it (2026-12-10, review #28, #68): headless and the screen alike.
+        _probe.PendingKeyAccepted = (url, stored) =>
+        {
+            _settings.Update(d => LlmServersUpgrade.Accept(d, url, stored));
+            DiagnosticLog.Info("Llm", LlmServerText.PendingKeyAttached(SelfHostedServers.Find(_settings.Current.LlmServers, url)?.Name ?? url.Authority));
+        };
         _contextProbe = contextProbe ?? new ContextLengthProbe(new HttpClient());
         _chatClientFactory = chatClientFactory is null ? DefaultChatClient : (endpoint, timeouts, _) => chatClientFactory(endpoint, timeouts);
         _playbackFactory = playbackFactory ?? AudioSupport.DefaultPlayback;
@@ -1061,10 +1067,8 @@ public sealed partial class SidekickApp
 
             try
             {
-                if (_checkpoints is { } store && Conversation.TakeCheckpoints() is { Count: > 0 } ids)
-                {
-                    store.RemoveNow(_profileDirectory, ids);
-                }
+                // The exit waits on the store's queue (FlushPending at the end of Program); a removal still queued past it keeps its ids on the record.
+                _ = Conversation.RemoveCheckpointsAsync(_checkpoints, _profileDirectory);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {

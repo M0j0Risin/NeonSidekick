@@ -257,6 +257,73 @@ public sealed class PrivateRecordTests : IDisposable
         Assert.Empty(Directory.GetFiles(Folder));
     }
 
+    /// <summary>
+    /// With nobody to ask the temp copies, spill logs and owed files still go; only the pictures wait on the record (2026-12-10, review #25).
+    /// </summary>
+    [Fact]
+    public async Task Sweep_UnderAsk_WithNobodyToAsk_StillDeletesTheTempsAndSpills()
+    {
+        string picture = MakeFile("p.png");
+        string temp = MakeFile("t.tmp");
+        string spill = MakeFile("spill.log");
+        string path = WriteDeadRecord("ask", [picture], [temp]);
+        var data = PrivateRecord.Read(path)!;
+        data.SpillLogs = [spill];
+        PrivateRecord.Write(path, data);
+
+        await PrivateRecordSweep.RunAsync(_profile, null, null, null, null);
+
+        Assert.True(File.Exists(picture));
+        Assert.False(File.Exists(temp));
+        Assert.False(File.Exists(spill));
+        var left = PrivateRecord.Read(path)!;
+        Assert.Equal([picture], left.PictureFiles);
+        Assert.Empty(left.TempCopies);
+        Assert.Empty(left.SpillLogs);
+        Assert.Empty(left.Owed);
+    }
+
+    /// <summary>A store that couldn't remove them all leaves the ids on the record for the next start (2026-12-10, review #20).</summary>
+    [Fact]
+    public async Task Sweep_KeepsTheCheckpointIds_WhenTheStoreCouldntRemoveThem()
+    {
+        string path = WriteDeadRecord("keep", checkpoints: ["cp1"]);
+        var store = new FakeCheckpointStore { RemoveNowResult = false };
+
+        await PrivateRecordSweep.RunAsync(_profile, null, store, null, null);
+
+        Assert.Equal(["cp1"], store.RemovedNow);
+        Assert.Equal(["cp1"], PrivateRecord.Read(path)!.Checkpoints);
+    }
+
+    /// <summary>
+    /// An end's checkpoints stay on the record from the moment it begins until the store says they went (2026-12-10, review #20): the end's
+    /// deletes no longer drop them, and a removal that failed keeps them.
+    /// </summary>
+    [Fact]
+    public async Task AnEnd_KeepsItsCheckpointsOnTheRecord_UntilTheStoreRemovesThem()
+    {
+        var (conversation, record) = Private();
+        conversation.TrackCheckpoint("cp1");
+        record.Flush();
+
+        conversation.DeleteFiles(deletePictures: true);
+        record.Flush();
+        string file = Assert.Single(Directory.GetFiles(Folder));
+        Assert.Equal(["cp1"], PrivateRecord.Read(file)!.Checkpoints);
+
+        var failing = new FakeCheckpointStore { RemoveNowResult = false };
+        await conversation.RemoveCheckpointsAsync(failing, _profile);
+        record.Flush();
+        Assert.Equal(["cp1"], PrivateRecord.Read(file)!.Checkpoints);
+        Assert.Empty(conversation.TakeCheckpoints());   // taken once: the record keeps them, the conversation doesn't hand them out again
+
+        conversation.CheckpointsRemoved(["cp1"], removed: true);
+        record.Flush();
+        Assert.Empty(Directory.GetFiles(Folder));
+        record.Dispose();
+    }
+
     [Fact]
     public async Task Sweep_WithNoStore_KeepsTheCheckpointIds_OnTheRecord()
     {

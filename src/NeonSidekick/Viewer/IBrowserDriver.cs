@@ -19,9 +19,11 @@ public enum NavigationVerdict
 /// <summary>
 /// The driven window's gate (2026-12-09, Items #1 and #2): <see cref="Judge"/> on the window's thread for every page the page starts to load
 /// (cheap, never waits), and <see cref="Admit"/> off it for a <see cref="NavigationVerdict.Check"/> or <see cref="NavigationVerdict.AskLocal"/>
-/// (a lookup, a question): true loads the page after all.
+/// (a lookup, a question): true loads the page after all. <see cref="Warm"/> (2026-12-10, review #5) looks a frame's host up without asking
+/// anyone, so the next load from it is judged by the cache: a frame can't wait on a lookup.
 /// </summary>
-public sealed record BrowserDriveGate(Func<Uri, NavigationVerdict> Judge, Func<Uri, NavigationVerdict, CancellationToken, Task<bool>> Admit);
+public sealed record BrowserDriveGate(Func<Uri, NavigationVerdict> Judge, Func<Uri, NavigationVerdict, CancellationToken, Task<bool>> Admit,
+    Func<Uri, CancellationToken, Task>? Warm = null);
 
 /// <summary>A picture of the driven page: the JPEG and its size in pixels.</summary>
 public sealed record BrowserShot(byte[] Jpeg, int Width, int Height);
@@ -29,14 +31,20 @@ public sealed record BrowserShot(byte[] Jpeg, int Width, int Height);
 /// <summary>
 /// The driven window as a tool sees it after an act (2026-12-09, Item #1): the page's address and title, whether it still loads, the page loads
 /// begun since the drive began (<see cref="Navigations"/>, a hop of a redirect not counted), whether the model reached this page
-/// (<see cref="OpenedByModel"/>, Item #3: the user's own page asks before it is read), the page loads the gate refused and the downloads
-/// cancelled since the last look (both taken by the look), and whether the window closed.
+/// (<see cref="OpenedByModel"/>, Item #3: the user's own page asks before it is read), whether a load the gate holds waits on a lookup or a
+/// question (<see cref="Pending"/>, 2026-12-10, review #41: the settle waits for it), and whether the window closed. Read as often as needed: the
+/// refused loads and cancelled downloads are <see cref="IBrowserDriver.TakeEventsAsync"/>'s (review #40).
 /// </summary>
-public sealed record BrowserDriveState(
-    string Url, string Title, bool Loading, bool CanGoBack, int Navigations, bool OpenedByModel, IReadOnlyList<string> Refused, int DownloadsCancelled, bool Closed)
+public sealed record BrowserDriveState(string Url, string Title, bool Loading, bool CanGoBack, int Navigations, bool OpenedByModel, bool Pending, bool Closed)
 {
     /// <summary>The window gone (the user's close, a profile switch): every tool answers so at once.</summary>
-    public static BrowserDriveState Gone { get; } = new("", "", false, false, 0, false, [], 0, true);
+    public static BrowserDriveState Gone { get; } = new("", "", false, false, 0, false, false, true);
+}
+
+/// <summary>What the drive did on its own since they were last taken (2026-12-10, review #40): the page loads the gate refused, the downloads cancelled.</summary>
+public sealed record BrowserDriveEvents(IReadOnlyList<string> Refused, int DownloadsCancelled)
+{
+    public static BrowserDriveEvents None { get; } = new([], 0);
 }
 
 /// <summary>
@@ -58,8 +66,11 @@ public interface IBrowserDriver
     /// <summary>Whether a drive is on.</summary>
     bool Driving { get; }
 
-    /// <summary>The drive as it stands (<see cref="BrowserDriveState"/>), the refused loads and cancelled downloads taken; null with no drive.</summary>
+    /// <summary>The drive as it stands (<see cref="BrowserDriveState"/>); null with no drive. Nothing is taken by a look.</summary>
     Task<BrowserDriveState?> StateAsync(CancellationToken cancellationToken);
+
+    /// <summary>The page loads the gate refused and the downloads cancelled since the last take, taken (2026-12-10, review #40): one answer shows them.</summary>
+    Task<BrowserDriveEvents> TakeEventsAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// <paramref name="script"/> (one of <see cref="BrowserScripts"/>, returning a string) run in the page's isolated world: the string, or null when
@@ -72,12 +83,27 @@ public interface IBrowserDriver
 
     /// <summary>
     /// <paramref name="input"/> (checked against <see cref="BrowserInputLimits.Model"/>) sent into the page, only while it is still on
-    /// <paramref name="expectedHost"/> (checked in the same step as the send): null once sent, else why not.
+    /// <paramref name="expectedSite"/> (<see cref="Llm.Tools.BrowserControl.SiteKey"/>) and no page load has begun since
+    /// <paramref name="expectedNavigations"/> (2026-12-10, review #34: the act's ask comes between the read and the send), checked in the same step
+    /// as the send: null once sent, else why not (<see cref="Web.BrowserControlText.HostChanged"/>, <see cref="Web.BrowserControlText.PageChanged"/>).
+    /// It opens the act's window (<see cref="EndAct"/>).
     /// </summary>
-    Task<string?> InputAsync(BrowserInput input, string expectedHost, CancellationToken cancellationToken);
+    Task<string?> InputAsync(BrowserInput input, string expectedSite, int expectedNavigations, CancellationToken cancellationToken);
 
-    /// <summary>The window's Back: null once begun, else why not (nothing to go back to, the window gone).</summary>
+    /// <summary>The window's Back: null once begun, else why not (nothing to go back to, the window gone). It opens the act's window.</summary>
     Task<string?> BackAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A load to <paramref name="url"/>'s site let through once (2026-12-10, review #3, #33): the act's target, judged and asked about before the act,
+    /// so its load keeps its POST body and the same question isn't asked again. Taken by the act's next top-level load, whatever its site.
+    /// </summary>
+    void AdmitOnce(Uri url);
+
+    /// <summary>The act's window closed (2026-12-10, review #7, #67): a page load begun after it is the page's own, and makes the page no longer the model's.</summary>
+    void EndAct();
+
+    /// <summary>An open the window refused after <see cref="BeginAsync"/> (2026-12-10, review #23): its let-through and the page's ownership undone.</summary>
+    void CancelOpen();
 
     /// <summary>The drive over (the turn's end, the user's close): the window stays, the user's again.</summary>
     void End();

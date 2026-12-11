@@ -85,6 +85,12 @@ public sealed record EmbeddedModel(
     /// <summary>The weights' files on disk: <see cref="Parts"/>, or <see cref="Model"/> alone.</summary>
     public IReadOnlyList<EmbeddedFile> WeightFiles => Parts.Count > 0 ? Parts : [Model];
 
+    /// <summary>The build's own pin when its weights were installed at another commit than the file's (2026-12-10, review #9); null for the file's.</summary>
+    public string? BuildRevision { get; init; }
+
+    /// <summary>The commit the weights (and their parts) are fetched at: <see cref="BuildRevision"/>, else <see cref="Revision"/>. The projector and drafter use <see cref="Revision"/>.</summary>
+    public string WeightsRevision => BuildRevision ?? Revision;
+
     /// <summary>
     /// Whether the model is an uncensored build (later on 2026-09-29, for the model lists' <c>uncensored</c> filter): its name
     /// says so — every HauhauCS build in the catalog carries "Uncensored" in <see cref="Display"/>, Gemma and Qwen alike, as does
@@ -161,8 +167,11 @@ public static class EmbeddedModelCatalog
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(file);
-        // Each segment escaped (2026-12-09, Item #18): a name may keep its folder in the repository (Q8_0/x-00001-of-00002.gguf).
-        return new Uri($"{HuggingFaceBase}{model.Repository}/resolve/{model.Revision}/{string.Join('/', file.Name.Split('/').Select(Uri.EscapeDataString))}");
+        // Each segment escaped (2026-12-09, Item #18): a name may keep its folder in the repository (Q8_0/x-00001-of-00002.gguf). The weights at their
+        // build's own pin, the projector and drafter at the file's (2026-12-10, review #9).
+        bool weights = ReferenceEquals(file, model.Model) || model.WeightFiles.Any(w => ReferenceEquals(w, file) || string.Equals(w.Name, file.Name, StringComparison.Ordinal));
+        string revision = weights ? model.WeightsRevision : model.Revision;
+        return new Uri($"{HuggingFaceBase}{model.Repository}/resolve/{revision}/{string.Join('/', file.Name.Split('/').Select(Uri.EscapeDataString))}");
     }
 
     /// <summary>The folder <paramref name="model"/>'s weights live in: <c>&lt;embeddedModelsDirectory&gt;/&lt;id&gt;</c>.</summary>
