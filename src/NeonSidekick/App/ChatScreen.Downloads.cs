@@ -63,10 +63,29 @@ internal sealed partial class ChatScreen
     private CancellationToken _lifetime;
 
     /// <summary>
-    /// The model page's <i>Install only</i> (2026-12-09, Item #19): an install-only pick behind the queue, as <c>/downloads</c>' resume makes one;
-    /// the same model downloading or queued says so and starts nothing (<see cref="StartEmbeddedDownloadAsync"/>'s guard).
+    /// The model page's and <c>/hf</c>'s <i>Install only</i> (2026-12-09, Item #19): an install-only pick behind the queue, as <c>/downloads</c>' resume
+    /// makes one. Under a reply it waits for the idle line, as ▶ does (2026-12-11, review #25: it wrote to the transcript under the reply), and says
+    /// nothing itself: true when it started now (or runs next, the reply over), false when it waits, so the caller says it in its own pane.
     /// </summary>
-    private async Task InstallOnlyAsync(EmbeddedModel model, CancellationToken cancellationToken)
+    private Task<bool> InstallOnlyAsync(EmbeddedModel model, CancellationToken cancellationToken)
+    {
+        if (!_turnRunning)
+        {
+            return InstallOnlyNowAsync(model).ContinueWith(_ => true, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+
+        _downloadActs.Enqueue(() => InstallOnlyNowAsync(model));
+        if (ReplyOver)
+        {
+            Post(DrainDownloadActsAsync);   // the reply ended under the pane: the turn task runs it next (review #66's rule)
+            return Task.FromResult(true);
+        }
+
+        return Task.FromResult(false);
+    }
+
+    /// <summary>Install only at the idle line: the same model downloading or queued says so and starts nothing (<see cref="StartEmbeddedDownloadAsync"/>'s guard).</summary>
+    private async Task InstallOnlyNowAsync(EmbeddedModel model)
     {
         if (_session.Embedded is not { } embedded)
         {
@@ -154,13 +173,15 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Queues or starts an embedded pick (<see cref="StartEmbeddedDownloadAsync"/>): behind a running one it waits, said with
-    /// <see cref="DownloadText.Queued"/>; else it starts at once.
+    /// <see cref="DownloadText.Queued"/>; else it starts at once. <paramref name="releasesHold"/>: ▶'s own pick, which starts at once past a ⏸'s
+    /// hold (2026-12-11, review #33: any pick did, so a new one jumped the held line).
     /// </summary>
-    private async Task PickEmbeddedDownloadAsync(IEmbeddedLlm embedded, EmbeddedModel model, Func<Task>? installed, bool installOnly, CancellationToken cancellationToken)
+    private async Task PickEmbeddedDownloadAsync(IEmbeddedLlm embedded, EmbeddedModel model, Func<Task>? installed, bool installOnly, CancellationToken cancellationToken,
+        bool releasesHold = false)
     {
         var pick = NewPick(embedded, model, installed, installOnly ? 0 : Interlocked.Increment(ref _embeddedPickSerial));
         _embeddedDownloads++;
-        await QueueOrRunAsync(pick).ConfigureAwait(false);
+        await QueueOrRunAsync(pick, releasesHold).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -188,19 +209,27 @@ internal sealed partial class ChatScreen
         string folder = LlamaRelease.Folder(embedded.LlamaDirectory, chosen);
         DropPausedRows(DownloadKind.Runtime, folder);
         var row = QueuedRow(name, DownloadKind.Runtime, folder, embedded.RuntimeBytesToDownload(chosen));
-        await QueueOrRunAsync(new EmbeddedPick(name, null, null, 0, _llmGeneration, row, chosen)).ConfigureAwait(false);
+        await QueueOrRunAsync(new EmbeddedPick(name, null, null, 0, _llmGeneration, row, chosen), releasesHold: true).ConfigureAwait(false);   // ▶'s alone
     }
 
-    // Behind a running pick it waits; else it runs now, taken as running under the same lock so a second pick can't slip past it.
-    private async Task QueueOrRunAsync(EmbeddedPick pick)
+    // Behind a running pick it waits; else it runs now, taken as running under the same lock so a second pick can't slip past it. A ⏸'s hold or a
+    // line already waiting keeps it at the tail too (2026-12-11, review #33), unless it is ▶'s own (releasesHold) or a pick of the held download
+    // itself (the user taking it up again, as ▶ would), which starts and lets go.
+    private async Task QueueOrRunAsync(EmbeddedPick pick, bool releasesHold = false)
     {
-        EmbeddedPick? ahead;
+        string? behind;
+        bool startHead = false;
         lock (_pickGate)
         {
-            ahead = _runningPick;
-            if (ahead is not null)
+            releasesHold |= _held is { } held && (held.Model is { } heldModel
+                ? string.Equals(heldModel.Id, pick.Model?.Id, StringComparison.Ordinal)
+                : pick.Model is null && held.Backend == pick.Backend);
+            behind = _runningPick?.Name
+                ?? (releasesHold ? null : _held?.Name ?? (_embeddedQueue.Count > 0 ? _embeddedQueue[0].Name : null));
+            if (behind is not null)
             {
                 _embeddedQueue.Add(pick);
+                startHead = _runningPick is null && _held is null;   // a line with nothing running or holding it: its head starts
             }
             else
             {
@@ -208,9 +237,14 @@ internal sealed partial class ChatScreen
             }
         }
 
-        if (ahead is not null)
+        if (behind is not null)
         {
-            _transcript.Notice(DownloadText.Queued(pick.Name, ahead.Name));
+            _transcript.Notice(DownloadText.Queued(pick.Name, behind));
+            if (startHead)
+            {
+                await StartNextEmbeddedAsync().ConfigureAwait(false);
+            }
+
             return;
         }
 
@@ -932,7 +966,7 @@ internal sealed partial class ChatScreen
             DownloadRegistry.Current.Remove(entry.Id);
         }
 
-        await PickEmbeddedDownloadAsync(embedded, model, installed: null, installOnly: true, _lifetime).ConfigureAwait(false);
+        await PickEmbeddedDownloadAsync(embedded, model, installed: null, installOnly: true, _lifetime, releasesHold: true).ConfigureAwait(false);   // ▶ (review #33)
     }
 
     // The test DeletePartial goes by: the bin when File deletes to Recycle bin is on and there is one (the prompts say so, review #72).

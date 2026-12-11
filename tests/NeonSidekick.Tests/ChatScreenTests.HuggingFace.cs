@@ -1,4 +1,6 @@
 using System.Net;
+using NeonSidekick.Downloads;
+using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.HuggingFace;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
@@ -14,7 +16,7 @@ public partial class ChatScreenTests
     private const string HfApi = "https://huggingface.co/api/models";
     private const string HfRepoId = "unsloth/Qwen3-8B-GGUF";
 
-    private void HfFixture(bool pane = true)
+    private void HfFixture(bool pane = true, string? repoJson = null)
     {
         _settings.Update(d => d.TtsOutput = false);
         _console.Profile.Height = 40;
@@ -30,7 +32,7 @@ public partial class ChatScreenTests
         string repo = "{\"id\":\"" + HfRepoId + "\",\"downloads\":1200,\"likes\":30,\"cardData\":{\"license\":\"apache-2.0\"},\"siblings\":["
             + "{\"rfilename\":\"Qwen3-8B-Q4_K_M.gguf\",\"size\":5000000000},{\"rfilename\":\"Qwen3-8B-Q8_0.gguf\",\"size\":8700000000},"
             + "{\"rfilename\":\"mmproj-F16.gguf\",\"size\":900000000},{\"rfilename\":\"README.md\",\"size\":2000}]}";
-        _http.Map(HfApi + "/" + HfRepoId, HttpStatusCode.OK, repo);
+        _http.Map(HfApi + "/" + HfRepoId, HttpStatusCode.OK, repoJson ?? repo);
         _http.Map(HfApi + "?", HttpStatusCode.OK, list);
         _http.Map("https://huggingface.co/" + HfRepoId + "/resolve/", (_, _) => Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, HfTestData.Qwen35().Bytes())));
         _http.Map("https://huggingface.co/" + HfRepoId + "/raw/main/README.md", HttpStatusCode.OK, "# Qwen3 8B\nA small model.", "text/plain");
@@ -55,6 +57,122 @@ public partial class ChatScreenTests
     }
 
     private int HfSearches => _http.Requests.Count(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal));
+
+    /// <summary>
+    /// ⬇ install on a second quant of a repository your catalog holds (2026-12-11, review #5): the page starts from its name and shows Vision, Drafter
+    /// and Sampling as the repository's, locked; the download line counts the runtime too (review #35). Esc writes nothing.
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_InstallingASecondQuant_ShowsTheSharedRowsLocked_AndCountsTheRuntime()
+    {
+        string sha = new('a', 64), mmSha = new('c', 64);
+        string repo = "{\"id\":\"" + HfRepoId + "\",\"sha\":\"fc034cfff751157913579611efad8462ac1be606\",\"downloads\":1200,\"likes\":30,\"siblings\":["
+            + "{\"rfilename\":\"Qwen3-8B-Q4_K_M.gguf\",\"size\":5000000000,\"lfs\":{\"sha256\":\"" + sha + "\",\"size\":5000000000}},"
+            + "{\"rfilename\":\"Qwen3-8B-Q8_0.gguf\",\"size\":8700000000,\"lfs\":{\"sha256\":\"" + new string('b', 64) + "\",\"size\":8700000000}},"
+            + "{\"rfilename\":\"mmproj-F16.gguf\",\"size\":900000000,\"lfs\":{\"sha256\":\"" + mmSha + "\",\"size\":900000000}}]}";
+        HfFixture(repoJson: repo);
+        string models = Path.Combine(Path.GetTempPath(), "neon-hf-shared-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var embedded = UseEmbedded(new FakeEmbeddedLlm { ModelsDirectory = models, RuntimeBytes = 1_000_000_000 });
+            EmbeddedLlm.EmbeddedCatalogFile.SaveYours(models, new EmbeddedLlm.CatalogRepoFile
+            {
+                Repository = HfRepoId,
+                Revision = "fc034cfff751157913579611efad8462ac1be606",
+                Display = "My Qwen",
+                Card = "Qwen3",
+                Mmproj = new EmbeddedLlm.CatalogFileEntry { Name = "mmproj-F16.gguf", Bytes = 900_000_000, Sha256 = mmSha },
+                Builds = [new EmbeddedLlm.CatalogBuild { Id = "my-qwen-q8", Quant = "Q8_0", File = new EmbeddedLlm.CatalogFileEntry { Name = "Qwen3-8B-Q8_0.gguf", Bytes = 8_700_000_000, Sha256 = new string('b', 64) } }],
+            });
+            string before = File.ReadAllText(EmbeddedLlm.EmbeddedCatalogFile.YoursPath(models, HfRepoId));
+            HfSteps(
+                (null, Line("/hf qwen")),
+                (HfRepoId + " ", Key(Keys.Enter)),
+                ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Alt(HfText.InstallKey))),
+                (HfText.SharedNote, Key(Keys.Escape)),   // the review page: nothing written
+                (null, Key(Keys.Escape)),   // the page
+                (null, Key(Keys.Escape)),   // the search
+                (null, Key(Keys.Escape)),   // the list
+                (null, Line("/exit")));
+
+            string output = await RunAsync();
+
+            Assert.Contains(HfText.NameRow.PadRight(HfText.InstallLabelWidth) + "My Qwen", output);
+            Assert.Contains(HfText.VisionRow.PadRight(HfText.InstallLabelWidth) + "mmproj-F16.gguf", output);
+            Assert.Contains(HfText.SamplingRow.PadRight(HfText.InstallLabelWidth) + "Qwen3", output);
+            Assert.Contains("Download " + Speech.ModelStore.SizeLabel(5_000_000_000 + 900_000_000 + 1_000_000_000) + " to ", output);
+            Assert.Equal(before, File.ReadAllText(EmbeddedLlm.EmbeddedCatalogFile.YoursPath(models, HfRepoId)));
+            Assert.Empty(embedded.Installs);
+        }
+        finally
+        {
+            if (Directory.Exists(models))
+            {
+                Directory.Delete(models, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Install only on a catalogued quant's page under a reply waits for the idle line (2026-12-11, review #25), as ▶ does: said in the pane,
+    /// nothing installs under the reply, and it runs once the reply ends.
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_InstallOnlyUnderAReply_WaitsForTheIdleLine()
+    {
+        var model = EmbeddedModelCatalog.Models.First(m => m.Parts.Count <= 1);
+        string repoId = model.Repository, file = EmbeddedModelCatalog.DiskName(model.Model);
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+        _http.Map(HfApi + "/" + repoId, HttpStatusCode.OK, HfTestData.RepoJson(repoId, [file]));   // first registered wins: no HfFixture
+        _http.Map(HfApi + "?", HttpStatusCode.OK, "[" + HfTestData.RepoJson(repoId, [file]) + "]");
+        var embedded = UseEmbedded(new FakeEmbeddedLlm());
+        var input = Scripted();
+        int installsUnderTheReply = -1;
+        _chat.EnqueueText("One ", "two.");
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (i == 0 && installsUnderTheReply < 0)
+            {
+                PushLine(input, "/hf " + repoId[(repoId.IndexOf('/', StringComparison.Ordinal) + 1)..]);   // the repo's name: the rows keep ids holding it
+                await UntilAsync(() => Output.Contains(repoId + " ", StringComparison.Ordinal), ct);
+                input.Push(Keys.Enter);   // the repo's page
+                await UntilAsync(() => input.Queued == 0 && Output.Contains(file, StringComparison.Ordinal), ct);
+                input.Push(Keys.Enter);   // the quant's model page: Install, Install only
+                input.Push(Keys.Down, Keys.Enter);   // Install only
+                await UntilAsync(() => Output.Contains(DownloadText.AfterTheReply(DownloadText.ModelName(model.Display, model.Quant)), StringComparison.Ordinal), ct);
+                installsUnderTheReply = embedded.Installs.Count;
+                input.Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);   // the model page, the repo page, the search, the list
+                await UntilAsync(() => input.Queued == 0, ct);
+            }
+        };
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0:
+                    step++;
+                    PushLine(input, "hello");
+                    break;
+                case 1:
+                    if (embedded.Installs.Count > 0)
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        await RunAsync();
+
+        Assert.Equal(0, installsUnderTheReply);
+        Assert.Equal([model.Id], embedded.Installs);
+    }
 
     [Fact]
     public async Task HuggingFace_ThePane_ListsTheRepos_EnterOpens_EnterCopiesTheQuant_OOpens()

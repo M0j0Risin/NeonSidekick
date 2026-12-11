@@ -1976,9 +1976,19 @@ public static partial class ConversationCompactor
 
         // The earlier copies of a plan first (2026-10-18): no model call, so the cheap first step; a summary then reads the stubbed older part.
         var supersededEntries = new List<PrunedEntry>();
-        var (current, supersededPruned, supersededArguments) = scope is null || TakesSupersededPlans(scope)
-            ? StubSupersededPlans(StubSupersededBrowserPages(history.Messages, supersededEntries).Messages, supersededEntries)   // older page answers too (2026-12-09)
-            : ([.. history.Messages], 0, 0);
+        List<ChatMessage> current;
+        int supersededPruned;
+        int supersededArguments;
+        if (scope is null || TakesSupersededPlans(scope))
+        {
+            var pages = StubSupersededBrowserPages(history.Messages, supersededEntries);   // older page answers too (2026-12-09)
+            (current, supersededPruned, supersededArguments) = StubSupersededPlans(pages.Messages, supersededEntries);
+            supersededPruned += pages.Stubbed;   // counted as the prune's, so a prune of those alone replaces the history (2026-12-11, review #37)
+        }
+        else
+        {
+            (current, supersededPruned, supersededArguments) = ([.. history.Messages], 0, 0);
+        }
         var plan = Split(current, keepRecent);
         int recentPruned = 0;
         int recentArguments = 0;

@@ -122,6 +122,12 @@ public static class LlmServerText
     /// <summary>The notice when a server's entry changed.</summary>
     public static string ChangedNotice(string name) => $"{ListName}: {name} changed";
 
+    /// <summary>A server's page saved or removed after another writer removed its entry (2026-12-11, review #24).</summary>
+    public static string EntryGone(string name) => $"{ListName}: {name} was removed meanwhile, so nothing was changed.";
+
+    /// <summary>The URL row moved the entry to another host, and its key stays behind (2026-12-11, review #23).</summary>
+    public const string KeyDroppedForNewHost = "Another host: the saved key isn't sent there. Type its key if it needs one.";
+
     /// <summary>The notice when one is removed.</summary>
     public static string RemovedNotice(string name) => $"{ListName}: {name} removed";
 

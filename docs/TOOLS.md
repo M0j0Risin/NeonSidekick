@@ -77,12 +77,13 @@ Under *Web browser open* `browser-control`, the model reads and uses the page in
 | `browser_scroll` | `direction?, pages?, element?` | Scrolls up to five screens, or brings an element into view. |
 | `browser_back` | — | The window's Back. |
 
-* **Asks:** the first click, typing or key on each site asks (once, for the session, or no). A password or card field asks every time. Reading and scrolling don't ask.
+* **Asks:** the first click, typing or key on each site asks (once, for the session, or no). A password or card field, or a field inside a frame, asks every time. Reading and scrolling don't ask.
 * **Your own page:** a page you opened (`/browser`, or browsed to yourself) asks before the model sees it, also when the model's act lands on one. A page you take over without leaving its address stays the model's.
 * **A local page:** under *Web browser network mode* `internet`, a page on this machine or your LAN asks instead of being refused; a Session answer covers acting there too. Other web tools still refuse it.
-* **Network mode:** holds the model's page loads and the page's frames by their address, as it does `web_fetch`; a refused one opens nothing. What a page fetches inside itself isn't held, nor a name that changes address within a minute.
+* **Network mode:** holds the model's page loads and the page's frames by their address, as it does `web_fetch`; a refused one opens nothing. What a page fetches inside itself isn't held, nor a name that changes address within a minute: such a name can reach this machine or your LAN without the local-page question.
 * **Forms:** one the model submits is judged before it goes and keeps its fields. One a page submits by script to a site not looked up yet loads without them.
-* **Never the app's own pages:** the Web UI, its sign-in links and staged PDFs are refused.
+* **Never the app's own pages:** the Web UI (by any name for this machine), its sign-in links and staged PDFs are refused.
+* **Bot checks:** a short page that names itself a check (*Just a moment…*) waits for you to finish it. A page that only has a captcha in its form is driven as any other.
 * **While it drives:** the title starts *model*, the window doesn't take the keyboard, and downloads are cancelled (`download_file` fetches files). Closing the window stops it.
 * **Cookies:** sites the model reached hand no cookies to the web tools, even one you visited before, until you visit it again yourself.
 * **Page text is data:** names and text come fenced (`⟪ ⟫`). Once a site is allowed, text on it can still steer the model's clicks there.

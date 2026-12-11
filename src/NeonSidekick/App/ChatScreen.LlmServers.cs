@@ -79,7 +79,7 @@ internal sealed partial class ChatScreen
             if (DockerEndpoint.ContainerOf(choice.BaseUrl) is { } container)
             {
                 _menu.SaveServer(DockerEndpoint.BaseUrl(container));
-                return Done(true);   // its key asked at the pane's reconnect, as the start's (review #50)
+                return Done(true);   // its key asked after the pane's reconnect (ApplySettingsChangesAsync, 2026-12-11, review #12), as the start's (review #50)
             }
 
             if (await ResolveServerPickAsync(choice, cancellationToken).ConfigureAwait(false) is not { } picked)
@@ -185,33 +185,36 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// A Docker container that answers 401 or 403 once loaded (2026-12-09, Item #6, the user's pick): its key asked, tried on the container's own address,
     /// and saved on its key-only <c>docker:&lt;name&gt;</c> entry once accepted; then one more connect with it. Nothing when the container needs none.
+    /// Whether the question (or the variable's notice) was put (2026-12-11, review #12: a container with no live address yet was marked asked, so
+    /// its 401 was never asked about that run).
     /// </summary>
-    private async Task AskDockerKeyAsync(string name, CancellationToken cancellationToken)
+    private async Task<bool> AskDockerKeyAsync(string name, CancellationToken cancellationToken)
     {
         if (_session.Endpoint is not { LiveUrl: { } live } endpoint || DockerEndpoint.ContainerOf(endpoint.BaseUrl) != name)
         {
-            return;
+            return false;
         }
 
         var probe = await _session.ProbeWithKeyAsync(live, endpoint.ApiKey, cancellationToken).ConfigureAwait(false);
         if (!probe.NeedsKey)
         {
-            return;
+            return false;
         }
 
         if (ApiKeys.VariableSet(_effective()))
         {
             _transcript.Notice(LlmServerText.VariableInForce);   // the variable goes to the container in use too (2026-12-10, review #32)
-            return;
+            return true;
         }
 
         if (await _menu.AskServerKeyAsync(name, DockerEndpoint.AliasPrefix + name, (key, token) => _session.ProbeWithKeyAsync(live, key, token), cancellationToken).ConfigureAwait(false) is not { } stored)
         {
-            return;
+            return true;
         }
 
         _settings.Update(d => d.LlmServers = SelfHostedServers.KeyedDocker(d.LlmServers, name, stored));
         await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>
@@ -229,9 +232,11 @@ internal sealed partial class ChatScreen
 
         if (DockerEndpoint.ContainerOf(endpoint.BaseUrl) is { } container)
         {
-            if (_keyAsked.Add(DockerEndpoint.AliasPrefix + container))
+            // Marked asked only once the question was put (review #12): a container not live yet, or one that needs no key, is looked at again.
+            string alias = DockerEndpoint.AliasPrefix + container;
+            if (!_keyAsked.Contains(alias) && await AskDockerKeyAsync(container, cancellationToken).ConfigureAwait(false))
             {
-                await AskDockerKeyAsync(container, cancellationToken).ConfigureAwait(false);
+                _keyAsked.Add(alias);
             }
 
             return;

@@ -331,7 +331,8 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// ⏸ on the running download holds the line (2026-12-08, the user's call on review #49): it ends paused and the queued one doesn't start.
+    /// ⏸ on the running download holds the line (2026-12-08, the user's call on review #49): it ends paused and the queued one doesn't start. A new
+    /// pick made while the line is held waits at its tail (2026-12-11, review #33: it started at once, past the held one).
     /// </summary>
     [Fact]
     public async Task Downloads_PauseOnTheRunningOne_HoldsTheQueue()
@@ -340,7 +341,7 @@ public partial class ChatScreenTests
         UsePane();
         var input = Scripted();
         var embedded = UseEmbedded(new FakeEmbeddedLlm());
-        var (first, second) = (EmbeddedModelCatalog.Models[0], EmbeddedModelCatalog.Models[1]);
+        var (first, second, third) = (EmbeddedModelCatalog.Models[0], EmbeddedModelCatalog.Models[1], EmbeddedModelCatalog.Models[2]);
         bool idle = false;
         embedded.InstallGate = async ct =>
         {
@@ -393,6 +394,14 @@ public partial class ChatScreenTests
                     if (Output.Contains(EmbeddedLlmText.PausedNotice, StringComparison.Ordinal))
                     {
                         step++;
+                        InstallFromTheCatalog(input, 2);   // a new pick under the hold
+                    }
+
+                    break;
+                case 6:
+                    if (Output.Contains(DownloadText.Queued(Named(third), Named(first)), StringComparison.Ordinal))
+                    {
+                        step++;
                         PushLine(input, "/exit");
                     }
 
@@ -402,10 +411,11 @@ public partial class ChatScreenTests
 
         await RunAsync();
 
-        Assert.Equal([first.Id], embedded.Installs);   // the queued one never started
+        Assert.Equal([first.Id], embedded.Installs);   // neither queued one started
         var rows = DownloadRegistry.Current.Snapshot();
         Assert.Equal(DownloadState.Paused, rows.Single(e => e.Name == Named(first)).State);
         Assert.Equal(DownloadState.Queued, rows.Single(e => e.Name == Named(second)).State);
+        Assert.Equal(DownloadState.Queued, rows.Single(e => e.Name == Named(third)).State);
     }
 
     /// <summary>

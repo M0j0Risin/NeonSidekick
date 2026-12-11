@@ -176,6 +176,21 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
+    /// <summary>
+    /// The entry the list holds now for <paramref name="original"/>'s URL (2026-12-11, review #24): another copy of the app or a headless save may
+    /// have changed it (a key, a name) since the page opened, so the record the page read is never matched whole. Null when it's gone.
+    /// </summary>
+    private SelfHostedServer? CurrentEntry(SelfHostedServer original) => SelfHostedServers.Find(_settings.Current.LlmServers, original.Url);
+
+    /// <summary>Whether two entries are one server: by URL, as <see cref="SelfHostedServers.Find(IReadOnlyList{SelfHostedServer}?, string?)"/> reads it.</summary>
+    private static bool SameEntry(SelfHostedServer a, SelfHostedServer b) =>
+        string.Equals(a.Url, b.Url, StringComparison.Ordinal) || SelfHostedServers.Find([a], b.Url) is not null;
+
+    /// <summary>Whether two URLs share scheme, host and port (2026-12-11, review #23): a path's change keeps the key, another host doesn't.</summary>
+    private static bool SameOrigin(string a, string b) =>
+        SelfHostedServers.TryNormalize(a) is { } x && SelfHostedServers.TryNormalize(b) is { } y
+        && string.Equals(x.Scheme, y.Scheme, StringComparison.OrdinalIgnoreCase) && string.Equals(x.IdnHost, y.IdnHost, StringComparison.OrdinalIgnoreCase) && x.Port == y.Port;
+
     /// <summary>The removal, after a yes (a second line for the server in use); true when it went.</summary>
     private async Task<bool> RemoveLlmServerAsync(SelfHostedServer entry, CancellationToken cancellationToken)
     {
@@ -190,12 +205,18 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
+        if (CurrentEntry(entry) is null)
+        {
+            Sink.Notice(LlmServerText.EntryGone(name));   // removed elsewhere meanwhile: nothing to remove, never a false "removed" (review #24)
+            return true;
+        }
+
         // The server in use goes with LLM URL and LLM model, the model being that server's (2026-12-10, review #24, the user's call): the next connect
         // scans, so it can't come back keyless by the join rule. A container's key-only entry drops only its key.
         bool clear = inUse && !docker;
         _settings.Update(d =>
         {
-            d.LlmServers = d.LlmServers?.Where(e => e != entry).ToList();
+            d.LlmServers = d.LlmServers?.Where(e => !SameEntry(e, entry)).ToList();
             if (clear)
             {
                 d.LlmUrl = "";
@@ -374,6 +395,8 @@ internal sealed partial class SettingsMenu
         bool docker = SelfHostedServers.IsDockerEntry(original);
         var draft = original;
         int cursor = 0;
+        bool keyTouched = false;   // typed or removed in this edit (review #23)
+        bool keyDropped = false;   // dropped by a move to another host
         while (true)
         {
             string name = EntryName(draft);
@@ -418,6 +441,7 @@ internal sealed partial class SettingsMenu
                 if (pick.Value.Remove)
                 {
                     draft = draft with { ApiKey = null };
+                    keyTouched = true;
                     continue;
                 }
 
@@ -431,6 +455,7 @@ internal sealed partial class SettingsMenu
                     }
 
                     draft = draft with { ApiKey = stored };
+                    keyTouched = true;
                 }
 
                 continue;
@@ -470,13 +495,27 @@ internal sealed partial class SettingsMenu
                 if (typed is InputResult.Submitted { Text: var text } && text.Trim().Length > 0
                     && await ResolveTypedUrlAsync(text.Trim(), key: null, cancellationToken).ConfigureAwait(false) is { } url)   // no key to a new address's ports (review #11)
                 {
-                    if (SelfHostedServers.Find((_settings.Current.LlmServers ?? []).Where(e => e != original).ToList(), url) is not null)
+                    if (SelfHostedServers.Find((_settings.Current.LlmServers ?? []).Where(e => !SameEntry(e, original)).ToList(), url) is not null)
                     {
                         Sink.Notice(LlmServerText.AlreadySaved(url.AbsoluteUri));
                         continue;
                     }
 
                     draft = draft with { Url = SelfHostedServers.Spelled(url) };
+
+                    // Another host never inherits the old one's key (2026-12-11, review #23); back on the first host, the key comes back.
+                    bool newHost = !SameOrigin(original.Url, draft.Url);
+                    if (newHost && !keyTouched && !string.IsNullOrWhiteSpace(draft.ApiKey))
+                    {
+                        draft = draft with { ApiKey = null };
+                        keyDropped = true;
+                        Sink.Notice(LlmServerText.KeyDroppedForNewHost);
+                    }
+                    else if (!newHost && keyDropped)
+                    {
+                        draft = draft with { ApiKey = original.ApiKey };
+                        keyDropped = false;
+                    }
                 }
 
                 continue;
@@ -488,7 +527,7 @@ internal sealed partial class SettingsMenu
                 if (typed is InputResult.Submitted { Text: var text })
                 {
                     string? trimmed = SelfHostedServers.TrimName(text);
-                    if (SelfHostedServers.NameProblem(trimmed, _settings.Current.LlmServers, original) is { } problem)
+                    if (SelfHostedServers.NameProblem(trimmed, _settings.Current.LlmServers, CurrentEntry(original) ?? original) is { } problem)
                     {
                         Sink.Error(problem);
                         continue;
@@ -504,12 +543,28 @@ internal sealed partial class SettingsMenu
     /// The draft saved over <paramref name="original"/> (its place kept), the name checked again; true when it was. The server in use whose URL
     /// changed moves LLM URL with it, the model kept (2026-12-10, review #16).
     /// </summary>
+    /// <para>
+    /// Since 2026-12-11 (review #24) the entry is found by <paramref name="original"/>'s URL, not matched whole: a key another writer saved meanwhile
+    /// is kept when this edit didn't touch the key and the host stayed (on a move to another host the key goes, review #23), and an entry removed
+    /// meanwhile is said, never added back.
+    /// </para>
     private bool SaveLlmServer(SelfHostedServer original, SelfHostedServer draft)
     {
-        if (SelfHostedServers.NameProblem(draft.Name, _settings.Current.LlmServers, original) is { } problem)
+        if (CurrentEntry(original) is not { } current)
+        {
+            Sink.Notice(LlmServerText.EntryGone(EntryName(original)));
+            return false;
+        }
+
+        if (SelfHostedServers.NameProblem(draft.Name, _settings.Current.LlmServers, current) is { } problem)
         {
             Sink.Error(problem);
             return false;
+        }
+
+        if (draft.ApiKey == original.ApiKey && SameOrigin(original.Url, draft.Url))
+        {
+            draft = draft with { ApiKey = current.ApiKey };
         }
 
         bool moves = !SelfHostedServers.IsDockerEntry(original) && InUse(_settings.Current, original)
@@ -522,14 +577,10 @@ internal sealed partial class SettingsMenu
             }
 
             var list = d.LlmServers is null ? new List<SelfHostedServer>() : [.. d.LlmServers];
-            int at = list.IndexOf(original);
+            int at = list.FindIndex(e => SameEntry(e, original));
             if (at >= 0)
             {
                 list[at] = draft;
-            }
-            else
-            {
-                list.Add(draft);
             }
 
             d.LlmServers = list;

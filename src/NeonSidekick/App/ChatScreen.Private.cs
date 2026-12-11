@@ -277,12 +277,6 @@ internal sealed partial class ChatScreen
             _input.TagAsPrivate(lines.Select(line => line.Text));
         }
 
-        if (stamped.Count > 0 && _checkpoints is { } store)
-        {
-            // Queued behind the commits still landing (never the bare Remove, which a late commit would undo).
-            Guard(() => { store.RemoveNow(_settings.ProfileDirectory, stamped); return 0; }, 0);
-        }
-
         if (row is not null)
         {
             // The row is gone: the conversation is no longer a stored session. Only the row's own state goes (2026-11-26, the review's #6): the session
@@ -290,7 +284,24 @@ internal sealed partial class ChatScreen
             ForgetSessionRow(advisorLinks: true);
         }
 
+        // On the private record until the store says they went (2026-12-11, review #32: a removal that failed was forgotten, so the conversation's
+        // checkpoints outlived the delete the user asked for): tracked before the switch, whose record write takes them, then removed queued
+        // behind the commits still landing; the next start's sweep tries again.
+        var store = stamped.Count > 0 ? _checkpoints : null;
+        if (store is not null)
+        {
+            foreach (string checkpoint in stamped)
+            {
+                _private.TrackCheckpoint(checkpoint);
+            }
+        }
+
         EnterPrivate(PrivateReason.Command);
+        if (store is not null)
+        {
+            _ = _private.RemoveCheckpointsAsync(store, _settings.ProfileDirectory);
+        }
+
         if (summary is not null)
         {
             _transcript.Notice(PrivateText.DeletedNotice(summary.Id));
@@ -956,7 +967,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The sweep's question: Keep or Delete, as the end's (<see cref="AskPrivatePicturesAsync"/>'s menu path: the start has no page request in hand).
-    /// Null when nobody could be asked (the pictures wait for a start that can ask); Esc or a cancel keeps.
+    /// Null when nobody could be asked (the pictures wait for a start that can ask); Esc keeps; a cancel (the app ending) is no answer, null, so the
+    /// record stays for the next start (2026-12-11, review #4).
     /// </summary>
     private async Task<bool?> AskSweptPicturesAsync(int pictures, int pdfs, CancellationToken cancellationToken)
     {
@@ -968,11 +980,11 @@ internal sealed partial class ChatScreen
         try
         {
             int? picked = await _menu.ChooseAsync(PicturesPage(PrivateText.SweepQuestion(pictures, pdfs), PrivateText.PicturesCaption(pictures + pdfs)), cancellationToken).ConfigureAwait(false);
-            return picked == 1;
+            return picked is null && cancellationToken.IsCancellationRequested ? null : picked == 1;   // the pane answers a cancel as Esc: told apart here
         }
         catch (OperationCanceledException)
         {
-            return false;
+            return null;
         }
     }
 

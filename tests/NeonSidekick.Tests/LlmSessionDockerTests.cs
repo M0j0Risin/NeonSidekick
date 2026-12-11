@@ -275,6 +275,23 @@ public sealed class LlmSessionDockerTests
         Assert.Equal("http://127.0.0.1:30000/v1/models", _http.Requests.Single().Uri.AbsoluteUri);
     }
 
+    /// <summary>A keyed container's model list carries its <c>docker:&lt;name&gt;</c> entry's key (2026-12-11, review #15), not the live port's none.</summary>
+    [WindowsFact]
+    public async Task TheModelList_OfAKeyedContainer_CarriesItsKey()
+    {
+        _http.Map("http://127.0.0.1:30000/v1/models", (request, _) => Task.FromResult(request.Headers.Authorization?.Parameter == "sk-box"
+            ? StubHttpMessageHandler.Json(HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("sglang-model"))
+            : new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+        using var session = Session();
+        var settings = Docker("sglang_a");
+        settings.LlmServers = SelfHostedServers.KeyedDocker([], "sglang_a", SettingsSecrets.Protect("sk-box", out _));
+        await session.ConnectAsync(settings, NoPhase, CancellationToken.None);
+
+        var listed = await session.ListModelsAsync(CancellationToken.None);
+
+        Assert.Equal(["sglang-model"], listed!.Value.ModelIds);
+    }
+
     /// <summary>
     /// A server that leaves this machine's GPU alone keeps the container running (2026-10-10, the user's call): the Claude Code server and
     /// another machine's server, by either connect path; a bot or an advisor still shares it, and a connect to this machine stops it then.

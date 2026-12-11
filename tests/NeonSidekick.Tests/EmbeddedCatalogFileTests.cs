@@ -84,6 +84,24 @@ public sealed class EmbeddedCatalogFileTests
     [InlineData("owner/repo-GGUF.json", "card", "no sampling card named Nobody")]
     [InlineData("owner/repo-GGUF.json", "revision", "no 40-hex commit")]
     public void ABrokenFile_IsLeftOut_WithAProblem_TheOthersLoad(string path, string? broken, string problem)
+        => BrokenFile(path, broken, problem);
+
+    /// <summary>A null where a value must be is a bad file with a problem, never a crash later (2026-12-11, review #17).</summary>
+    [Theory]
+    [InlineData("\"builds\": [", "\"builds\": null, \"x\": [", "not a catalog file")]
+    [InlineData("\"builds\": [", "\"builds\": [ null, ", "a build is null")]
+    [InlineData("\"repository\": \"owner/repo-GGUF\"", "\"repository\": null", "not a catalog file")]
+    [InlineData("\"file\": { \"name\": \"repo-Q4_K_M.gguf\"", "\"parts\": [ null ], \"file\": { \"name\": \"repo-Q4_K_M.gguf\"", "a part is null")]
+    [InlineData("\"bytes\": 100, \"sha256\": \"" + "a", "\"bytes\": 100, \"sha256\": null, \"x\": \"" + "a", "not a catalog file")]
+    public void ANull_IsABadFile_WithAProblem(string from, string to, string problem)
+    {
+        string text = File();
+        Assert.Contains(from, text, StringComparison.Ordinal);
+        int at = text.IndexOf(from, StringComparison.Ordinal);
+        BrokenFile("owner/repo-GGUF.json", text[..at] + to + text[(at + from.Length)..], problem);
+    }
+
+    private static void BrokenFile(string path, string? broken, string problem)
     {
         string text = broken switch
         {

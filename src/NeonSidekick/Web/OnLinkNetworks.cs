@@ -50,6 +50,35 @@ public static class OnLinkNetworks
         return false;
     }
 
+    /// <summary>
+    /// Whether <paramref name="address"/> is this machine's own (2026-12-11, review #9): loopback, or one of its adapters' addresses (the
+    /// full-length entries of <see cref="Current"/>), not merely inside one of their prefixes.
+    /// </summary>
+    public static bool IsOwn(IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        if (IPAddress.IsLoopback(address))
+        {
+            return true;
+        }
+
+        int full = address.AddressFamily == AddressFamily.InterNetwork ? 32 : 128;
+        foreach (var prefix in Current)
+        {
+            if (prefix.Length == full && prefix.Address.Equals(address))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The prefixes in force: the tests' when set, else this machine's snapshot.</summary>
     public static IReadOnlyList<OnLinkPrefix> Current
     {

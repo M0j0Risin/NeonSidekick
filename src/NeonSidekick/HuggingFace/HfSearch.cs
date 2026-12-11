@@ -215,9 +215,13 @@ public static partial class HfSearch
             string lower = word.ToLowerInvariant();
             if (lower.Length > 2 && lower[0] == '-' && lower[1] == '"')
             {
-                // A quoted exclusion (2026-12-08, review #17: its quotes stayed in the word, so it excluded nothing): each word in it excluded, as a
-                // quoted search's words are each searched.
-                excludes.AddRange(lower[1..].Trim('"').Split(' ', StringSplitOptions.RemoveEmptyEntries));
+                // A quoted exclusion (2026-12-08, review #17: its quotes stayed in the word, so it excluded nothing) is one phrase (2026-12-11,
+                // review #21: each word alone dropped every Qwen for -"qwen coder"): a repo goes only when its id holds all of them.
+                string group = string.Join(' ', lower[1..].Trim('"').Split(' ', StringSplitOptions.RemoveEmptyEntries));
+                if (group.Length > 0)
+                {
+                    excludes.Add(group);
+                }
             }
             else if (lower.Length > 1 && lower[0] == '-')
             {
@@ -362,7 +366,7 @@ public static partial class HfSearch
         int slash = id.IndexOf('/', StringComparison.Ordinal);
         string owner = id[..Math.Max(0, slash)];
         return !query.Words.Any(w => !id.Contains(w, StringComparison.OrdinalIgnoreCase))
-            && !query.Excludes.Any(w => id.Contains(w, StringComparison.OrdinalIgnoreCase))
+            && !query.Excludes.Any(group => group.Split(' ').All(w => id.Contains(w, StringComparison.OrdinalIgnoreCase)))
             && (query.Owner is not { } wanted || string.Equals(owner, wanted, StringComparison.OrdinalIgnoreCase));
     }
 

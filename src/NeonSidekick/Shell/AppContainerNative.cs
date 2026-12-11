@@ -127,6 +127,31 @@ internal static partial class AppContainerNative
         return null;
     }
 
+    /// <summary>
+    /// A file opened to read and write, made when missing, without following a link at its own name (2026-12-11, review #8: a link planted at
+    /// the name between the links' removal and the open carried a new, empty file out of the container's folder). A name that is a link, or a
+    /// file that won't open, is an <see cref="IOException"/>; nothing is made through a link.
+    /// </summary>
+    internal static Microsoft.Win32.SafeHandles.SafeFileHandle OpenFileNoFollow(string path)
+    {
+        const uint readWrite = 0x80000000 | 0x40000000, openAlways = 4, openReparsePoint = 0x00200000;
+        var handle = OpenFolderHandle(path, readWrite, 0, 0, openAlways, openReparsePoint, 0);
+        if (handle.IsInvalid)
+        {
+            int error = Marshal.GetLastPInvokeError();
+            handle.Dispose();
+            throw new IOException("the file didn't open: " + Path.GetFileName(path) + " (" + Marshal.GetPInvokeErrorMessage(error) + ")");
+        }
+
+        if ((File.GetAttributes(handle) & FileAttributes.ReparsePoint) != 0)
+        {
+            handle.Dispose();
+            throw new IOException("the file is a link: " + Path.GetFileName(path));
+        }
+
+        return handle;
+    }
+
     /// <summary>The final path of a folder (opened for no access, links followed); null on a failure.</summary>
     internal static string? FinalFolderPath(string folder)
     {

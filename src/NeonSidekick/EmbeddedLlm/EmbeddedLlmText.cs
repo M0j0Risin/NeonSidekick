@@ -683,6 +683,12 @@ public static class EmbeddedLlmText
     public static string ModelUnreadable(string? model, string reason) =>
         $"llama.cpp {LlamaRelease.Tag} can't load {(string.IsNullOrWhiteSpace(model) ? "the model" : model)}: {reason} (a newer llama.cpp may be needed)";
 
+    /// <summary>
+    /// The drafter llama.cpp couldn't read (2026-12-11, review #27: it was named as the model): its reason and the setting that leaves it out. Pinned.
+    /// </summary>
+    public static string DrafterUnreadable(string? model, string reason) =>
+        $"llama.cpp {LlamaRelease.Tag} can't load {(string.IsNullOrWhiteSpace(model) ? "the model" : model)}'s drafter: {reason} (turn Embedded drafter off, or a newer llama.cpp may be needed)";
+
     /// <summary>A start the kill switch (Ctrl+Alt+X, 2026-10-01) stopped mid-load: what the connect logs, at Info. Pinned.</summary>
     public static string KilledStart(EmbeddedModel model) => $"{model.Display} was unloaded (Ctrl+Alt+X) before it finished loading";
 
@@ -786,6 +792,10 @@ public static class EmbeddedLlmText
     /// </summary>
     public static string YourCatalogUnreadable(string file) =>
         $"Your catalog's {file} couldn't be read as a catalog file, so it was left as it is. Fix or remove it, then try again.";
+
+    /// <summary>An install whose merged entry wouldn't load (2026-12-11, review #13): nothing saved, and why.</summary>
+    public static string YourCatalogRefused(string problem) =>
+        $"Your catalog's entry wouldn't load ({problem}), so nothing was saved.";
 
     private static string Tail(string tail) => string.IsNullOrWhiteSpace(tail) ? "" : ": " + tail.Trim();
 }

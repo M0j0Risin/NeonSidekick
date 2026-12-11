@@ -93,7 +93,7 @@ public class TemplateEffortsTests
         Assert.DoesNotContain(stub.Requests, r => r.Uri.AbsolutePath == "/props");
     }
 
-    /// <summary>A <c>/props</c> without the template's efforts (an older llama.cpp): the effort as asked.</summary>
+    /// <summary>A <c>/props</c> without the template's efforts (an older llama.cpp): the effort as asked, and the answer kept (2026-12-11, review #6).</summary>
     [Fact]
     public async Task APropsWithoutEfforts_SendsTheEffortAsAsked()
     {
@@ -102,7 +102,32 @@ public class TemplateEffortsTests
         using var client = new OpenAICompatibleChatClient(Endpoint(), TimeSpan.FromSeconds(5), http) { LlamaCpp = true };
 
         await Ask(client, ReasoningEffort.Medium);
+        await Ask(client, ReasoningEffort.Medium);
 
-        Assert.Contains("\"reasoning_effort\":\"medium\"", stub.Requests.Single(r => r.Uri.AbsolutePath == "/v1/chat/completions").Body, StringComparison.Ordinal);
+        Assert.All(stub.Requests.Where(r => r.Uri.AbsolutePath == "/v1/chat/completions"), r => Assert.Contains("\"reasoning_effort\":\"medium\"", r.Body, StringComparison.Ordinal));
+        Assert.Single(stub.Requests, r => r.Uri.AbsolutePath == "/props");
+    }
+
+    /// <summary>A <c>/props</c> that failed for now (a 503) isn't kept (2026-12-11, review #6): the next turn asks again and snaps.</summary>
+    [Fact]
+    public async Task AFailedPropsRead_IsAskedAgain_TheNextTurn()
+    {
+        int reads = 0;
+        var stub = new StubHttpMessageHandler()
+            .Map("http://127.0.0.1:1234/props", (_, _) => Task.FromResult(++reads == 1
+                ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Qwen4Props) }))
+            .Map("http://127.0.0.1:1234/v1/chat/completions", HttpStatusCode.OK, StubHttpMessageHandler.CompletionJson("pong", "my-model"));
+        using var http = new HttpClient(stub);
+        using var client = new OpenAICompatibleChatClient(Endpoint(), TimeSpan.FromSeconds(5), http) { LlamaCpp = true };
+
+        await Ask(client, ReasoningEffort.Medium);
+        await Ask(client, ReasoningEffort.Medium);
+        await Ask(client, ReasoningEffort.Medium);
+
+        var chats = stub.Requests.Where(r => r.Uri.AbsolutePath == "/v1/chat/completions").ToList();
+        Assert.Contains("\"reasoning_effort\":\"medium\"", chats[0].Body, StringComparison.Ordinal);
+        Assert.Contains("\"reasoning_effort\":\"high\"", chats[1].Body, StringComparison.Ordinal);
+        Assert.Equal(2, reads);   // the good answer kept
     }
 }

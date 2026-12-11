@@ -408,6 +408,12 @@ public sealed class HfHub : IDisposable
             DiagnosticLog.Info(Category, $"{url.AbsolutePath}: {ex.Message}");
             return (null, null, null);
         }
+        catch (IOException ex)
+        {
+            // A body cut off as it was read (2026-12-11, review #11): no answer, as SendAsync's, never a throw out of a read that promised none.
+            DiagnosticLog.Info(Category, $"{url.AbsolutePath}: {ex.Message}");
+            return (null, null, null);
+        }
     }
 
     private async Task<HfOutcome<string>> GetTextAsync(Uri url, bool api, CancellationToken cancellationToken)

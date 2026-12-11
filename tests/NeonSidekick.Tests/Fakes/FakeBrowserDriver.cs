@@ -40,6 +40,15 @@ public sealed class FakeBrowserDriver : IBrowserDriver
     /// <summary>The targets let through once (<see cref="IBrowserDriver.AdmitOnce"/>).</summary>
     public List<Uri> AdmittedOnce { get; } = new();
 
+    /// <summary>The let-through standing now: set by <see cref="IBrowserDriver.AdmitOnce"/>, gone at <see cref="IBrowserDriver.EndAct"/> (2026-12-11, review #1, #30).</summary>
+    public Uri? Armed { get; private set; }
+
+    /// <summary>The let-throughs, inputs and act ends in the order they came (<c>admit &lt;url&gt;</c>, <c>input &lt;kind&gt;</c>, <c>end</c>).</summary>
+    public List<string> Log { get; } = new();
+
+    /// <summary>A page load begins while the screenshot is taken (2026-12-11, review #28).</summary>
+    public bool LoadDuringShot { get; set; }
+
     /// <summary>The page loads refused and downloads cancelled the next take reports (2026-12-10, review #40), emptied by it.</summary>
     public List<string> Refused { get; } = new();
 
@@ -76,6 +85,9 @@ public sealed class FakeBrowserDriver : IBrowserDriver
     public string Target { get; set; } = """{"ok":true,"x":0.5,"y":0.25,"v":true,"c":false,"f":"","r":"link","n":"More information","h":"https://example.com/more","a":"","m":"","d":false}""";
 
     public string Focus { get; set; } = """{"ok":true,"f":"text","r":"input:text","n":"Search","a":"","m":""}""";
+
+    /// <summary>The element at a point's JSON (<see cref="BrowserScripts.AtPoint"/>): nothing interactive by default.</summary>
+    public string Point { get; set; } = """{"ok":false,"why":"none"}""";
 
     public string Page { get; set; } = "<html><head><title>Example Domain</title></head><body><h1>Example Domain</h1><p>Hello.</p></body></html>";
 
@@ -114,9 +126,19 @@ public sealed class FakeBrowserDriver : IBrowserDriver
         return Task.FromResult(taken);
     }
 
-    public void AdmitOnce(Uri url) => AdmittedOnce.Add(url);
+    public void AdmitOnce(Uri url)
+    {
+        AdmittedOnce.Add(url);
+        Armed = url;
+        Log.Add("admit " + url.AbsoluteUri);
+    }
 
-    public void EndAct() => ActsEnded++;
+    public void EndAct()
+    {
+        ActsEnded++;
+        Armed = null;
+        Log.Add("end");
+    }
 
     public void CancelOpen() => OpensCancelled++;
 
@@ -130,6 +152,7 @@ public sealed class FakeBrowserDriver : IBrowserDriver
 
         string? canned =
             script.Contains("A.index - 1", StringComparison.Ordinal) ? Target
+            : script.Contains("A.px * vw", StringComparison.Ordinal) ? Point
             : script.Contains("document.activeElement", StringComparison.Ordinal) && !script.Contains("const all = walk()", StringComparison.Ordinal) ? Focus
             : script.Contains("const all = walk();\nconst items", StringComparison.Ordinal) || script.Contains("items.push", StringComparison.Ordinal) ? List
             : script.Contains("outerHTML", StringComparison.Ordinal) ? $$"""{"u":"{{Url}}","t":"{{Title}}","h":{{System.Text.Json.JsonSerializer.Serialize(Page, FakeJson.Default.String)}},"g":false,"o":false}"""
@@ -138,8 +161,16 @@ public sealed class FakeBrowserDriver : IBrowserDriver
         return Task.FromResult<string?>(canned);
     }
 
-    public Task<BrowserShot?> ScreenshotAsync(int maxWidth, CancellationToken cancellationToken) =>
-        Task.FromResult<BrowserShot?>(new BrowserShot([0xFF, 0xD8, 0xFF, 0xD9], 1280, 720));
+    public Task<BrowserShot?> ScreenshotAsync(int maxWidth, CancellationToken cancellationToken)
+    {
+        if (LoadDuringShot)
+        {
+            LoadDuringShot = false;
+            Navigations++;
+        }
+
+        return Task.FromResult<BrowserShot?>(new BrowserShot([0xFF, 0xD8, 0xFF, 0xD9], 1280, 720));
+    }
 
     public Task<string?> InputAsync(BrowserInput input, string expectedSite, int expectedNavigations, CancellationToken cancellationToken)
     {
@@ -166,6 +197,7 @@ public sealed class FakeBrowserDriver : IBrowserDriver
 
         Inputs.Add(input);
         Hosts.Add(expectedSite);
+        Log.Add("input " + input.Kind);
         Sent?.Invoke();
         if (input.Kind == BrowserInputKind.Tap && NavigatesTo is { } next)
         {

@@ -133,7 +133,8 @@ public sealed class YourCatalogTests : IDisposable
 
     /// <summary>
     /// A second install at a newer commit keeps the older build's own pin (2026-12-10, review #9): its weights are fetched at the commit its size and
-    /// hash came from, the projector at the file's.
+    /// hash came from, the projector at the file's. Since 2026-12-11 (review #5) the file's pin stays the first install's, and the newer one goes on
+    /// the new build alone.
     /// </summary>
     [Fact]
     public void ASecondInstallAtANewCommit_KeepsTheOlderBuildsPin()
@@ -147,10 +148,11 @@ public sealed class YourCatalogTests : IDisposable
         var both = EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models);
         var old = both.Single(m => m.Id == "acme-7b-q4");
         var now = both.Single(m => m.Id == "acme-7b-q8");
-        Assert.Equal((Newer, Hex40), (old.Revision, old.WeightsRevision));
-        Assert.Equal((Newer, Newer), (now.Revision, now.WeightsRevision));
+        Assert.Equal((Hex40, Hex40), (old.Revision, old.WeightsRevision));
+        Assert.Equal((Hex40, Newer), (now.Revision, now.WeightsRevision));
         Assert.Contains("/resolve/" + Hex40 + "/", EmbeddedModelCatalog.Url(old, old.Model).AbsoluteUri, StringComparison.Ordinal);
-        Assert.Contains("/resolve/" + Newer + "/", EmbeddedModelCatalog.Url(old, old.Mmproj!).AbsoluteUri, StringComparison.Ordinal);
+        Assert.Contains("/resolve/" + Newer + "/", EmbeddedModelCatalog.Url(now, now.Model).AbsoluteUri, StringComparison.Ordinal);
+        Assert.Contains("/resolve/" + Hex40 + "/", EmbeddedModelCatalog.Url(now, now.Mmproj!).AbsoluteUri, StringComparison.Ordinal);
     }
 
     /// <summary>The NVFP4 flag stays with the build it was installed for (2026-12-10, review #64): a plain quant added later doesn't unmark it.</summary>
@@ -189,7 +191,10 @@ public sealed class YourCatalogTests : IDisposable
         Assert.False(File.Exists(path));
     }
 
-    /// <summary>A file name no disk can hold, or one that roots itself, is refused (2026-12-10, review #13), as is an own card out of range (review #63).</summary>
+    /// <summary>
+    /// A file name no disk can hold, or one that roots itself, is refused (2026-12-10, review #13), as is an own card out of range (review #63): at
+    /// load, and since 2026-12-11 at the save too, nothing written.
+    /// </summary>
     [Theory]
     [InlineData("C:x.gguf")]
     [InlineData("a/./b.gguf")]
@@ -199,15 +204,22 @@ public sealed class YourCatalogTests : IDisposable
     {
         var entry = Entry();
         entry.Builds[0].File!.Name = name;
-        EmbeddedCatalogFile.SaveYours(_models, entry);
+        Assert.Throws<IOException>(() => EmbeddedCatalogFile.SaveYours(_models, entry));
+        Assert.False(File.Exists(EmbeddedCatalogFile.YoursPath(_models, "acme/Acme-7B-GGUF")));
 
+        string path = EmbeddedCatalogFile.YoursPath(_models, "acme/Acme-7B-GGUF");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, EmbeddedCatalogFile.Write(entry));
         Assert.Empty(EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models));
     }
 
     [Fact]
     public void AnOwnCardOutOfRange_IsRefused()
     {
-        EmbeddedCatalogFile.SaveYours(_models, Entry(sampling: new CatalogSampling { Name = "own", Thinking = new LlmSamplingEntry { Temperature = 9 } }));
+        // Written by hand: the save holds its card to the range (2026-12-11, review #13), so only a file made elsewhere is out of it.
+        string path = EmbeddedCatalogFile.YoursPath(_models, "acme/Acme-7B-GGUF");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, EmbeddedCatalogFile.Write(Entry(sampling: new CatalogSampling { Name = "own", Thinking = new LlmSamplingEntry { Temperature = 9 } })));
 
         Assert.Empty(EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models));
         var (_, problems) = EmbeddedCatalogFile.Load(new Dictionary<string, string>
@@ -215,6 +227,76 @@ public sealed class YourCatalogTests : IDisposable
             ["acme/Acme-7B-GGUF.json"] = File.ReadAllText(EmbeddedCatalogFile.YoursPath(_models, "acme/Acme-7B-GGUF")),
         });
         Assert.Contains(problems, p => p.Contains("temperature must be 0 to 2", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A second quant keeps what the repository's builds share (2026-12-11, review #5): the first build's projector, drafter, card and name stay; the
+    /// new build's own name, pin and NVFP4 flag go on that build alone.
+    /// </summary>
+    [Fact]
+    public void ASecondInstall_KeepsTheFilesSharedFields_AndPutsItsOwnOnItsBuild()
+    {
+        var first = Entry();
+        first.Drafter = new CatalogDrafterEntry { Name = "mtp.gguf", Bytes = 5, Sha256 = new string('f', 64), Kind = "mtp" };
+        EmbeddedCatalogFile.SaveYours(_models, first);
+        var second = Entry(id: "acme-7b-q8", quant: "Q8_0", hash: 'd', vision: false);
+        second.Display = "Acme Renamed";
+        second.Card = "Gemma 4";
+        second.Revision = "0123456789abcdef0123456789abcdef01234567";
+        EmbeddedCatalogFile.SaveYours(_models, second);
+
+        var file = EmbeddedCatalogFile.YoursFor(_models, "acme/Acme-7B-GGUF")!;
+        Assert.Equal(("Acme 7B", "Qwen3", Hex40), (file.Display, file.Card, file.Revision));
+        Assert.Equal(("mmproj-F16.gguf", "mtp.gguf"), (file.Mmproj!.Name, file.Drafter!.Name));
+        var both = EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models);
+        var old = both.Single(m => m.Id == "acme-7b-q4");
+        var now = both.Single(m => m.Id == "acme-7b-q8");
+        Assert.Equal(("Acme 7B", "Qwen3", Hex40), (old.Display, old.Card!.Name, old.WeightsRevision));
+        Assert.Equal(("Acme Renamed", "Qwen3", second.Revision), (now.Display, now.Card!.Name, now.WeightsRevision));
+        Assert.NotNull(old.Mmproj);
+        Assert.NotNull(now.Mmproj);   // the repository's projector, not the second install's "none"
+        Assert.Null(EmbeddedCatalogFile.YoursFor(_models, "acme/Other-GGUF"));
+    }
+
+    /// <summary>
+    /// A file an earlier install left with its own card out of range (2026-12-11, review #13) has it clamped at the next save, and every build loads
+    /// again; a merged file that still won't load is refused with nothing written.
+    /// </summary>
+    [Fact]
+    public void AnOutOfRangeCard_IsClampedAtTheNextSave_AndAFileThatWontLoad_IsRefused()
+    {
+        string path = EmbeddedCatalogFile.YoursPath(_models, "acme/Acme-7B-GGUF");
+        var bad = Entry(sampling: new CatalogSampling { Name = "own", Thinking = new LlmSamplingEntry { Temperature = 2.5, TopK = -1, TopP = 0.9 } });
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, EmbeddedCatalogFile.Write(bad));
+        Assert.Empty(EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models));
+
+        EmbeddedCatalogFile.SaveYours(_models, Entry(id: "acme-7b-q8", quant: "Q8_0", hash: 'd'));
+        Assert.Equal(["acme-7b-q4", "acme-7b-q8"], EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models).Select(m => m.Id).Order());
+        var own = EmbeddedCatalogFile.YoursFor(_models, "acme/Acme-7B-GGUF")!.Sampling!.Thinking!;
+        Assert.Equal((null, 0, 0.9), (own.Temperature, own.TopK, own.TopP));
+
+        string before = File.ReadAllText(path);
+        var broken = Entry(id: "acme-7b-q2", quant: "Q2_K", hash: 'e');
+        broken.Builds[0].File!.Name = "a?.gguf";
+        var ex = Assert.Throws<IOException>(() => EmbeddedCatalogFile.SaveYours(_models, broken));
+        Assert.StartsWith("Your catalog's entry wouldn't load (", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(path));
+        Assert.Equal(2, EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models).Count);
+    }
+
+    /// <summary>A null build in your file is an unreadable file (2026-12-11, review #17): the save and Forget leave it as it is.</summary>
+    [Fact]
+    public void ANullBuild_IsAnUnreadableFile()
+    {
+        string path = EmbeddedCatalogFile.YoursPath(_models, "acme/Acme-7B-GGUF");
+        EmbeddedCatalogFile.SaveYours(_models, Entry());
+        string text = File.ReadAllText(path).Replace("\"builds\": [", "\"builds\": [ null,", StringComparison.Ordinal);
+        File.WriteAllText(path, text);
+
+        Assert.Throws<IOException>(() => EmbeddedCatalogFile.SaveYours(_models, Entry(id: "acme-7b-q8", quant: "Q8_0", hash: 'd')));
+        Assert.Throws<IOException>(() => EmbeddedCatalogFile.ForgetYours(_models, "acme/Acme-7B-GGUF", "acme-7b-q4"));
+        Assert.Equal(text, File.ReadAllText(path));
     }
 
     [Fact]

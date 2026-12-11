@@ -277,6 +277,32 @@ public class ServerSamplingProbeTests
         Assert.Equal("Qwen3", paned.Assistant!.Sampling!.Card);
     }
 
+    /// <summary>A link to a second llama.cpp server detects it itself (2026-12-11, review #7): <c>/props</c> asked at its own host, its cards on.</summary>
+    [Fact]
+    public async Task Link_ToAnotherLlamaCppServer_DetectsItItself()
+    {
+        const string Second = "http://127.0.0.1:8081";
+        var stub = new StubHttpMessageHandler()
+            .Map(Root + "/props", HttpStatusCode.NotFound, "{}")
+            .Map(Second + "/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("qwen3-8b"))
+            .Map(Second + "/props", HttpStatusCode.OK, PropsNested);
+        using var session = Session(stub, Probe(stub));
+        var settings = new AppSettingsData { LlmContextLength = 8192 };
+        Assert.True(await session.ConnectAsync(settings, Llama("mistral-7b"), CancellationToken.None));
+        Assert.False(session.LlamaCpp);
+
+        var (link, problem) = await session.LinkAsync(new AppSettingsData { LlmUrl = Second + "/v1", LlmModel = "qwen3-8b", LlmContextLength = 8192 }, CancellationToken.None);
+
+        Assert.Null(problem);
+        using (link)
+        {
+            Assert.Equal("Qwen3", link!.Sampling!.Card);
+        }
+
+        Assert.Contains(stub.Requests, r => r.Uri.AbsoluteUri == Second + "/props");
+        Assert.False(session.LlamaCpp);   // the main connection's own verdict stands
+    }
+
     [Fact]
     public async Task Session_TheClaudeApi_OrNoProbe_AsksNothing()
     {

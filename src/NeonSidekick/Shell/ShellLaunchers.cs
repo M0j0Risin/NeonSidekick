@@ -42,10 +42,38 @@ public static class ShellLaunchers
     /// Whether <paramref name="option"/> is one of <see cref="InlineOptions"/> (2026-12-10, review #15): a one-letter <c>-x</c> option by its exact
     /// case (python's <c>-E</c> is a flag, node's <c>-e</c> inline code), every other one without case (PowerShell's <c>-command</c>, cmd's <c>/C</c>).
     /// </summary>
-    public static bool IsInlineOption(string option) => Holds(InlineOptions, option);
+    /// <para>
+    /// Since 2026-12-11 (review #26) by <paramref name="runner"/> when it is known: PowerShell's switches as it matches them, a start or an alias
+    /// (<c>-Comm</c>, <c>-ec</c>; an unknown one or one with a colon ends the search too, as it makes the line unreadable), and perl's <c>-E</c>.
+    /// </para>
+    public static bool IsInlineOption(string option, string? runner = null) => Runner(runner) switch
+    {
+        "powershell" or "pwsh" => CommandPrefix.PowerShellSwitch(option) is null or "command" or "encodedcommand",
+        "perl" when option == "-E" => true,
+        _ => Holds(InlineOptions, option),
+    };
 
-    /// <summary>Whether <paramref name="option"/> is one of <see cref="ValueOptions"/>, one-letter ones by exact case (python's <c>-X utf8</c>, bash's <c>-x</c> flag).</summary>
-    public static bool IsValueOption(string option) => Holds(ValueOptions, option);
+    /// <summary>
+    /// Whether <paramref name="option"/> is one of <see cref="ValueOptions"/>, one-letter ones by exact case (python's <c>-X utf8</c>, bash's <c>-x</c>
+    /// flag); by <paramref name="runner"/> since 2026-12-11 (review #26): PowerShell's value switches by any start (<c>-ex Bypass</c>).
+    /// </summary>
+    public static bool IsValueOption(string option, string? runner = null) => Runner(runner) switch
+    {
+        "powershell" or "pwsh" => CommandPrefix.PowerShellSwitch(option) is { } known && CommandPrefix.IsPowerShellValueSwitch(known),
+        _ => Holds(ValueOptions, option),
+    };
+
+    // A runner's name as the switch rules know it: its folder and .exe off, lower case.
+    private static string? Runner(string? runner)
+    {
+        if (runner is null)
+        {
+            return null;
+        }
+
+        string program = CommandPrefix.Program(runner);
+        return program[(program.LastIndexOf('/') + 1)..];
+    }
 
     private static bool Holds(IReadOnlySet<string> options, string option)
     {

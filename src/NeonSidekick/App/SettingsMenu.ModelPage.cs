@@ -45,7 +45,8 @@ internal sealed partial class SettingsMenu
     /// The screen's install-only pick (2026-12-09, Item #19): the <c>/downloads</c> resume path's, behind the queue, with the screen's "already
     /// downloading" guard. Null (headless, a test without a screen): <i>Install only</i> isn't offered.
     /// </summary>
-    public Func<EmbeddedModel, CancellationToken, Task>? InstallOnly { get; set; }
+    /// <remarks>True when it started now; false when it waits for a reply's end (2026-12-11, review #25), which the caller says in its own pane.</remarks>
+    public Func<EmbeddedModel, CancellationToken, Task<bool>>? InstallOnly { get; set; }
 
     /// <summary>Whether the model downloads now or waits in the queue (the screen's line); null: never.</summary>
     public Func<EmbeddedModel, bool>? DownloadingNow { get; set; }
@@ -221,7 +222,10 @@ internal sealed partial class SettingsMenu
                 case ModelAct.InstallOnly:
                     if (await InstallAnywayAsync(embedded, model, fit.Value.Mark?.Invoke(model), effective, cancellationToken).ConfigureAwait(false))
                     {
-                        await InstallOnly!(model, cancellationToken).ConfigureAwait(false);
+                        if (!await InstallOnly!(model, cancellationToken).ConfigureAwait(false))
+                        {
+                            Sink.Notice(Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(model.Display, model.Quant)));   // review #25
+                        }
                     }
 
                     continue;

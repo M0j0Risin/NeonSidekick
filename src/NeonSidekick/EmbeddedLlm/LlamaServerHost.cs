@@ -866,11 +866,21 @@ public sealed partial class LlamaServerHost : ILlamaServerHost
             || (raw ?? tail).Contains(BindRefusal, StringComparison.OrdinalIgnoreCase);
         if (!portInUse && !outOfMemory && LoadFailure(raw ?? tail) is { } reason)
         {
-            return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.ModelUnreadable(model, reason)), modelUnreadable: true);
+            // The drafter's own load failing names the drafter, not the model (2026-12-11, review #27).
+            string why = (raw ?? tail).Contains(DraftLoadRefusal, StringComparison.OrdinalIgnoreCase)
+                ? EmbeddedLlmText.DrafterUnreadable(model, reason)
+                : EmbeddedLlmText.ModelUnreadable(model, reason);
+            return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(why), modelUnreadable: true);
         }
 
         return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.ExitedEarly(code, tail)), portInUse);
     }
+
+    /// <summary>
+    /// The words of llama-server's failure to load the drafter (b13146's <c>llama-server-impl.dll</c> and <c>llama-common.dll</c>:
+    /// <c>failed to load draft model, '%s'</c>, read 2026-12-11). Pinned.
+    /// </summary>
+    public const string DraftLoadRefusal = "failed to load draft model";
 
     /// <summary>The words of llama.cpp's refusal of a quantized V cache without flash attention (b12262; still in b13146's <c>llama.dll</c>, 2026-12-10). Pinned.</summary>
     public const string FlashAttentionRefusal = "requires flash_attn";

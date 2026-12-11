@@ -211,14 +211,32 @@ public sealed class PrivateRecord : IDisposable
     /// <summary>A record read back; null when it doesn't parse.</summary>
     internal static PrivateRecordFile? Read(string path)
     {
+        PrivateRecordFile? record;
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllText(path), PrivateJsonContext.Default.PrivateRecordFile);
+            record = JsonSerializer.Deserialize(File.ReadAllText(path), PrivateJsonContext.Default.PrivateRecordFile);
         }
         catch (JsonException)
         {
             return null;
         }
+
+        if (record is null)
+        {
+            return null;
+        }
+
+        // A list written as null, or holding nulls or blanks, read as what it holds (2026-12-11, review #20: the sweep's .Where threw on it, and
+        // every later record went unswept).
+        static List<string> Clean(List<string>? list) => list?.Where(item => !string.IsNullOrEmpty(item)).ToList() ?? [];
+        record.PictureFiles = Clean(record.PictureFiles);
+        record.TempCopies = Clean(record.TempCopies);
+        record.SpillLogs = Clean(record.SpillLogs);
+        record.Owed = Clean(record.Owed);
+        record.Checkpoints = Clean(record.Checkpoints);
+        record.Stretch ??= "";
+        record.Pictures ??= PrivatePictures.Name(PrivatePicturesMode.Keep);
+        return record;
     }
 
     public void Dispose()
@@ -285,8 +303,9 @@ public static class PrivateRecordSweep
                     lines.Add(line);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not (OutOfMemoryException or OperationCanceledException))
             {
+                // One record that fails is that record's, never the rest's (2026-12-11, review #20).
                 DiagnosticLog.Warn(PrivateText.Category, PrivateText.RecordFailedLogLine(ex.GetType().Name));
             }
         }

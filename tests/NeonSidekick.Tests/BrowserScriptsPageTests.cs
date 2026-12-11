@@ -136,6 +136,59 @@ public sealed class BrowserScriptsPageTests
         Assert.True(BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.Resolve(farItem.Index, farItem.Key)))!.InView);
     }
 
+    /// <summary>
+    /// A bot check is a short page that names itself (2026-12-11, review #36): a long sign-in page with a reCAPTCHA, or a short one with a small
+    /// one inside its form, is not one; a "Just a moment" interstitial is.
+    /// </summary>
+    [Fact]
+    public async Task ABotCheck_IsAShortChallengePage_NotAPageWithACaptcha()
+    {
+        await using var page = await HeadlessPage.StartAsync(offline: true);
+        if (page is null)
+        {
+            return;
+        }
+
+        const string Captcha = "<iframe src='https://www.google.com/recaptcha/api2/anchor' width=300 height=80></iframe>";
+        string words = string.Join(" ", Enumerable.Repeat("Welcome back to your account, sign in to see your orders.", 40));
+        await GoAsync(page, "<!doctype html><html><head><title>Sign in</title></head><body><p>" + words + "</p><form><input name=u>" + Captcha + "</form></body></html>");
+        Assert.False(BrowserElements.ParseState(await page.TextAsync(BrowserScripts.State()))!.Gate);
+        await GoAsync(page, "<!doctype html><html><head><title>Log in</title></head><body><form><input name=u>" + Captcha + "</form></body></html>");
+        Assert.False(BrowserElements.ParseState(await page.TextAsync(BrowserScripts.State()))!.Gate);
+        await GoAsync(page, "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=challenge-stage>Checking your browser</div></body></html>");
+        Assert.True(BrowserElements.ParseState(await page.TextAsync(BrowserScripts.State()))!.Gate);
+        Assert.True(BrowserElements.ParseList(await page.TextAsync(BrowserScripts.List(all: false)))!.Gate);
+    }
+
+    /// <summary>
+    /// The focus inside an open shadow root is that element, a focused frame reads as <c>frame</c> (2026-12-11, review #10), and the element at a
+    /// point is read as a resolve's (review #18).
+    /// </summary>
+    [Fact]
+    public async Task TheFocus_ReachesIntoShadowRootsAndNamesFrames_AndAPointFindsItsElement()
+    {
+        await using var page = await HeadlessPage.StartAsync(offline: true);
+        if (page is null)
+        {
+            return;
+        }
+
+        await GoAsync(page, "<!doctype html><html><head><title>x</title></head><body><div id=host></div><iframe id=f srcdoc=\"<input id=inner>\"></iframe>"
+            + "<a id=big href='https://other.test/x' style='position:fixed;left:0;top:0;width:100%;height:100%;display:block'>Big</a></body></html>");
+        await page.EvalAsync("const r = document.getElementById('host').attachShadow({ mode: 'open' }); r.innerHTML = '<input type=password id=s>'; r.getElementById('s').focus(); 1");
+        Assert.Equal("password", BrowserElements.ParseFocus(await page.TextAsync(BrowserScripts.Focused(clear: false)))!.Field);
+
+        var there = BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.AtPoint(0.5, 0.5)))!;
+        Assert.True(there.Ok);
+        Assert.Equal(("link", "https://other.test/x"), (there.Role, there.Href));
+        await page.EvalAsync("document.getElementById('big').remove(); 1");
+        Assert.False(BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.AtPoint(0.99, 0.99)))!.Ok);
+
+        await page.WaitAsync("(() => { const d = document.getElementById('f').contentDocument; return !!(d && d.getElementById('inner')); })()", "the frame to load");
+        await page.EvalAsync("document.getElementById('f').contentDocument.getElementById('inner').focus(); 1");
+        Assert.Equal("frame", BrowserElements.ParseFocus(await page.TextAsync(BrowserScripts.Focused(clear: false)))!.Field);
+    }
+
     // The fixture written into the blank page (a data: address would be judged by GoAsync's own address check).
     private static async Task GoAsync(HeadlessPage page, string html)
     {

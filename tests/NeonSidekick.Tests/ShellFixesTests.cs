@@ -119,6 +119,36 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Empty(Missing("git log --format=%H -- ./x.sh"));
     }
 
+    /// <summary>
+    /// A <c>./x</c> word runs wherever a launcher puts it (2026-12-11, review #2, #19): after assignments, in backticks, after sudo's or xargs'
+    /// own words, exec, Start-Process, cmd's start and find's -exec; each runner's inline options by its own rules (review #26).
+    /// </summary>
+    [Fact]
+    public void AMissingScript_IsFound_UnderLaunchers_AndEachRunnersOwnOptions()
+    {
+        string dot = OperatingSystem.IsWindows() ? ".\\" : "./";
+        IReadOnlyList<string> Missing(string line) => SqlitePolice.MissingScripts(line, _root, _root);
+
+        foreach (string line in (string[])["X=1 ./a.sh", "X=1 Y=2 ./a.sh", "echo `./a.sh`", "sudo -u root ./a.sh", "xargs -n 1 ./a.sh", "exec ./a.sh",
+            "eval ./a.sh", "find . -name x -exec ./a.sh {} ;", "Start-Process " + dot + "a.sh", "cmd /c start " + dot + "a.sh"])
+        {
+            Assert.True(Missing(line) is ["a.sh"], line);
+        }
+
+        Assert.Empty(Missing("powershell -ex Bypass -c x"));
+        Assert.Empty(Missing("powershell -ex Bypass -Comm x"));
+        Assert.Empty(Missing("perl -E 'say 1'"));
+        Assert.Equal(["a.py"], Missing("python -E a.py"));   // python's -E is a flag
+        Assert.Equal(["a.ps1"], Missing("pwsh -ex Bypass -f " + dot + "a.ps1"));
+
+        // The narrowing of 2026-12-09 holds: a ./x word after an ordinary command is a word.
+        Assert.Empty(Missing("Set-Content ./notes.txt hi"));
+        Assert.Empty(Missing("echo then ./x.sh"));
+        Assert.Empty(Missing("git log --format=%H -- ./x.sh"));
+        Assert.Empty(Missing("echo X=1 ./x.sh"));
+        Assert.Empty(Missing("sudo ls; echo ./x.sh"));   // a break ends what sudo runs
+    }
+
     [Fact]
     public void AMissingScript_PassesOnlyWhenAsked_AndEveryOtherCheckStillRuns()
     {

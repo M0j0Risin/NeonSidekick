@@ -1,6 +1,7 @@
 using System.Net;
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.HuggingFace;
+using NeonSidekick.Llm;
 using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
 
@@ -92,8 +93,11 @@ public sealed class HfInstallTests
         Assert.Equal("Acme-7B-Q8_0-00002-of-00002.gguf", EmbeddedModelCatalog.DiskName(model.Parts[1]));
         Assert.Same(model, new HfLocal([model], _ => false).EntryFor(repo, Quant(repo, "Q8_0")));   // /hf finds it by the bare name
         Assert.Equal(new EmbeddedSampling(0.8, 0.95, 40), model.Sampling);   // llama.cpp's own, never "none"
-        Assert.Equal(8_000 + 900, HfInstall.DownloadBytes(plan, _ => false));
-        Assert.Equal(8_000, HfInstall.DownloadBytes(plan, _ => true));   // a shared projector already on disk counts zero
+        Assert.Equal(8_000 + 900, HfInstall.DownloadBytes(plan, _ => false, drafter: true));
+        Assert.Equal(8_000, HfInstall.DownloadBytes(plan, _ => true, drafter: true));   // a shared projector already on disk counts zero
+        var drafted = plan with { Drafter = new HfFile("mtp.gguf", 300, new string('d', 64)) };
+        Assert.Equal(8_000 + 900 + 300, HfInstall.DownloadBytes(drafted, _ => false, drafter: true));
+        Assert.Equal(8_000 + 900, HfInstall.DownloadBytes(drafted, _ => false, drafter: false));   // Embedded drafter off: never downloaded (review #35)
     }
 
     [Fact]
@@ -233,6 +237,21 @@ public sealed class HfInstallTests
         Assert.Null(HfInstall.FromGenerationConfig("{\"max_new_tokens\":10}", "a/b"));
         Assert.Equal(0.7, HfInstall.FromGenerationConfig("{\"temperature\":0.7}", "a/b")!.Temperature);
         Assert.Equal("0.6 · 0.95 · 20 · –", HfInstall.SetWords(new LlmSamplingEntry { Temperature = 0.6, TopP = 0.95, TopK = 20 }));
+    }
+
+    /// <summary>
+    /// A found set is held to the cards' range (2026-12-11, review #13): a temperature the server takes but no card holds is dropped, top_k -1 reads
+    /// as 0 (both mean off), and the entry the install writes loads.
+    /// </summary>
+    [Fact]
+    public void AFoundSet_IsHeldToTheCardsRange_AndItsEntryLoads()
+    {
+        var set = HfInstall.FromGenerationConfig("{\"temperature\":2.5,\"top_k\":-1,\"top_p\":0.9}", "a/b")!;
+        Assert.Equal((null, 0, 0.9), (set.Temperature, set.TopK, set.TopP));
+        Assert.Null(HfInstall.FromGenerationConfig("{\"temperature\":2.5}", "a/b"));
+        Assert.Null(SamplingCards.RangeProblem(set));
+        Assert.Equal("temperature must be 0 to 2", SamplingCards.RangeProblem(new LlmSamplingEntry { Temperature = 2.5 }));
+        Assert.Equal("top_k must be 0 or more", SamplingCards.RangeProblem(new LlmSamplingEntry { TopK = -1 }));
     }
 
     [Fact]

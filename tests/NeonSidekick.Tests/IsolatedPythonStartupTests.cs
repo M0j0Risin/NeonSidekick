@@ -108,6 +108,25 @@ public sealed class IsolatedPythonStartupTests : IDisposable
         Assert.False(ContainerFileWrite.Write(_container, inside, "short"u8));   // the same bytes: not written again
     }
 
+    /// <summary>A link planted at the file's own name (2026-12-11, review #8): refused, and nothing is made where it points.</summary>
+    [SymlinkFact]
+    public void ContainerFileWrite_RefusesALinkAtTheFilesName_AndMakesNothingThroughIt()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;   // the container and its no-follow open are Windows'
+        }
+
+        string outside = Path.Combine(_base, "outside");
+        Directory.CreateDirectory(outside);
+        string target = Path.Combine(outside, "planted.txt");
+        string name = Path.Combine(_container, "sitecustomize.py");
+        File.CreateSymbolicLink(name, target);
+
+        Assert.Throws<IOException>(() => ContainerFileWrite.Write(_container, name, "ours"u8));
+        Assert.False(File.Exists(target));
+    }
+
     [Fact]
     public void PathFor_PutsOursFirst_ThenTheLaunchsOwn()
     {

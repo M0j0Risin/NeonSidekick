@@ -2966,9 +2966,10 @@ public sealed class Assistant
         // The earlier copies of a plan go first (2026-10-18, StubSupersededPlans), and the prune reads what that left, so one
         // Replace keeps both steps' stubs; the superseded arguments sit in the entries, so they are counted there and only once.
         var entries = new List<ConversationCompactor.PrunedEntry>();
-        var (superseded, supersededPruned, _) = ConversationCompactor.StubSupersededPlans(ConversationCompactor.StubSupersededBrowserPages(_history.Messages, entries).Messages, entries);
+        var pages = ConversationCompactor.StubSupersededBrowserPages(_history.Messages, entries);
+        var (superseded, supersededPruned, _) = ConversationCompactor.StubSupersededPlans(pages.Messages, entries);
         var (shrunk, pruned) = ConversationCompactor.PruneRecent(superseded, guard.ProtectSkills, entries);
-        pruned += supersededPruned;
+        pruned += supersededPruned + pages.Stubbed;   // the older page answers stubbed count too (2026-12-11, review #37)
         if (overflow && !ThinkingInFlightOnly)
         {
             shrunk = ConversationCompactor.LightenTurn(shrunk, entries).Messages;

@@ -1524,8 +1524,17 @@ internal sealed partial class LlmSession : IDisposable
                 }
             }
 
-            // The cards only on a local server (2026-12-08, review fix #13): the link's own URL, llama.cpp as detected when it is the main connection's server.
-            bool llama = LlamaCpp && Endpoint is { } mainEndpoint && mainEndpoint.WireUrl == endpoint.WireUrl;
+            // The cards only on a local server (2026-12-08, review fix #13): the link's own URL, llama.cpp as detected when it is the main connection's
+            // server; another self-hosted server is asked itself, with its own key (2026-12-11, review #7: a second llama-server never got the cards
+            // nor the effort snap).
+            bool onMain = Endpoint is { } mainEndpoint && mainEndpoint.WireUrl == endpoint.WireUrl;
+            bool llama = onMain && LlamaCpp;
+            if (!onMain && _samplingProbe is { } probe && !EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) && !DockerEndpoint.IsDocker(endpoint.BaseUrl)
+                && !ApiKeys.IsHostedApi(endpoint.BaseUrl) && !ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl))
+            {
+                llama = await probe.IsLlamaCppAsync(endpoint.WireUrl, endpoint.ApiKey, cancellationToken).ConfigureAwait(false);
+            }
+
             if (llama && client is OpenAICompatibleChatClient linkClient)
             {
                 linkClient.LlamaCpp = true;   // review fix #7: its reasoning estimate may ask /tokenize too
@@ -1617,8 +1626,13 @@ internal sealed partial class LlmSession : IDisposable
     /// <summary>The key a probe of <paramref name="endpoint"/> carries: an embedded server's own per-start key, else the settings'.</summary>
     private string KeyFor(LlmEndpoint endpoint) => EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) ? endpoint.ApiKey : KeyAt(endpoint.BaseUrl);
 
-    /// <summary>The key a request to <paramref name="url"/> carries under the settings of the last connect: that server's own (2026-12-09, Item #6).</summary>
-    private string KeyAt(Uri url) => ApiKeys.For(_effective, url);
+    /// <summary>
+    /// The key a request to <paramref name="url"/> carries under the settings of the last connect: that server's own (2026-12-09, Item #6). The
+    /// connected server is the chosen one (2026-12-11, review #14, #15): with LLM URL blank it carries the variable to its side requests too
+    /// (<c>/props</c>, the model list), never another server.
+    /// </summary>
+    private string KeyAt(Uri url) =>
+        ApiKeys.For(_effective, url, chosen: Endpoint is { } connected && ApiKeys.SameServer(connected.BaseUrl.AbsoluteUri, url.AbsoluteUri));
 
     /// <summary><see cref="LinkAsync"/>'s problem for a borrowed server while this session has none. Pinned.</summary>
     public const string BotLinkNoServer = "no LLM URL of its own and no server connected to borrow";
@@ -1672,7 +1686,8 @@ internal sealed partial class LlmSession : IDisposable
         if (DockerEndpoint.IsDocker(Endpoint?.BaseUrl) || (Endpoint is null && DockerEndpoint.IsDocker(_configuredUrl)))
         {
             // A chosen container (2026-10-02): asked where it answered; not running, there is nothing to ask.
-            return Endpoint?.LiveUrl is { } live ? ProbeAsync(live, cancellationToken) : Task.FromResult<ProbeResult?>(null);
+            // Its key is the docker:<name> entry's, not the live port's (2026-12-11, review #15): a keyed container listed its models with none.
+            return Endpoint is { LiveUrl: { } live } container ? ProbeAsync(live, cancellationToken, KeyFor(container)) : Task.FromResult<ProbeResult?>(null);
         }
 
         Uri? url = Endpoint?.BaseUrl;
@@ -1691,8 +1706,8 @@ internal sealed partial class LlmSession : IDisposable
         return url is null ? Task.FromResult<ProbeResult?>(null) : ProbeAsync(url, cancellationToken);
     }
 
-    private async Task<ProbeResult?> ProbeAsync(Uri url, CancellationToken cancellationToken) =>
-        await _probe.ProbeAsync(url, KeyAt(url), cancellationToken, OpenAIApi.HeadersFor(_effective, url)).ConfigureAwait(false);
+    private async Task<ProbeResult?> ProbeAsync(Uri url, CancellationToken cancellationToken, string? key = null) =>
+        await _probe.ProbeAsync(url, key ?? KeyAt(url), cancellationToken, OpenAIApi.HeadersFor(_effective, url)).ConfigureAwait(false);
 
     /// <summary>
     /// The models an advisor's <paramref name="saved"/> settings would answer on (2026-11-22, an advisor's Change the model, the user's

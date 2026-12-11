@@ -251,7 +251,7 @@ Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama
 | Setting | What it does | Default |
 |---|---|---|
 | LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
-| LLM servers | Your saved servers: URL, an optional name shown in `/server`, and an optional key, saved encrypted (Keychain on a Mac). A server you use joins; a 401 asks for its key once, at the start too. Removing the server in use clears *LLM URL* and *LLM model*; one a scan finds again rejoins keyless. | none |
+| LLM servers | Your saved servers: URL, an optional name shown in `/server`, and an optional key, saved encrypted (Keychain on a Mac). A server you use joins; a 401 asks for its key once, at the start too. Changing an address to another host drops its key. Removing the server in use clears *LLM URL* and *LLM model*; one a scan finds again rejoins keyless. | none |
 | LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
 | LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (llama.cpp's exact count; other servers fall back to `chars` on their own), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
 | LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |

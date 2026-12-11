@@ -188,6 +188,30 @@ public sealed class PrivateRecordTests : IDisposable
         Assert.Equal([PrivateText.SweptDeletedLine(1, 0)], lines);
     }
 
+    /// <summary>A record whose lists hold nulls is read as what it holds, and one that fails never stops the rest (2026-12-11, review #20).</summary>
+    [Fact]
+    public async Task Sweep_ARecordWithNullLists_IsSwept_AndTheNextOneToo()
+    {
+        string firstTemp = MakeFile("a.png");
+        string first = WriteDeadRecord("keep", temps: [firstTemp], pid: 111);
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(first))!;
+        node["pictureFiles"] = null;
+        node["spillLogs"] = null;
+        node["owed"] = null;
+        node["checkpoints"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonNode?[] { null, System.Text.Json.Nodes.JsonValue.Create("") });
+        node["tempCopies"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonNode?[] { null, System.Text.Json.Nodes.JsonValue.Create(firstTemp) });
+        File.WriteAllText(first, node.ToJsonString());
+        string secondTemp = MakeFile("b.png");
+        string second = WriteDeadRecord("keep", temps: [secondTemp]);
+
+        await PrivateRecordSweep.RunAsync(_profile, null, null, null, null);
+
+        Assert.False(File.Exists(firstTemp));
+        Assert.False(File.Exists(first));
+        Assert.False(File.Exists(secondTemp));
+        Assert.False(File.Exists(second));
+    }
+
     [Fact]
     public async Task Sweep_UnderKeep_KeepsThePictures_DeletesTheTemps()
     {

@@ -95,7 +95,8 @@ public interface IBrowserDriver
 
     /// <summary>
     /// A load to <paramref name="url"/>'s site let through once (2026-12-10, review #3, #33): the act's target, judged and asked about before the act,
-    /// so its load keeps its POST body and the same question isn't asked again. Taken by the act's next top-level load, whatever its site.
+    /// so its load keeps its POST body and the same question isn't asked again. Armed right before the act's input, taken only by a top-level load
+    /// to that site (<see cref="Llm.Tools.BrowserControl.TakesAdmission"/>), and gone at <see cref="EndAct"/> (2026-12-11, review #1, #30).
     /// </summary>
     void AdmitOnce(Uri url);
 

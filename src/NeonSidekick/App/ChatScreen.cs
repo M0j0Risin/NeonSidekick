@@ -15638,7 +15638,7 @@ internal sealed partial class ChatScreen
             {
                 // Esc or the one answer: the first that needs no key, else the first that does (2026-12-10, review #2, #47), which goes through the
                 // key question as a pick would (review #29); the server settled on gets the variable (review #36).
-                var first = LlmEndpointProbe.FirstUsable(answered)!;
+                var first = LlmEndpointProbe.FirstUsable(answered, LlmEndpointProbe.PrefersKeyed(_effective()), _effective().LlmServers)!;   // review #16
                 if (first.Result.NeedsKey)
                 {
                     if (await ResolveServerPickAsync(first, cancellationToken).ConfigureAwait(false) is not { } keyed)
@@ -16825,6 +16825,12 @@ internal sealed partial class ChatScreen
             }
 
             await ConnectLlmAsync(cancellationToken, quiet: true).ConfigureAwait(false);
+            if (!run)
+            {
+                // A server picked in the pane that answers 401 is asked about as the start's (2026-12-11, review #12); never in a run's hand-over,
+                // where nobody is there to answer (the next idle connect asks).
+                await AskKeyAfterConnectAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
 
         if (changes.HasFlag(SettingsChanges.Tts))

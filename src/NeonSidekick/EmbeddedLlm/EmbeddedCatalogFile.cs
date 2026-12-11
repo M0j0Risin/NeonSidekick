@@ -134,7 +134,9 @@ public sealed class CatalogRepoFile
 }
 
 /// <summary>The catalog files' source-generated JSON (no reflection), camelCase, indented when written.</summary>
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]
+// A null where a value must be (2026-12-11, review #17) is a bad file, not a crash later: RespectNullableAnnotations makes it a JsonException.
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true,
+    RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(CatalogRepoFile))]
 public sealed partial class EmbeddedCatalogJsonContext : JsonSerializerContext;
 
@@ -232,7 +234,7 @@ public static partial class EmbeddedCatalogFile
                 continue;
             }
 
-            if (FileProblem(path, file) is { } wrong)
+            if ((NullProblem(file) ?? FileProblem(path, file)) is { } wrong)
             {
                 problems.Add(path + ": " + wrong);
                 continue;
@@ -347,44 +349,84 @@ public static partial class EmbeddedCatalogFile
 
     /// <summary>
     /// Adds <paramref name="entry"/>'s builds to your catalog (Item #18): into the repository's file when there is one (its other builds kept, a
-    /// build with the same id replaced; the entry's repository-wide fields win, so the newest pin stands), else a new file. Written atomically.
+    /// build with the same id replaced), else a new file. Written atomically. A file there that can't be read or doesn't parse is never overwritten
+    /// (2026-12-10, review #30): an <see cref="IOException"/> says so, and the caller shows it.
     /// <para>
-    /// Since 2026-12-10: a kept build keeps what it was installed by (review #9, #64): when the entry's pin or NVFP4 flag differs from the file's,
-    /// each kept build without its own gets the file's (<see cref="CatalogBuild.Revision"/>, <see cref="CatalogBuild.Nvfp4"/>). A file there that
-    /// can't be read or doesn't parse is never overwritten (review #30): an <see cref="IOException"/> says so, and the caller shows it.
+    /// Since 2026-12-11 (review #5) the file's shared fields stay its own (name, card, projector, drafter, flags, pin): a second quant's install no
+    /// longer rewrote what the repository's other builds load with. Only a build carries its own name, pin and NVFP4 flag
+    /// (<see cref="CatalogBuild.Display"/>, <see cref="CatalogBuild.Revision"/>, <see cref="CatalogBuild.Nvfp4"/>), so the new build's differences
+    /// go there. The merged file's own card is held to the cards' range (review #13: a file an earlier install left out of range loads again), and
+    /// the file is written only when it loads whole: any problem is an <see cref="IOException"/>, nothing written.
     /// </para>
     /// </summary>
     public static string SaveYours(string modelsDirectory, CatalogRepoFile entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         string path = YoursPath(modelsDirectory, entry.Repository);
+        var merged = entry;
         if (ReadFile(path) is { } existing)
         {
-            var ids = entry.Builds.Select(b => b.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var kept = existing.Builds.Where(b => !ids.Contains(b.Id)).ToList();
-            foreach (var build in kept)
+            foreach (var build in entry.Builds)
             {
                 if (build.Revision is null && !string.Equals(existing.Revision, entry.Revision, StringComparison.OrdinalIgnoreCase))
                 {
-                    build.Revision = existing.Revision;
+                    build.Revision = entry.Revision;
+                }
+
+                if (build.Display is null && !string.Equals(existing.Display, entry.Display, StringComparison.Ordinal))
+                {
+                    build.Display = entry.Display;
                 }
 
                 if (build.Nvfp4 is null && (existing.Nvfp4 == true) != (entry.Nvfp4 == true))
                 {
-                    build.Nvfp4 = existing.Nvfp4 == true;
+                    build.Nvfp4 = entry.Nvfp4 == true;
                 }
             }
 
-            entry.Builds = [.. kept, .. entry.Builds];
-            if (existing.Uncensored == true)
+            var ids = entry.Builds.Select(b => b.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            existing.Builds = [.. existing.Builds.Where(b => !ids.Contains(b.Id)), .. entry.Builds];
+            if (entry.Uncensored == true)
             {
-                entry.Uncensored = true;   // 2026-12-10: once said, kept, whichever install said it
+                existing.Uncensored = true;   // 2026-12-10: once said, kept, whichever install said it
             }
+
+            merged = existing;
+        }
+
+        if (merged.Sampling is { } own)
+        {
+            SamplingCards.ClampToCard(own.Thinking);
+            SamplingCards.ClampToCard(own.NoThinking);
+        }
+
+        string text = Write(merged);
+        var (_, problems) = Load(new Dictionary<string, string>(StringComparer.Ordinal) { [merged.Repository + ".json"] = text });
+        if (problems.Count > 0)
+        {
+            throw new IOException(EmbeddedLlmText.YourCatalogRefused(problems[0]));
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        Files.WorkingDirectory.WriteAtomically(path, System.Text.Encoding.UTF8.GetBytes(Write(entry)));
+        Files.WorkingDirectory.WriteAtomically(path, System.Text.Encoding.UTF8.GetBytes(text));
         return path;
+    }
+
+    /// <summary>
+    /// The file's shared fields as your catalog holds them for <paramref name="repository"/>, or null when it holds none (or the file won't read):
+    /// what a second quant's install shows locked (2026-12-11, review #5).
+    /// </summary>
+    public static CatalogRepoFile? YoursFor(string modelsDirectory, string repository)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        try
+        {
+            return ReadFile(YoursPath(modelsDirectory, repository));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -443,16 +485,25 @@ public static partial class EmbeddedCatalogFile
         }
 
         string text = File.ReadAllText(path);
+        CatalogRepoFile? file;
         try
         {
-            return JsonSerializer.Deserialize(text, EmbeddedCatalogJsonContext.Default.CatalogRepoFile)
-                ?? throw new IOException(EmbeddedLlmText.YourCatalogUnreadable(Path.GetFileName(path)));
+            file = JsonSerializer.Deserialize(text, EmbeddedCatalogJsonContext.Default.CatalogRepoFile);
         }
         catch (JsonException)
         {
-            throw new IOException(EmbeddedLlmText.YourCatalogUnreadable(Path.GetFileName(path)));
+            file = null;
         }
+
+        // A null build or part is a file that won't read, as a null where a value must be is (2026-12-11, review #17).
+        return file is not null && NullProblem(file) is null ? file : throw new IOException(EmbeddedLlmText.YourCatalogUnreadable(Path.GetFileName(path)));
     }
+
+    /// <summary>A null in a list a file holds (a build, a part), which the nullable annotations can't refuse (2026-12-11, review #17); null when none.</summary>
+    private static string? NullProblem(CatalogRepoFile file) =>
+        file.Builds.Any(b => b is null) ? "a build is null"
+        : file.Builds.Any(b => b.Parts?.Any(p => p is null) == true) ? "a part is null"
+        : null;
 
     /// <summary>Why a whole file can't load, or null.</summary>
     private static string? FileProblem(string path, CatalogRepoFile file)

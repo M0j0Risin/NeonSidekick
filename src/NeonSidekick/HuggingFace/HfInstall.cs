@@ -309,6 +309,7 @@ public static class HfInstall
             TopK = found.Value(SamplingKey.TopK) is { } k ? (int)k : null,
             MinP = found.Value(SamplingKey.MinP),
         };
+        SamplingCards.ClampToCard(set);   // the card's range, not the server's (2026-12-11, review #13); the /sampling pane's read stays wide
         return set.Temperature is null && set.TopP is null && set.TopK is null && set.MinP is null ? null : set;
     }
 
@@ -344,6 +345,7 @@ public static class HfInstall
             TopK = Read(GgufSamplingKeys[2]) is { } k ? (int)k : null,
             MinP = Read(GgufSamplingKeys[3]),
         };
+        SamplingCards.ClampToCard(set);   // review #13, as FromGenerationConfig
         return set.Temperature is null && set.TopP is null && set.TopK is null && set.MinP is null ? null : set;
     }
 
@@ -430,13 +432,16 @@ public static class HfInstall
         };
     }
 
-    /// <summary>What the install would download: each file not yet on disk (a shared projector or drafter already there counts zero).</summary>
-    public static long DownloadBytes(HfInstallPlan plan, Func<HfFile, bool> onDisk)
+    /// <summary>
+    /// What the install would download: each file not yet on disk (a shared projector or drafter already there counts zero); the drafter only with
+    /// <paramref name="drafter"/> (<c>Embedded drafter</c> on), since the download leaves it out otherwise (2026-12-11, review #35).
+    /// </summary>
+    public static long DownloadBytes(HfInstallPlan plan, Func<HfFile, bool> onDisk, bool drafter)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(onDisk);
         long weights = PartsOf(plan.Repo, plan.Quant).Sum(f => f.Bytes ?? 0);
         long Side(HfFile? f) => f is not null && !onDisk(f) ? f.Bytes ?? 0 : 0;
-        return weights + Side(plan.Vision) + Side(plan.Drafter);
+        return weights + Side(plan.Vision) + (drafter ? Side(plan.Drafter) : 0);
     }
 }

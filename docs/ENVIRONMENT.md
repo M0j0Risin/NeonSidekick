@@ -38,7 +38,7 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 |---|---|---|
 | `NEONSIDEKICK_LLM_URL` | *LLM URL* (`--url` wins) | A base URL (`http://127.0.0.1:1234/v1`), or `embedded`, `claude-code` or `docker:<container>` (Windows only). `embedded` also turns *Embedded servers enabled* on for the run. |
 | `NEONSIDEKICK_LLM_MODEL` | *LLM model* (`--model` wins) | A model id, or an embedded model's id (`gemma-4-e2b`). |
-| `NEONSIDEKICK_LLM_API_KEY` | *LLM servers* | The key of the server in use (with *LLM URL* blank, the server the connect settles on), in place of its saved one; no key is asked for while it's set. Never sent to another server; never logged. |
+| `NEONSIDEKICK_LLM_API_KEY` | *LLM servers* | The key of the server in use (with *LLM URL* blank, the saved or local server that asks for a key), in place of its saved one; no key is asked for while it's set. Never sent to another server; never logged. |
 | `NEONSIDEKICK_LLM_REASONING` | *LLM reasoning* | `none`, `low`, `medium`, `high`, `xhigh`. |
 | `NEONSIDEKICK_LLM_REQUEST_TIMEOUT` | *LLM request timeout (s)* | Seconds, above 0 and up to 3600. |
 | `NEONSIDEKICK_LLM_TURN_TIMEOUT` | *LLM turn timeout (s)* | Seconds, above 0 and up to 21600. |

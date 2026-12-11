@@ -15,6 +15,35 @@ public sealed class HfHubTests
 
     private static HfHub Hub(StubHttpMessageHandler stub, string? key = null) => new(new HttpClient(stub), () => key);
 
+    /// <summary>A body cut off as it is read is no answer, never a throw (2026-12-11, review #11: <c>FileTextAsync</c> promises none).</summary>
+    [Fact]
+    public async Task FileText_ABodyThatBreaksOff_IsNoAnswer()
+    {
+        var stub = new StubHttpMessageHandler().Map("https://huggingface.co/a/b/resolve/main/config.json", (_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new BreakingStream()) }));
+        using var hub = Hub(stub);
+
+        var (text, status, error) = await hub.FileTextAsync(new Uri("https://huggingface.co/a/b/resolve/main/config.json"), withKey: false, CancellationToken.None);
+
+        Assert.Equal((null, null, null), (text, status, error));
+    }
+
+    /// <summary>A body that breaks off: its read throws as a reset connection's does.</summary>
+    private sealed class BreakingStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("The connection was reset.");
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => ValueTask.FromException<int>(new IOException("The connection was reset."));
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     [Fact]
     public async Task Search_AsksTheApi_AndReadsTheRepos()
     {

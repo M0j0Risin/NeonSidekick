@@ -494,6 +494,29 @@ public class ConversationCompactorTests
         Assert.True(tally.LastRequest.IsEmpty);
     }
 
+    /// <summary>
+    /// Older page answers stubbed are counted as pruned (2026-12-11, review #37): a prune with nothing else to cut still replaces the history and
+    /// says how many.
+    /// </summary>
+    [Fact]
+    public async Task RunAsync_Prune_CountsTheOlderPageAnswersItStubs()
+    {
+        string Page(string what) => NeonSidekick.Web.BrowserControlText.PageMarker + what + "\nTitle: ⟪A⟫\n[1] link ⟪x⟫";
+        var (_, assistant, tally) = Build(
+        [
+            User("one"), Call("b1", "browser_click"), Result("b1", Page("Clicked one")), Assistant("reply one"),
+            User("two"), Call("b2", "browser_click"), Result("b2", Page("Clicked two")), Assistant("reply two"),
+            User("three"), Call("b3", "browser_click"), Result("b3", Page("Clicked three")), Assistant("reply three"),
+        ]);
+
+        var result = await ConversationCompactor.RunAsync(assistant, tally, CompactMode.Prune, keepRecent: 1, focus: null, CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(2, result.Pruned);
+        Assert.StartsWith(NeonSidekick.Web.BrowserControlText.PageMarker + "Clicked one\n" + NeonSidekick.Web.BrowserControlText.Superseded,
+            (string)((FunctionResultContent)assistant.History.Messages[2].Contents[0]).Result!, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task RunAsync_NothingOlder_IsNull_AndTouchesNothing()
     {

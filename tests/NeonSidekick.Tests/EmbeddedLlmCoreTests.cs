@@ -665,6 +665,27 @@ public class EmbeddedLlmCoreTests
         "0.00.457.509 E srv  server_run_i: exiting due to model loading error",
     ];
 
+    /// <summary>
+    /// A drafter llama.cpp can't read is named as the drafter, with the setting that leaves it out (2026-12-11, review #27). The draft line is built
+    /// from b13146's format string (<c>failed to load draft model, '%s'</c>), not read off a run.
+    /// </summary>
+    [Fact]
+    public void AnEarlyExit_ADrafterTheRuntimeCantRead_NamesTheDrafter()
+    {
+        string[] lines =
+        [
+            "0.01.200.001 E llama_model_load: error loading model: error loading model architecture: unknown model architecture: 'dflash2'",
+            "0.01.200.002 E llama_model_load_from_file_impl: failed to load model",
+            @"0.01.200.003 E srv    load_model: " + LlamaServerHost.DraftLoadRefusal + @", 'C:\m\_shared\drafter.gguf'",
+            "0.01.200.004 E srv  server_run_i: exiting due to model loading error",
+        ];
+        string raw = string.Join("\n", lines);
+        var unreadable = LlamaServerHost.EarlyExit(1, LlamaServerHost.ErrorLines(lines), raw: raw, model: "Muse Glimmer");
+        Assert.True(unreadable.ModelUnreadable);
+        Assert.Equal("the embedded model did not start: " + EmbeddedLlmText.DrafterUnreadable("Muse Glimmer", "unknown model architecture: 'dflash2'"), unreadable.Message);
+        Assert.Contains("Embedded drafter", unreadable.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>b12262's <c>llama-fit-params</c> on the same model (2026-12-10, its stderr on a console, so colored).</summary>
     private const string Qwen4FitErrorsOnB12262 =
         "\u001b[34m0.00.288.805\u001b[0m \u001b[31mE llama_model_load: error loading model: error loading model vocabulary: unknown pre-tokenizer type: 'qwen4'\u001b[0m\n"

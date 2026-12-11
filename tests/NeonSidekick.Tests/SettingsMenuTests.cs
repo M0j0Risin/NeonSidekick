@@ -332,6 +332,66 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(("http://10.0.0.6:8000/v1", "qwen"), (_settings.Current.LlmUrl, _settings.Current.LlmModel));
     }
 
+    /// <summary>A URL moved to another host leaves the saved key behind (2026-12-11, review #23): the key is never sent to the new host.</summary>
+    [Fact]
+    public async Task LlmServers_AUrlMovedToAnotherHost_DropsTheKey()
+    {
+        _settings.Update(d => d.LlmServers = [new SelfHostedServer("http://10.0.0.5:8000/v1", "vLLM box", "dpapi:AQAA")]);
+        var (menu, pane) = PaneMenu();
+        GoTo(SettingsTab.SelfHosted);
+        Push(Keys.Down, Keys.Enter);            // LLM servers
+        Push(Keys.Down, Keys.Enter);            // the server's page, on URL
+        Push(Keys.Enter, Keys.Ctrl(ConsoleKey.A), Keys.Backspace);
+        _console.Input.PushText("http://10.0.0.6:8000/v1");
+        Push(Keys.Enter, Keys.Escape);          // leave: Keep editing / Save / Discard
+        Push(Keys.Down, Keys.Enter);            // Save
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+        pane.Dispose();
+
+        var entry = Assert.Single(_settings.Current.LlmServers!);
+        Assert.Equal(("http://10.0.0.6:8000/v1", null), (entry.Url, entry.ApiKey));
+    }
+
+    /// <summary>
+    /// A save finds its entry by URL (2026-12-11, review #24): a key another writer saved while the page was open is kept, and the entry isn't
+    /// added a second time.
+    /// </summary>
+    [Fact]
+    public async Task LlmServers_ASaveAfterAnotherWriter_KeepsItsKey_AndOneEntry()
+    {
+        _settings.Update(d => d.LlmServers = [new SelfHostedServer("http://10.0.0.5:8000/v1")]);
+        var (menu, pane) = PaneMenu();
+        bool written = false;
+        menu.LlmServerProbe = (url, _, _) =>
+        {
+            if (!written)
+            {
+                written = true;
+                _settings.Update(d => d.LlmServers = [new SelfHostedServer("http://10.0.0.5:8000/v1", null, "dpapi:OTHER")]);   // another copy's save
+            }
+
+            return Task.FromResult(new ProbeResult(url.Port == 8000, url.Port == 8000 ? ["qwen"] : Array.Empty<string>(), ""));
+        };
+        GoTo(SettingsTab.SelfHosted);
+        Push(Keys.Down, Keys.Enter);            // LLM servers
+        Push(Keys.Down, Keys.Enter);            // the server's page, on URL
+        Push(Keys.Enter, Keys.Ctrl(ConsoleKey.A), Keys.Backspace);
+        _console.Input.PushText("10.0.0.5");     // no port: looked up, the same server found
+        Push(Keys.Enter, Keys.Down, Keys.Enter); // the Name row
+        _console.Input.PushText("box");
+        Push(Keys.Enter, Keys.Escape);
+        Push(Keys.Down, Keys.Enter);            // Save
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+        pane.Dispose();
+
+        var entry = Assert.Single(_settings.Current.LlmServers!);
+        Assert.Equal(("http://10.0.0.5:8000/v1", "box", "dpapi:OTHER"), (entry.Url, entry.Name, entry.ApiKey));
+    }
+
     [Fact]
     public void ApiKeyRows_ArePinned()
     {

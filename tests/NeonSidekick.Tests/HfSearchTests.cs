@@ -7,13 +7,22 @@ namespace NeonSidekick.Tests;
 /// <summary><c>/hf</c>'s search language (2026-12-05): every kind of word, the local filter, the server query and the reading line.</summary>
 public sealed class HfSearchTests
 {
-    /// <summary>Review #17 (2026-12-08): a quoted exclusion excludes each of its words, its quotes gone.</summary>
+    /// <summary>
+    /// Review #17 (2026-12-08): a quoted exclusion's quotes are gone. It is one phrase (2026-12-11, review #21): a repo goes only when its id holds
+    /// every word of it, and the reading quotes it.
+    /// </summary>
     [Fact]
-    public void Parse_AQuotedExclusion_ExcludesEachWord()
+    public void Parse_AQuotedExclusion_IsOnePhrase()
     {
         var q = HfSearch.Parse("qwen -\"abliterated uncensored\"");
-        Assert.Equal(["abliterated", "uncensored"], q.Excludes);
+        Assert.Equal(["abliterated uncensored"], q.Excludes);
         Assert.Equal(["qwen"], q.Words);
+        Assert.True(HfSearch.IdMatches(HfSearch.Parse("qwen -\"qwen coder\""), "Qwen/Qwen3-8B"));
+        Assert.False(HfSearch.IdMatches(HfSearch.Parse("qwen -\"qwen coder\""), "Qwen/Qwen3-Coder-30B"));
+        Assert.False(HfSearch.IdMatches(HfSearch.Parse("qwen -coder"), "Qwen/Qwen3-Coder-30B"));
+        Assert.Empty(HfSearch.Parse("qwen -\"  \"").Excludes);
+        Assert.Equal("not \"qwen coder\"", HfText.ReadingNot("qwen coder"));
+        Assert.Equal("not coder", HfText.ReadingNot("coder"));
     }
 
     /// <summary>Review #63 (2026-12-08): the unit is picked after the rounding, so no 1024k and no 1000 KB.</summary>

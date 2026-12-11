@@ -138,6 +138,7 @@ internal sealed unsafe partial class BrowserWindowThread
         {
             run.ActOpen = false;
             run.BackPending = false;   // a same-document Back started no load (review #67)
+            run.AdmittedOnce = null;   // the act's let-through dies with it (2026-12-11, review #1, #30)
         }
     });
 
@@ -480,15 +481,13 @@ internal sealed unsafe partial class BrowserWindowThread
             return true;
         }
 
-        if (!redirected && run.AdmittedOnce is { } once)
+        if (!redirected && Llm.Tools.BrowserControl.TakesAdmission(run.AdmittedOnce, url))
         {
-            // The act's target, judged and asked about before the act (review #3, #33): taken by this load whatever its site.
+            // The act's target, judged and asked about before the act (review #3, #33): taken only by a load to its site (2026-12-11, review #30:
+            // another site's load, refused or held, no longer eats it); the act's end clears what's left.
             run.AdmittedOnce = null;
-            if (string.Equals(once, Llm.Tools.BrowserControl.SiteKey(url), StringComparison.Ordinal))
-            {
-                Count(run, redirected: false);
-                return true;
-            }
+            Count(run, redirected: false);
+            return true;
         }
 
         var verdict = run.Gate.Judge(url);

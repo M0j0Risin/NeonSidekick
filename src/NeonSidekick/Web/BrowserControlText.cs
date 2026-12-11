@@ -58,6 +58,12 @@ public static class BrowserControlText
 
     public const string NotAField = "That element takes no typing.";
 
+    /// <summary>The focus moved while a key's question was open (2026-12-11, review #3).</summary>
+    public const string FocusMoved = "The focus moved while the question was open, so no key was pressed: read the page again.";
+
+    /// <summary>A load while a screenshot was taken (2026-12-11, review #28).</summary>
+    public const string ShotMoved = "The page changed while the picture was taken, so it wasn't kept: take another.";
+
     public static string HostChanged(string host) => HostChangedLead + $" before the input went, so nothing was sent (it had been on {host}).";
 
     private const string HostChangedLead = "The page moved to another site";
@@ -164,8 +170,9 @@ public static class BrowserControlText
 
     public static string ActCaption(string host, string what) => $"Let the model {what} on {UntrustedText.Fenced(host)} in the Browser window?";
 
-    public static string SecretQuestion(string host, string field) =>
-        $"Let the model type into a {field} field on {UntrustedText.Fenced(host)}?";
+    public static string SecretQuestion(string host, string field) => field == "frame"
+        ? $"Let the model press keys in a field inside a frame on {UntrustedText.Fenced(host)}? What the field is can't be seen."
+        : $"Let the model type into a {field} field on {UntrustedText.Fenced(host)}?";
 
     // ── The audit (DiagnosticLog "Browser"; never a typed text or an element's name) ──
 

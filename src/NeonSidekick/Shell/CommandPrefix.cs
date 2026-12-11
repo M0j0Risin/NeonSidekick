@@ -892,6 +892,28 @@ public static partial class CommandPrefix
         "executionpolicy", "windowstyle", "inputformat", "outputformat",
     };
 
+    /// <summary>
+    /// The powershell.exe or pwsh switch <paramref name="word"/> names, as they match it (2026-12-11, review #26: the SQLite police read
+    /// <c>-ex Bypass</c>'s value as the script): an alias, or the one switch the word starts. Null for no switch, two, or a colon
+    /// (<c>-ExecutionPolicy:Bypass</c> runs the word as the command's start).
+    /// </summary>
+    internal static string? PowerShellSwitch(string word)
+    {
+        ArgumentNullException.ThrowIfNull(word);
+        if (word.Length < 2 || word[0] != '-' || word.Contains(':', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        string name = word[1..].ToLowerInvariant();
+        return PowerShellSwitchAliases.TryGetValue(name, out string? aliased) ? aliased
+            : PowerShellSwitches.Where(s => s.StartsWith(name, StringComparison.Ordinal)).Take(2).ToList() is [string only] ? only
+            : null;
+    }
+
+    /// <summary>Whether a switch <see cref="PowerShellSwitch"/> named takes a value after it (<c>-ExecutionPolicy Bypass</c>).</summary>
+    internal static bool IsPowerShellValueSwitch(string name) => PowerShellValueSwitches.Contains(name);
+
     private static NestedShell? PowerShellScript(List<string> words, bool pwsh)
     {
         for (int i = 0; i < words.Count; i++)
@@ -899,12 +921,7 @@ public static partial class CommandPrefix
             string word = words[i];
             if (word.Length > 1 && word[0] == '-')
             {
-                // powershell.exe -ExecutionPolicy:Bypass runs the word as the command's start, so a colon is never a value here.
-                string name = word[1..].ToLowerInvariant();
-                string? known = word.Contains(':', StringComparison.Ordinal) ? null
-                    : PowerShellSwitchAliases.TryGetValue(name, out string? aliased) ? aliased
-                    : PowerShellSwitches.Where(s => s.StartsWith(name, StringComparison.Ordinal)).Take(2).ToList() is [string only] ? only
-                    : null;
+                string? known = PowerShellSwitch(word);
                 switch (known)
                 {
                     case null or "encodedcommand":
@@ -1493,7 +1510,7 @@ public static partial class CommandPrefix
     /// <c>Invoke-Item</c> a file by what opens it, <c>Set-Alias</c> a name under another one (<c>Set-Alias git Remove-Item; git status</c>). With
     /// a word after them the line asks. <c>Invoke-Expression</c> runs a string and asks always, alone at a pipeline's end too (<c>… | iex</c>).
     /// </summary>
-    private static readonly IReadOnlySet<string> PowerShellRunners = new HashSet<string>(StringComparer.Ordinal)
+    internal static readonly IReadOnlySet<string> PowerShellRunners = new HashSet<string>(StringComparer.Ordinal)
     {
         "start-process", "saps", "start", "invoke-item", "ii", "set-alias", "new-alias", "sal", "nal",
     };
@@ -1875,6 +1892,18 @@ public static partial class CommandPrefix
         }
 
         return i - at;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="word"/> is one of <see cref="UnreadableRunners"/> (<c>sudo</c>, <c>xargs</c>…), bare or from a system folder as
+    /// <see cref="PrefixWords"/> reads it (2026-12-11, review #2: what such a runner runs can stand anywhere after it, <c>xargs -n 1 ./a.sh</c>).
+    /// </summary>
+    internal static bool IsUnreadableRunner(string word)
+    {
+        ArgumentNullException.ThrowIfNull(word);
+        string program = Program(word);
+        int slash = program.LastIndexOf('/');
+        return (slash < 0 || program[..(slash + 1)] is "/usr/bin/" or "/bin/" or "/usr/sbin/" or "/sbin/") && UnreadableRunners.Contains(program[(slash + 1)..]);
     }
 
     /// <summary>Whether a <c>timeout</c> line is Windows' wait (<c>timeout /t 5 /nobreak</c>, <c>timeout 5</c>), which runs nothing.</summary>

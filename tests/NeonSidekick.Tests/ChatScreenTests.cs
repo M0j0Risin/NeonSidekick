@@ -2136,6 +2136,29 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("http://127.0.0.1:1234/v1", _settings.Current.LlmUrl);
     }
 
+    /// <summary>
+    /// A settings change that reconnects onto a server answering 401 asks for its key as the start does (2026-12-11, review #12: only the start and
+    /// a <c>/server</c> pick asked); a run's hand-over never asks.
+    /// </summary>
+    [Fact]
+    public async Task Profile_ReloadOntoAKeyedServer_AsksForItsKey()
+    {
+        KeyedServerOn();
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = [new("http://127.0.0.1:1234/v1")]; });
+        PushLine("/profile reload");
+        PushLine("sk-good");
+        PushLine("/exit");
+        var edited = AppSettings.Copy(_settings.Current);
+        edited.LlmUrl = "http://10.0.0.5:8000/v1";
+        await _settings.FlushAsync();
+        File.WriteAllText(_settings.FilePath, JsonSerializer.Serialize(edited, SettingsJsonContext.Default.AppSettingsData));
+
+        string output = await RunAsync();
+
+        Assert.Contains(LlmServerText.KeyPrompt("vLLM", "http://10.0.0.5:8000/v1"), output);
+        Assert.Equal("sk-good", SettingsSecrets.Reveal(SelfHostedServers.Find(_settings.Current.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey));
+    }
+
     [Fact]
     public async Task Server_OverriddenUrl_SavesWithTheWarning_AndStops()
     {

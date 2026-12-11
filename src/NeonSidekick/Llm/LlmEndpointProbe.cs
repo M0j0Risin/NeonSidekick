@@ -220,24 +220,40 @@ public sealed class LlmEndpointProbe
     /// headless and a console without menus use; the chat screen asks <see cref="DiscoverAllAsync"/>
     /// and lets the user choose when several answer. Each server is asked with its own key (<paramref name="keyFor"/>, 2026-12-09, Item #6).
     /// </summary>
-    public async Task<LlmEndpoint?> DiscoverAsync(Func<Uri, string> keyFor, ScanScope scope, CancellationToken cancellationToken, IReadOnlyList<SelfHostedServer>? saved = null)
+    public async Task<LlmEndpoint?> DiscoverAsync(Func<Uri, string> keyFor, ScanScope scope, CancellationToken cancellationToken, IReadOnlyList<SelfHostedServer>? saved = null,
+        bool preferKeyed = false)
     {
         ArgumentNullException.ThrowIfNull(keyFor);
         var servers = await DiscoverAllAsync(keyFor, extra: null, scope, cancellationToken, saved).ConfigureAwait(false);
-        return FirstUsable(servers) is { } first ? Endpoint(first, keyFor(first.BaseUrl), configuredModel: null, configured: false) : null;
+        return FirstUsable(servers, preferKeyed, saved) is { } first ? Endpoint(first, keyFor(first.BaseUrl), configuredModel: null, configured: false) : null;
     }
 
     /// <summary>
     /// The server a connect with no URL takes (2026-12-10, review #2, #47): the first that answered without wanting a key, else the first that
     /// answered at all (it wants one), else null. A saved server listed first but silent, or one that answered 401 or 403, no longer beats a working
     /// one after it.
+    /// <para>
+    /// With <paramref name="preferKeyed"/> (<c>NEONSIDEKICK_LLM_API_KEY</c> set and LLM URL blank, 2026-12-11, review #16) the first that wants a key
+    /// and is one of <paramref name="saved"/> or on this machine wins: the variable is that server's key, and only that one server is sent it (a LAN
+    /// device that answers 401 never is).
+    /// </para>
     /// </summary>
-    public static LlmServer? FirstUsable(IEnumerable<LlmServer> servers)
+    public static LlmServer? FirstUsable(IEnumerable<LlmServer> servers, bool preferKeyed = false, IReadOnlyList<SelfHostedServer>? saved = null)
     {
         ArgumentNullException.ThrowIfNull(servers);
         var list = servers as IReadOnlyList<LlmServer> ?? servers.ToList();
+        if (preferKeyed && list.FirstOrDefault(s => s.Result.Exists && s.Result.NeedsKey
+            && (SelfHostedServers.Find(saved, s.BaseUrl) is not null || s.BaseUrl.IsLoopback)) is { } keyed)
+        {
+            return keyed;
+        }
+
         return list.FirstOrDefault(s => s.Result.Exists && !s.Result.NeedsKey) ?? list.FirstOrDefault(s => s.Result.Exists);
     }
+
+    /// <summary>Whether a connect with no URL aims the variable at the server that wants a key (<see cref="FirstUsable"/>'s <c>preferKeyed</c>).</summary>
+    public static bool PrefersKeyed(AppSettingsData effective) =>
+        ApiKeys.VariableSet(effective) && string.IsNullOrWhiteSpace(effective.LlmUrl);
 
     /// <summary>
     /// The pending key's taker (2026-12-10, review #28, #68): handed the server's URL and the stored key once the server accepted it, to save it on
@@ -550,7 +566,7 @@ public sealed class LlmEndpointProbe
         }
 
         var servers = await DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, LlmScanMode.Resolve(effective), cancellationToken, effective.LlmServers).ConfigureAwait(false);
-        if (FirstUsable(servers) is not { } first)
+        if (FirstUsable(servers, PrefersKeyed(effective), effective.LlmServers) is not { } first)
         {
             return null;
         }

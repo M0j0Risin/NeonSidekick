@@ -131,7 +131,17 @@ public static class BrowserScripts
           const fm = (s && attr(el, 'formmethod')) || attr(form, 'method') || 'get';
           return { h, a: fa ? abs(fa) : location.href, m: String(fm).toLowerCase(), s };
         };
-        const gated = () => !!document.querySelector('iframe[src*="challenges.cloudflare.com"],iframe[src*="hcaptcha.com"],iframe[src*="recaptcha"],#challenge-form,#cf-challenge-running');
+        const gated = () => {
+          const b = document.body;
+          if (!b || b.innerText.length > __CHALLENGE__) return false;
+          if (document.querySelector('#challenge-form,#cf-challenge-running,#challenge-stage')) return true;
+          if (/^\s*(just a moment|attention required)/i.test(document.title)) return true;
+          for (const f of document.querySelectorAll('iframe[src*="challenges.cloudflare.com"],iframe[src*="hcaptcha.com"],iframe[src*="recaptcha"]')) {
+            const r = f.getBoundingClientRect();
+            if (r.width * r.height >= 0.5 * vw * vh) return true;
+          }
+          return false;
+        };
         const ours = () => !!document.querySelector('meta[name="__MARKER__"]');
         """;
 
@@ -171,14 +181,27 @@ public static class BrowserScripts
         """;
 
     private const string FocusBody = """
-        const el = document.activeElement;
+        let el = document.activeElement;
+        while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
         if (!el || el === document.body || el === document.documentElement) return JSON.stringify({ ok: false });
+        if (['IFRAME', 'FRAME', 'OBJECT', 'EMBED'].includes(el.tagName)) return JSON.stringify({ ok: true, f: 'frame', r: 'frame', n: nameOf(el), a: '', m: '', s: false });
         if (A.clear) {
           if (typeof el.select === 'function' && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) el.select();
           else if (el.isContentEditable) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
         }
         const to = targetOf(el);
         return JSON.stringify({ ok: true, f: fieldOf(el), r: roleOf(el), n: nameOf(el), a: to.a, m: to.m, s: to.s });
+        """;
+
+    private const string AtPointBody = """
+        const at = document.elementFromPoint(A.px * vw + ox, A.py * vh + oy);
+        const el = at && at.closest ? at.closest(SEL) : null;
+        if (!el) return JSON.stringify({ ok: false, why: 'none' });
+        const role = roleOf(el), name = nameOf(el), to = targetOf(el);
+        return JSON.stringify({
+          ok: true, x: A.px, y: A.py, v: true, c: false, f: fieldOf(el), r: role, n: name, h: to.h, a: to.a, m: to.m, s: to.s,
+          d: !!(el.disabled || el.getAttribute('aria-disabled') === 'true')
+        });
         """;
 
     private const string ScrollBody = """
@@ -216,8 +239,23 @@ public static class BrowserScripts
         w.WriteBoolean("touch", touch);
     });
 
-    /// <summary>The focused element's field kind and form (its contents selected with <paramref name="clear"/>).</summary>
+    /// <summary>
+    /// The focused element's field kind and form (its contents selected with <paramref name="clear"/>): inside an open shadow root the element
+    /// there, and a focused frame (<c>iframe</c>, <c>frame</c>, <c>object</c>, <c>embed</c>) the kind <c>frame</c>, whose field this world can't see
+    /// (2026-12-11, review #10).
+    /// </summary>
     public static string Focused(bool clear) => Build(FocusBody, w => w.WriteBoolean("clear", clear));
+
+    /// <summary>
+    /// The element at the point (<paramref name="x"/>, <paramref name="y"/>, fractions of the visual viewport) as <see cref="Resolve"/> reads one,
+    /// the page left untouched (2026-12-11, review #18: a point click is judged by where it leads, as an element's is); <c>ok</c> false when no
+    /// interactive element is there (a frame's inside is left to the gate).
+    /// </summary>
+    public static string AtPoint(double x, double y) => Build(AtPointBody, w =>
+    {
+        w.WriteNumber("px", x);
+        w.WriteNumber("py", y);
+    });
 
     /// <summary>The page scrolled by <paramref name="screens"/> visual viewports' heights (down is positive).</summary>
     public static string Scroll(double screens) => Build(ScrollBody, w => w.WriteNumber("dy", Math.Clamp(screens, -5, 5)));
@@ -231,6 +269,9 @@ public static class BrowserScripts
     private static string Build(string body, Action<Utf8JsonWriter> args)
     {
         string json = BrowserRemote.Json(args);
-        return "(() => {\n" + Core.Replace("__MARKER__", WebUiMarker, StringComparison.Ordinal).Replace("__ARGS__", json, StringComparison.Ordinal) + "\n" + body + "\n})()";
+        // The bot check's text limit is web_fetch's (2026-12-11, review #36: a sign-in page with a reCAPTCHA isn't a bot check).
+        string core = Core.Replace("__MARKER__", WebUiMarker, StringComparison.Ordinal)
+            .Replace("__CHALLENGE__", Web.WebFetcher.ChallengeTextChars.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        return "(() => {\n" + core.Replace("__ARGS__", json, StringComparison.Ordinal) + "\n" + body + "\n})()";
     }
 }

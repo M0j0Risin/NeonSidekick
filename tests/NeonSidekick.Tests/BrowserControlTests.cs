@@ -111,13 +111,39 @@ public sealed class BrowserControlTests
     // ── The gate ────────────────────────────────────────────────────────────
 
     private static BrowserNavigationGate Gate(NetworkReach reach, FetchOutcome? preflight = null, Func<Uri, bool>? own = null, TimeProvider? time = null, Action? asked = null,
-        bool resolves = true) =>
+        bool resolves = true, int webUiPort = 0, string? resolvesTo = null) =>
         new(() => reach, (_, _, _) =>
         {
             asked?.Invoke();
             IReadOnlyList<IPAddress> addresses = resolves ? [IPAddress.Parse("93.184.216.34")] : [];
             return Task.FromResult<(FetchOutcome?, IReadOnlyList<IPAddress>?)>((preflight, addresses));
-        }, own ?? (_ => false), time ?? TimeProvider.System);
+        }, own ?? (_ => false), () => webUiPort, time ?? TimeProvider.System,
+            (_, _) => Task.FromResult(resolvesTo is null ? Array.Empty<IPAddress>() : [IPAddress.Parse(resolvesTo)]));
+
+    /// <summary>
+    /// A name on the Web UI's port is looked up in every mode, both too, and refused as the app's own page when it reaches this machine; this
+    /// machine's public address on that port is refused at once (2026-12-11, review #9).
+    /// </summary>
+    [Fact]
+    public async Task TheGate_ANameOnTheWebUisPort_ThatReachesThisMachine_IsTheAppsOwnPage()
+    {
+        using var _ = OnLinkNetworks.Use([new OnLinkPrefix(IPAddress.Parse("203.0.113.7"), 24)]);
+        var gate = Gate(NetworkReach.Both, webUiPort: 8765, resolvesTo: "203.0.113.7");
+        var url = new Uri("http://me.example.com:8765/api/files");
+        Assert.Equal(NavigationVerdict.Check, gate.JudgeNow(url));   // not both's early Go
+        Assert.Equal((NavigationVerdict.Refuse, BrowserControlText.OwnPage), await gate.AdmitAsync(url, CancellationToken.None));
+        Assert.Equal(NavigationVerdict.Refuse, gate.JudgeNow(url));   // kept
+        Assert.Equal((NavigationVerdict.Refuse, BrowserControlText.OwnPage), await gate.AdmitAsync(url, CancellationToken.None));
+        Assert.Equal(NavigationVerdict.Go, gate.JudgeNow(new Uri("http://me.example.com/")));   // another port: both as before
+        Assert.Equal(NavigationVerdict.Refuse, gate.JudgeNow(new Uri("http://203.0.113.7:8765/")));   // this machine's public address
+        Assert.Equal(NavigationVerdict.Go, gate.JudgeNow(new Uri("http://203.0.113.8:8765/")));   // a neighbor's: only its own prefix
+
+        var loopback = Gate(NetworkReach.Internet, webUiPort: 8765, resolvesTo: "127.0.0.1");
+        Assert.Equal(NavigationVerdict.Refuse, (await loopback.AdmitAsync(url, CancellationToken.None)).Verdict);
+        var elsewhere = Gate(NetworkReach.Both, webUiPort: 8765, resolvesTo: "93.184.216.34");
+        Assert.Equal(NavigationVerdict.Go, (await elsewhere.AdmitAsync(url, CancellationToken.None)).Verdict);
+        Assert.Equal(NavigationVerdict.Go, elsewhere.JudgeNow(url));
+    }
 
     [Theory]
     [InlineData("http://localhost:5173/")]
@@ -159,12 +185,17 @@ public sealed class BrowserControlTests
         Assert.Equal(WebText.InternetRefused("example.com"), why);
     }
 
+    /// <summary>The site key is the origin (2026-12-11, review #38): a site's http service is not its https one.</summary>
     [Fact]
-    public void SiteKey_IsTheHost_AndAPortThatIsNotTheSchemes()
+    public void SiteKey_IsTheOrigin_SchemeHostAndPort()
     {
-        Assert.Equal("example.com", BrowserControl.SiteKey(new Uri("https://Example.com/a")));
-        Assert.Equal("localhost:5173", BrowserControl.SiteKey(new Uri("http://localhost:5173/")));
+        Assert.Equal("https://example.com:443", BrowserControl.SiteKey(new Uri("https://Example.com/a")));
+        Assert.Equal("http://localhost:5173", BrowserControl.SiteKey(new Uri("http://localhost:5173/")));
         Assert.NotEqual(BrowserControl.SiteKey(new Uri("http://localhost:5173/")), BrowserControl.SiteKey(new Uri("http://localhost:3000/")));
+        Assert.NotEqual(BrowserControl.SiteKey(new Uri("http://example.com/")), BrowserControl.SiteKey(new Uri("https://example.com/")));
+        Assert.True(BrowserControl.TakesAdmission("https://example.com:443", new Uri("https://example.com/next")));
+        Assert.False(BrowserControl.TakesAdmission("https://example.com:443", new Uri("http://example.com/next")));
+        Assert.False(BrowserControl.TakesAdmission(null, new Uri("https://example.com/")));
     }
 
     // ── The settle ──────────────────────────────────────────────────────────
@@ -316,7 +347,7 @@ public sealed class BrowserControlTests
         Assert.Equal(["example.com click"], asks.Acts);
         var tap = Assert.Single(driver.Inputs);
         Assert.Equal((BrowserInputKind.Tap, 0.5, 0.25), (tap.Kind, tap.X, tap.Y));
-        Assert.Equal(["example.com"], driver.Hosts);
+        Assert.Equal(["https://example.com:443"], driver.Hosts);
         Assert.StartsWith(BrowserControlText.PageMarker + "Clicked [1] link ⟪More information⟫ on example.com", answer, StringComparison.Ordinal);
         Assert.Empty(asks.Admits);   // a link on the same site needs no second judgement
     }
@@ -483,12 +514,25 @@ public sealed class BrowserControlTests
     [Fact]
     public async Task Click_ByPoint_NeedsAScreenshot_AndMapsItsPixels()
     {
-        var (control, driver, _) = Control();
+        var (control, driver, asks) = Control();
         Assert.Equal(BrowserControlText.NoShot, await Call(new BrowserClickTool(control), ("x", 640.0), ("y", 360.0)));
         var shot = Assert.IsType<ToolImageResult>(await Call(new BrowserScreenshotTool(control)));
         Assert.StartsWith(BrowserControlText.Shot(1280, 720), shot.Text, StringComparison.Ordinal);
         Assert.True(Assert.Single(shot.Images).Screen);
         Assert.Equal(BrowserControlText.OffShot(1280, 720), await Call(new BrowserClickTool(control), ("x", 2000.0), ("y", 10.0)));
+
+        // What the point would click is judged as an element's is (2026-12-11, review #18): a file field never opened, another site's link admitted first.
+        driver.Point = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"file","r":"input:file","n":"Upload","h":"","a":"","m":"","d":false}""";
+        Assert.Equal(BrowserControlText.FileField, await Call(new BrowserClickTool(control), ("x", 640.0), ("y", 360.0)));
+        driver.Point = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"","r":"link","n":"Admin","h":"http://192.168.1.1/","a":"","m":"","d":false}""";
+        asks.AdmitAnswer = BrowserControlText.Denied;
+        Assert.Contains(BrowserControlText.Denied, (string)(await Call(new BrowserClickTool(control), ("x", 640.0), ("y", 360.0)))!, StringComparison.Ordinal);
+        Assert.Equal(["http://192.168.1.1/"], asks.Admits);
+        Assert.Empty(driver.Inputs);
+        Assert.Contains(driver.Scripts, s => s.Contains("\"px\":0.5", StringComparison.Ordinal));
+        asks.AdmitAnswer = null;
+        driver.Point = """{"ok":false,"why":"none"}""";
+
         await Call(new BrowserClickTool(control), ("x", 640.0), ("y", 360.0));
         var tap = Assert.Single(driver.Inputs);
         Assert.Equal((0.5, 0.5), (tap.X, tap.Y));
@@ -586,6 +630,112 @@ public sealed class BrowserControlTests
         Assert.Contains(BrowserScreenshotTool.ToolName, NeonAdvisorTool.Excluded);
         Assert.All(tools, t => Assert.Contains(t.Name, App.ChatScreen.QuietTools));
         Assert.All(tools, t => Assert.EndsWith(BrowserTool.Care, t.Description, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The act's let-through is armed right before its input, never by an act its own question refused, a covered element or a load during the
+    /// question (2026-12-11, review #1, #30): only the act's own load can take it.
+    /// </summary>
+    [Fact]
+    public async Task TheLetThrough_IsArmedRightBeforeTheInput_AndNeverByARefusedAct()
+    {
+        var (control, driver, asks) = Control();
+        await Call(new BrowserReadTool(control));
+        driver.Target = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"","r":"button","n":"Pay","h":"","a":"https://other.example/pay","m":"post","s":true,"d":false}""";
+        asks.ActAnswer = BrowserControlText.Denied;
+        Assert.Equal(BrowserControlText.Denied, await Call(new BrowserClickTool(control), ("element", 1)));
+        Assert.Empty(driver.AdmittedOnce);
+        asks.ActAnswer = null;
+
+        driver.Target = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":true,"f":"","r":"button","n":"Pay","h":"","a":"https://other.example/pay","m":"post","s":true,"d":false}""";
+        Assert.Equal(BrowserControlText.Covered(1), await Call(new BrowserClickTool(control), ("element", 1)));
+        Assert.Empty(driver.AdmittedOnce);
+
+        driver.Target = """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"","r":"button","n":"Pay","h":"","a":"https://other.example/pay","m":"post","s":true,"d":false}""";
+        driver.LoadDuringAsk = true;
+        Assert.StartsWith(BrowserControlText.PageMarker + BrowserControlText.PageChanged, (string)(await Call(new BrowserClickTool(control), ("element", 1)))!, StringComparison.Ordinal);
+        Assert.Null(driver.Armed);   // the act's end took it back
+        Assert.Empty(driver.Inputs);
+
+        driver.Log.Clear();
+        await Call(new BrowserClickTool(control), ("element", 1));
+        Assert.Equal(["admit https://other.example/pay", "input Tap", "end"], driver.Log.Take(3));
+        Assert.Null(driver.Armed);
+    }
+
+    /// <summary>Space on a submit button sends its form as Enter does, so the form's target is judged and let through first (2026-12-11, review #29).</summary>
+    [Fact]
+    public async Task ASpaceOnASubmitButton_JudgesItsFormFirst()
+    {
+        var (control, driver, asks) = Control();
+        driver.Focus = """{"ok":true,"f":"","r":"button","n":"Sign in","a":"https://other.example/login","m":"post","s":true}""";
+        await Call(new BrowserKeyTool(control), ("key", "Space"));
+        Assert.Equal(["https://other.example/login"], asks.Admits);
+        Assert.Equal(["admit https://other.example/login", "input Key"], driver.Log.Take(2));
+
+        driver.Focus = """{"ok":true,"f":"","r":"button","n":"Menu","a":"https://other.example/login","m":"post","s":false}""";
+        await Call(new BrowserKeyTool(control), ("key", "Space"));
+        Assert.Single(asks.Admits);   // a button that submits nothing
+    }
+
+    /// <summary>
+    /// The focus is read again once the questions are answered (2026-12-11, review #3): a focus that moved to a password field while the act's
+    /// question was open gets neither the text nor the key, and the secret question it would have needed is never skipped.
+    /// </summary>
+    [Fact]
+    public async Task AFocusThatMovesDuringTheQuestion_GetsNothing()
+    {
+        var (control, driver, asks) = Control();
+        int reads = 0;
+        driver.Answer = script => script.Contains("document.activeElement", StringComparison.Ordinal) && !script.Contains("const all = walk()", StringComparison.Ordinal)
+            ? (++reads % 2 == 1 ? """{"ok":true,"f":"text","r":"input:text","n":"User","a":"","m":""}""" : """{"ok":true,"f":"password","r":"input:password","n":"Password","a":"","m":""}""")
+            : null;
+        Assert.Equal(BrowserControlText.NoFocus, await Call(new BrowserTypeTool(control), ("text", "hunter2")));
+        Assert.Equal(BrowserControlText.FocusMoved, await Call(new BrowserKeyTool(control), ("key", "Backspace")));
+        Assert.Empty(driver.Inputs);
+        Assert.Empty(asks.Secrets);
+        Assert.Equal(["example.com type", "example.com press keys"], asks.Acts);
+    }
+
+    /// <summary>A frame has the focus: a key that edits asks every time, typing is refused (2026-12-11, review #10: what the frame's field is can't be seen).</summary>
+    [Fact]
+    public async Task AFocusedFrame_AsksTheSecretQuestion_AndTakesNoTyping()
+    {
+        var (control, driver, asks) = Control();
+        driver.Focus = """{"ok":true,"f":"frame","r":"frame","n":"Payment","a":"","m":"","s":false}""";
+        await Call(new BrowserKeyTool(control), ("key", "Enter"));
+        Assert.Equal(["example.com frame"], asks.Secrets);
+        Assert.Equal(BrowserControlText.NotAField, await Call(new BrowserTypeTool(control), ("text", "4111")));
+        Assert.Single(driver.Inputs);
+        Assert.Contains("frame", BrowserControlText.SecretQuestion("example.com", "frame"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The app's own page or a bot check found by the read itself shows nothing and keeps no number (2026-12-11, review #28, #31); a load while a
+    /// screenshot is taken drops it.
+    /// </summary>
+    [Fact]
+    public async Task AReadThatFindsTheAppsOwnPageOrABotCheck_ShowsNothing_AndAMovedShotIsDropped()
+    {
+        var (control, driver, _) = Control();
+        driver.Answer = script => script.Contains("outerHTML", StringComparison.Ordinal) ? """{"u":"https://example.com/","t":"x","h":"<html>secret</html>","g":false,"o":true}""" : null;
+        string own = (string)(await Call(new BrowserReadTool(control), ("what", "text")))!;
+        Assert.Contains(BrowserControlText.OwnPage, own, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", own, StringComparison.Ordinal);
+        driver.Answer = script => script.Contains("outerHTML", StringComparison.Ordinal) ? """{"u":"https://example.com/","t":"x","h":"<html>q</html>","g":true,"o":false}""" : null;
+        Assert.Equal(BrowserControlText.CheckWaiting, await Call(new BrowserReadTool(control), ("what", "text")));
+        driver.Answer = null;
+
+        driver.List = driver.List.Replace("\"o\":false", "\"o\":true", StringComparison.Ordinal);
+        string list = (string)(await Call(new BrowserReadTool(control)))!;
+        Assert.Contains(BrowserControlText.OwnPage, list, StringComparison.Ordinal);
+        Assert.DoesNotContain("More information", list, StringComparison.Ordinal);
+        Assert.StartsWith(BrowserControlText.NotListed(1), (string)(await Call(new BrowserClickTool(control), ("element", 1)))!, StringComparison.Ordinal);
+        Assert.Empty(driver.Inputs);
+
+        driver.LoadDuringShot = true;
+        Assert.Equal(BrowserControlText.ShotMoved, await Call(new BrowserScreenshotTool(control)));
+        Assert.Equal(BrowserControlText.NoShot, await Call(new BrowserClickTool(control), ("x", 10.0), ("y", 10.0)));
     }
 
     // ── Older page answers (Item #4) ────────────────────────────────────────

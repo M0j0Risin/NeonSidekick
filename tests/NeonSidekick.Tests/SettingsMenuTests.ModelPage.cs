@@ -59,7 +59,7 @@ public partial class SettingsMenuTests
     {
         var (menu, pane, embedded) = PagePane(new FakeEmbeddedLlm());
         var only = new List<string>();
-        menu.InstallOnly = (model, _) => { only.Add(model.Id); return Task.CompletedTask; };
+        menu.InstallOnly = (model, _) => { only.Add(model.Id); return Task.FromResult(true); };
 
         Push(Keys.Down, Keys.Enter, Keys.Escape);
         Assert.Equal(ModelPageEnd.Back, await menu.ModelPageAsync(embedded, E2b, ModelPageView.HuggingFace, "c", CancellationToken.None, copy: () => true));

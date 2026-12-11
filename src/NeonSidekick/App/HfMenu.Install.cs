@@ -62,12 +62,15 @@ internal sealed partial class HfMenu
 
         if (CatalogModel(state, stop) is { } catalogued)
         {
-            // In a catalog already (Item #19): Install only, the 🚫 question first.
+            // In a catalog already (Item #19): Install only, the 🚫 question first; the runtime's download counted too (2026-12-11, review #35).
+            var effective = Fit().Effective;
             if (await AnywayAsync(models, embedded, Fit().Mark(state.Repo, catalogued.Model.Bytes), EmbeddedModelCatalog.TotalBytes(catalogued),
-                embedded.BytesToDownload(catalogued, Fit().Effective.EmbeddedDrafter), cancellationToken).ConfigureAwait(false) && models.InstallOnly is { } only)
+                embedded.BytesToDownload(catalogued, effective.EmbeddedDrafter) + embedded.RuntimeBytesToDownload(effective), cancellationToken).ConfigureAwait(false) && models.InstallOnly is { } only)
             {
-                await only(catalogued, cancellationToken).ConfigureAwait(false);
-                _pane.Notice(HfText.InstallStarted(catalogued.Display + " " + catalogued.Quant));
+                // Under a reply it waits for the idle line, said here in the pane (2026-12-11, review #25).
+                _pane.Notice(await only(catalogued, cancellationToken).ConfigureAwait(false)
+                    ? HfText.InstallStarted(catalogued.Display + " " + catalogued.Quant)
+                    : Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(catalogued.Display, catalogued.Quant)));
             }
 
             return;
@@ -105,11 +108,26 @@ internal sealed partial class HfMenu
         var drafters = repo.Quants.Drafters.Where(HfInstall.Checkable).ToList();
         var plan = new HfInstallPlan(repo, quant, name, HfInstall.UniqueId(HfInstall.IdOf(name, quant.Label), embedded.Catalog),
             HfInstall.SuggestedVision(projectors), HfInstall.SuggestedDrafter(drafters, quant), sampling);
+
+        // A repository your catalog holds already (2026-12-11, review #5): its builds share one projector, drafter and card, so a second quant shows
+        // them locked, and starts from the name they show under.
+        var shared = EmbeddedCatalogFile.YoursFor(embedded.ModelsDirectory, repo.Id);
+        if (shared is not null)
+        {
+            plan = plan with
+            {
+                Name = shared.Display,
+                Id = HfInstall.UniqueId(HfInstall.IdOf(shared.Display, quant.Label), embedded.Catalog),
+                Vision = shared.Mmproj is { } m ? new HfFile(m.Name, m.Bytes, m.Sha256) : null,
+                Drafter = shared.Drafter is { } d ? new HfFile(d.Name, d.Bytes, d.Sha256) : null,
+            };
+        }
+
         int cursor = 0;
         string title = HfText.Title + " › " + repo.Id + " › " + HfText.InstallTitle;
         while (true)
         {
-            var (rows, acts, notes, fitLine, download, mark, needs) = ReviewRows(plan, embedded);
+            var (rows, acts, notes, fitLine, download, mark, needs) = ReviewRows(plan, embedded, shared);
             var page = new MenuPage(title, rows, HfText.InstallKeys)
             {
                 Notes = notes,
@@ -149,11 +167,13 @@ internal sealed partial class HfMenu
                         {
                             Quant = picked,
                             Id = HfInstall.UniqueId(HfInstall.IdOf(plan.Name, picked.Label), embedded.Catalog),
-                            Drafter = HfInstall.SuggestedDrafter(drafters, picked),
+                            Drafter = shared is null ? HfInstall.SuggestedDrafter(drafters, picked) : plan.Drafter,
                         };
                     }
 
                     break;
+                case InstallRow.Vision or InstallRow.Drafter or InstallRow.Sampling when shared is not null:
+                    break;   // shared with the repository's builds: not this build's to change
                 case InstallRow.Vision:
                     plan = plan with { Vision = await PickFileAsync(title + " › " + HfText.VisionRow, HfText.VisionNone, projectors, plan.Vision, f => HfInstall.Precision(f.Path) ?? "", cancellationToken).ConfigureAwait(false) ?? plan.Vision };
                     if (_noneChosen)
@@ -195,7 +215,8 @@ internal sealed partial class HfMenu
     /// The page's rows: the fit line and a blank (notes), the five choices, a blank, the download line (a note), a blank, Install and Cancel. With
     /// each choice's row index, the note rows, and the figures Install needs.
     /// </summary>
-    private (List<string> Rows, List<(InstallRow Row, int Index)> Acts, HashSet<int> Notes, string FitLine, long Download, FitMark? Mark, long Needs) ReviewRows(HfInstallPlan plan, IEmbeddedLlm embedded)
+    private (List<string> Rows, List<(InstallRow Row, int Index)> Acts, HashSet<int> Notes, string FitLine, long Download, FitMark? Mark, long Needs) ReviewRows(HfInstallPlan plan, IEmbeddedLlm embedded,
+        CatalogRepoFile? shared)
     {
         var fit = Fit();
         var effective = fit.Effective;
@@ -205,7 +226,8 @@ internal sealed partial class HfMenu
         long needs = EmbeddedFit.LoadBytes(weights, vision, drafter, effective);
         var mark = fit.HasMarks ? EmbeddedFit.Mark(needs, effective, fit.GpuBytes, fit.Backend) : null;
         bool OnDisk(HfFile f) => f.Sha256 is { } sha && File.Exists(Path.Combine(EmbeddedModelCatalog.SharedFolder(embedded.ModelsDirectory), SharedName(sha, f)));
-        long download = HfInstall.DownloadBytes(plan, OnDisk);
+        // The runtime's download too (2026-12-11, review #35): the first install of a backend fetches llama.cpp with the model.
+        long download = HfInstall.DownloadBytes(plan, OnDisk, effective.EmbeddedDrafter) + embedded.RuntimeBytesToDownload(effective);
         string fitLine = HfText.InstallFitLine(mark, needs, fit.GpuBytes);
         long? free = FreeBytes(embedded.ModelsDirectory);
 
@@ -220,11 +242,13 @@ internal sealed partial class HfMenu
         int parts = HfInstall.PartsOf(plan.Repo, plan.Quant).Count;
         Row(InstallRow.Name, HfText.NameRow, plan.Name, HfText.NameNote);
         Row(InstallRow.Weights, HfText.WeightsRow, plan.Quant.Label + (parts > 1 ? $" · {parts} parts" : "") + " · " + Speech.ModelStore.SizeLabel(weights), "");
-        Row(InstallRow.Vision, HfText.VisionRow, plan.Vision is { } v ? HfQuants.FileName(v.Path) + " · " + Speech.ModelStore.SizeLabel(v.Bytes ?? 0) + (OnDisk(v) ? " · " + HfText.OnDisk : "") : HfText.VisionNone, "");
-        Row(InstallRow.Drafter, HfText.DrafterRow, plan.Drafter is { } dr ? (HfInstall.IsDFlash(dr.Path) ? "DFlash" : "MTP") + " · " + HfQuants.FileName(dr.Path) + " · " + Speech.ModelStore.SizeLabel(dr.Bytes ?? 0) + (OnDisk(dr) ? " · " + HfText.OnDisk : "") : HfText.DrafterNone, "");
-        Row(InstallRow.Sampling, HfText.SamplingRow, plan.Sampling.Name + " · " + plan.Sampling.Values, HfText.SamplingFromWords(plan.Sampling));
+        string sharedNote = shared is null ? "" : HfText.SharedNote;
+        Row(InstallRow.Vision, HfText.VisionRow, plan.Vision is { } v ? HfQuants.FileName(v.Path) + " · " + Speech.ModelStore.SizeLabel(v.Bytes ?? 0) + (OnDisk(v) ? " · " + HfText.OnDisk : "") : HfText.VisionNone, sharedNote);
+        Row(InstallRow.Drafter, HfText.DrafterRow, plan.Drafter is { } dr ? (HfInstall.IsDFlash(dr.Path) || shared?.Drafter?.Kind == "dflash" ? "DFlash" : "MTP") + " · " + HfQuants.FileName(dr.Path) + " · " + Speech.ModelStore.SizeLabel(dr.Bytes ?? 0) + (OnDisk(dr) ? " · " + HfText.OnDisk : "") : HfText.DrafterNone, sharedNote);
+        Row(InstallRow.Sampling, HfText.SamplingRow, shared is null ? plan.Sampling.Name + " · " + plan.Sampling.Values : shared.Sampling?.Name ?? shared.Card,
+            shared is null ? HfText.SamplingFromWords(plan.Sampling) : sharedNote);
         rows.Add("");
-        bool room = free is not { } f2 || f2 >= download + Speech.ModelStore.DiskHeadroomBytes;
+        bool room = HasRoom(embedded, download, effective);
         string downloadLine = HfText.InstallDownloadLine(download, embedded.ModelsDirectory, free);
         rows.Add(room ? Theme.DimMarkup(downloadLine) : Theme.ColorMarkup(Theme.Bad, downloadLine));
         rows.Add("");
@@ -249,6 +273,31 @@ internal sealed partial class HfMenu
         Speech.ModelStore.FreeBytesOn(folder) is { } free ? Math.Max(0, free - Downloads.DownloadRegistry.Current.PendingBytesOn(folder)) : null;
 
     /// <summary>
+    /// Room for <paramref name="download"/> (the model's files and the runtime's): on one volume together; with the runtime's folder on another, each
+    /// against its own volume's free space (2026-12-11, review #35). An unreadable volume is no refusal.
+    /// </summary>
+    private static bool HasRoom(IEmbeddedLlm embedded, long download, Settings.AppSettingsData effective)
+    {
+        long runtime = embedded.RuntimeBytesToDownload(effective);
+        bool together = runtime == 0 || SameVolume(embedded.ModelsDirectory, embedded.LlamaDirectory);
+        long onModels = together ? download : download - runtime;
+        return (FreeBytes(embedded.ModelsDirectory) is not { } free || free >= onModels + Speech.ModelStore.DiskHeadroomBytes)
+            && (together || FreeBytes(embedded.LlamaDirectory) is not { } own || own >= runtime + Speech.ModelStore.DiskHeadroomBytes);
+    }
+
+    private static bool SameVolume(string a, string b)
+    {
+        try
+        {
+            return string.Equals(Path.GetPathRoot(Path.GetFullPath(a)), Path.GetPathRoot(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Install (Item #18): refused with too little room (nothing written), the 🚫 question for a model that won't fit, then the entry written into
     /// your catalog, the catalog read again and the download started through the screen's Install only. True when it started.
     /// </summary>
@@ -269,9 +318,9 @@ internal sealed partial class HfMenu
             return false;
         }
 
-        if (FreeBytes(embedded.ModelsDirectory) is { } free && free < download + Speech.ModelStore.DiskHeadroomBytes)
+        if (!HasRoom(embedded, download, Fit().Effective))
         {
-            _pane.Error(HfText.InstallNoRoom(download, free));
+            _pane.Error(HfText.InstallNoRoom(download, FreeBytes(embedded.ModelsDirectory) ?? 0));
             return false;
         }
 
@@ -309,12 +358,9 @@ internal sealed partial class HfMenu
             return false;
         }
 
-        if (models.InstallOnly is { } only)
-        {
-            await only(model, cancellationToken).ConfigureAwait(false);
-        }
-
-        _pane.Notice(HfText.InstallStarted(model.Display + " " + model.Quant));
+        bool now = models.InstallOnly is not { } only || await only(model, cancellationToken).ConfigureAwait(false);
+        _pane.Notice(now ? HfText.InstallStarted(model.Display + " " + model.Quant)
+            : Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(model.Display, model.Quant)));   // review #25
         return true;
     }
 

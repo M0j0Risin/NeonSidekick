@@ -46,6 +46,23 @@ public class LlmSessionTests
         Assert.Equal(ReasoningEffort.None, session.Assistant.Reasoning);   // the compiled default is "none"
     }
 
+    /// <summary>
+    /// With LLM URL blank and the variable set, the connected server's side requests carry it too (2026-12-11, review #14): its model list.
+    /// </summary>
+    [Fact]
+    public async Task BlankUrl_TheVariable_GoesWithTheConnectedServersSideRequests()
+    {
+        ServerOn1234("llama");
+        using var session = Session();
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmScanMode = "local", LlmApiKey = "sk-var" }, CancellationToken.None));
+        _http.Requests.Clear();
+
+        var listed = await session.ListModelsAsync(CancellationToken.None);
+
+        Assert.Equal(["llama"], listed!.Value.ModelIds);
+        Assert.Equal("Bearer sk-var", Assert.Single(_http.Requests, r => r.Uri.AbsolutePath == "/v1/models").Authorization);
+    }
+
     [Fact]
     public async Task Connect_HandsTheReasoningLevelToTheAssistant()
     {

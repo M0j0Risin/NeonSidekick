@@ -301,7 +301,11 @@ public sealed class OpenAICompatibleChatClient : IChatClient
         return shaped;
     }
 
-    /// <summary>The template's efforts, the first caller's <c>/props</c> read shared by the rest (a race starts a second read, harmless).</summary>
+    /// <summary>
+    /// The template's efforts, the first caller's <c>/props</c> read shared by the rest. Kept for the client's life only when the server answered
+    /// for good: a 2xx (read or not), or a 404, 405 or 501 (no <c>/props</c> there); a timeout, a refused connection or another status is let
+    /// go, so the next turn asks again (2026-12-11, review #6: one slow answer at the start snapped no effort for the whole connection).
+    /// </summary>
     private Task<TemplateEfforts?> TemplateEffortsAsync()
     {
         if (Volatile.Read(ref _efforts) is { } asked)
@@ -309,15 +313,36 @@ public sealed class OpenAICompatibleChatClient : IChatClient
             return asked;
         }
 
-        var started = ReadTemplateEffortsAsync();
-        return Interlocked.CompareExchange(ref _efforts, started, null) ?? started;
+        var source = new TaskCompletionSource<TemplateEfforts?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Interlocked.CompareExchange(ref _efforts, source.Task, null) is { } other)
+        {
+            return other;
+        }
+
+        _ = ReadTemplateEffortsAsync(source);
+        return source.Task;
     }
 
-    private async Task<TemplateEfforts?> ReadTemplateEffortsAsync()
+    private async Task ReadTemplateEffortsAsync(TaskCompletionSource<TemplateEfforts?> source)
     {
-        var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "props");
-        string? props = await NativeRequest.TextAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", CancellationToken.None).ConfigureAwait(false);
-        return TemplateEfforts.Parse(props);
+        TemplateEfforts? efforts = null;
+        bool keep = false;
+        try
+        {
+            var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "props");
+            var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", CancellationToken.None).ConfigureAwait(false);
+            keep = reply.Status is >= 200 and < 300 or 404 or 405 or 501;
+            efforts = TemplateEfforts.Parse(reply.Text);
+        }
+        finally
+        {
+            if (!keep)
+            {
+                _ = Interlocked.CompareExchange(ref _efforts, null, source.Task);   // asked again by the next turn
+            }
+
+            source.TrySetResult(efforts);
+        }
     }
 
     /// <summary>The characters' estimate: the length over <see cref="ConversationCompactor.CharsPerToken"/>, rounded up.</summary>

@@ -782,6 +782,65 @@ public partial class ChatScreenTests
         }
     }
 
+    /// <summary>
+    /// The start's question cancelled as the app ends (2026-12-11, review #4) is no answer: the picture and the record wait for the next start.
+    /// </summary>
+    [Fact]
+    public async Task Start_ACrashedPrivateConversation_ACancelIsNoAnswer_TheRecordStays()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _geometry = new ScreenGeometry(() => null);
+        var (picture, record, restore) = CrashedPrivateRecord();
+        using (restore)
+        {
+            using var stop = new CancellationTokenSource();
+            var run = RunAsync(Scripted(), stop.Token);
+            Assert.True(SpinWait.SpinUntil(() => Output.Contains(PrivateText.PicturesHint, StringComparison.Ordinal), TimeSpan.FromSeconds(10)));
+            stop.Cancel();
+            string output = await run;
+
+            Assert.True(File.Exists(picture), output);
+            Assert.True(File.Exists(record), output);
+            Assert.DoesNotContain(PrivateText.SweptKeptLine(1, 0), output);
+        }
+    }
+
+    /// <summary>
+    /// <c>/private</c> on a conversation with no row but file checkpoints (2026-12-11, review #32): the ids stay on the private record until the
+    /// store says they went, so a removal that failed is tried again by the next start's sweep.
+    /// </summary>
+    [Fact]
+    public async Task Private_WithNoRowButCheckpoints_KeepsTheIdsOnTheRecord_UntilTheyGo()
+    {
+        CheckpointsOn();
+        _settings.Update(d => d.SessionLogging = false);
+        _checkpoints!.RemoveNowResult = false;
+        _chat.Enqueue(FakeChatClient.Call("c1", NeonSidekick.Llm.Tools.WriteFileTool.ToolName, WriteArgs("note.txt", "hello")))
+            .EnqueueText("Written.");
+        string? id = null;
+        StepsWhenIdle(
+            Line("write a ZebraQuartz note"),
+            input => { id = Assert.Single(_checkpoints!.Records).Id; PushLine(input, "/private"); },
+            Key(Keys.Char('y')),
+            Key(Keys.Enter),
+            Line("/exit"));
+
+        try
+        {
+            string output = await RunAsync();
+
+            Assert.NotNull(id);
+            Assert.Contains(id!, _checkpoints.RemovedNow);
+            string folder = Path.Combine(_settings.ProfileDirectory, PrivateRecord.FolderName);
+            Assert.True(Directory.Exists(folder), output);
+            Assert.Contains(id!, Directory.GetFiles(folder, "*.json").Select(PrivateRecord.Read).SelectMany(r => r!.Checkpoints));
+        }
+        finally
+        {
+            EndPrivateMode();
+        }
+    }
+
     /// <summary>The same question's Esc keeps the picture as the user's: the record goes, so it is never asked about again.</summary>
     [Fact]
     public async Task Start_ACrashedPrivateConversation_EscKeeps_AndIsNotAskedAgain()

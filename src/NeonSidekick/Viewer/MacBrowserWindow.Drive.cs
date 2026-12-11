@@ -98,6 +98,7 @@ internal sealed partial class MacBrowserWindow
         {
             run.ActOpen = false;
             run.BackPending = false;
+            run.AdmittedOnce = null;   // the act's let-through dies with it (2026-12-11, review #1, #30)
         }
     });
 
@@ -368,13 +369,10 @@ internal sealed partial class MacBrowserWindow
             return true;
         }
 
-        if (run.AdmittedOnce is { } once && !hop)
+        if (!hop && Llm.Tools.BrowserControl.TakesAdmission(run.AdmittedOnce, target))
         {
-            run.AdmittedOnce = null;   // the act's target (review #3, #33), taken by the next load
-            if (string.Equals(once, Llm.Tools.BrowserControl.SiteKey(target), StringComparison.Ordinal))
-            {
-                return true;
-            }
+            run.AdmittedOnce = null;   // the act's target (review #3, #33), taken only by a load to its site (2026-12-11, review #30)
+            return true;
         }
 
         var verdict = run.Gate.Judge(target);

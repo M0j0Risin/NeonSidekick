@@ -156,6 +156,27 @@ public class LlmEndpointProbeTests
         Assert.Equal(LlmEndpointProbe.CandidatePorts.Length, stub.Requests.Count); // all probed, in parallel
     }
 
+    /// <summary>
+    /// With LLM URL blank and the variable set, the local server that wants a key is the one taken, and only it is sent the variable (2026-12-11,
+    /// review #16): a keyless one earlier in no way gets it.
+    /// </summary>
+    [Fact]
+    public async Task Resolve_TheVariable_AimsAtTheLocalServerThatWantsAKey()
+    {
+        var (stub, probe) = Probe();
+        stub.Map("http://127.0.0.1:11434/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("phi"));
+        stub.Map("http://127.0.0.1:8080/v1/models", (request, _) => Task.FromResult(request.Headers.Authorization?.Parameter == "sk-var"
+            ? StubHttpMessageHandler.Json(HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("qwen"))
+            : new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+
+        var endpoint = await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "local", LlmApiKey = "sk-var" }, CancellationToken.None);
+
+        Assert.Equal("http://127.0.0.1:8080/v1", endpoint!.BaseUrl.AbsoluteUri);
+        Assert.Equal("sk-var", endpoint.ApiKey);
+        Assert.DoesNotContain(stub.Requests, r => r.Uri.Port != 8080 && r.Authorization == "Bearer sk-var");
+        Assert.Equal(11434, (await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "local" }, CancellationToken.None))!.BaseUrl.Port);   // no variable: as before
+    }
+
     [Fact]
     public async Task Discover_NothingListening_ReturnsNull()
     {

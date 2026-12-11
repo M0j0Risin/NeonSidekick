@@ -10,6 +10,10 @@ namespace NeonSidekick.Shell;
 /// only when that lies under the container folder's own real path; otherwise nothing is written and an <see cref="IOException"/> says why,
 /// which each caller already logs. A target the open made empty can't be undone safely, so it stays; a file already there is left as it was.
 /// The handle's path is a Windows question (<see cref="AppContainerNative"/>); elsewhere the write goes by its open handle alone.
+/// <para>
+/// Since 2026-12-11 (review #8) the file itself opens without following a link at its name (<see cref="AppContainerNative.OpenFileNoFollow"/>),
+/// so no empty file is made through one; its folders are still checked by the final path (a held-parent open isn't worth it for an empty file).
+/// </para>
 /// </summary>
 internal static class ContainerFileWrite
 {
@@ -21,7 +25,9 @@ internal static class ContainerFileWrite
     {
         ArgumentNullException.ThrowIfNull(containerFolder);
         ArgumentNullException.ThrowIfNull(path);
-        using SafeFileHandle handle = File.OpenHandle(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using SafeFileHandle handle = OperatingSystem.IsWindows()
+            ? AppContainerNative.OpenFileNoFollow(path)
+            : File.OpenHandle(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         if (!Inside(containerFolder, handle))
         {
             throw new IOException("the file led out of the container's folder: " + Path.GetFileName(path));
@@ -49,7 +55,7 @@ internal static class ContainerFileWrite
     {
         if (!OperatingSystem.IsWindows())
         {
-            return true;
+            return true;   // no caller off Windows: the container is a Windows AppContainer (2026-12-11, review #8)
         }
 
         string? file = AppContainerNative.FinalPath(handle);

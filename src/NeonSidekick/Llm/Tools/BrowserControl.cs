@@ -147,7 +147,18 @@ public sealed class BrowserControl
             return BrowserControlText.DialogMaybe;
         }
 
+        // The page as the HTML read it, checked again (2026-12-11, review #28): a load between the state's look and this read is no page to show.
         Uri.TryCreate(html.Url, UriKind.Absolute, out var page);
+        if (html.Ours || (page is not null && OwnPage?.Invoke(page) == true))
+        {
+            return BrowserControlText.Refused(UntrustedText.Fenced(page?.Host ?? html.Url), BrowserControlText.OwnPage);
+        }
+
+        if (html.Gate)
+        {
+            return BrowserControlText.CheckWaiting;
+        }
+
         var converted = HtmlToMarkdown.Convert(html.Html, page);
         var result = new FetchResult(FetchOutcome.Ok, html.Url, html.Url, 200, "text/html", converted, html.Html, WebText.WindowEngine, "", Truncated: false);
         return UntrustedText.WithNote(BrowserControlText.Read(UntrustedText.Fenced(html.Url)) + "\n" + WebFetchTool.Format(result, offset));
@@ -165,6 +176,13 @@ public sealed class BrowserControl
         if (await _hooks.Driver.ScreenshotAsync(ShotWidth, cancellationToken).ConfigureAwait(false) is not { } shot)
         {
             return BrowserControlText.DialogMaybe;
+        }
+
+        // A load while the picture was taken makes it another page's (2026-12-11, review #28): not kept, never shown.
+        if (await _hooks.Driver.StateAsync(cancellationToken).ConfigureAwait(false) is not { Closed: false } after
+            || !string.Equals(after.Url, state!.Url, StringComparison.Ordinal) || after.Navigations != state.Navigations)
+        {
+            return BrowserControlText.ShotMoved;
         }
 
         if (await _hooks.SaveShot(shot, cancellationToken).ConfigureAwait(false) is not { } picture)
@@ -195,6 +213,7 @@ public sealed class BrowserControl
         double fx;
         double fy;
         string what;
+        List<Uri> leads = [];
         if (index is { } n)
         {
             var first = await PrepareAsync(n, cancellationToken).ConfigureAwait(false);
@@ -215,7 +234,8 @@ public sealed class BrowserControl
             }
 
             // Where it goes, judged before the click and let through once (a form's POST would otherwise be judged as the GET the gate re-sends).
-            if (await AdmitTargetsAsync(page, [(t.Href, "get"), (t.Submits ? t.Action : "", t.Method)], cancellationToken).ConfigureAwait(false) is { } no)
+            (string? no, leads) = await AdmitTargetsAsync(page, [(t.Href, "get"), (t.Submits ? t.Action : "", t.Method)], cancellationToken).ConfigureAwait(false);
+            if (no is not null)
             {
                 return no;
             }
@@ -266,6 +286,28 @@ public sealed class BrowserControl
 
             (fx, fy) = (px / size.Width, py / size.Height);
             what = "the point " + px.ToString("0", CultureInfo.InvariantCulture) + "," + py.ToString("0", CultureInfo.InvariantCulture);
+
+            // What the point would click, judged as an element's is (2026-12-11, review #18): a file field's chooser never opened, another site's
+            // link or a posting form admitted first. Nothing interactive there (a frame's inside): left to the gate.
+            if (BrowserElements.ParseTarget(await _hooks.Driver.EvaluateAsync(BrowserScripts.AtPoint(fx, fy), cancellationToken).ConfigureAwait(false)) is not { } there)
+            {
+                return BrowserControlText.DialogMaybe;
+            }
+
+            if (there.Ok)
+            {
+                if (there.Field == "file")
+                {
+                    return BrowserControlText.FileField;
+                }
+
+                (string? no, leads) = await AdmitTargetsAsync(page, [(there.Href, "get"), (there.Submits ? there.Action : "", there.Method)], cancellationToken).ConfigureAwait(false);
+                if (no is not null)
+                {
+                    return no;
+                }
+            }
+
             if (await _hooks.Act(page, "click", cancellationToken).ConfigureAwait(false) is { } denied)
             {
                 return denied;
@@ -276,6 +318,7 @@ public sealed class BrowserControl
             return BrowserControlText.ElementOrPoint;
         }
 
+        Arm(leads);
         if (await _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Tap, fx, fy), SiteKey(page), navigations, cancellationToken).ConfigureAwait(false) is { } failed)
         {
             return await NotSentAsync(failed, cancellationToken).ConfigureAwait(false);
@@ -337,8 +380,8 @@ public sealed class BrowserControl
         {
             case "file":
                 return BrowserControlText.FileField;
-            case "":
-                return BrowserControlText.NotAField;
+            case "" or "frame":
+                return BrowserControlText.NotAField;   // a frame's field can't be seen from here (2026-12-11, review #10)
         }
 
         if (await AskForFieldAsync(page, field.Field, "type", cancellationToken).ConfigureAwait(false) is { } no)
@@ -346,9 +389,14 @@ public sealed class BrowserControl
             return no;
         }
 
-        if (submit && await AdmitTargetsAsync(page, [(field.Action, field.Method)], cancellationToken).ConfigureAwait(false) is { } refusedAction)
+        List<Uri> leads = [];
+        if (submit)
         {
-            return refusedAction;
+            (string? refusedAction, leads) = await AdmitTargetsAsync(page, [(field.Action, field.Method)], cancellationToken).ConfigureAwait(false);
+            if (refusedAction is not null)
+            {
+                return refusedAction;
+            }
         }
 
         // Now the field is focused and its contents selected, after the question (review #22).
@@ -365,11 +413,12 @@ public sealed class BrowserControl
                 return BrowserControlText.Disabled(m);
             }
         }
-        else if (clear)
+        else
         {
-            // The focused field's contents selected now; a focus that moved to another kind of field while the question was open is no field to type into.
-            var reselected = BrowserElements.ParseFocus(await _hooks.Driver.EvaluateAsync(BrowserScripts.Focused(true), cancellationToken).ConfigureAwait(false));
-            if (reselected is not { Ok: true } || reselected.Field != field.Field)
+            // The focus read again now the questions are answered (2026-12-11, review #3: a focus that moved to a password field while the act's
+            // question was open went unasked), its contents selected with clear: another field, or another form, is no field to type into.
+            var reread = BrowserElements.ParseFocus(await _hooks.Driver.EvaluateAsync(BrowserScripts.Focused(clear), cancellationToken).ConfigureAwait(false));
+            if (!SameFocus(field, reread))
             {
                 return BrowserControlText.NoFocus;
             }
@@ -378,6 +427,11 @@ public sealed class BrowserControl
         if (await _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Text, Text: text), SiteKey(page), navigations, cancellationToken).ConfigureAwait(false) is { } failed)
         {
             return await NotSentAsync(failed, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (submit)
+        {
+            Arm(leads);
         }
 
         string? enterFailed = submit
@@ -421,11 +475,24 @@ public sealed class BrowserControl
             return denied;
         }
 
-        if (key == "Enter" && focused is { Ok: true } form && await AdmitTargetsAsync(page, [(form.Action, form.Method)], cancellationToken).ConfigureAwait(false) is { } refusedAction)
+        // Enter submits a form, and so does Space on its submit button (2026-12-11, review #29).
+        List<Uri> leads = [];
+        if (focused is { Ok: true } form && (key == "Enter" || (key == "Space" && form.Submits)))
         {
-            return refusedAction;
+            (string? refusedAction, leads) = await AdmitTargetsAsync(page, [(form.Action, form.Method)], cancellationToken).ConfigureAwait(false);
+            if (refusedAction is not null)
+            {
+                return refusedAction;
+            }
         }
 
+        // The focus read again now the questions are answered (review #3): a key that edits or submits goes only to the field they were about.
+        if (edits && !SameFocus(focused, BrowserElements.ParseFocus(await _hooks.Driver.EvaluateAsync(BrowserScripts.Focused(false), cancellationToken).ConfigureAwait(false))))
+        {
+            return BrowserControlText.FocusMoved;
+        }
+
+        Arm(leads);
         int sent = 0;
         string? failed = null;
         for (int i = 0; i < times; i++)
@@ -637,17 +704,22 @@ public sealed class BrowserControl
         return (target, null);
     }
 
-    /// <summary>A field's question: a password or card field's every time, any other act's once a site (one rule for typing and keys, review #56).</summary>
+    /// <summary>
+    /// A field's question: a password or card field's every time, any other act's once a site (one rule for typing and keys, review #56); a field
+    /// inside a frame is asked about every time too, since what it is can't be seen (2026-12-11, review #10).
+    /// </summary>
     private Task<string?> AskForFieldAsync(Uri page, string field, string what, CancellationToken cancellationToken) =>
-        field is "password" or "card" ? _hooks.Secret(page, field, cancellationToken) : _hooks.Act(page, what, cancellationToken);
+        field is "password" or "card" or "frame" ? _hooks.Secret(page, field, cancellationToken) : _hooks.Act(page, what, cancellationToken);
 
     /// <summary>
     /// Where an act leads, judged before it (2026-12-10, review #3, #4, #33, #38): another site's link or form, and a form that posts on this one,
-    /// go through the network mode and its ask, then are let through once, so the load keeps its POST body and the question isn't asked twice.
-    /// A same-site link needs neither. The refusal, or null.
+    /// go through the network mode and its ask; those it lets through are the leads, armed by <see cref="Arm"/> right before the act's input
+    /// (2026-12-11, review #1, #30: armed here, an act its own question then refused left one standing), so the load keeps its POST body and the
+    /// question isn't asked twice. A same-site link needs neither. The refusal, or null and the leads.
     /// </summary>
-    private async Task<string?> AdmitTargetsAsync(Uri page, IEnumerable<(string Url, string Method)> targets, CancellationToken cancellationToken)
+    private async Task<(string? Refusal, List<Uri> Leads)> AdmitTargetsAsync(Uri page, IEnumerable<(string Url, string Method)> targets, CancellationToken cancellationToken)
     {
+        var admitted = new List<Uri>();
         foreach (var (next, method) in targets)
         {
             if (!Uri.TryCreate(next, UriKind.Absolute, out var leads) || leads.Scheme is not ("http" or "https"))
@@ -663,14 +735,28 @@ public sealed class BrowserControl
 
             if (await _hooks.Admit(leads, cancellationToken).ConfigureAwait(false) is { } no)
             {
-                return BrowserControlText.Refused(UntrustedText.Fenced(leads.AbsoluteUri), no);
+                return (BrowserControlText.Refused(UntrustedText.Fenced(leads.AbsoluteUri), no), []);
             }
 
-            _hooks.Driver.AdmitOnce(leads);
+            admitted.Add(leads);
         }
 
-        return null;
+        return (null, admitted);
     }
+
+    /// <summary>The act's leads let through once, right before its input: the driver keeps the two in order, so only the act's own load takes them.</summary>
+    private void Arm(List<Uri> leads)
+    {
+        foreach (var lead in leads)
+        {
+            _hooks.Driver.AdmitOnce(lead);
+        }
+    }
+
+    /// <summary>The same focused field as before the questions: still focused, of the same kind and role, in the same form.</summary>
+    private static bool SameFocus(BrowserTarget? before, BrowserTarget? now) =>
+        before is not null && now is not null && before.Ok == now.Ok
+        && (!before.Ok || (before.Field == now.Field && before.Role == now.Role && before.Action == now.Action && before.Method == now.Method));
 
     /// <summary>An input that didn't go: the act's window closed, a page that moved meanwhile listed again (review #34); any other reason as it is.</summary>
     private async Task<string> NotSentAsync(string failed, CancellationToken cancellationToken)
@@ -752,6 +838,18 @@ public sealed class BrowserControl
             return BrowserControlText.DialogMaybe;
         }
 
+        if (list.Ours || list.Gate)
+        {
+            // Checked before any number is kept (2026-12-11, review #31): the app's own page or a bot check gives the model nothing to act on.
+            lock (_gate)
+            {
+                _keys = [];
+                _keysUrl = "";
+            }
+
+            return list.Ours ? BrowserControlText.OwnPage : BrowserControlText.CheckWaiting;
+        }
+
         lock (_gate)
         {
             if (!string.Equals(_keysUrl, list.Url, StringComparison.Ordinal))
@@ -766,20 +864,25 @@ public sealed class BrowserControl
             }
         }
 
-        return list.Ours ? BrowserControlText.OwnPage : BrowserElements.Format(list, all, offset);
+        return BrowserElements.Format(list, all, offset);
     }
 
-    /// <summary>The same site: one host (a link within a page needs no second judgement).</summary>
+    /// <summary>The same site: one origin (a link within a page needs no second judgement).</summary>
     private static bool SameSite(Uri a, Uri b) => string.Equals(SiteKey(a), SiteKey(b), StringComparison.Ordinal);
 
     /// <summary>
-    /// The one key every browser allow set is kept by (2026-12-09, Items #1 to #3): the host in lower case, and its port when not the scheme's
-    /// own, so a Session allow on one local dev server never covers another port.
+    /// The one key every browser allow set is kept by (2026-12-09, Items #1 to #3): the origin, <c>scheme://host:port</c> with the host in lower
+    /// case, so a Session allow on one local dev server never covers another port, nor a site's http service its https one (2026-12-11, review #38).
     /// </summary>
     public static string SiteKey(Uri url)
     {
         ArgumentNullException.ThrowIfNull(url);
-        string host = url.IdnHost.ToLowerInvariant();
-        return url.IsDefaultPort ? host : host + ":" + url.Port.ToString(CultureInfo.InvariantCulture);
+        return url.Scheme.ToLowerInvariant() + "://" + url.IdnHost.ToLowerInvariant() + ":" + url.Port.ToString(CultureInfo.InvariantCulture);
     }
+
+    /// <summary>
+    /// Whether a top-level load takes the act's one let-through (<see cref="IBrowserDriver.AdmitOnce"/>, 2026-12-11, review #30): only a load to the
+    /// admitted site, so another site's load, refused or held, leaves it for the act's own; the act's end clears what's left.
+    /// </summary>
+    public static bool TakesAdmission(string? once, Uri url) => once is not null && string.Equals(once, SiteKey(url), StringComparison.Ordinal);
 }

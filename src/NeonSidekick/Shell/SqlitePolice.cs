@@ -221,6 +221,7 @@ public static partial class SqlitePolice
         bool afterInterpreter = false;
         bool skipValue = false;
         bool atStart = true;
+        string? runner = null;   // the interpreter whose options are read (2026-12-11, review #26)
         foreach (Match token in Token().Matches(command))
         {
             string raw = token.Value;
@@ -248,11 +249,11 @@ public static partial class SqlitePolice
             {
                 // An interpreter option: an inline command or a module ends the search (2026-10-22, the shell-review fixes: `bash -c echo hi`
                 // read `echo` as a script); a value option's value is stepped over; any other flag leaves the script still to come.
-                if (ShellLaunchers.IsInlineOption(word))
+                if (ShellLaunchers.IsInlineOption(word, runner))
                 {
                     afterInterpreter = false;
                 }
-                else if (ShellLaunchers.IsValueOption(word))
+                else if (ShellLaunchers.IsValueOption(word, runner))
                 {
                     skipValue = true;
                 }
@@ -273,6 +274,7 @@ public static partial class SqlitePolice
             {
                 afterInterpreter = !program.Equals("cmd", StringComparison.OrdinalIgnoreCase);
                 atStart = program.Equals("cmd", StringComparison.OrdinalIgnoreCase);   // cmd /c run: what follows is a command
+                runner = word;
                 continue;
             }
 
@@ -339,6 +341,9 @@ public static partial class SqlitePolice
         bool afterInterpreter = false;
         bool skipValue = false;
         bool atStart = true;
+        bool runsRest = false;   // the statement's command runs what follows it, wherever it stands (sudo, xargs, exec, Start-Process, find -exec)
+        string? runner = null;   // the interpreter whose options are read (review #26)
+        string? statement = null;   // the statement's command word, as CommandPrefix.Program writes it
         int stepTo = -1;   // the end of a prefix program's own words (nohup, env X=1, timeout 5, sudo)
         int end = 0;
         for (int i = 0; i < tokens.Count; i++)
@@ -348,19 +353,21 @@ public static partial class SqlitePolice
             if (command.AsSpan(end, tokens[i].Index - end).ContainsAny('\n', '\r'))
             {
                 atStart = true;   // a new line is a new statement (2026-12-10, review #39)
-                afterInterpreter = skipValue = false;
+                afterInterpreter = skipValue = runsRest = false;
+                statement = null;
                 stepTo = -1;
             }
 
             end = tokens[i].Index + tokens[i].Length;
             bool breaks = raw is "&&" or "||" or ";" or "|" or "&" || raw.EndsWith(';') || raw.EndsWith('|') || raw.EndsWith('&');
-            bool opensOnly = raw is "(" or "{" or "$(" or "@(";
+            bool opensOnly = raw is "(" or "{" or "$(" or "@(" or "`";
             if (word.Length == 0 || opensOnly)
             {
                 if (breaks || opensOnly)
                 {
                     atStart = true;   // a bare break or opener: a statement starts next
-                    afterInterpreter = skipValue = false;
+                    afterInterpreter = skipValue = runsRest = false;
+                    statement = null;
                     stepTo = -1;
                 }
 
@@ -374,23 +381,39 @@ public static partial class SqlitePolice
                 if (breaks)
                 {
                     atStart = true;
-                    afterInterpreter = false;
+                    afterInterpreter = runsRest = false;
+                    statement = null;
                     stepTo = -1;
                 }
 
                 continue;
             }
 
-            bool starts = atStart || raw.StartsWith('(') || raw.StartsWith('{')
+            // A backtick opens a command as $( does (2026-12-11, review #2: `./a.sh` ran unread).
+            bool opener = raw.StartsWith('(') || raw.StartsWith('{') || raw.StartsWith('`')
                 || raw.StartsWith("$(", StringComparison.Ordinal) || raw.StartsWith("@(", StringComparison.Ordinal);
+            if (opener)
+            {
+                runsRest = false;
+                statement = null;
+            }
+
+            bool starts = atStart || opener;
             bool flag = word.StartsWith('-') || (word.StartsWith('/') && word.Length == 2);
             if (afterInterpreter && flag)
             {
                 // An interpreter's option (2026-12-10, review #15: bash -x ./a.sh ran unread): inline code or a module ends the search, a
-                // value option's value is stepped over, any other flag leaves the script still to come, as ScriptWords reads them.
-                afterInterpreter = !breaks && !ShellLaunchers.IsInlineOption(word);
-                skipValue = afterInterpreter && ShellLaunchers.IsValueOption(word);
+                // value option's value is stepped over, any other flag leaves the script still to come, as ScriptWords reads them, each runner's
+                // options by its own rules (2026-12-11, review #26).
+                afterInterpreter = !breaks && !ShellLaunchers.IsInlineOption(word, runner);
+                skipValue = afterInterpreter && ShellLaunchers.IsValueOption(word, runner);
                 atStart = breaks;
+                if (breaks)
+                {
+                    runsRest = false;
+                    statement = null;
+                }
+
                 continue;
             }
 
@@ -400,20 +423,50 @@ public static partial class SqlitePolice
                 continue;
             }
 
+            if (starts && !afterInterpreter && !word.StartsWith('.') && Assignment().IsMatch(word) && !breaks)
+            {
+                atStart = true;   // X=1 ./a.sh: the command after a statement's assignments starts it (2026-12-11, review #2)
+                continue;
+            }
+
             if (starts && !afterInterpreter && CommandPrefix.PrefixWords(words, i) is > 0 and var prefix)
             {
                 stepTo = i + prefix;   // nohup ./a.sh, sudo ./a.sh: the command after the prefix program starts the statement
                 atStart = true;
+                runsRest |= CommandPrefix.IsUnreadableRunner(word);   // sudo -u user ./a.sh, xargs -n 1 ./a.sh: what it runs stands anywhere (review #2)
                 continue;
             }
 
             bool dotPath = word.StartsWith("./", StringComparison.Ordinal) || word.StartsWith(".\\", StringComparison.Ordinal);
-            bool runs = (afterInterpreter && !flag) || (dotPath && starts);
+            bool runs = (afterInterpreter && !flag) || (dotPath && (starts || runsRest));
             string program = Path.GetFileNameWithoutExtension(word.Replace('\\', '/').Split('/')[^1]);
+            if (starts && !afterInterpreter && !runs)
+            {
+                // The statement's command: one that runs what follows it, wherever it stands (review #2), or find whose -exec does.
+                statement = CommandPrefix.Program(word);
+                statement = statement[(statement.LastIndexOf('/') + 1)..];
+                runsRest |= RunsRest.Contains(statement) || CommandPrefix.PowerShellRunners.Contains(statement);
+            }
+            else if (statement is "find" or "fd" && word is "-exec" or "-execdir" or "-ok" or "-okdir" or "-x" or "-X" or "--exec" or "--exec-batch")
+            {
+                runsRest = true;
+            }
+
             bool cmd = !runs && program.Equals("cmd", StringComparison.OrdinalIgnoreCase);
             afterInterpreter = !runs && (ShellLaunchers.Runners.Contains(program) || ShellLaunchers.Runners.Contains(word))
                 && (starts || !ShellLaunchers.StatementRunners.Contains(word));
+            if (afterInterpreter)
+            {
+                runner = word;
+            }
+
             atStart = breaks || cmd || (flag && starts) || raw.EndsWith('=');   // cmd /c call x.bat: what follows cmd and its flags is a command
+            if (breaks)
+            {
+                runsRest = false;
+                statement = null;
+            }
+
             if (!runs || word.Contains('$') || word.Contains('%'))
             {
                 continue;
@@ -592,6 +645,16 @@ public static partial class SqlitePolice
     /// </summary>
     [GeneratedRegex(@"(?<=\bgit\s+commit\b[^\r\n;&|]*?\s(?:-m|--message)(?:\s+|=))(?:""[^""$`%^&|;<>\r\n]*""|'[^'$`%^&|;<>\r\n]*')(?=\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CommitMessage();
+
+    /// <summary>
+    /// The commands that run a word after them wherever it stands (2026-12-11, review #2): the shell's own (<c>exec ./a.sh</c>, <c>eval</c>,
+    /// <c>command</c>, <c>builtin</c>) and cmd's <c>start</c>; PowerShell's are <see cref="CommandPrefix.PowerShellRunners"/>.
+    /// </summary>
+    private static readonly IReadOnlySet<string> RunsRest = new HashSet<string>(StringComparer.Ordinal) { "exec", "eval", "command", "builtin", "start" };
+
+    /// <summary>A statement's leading assignment (<c>X=1 ./a.sh</c>), stepped over to its command (2026-12-11, review #2).</summary>
+    [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*=", RegexOptions.CultureInvariant)]
+    private static partial Regex Assignment();
 
     /// <summary>A line's tokens: quoted runs whole, else runs without blanks.</summary>
     [GeneratedRegex(@"""[^""]*""|'[^']*'|\S+", RegexOptions.CultureInvariant)]

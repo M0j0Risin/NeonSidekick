@@ -219,7 +219,7 @@ public static class HfText
     public static string ReadingWords(IEnumerable<string> words) => "words " + string.Join(' ', words);
 
     /// <summary>An exclusion: <c>not abliterated</c>.</summary>
-    public static string ReadingNot(string word) => "not " + word;
+    public static string ReadingNot(string word) => word.Contains(' ', StringComparison.Ordinal) ? "not \"" + word + "\"" : "not " + word;   // a phrase quoted (review #21)
 
     /// <summary>The owner: <c>owner unsloth</c>.</summary>
     public static string ReadingOwner(string owner) => "owner " + owner;
@@ -586,6 +586,9 @@ public static class HfText
     public const string VisionNone = "none (text only: no 👁️, pictures can't be read)";
 
     public const string DrafterNone = "none (no speed-up, nothing to download)";
+
+    /// <summary>A second quant's Vision, Drafter and Sampling (2026-12-11, review #5): the repository's builds share them, so they show locked. Pinned.</summary>
+    public const string SharedNote = "shared with this repo's builds in your catalog";
 
     /// <summary>A shared projector or drafter <c>_shared</c> holds already: it downloads nothing. Pinned.</summary>
     public const string OnDisk = "already on disk";

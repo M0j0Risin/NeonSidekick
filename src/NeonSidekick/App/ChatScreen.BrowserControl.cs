@@ -44,7 +44,7 @@ internal sealed partial class ChatScreen
         // The fetcher's judgement with its addresses (2026-12-10, review #14): a lookup that failed is told from one that passed.
         _browserNavigation = new BrowserNavigationGate(() => NetworkMode.Resolve(_effective()),
             (host, reach, token) => _web.Fetcher.AdmitAsync(host, WebAccess.Options(_effective()) with { Reach = reach }, token),
-            IsOwnPage, _time);
+            IsOwnPage, () => _webUiController.Port, _time);   // a name on the Web UI's port looked up in every mode (2026-12-11, review #9)
         return new BrowserControl(new BrowserControlHooks
         {
             Driver = driver,
@@ -96,10 +96,12 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        string site = BrowserControl.SiteKey(url);
         foreach (string? address in new[] { WebUi.WebUiHttpsSetting.Address(_effective().WebUiHttpsAddress), _ownHttpsAddress })
         {
-            if (address is not null && Uri.TryCreate(address, UriKind.Absolute, out var https) && string.Equals(BrowserControl.SiteKey(https), site, StringComparison.Ordinal))
+            // The host, and the port unless both are their scheme's own: the address's http twin is the Web UI too (SiteKey carries the scheme since
+            // 2026-12-11, review #38).
+            if (address is not null && Uri.TryCreate(address, UriKind.Absolute, out var https) && string.Equals(https.IdnHost, url.IdnHost, StringComparison.OrdinalIgnoreCase)
+                && (https.Port == url.Port || (https.IsDefaultPort && url.IsDefaultPort)))
             {
                 return true;
             }

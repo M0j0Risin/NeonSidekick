@@ -188,11 +188,39 @@ public static class SamplingCards
 
     /// <summary>Why a set's values are out of the cards' ranges, or null (internal since 2026-12-10, review #63: your catalog's own cards are held to them too).</summary>
     internal static string? RangeProblem(LlmSamplingEntry set) =>
-        set.Temperature is < 0 or > 2 ? "temperature must be 0 to 2"
-        : set.TopP is < 0 or > 1 ? "top_p must be 0 to 1"
-        : set.TopK is < 0 ? "top_k must be 0 or more"
-        : set.MinP is < 0 or > 1 ? "min_p must be 0 to 1"
+        Out(SamplingKey.Temperature, set.Temperature) ? "temperature must be 0 to 2"
+        : Out(SamplingKey.TopP, set.TopP) ? "top_p must be 0 to 1"
+        : Out(SamplingKey.TopK, set.TopK) ? "top_k must be 0 or more"
+        : Out(SamplingKey.MinP, set.MinP) ? "min_p must be 0 to 1"
         : null;
+
+    private static bool Out(SamplingKey key, double? value) => value is { } v && InCardRange(key, v) != v;
+
+    /// <summary>
+    /// <paramref name="value"/> as a card may hold it (2026-12-11, review #13: an <c>/hf</c> install saved what the wider server ranges took, and the
+    /// catalog then refused its own file): in range as it is; <c>top_k</c> -1 as 0 (both mean off); anything else (temperature over 2, NaN) null, dropped.
+    /// </summary>
+    internal static double? InCardRange(SamplingKey key, double value) => key switch
+    {
+        SamplingKey.Temperature => value is >= 0 and <= 2 ? value : null,
+        SamplingKey.TopP or SamplingKey.MinP => value is >= 0 and <= 1 ? value : null,
+        SamplingKey.TopK => value == -1 ? 0 : value >= 0 ? value : null,
+        _ => double.IsFinite(value) ? value : null,
+    };
+
+    /// <summary>A card's four values held to <see cref="InCardRange"/> in place (none of its others are a card's). Idempotent; null is left alone.</summary>
+    internal static void ClampToCard(LlmSamplingEntry? set)
+    {
+        if (set is null)
+        {
+            return;
+        }
+
+        set.Temperature = set.Temperature is { } t ? InCardRange(SamplingKey.Temperature, t) : null;
+        set.TopP = set.TopP is { } p ? InCardRange(SamplingKey.TopP, p) : null;
+        set.TopK = set.TopK is { } k && InCardRange(SamplingKey.TopK, k) is { } kept ? (int)kept : null;
+        set.MinP = set.MinP is { } m ? InCardRange(SamplingKey.MinP, m) : null;
+    }
 
     /// <summary>
     /// An id as the rules read it: lower-cased, its owner or path cut (<c>Qwen/Qwen3-8B</c>, <c>C:\models\x.gguf</c>), a <c>.gguf</c> end cut.
