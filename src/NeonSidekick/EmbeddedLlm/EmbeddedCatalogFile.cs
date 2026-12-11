@@ -119,6 +119,13 @@ public sealed class CatalogRepoFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Nvfp4 { get; set; }
 
+    /// <summary>
+    /// An uncensored model (2026-12-10, the user's pick): written by an <c>/hf</c> install when the repository's id or tags say so (the tags aren't
+    /// kept); true only, left out otherwise. A name or repository with one of <see cref="EmbeddedModelCatalog.UncensoredStems"/> needs none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Uncensored { get; set; }
+
     /// <summary>Why a file was left out, a projector picked, a sampling chosen: developers' notes, never read by the app.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Notes { get; set; }
@@ -259,6 +266,7 @@ public static partial class EmbeddedCatalogFile
                     Nvfp4 = (build.Nvfp4 ?? file.Nvfp4) == true,
                     Parts = parts,
                     BuildRevision = build.Revision,
+                    UncensoredFlag = file.Uncensored == true,
                 });
             }
         }
@@ -368,6 +376,10 @@ public static partial class EmbeddedCatalogFile
             }
 
             entry.Builds = [.. kept, .. entry.Builds];
+            if (existing.Uncensored == true)
+            {
+                entry.Uncensored = true;   // 2026-12-10: once said, kept, whichever install said it
+            }
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

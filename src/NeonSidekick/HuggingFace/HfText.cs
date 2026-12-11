@@ -59,8 +59,8 @@ public static class HfText
         "feature-extraction", "sentence-similarity",
     };
 
-    /// <summary>The stems that mark a repo uncensored, in its id or tags. Pinned.</summary>
-    public static readonly IReadOnlyList<string> UncensoredStems = ["abliterat", "uncensor", "heretic"];
+    /// <summary>The stems that mark a repo uncensored, in its id or tags: <see cref="EmbeddedLlm.EmbeddedModelCatalog.UncensoredStems"/>, their one home since 2026-12-10.</summary>
+    public static IReadOnlyList<string> UncensoredStems => EmbeddedLlm.EmbeddedModelCatalog.UncensoredStems;
 
     /// <summary>
     /// The licenses that read as open (checked live, 2026-12-05: the top 100 GGUF repos had apache-2.0, mit, other, none, cc-by-4.0 and
@@ -143,7 +143,7 @@ public static class HfText
     /// The Files tab's stop keys, for the cursor's hint (2026-12-06: the quant cursor drawn at last; later that day Enter is the copy's one key,
     /// <c>q</c> retired, the user's ask, the word the button's). Pinned.
     /// </summary>
-    public const string FileStopKeys = "Enter = open · Alt + i install · a ask · k KV · v VRAM · b budget · o open";   // the settings row and open since 2026-12-09 (Items #10, #15)
+    public const string FileStopKeys = "Enter = open · Alt + i install · a ask · k KV · b budget · o open";   // the settings row and open since 2026-12-09 (Items #10, #15); no VRAM only since 2026-12-10
 
     // ── Failures ───────────────────────────────────────────────────────────
 

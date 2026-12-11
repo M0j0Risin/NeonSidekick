@@ -413,7 +413,7 @@ public sealed class HfMenuTests
         Assert.Equal(["Quant", "Size", "Context (8-bit)", "", "File"], HfText.QuantHeading("Context (8-bit)"));
         Assert.Equal("4 files", HfText.FileCount(4));
         Assert.Equal("1 file", HfText.FileCount(1));
-        Assert.Equal("Enter = open · Alt + i install · a ask · k KV · v VRAM · b budget · o open", HfText.FileStopKeys);
+        Assert.Equal("Enter = open · Alt + i install · a ask · k KV · b budget · o open", HfText.FileStopKeys);   // no VRAM only since 2026-12-10
         Assert.Equal("⧉  copy", HfText.CopyButton);
     }
 

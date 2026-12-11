@@ -127,17 +127,34 @@ public sealed class SelfHostedServersTests
         Assert.Equal(Llm.Anthropic.ClaudeApi.ServerName, LlmServer.NameFor(Llm.Anthropic.ClaudeApi.BaseUrl, null, "mine"));
     }
 
+    /// <summary>
+    /// The name column widens to fit (2026-12-10, the user's pick; cut to 15 cells from 2026-12-09): a section's names show whole, two cells before their
+    /// URL, every URL of the section in one column; 15 stays the floor; another section's URLs don't move.
+    /// </summary>
     [Fact]
-    public void ServerLabel_CutsALongName_To15Cells_AndTheUrlStaysPut()
+    public void ServerLabels_ShowALongNameWhole_AndItsSectionsUrlsLineUp()
     {
-        string studio = SettingsMenu.ServerLabel(new LlmServer(new Uri("http://127.0.0.1:1234/v1"), "LM Studio", new ProbeResult(true, ["m"], "1 chat model")));
-        string longName = SettingsMenu.ServerLabel(new LlmServer(new Uri("http://127.0.0.1:1234/v1"), new string('n', 32), new ProbeResult(true, ["m"], "1 chat model")));
-        string wide = SettingsMenu.ServerLabel(new LlmServer(new Uri("http://127.0.0.1:1234/v1"), "サーバーのなまえです", new ProbeResult(true, ["m"], "1 chat model")));
-        int at = studio.IndexOf("http", StringComparison.Ordinal);
-        Assert.Equal(at, longName.IndexOf("http", StringComparison.Ordinal));
-        Assert.Contains(new string('n', 14) + "…", longName);
-        Assert.Contains("…", wide);
-        Assert.Contains("[[red]]x[[/]]", SettingsMenu.ServerLabel(new LlmServer(new Uri("http://127.0.0.1:1234/v1"), "[red]x[/]", new ProbeResult(true, ["m"], "1 chat model"))));
+        static LlmServer Row(string name, int port = 1234) => new(new Uri("http://127.0.0.1:" + port + "/v1"), name, new ProbeResult(true, ["m"], "1 chat model"));
+        static string Plain(string markup) => Spectre.Console.Markup.Remove(markup);
+        static int UrlAt(string label) => UI.TextCells.Width(label[..label.IndexOf("http", StringComparison.Ordinal)]);
+        string longName = new('n', 32);
+        const string Wide = "サーバーのなまえです";
+        var openAi = new LlmServer(Llm.Anthropic.ClaudeApi.BaseUrl, Llm.Anthropic.ClaudeApi.ServerName, new ProbeResult(true, ["m"], "1 chat model"));
+        var labels = SettingsMenu.ServerLabels([Row("LM Studio"), Row(longName, 1235), Row(Wide, 1236), Row("LM Studio (remote)", 1237), openAi], headed: true).Select(Plain).ToList();
+
+        Assert.StartsWith(longName + "  http", labels[1], StringComparison.Ordinal);
+        Assert.Contains(Wide, labels[2], StringComparison.Ordinal);
+        Assert.Contains("LM Studio (remote)", labels[3], StringComparison.Ordinal);
+        Assert.All(labels.Take(4), l => Assert.Equal(UrlAt(labels[1]), UrlAt(l)));
+        Assert.DoesNotContain(labels, l => l.Contains('…', StringComparison.Ordinal));
+        Assert.Equal(SettingsMenu.ServerNameWidth, UrlAt(labels[4]));   // Frontier, headed: its own column, untouched
+
+        // 15 stays the floor: short names pad to it, as before.
+        Assert.StartsWith("LM Studio".PadRight(SettingsMenu.ServerNameWidth) + "http", Plain(SettingsMenu.ServerLabels([Row("LM Studio")])[0]), StringComparison.Ordinal);
+        // The bare form widens for its own name; the renderer's guard still cuts a name past the column it's given.
+        Assert.StartsWith(longName + "  http", Plain(SettingsMenu.ServerLabel(Row(longName))), StringComparison.Ordinal);
+        Assert.StartsWith("nnnnnnn…  http", Plain(SettingsMenu.ServerLabel(Row(longName), 0, 0, nameWidth: 10)), StringComparison.Ordinal);
+        Assert.Contains("[[red]]x[[/]]", SettingsMenu.ServerLabel(Row("[red]x[/]")));
     }
 
     [Fact]

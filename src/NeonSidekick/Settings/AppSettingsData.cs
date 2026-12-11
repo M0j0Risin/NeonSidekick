@@ -3384,10 +3384,10 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// Where a link the model opens goes (later still on 2026-10-13, the user's ask and name): one of <see cref="Web.OpenLinksIn.Names"/> —
-    /// <c>default-browser</c> (the default: the user's own browser, as before) or <c>browser-window</c> (the app's Browser window, one page
+    /// <c>default-browser</c> (the user's own browser) or <c>browser-window</c> (the default since 2026-12-10, the user's call: the app's Browser window, one page
     /// at a time; the default browser when no window can be had now: headless, macOS, no WebView2 runtime, a bot check waiting in it), or
     /// (2026-12-09, the twinkling-stream plan's Item #3) <c>browser-control</c>: the window, and the model reads and uses the page there with the
-    /// <c>browser_*</c> tools, asking per site. <c>open_url</c> alone follows it (the user's call); the other links the app opens keep the default browser. Read at each call;
+    /// <c>browser_*</c> tools, asking per site. <c>open_url</c> and <c>/webui browser</c> (Ctrl+W) follow it; the other links the app opens keep the default browser. Read at each call;
     /// anything else reads as <see cref="Web.OpenLinksIn.Default"/>. No variable.
     /// </summary>
     public string WebOpenLinksIn { get; set; } = Web.OpenLinksIn.Default;

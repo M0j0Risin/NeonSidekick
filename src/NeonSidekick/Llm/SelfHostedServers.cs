@@ -25,7 +25,7 @@ public static class SelfHostedServers
 
     /// <summary>
     /// A typed or saved URL in the list's form: one <c>/v1</c> at the end (rule 1), the host lowercased (rule 4); with <paramref name="addScheme"/>
-    /// (the editor and <c>Type a URL…</c>) a URL typed without a scheme gets <c>http://</c> (rule 2). Throws <see cref="ArgumentException"/> as
+    /// (the list's Add and <c>/server &lt;url&gt;</c>) a URL typed without a scheme gets <c>http://</c> (rule 2). Throws <see cref="ArgumentException"/> as
     /// <see cref="LlmEndpoint.NormalizeBaseUrl(string)"/> does.
     /// </summary>
     public static Uri Normalize(string raw, bool addScheme = false)

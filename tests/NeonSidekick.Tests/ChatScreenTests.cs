@@ -2085,7 +2085,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains(SettingsMenu.ServerTitle, output);
-        Assert.Contains(LlmServerText.TypeUrlRow, output);
+        Assert.DoesNotContain("Type a URL", output);   // gone 2026-12-10 (the user's ask): the manager's Add reads one
         Assert.Contains(LlmServerText.ManageRow, output);
         Assert.Equal("http://127.0.0.1:1234", _settings.Current.LlmUrl);
         Assert.NotNull(_session.Endpoint);

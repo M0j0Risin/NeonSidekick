@@ -7,9 +7,10 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The fit panes' settings row (2026-12-09, Items #2, #4 and #15, the user's asks): on <c>/server</c> and the catalog, Alt+K, Alt+V and Alt+B open
-/// <i>Embedded KV cache</i>'s picker, <i>Embedded VRAM only</i>'s on/off and <i>Embedded VRAM budget</i>'s typed slot, saving through the row's own
-/// step; a save is reported for the reload. The startup picker has no settings row. The catalog types to filter.
+/// The fit panes' settings row (2026-12-09, Items #2, #4 and #15, the user's asks): on <c>/server</c> and the catalog, Alt+K and Alt+B open
+/// <i>Embedded KV cache</i>'s picker and <i>Embedded VRAM budget</i>'s typed slot, saving through the row's own step; a save is reported for the
+/// reload. <i>Embedded VRAM only</i> left the row on 2026-12-10 (the user's asks): Alt+V does nothing there. The startup picker has no settings
+/// row. The catalog types to filter.
 /// </summary>
 public partial class SettingsMenuTests
 {
@@ -34,7 +35,7 @@ public partial class SettingsMenuTests
     }
 
     [Fact]
-    public async Task Server_AltV_FlipsVramOnly_AndAltB_TypesTheBudget_ABadOneSavesNothing()
+    public async Task Server_AltV_DoesNothing_AndAltB_TypesTheBudget_ABadOneSavesNothing()
     {
         _console.Profile.Width = 240;
         _console.Profile.Height = 50;
@@ -43,7 +44,7 @@ public partial class SettingsMenuTests
         var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
         bool before = _settings.Current.EmbeddedVramOnly;
 
-        Push(Keys.Alt('v'), Keys.Down, Keys.Enter);  // the on/off picker, the cursor on the saved one: the other
+        Push(Keys.Alt('v'));                         // no VRAM only button since 2026-12-10: nothing opens, nothing is typed
         Push(Keys.Alt('b'), Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("85");
         Push(Keys.Enter);
@@ -52,7 +53,8 @@ public partial class SettingsMenuTests
         Push(Keys.Enter, Keys.Escape);
         Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
 
-        Assert.NotEqual(before, _settings.Current.EmbeddedVramOnly);
+        Assert.Equal(before, _settings.Current.EmbeddedVramOnly);
+        Assert.DoesNotContain("🕳️", Output);
         Assert.Equal(85, _settings.Current.EmbeddedVramBudget);
         Assert.Contains(EmbeddedLlmText.VramBudgetButton(85), Output);
         Assert.Contains(EmbeddedVramBudget.Error, Output);   // 40: its usual error, 85 kept

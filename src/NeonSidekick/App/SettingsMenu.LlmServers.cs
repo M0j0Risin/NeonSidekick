@@ -308,31 +308,6 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// <c>/server</c>'s <see cref="LlmServerText.TypeUrlRow"/> (2026-12-09, Item #6, the user's mockup): an edit slot (<c>🖥️ LLM server › Type a URL</c>),
-    /// the URL's rules and the port search; when no port answers, the reason under the slot and nothing to connect to (the slot asks again). Null on
-    /// Esc.
-    /// </summary>
-    public async Task<Uri?> ReadServerUrlAsync(CancellationToken cancellationToken)
-    {
-        string typed = "";
-        while (true)
-        {
-            var page = new MenuPage(ServerTitle + " › " + LlmServerText.TypeUrlCrumb, [LlmServerText.TypeUrlBand], LlmServerText.TypeUrlHint);
-            if (await EditLineAsync(page, typed, mask: false, cancellationToken, LlmServerText.TypeUrlHint).ConfigureAwait(false) is not InputResult.Submitted submitted
-                || submitted.Text.Trim() is not { Length: > 0 } text)
-            {
-                return null;
-            }
-
-            typed = text;
-            if (await ResolveTypedUrlAsync(text, key: null, cancellationToken, saveOnMiss: false).ConfigureAwait(false) is { } url)
-            {
-                return url;
-            }
-        }
-    }
-
-    /// <summary>
     /// <c>/server &lt;url&gt;</c> without a port (2026-12-09, Item #6, rule 3): the port search; null with the reason said when nothing answers.
     /// A URL with a port, or no probe hook, comes back as it is.
     /// </summary>

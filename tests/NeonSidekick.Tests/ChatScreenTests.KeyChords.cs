@@ -164,7 +164,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CtrlW_OpensTheWebUiInTheDefaultBrowser()
     {
-        WebUiForChords();
+        WebUiForChords(d => d.WebOpenLinksIn = OpenLinksIn.DefaultBrowser);
         StepsWhenIdle(Key(Keys.CtrlW), Line("/exit"));
 
         string output = await RunAsync();

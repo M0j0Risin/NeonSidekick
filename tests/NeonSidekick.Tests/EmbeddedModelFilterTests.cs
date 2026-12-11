@@ -30,8 +30,10 @@ public class EmbeddedModelFilterTests
         Assert.Equal("Alt + s size · o sort · x unc", EmbeddedModelFilter.Keys);   // Alt since 2026-12-09 (Item #11)
         Assert.Equal("Alt + s size · o sort", EmbeddedModelFilter.KeysNoUncensored);
         // /server's (2026-12-09, Item #2): the settings row's keys first on /server itself, x only while an uncensored build is listed.
-        Assert.Equal("Alt + k KV · v VRAM · b budget · s size · o sort · x unc", EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true));
-        Assert.Equal("Alt + k KV · v VRAM · b budget · s size · o sort", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true));
+        // VRAM only off the row since 2026-12-10 (the user's asks); c catalog while the Manage catalog row is there.
+        Assert.Equal("Alt + k KV · b budget · s size · o sort · x unc", EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true));
+        Assert.Equal("Alt + k KV · b budget · s size · o sort", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true));
+        Assert.Equal("Alt + k KV · b budget · c catalog · s size · o sort", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true, catalog: true));
         Assert.Equal(EmbeddedModelFilter.Keys, EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: false));
         Assert.Equal(EmbeddedModelFilter.KeysNoUncensored, EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: false));
         Assert.Equal(2, TextCells.Width(EmbeddedModelFilter.SizeGlyph));
@@ -95,15 +97,37 @@ public class EmbeddedModelFilterTests
         Assert.False(fits.Matches(Model("A", 1_000_000_000)));   // no marks given: nothing passes fits
     }
 
+    /// <summary>
+    /// The widest titles (2026-12-10, Items #7 and #10): one control row or two is decided on these, never the values shown. /server's fits a 120-column
+    /// window (the list less one); the catalog's needs a wider one.
+    /// </summary>
+    [Fact]
+    public void TheWidestButtons_DecideOneControlRowOrTwo()
+    {
+        static IEnumerable<int> Widths(IEnumerable<string> titles) => titles.Select(TextCells.Width);
+        Assert.Equal(Widths(["📏 size: 16GB", "⇅ sort (name)", "⛓️‍💥 uncensored"]), Widths(EmbeddedModelFilter.WidestButtons().Select(b => b.Title)));
+        Assert.Equal(Widths(["📏 size: 16GB", "✓ show: uninstalled", "⇅ sort (name)", "⇉ drafter", "◌ uncensored"]), Widths(EmbeddedModelFilter.WidestButtons(withInstalled: true).Select(b => b.Title)));
+        Assert.Equal("✓ show: uninstalled", EmbeddedModelFilter.WidestButtons(withInstalled: true)[1].Title);
+        Assert.Equal(EmbeddedModelFilter.None.Buttons().Count, EmbeddedModelFilter.WidestButtons().Count);
+        Assert.Equal(EmbeddedModelFilter.None.Buttons(withInstalled: true).Count, EmbeddedModelFilter.WidestButtons(withInstalled: true).Count);
+
+        Assert.True(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(), 119));
+        Assert.False(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(), 80));
+        Assert.False(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(withInstalled: true), 119));
+        Assert.True(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(withInstalled: true), 135));
+    }
+
     [Fact]
     public void TheCatalogsShowButton_StepsAllInstalledUninstalled_AfterTheSize()
     {
         // Later on 2026-09-29 (the user's ask) as a radio pair, the catalog alone (/server keeps the others); one cycling button on I since later on 2026-10-13.
         var buttons = EmbeddedModelFilter.None.Buttons(withInstalled: true);
-        Assert.Equal(["size: any", "show: all", "⇅ sort (name)", "⇉ drafter", "◌ uncensored"], buttons.Select(b => b.Title));
+        Assert.Equal(["📏 size: any", "✓ show: all", "⇅ sort (name)", "⇉ drafter", "◌ uncensored"], buttons.Select(b => b.Title));   // 📏 and ✓ since 2026-12-10
+        Assert.Equal("✓", EmbeddedModelFilter.ShowGlyph);
+        Assert.Equal(NeonSidekick.HuggingFace.HfText.InstalledGlyph, EmbeddedModelFilter.ShowGlyph);
         Assert.Equal(new char?[] { 's', 'i', 'o', 'd', 'x' }, buttons.Select(b => b.Key));
         Assert.Equal(3, EmbeddedModelFilter.None.Buttons().Count);
-        Assert.Equal("Alt + k KV · v VRAM · b budget · s size · i show · o sort · d drafter · x unc", EmbeddedModelFilter.CatalogKeys);
+        Assert.Equal("Alt + k KV · b budget · s size · i show · o sort · d drafter · x unc", EmbeddedModelFilter.CatalogKeys);
         Assert.Equal([true, false, null], new bool?[] { null, true, false }.Select(EmbeddedModelFilter.NextInstalled));
         Assert.Equal(["show: all", "show: installed", "show: uninstalled"], new bool?[] { null, true, false }.Select(EmbeddedModelFilter.ShowButton));
 
@@ -112,7 +136,7 @@ public class EmbeddedModelFilterTests
         Assert.Equal([false, true, false, false, false], installed.Buttons(withInstalled: true).Select(b => b.On));
         var uninstalled = installed.Press(1, false, withInstalled: true);
         Assert.Equal(new EmbeddedModelFilter(null, false, false), uninstalled);
-        Assert.Equal("show: uninstalled", uninstalled.Buttons(withInstalled: true)[1].Title);
+        Assert.Equal("✓ show: uninstalled", uninstalled.Buttons(withInstalled: true)[1].Title);
         Assert.Equal(EmbeddedModelFilter.None, uninstalled.Press(1, false, withInstalled: true));   // round to all
         Assert.Equal(new EmbeddedModelFilter(8, true, false), uninstalled.Press(0, false, withInstalled: true).Press(4, false, withInstalled: true));   // the others left be
         Assert.Equal(EmbeddedModelFilter.None.Press(1, false), EmbeddedModelFilter.None.Press(1, false, withInstalled: false));   // without the show button index 1 is sort
@@ -147,7 +171,12 @@ public class EmbeddedModelFilterTests
         Assert.NotEmpty(uncensored);
         Assert.All(uncensored, m => Assert.True(m.Repository.Contains("HauhauCS", StringComparison.Ordinal) || m.Repository.StartsWith("TrevorJS/", StringComparison.Ordinal), m.Id));   // HauhauCS's builds, and TrevorJS's Muse Glimmer since 2026-11-06
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Repository.StartsWith("HauhauCS/", StringComparison.Ordinal)), m => Assert.True(m.Uncensored, m.Id));
-
+        // The stems' rule (2026-12-10) leaves the built-ins as they were: the nine repositories' twelve builds, no other.
+        Assert.Equal(
+            ["gemma-4-12b-qat-uncensored", "gemma-4-26b-a4b-qat-uncensored", "gemma-4-26b-a4b-uncensored", "gemma-4-26b-a4b-uncensored-q5", "gemma-4-26b-a4b-uncensored-q6",
+             "gemma-4-31b-qat-uncensored", "gemma-4-e2b-uncensored", "gemma-4-e4b-uncensored", "muse-glimmer-30b-uncensored", "qwen3.6-35b-a3b-uncensored",
+             "qwen3.8-27b-uncensored", "qwen3.8-27b-uncensored-q5"],
+            uncensored.Select(m => m.Id).Order(StringComparer.Ordinal));
 
         var filter = new EmbeddedModelFilter(null, true);
         Assert.True(filter.Matches(Model("B Uncensored", 1_000_000_000)));
@@ -162,6 +191,25 @@ public class EmbeddedModelFilterTests
         Assert.True(small.Matches(Model("B Uncensored", 5_000_000_000)));
         Assert.False(small.Matches(Model("B Uncensored", 9_000_000_000)));
         Assert.False(small.Matches(Model("B", 5_000_000_000)));
+    }
+
+    /// <summary>
+    /// One rule everywhere (2026-12-10, the user's ask): any stem, any case, in the name, the id or the repository, or the saved flag; the stems'
+    /// one home is the catalog's, and <c>/hf</c>'s list is the same one.
+    /// </summary>
+    [Fact]
+    public void Uncensored_ReadsTheStems_InTheNameIdOrRepository_AnyCase_OrTheFlag()
+    {
+        Assert.Equal(["abliterat", "uncensor", "heretic"], EmbeddedModelCatalog.UncensoredStems);
+        Assert.Same(EmbeddedModelCatalog.UncensoredStems, NeonSidekick.HuggingFace.HfText.UncensoredStems);
+
+        var plain = Model("Acme 7B", 1_000_000_000);
+        Assert.False(plain.Uncensored);
+        Assert.True((plain with { Repository = "someone/Acme-7B-abliterated-GGUF" }).Uncensored);
+        Assert.True(Model("Acme 7B Heretic", 1_000_000_000).Uncensored);
+        Assert.True((plain with { Id = "acme-7b-uncensored" }).Uncensored);
+        Assert.True((plain with { UncensoredFlag = true }).Uncensored);
+        Assert.False(EmbeddedModelCatalog.SaysUncensored(null));
     }
 
     [Fact]

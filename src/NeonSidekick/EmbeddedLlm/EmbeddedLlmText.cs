@@ -45,11 +45,11 @@ public static class EmbeddedLlmText
     /// <summary>
     /// A model's row detail in <c>/server</c> and the catalog: <see cref="RowDetail"/> over its size when installed, else over
     /// <paramref name="download"/>, what an install would still fetch (2026-10-06: less than the whole when another build
-    /// brought its shared projector and drafter); the whole model when not given.
+    /// brought its shared projector and drafter); the whole model when not given. No <c>· yours</c> since 2026-12-10 (the user's pick): the
+    /// catalog's 🤗 column (<see cref="YoursGlyph"/>) says it.
     /// </summary>
     public static string ModelDetail(EmbeddedModel model, EmbeddedModelState state, long? download = null) =>
-        RowDetail(state, state.IsInstalled ? EmbeddedModelCatalog.TotalBytes(model) : download ?? EmbeddedModelCatalog.TotalBytes(model))
-        + (model.Yours ? " · " + YoursWord : "");   // yours after the state (2026-12-09, Item #18)
+        RowDetail(state, state.IsInstalled ? EmbeddedModelCatalog.TotalBytes(model) : download ?? EmbeddedModelCatalog.TotalBytes(model));
 
     /// <summary>
     /// The question before installing a 🚫 model (2026-12-09, Item #19, the user's pick: warn, never forbid): the GPU, the settings in force for the view
@@ -71,8 +71,26 @@ public static class EmbeddedLlmText
 
     public static string WontFitYes(long download) => $"Yes, download {ModelStore.SizeLabel(download)}";
 
-    /// <summary>The word a model from your catalog wears in the lists and the bands (Item #18). Pinned.</summary>
-    public const string YoursWord = "yours";
+    /// <summary>
+    /// The word a model from your catalog wears (Item #18, <c>yours</c> until 2026-12-10, the user's word): <c>/server</c>'s band, the catalog's
+    /// legend (<see cref="YoursLegend"/>) and the typed filters, which still take <c>yours</c> too. Pinned.
+    /// </summary>
+    public const string HfWord = "hf";
+
+    /// <summary>The catalog's column for a model from your catalog (2026-12-10, the user's pick): 🤗, <c>/hf</c>'s face, two cells. Pinned.</summary>
+    public const string YoursGlyph = "🤗";
+
+    /// <summary>The 🤗 column's legend, <c>🤗 hf</c>. Pinned.</summary>
+    public const string YoursLegend = YoursGlyph + " " + HfWord;
+
+    /// <summary>
+    /// <c>/server</c>'s row ending the Embedded section (2026-12-10, the user's ask, as <c>⚙️ Manage servers…</c> ends Self-hosted): the catalog's way in,
+    /// the filter row's <c>📦 catalog</c> before. Pinned.
+    /// </summary>
+    public const string ManageCatalogRow = "📦 Manage catalog…";
+
+    /// <summary>The <see cref="ManageCatalogRow"/>'s band. Pinned.</summary>
+    public const string ManageCatalogBand = "Browse, install or remove embedded models";
 
     /// <summary>Forget's row on a model from your catalog (Item #18): its files and its entry go. Pinned.</summary>
     public const string ForgetRow = "Forget (remove from your catalog)";
@@ -86,12 +104,13 @@ public static class EmbeddedLlmText
 
     /// <summary>
     /// <c>/server</c>'s embedded row's detail: the size alone, <c>20.6 GB</c> (2026-12-06, the user's ask: the list holds installed models
-    /// alone, so <c>installed · </c> said nothing). The catalog keeps <see cref="ModelDetail"/>'s state. Pinned.
+    /// alone, so <c>installed · </c> said nothing). The catalog keeps <see cref="ModelDetail"/>'s state. No <c>· yours</c> since 2026-12-10 (the
+    /// user's pick: it pushed that row's size out of line): the band says <see cref="HfWord"/>. Pinned.
     /// </summary>
     public static string InstalledDetail(EmbeddedModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(model)) + (model.Yours ? " · " + YoursWord : "");   // yours (Item #18)
+        return ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(model));
     }
 
     /// <summary>
@@ -130,7 +149,10 @@ public static class EmbeddedLlmText
     /// </remarks>
     /// <para><paramref name="context"/> (2026-12-06, the user's ask: <c>/server</c>'s rows say the context each would get) is a cell of
     /// <paramref name="contextWidth"/> cells, two blanks before it, between the detail's padding and the fit slot; a width of 0 draws none.</para>
-    public static string CapabilityColumns(EmbeddedModel? model, string detail, int detailWidth, FitMark? fit = null, string? context = null, int contextWidth = 0)
+    /// <para><paramref name="yours"/> (2026-12-10, the user's pick: the catalog's alone) adds a last slot, 🤗 (<see cref="YoursGlyph"/>) on a model from your
+    /// catalog, blanks on the others; the caller passes it only while a listed model is yours.</para>
+    public static string CapabilityColumns(EmbeddedModel? model, string detail, int detailWidth, FitMark? fit = null, string? context = null, int contextWidth = 0,
+        bool yours = false)
     {
         if (model is null)
         {
@@ -139,7 +161,8 @@ public static class EmbeddedLlmText
 
         string cell = contextWidth > 0 ? "  " + UI.TextCells.Cell(context ?? "", contextWidth) : "";
         string slots = (cell + (fit is { } mark ? "  " + Two(FitGlyph(mark)) : "")
-            + CapabilitySlots(model.HasMtp, model.Vision, model.ToolCalls, model.Uncensored)).TrimEnd(' ');
+            + CapabilitySlots(model.HasMtp, model.Vision, model.ToolCalls, model.Uncensored)
+            + (yours ? "  " + (model.Yours ? Two(YoursGlyph) : "  ") : "")).TrimEnd(' ');
         return slots.Length == 0 ? "" : new string(' ', Math.Max(0, detailWidth - UI.TextCells.Width(detail ?? ""))) + slots;
     }
 
@@ -256,9 +279,10 @@ public static class EmbeddedLlmText
 
     /// <summary>
     /// The capability part of a legend (2026-12-09, Item #6): the glyphs some shown model carries, in the columns' order; <paramref name="uncensored"/>
-    /// false leaves ⛓️‍💥 out whatever is shown (<c>/server</c>, whose lit button says it, 2026-12-06). Null when none. Pinned.
+    /// false leaves ⛓️‍💥 out whatever is shown (<c>/server</c>, whose lit button says it, 2026-12-06); <paramref name="yours"/> (2026-12-10, the
+    /// catalog's) adds <see cref="YoursLegend"/> when a shown model is from your catalog. Null when none. Pinned.
     /// </summary>
-    public static string? CapabilityLegendOf(IEnumerable<EmbeddedModel> shown, bool uncensored = true)
+    public static string? CapabilityLegendOf(IEnumerable<EmbeddedModel> shown, bool uncensored = true, bool yours = false)
     {
         ArgumentNullException.ThrowIfNull(shown);
         var models = shown.ToList();
@@ -267,6 +291,7 @@ public static class EmbeddedLlmText
         if (models.Any(m => m.Vision)) parts.Add(VisionGlyph + " vision");
         if (models.Any(m => m.ToolCalls)) parts.Add(ToolsGlyph + " tools");
         if (uncensored && models.Any(m => m.Uncensored)) parts.Add(UncensoredGlyph + " uncensored");
+        if (yours && models.Any(m => m.Yours)) parts.Add(YoursLegend);
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
@@ -294,48 +319,42 @@ public static class EmbeddedLlmText
         return given.Count == 0 ? null : string.Join(" · ", given);
     }
 
-    // ── The fit panes' settings row (2026-12-09, Items #2 and #15, the user's picks: KV, VRAM only and VRAM budget set from /server, the catalog and /hf) ──
+    // ── The fit panes' settings row (2026-12-09, Items #2 and #15, the user's picks: KV, VRAM only and VRAM budget set from /server, the catalog and /hf;
+    //    VRAM only off the row since 2026-12-10, the user's asks: set in /settings › Local, the marks still read it) ──
 
     /// <summary>The KV cache button's glyph, the slider (U+1F39A with FE0F). Two cells.</summary>
     public const string KvButtonGlyph = "🎚️";
-
-    /// <summary>The VRAM only button's glyph, the hole (U+1F573 with FE0F, so it draws as emoji). Two cells.</summary>
-    public const string VramOnlyButtonGlyph = "🕳️";
 
     /// <summary>The VRAM budget button's glyph, the target. Two cells.</summary>
     public const string VramBudgetButtonGlyph = "🎯";
 
     /// <summary>The settings buttons' keys, Alt+letter where the pane types to filter or find (Item #11's rule).</summary>
-    public const char KvKey = 'k', VramOnlyKey = 'v', VramBudgetKey = 'b';
+    public const char KvKey = 'k', VramBudgetKey = 'b';
 
     /// <summary>The KV button: <c>🎚️ KV: 8-bit</c>, <c>🎚️ KV: fit 128k</c> (<see cref="KvSettingValue"/>). Pinned.</summary>
     public static string KvButton(string setting, int fitContext) => KvButtonGlyph + " KV: " + KvSettingValue(setting, fitContext);
-
-    /// <summary>The VRAM only button: <c>🕳️ VRAM only: on</c>. Pinned.</summary>
-    public static string VramOnlyButton(bool on) => VramOnlyButtonGlyph + " VRAM only: " + (on ? "on" : "off");
 
     /// <summary>The VRAM budget button: <c>🎯 VRAM budget: 91%</c>, or <c>: off</c>. Pinned.</summary>
     public static string VramBudgetButton(int budget) =>
         VramBudgetButtonGlyph + " VRAM budget: " + (EmbeddedVramBudget.Effective(budget) is var b && b == EmbeddedVramBudget.Off ? EmbeddedVramBudget.OffWord : b.ToString(CultureInfo.InvariantCulture) + "%");
 
     /// <summary>
-    /// The settings row's three buttons over <paramref name="data"/> (the effective settings, or <c>/hf</c>'s compare values), the first starting a row
+    /// The settings row's two buttons (three until 2026-12-10) over <paramref name="data"/> (the effective settings, or <c>/hf</c>'s compare values), the first starting a row
     /// (<see cref="UI.MenuButton.RowStart"/>). Setting buttons show a value and are never lit, but where <paramref name="lit"/> says so (<c>/hf</c>'s
     /// compare values that differ from the saved ones).
     /// </summary>
-    public static IReadOnlyList<UI.MenuButton> SettingsButtons(Settings.AppSettingsData data, (bool Kv, bool VramOnly, bool Budget) lit = default)
+    public static IReadOnlyList<UI.MenuButton> SettingsButtons(Settings.AppSettingsData data, (bool Kv, bool Budget) lit = default)
     {
         ArgumentNullException.ThrowIfNull(data);
         return
         [
             new UI.MenuButton(KvButton(data.EmbeddedKvCache, data.EmbeddedFitContext), KvKey, lit.Kv) { RowStart = true, OnAnyPage = true },
-            new UI.MenuButton(VramOnlyButton(data.EmbeddedVramOnly), VramOnlyKey, lit.VramOnly) { OnAnyPage = true },
             new UI.MenuButton(VramBudgetButton(data.EmbeddedVramBudget), VramBudgetKey, lit.Budget) { OnAnyPage = true },
         ];
     }
 
     /// <summary>How many buttons <see cref="SettingsButtons"/> gives: a press under it is a setting's, one at or past it the filter's.</summary>
-    public const int SettingsButtonCount = 3;
+    public const int SettingsButtonCount = 2;
 
     /// <summary>The catalog's caption when no mark is given, saying why (2026-11-16, #43). Pinned.</summary>
     public static string FitNoneCaption(FitNone why) => why switch

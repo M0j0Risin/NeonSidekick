@@ -16187,7 +16187,7 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            // The catalog's way in and the empty Embedded row (2026-12-09, Item #19): installed rows read from disk after the catalog.
+            // The catalog's way in (2026-12-09, Item #19; 📦 Manage catalog… since 2026-12-10, with nothing installed too): installed rows read from disk after the catalog.
             var choice = await _menu.PickServerAsync(servers, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId,
                 embeddedRows: () => _session.EmbeddedRows(_effective()), embeddedEmpty: EmbeddedOffered && _session.Embedded is { } offered && !offered.Catalog.Any(m => offered.State(m).IsInstalled)).ConfigureAwait(false);
             if (await ServerSettingsSavedAsync(choice, cancellationToken).ConfigureAwait(false) || choice is null)
@@ -16228,7 +16228,7 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            // + Type a URL… and the 401 question (2026-12-09, Item #6): null when the user backed out.
+            // The 401 question (2026-12-09, Item #6): null when the user backed out.
             if (await ResolveServerPickAsync(choice, cancellationToken).ConfigureAwait(false) is not { } ready)
             {
                 return;

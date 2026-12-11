@@ -181,12 +181,12 @@ The servers you run: embedded models, OpenAI-compatible servers and Docker conta
 A model the app downloads and runs itself on llama.cpp's `llama-server`, on Windows x64 and Apple Silicon Macs.
 
 * **Install:** *Install and use* on a model's page downloads it in the background (📥 on the lower rule; a double-click opens `/downloads`), then switches to it; *Install only* stays put. A second one queues behind it.
-* **From `/hf`:** Alt+I on a quant in no catalog reviews and installs it into your catalog; it then reads `yours` here and in `/server`. *Remove* keeps its row, *Forget* drops it.
+* **From `/hf`:** Alt+I on a quant in no catalog reviews and installs it into your catalog; it then wears 🤗 here and reads `hf` in `/server`'s band. *Remove* keeps its row, *Forget* drops it.
 * **Switch:** needs *Embedded servers enabled*; Connect a model's *Download an embedded model* turns it on once your model is ready.
 * **Use:** `/server` and the startup picker list an **Embedded** row per installed model; `/model` picks between them.
 * **Loading:** the status bar shows `🦙 loading <model>`; Esc, Ctrl+C or a double-click on the spinner cancels.
-* **Each row:** the name, quantization, size and state (`installed`, `download`, `partial · 42%`), the context it would get (installed models), a fit mark for this GPU alone (`✅` fits, `⚠️` small context only, `🚫` won't fit, `🐢` partly on the CPU), then ⚡ a drafter, 👁️ images, 🛠️ tool calls, ⛓️‍💥 uncensored.
-* **Above the rows** (here, on `/server` and on `/hf`'s Files tab): a settings row (*Embedded KV cache*, *Embedded VRAM only*, *Embedded VRAM budget*), the filter buttons, and a legend of the marks shown with the GPU's size.
+* **Each row:** the name, quantization, size and state (`installed`, `download`, `partial · 42%`), the context it would get (installed models), a fit mark for this GPU alone (`✅` fits, `⚠️` small context only, `🚫` won't fit, `🐢` partly on the CPU), then ⚡ a drafter, 👁️ images, 🛠️ tool calls, ⛓️‍💥 uncensored, 🤗 installed from `/hf`.
+* **Layout** (here, on `/server` and on `/hf`'s Files tab): one control row above the rows, *Embedded KV cache* and *Embedded VRAM budget* then the filter buttons (two rows in a narrow window). Below the rows, a legend of the marks shown and the GPU's size (on `/server`, the size is on the Embedded heading).
 * **Buttons** filter by size (any, `fits` when the GPU is read, up to 8 GB, up to 16 GB) and installed or not, sort by name or size, and filter by drafter; uncensored builds show only under **uncensored**. Typing filters the rows; the model in use is marked. Keys: [Pane keys](INTERFACE.md#pane-keys).
 * **The catalog opens on `fits`** when the GPU is read, or on `any` when the model in use isn't marked ✅ or ⚠️, so its row shows. The marks follow *Embedded KV cache*.
 
@@ -544,7 +544,7 @@ The tools most profiles use, and the pane's own options.
 | Web browser botcheck window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
 | Web browser home page | Where the Browser window's home button and a bare `/browser` go: an address (`example.com`, `localhost:3000`), or empty for a blank page. | empty |
 | Web browser privacy | `keep-history` keeps the Browser window's visited pages for its history menu; `clear-history` clears them on close. Cookies and sign-ins stay (`/browser clear all` removes them). | `clear-history` |
-| Web browser open | Where `open_url` links go: `default-browser`, `browser-window` (the app's Browser window, one page at a time; else the default browser), or `browser-control` (the window, and the model drives it: [TOOLS.md](TOOLS.md#driving-the-browser-window)). A YouTube link follows *YouTube open links in*. | `default-browser` |
+| Web browser open | Where `open_url` links go: `default-browser`, `browser-window` (the app's Browser window, one page at a time; else the default browser), or `browser-control` (the window, and the model drives it: [TOOLS.md](TOOLS.md#driving-the-browser-window)). A YouTube link follows *YouTube open links in*. | `browser-window` |
 | Web browser network mode | Where a fetch may reach: `internet` (public addresses), `lan` (the app's computer and the LAN, its adapters' prefixes included) or `both`. Under `browser-control`, a local page asks instead ([TOOLS.md](TOOLS.md#driving-the-browser-window)). | `internet` |
 | Web search method | `metasearch` (built in: asks the engines in *Web metasearch engines*, never opens a bot check, skips an engine that refuses) or `searxng`. A profile keeps its saved method; the old `duckduckgo` reads as `metasearch`. | `metasearch` |
 | Web search max results | Hits per search (1–20). | 20 |

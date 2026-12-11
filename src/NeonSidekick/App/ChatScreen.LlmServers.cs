@@ -6,8 +6,8 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// The saved LLM servers on the screen (2026-12-09, the twinkling-stream plan's Item #6): <c>/server</c>'s two Self-hosted action rows
-/// (<see cref="LlmServerText.TypeUrlRow"/>, <see cref="LlmServerText.ManageRow"/>), the 401 question (a key asked, tried, and saved on the server's
+/// The saved LLM servers on the screen (2026-12-09, the twinkling-stream plan's Item #6): <c>/server</c>'s Self-hosted action row
+/// (<see cref="LlmServerText.ManageRow"/>; <c>+ Type a URL…</c> went 2026-12-10, the user's ask: the manager's Add reads one), the 401 question (a key asked, tried, and saved on the server's
 /// entry only once accepted), a server joining the list once used, an older profile's pending key reaching the first one that joins, and
 /// <c>LLM URL</c>'s Enter opening the picker from the settings pane.
 /// </summary>
@@ -109,28 +109,12 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A <c>/server</c> pick made ready to connect (2026-12-09, Item #6): <see cref="LlmServerText.TypeUrlRow"/> reads a URL (its rules and port search)
-    /// and asks it; a self-hosted server that answered 401 or 403 asks for its key (<see cref="AskKeyForAsync"/>). Null when the user backed out:
-    /// nothing saved, the server in use kept.
+    /// A <c>/server</c> pick made ready to connect (2026-12-09, Item #6): a self-hosted server that answered 401 or 403 asks for its key
+    /// (<see cref="AskKeyForAsync"/>). Null when the user backed out: nothing saved, the server in use kept.
     /// </summary>
     private async Task<LlmServer?> ResolveServerPickAsync(LlmServer choice, CancellationToken cancellationToken)
     {
         var picked = choice;
-        if (ReferenceEquals(choice, SettingsMenu.TypeUrlServerRow))
-        {
-            if (await _menu.ReadServerUrlAsync(cancellationToken).ConfigureAwait(false) is not { } url)
-            {
-                return null;
-            }
-
-            picked = await _transcript.WithSpinnerAsync(ServerSearchLabel, () => _session.ProbeServerAsync(url, _effective(), cancellationToken)).ConfigureAwait(false);
-            DrainDiagnostics();
-            if (!picked.Result.Exists)
-            {
-                _transcript.Warning(SettingsMenu.ServerNotAnsweringWarning(picked.BaseUrl, picked.Result.Detail));
-            }
-        }
-
         if (!picked.Result.NeedsKey || !SelfHostedServers.IsSelfHosted(picked.BaseUrl))
         {
             return picked;

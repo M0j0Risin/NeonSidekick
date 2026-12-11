@@ -94,7 +94,7 @@ Elsewhere:
 
 | Command | What it does |
 |---|---|
-| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *+ Type a URL…* and *⚙️ Manage servers…* end the Self-hosted list. A word picks that kind; Docker servers are Windows only. |
+| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *⚙️ Manage servers…* ends the Self-hosted list (add a server there), *📦 Manage catalog…* the Embedded list. A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. |
 | `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |

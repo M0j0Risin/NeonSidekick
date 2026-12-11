@@ -15,19 +15,20 @@ public sealed class FitBlockTests
     [Fact]
     public void TheSettingsButtons_ShowTheValues_NeverLit_TheFirstStartsARow()
     {
+        // KV and VRAM budget since 2026-12-10 (the user's asks: VRAM only off the fit panes, set in /settings).
         var data = new AppSettingsData { EmbeddedKvCache = "8-bit", EmbeddedVramOnly = true, EmbeddedVramBudget = 91 };
         var buttons = EmbeddedLlmText.SettingsButtons(data);
 
-        Assert.Equal(["🎚️ KV: 8-bit", "🕳️ VRAM only: on", "🎯 VRAM budget: 91%"], buttons.Select(b => b.Title));
-        Assert.Equal(new char?[] { 'k', 'v', 'b' }, buttons.Select(b => b.Key));
+        Assert.Equal(["🎚️ KV: 8-bit", "🎯 VRAM budget: 91%"], buttons.Select(b => b.Title));
+        Assert.Equal(new char?[] { 'k', 'b' }, buttons.Select(b => b.Key));
         Assert.All(buttons, b => Assert.False(b.On));
         Assert.True(buttons[0].RowStart);
         Assert.Equal(EmbeddedLlmText.SettingsButtonCount, buttons.Count);
         Assert.Equal("🎯 VRAM budget: off", EmbeddedLlmText.VramBudgetButton(0));
-        Assert.Equal("🕳️ VRAM only: off", EmbeddedLlmText.VramOnlyButton(false));
         Assert.StartsWith("🎚️ KV: fit ", EmbeddedLlmText.KvButton("fit", 131072));
-        Assert.All([EmbeddedLlmText.KvButtonGlyph, EmbeddedLlmText.VramOnlyButtonGlyph, EmbeddedLlmText.VramBudgetButtonGlyph], g => Assert.Equal(2, TextCells.Width(g)));
-        Assert.True(EmbeddedLlmText.SettingsButtons(data, (false, true, false))[1].On);   // /hf's compare value lit
+        Assert.All([EmbeddedLlmText.KvButtonGlyph, EmbeddedLlmText.VramBudgetButtonGlyph], g => Assert.Equal(2, TextCells.Width(g)));
+        Assert.True(EmbeddedLlmText.SettingsButtons(data, (false, true))[1].On);   // /hf's compare value lit
+        Assert.DoesNotContain(buttons, b => b.Title.Contains("🕳️", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -63,10 +64,9 @@ public sealed class FitBlockTests
         var effective = HfTestData.Effective();
         effective.EmbeddedKvCache = "16-bit";
         var fit = HfTestData.Fit(effective: effective);
-        var four = fit.With("4-bit", null, vramOnly: false, budget: 85);
+        var four = fit.With("4-bit", null, budget: 85);
 
         Assert.Equal("4-bit", four.Effective.EmbeddedKvCache);
-        Assert.False(four.Effective.EmbeddedVramOnly);
         Assert.Equal(85, four.Effective.EmbeddedVramBudget);
         Assert.Equal("16-bit", fit.Effective.EmbeddedKvCache);
         Assert.Equal(fit.GpuBytes, four.GpuBytes);

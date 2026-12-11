@@ -21,7 +21,7 @@ public enum OpenLinksInKind
 
 /// <summary>
 /// The setting <c>Web browser open</c> since 2026-11-06, the user's wording; <c>Web open links in</c> before that (2026-10-13, the user's ask and name): <c>default-browser</c>, <c>browser-window</c> or (2026-12-09, Item #3) <c>browser-control</c>, the
-/// <see cref="Viewer.BrowserPrivacy"/> shape. It moves <c>open_url</c> alone (the user's call): the file tool <c>open</c>, the video
+/// <see cref="Viewer.BrowserPrivacy"/> shape. It moves <c>open_url</c> and <c>/webui browser</c> (Ctrl+W): the file tool <c>open</c>, the video
 /// window's links, <c>/docker</c>'s port links and the Browser window's own open-in-default button keep the default browser. Under
 /// <c>browser-window</c> a link goes to the Browser window when one can be had now, else to the default browser with the reason
 /// (headless, macOS, no WebView2 runtime, a bot check waiting in it). Under <c>browser-control</c> the link goes to the window too and the model
@@ -34,8 +34,11 @@ public static class OpenLinksIn
     public const string BrowserWindow = "browser-window";
     public const string BrowserControl = "browser-control";
 
-    /// <summary>The user's default browser, as before the setting: the compiled default, pinned by <c>AppSettingsTests</c>.</summary>
-    public const string Default = DefaultBrowser;
+    /// <summary>
+    /// The Browser window, the compiled default since 2026-12-10 (the user's call; <c>default-browser</c> before): where no window can be had
+    /// (headless, macOS before 14, no WebView2, a bot check waiting) the link still goes to the default browser with the reason. Pinned.
+    /// </summary>
+    public const string Default = BrowserWindow;
 
     /// <summary>The choices in menu order.</summary>
     public static readonly string[] Names = { DefaultBrowser, BrowserWindow, BrowserControl };
@@ -91,6 +94,7 @@ public static class OpenLinksIn
             DiagnosticLog.Warn(Category, $"{nameof(AppSettingsData.WebOpenLinksIn)}='{effective.WebOpenLinksIn}' is not one of {string.Join(", ", Names)}. Using {Default}.");
         }
 
-        return OpenLinksInKind.DefaultBrowser;
+        TryParse(Default, out var fallback);
+        return fallback;
     }
 }

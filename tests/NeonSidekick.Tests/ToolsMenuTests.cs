@@ -1958,7 +1958,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.WebTools);
         // The twelve rows padded to the tab's own column (30 since the metasearch Brave API key's row, 2026-11-07; 29 since the botcheck window's row, 2026-10-13), the toggle's notice on the status line under the strip.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                     on\n  Web browser mode              auto\n  Web browser path              (auto: msedge.exe)\n  Web browser botcheck window   ask\n  Web browser home page         (blank page)\n  Web browser privacy           clear-history\n  Web browser open              default-browser\n  Web browser network mode      internet\n  Web search method             metasearch\n  Web search max results        20 results\n  Web metasearch engines        all\n  Web metasearch safe search    off\n  Web metasearch Brave API key  (none)\n  Web SearXNG URL               (not set)\n  Web download max (MB)         50 MB\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                     on\n  Web browser mode              auto\n  Web browser path              (auto: msedge.exe)\n  Web browser botcheck window   ask\n  Web browser home page         (blank page)\n  Web browser privacy           clear-history\n  Web browser open              browser-window\n  Web browser network mode      internet\n  Web search method             metasearch\n  Web search max results        20 results\n  Web metasearch engines        all\n  Web metasearch safe search    off\n  Web metasearch Brave API key  (none)\n  Web SearXNG URL               (not set)\n  Web download max (MB)         50 MB\n"), 100);
         Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Web tools: off\n" + Heading("── Web") + "\n▸ Web tools                     off\n", Output);
         pane.Dispose();
     }
@@ -1977,7 +1977,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.WebTools);
         // The twelve rows padded to the tab's own column (30 since the metasearch Brave API key's row, 2026-11-07; 29 since the botcheck window's row, 2026-10-13), the toggle's notice on the status line under the strip.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                     on\n  Web browser mode              auto\n  Web browser path              " + SettingsMenu.AutoBrowserLabel(FakeBrowserPath) + "\n  Web browser botcheck window   ask\n  Web browser home page         (blank page)\n  Web browser privacy           clear-history\n  Web browser open              default-browser\n  Web browser network mode      internet\n  Web search method             metasearch\n  Web search max results        20 results\n  Web metasearch engines        all\n  Web metasearch safe search    off\n  Web metasearch Brave API key  (none)\n  Web SearXNG URL               (not set)\n  Web download max (MB)         50 MB\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                     on\n  Web browser mode              auto\n  Web browser path              " + SettingsMenu.AutoBrowserLabel(FakeBrowserPath) + "\n  Web browser botcheck window   ask\n  Web browser home page         (blank page)\n  Web browser privacy           clear-history\n  Web browser open              browser-window\n  Web browser network mode      internet\n  Web search method             metasearch\n  Web search max results        20 results\n  Web metasearch engines        all\n  Web metasearch safe search    off\n  Web metasearch Brave API key  (none)\n  Web SearXNG URL               (not set)\n  Web download max (MB)         50 MB\n"), 100);
         Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Web tools: off\n" + Heading("── Web") + "\n▸ Web tools                     off\n", Output);
         pane.Dispose();
     }
@@ -2338,18 +2338,18 @@ public partial class ToolsMenuTests : IDisposable
     [Fact]
     public async Task OnThePane_WebOpenLinksIn_IsUnderThePrivacy_APicker()
     {
-        // Later still on 2026-10-13 (the user's ask and name): default-browser, the default, or browser-window.
+        // Later still on 2026-10-13 (the user's ask and name): default-browser or browser-window, the default since 2026-12-10.
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.WebTabTitle));
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // the seventh row: the picker, on default-browser
-        Push(Keys.Down, Keys.Enter);                                                           // browser-window
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // the seventh row: the picker, on browser-window
+        Push(Keys.Up, Keys.Enter);                                                             // default-browser
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(NeonSidekick.Web.OpenLinksIn.BrowserWindow, _settings.Current.WebOpenLinksIn);
-        Assert.Contains("▸ " + Spectre.Console.Markup.Remove(SettingsMenu.WebOpenLinksInLabel(NeonSidekick.Web.OpenLinksIn.DefaultBrowser)) + "\n", Output);
-        Assert.Contains("  · Web browser open: browser-window\n", Output);
+        Assert.Equal(NeonSidekick.Web.OpenLinksIn.DefaultBrowser, _settings.Current.WebOpenLinksIn);
+        Assert.Contains("▸ " + Spectre.Console.Markup.Remove(SettingsMenu.WebOpenLinksInLabel(NeonSidekick.Web.OpenLinksIn.BrowserWindow)) + "\n", Output);
+        Assert.Contains("  · Web browser open: default-browser\n", Output);
         Assert.Equal("Web browser open", SettingsMenu.FieldName(SettingsField.WebOpenLinksIn));
         Assert.False(SettingsMenu.IsToggle(SettingsField.WebOpenLinksIn));
         pane.Dispose();

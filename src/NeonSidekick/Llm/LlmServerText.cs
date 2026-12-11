@@ -11,10 +11,7 @@ public static class LlmServerText
     /// <summary>The setting's and the manager pane's name.</summary>
     public const string ListName = "LLM servers";
 
-    /// <summary>The picker's action row that types a URL.</summary>
-    public const string TypeUrlRow = "+ Type a URL…";
-
-    /// <summary>The picker's action row that opens the manager pane.</summary>
+    /// <summary>The picker's action row that opens the manager pane (the Self-hosted section's one since 2026-12-10: <c>+ Type a URL…</c> went, the user's ask).</summary>
     public const string ManageRow = "⚙️ Manage servers…";
 
     /// <summary>The manager pane's first row.</summary>
@@ -71,15 +68,6 @@ public static class LlmServerText
     /// <summary>The page's action that removes it.</summary>
     public const string RemoveRow = "Remove";
 
-    /// <summary>The edit slot's crumb under <c>/server</c>.</summary>
-    public const string TypeUrlCrumb = "Type a URL";
-
-    /// <summary>The edit slot's band: what it takes.</summary>
-    public const string TypeUrlBand = "A server's address: host:port, with or without http:// and /v1. With no port, the usual ports are tried.";
-
-    /// <summary>The edit slot's hint.</summary>
-    public const string TypeUrlHint = "Enter = connect · Esc = back";
-
     /// <summary>The key slot's hint.</summary>
     public const string KeyHint = "Enter = try it · Esc = back";
 
@@ -107,7 +95,7 @@ public static class LlmServerText
     /// <summary>In the editor, nothing answered: saved with the scheme's port.</summary>
     public static string NothingAnsweredSaved(string url) => $"nothing answered on the usual ports; saved as {url}";
 
-    /// <summary>From <c>Type a URL…</c> or <c>/server &lt;url&gt;</c>, nothing answered: nothing to connect to.</summary>
+    /// <summary>From <c>/server &lt;url&gt;</c>, nothing answered: nothing to connect to.</summary>
     public static string NothingAnswered(string host) => $"Nothing answered on {host}'s usual ports. Add the port (host:port).";
 
     /// <summary>A sentinel typed as a self-hosted server.</summary>

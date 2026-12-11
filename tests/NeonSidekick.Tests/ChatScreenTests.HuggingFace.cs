@@ -89,6 +89,38 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
+    /// <summary>
+    /// The Files tab's order (2026-12-10, the user's ask, as /server's and the catalog's): the header, the settings row (KV and VRAM budget, no VRAM only),
+    /// the table, the side files, then the legend at the bottom after a blank row.
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_TheFilesTab_TheLegendAtTheBottom_TheSettingsRowWithoutVramOnly()
+    {
+        HfFixture();
+        HfSteps(
+            (null, Line("/hf qwen")),
+            (HfRepoId + " ", Key(Keys.Enter)),
+            ("mmproj-F16.gguf", Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        string frame = output[output.LastIndexOf(EmbeddedLlm.EmbeddedLlmText.KvButtonGlyph + " KV: ", StringComparison.Ordinal)..];
+        string settingsRow = frame[..frame.IndexOf('\n', StringComparison.Ordinal)];
+        Assert.Contains(EmbeddedLlm.EmbeddedLlmText.VramBudgetButtonGlyph + " VRAM budget: ", settingsRow);
+        Assert.DoesNotContain("VRAM only", settingsRow);
+        int heading = frame.IndexOf("Quant ", StringComparison.Ordinal);
+        int side = frame.IndexOf("mmproj-F16.gguf", StringComparison.Ordinal);
+        int other = frame.IndexOf(HfText.OtherName + " ", side, StringComparison.Ordinal);
+        int legend = frame.IndexOf("No fit marks", StringComparison.Ordinal);   // the fixture's legend: no embedded support here
+        Assert.True(heading > 0 && heading < side && side < other && other < legend, frame);
+        string between = frame[frame.IndexOf('\n', other)..legend];
+        Assert.Equal(2, between.Count(c => c == '\n'));   // one blank row before the legend
+    }
+
     /// <summary>Enter on a quant no tag names alone (NVFP4 beside NVFP4-ORIG) says so and copies nothing (2026-12-07, review #22).</summary>
     [Fact]
     public async Task HuggingFace_AQuantNoTagNamesAlone_EnterSaysSo_AndCopiesNothing()

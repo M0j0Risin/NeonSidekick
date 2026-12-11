@@ -92,11 +92,20 @@ public sealed record EmbeddedModel(
     public string WeightsRevision => BuildRevision ?? Revision;
 
     /// <summary>
-    /// Whether the model is an uncensored build (later on 2026-09-29, for the model lists' <c>uncensored</c> filter): its name
-    /// says so — every HauhauCS build in the catalog carries "Uncensored" in <see cref="Display"/>, Gemma and Qwen alike, as does
-    /// TrevorJS's Muse Glimmer (2026-11-06), and no other does. A new uncensored model keeps the word in its name.
+    /// Your catalog file's <c>uncensored</c> flag (2026-12-10, the user's pick): an <c>/hf</c> install writes it when the repository's id or
+    /// tags said so, the tags being something the catalog doesn't keep. False for the built-ins and for installs from before.
     /// </summary>
-    public bool Uncensored => Display.Contains("Uncensored", StringComparison.Ordinal);   // one mark for every such build since 2026-10-14 (the user's ask): the aggressive kind, ⛓️‍💥⚔️, retired
+    public bool UncensoredFlag { get; init; }
+
+    /// <summary>
+    /// Whether the model is an uncensored build (later on 2026-09-29, for the model lists' <c>uncensored</c> filter). Since 2026-12-10 (the
+    /// user's ask: one rule everywhere, as <c>/hf</c>'s) one of <see cref="EmbeddedModelCatalog.UncensoredStems"/>, any case, in
+    /// <see cref="Display"/>, <see cref="Id"/> or <see cref="Repository"/>, or <see cref="UncensoredFlag"/>; the name's "Uncensored" alone before.
+    /// Every HauhauCS build and TrevorJS's Muse Glimmer match, and no other built-in. Computed, never cached: tests copy models
+    /// <c>with { Id, Repository }</c>. A handful of short <c>Contains</c> per model as a list draws.
+    /// </summary>
+    public bool Uncensored => UncensoredFlag || EmbeddedModelCatalog.SaysUncensored(Display) || EmbeddedModelCatalog.SaysUncensored(Id)
+        || EmbeddedModelCatalog.SaysUncensored(Repository);   // one mark for every such build since 2026-10-14 (the user's ask): the aggressive kind, ⛓️‍💥⚔️, retired
 }
 
 /// <summary>
@@ -115,6 +124,16 @@ public sealed record EmbeddedModel(
 /// </summary>
 public static class EmbeddedModelCatalog
 {
+    /// <summary>
+    /// The stems that mark a model uncensored, any case (2026-12-10, the user's ask: uncensored, abliterated, heretic…): the one home, read by
+    /// <see cref="EmbeddedModel.Uncensored"/> and <c>/hf</c>'s <see cref="HuggingFace.HfRepo.Uncensored"/> (through <see cref="HuggingFace.HfText.UncensoredStems"/>). Pinned.
+    /// </summary>
+    public static readonly IReadOnlyList<string> UncensoredStems = ["abliterat", "uncensor", "heretic"];
+
+    /// <summary>Whether <paramref name="text"/> holds one of <see cref="UncensoredStems"/>, any case.</summary>
+    public static bool SaysUncensored(string? text) =>
+        !string.IsNullOrEmpty(text) && UncensoredStems.Any(stem => text.Contains(stem, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The catalog, each model with its <see cref="EmbeddedModel.Card"/>, as the built-in files give it.</summary>
     public static readonly IReadOnlyList<EmbeddedModel> Models = EmbeddedCatalogFile.LoadBuiltIn();
 

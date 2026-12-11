@@ -147,9 +147,16 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     public const string DrafterButton = "⇉ drafter";
 
     /// <summary>
-    /// <c>/server</c>'s size button's glyph (2026-12-06, the user's ask: the app's glyphs on its buttons): 📏, one code point, two cells. Pinned.
+    /// The size button's glyph (2026-12-06, the user's ask: the app's glyphs on its buttons): 📏, one code point, two cells; on the catalog's
+    /// too since 2026-12-10 (the user's ask). Pinned.
     /// </summary>
     public const string SizeGlyph = "📏";
+
+    /// <summary>
+    /// The catalog's show button's glyph (2026-12-10, the user's pick): <c>/hf</c>'s installed check (<see cref="HuggingFace.HfText.InstalledGlyph"/>),
+    /// so <c>✓ installed</c> and <c>✓ show</c> share it; one cell. Pinned.
+    /// </summary>
+    public const string ShowGlyph = "✓";
 
     /// <summary>
     /// <c>/server</c>'s uncensored button (2026-12-06, the user's ask): the rows' own ⛓️‍💥 (<see cref="EmbeddedLlmText.UncensoredGlyph"/>), so the
@@ -185,8 +192,11 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     /// <summary><see cref="Keys"/> while no uncensored build is listed, so the button is hidden (2026-12-06, the user's ask). Pinned.</summary>
     public const string KeysNoUncensored = "Alt + s size · o sort";
 
-    /// <summary>The settings row's part of a fit pane's hint (2026-12-09, Items #2 and #15): KV, VRAM only, VRAM budget, Alt keys. Pinned.</summary>
-    public const string SettingsAltWords = "k KV · v VRAM · b budget";
+    /// <summary>
+    /// The settings row's part of a fit pane's hint (2026-12-09, Items #2 and #15): KV and VRAM budget, Alt keys (VRAM only off the panes since
+    /// 2026-12-10, the user's ask; set in <c>/settings</c>). Pinned.
+    /// </summary>
+    public const string SettingsAltWords = "k KV · b budget";
 
     /// <summary>
     /// <c>/server</c>'s Alt keys (2026-12-09, Item #2, the user's pick of three: one Alt prefix): the settings row's first when <paramref name="settings"/>
@@ -195,10 +205,10 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     public static string ServerAltKeys(bool uncensored, bool settings, bool catalog = false) =>
         "Alt + " + (settings ? SettingsAltWords + " · " : "") + (catalog ? "c catalog · " : "") + "s size · o sort" + (uncensored ? " · x unc" : "");
 
-    /// <summary><c>/server</c>'s way into the catalog (2026-12-09, Item #19, the user's pick: "what could I run" beside "what can I run"), first on its filter row. Pinned.</summary>
-    public const string CatalogButton = "📦 catalog";
-
-    /// <summary>The catalog button's key, Alt+C on <c>/server</c> (Item #11's rule).</summary>
+    /// <summary>
+    /// <c>/server</c>'s Alt+C into the catalog (Item #11's rule): a hidden button since 2026-12-10, the Embedded section's <c>📦 Manage catalog…</c>
+    /// row being the way in shown (the user's ask; the filter row's <c>📦 catalog</c> button before).
+    /// </summary>
     public const char CatalogKey = 'c';
 
     /// <summary>
@@ -239,11 +249,35 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
 
         return
         [
-            new(SizeTitle(MaxGb, Fits), SizeKey, MaxGb is not null || Fits),
-            new MenuButton(ShowButton(Installed), ShowKey, Installed is not null),
+            new(SizeGlyph + " " + SizeTitle(MaxGb, Fits), SizeKey, MaxGb is not null || Fits),   // 📏 as /server's since 2026-12-10
+            new MenuButton(ShowGlyph + " " + ShowButton(Installed), ShowKey, Installed is not null),
             new MenuButton(SortSize ? SortSizeButton : SortNameButton, SortSizeKey),   // the order shown, never lit
             new MenuButton(DrafterButton, DrafterKey, Drafter),
             new MenuButton(UncensoredButton, UncensoredKey, Uncensored),
+        ];
+    }
+
+    /// <summary>
+    /// <see cref="Buttons"/>' layout with each button at its widest title (2026-12-10, Items #7 and #10, the user's pick: whether the settings and
+    /// filter buttons share one row is decided on these, never on the values shown, so a press never makes the row jump). Pure.
+    /// </summary>
+    public static IReadOnlyList<MenuButton> WidestButtons(bool withInstalled = false, bool uncensored = true)
+    {
+        static string Widest(IEnumerable<string> titles) => titles.MaxBy(UI.TextCells.Width)!;
+        string size = SizeGlyph + " " + Widest([SizeTitle(null), SizeTitle(null, fits: true), .. Sizes.Select(gb => SizeTitle(gb))]);
+        string sort = Widest([SortSizeButton, SortNameButton]);
+        if (!withInstalled)
+        {
+            return [new(size, SizeKey), new(sort, SortSizeKey), .. uncensored ? [new MenuButton(ServerUncensoredButton, UncensoredKey)] : Array.Empty<MenuButton>()];
+        }
+
+        return
+        [
+            new(size, SizeKey),
+            new(ShowGlyph + " " + Widest([ShowButton(null), ShowButton(true), ShowButton(false)]), ShowKey),
+            new(sort, SortSizeKey),
+            new(DrafterButton, DrafterKey),
+            new(UncensoredButton, UncensoredKey),
         ];
     }
 

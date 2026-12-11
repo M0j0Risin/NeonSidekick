@@ -74,10 +74,10 @@ public sealed class HfFit
 
     /// <summary>
     /// This fit under <c>/hf</c>'s compare values (2026-12-09, Items #10 and #15, the user's asks): a copy of <see cref="Effective"/> with each given
-    /// value set (the KV cache's word and, for a <c>fit</c> row, its target; VRAM only; the budget), the GPU, backend, service and local state the
-    /// same. Nothing is saved; the source is left untouched.
+    /// value set (the KV cache's word and, for a <c>fit</c> row, its target; the budget), the GPU, backend, service and local state the same. VRAM
+    /// only is the saved one since 2026-12-10 (the user's ask: off the panes). Nothing is saved; the source is left untouched.
     /// </summary>
-    public HfFit With(string? kv, int? fitTarget, bool? vramOnly, int? budget)
+    public HfFit With(string? kv, int? fitTarget, int? budget)
     {
         var data = AppSettings.Copy(Effective);
         if (kv is not null)
@@ -88,11 +88,6 @@ public sealed class HfFit
         if (fitTarget is { } target)
         {
             data.EmbeddedFitContext = target;
-        }
-
-        if (vramOnly is { } only)
-        {
-            data.EmbeddedVramOnly = only;
         }
 
         if (budget is { } percent)

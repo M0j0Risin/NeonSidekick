@@ -2126,7 +2126,7 @@ public sealed class MenuPane : INoticeSink
 
     /// <summary>The markup of row <paramref name="k"/> of the page's button rows (<see cref="ButtonRows"/>), or null past the last.</summary>
     private static string? ButtonRowMarkupAt(IReadOnlyList<MenuButton> buttons, int k) =>
-        ButtonRows(buttons) is var rows && k >= 0 && k < rows.Count ? InfoPane.ButtonRowMarkup(Titles(rows[k].Buttons), Lit(rows[k].Buttons)) : null;
+        ButtonRows(buttons) is var rows && k >= 0 && k < rows.Count ? InfoPane.ButtonRowMarkup(Titles(rows[k].Buttons), Lit(rows[k].Buttons), Breaks(rows[k].Buttons)) : null;   // │ before a group (2026-12-10, the fit panes' one control row)
 
     private static List<string?> Badges(IReadOnlyList<MenuTab> tabs) => tabs.Select(t => t.Badge).ToList();
 

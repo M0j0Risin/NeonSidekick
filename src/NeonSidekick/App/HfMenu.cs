@@ -154,9 +154,9 @@ internal sealed partial class HfMenu
     // The repo page's ask, set by its button before the pane closes.
     private string? _draft;
 
-    // The compare values (2026-12-09, Items #10 and #15, the user's asks): /hf's own KV cache (word and fit target), VRAM only and VRAM budget, each
-    // null for the saved one; never saved, held until /hf closes (a new HfMenu starts from the saved three).
-    private (string? Kv, int? Target, bool? VramOnly, int? Budget) _what;
+    // The compare values (2026-12-09, Items #10 and #15, the user's asks): /hf's own KV cache (word and fit target) and VRAM budget, each null for
+    // the saved one (VRAM only off the row since 2026-12-10, the user's ask: the saved one is read); never saved, held until /hf closes.
+    private (string? Kv, int? Target, int? Budget) _what;
 
     // A settings-row button pressed on the Files tab: the pane closes, the loop opens that picker over the menu pane, then the page again.
     private int? _settingPick;
@@ -185,7 +185,7 @@ internal sealed partial class HfMenu
     private string? _openOnFile;
 
     /// <summary>The fit the repo page reads: the screen's, under the compare values when any is set.</summary>
-    private HfFit Fit() => _what == default ? _fit() : _fit().With(_what.Kv, _what.Target, _what.VramOnly, _what.Budget);
+    private HfFit Fit() => _what == default ? _fit() : _fit().With(_what.Kv, _what.Target, _what.Budget);
 
     public HfMenu(HfHub hub, Func<AppSettingsData> effective, Func<HfFit> fit, MenuPane pane, InfoPane info, Func<string, bool> copy, Func<Uri, string> open, Func<int> width, TimeProvider time)
     {
@@ -916,7 +916,7 @@ internal sealed partial class HfMenu
         return [files, card];
     }
 
-    /// <summary>The Files tab's settings row (2026-12-09): KV, VRAM only, VRAM budget, as the compare values read now; each press closes the pane for its picker.</summary>
+    /// <summary>The Files tab's settings row (2026-12-09): KV and VRAM budget (VRAM only went 2026-12-10), as the compare values read now; each press closes the pane for its picker.</summary>
     private InfoButton[] SettingButtons()
     {
         InfoButton One(int index) => new(Title(index), new InfoKey(KeyOf(index)), () => true, _ =>
@@ -925,20 +925,20 @@ internal sealed partial class HfMenu
             return InfoStopResult.Close;
         })
         {
-            Lit = () => index switch { 0 => _what.Kv is not null, 1 => _what.VramOnly is not null, _ => _what.Budget is not null },
+            Lit = () => index == 0 ? _what.Kv is not null : _what.Budget is not null,
             InContent = true,
         };
 
-        return [One(0), One(1), One(2)];
+        return [One(0), One(1)];
     }
 
     private string Title(int index) => EmbeddedLlmText.SettingsButtons(Fit().Effective)[index].Title;
 
-    private static char KeyOf(int index) => index switch { 0 => EmbeddedLlmText.KvKey, 1 => EmbeddedLlmText.VramOnlyKey, _ => EmbeddedLlmText.VramBudgetKey };
+    private static char KeyOf(int index) => index == 0 ? EmbeddedLlmText.KvKey : EmbeddedLlmText.VramBudgetKey;
 
     /// <summary>
-    /// A settings-row button's picker over the menu pane (2026-12-09, Items #10 and #15, the user's picks): the KV rows as <c>/settings</c>' (fit 32k … 4-bit)
-    /// or VRAM only's on and off, the value in use under the cursor and the saved one marked; the budget's typed slot with the value in use filled in
+    /// A settings-row button's picker over the menu pane (2026-12-09, Items #10 and #15, the user's picks): the KV rows as <c>/settings</c>' (fit 32k … 4-bit),
+    /// the value in use under the cursor and the saved one marked; the budget's typed slot with the value in use filled in
     /// (a bad value its usual error, nothing kept). A pick of the saved value clears the compare value; Esc changes nothing. Never saved.
     /// </summary>
     private async Task PickCompareAsync(int which, CancellationToken cancellationToken)
@@ -959,20 +959,6 @@ internal sealed partial class HfMenu
                 {
                     var row = rows[pick.Row];
                     _what = Is(row, saved) ? _what with { Kv = null, Target = null } : _what with { Kv = row.Word, Target = row.Target };
-                }
-
-                return;
-            }
-
-            if (which == 1)
-            {
-                bool[] values = [true, false];
-                var page = new MenuPage(HfText.Title + " › " + SettingsMenu.FieldName(SettingsField.EmbeddedVramOnly),
-                    [.. values.Select(v => SettingsMenu.ToggleLabel(SettingsField.EmbeddedVramOnly, v, marked: v == saved.EmbeddedVramOnly))], SettingsMenu.PickKeys);
-                if (await _pane.PickAsync(page, now.EmbeddedVramOnly ? 0 : 1, cancellationToken).ConfigureAwait(false) is { Button: < 0 } pick && pick.Row is 0 or 1)
-                {
-                    bool on = values[pick.Row];
-                    _what = _what with { VramOnly = on == saved.EmbeddedVramOnly ? null : on };
                 }
 
                 return;
@@ -1218,8 +1204,10 @@ internal sealed partial class HfMenu
 
     /// <summary>
     /// The Files tab (2026-12-06, the user's layout): the header in two rows (what the model is, how it does here), wrapped and never cut (the
-    /// running line went later that day, the user's ask: the grid's <c>running</c> cell and vs-running column say it); the legend row; the headed quant table (the stops); the side files in the table's columns; the estimate's note when some
-    /// size is one. Blank rows between. One renderable a drawn row, so a stop's line index is the drawn row the cursor goes on.
+    /// running line went later that day, the user's ask: the grid's <c>running</c> cell and vs-running column say it); the settings row; the headed
+    /// quant table (the stops); the side files in the table's columns; the estimate's note when some size is one; then the legend (at the bottom since
+    /// 2026-12-10, the user's ask, as <c>/server</c>'s and the catalog's; above the table until then). Blank rows between. One renderable a drawn row,
+    /// so a stop's line index is the drawn row the cursor goes on.
     /// </summary>
     private IRenderable FilesContent(RepoPage state, HfQuery query)
     {
@@ -1241,18 +1229,28 @@ internal sealed partial class HfMenu
         Wrapped(what);
         Wrapped(here);
         Blank();
-        // The settings row (2026-12-09, Items #10 and #15), then the fit legend, both in the rows' gutter (2026-12-07, the user's ask), so the
-        // legend's ✅ sits over the rows' marks; the legend names only the marks the rows carry (Item #7).
+        // The settings row (2026-12-09, Items #10 and #15) in the rows' gutter (2026-12-07, the user's ask); the fit legend, in the gutter too so
+        // its ✅ sits over the rows' marks, goes last (2026-12-10), naming only the marks the rows carry (Item #7).
         state.ButtonLine = lines.Count;
-        var settingButtons = EmbeddedLlmText.SettingsButtons(fit.Effective, (_what.Kv is not null, _what.VramOnly is not null, _what.Budget is not null));
+        var settingButtons = EmbeddedLlmText.SettingsButtons(fit.Effective, (_what.Kv is not null, _what.Budget is not null));
         lines.Add(new FittedMarkup(Gutter + InfoPane.ButtonRowMarkup([.. settingButtons.Select(b => b.Title)], Enumerable.Range(0, settingButtons.Count).Where(i => settingButtons[i].On).ToHashSet())));
         var quants = fit.Quants(repo);
         bool context = state.Shape is not null && fit.HasMarks;
         long? modelContext = state.HeaderContext ?? repo.Context;
         var rowMarks = quants.Where(q => !q.ForkOnly).Select(q => fit.RowFor(repo, q, context ? state.Shape : null, modelContext).Mark).OfType<FitMark>().ToHashSet();
-        foreach (string row in LegendLines(fit, width, rowMarks))
+        void Legend()
         {
-            lines.Add(new Markup(Theme.DimMarkup(row)));
+            var legend = LegendLines(fit, width, rowMarks);
+            if (legend.Count == 0)
+            {
+                return;
+            }
+
+            Blank();
+            foreach (string row in legend)
+            {
+                lines.Add(new Markup(Theme.DimMarkup(row)));
+            }
         }
 
         Blank();
@@ -1267,6 +1265,7 @@ internal sealed partial class HfMenu
                 lines.Add(new Markup(Markup.Escape(TextCells.Cut(Gutter + UntrustedText.OneLine(file.Path) + (file.Bytes is { } b ? "  " + HfText.Gb(b) : ""), width))));
             }
 
+            Legend();
             return new Rows(lines);
         }
 
@@ -1308,6 +1307,7 @@ internal sealed partial class HfMenu
             lines.Add(new Markup(Theme.DimMarkup(HfText.EstimateNote)));
         }
 
+        Legend();
         return new Rows(lines);
     }
 

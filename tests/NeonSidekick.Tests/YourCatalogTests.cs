@@ -1,4 +1,6 @@
+using NeonSidekick.App;
 using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.Llm;
 using NeonSidekick.Settings;
 
 namespace NeonSidekick.Tests;
@@ -42,8 +44,67 @@ public sealed class YourCatalogTests : IDisposable
         var model = Assert.Single(yours);
         Assert.True(model.Yours);
         Assert.Equal(("acme-7b-q4", "Qwen3"), (model.Id, model.Card!.Name));
-        Assert.EndsWith(" · " + EmbeddedLlmText.YoursWord, EmbeddedLlmText.ModelDetail(model, EmbeddedModelState.Absent), StringComparison.Ordinal);
-        Assert.EndsWith(" · " + EmbeddedLlmText.YoursWord, EmbeddedLlmText.InstalledDetail(model), StringComparison.Ordinal);
+        // Off the rows since 2026-12-10 (the user's picks): the catalog's 🤗 column and /server's band say it.
+        Assert.DoesNotContain("yours", EmbeddedLlmText.ModelDetail(model, EmbeddedModelState.Absent), StringComparison.Ordinal);
+        Assert.Equal(NeonSidekick.Speech.ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(model)), EmbeddedLlmText.InstalledDetail(model));
+    }
+
+    /// <summary>
+    /// The mark is <c>hf</c> (2026-12-10, the user's word): <c>/server</c>'s band ends its detail with <c>· hf</c>, the catalog's rows wear 🤗 in a column
+    /// of their own (none with no model of yours listed), its legend says <c>🤗 hf</c>, and typing <c>hf</c> or <c>yours</c> finds them in both lists.
+    /// </summary>
+    [Fact]
+    public void TheMark_IsHf_InTheBand_TheColumn_TheLegendAndTheFilters()
+    {
+        EmbeddedCatalogFile.SaveYours(_models, Entry());
+        var model = Assert.Single(EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models));
+        var builtIn = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
+        Assert.Equal("hf", EmbeddedLlmText.HfWord);
+        Assert.Equal("🤗", EmbeddedLlmText.YoursGlyph);
+        Assert.Equal("🤗 hf", EmbeddedLlmText.YoursLegend);
+
+        EmbeddedModelCatalog.SetYours([model]);
+        try
+        {
+            var row = new LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new ProbeResult(true, [model.Id], EmbeddedLlmText.InstalledDetail(model)));
+            var other = new LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new ProbeResult(true, [builtIn.Id], EmbeddedLlmText.InstalledDetail(builtIn)));
+            Assert.Contains(" · " + EmbeddedLlmText.HfWord, SettingsMenu.ServerFooter(row).Last, StringComparison.Ordinal);
+            Assert.DoesNotContain(" · " + EmbeddedLlmText.HfWord, SettingsMenu.ServerFooter(other).Last ?? "", StringComparison.Ordinal);
+            Assert.True(SettingsMenu.ServerMatches("hf", row));
+            Assert.True(SettingsMenu.ServerMatches("yours", row));
+            Assert.False(SettingsMenu.ServerMatches("yours", other));
+        }
+        finally
+        {
+            EmbeddedModelCatalog.SetYours([]);
+        }
+
+        Assert.True(SettingsMenu.EmbeddedModelMatches("hf", model, EmbeddedModelState.Absent));
+        Assert.True(SettingsMenu.EmbeddedModelMatches("yours", model, EmbeddedModelState.Absent));
+        Assert.False(SettingsMenu.EmbeddedModelMatches("yours", builtIn, EmbeddedModelState.Absent));
+
+        // The column: 🤗 on yours, blanks on the others, none with no model of yours listed.
+        var labels = SettingsMenu.EmbeddedModelLabels([builtIn, model], _ => EmbeddedModelState.Absent).Select(l => Spectre.Console.Markup.Remove(l)).ToList();
+        Assert.EndsWith("  " + EmbeddedLlmText.YoursGlyph, labels[1], StringComparison.Ordinal);
+        Assert.DoesNotContain(EmbeddedLlmText.YoursGlyph, labels[0], StringComparison.Ordinal);
+        Assert.DoesNotContain(EmbeddedLlmText.YoursGlyph, Spectre.Console.Markup.Remove(SettingsMenu.EmbeddedModelLabels([builtIn], _ => EmbeddedModelState.Absent)[0]), StringComparison.Ordinal);
+
+        Assert.EndsWith(EmbeddedLlmText.YoursLegend, EmbeddedLlmText.CapabilityLegendOf([builtIn, model], yours: true), StringComparison.Ordinal);
+        Assert.DoesNotContain(EmbeddedLlmText.YoursLegend, EmbeddedLlmText.CapabilityLegendOf([builtIn], yours: true) ?? "", StringComparison.Ordinal);
+        Assert.DoesNotContain(EmbeddedLlmText.YoursLegend, EmbeddedLlmText.CapabilityLegendOf([model]) ?? "", StringComparison.Ordinal);   // /server: never
+    }
+
+    /// <summary>The <c>uncensored</c> flag (2026-12-10) loads, and a second install without it keeps it.</summary>
+    [Fact]
+    public void TheUncensoredFlag_Loads_AndASecondInstallKeepsIt()
+    {
+        var first = Entry();
+        first.Uncensored = true;
+        EmbeddedCatalogFile.SaveYours(_models, first);
+        Assert.True(Assert.Single(EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models)).Uncensored);
+
+        EmbeddedCatalogFile.SaveYours(_models, Entry(id: "acme-7b-q8", quant: "Q8_0", hash: 'd'));
+        Assert.All(EmbeddedCatalogFile.LoadYours(_models, EmbeddedModelCatalog.Models), m => Assert.True(m.Uncensored, m.Id));
     }
 
     [Fact]

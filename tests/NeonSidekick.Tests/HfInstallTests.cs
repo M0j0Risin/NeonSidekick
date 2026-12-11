@@ -206,6 +206,24 @@ public sealed class HfInstallTests
         Assert.Null(HfInstall.Entry(Plan(Acme(), "Q4_K_M")).Builds[0].Nvfp4);
     }
 
+    /// <summary>A repository uncensored by a tag alone writes the flag (2026-12-10, the user's pick), and its model loads uncensored under a plain name.</summary>
+    [Fact]
+    public void AnUncensoredByTagRepo_WritesTheFlag_AndAnOrdinaryOneNone()
+    {
+        var repo = HfTestData.Repo("acme/Acme-7B-GGUF", [new HfFile("Acme-7B-Q4_K_M.gguf", 4_000, ShaA)], tags: ["abliterated"]) with { Revision = Commit };
+        Assert.True(repo.Uncensored);
+        var entry = HfInstall.Entry(Plan(repo, "Q4_K_M"));
+        Assert.True(entry.Uncensored);
+        Assert.Contains("\"uncensored\": true", EmbeddedCatalogFile.Write(entry), StringComparison.Ordinal);
+        var (models, problems) = EmbeddedCatalogFile.Load(new Dictionary<string, string> { ["acme/Acme-7B-GGUF.json"] = EmbeddedCatalogFile.Write(entry) });
+        Assert.Empty(problems);
+        Assert.True(Assert.Single(models).Uncensored);
+
+        var ordinary = HfInstall.Entry(Plan(Acme(), "Q4_K_M"));
+        Assert.Null(ordinary.Uncensored);
+        Assert.DoesNotContain("uncensored", EmbeddedCatalogFile.Write(ordinary), StringComparison.Ordinal);
+    }
+
     private static HfInstallPlan Plan(HfRepo repo, string label) => new(repo, Quant(repo, label), "Acme 7B", "acme-q4", null, null, HfInstall.Defaults());
 
     [Fact]

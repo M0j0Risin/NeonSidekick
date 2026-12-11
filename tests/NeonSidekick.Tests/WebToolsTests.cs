@@ -167,7 +167,8 @@ public sealed partial class WebToolsTests : IDisposable
         var window = new List<Uri>();
         var open = new OpenUrlTool(_web, () => _settings, url => { window.Add(url); return null; });
 
-        // The default: the browser, as before, whatever hook is given.
+        // default-browser (the default before 2026-12-10): the browser, whatever hook is given.
+        _settings.WebOpenLinksIn = OpenLinksIn.DefaultBrowser;
         Assert.Equal(WebText.OpenedOne("https://example.com/a"), await open.InvokeAsync(Args(("url", "https://example.com/a")), CancellationToken.None));
         Assert.Empty(window);
 
@@ -222,6 +223,7 @@ public sealed partial class WebToolsTests : IDisposable
     [Fact]
     public void Open_DescriptionAndSchema_FollowTheSetting()
     {
+        _settings.WebOpenLinksIn = OpenLinksIn.DefaultBrowser;
         var open = new OpenUrlTool(_web, () => _settings, _ => null);
         Assert.True(open.JsonSchema.GetProperty("properties").TryGetProperty("urls", out _));
         Assert.Contains("in the user's own browser", open.Description);
@@ -230,14 +232,15 @@ public sealed partial class WebToolsTests : IDisposable
         Assert.False(open.JsonSchema.GetProperty("properties").TryGetProperty("urls", out _));
         Assert.Equal("Opens a web page for the user in the app's Browser window, on their screen; the window shows one page at a time. Use it when they ask to open, show or see a link rather than to have it read out.", open.Description);
 
+        // An unknown value reads as the default, the window since 2026-12-10.
         _settings.WebOpenLinksIn = "nonsense";
-        Assert.Contains("in the user's own browser", open.Description);
+        Assert.StartsWith("Opens a web page for the user in the app's Browser window", open.Description);
     }
 
     [Fact]
     public void OpenLinksIn_Words_AndDefault_ArePinned()
     {
-        Assert.Equal("default-browser", OpenLinksIn.Default);
+        Assert.Equal("browser-window", OpenLinksIn.Default);   // 2026-12-10, the user's call
         Assert.Equal(["default-browser", "browser-window", "browser-control"], OpenLinksIn.Names);
         Assert.Equal(OpenLinksIn.Default, new AppSettingsData().WebOpenLinksIn);
         Assert.True(OpenLinksIn.TryParse(" Browser-Window ", out var kind));
@@ -250,7 +253,7 @@ public sealed partial class WebToolsTests : IDisposable
         Assert.True(OpenLinksIn.UsesWindow(OpenLinksInKind.BrowserControl));
         Assert.False(OpenLinksIn.UsesWindow(OpenLinksInKind.DefaultBrowser));
         Assert.False(OpenLinksIn.TryParse("window", out _));
-        Assert.Equal(OpenLinksInKind.DefaultBrowser, OpenLinksIn.Resolve(new AppSettingsData { WebOpenLinksIn = "window" }));
+        Assert.Equal(OpenLinksInKind.BrowserWindow, OpenLinksIn.Resolve(new AppSettingsData { WebOpenLinksIn = "window" }));
         Assert.All(OpenLinksIn.Names, name => Assert.NotEmpty(OpenLinksIn.Describe(name)));
     }
 

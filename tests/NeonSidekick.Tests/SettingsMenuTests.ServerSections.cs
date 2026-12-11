@@ -75,18 +75,46 @@ public partial class SettingsMenuTests
         int studio = Output.IndexOf("LM Studio", StringComparison.Ordinal);
         int docker = Output.IndexOf("── Docker", StringComparison.Ordinal);
         int frontier = Output.IndexOf("── Frontier", StringComparison.Ordinal);
-        // The block under the heading (2026-12-09, Items #2 and #15): the settings row, the filter row, the legend, then the rows.
-        Assert.True(embedded >= 0 && embedded < settingsRow && settingsRow < buttons && buttons < legend && legend < model && model < selfHosted, Output);
+        // Under the heading (2026-12-10, Item #7, the user's pick): the settings and filter buttons on one control row, │ between them, the rows, then
+        // the legend after a blank row.
+        Assert.True(embedded >= 0 && embedded < settingsRow && settingsRow < buttons && buttons < model && model < legend && legend < selfHosted, Output);
+        string controlRow = Output[settingsRow..Output.IndexOf('\n', settingsRow)];
+        Assert.Contains(" │ 📏 size: any · ", controlRow);
+        Assert.Contains(EmbeddedLlmText.VramBudgetButtonGlyph, controlRow);
         Assert.DoesNotContain("Embedded       Gemma", Output);   // under its heading the row has no Embedded name (2026-12-06)
         Assert.True(selfHosted < studio && studio < docker && docker < frontier, Output);
         Assert.True(Output.IndexOf("Claude Code", frontier, StringComparison.Ordinal) > frontier);
 
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // + Type a URL…, ⚙️ Manage servers… (2026-12-09), then past the heading and the blank: vllm, Anthropic API, Claude Code
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // ⚙️ Manage servers… (+ Type a URL… went 2026-12-10), then past the heading and the blank: vllm, Anthropic API, Claude Code
         Assert.Same(claude, await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.Contains(ClaudeCliText.BandDetail, Output);   // on the band under its row
 
-        Push(Keys.Up, Keys.Enter);              // up from LM Studio, past its heading, the blanks and the legend: the model
+        Push(Keys.Up, Keys.Enter);              // up from LM Studio, past its heading, the blanks and the legend under the rows: the model
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// <c>/server</c>'s control row (2026-12-10, Item #7, the user's pick): the settings buttons │ the filter buttons on one row when their widest titles
+    /// fit, two rows in a narrow window; a size press never changes which.
+    /// </summary>
+    [Theory]
+    [InlineData(240, true)]
+    [InlineData(60, false)]
+    public async Task Server_OnThePane_OneControlRowWhenItFits_TwoWhenNarrow_APressNeverChangesIt(int width, bool joined)
+    {
+        _console.Profile.Width = width;
+        _console.Profile.Height = 50;
+        var (menu, pane) = PaneMenu();
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
+
+        Push(Keys.Alt('s'), Keys.Alt('s'), Keys.Alt('s'), Keys.Escape);   // 8GB, 16GB, any
+        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+
+        var kvLines = Output.Split('\n').Where(l => l.Contains(EmbeddedLlmText.KvButtonGlyph + " KV: ", StringComparison.Ordinal)).ToList();
+        Assert.True(kvLines.Count >= 4, "the open and each press");
+        Assert.All(kvLines, l => Assert.Equal(joined, l.Contains(" │ 📏 size: ", StringComparison.Ordinal)));
+        Assert.Contains("📏 size: 16GB · ", Output);
         pane.Dispose();
     }
 
@@ -183,10 +211,11 @@ public partial class SettingsMenuTests
 
         int mark = Output.Length;
         var docker = new[] { DockerRow("a"), DockerRow("b") };
-        Push(Keys.Down, Keys.Enter);            // the Docker rows, with /server's Self-hosted action rows (2026-12-09, Item #6) under their own heading
+        Push(Keys.Down, Keys.Enter);            // the Docker rows, with /server's Self-hosted action row (2026-12-09, Item #6) under its own heading
         Assert.Same(docker[1], await menu.PickServerAsync(docker, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.Contains("── Docker", Output[mark..]);
-        Assert.Contains(LlmServerText.TypeUrlRow, Output[mark..]);
+        Assert.Contains(LlmServerText.ManageRow, Output[mark..]);
+        Assert.DoesNotContain("Type a URL", Output[mark..]);   // gone 2026-12-10 (the user's ask)
         mark = Output.Length;
         Push(Keys.Down, Keys.Enter);            // one kind on a picker that isn't /server's own (no action rows): a plain list
         Assert.Same(docker[1], await menu.PickServerAsync(docker, null, SettingsMenu.StartupServerTitle, CancellationToken.None));

@@ -394,7 +394,8 @@ public static class HfInstall
 
     /// <summary>
     /// The catalog file entry <paramref name="plan"/> writes (Item #18): the repository pinned to the commit the pane showed, the weights (a file or
-    /// its parts) with their sizes and hashes, the projector and drafter picked, the card by name or the entry's own set.
+    /// its parts) with their sizes and hashes, the projector and drafter picked, the card by name or the entry's own set, and (2026-12-10) the
+    /// <c>uncensored</c> flag when the repository's id or tags say so.
     /// </summary>
     public static CatalogRepoFile Entry(HfInstallPlan plan)
     {
@@ -423,6 +424,7 @@ public static class HfInstall
             Mmproj = plan.Vision is { } vision ? Of(vision) : null,
             Drafter = plan.Drafter is { } drafter ? new CatalogDrafterEntry { Name = drafter.Path, Bytes = drafter.Bytes ?? 0, Sha256 = drafter.Sha256 ?? "", Kind = plan.DraftKind == DraftKind.DFlash ? "dflash" : null } : null,
             ToolCalls = plan.Repo.Tools == false ? false : null,
+            Uncensored = plan.Repo.Uncensored ? true : null,   // 2026-12-10, the user's pick: the id or the tags, read once here
             Notes = "Installed from /hf; sampling " + HfText.SamplingFromWords(s),
             Builds = [build],
         };

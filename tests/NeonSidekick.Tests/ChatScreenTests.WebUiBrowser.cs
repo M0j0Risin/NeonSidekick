@@ -38,7 +38,7 @@ public partial class ChatScreenTests
         DiagnosticLog.Emitted += Collect;
         try
         {
-            string output = await BrowserRunAsync(_ => { }, "/webui browser");
+            string output = await BrowserRunAsync(d => d.WebOpenLinksIn = NeonSidekick.Web.OpenLinksIn.DefaultBrowser, "/webui browser");
 
             string url = Assert.Single(_openedUrls);
             Assert.StartsWith("http://127.0.0.1:", url, StringComparison.Ordinal);
