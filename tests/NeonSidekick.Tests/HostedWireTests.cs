@@ -179,6 +179,100 @@ public class HostedWireTests
         Assert.Equal(ChatFinishReason.ToolCalls, response.FinishReason);
     }
 
+    /// <summary>Id-less calls at one index (2026-12-12 review #2): a new name after a whole argument object is another call; a name repeated in each chunk is one.</summary>
+    [Fact]
+    public async Task IdlessCalls_AtOneIndex_SplitOnANewName_AfterWholeArguments()
+    {
+        string two =
+            Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_current_time\",\"arguments\":\"{}\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"recall_memory\",\"arguments\":\"{\\\"q\\\":1}\"}}]},\"finish_reason\":null}")
+            + Finish("tool_calls") + Done;
+        var (client, _) = Client(_ => Sse(two));
+        var calls = (await Stream(client)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().ToList();
+        Assert.Equal(["get_current_time", "recall_memory"], calls.Select(c => c.Name));
+        Assert.Empty(calls[0].Arguments!);
+        Assert.Equal(1L, ((JsonElement)calls[1].Arguments!["q"]!).GetInt64());
+        Assert.NotEqual(calls[0].CallId, calls[1].CallId);
+
+        string repeated =
+            Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"recall_memory\",\"arguments\":\"{\\\"q\\\":\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"recall_memory\",\"arguments\":\"2}\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"recall_memory\",\"arguments\":\"\"}}]},\"finish_reason\":null}")
+            + Finish("tool_calls") + Done;
+        var (again, _) = Client(_ => Sse(repeated));
+        var one = Assert.Single((await Stream(again)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>());
+        Assert.Equal(2L, ((JsonElement)one.Arguments!["q"]!).GetInt64());
+    }
+
+    /// <summary>A result past a user's message (2026-12-12 review #5): its call answered by the placeholder in the run after it, the late result as text.</summary>
+    [Fact]
+    public async Task AResult_PastAUsersMessage_GoesAsText_ItsCallAnsweredByThePlaceholder()
+    {
+        var messages = new List<ChatMessage>
+        {
+            new(ChatRole.User, "go"),
+            new(ChatRole.Assistant, [new FunctionCallContent("c1", "get_current_time", new Dictionary<string, object?>())]),
+            new(ChatRole.User, "wait"),
+            new(ChatRole.Tool, [new FunctionResultContent("c1", "late")]),
+        };
+        var (client, stub) = Client(_ => Sse(Text("ok") + Finish("stop") + Done));
+
+        await Stream(client, messages);
+
+        var sent = Body(stub).GetProperty("messages").EnumerateArray().ToList();
+        int call = sent.FindIndex(m => m.TryGetProperty("tool_calls", out _));
+        var results = sent.Where(m => m.GetProperty("role").GetString() == "tool").ToList();
+        var result = Assert.Single(results);
+        Assert.Equal("c1", result.GetProperty("tool_call_id").GetString());
+        Assert.Equal(AnthropicRequest.MissingResult, result.GetProperty("content").GetString());
+        Assert.Equal("tool", sent[call + 1].GetProperty("role").GetString());
+        int wait = sent.FindIndex(m => m.GetProperty("role").GetString() == "user" && m.GetProperty("content").ToString().Contains("wait", StringComparison.Ordinal));
+        int late = sent.FindIndex(m => m.GetProperty("role").GetString() == "user" && m.GetProperty("content").ToString().Contains("Tool result: late", StringComparison.Ordinal));
+        Assert.True(late >= wait && wait > call, $"wait {wait}, late {late}");
+    }
+
+    /// <summary>Two calls under one clean id (2026-12-12 review #6): the second renamed, the results paired in call order, the kept id first.</summary>
+    [Fact]
+    public async Task TwoCallsUnderOneId_PairTheirResults_InCallOrder()
+    {
+        var messages = new List<ChatMessage>
+        {
+            new(ChatRole.User, "go"),
+            new(ChatRole.Assistant, [
+                new FunctionCallContent("call_0", "get_current_time", new Dictionary<string, object?>()),
+                new FunctionCallContent("call_0", "recall_memory", new Dictionary<string, object?>()),
+            ]),
+            new(ChatRole.Tool, [new FunctionResultContent("call_0", "one")]),
+            new(ChatRole.Tool, [new FunctionResultContent("call_0", "two")]),
+        };
+        var (client, stub) = Client(_ => Sse(Text("ok") + Finish("stop") + Done));
+
+        await Stream(client, messages);
+
+        var sent = Body(stub).GetProperty("messages").EnumerateArray().ToList();
+        var ids = sent.First(m => m.TryGetProperty("tool_calls", out _)).GetProperty("tool_calls").EnumerateArray().Select(c => c.GetProperty("id").GetString()).ToList();
+        Assert.Equal("call_0", ids[0]);
+        Assert.StartsWith(HostedMessages.RewrittenIdPrefix, ids[1]);
+        var results = sent.Where(m => m.GetProperty("role").GetString() == "tool").Select(m => (m.GetProperty("tool_call_id").GetString(), m.GetProperty("content").GetString())).ToList();
+        Assert.Equal([("call_0", "one"), (ids[1], "two")], results);
+    }
+
+    /// <summary>A cache-write count that isn't a number (2026-12-12 review #7) is skipped; the cost still records.</summary>
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"3\"")]
+    public async Task ACacheWriteCount_ThatIsntANumber_IsSkipped(string written)
+    {
+        string stream = Text("ok") + Chunk("{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}",
+            "{\"prompt_tokens\":5,\"completion_tokens\":2,\"total_tokens\":7,\"cost\":0.000123,\"prompt_tokens_details\":{\"cache_write_tokens\":" + written + "}}") + Done;
+        var (client, _) = Client(_ => Sse(stream));
+
+        var usage = Assert.Single((await Stream(client)).SelectMany(u => u.Contents).OfType<UsageContent>());
+
+        Assert.Equal(123_000L, usage.Details.AdditionalCounts![AnthropicStream.CostKey]);
+        Assert.False(usage.Details.AdditionalCounts.ContainsKey(AnthropicStream.CacheWriteKey));
+    }
+
     [Theory]
     [InlineData("model_length", "length")]
     [InlineData("eos", "stop")]
@@ -267,6 +361,53 @@ public class HostedWireTests
         Assert.True(HostedRetry.Decide(pool, now, TimeSpan.FromSeconds(20)));
         Assert.True(HostedRetry.Decide(HostedRefusal.Parse(402, "{\"error\":{\"metadata\":{\"error_type\":\"in_flight_budget_exhausted\"}}}", null, null), now, TimeSpan.Zero));
         Assert.False(HostedRetry.Decide(HostedRefusal.Parse(429, "{\"error\":{\"type\":\"insufficient_quota\"}}", null, null), now, TimeSpan.Zero));
+    }
+
+    /// <summary>The free tier's day inside a 200 (2026-12-12 review #9) is a spent quota: raised, never sent again.</summary>
+    [Fact]
+    public async Task TheFreeDayLimit_AsTheFirstChunk_IsNeverResent()
+    {
+        string failed = "data: {\"error\":{\"code\":429,\"message\":\"Rate limit exceeded: free-models-per-day.\"}}\n\n";
+        var (client, stub) = Client(n => Sse(n == 0 ? failed : Text("ok") + Finish("stop") + Done));
+
+        await Assert.ThrowsAsync<HostedApiException>(() => Stream(client));
+
+        Assert.Single(stub.Requests);
+    }
+
+    /// <summary>Each request's retry waits its own Retry-After (2026-12-12 review #13): the wait rides on the message, not the shared policy.</summary>
+    [Fact]
+    public async Task EachRetry_WaitsItsOwnRequestsDelay()
+    {
+        var lines = new List<string>();
+        void Seen(NeonSidekick.Diagnostics.DiagnosticEvent entry)
+        {
+            lock (lines)
+            {
+                lines.Add(entry.Message);
+            }
+        }
+
+        var (client, stub) = Client(n => n switch
+        {
+            0 => WithHeader(StubHttpMessageHandler.Json((HttpStatusCode)429, "{\"error\":{\"code\":429,\"message\":\"slow down\"}}"), "Retry-After", "0"),
+            2 => WithHeader(StubHttpMessageHandler.Json((HttpStatusCode)429, "{\"error\":{\"code\":429,\"message\":\"slow down\"}}"), "Retry-After", "1"),
+            _ => Sse(Text("ok") + Finish("stop") + Done),
+        });
+        NeonSidekick.Diagnostics.DiagnosticLog.Emitted += Seen;
+        try
+        {
+            Assert.Equal("ok", (await Stream(client)).ToChatResponse().Text);
+            Assert.Equal("ok", (await Stream(client)).ToChatResponse().Text);
+        }
+        finally
+        {
+            NeonSidekick.Diagnostics.DiagnosticLog.Emitted -= Seen;
+        }
+
+        Assert.Equal(4, stub.Requests.Count);
+        string first = HostedText.Retrying(HostedProviders.OpenRouter, 429, TimeSpan.Zero), second = HostedText.Retrying(HostedProviders.OpenRouter, 429, TimeSpan.FromSeconds(1));
+        Assert.Equal([first, second], lines.Where(l => l == first || l == second));
     }
 
     private static HttpResponseMessage WithHeader(HttpResponseMessage response, string name, string value)

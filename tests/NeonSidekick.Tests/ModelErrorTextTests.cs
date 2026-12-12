@@ -33,6 +33,7 @@ public class ModelErrorTextTests
         Assert.False(ModelErrorText.IsTransient(new HttpIOException(HttpRequestError.InvalidResponse, "garbled")));
 
         Assert.False(ModelErrorText.IsTransient(new OpenAIApiException(429, "insufficient_quota", "You exceeded your current quota")));
+        Assert.False(ModelErrorText.IsTransient(new OpenAIApiException(429, "rate_limit_exceeded", "Rate limit exceeded: free-models-per-day.")));   // 2026-12-12 review #9
         Assert.False(ModelErrorText.IsTransient(new OpenAIApiException(401, "invalid_api_key", "bad key")));
         Assert.False(ModelErrorText.IsTransient(new HttpRequestException("no such host", new SocketException((int)SocketError.HostNotFound))));
         Assert.False(ModelErrorText.IsTransient(new OpenAIApiException(500, ContextOverflowMatch.OpenAICode, "Your input exceeds the context window of this model.")));

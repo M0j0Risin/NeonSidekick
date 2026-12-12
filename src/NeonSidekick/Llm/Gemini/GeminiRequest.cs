@@ -32,7 +32,10 @@ public static class GeminiRequest
     /// <summary>The <see cref="AIContent.AdditionalProperties"/> key of a call's own signature.</summary>
     public const string CallSignatureKey = "gemini.signature";
 
-    /// <summary>The <see cref="AIContent.AdditionalProperties"/> key marking a call Gemini made with neither a thought nor a signature (thinking off).</summary>
+    /// <summary>
+    /// The <see cref="AIContent.AdditionalProperties"/> key marking a call Gemini made, signed or not (the later parallel calls carry no signature); it
+    /// goes back as a call while its message keeps its thinking.
+    /// </summary>
     public const string ReceivedKey = "gemini.received";
 
     /// <summary>
@@ -138,6 +141,7 @@ public static class GeminiRequest
 
         var open = new List<(string Id, string Name)>();
         var heldText = new List<string>();   // calls and results as text, written after the round's real results
+        var closed = new HashSet<string>(StringComparer.Ordinal);   // calls a Close answered with the missing result (review #8)
         bool any = false;
         for (int i = 0; i < messages.Count; i++)
         {
@@ -149,7 +153,7 @@ public static class GeminiRequest
 
             if (message.Role == ChatRole.Assistant)
             {
-                Close(steps, open, heldText);
+                Close(steps, open, heldText, closed);
                 if (!any)
                 {
                     steps.Add(new UserStep([new TextPart(AnthropicRequest.ContinuedPlaceholder)]));   // a trimmed history starting with the reply
@@ -170,11 +174,11 @@ public static class GeminiRequest
                         heldText.Add(CallAsText(spoken) + "\nTool result: " + AnthropicRequest.ResultText(result));
                         open.RemoveAll(o => o.Id == result.CallId);
                         break;
-                    case FunctionResultContent result when called.Contains(result.CallId):
+                    case FunctionResultContent result when called.Contains(result.CallId) && !closed.Contains(result.CallId):
                         steps.Add(new ResultStep(result.CallId, names.GetValueOrDefault(result.CallId, ""), AnthropicRequest.ResultText(result), result.Exception is not null));
                         open.RemoveAll(o => o.Id == result.CallId);
                         break;
-                    case FunctionResultContent orphan:
+                    case FunctionResultContent orphan:   // no call, or one already answered as missing (2026-12-12 review #8): text, never a second result
                         parts.Add(new TextPart("Tool result: " + AnthropicRequest.ResultText(orphan)));
                         break;
                     case TextContent text when !string.IsNullOrWhiteSpace(text.Text):
@@ -191,21 +195,22 @@ public static class GeminiRequest
 
             if (parts.Count > 0)
             {
-                Close(steps, open, heldText);
+                Close(steps, open, heldText, closed);
                 steps.Add(new UserStep(parts));
             }
         }
 
-        Close(steps, open, heldText);
+        Close(steps, open, heldText, closed);
         return steps;
     }
 
     /// <summary>The round's missing results (<see cref="AnthropicRequest.MissingResult"/>, an error), then its calls spoken as text in one user step.</summary>
-    private static void Close(List<Step> steps, List<(string Id, string Name)> open, List<string> heldText)
+    private static void Close(List<Step> steps, List<(string Id, string Name)> open, List<string> heldText, HashSet<string> closed)
     {
         foreach (var (id, name) in open)
         {
             steps.Add(new ResultStep(id, name, AnthropicRequest.MissingResult, IsError: true));
+            closed.Add(id);
         }
 
         open.Clear();
@@ -299,7 +304,9 @@ public static class GeminiRequest
                 case FunctionCallContent call:
                     string? own = call.AdditionalProperties?.TryGetValue(CallSignatureKey, out var value) == true ? value as string : null;
                     bool received = call.AdditionalProperties?.ContainsKey(ReceivedKey) == true;
-                    if (!hasThought && own is null && !received)
+                    // A received call (the later parallel calls carry no signature) goes as a call only while its message keeps its thinking: the resend
+                    // without thinking sends every call without its own thought as text (2026-12-12 review #10).
+                    if (!hasThought && own is null && (!received || !keepThinking))
                     {
                         asText[call.CallId] = call;   // Gemini refuses an unsigned call: it goes as text with its result
                         break;

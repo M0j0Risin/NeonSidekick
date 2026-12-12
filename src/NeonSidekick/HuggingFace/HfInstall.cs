@@ -42,10 +42,13 @@ public sealed record HfSampling(string Name, HfSamplingFrom From, string? Detail
 /// What an install from <c>/hf</c> makes (2026-12-09, Item #18, the user's asks): the review page's choices, each changeable, and the catalog entry
 /// they write into your catalog (<see cref="EmbeddedCatalogFile.SaveYours"/>).
 /// </summary>
-public sealed record HfInstallPlan(HfRepo Repo, HfQuant Quant, string Name, string Id, HfFile? Vision, HfFile? Drafter, HfSampling Sampling)
+public sealed record HfInstallPlan(HfRepo Repo, HfQuant Quant, string Name, string Id, HfFile? Vision, HfFile? Drafter, HfSampling Sampling, DraftKind? KnownDraft = null)
 {
-    /// <summary>The drafter's kind from its name: <c>dflash-…</c> is DFlash, else MTP.</summary>
-    public DraftKind DraftKind => Drafter is { } file && HfInstall.IsDFlash(file.Path) ? DraftKind.DFlash : DraftKind.Mtp;
+    /// <summary>
+    /// The drafter's kind: <see cref="KnownDraft"/> when a catalog already says it (a second quant's shared drafter, 2026-12-12 review #15), else from
+    /// its name: <c>dflash-…</c> is DFlash, else MTP.
+    /// </summary>
+    public DraftKind DraftKind => KnownDraft ?? (Drafter is { } file && HfInstall.IsDFlash(file.Path) ? DraftKind.DFlash : DraftKind.Mtp);
 }
 
 /// <summary>

@@ -53,10 +53,16 @@ public sealed class HostedApiException : Exception
     /// <summary>The provider's own words, unwrapped (<c>metadata.raw</c>'s message where OpenRouter wrapped one).</summary>
     public string Detail { get; }
 
-    /// <summary>Whether a retry may answer: a rate limit, an overloaded or unavailable provider, a timeout, a server error, a 408, 429, 500, 502 or 503.</summary>
+    /// <summary>
+    /// Whether a retry may answer: a rate limit, an overloaded or unavailable provider, a timeout, a server error, a 408, 429, 500, 502 or 503; never a
+    /// spent quota (2026-12-12 review #9: <c>insufficient_quota</c>, or the free tier's day, as <see cref="HostedRefusal"/> reads a refused request).
+    /// </summary>
     public bool IsTransient =>
-        ErrorType is "rate_limit_exceeded" or "provider_overloaded" or "provider_unavailable" or "timeout" or "server" or "server_error"
-        || Status is 408 or 429 or 500 or 502 or 503;
+        !QuotaSpent
+        && (ErrorType is "rate_limit_exceeded" or "provider_overloaded" or "provider_unavailable" or "timeout" or "server" or "server_error"
+            || Status is 408 or 429 or 500 or 502 or 503);
+
+    private bool QuotaSpent => ErrorType == "insufficient_quota" || Detail.Contains("free-models-per-day", StringComparison.OrdinalIgnoreCase);
 
     /// <summary><c>HTTP 429: …</c>, or the type and the words for one with no status. Pinned.</summary>
     public static string Compose(int status, string? errorType, string message)

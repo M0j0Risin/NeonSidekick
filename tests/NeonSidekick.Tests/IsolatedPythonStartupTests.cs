@@ -108,6 +108,31 @@ public sealed class IsolatedPythonStartupTests : IDisposable
         Assert.False(ContainerFileWrite.Write(_container, inside, "short"u8));   // the same bytes: not written again
     }
 
+    /// <summary>
+    /// The write shares reading and writing (2026-12-12 review #11): a reader that shares both (Python's, git's) or another launch's own open never
+    /// makes it fail with a sharing violation.
+    /// </summary>
+    [WindowsFact]
+    [SupportedOSPlatform("windows")]
+    public void ContainerFileWrite_OpensBesideAReaderAndAnotherWrite()
+    {
+        string inside = Path.Combine(_container, "sitecustomize.py");
+        File.WriteAllText(inside, "old");
+        using (File.Open(inside, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            Assert.True(ContainerFileWrite.Write(_container, inside, "new"u8));
+            Assert.False(ContainerFileWrite.Write(_container, inside, "new"u8));
+        }
+
+        using (AppContainerNative.OpenFileNoFollow(inside))   // another launch's write, open
+        {
+            Assert.False(ContainerFileWrite.Write(_container, inside, "new"u8));
+            Assert.True(ContainerFileWrite.Write(_container, inside, "newer"u8));
+        }
+
+        Assert.Equal("newer", File.ReadAllText(inside));
+    }
+
     /// <summary>A link planted at the file's own name (2026-12-11, review #8): refused, and nothing is made where it points.</summary>
     [SymlinkFact]
     public void ContainerFileWrite_RefusesALinkAtTheFilesName_AndMakesNothingThroughIt()

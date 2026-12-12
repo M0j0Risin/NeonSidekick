@@ -265,6 +265,13 @@ public sealed class GeminiStream
                 throw Error(error, 0, status);
         }
 
+        // A block still open at the end (2026-12-12 review #4: a function_call with no step.stop before interaction.completed) is stopped here, in
+        // index order, so its call is never dropped.
+        foreach (int open in _blocks.Keys.Order().ToList())
+        {
+            Stop(open, updates);
+        }
+
         var update = Update([]);
         update.FinishReason = reason;
         if (_usage is { } details)

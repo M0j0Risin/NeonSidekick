@@ -114,6 +114,103 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// A second quant whose catalog names its plainly named drafter DFlash (2026-12-12 review #15): the review page's fit counts DFlash's draft
+    /// context, as the Drafter row says, not MTP's from the file name.
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_ASharedDFlashDrafter_IsCountedAsDFlash_OnTheReviewPage()
+    {
+        string sha = new('a', 64), mmSha = new('c', 64), drSha = new('e', 64);
+        string repo = "{\"id\":\"" + HfRepoId + "\",\"sha\":\"fc034cfff751157913579611efad8462ac1be606\",\"downloads\":1200,\"likes\":30,\"siblings\":["
+            + "{\"rfilename\":\"Qwen3-8B-Q4_K_M.gguf\",\"size\":5000000000,\"lfs\":{\"sha256\":\"" + sha + "\",\"size\":5000000000}},"
+            + "{\"rfilename\":\"Qwen3-8B-Q8_0.gguf\",\"size\":8700000000,\"lfs\":{\"sha256\":\"" + new string('b', 64) + "\",\"size\":8700000000}},"
+            + "{\"rfilename\":\"mmproj-F16.gguf\",\"size\":900000000,\"lfs\":{\"sha256\":\"" + mmSha + "\",\"size\":900000000}}]}";
+        HfFixture(repoJson: repo);
+        string models = Path.Combine(Path.GetTempPath(), "neon-hf-dflash-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            UseEmbedded(new FakeEmbeddedLlm { ModelsDirectory = models });
+            EmbeddedLlm.EmbeddedCatalogFile.SaveYours(models, new EmbeddedLlm.CatalogRepoFile
+            {
+                Repository = HfRepoId,
+                Revision = "fc034cfff751157913579611efad8462ac1be606",
+                Display = "My Qwen",
+                Card = "Qwen3",
+                Mmproj = new EmbeddedLlm.CatalogFileEntry { Name = "mmproj-F16.gguf", Bytes = 900_000_000, Sha256 = mmSha },
+                Drafter = new EmbeddedLlm.CatalogDrafterEntry { Name = "drafter-Q8_0.gguf", Bytes = 300_000_000, Sha256 = drSha, Kind = "dflash" },
+                Builds = [new EmbeddedLlm.CatalogBuild { Id = "my-qwen-q8", Quant = "Q8_0", File = new EmbeddedLlm.CatalogFileEntry { Name = "Qwen3-8B-Q8_0.gguf", Bytes = 8_700_000_000, Sha256 = new string('b', 64) } }],
+            });
+            HfSteps(
+                (null, Line("/hf qwen")),
+                (HfRepoId + " ", Key(Keys.Enter)),
+                ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Alt(HfText.InstallKey))),
+                (HfText.SharedNote, Key(Keys.Escape)),   // the review page: nothing written
+                (null, Key(Keys.Escape)),   // the page
+                (null, Key(Keys.Escape)),   // the search
+                (null, Key(Keys.Escape)),   // the list
+                (null, Line("/exit")));
+
+            string output = await RunAsync();
+
+            var effective = _settings.Current;
+            string dflash = Speech.ModelStore.SizeLabel(EmbeddedFit.LoadBytes(5_000_000_000, 900_000_000, 300_000_000, effective, DraftKind.DFlash));
+            string mtp = Speech.ModelStore.SizeLabel(EmbeddedFit.LoadBytes(5_000_000_000, 900_000_000, 300_000_000, effective, DraftKind.Mtp));
+            Assert.NotEqual(dflash, mtp);
+            Assert.Contains(HfText.DrafterRow.PadRight(HfText.InstallLabelWidth) + "DFlash · drafter-Q8_0.gguf", output);
+            Assert.Contains(dflash + " ", output);
+            Assert.DoesNotContain(mtp + " ", output);
+        }
+        finally
+        {
+            if (Directory.Exists(models))
+            {
+                Directory.Delete(models, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// ⬇ install on a catalogued quant (2026-12-12 review #18) marks it as its row does, the input layer llama.cpp keeps in system memory left out:
+    /// a quant that fits only without its catalog cpuBytes installs with no 🚫 question.
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_InstallingACataloguedQuant_LeavesOutItsInputLayer_LikeItsRow()
+    {
+        var model = EmbeddedModelCatalog.Models.First(m => m.Parts.Count <= 1 && m.CatalogCpuBytes is > 0);
+        string repoId = model.Repository, file = EmbeddedModelCatalog.DiskName(model.Model);
+        _settings.Update(d =>
+        {
+            d.TtsOutput = false;
+            d.EmbeddedVramOnly = true;   // too big is 🚫, never 🐢
+        });
+        var effective = _settings.Current;
+        long bytes = model.Model.Bytes, gpuOnly = bytes - model.CatalogCpuBytes!.Value;
+        long gpu = Enumerable.Range(1, 16 * 256).Select(i => (long)i << 24)
+            .First(g => EmbeddedFit.Mark(gpuOnly, effective, g, LlamaBackend.Cuda) != FitMark.WontFit && EmbeddedFit.Mark(bytes, effective, g, LlamaBackend.Cuda) == FitMark.WontFit);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+        _http.Map(HfApi + "/" + repoId, HttpStatusCode.OK, HfTestData.RepoJson(repoId, [file]));   // first registered wins: no HfFixture
+        _http.Map(HfApi + "?", HttpStatusCode.OK, "[" + HfTestData.RepoJson(repoId, [file]) + "]");
+        var embedded = UseEmbedded(new FakeEmbeddedLlm { Gpu = gpu });
+        string started = HfText.InstallStarted(model.Display + " " + model.Quant);
+        HfStepsWhen(
+            (() => true, Line("/hf " + repoId[(repoId.IndexOf('/', StringComparison.Ordinal) + 1)..])),
+            (() => _console.Output.Contains(repoId + " ", StringComparison.Ordinal), Key(Keys.Enter)),
+            (() => _console.Output.Contains(file, StringComparison.Ordinal), Key(Keys.Alt(HfText.InstallKey))),
+            (() => embedded.Installs.Count > 0, Key(Keys.Escape)),   // the page, after Install only ran
+            (() => true, Key(Keys.Escape)),   // the search
+            (() => true, Key(Keys.Escape)),   // the list
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(started, output);
+        Assert.DoesNotContain("Won't fit on this GPU", output);
+        Assert.Equal([model.Id], embedded.Installs);
+    }
+
+    /// <summary>
     /// Install only on a catalogued quant's page under a reply waits for the idle line (2026-12-11, review #25), as ▶ does: said in the pane,
     /// nothing installs under the reply, and it runs once the reply ends.
     /// </summary>

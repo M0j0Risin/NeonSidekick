@@ -284,6 +284,13 @@ public class ClaudeCodeSupportTests
         Assert.True(ReflectionProfile.SameServer("http://LOCALHOST:1234/v1", Local));
         Assert.False(ReflectionProfile.SameServer("http://localhost:1235", Local));
         Assert.True(ReflectionProfile.SameServer("embedded", Embedded));
+
+        // Another loopback name for the same port and path is the same server (2026-12-12 review #3): no GPU skip, the loaded model.
+        Assert.True(ReflectionProfile.SameServer("http://127.0.0.1:1234/v1", Local));
+        Assert.False(ReflectionProfile.SharesGpu(new AppSettingsData { LlmUrl = "http://127.0.0.1:1234" }, Local));
+        Assert.True(ReflectionProfile.UsesLoadedModel(new LlmEndpoint(new Uri("http://127.0.0.1:1234/v1"), "qwen3", "", "test"), Local));
+        Assert.False(ReflectionProfile.SameServer("http://127.0.0.1:1235/v1", Local));
+        Assert.True(ReflectionProfile.SharesGpu(new AppSettingsData { LlmUrl = "http://127.0.0.1:1235" }, Local));
     }
 
     [Fact]
@@ -325,6 +332,10 @@ public class ClaudeCodeSupportTests
         Assert.Equal("ada is on Claude Code: your recent turns go to Anthropic.", ReflectionProfile.PrivacyNote("ada", new AppSettingsData { LlmUrl = "claude-code" }, Local));
         Assert.Null(ReflectionProfile.PrivacyNote("ada", new AppSettingsData { LlmUrl = "claude-code" }, Hosted));   // the chat's turns go out already
         Assert.Null(ReflectionProfile.PrivacyNote("ada", new AppSettingsData { LlmUrl = "http://localhost:1234" }, Local));
+        // Another company than the chat's still gets the line (2026-12-12 review #12).
+        var gemini = new LlmEndpoint(Llm.Hosted.HostedProviders.Gemini.BaseUrl, "gemini-3-flash", "k", "test");
+        Assert.Equal("ada is on Claude Code: your recent turns go to Anthropic.", ReflectionProfile.PrivacyNote("ada", new AppSettingsData { LlmUrl = "claude-code" }, gemini));
+        Assert.Null(ReflectionProfile.PrivacyNote("ada", new AppSettingsData { LlmUrl = Llm.Anthropic.ClaudeApi.BaseUrl.AbsoluteUri }, new LlmEndpoint(Claude.ClaudeCliEndpoint.BaseUrl, "haiku", "", "test")));
         Assert.Equal(ReflectionProfile.ThisProfile, ReflectionProfile.Value(" ", "neon", missing: false));
         Assert.Equal("ghost (missing)", ReflectionProfile.Value("ghost", "neon", missing: true));
     }

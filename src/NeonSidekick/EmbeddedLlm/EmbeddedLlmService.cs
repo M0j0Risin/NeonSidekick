@@ -866,7 +866,8 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
 
     /// <summary>
     /// A clean start's context, saved for its setup (2026-12-11, plan Item #7): <c>/props</c>' <c>n_ctx</c> through <c>readContext</c>, with the KV
-    /// precision the host used; nothing when there is no memory, no reader or no answer. Never fails the start.
+    /// precision the host used; nothing when there is no memory, no reader or no answer. Never fails the start: a cancel during the read
+    /// (2026-12-12 review #14) leaves the running server handed back, its context unsaved.
     /// </summary>
     private async Task RememberContextAsync(EmbeddedFitMemory? memory, EmbeddedServerInfo info, EmbeddedFitSetup setup, int setting, int percent, CancellationToken cancellationToken)
     {
@@ -882,7 +883,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
                 memory.SaveContext(setup, setting, percent, context, info.Kv?.Precision);
             }
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
         {
             DiagnosticLog.Debug(Category, $"{info.ModelId}'s context wasn't read: {e.Message}");
         }

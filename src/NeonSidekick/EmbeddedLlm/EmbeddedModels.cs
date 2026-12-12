@@ -133,9 +133,18 @@ public sealed class EmbeddedModels
         _catalog = [.. EmbeddedBuildChoices.Apply(_builtIn, choices).Concat(yours).OrderBy(m => m.Display, StringComparer.Ordinal).ThenBy(m => m.Model.Bytes)];
         if (choices.Leftovers.Count > 0)
         {
-            foreach (var file in EmbeddedBuildChoices.TakeLeftovers(ModelsDirectory))
+            // A choice file the leftovers can't be taken from (read-only, held; 2026-12-12 review #19) keeps them for a later read, never fails the
+            // catalog read (the constructor's at start).
+            try
             {
-                DropUnusedShared(file);
+                foreach (var file in EmbeddedBuildChoices.TakeLeftovers(ModelsDirectory))
+                {
+                    DropUnusedShared(file);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                DiagnosticLog.Warn(Category, $"Leftovers kept for a later catalog read: {ex.Message}");
             }
         }
     }
@@ -173,7 +182,7 @@ public sealed class EmbeddedModels
             {
                 EmbeddedBuildChoices.AddLeftover(ModelsDirectory, file);
             }
-            catch (IOException again)
+            catch (Exception again) when (again is IOException or UnauthorizedAccessException)
             {
                 DiagnosticLog.Warn(Category, $"Could not record {path} to delete later: {again.Message}");
             }

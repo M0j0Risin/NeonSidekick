@@ -96,7 +96,6 @@ public sealed class HostedRetry : ClientRetryPolicy
     private const string Category = "Llm";
     private readonly HostedProvider _row;
     private readonly TimeProvider _time;
-    private TimeSpan _delay;
 
     public HostedRetry(HostedProvider row, TimeProvider? time = null)
         : base(maxRetries: 1)
@@ -133,8 +132,11 @@ public sealed class HostedRetry : ClientRetryPolicy
         if (retry)
         {
             message.SetProperty(typeof(HostedRetry), true);
-            _delay = delay ?? Anthropic.AnthropicChatClient.MaxRetryDelay;
-            DiagnosticLog.Warn(Category, HostedText.Retrying(_row, response.Status, _delay));
+            var wait = delay ?? Anthropic.AnthropicChatClient.MaxRetryDelay;
+            // The wait rides on its own message (2026-12-12 review #13): one policy serves every request of the client, so a field could hand one
+            // request another's wait.
+            message.SetProperty(typeof(DelayKey), wait);
+            DiagnosticLog.Warn(Category, HostedText.Retrying(_row, response.Status, wait));
         }
 
         return retry;
@@ -193,7 +195,11 @@ public sealed class HostedRetry : ClientRetryPolicy
     private static DateTimeOffset? Date(PipelineResponse response) =>
         response.Headers.TryGetValue("Date", out string? date) && DateTimeOffset.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null;
 
-    protected override TimeSpan GetNextDelay(PipelineMessage message, int tryCount) => _delay;
+    protected override TimeSpan GetNextDelay(PipelineMessage message, int tryCount) =>
+        message is not null && message.TryGetProperty(typeof(DelayKey), out object? value) && value is TimeSpan wait ? wait : Anthropic.AnthropicChatClient.DefaultRetryDelay;
+
+    // The key a message's wait is kept under: a type of its own, never TimeSpan (another policy could use it) or HostedRetry (the one-retry mark's).
+    private sealed class DelayKey;
 
     protected override async Task WaitAsync(TimeSpan time, CancellationToken cancellationToken)
     {

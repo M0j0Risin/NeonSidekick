@@ -83,6 +83,62 @@ public sealed class HfHubTests
         Assert.Equal("bytes=0-" + (HfHub.LayoutCapBytes - 1), range);   // the layout read's cap since 2026-12-11 (64 KB before); it stops at the table's end
     }
 
+    /// <summary>A user's cancel mid-table (2026-12-12 review #17) is a cancel, never a partial header read as Ok: only the time budget gives one.</summary>
+    [Fact]
+    public async Task ACancelMidTable_IsACancel_NotAPartialLayout()
+    {
+        var head = HfTestData.Qwen35().Bytes();
+        using var cancel = new CancellationTokenSource();
+        var stub = new StubHttpMessageHandler().Map("https://huggingface.co/a/b/resolve/main/b-Q4_K_M.gguf", (_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = new StreamContent(new CancelAfter(head, head.Length / 2, cancel)) };
+            return Task.FromResult(response);
+        });
+        using var hub = Hub(stub);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => hub.GgufLayoutAsync("a/b", "b-Q4_K_M.gguf", HfHub.LayoutCapBytes, cancel.Token));
+    }
+
+    // Hands over the first bytes, then cancels the caller and ends, as a disposed stream does.
+    private sealed class CancelAfter(byte[] body, int stop, CancellationTokenSource cancel) : Stream
+    {
+        private int _position;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (_position >= stop)
+            {
+                cancel.Cancel();
+                return 0;
+            }
+
+            int n = Math.Min(count, stop - _position);
+            body.AsSpan(_position, n).CopyTo(buffer.AsSpan(offset, n));
+            _position += n;
+            return n;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     [Fact]
     public async Task AHopOffHuggingFacesHosts_EndsTheChain_AsAFailure()
     {

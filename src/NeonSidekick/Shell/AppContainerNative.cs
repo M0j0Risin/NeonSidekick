@@ -130,12 +130,13 @@ internal static partial class AppContainerNative
     /// <summary>
     /// A file opened to read and write, made when missing, without following a link at its own name (2026-12-11, review #8: a link planted at
     /// the name between the links' removal and the open carried a new, empty file out of the container's folder). A name that is a link, or a
-    /// file that won't open, is an <see cref="IOException"/>; nothing is made through a link.
+    /// file that won't open, is an <see cref="IOException"/>; nothing is made through a link. Shared for reading and writing (2026-12-12 review #11:
+    /// an exclusive open met another launch's own open, or a running Python reading the file, and that launch ran without it), never for delete.
     /// </summary>
     internal static Microsoft.Win32.SafeHandles.SafeFileHandle OpenFileNoFollow(string path)
     {
-        const uint readWrite = 0x80000000 | 0x40000000, openAlways = 4, openReparsePoint = 0x00200000;
-        var handle = OpenFolderHandle(path, readWrite, 0, 0, openAlways, openReparsePoint, 0);
+        const uint readWrite = 0x80000000 | 0x40000000, shareReadWrite = 0x1 | 0x2, openAlways = 4, openReparsePoint = 0x00200000;
+        var handle = OpenFolderHandle(path, readWrite, shareReadWrite, 0, openAlways, openReparsePoint, 0);
         if (handle.IsInvalid)
         {
             int error = Marshal.GetLastPInvokeError();

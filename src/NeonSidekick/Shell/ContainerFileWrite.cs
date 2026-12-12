@@ -27,7 +27,7 @@ internal static class ContainerFileWrite
         ArgumentNullException.ThrowIfNull(path);
         using SafeFileHandle handle = OperatingSystem.IsWindows()
             ? AppContainerNative.OpenFileNoFollow(path)
-            : File.OpenHandle(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            : File.OpenHandle(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);   // shared as on Windows (review #11)
         if (!Inside(containerFolder, handle))
         {
             throw new IOException("the file led out of the container's folder: " + Path.GetFileName(path));

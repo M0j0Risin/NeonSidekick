@@ -63,8 +63,10 @@ internal sealed partial class HfMenu
         if (CatalogModel(state, stop) is { } catalogued)
         {
             // In a catalog already (Item #19): Install only, the 🚫 question first; the runtime's download counted too (2026-12-11, review #35).
-            var effective = Fit().Effective;
-            if (await AnywayAsync(models, embedded, Fit().Mark(state.Repo, catalogued.Model.Bytes), EmbeddedModelCatalog.TotalBytes(catalogued),
+            // The input layer left in system memory subtracted, as the quant's row does (2026-12-12 review #18).
+            var fit = Fit().WithInputs(state.Inputs);
+            var effective = fit.Effective;
+            if (await AnywayAsync(models, embedded, fit.Mark(state.Repo, catalogued.Model.Bytes, fit.InputBytes(state.Repo, state.FileQuants[stop])), EmbeddedModelCatalog.TotalBytes(catalogued),
                 embedded.BytesToDownload(catalogued, effective.EmbeddedDrafter) + embedded.RuntimeBytesToDownload(effective), cancellationToken).ConfigureAwait(false) && models.InstallOnly is { } only)
             {
                 // Under a reply it waits for the idle line, said here in the pane (2026-12-11, review #25).
@@ -120,6 +122,8 @@ internal sealed partial class HfMenu
                 Id = HfInstall.UniqueId(HfInstall.IdOf(shared.Display, quant.Label), embedded.Catalog),
                 Vision = shared.Mmproj is { } m ? new HfFile(m.Name, m.Bytes, m.Sha256) : null,
                 Drafter = shared.Drafter is { } d ? new HfFile(d.Name, d.Bytes, d.Sha256) : null,
+                // The catalog's own kind (2026-12-12 review #15): the fit and the written entry count a plainly named DFlash drafter as DFlash.
+                KnownDraft = string.Equals(shared.Drafter?.Kind, "dflash", StringComparison.OrdinalIgnoreCase) ? DraftKind.DFlash : null,
             };
         }
 
@@ -247,7 +251,7 @@ internal sealed partial class HfMenu
         Row(InstallRow.Weights, HfText.WeightsRow, plan.Quant.Label + (parts > 1 ? $" · {parts} parts" : "") + " · " + Speech.ModelStore.SizeLabel(weights), "");
         string sharedNote = shared is null ? "" : HfText.SharedNote;
         Row(InstallRow.Vision, HfText.VisionRow, plan.Vision is { } v ? HfQuants.FileName(v.Path) + " · " + Speech.ModelStore.SizeLabel(v.Bytes ?? 0) + (OnDisk(v) ? " · " + HfText.OnDisk : "") : HfText.VisionNone, sharedNote);
-        Row(InstallRow.Drafter, HfText.DrafterRow, plan.Drafter is { } dr ? (HfInstall.IsDFlash(dr.Path) || shared?.Drafter?.Kind == "dflash" ? "DFlash" : "MTP") + " · " + HfQuants.FileName(dr.Path) + " · " + Speech.ModelStore.SizeLabel(dr.Bytes ?? 0) + (OnDisk(dr) ? " · " + HfText.OnDisk : "") : HfText.DrafterNone, sharedNote);
+        Row(InstallRow.Drafter, HfText.DrafterRow, plan.Drafter is { } dr ? (plan.DraftKind == DraftKind.DFlash ? "DFlash" : "MTP") + " · " + HfQuants.FileName(dr.Path) + " · " + Speech.ModelStore.SizeLabel(dr.Bytes ?? 0) + (OnDisk(dr) ? " · " + HfText.OnDisk : "") : HfText.DrafterNone, sharedNote);
         Row(InstallRow.Sampling, HfText.SamplingRow, shared is null ? plan.Sampling.Name + " · " + plan.Sampling.Values : shared.Sampling?.Name ?? shared.Card,
             shared is null ? HfText.SamplingFromWords(plan.Sampling) : sharedNote);
         rows.Add("");

@@ -379,6 +379,8 @@ public sealed class HfHub : IDisposable
             using var buffered = new BufferedStream(stream, 64 * 1024);
             using var stop = token.Register(stream.Dispose);
             var data = await Task.Run(() => Gguf.GgufReader.Read(buffered, cap), CancellationToken.None).ConfigureAwait(false);
+            // Only the time budget gives a partial: the caller's cancel closed the stream too, and is a cancel (2026-12-12 review #17).
+            cancellationToken.ThrowIfCancellationRequested();
             return data is null ? HfOutcome<Gguf.GgufData>.Fail(HfFailure.Failed, HfText.NoGgufHeader) : new HfOutcome<Gguf.GgufData>(data);
         }, cancellationToken).ConfigureAwait(false);
     }

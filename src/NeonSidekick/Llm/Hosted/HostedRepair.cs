@@ -53,7 +53,8 @@ public sealed class HostedRepairPolicy(HostedProvider row) : PipelinePolicy
 /// A hosted provider's answer, repaired as it is read (the plan's section 7, each repair first proven needed): finish reasons the SDK knows
 /// (<c>model_length</c> is <c>length</c>, an unknown word <c>stop</c>, logged; <c>error</c> never a stop but a <see cref="HostedApiException"/>);
 /// an error inside a 200 raised; tool-call deltas indexed and named so calls never merge (a new id the next index, a missing or negative index the
-/// last, an empty or another call's id the app's own) and a call with no argument text closed with <c>{}</c> before a <c>tool_calls</c> or
+/// last, an empty or another call's id the app's own; an id-less name at an index whose call's arguments are already a whole object a new call when
+/// the name differs or arguments come with it, 2026-12-12 review #2) and a call with no argument text closed with <c>{}</c> before a <c>tool_calls</c> or
 /// <c>stop</c> finish; a refusal's text as the reply's text, a filtered reply with none raised; the values the SDK throws on (a blank or unknown
 /// role or call type, a null count) put right; only the last chunk's usage kept; a stream that ends with neither a finish nor <c>[DONE]</c> a cut
 /// (<see cref="StreamCutMessage"/>). Keep-alive comments and blank lines pass through untouched.
@@ -76,6 +77,8 @@ public sealed class HostedRepairStream : Stream
 
     // The stream's state across chunks.
     private readonly List<(string Id, bool HasArgs, int Raw)> _calls = [];
+    // Each streamed call's name and argument text so far, by its assigned index (review #2: whether an id-less name opens another call).
+    private readonly Dictionary<int, (string? Name, StringBuilder Args)> _streamed = [];
     private int _last = -1;
     private bool _finished;
     private bool _anyText;
@@ -412,7 +415,7 @@ public sealed class HostedRepairStream : Stream
                     startsCall = true;
                 }
             }
-            else if (raw >= 0 && _calls.FindLastIndex(c => c.Raw == raw) is var known && known >= 0)
+            else if (raw >= 0 && _calls.FindLastIndex(c => c.Raw == raw) is var known && known >= 0 && !OpensAnother(call, known))
             {
                 assigned = known;   // the latest call the provider gave this index: providers that send every call at 0 continue the last
             }
@@ -446,10 +449,49 @@ public sealed class HostedRepairStream : Stream
                 call.Remove("type");
             }
 
+            if (!_streamed.TryGetValue(assigned, out var sofar))
+            {
+                sofar = (NameOf(call), new StringBuilder());
+                _streamed[assigned] = sofar;
+            }
+
             if (call["function"] is JsonObject function && function["arguments"] is JsonValue args && args.TryGetValue(out string? argumentText) && argumentText.Length > 0)
             {
                 _calls[assigned] = _calls[assigned] with { HasArgs = true };
+                sofar.Args.Append(argumentText);
             }
+        }
+    }
+
+    /// <summary>
+    /// Whether an id-less delta at <paramref name="known"/>'s index opens another call (2026-12-12 review #2): it names a tool, the known call's
+    /// arguments so far are a whole JSON object, and the name differs or arguments come with it. Some providers repeat the name in every chunk of
+    /// one call, so a name alone mid-arguments, or the same name with none, continues it.
+    /// </summary>
+    private bool OpensAnother(JsonObject call, int known)
+    {
+        if (NameOf(call) is not { } name || !_calls[known].HasArgs || !_streamed.TryGetValue(known, out var streamed) || !IsWholeObject(streamed.Args.ToString()))
+        {
+            return false;
+        }
+
+        bool withArgs = call["function"] is JsonObject function && function["arguments"] is JsonValue args && args.TryGetValue(out string? text) && text.Length > 0;
+        return withArgs || !string.Equals(name, streamed.Name, StringComparison.Ordinal);
+    }
+
+    private static string? NameOf(JsonObject call) =>
+        call["function"] is JsonObject function && function["name"] is JsonValue value && value.TryGetValue(out string? name) && !string.IsNullOrEmpty(name) ? name : null;
+
+    private static bool IsWholeObject(string text)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            return document.RootElement.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 

@@ -102,8 +102,17 @@ internal static class ReflectionProfile
             return ClaudeCliEndpoint.IsClaudeCli(chat.BaseUrl);
         }
 
-        return Parse(url) is { } parsed && Uri.Compare(parsed, chat.BaseUrl, UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
+        return Parse(url) is { } parsed && SameBase(parsed, chat.BaseUrl);
     }
+
+    /// <summary>
+    /// Whether two server addresses are one server: the same scheme, host and path, or both loopback under another name (<c>localhost</c> and
+    /// <c>127.0.0.1</c>) on the same port and path, <see cref="SelfHostedServers.LoopbackTwin"/>'s rule (2026-12-12 review #3).
+    /// </summary>
+    private static bool SameBase(Uri a, Uri b) =>
+        Uri.Compare(a, b, UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0
+        || (a.IsLoopback && b.IsLoopback && string.Equals(a.Scheme, b.Scheme, StringComparison.OrdinalIgnoreCase) && a.Port == b.Port
+            && string.Equals(a.AbsolutePath.TrimEnd('/'), b.AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Whether <paramref name="saved"/>'s link is skipped by the GPU rule (the user's pick: list all, mark and skip): the chat's own server is on
@@ -137,7 +146,7 @@ internal static class ReflectionProfile
 
     /// <summary>Whether a link to <paramref name="endpoint"/> takes the model the chat has loaded (the user's pick: reflection never swaps models): the chat's own server, neither hosted nor Claude Code.</summary>
     public static bool UsesLoadedModel(LlmEndpoint endpoint, LlmEndpoint? chat) =>
-        chat is not null && !ApiKeys.IsHostedApi(endpoint.BaseUrl) && !ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl) && endpoint.WireUrl == chat.WireUrl;
+        chat is not null && !ApiKeys.IsHostedApi(endpoint.BaseUrl) && !ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl) && SameBase(endpoint.WireUrl, chat.WireUrl);
 
     // ── the words ───────────────────────────────────────────────────────────
 
@@ -233,25 +242,36 @@ internal static class ReflectionProfile
     public static string YieldNote(string name) => $"not needed: {name} runs on another server";
 
     /// <summary>
-    /// The band's privacy line (2026-12-11): a profile on a hosted API or Claude Code while the chat isn't sends the recent turns there.
-    /// <c>ada is on Claude Code: your recent turns go to Anthropic.</c> Null when the chat is on such a server too, or the profile isn't.
+    /// The band's privacy line (2026-12-11): a profile on a hosted API or Claude Code sends the recent turns there.
+    /// <c>ada is on Claude Code: your recent turns go to Anthropic.</c> Null when the profile isn't on such a server, or the chat's turns already go
+    /// to the same company (2026-12-12 review #12: a chat on Gemini and a profile on Claude Code still says Anthropic).
     /// </summary>
     public static string? PrivacyNote(string name, AppSettingsData saved, LlmEndpoint? chat)
     {
         ArgumentNullException.ThrowIfNull(saved);
         string? url = saved.LlmUrl;
-        bool away = ClaudeCliEndpoint.IsClaudeCli(url) || ApiKeys.IsHostedApi(url);
-        bool chatAway = chat is not null && (ClaudeCliEndpoint.IsClaudeCli(chat.BaseUrl) || ApiKeys.IsHostedApi(chat.BaseUrl));
-        if (!away || chatAway)
+        if (!Away(url))
         {
             return null;
         }
 
         string kind = AdvisorServer.Kind(url);
         string server = UsageText.ServerWord(kind) ?? kind;
-        string company = kind is AdvisorServer.ClaudeCode or AdvisorServer.Anthropic ? "Anthropic" : server;
+        string company = Company(kind);
+        if (chat is not null && Away(chat.BaseUrl.AbsoluteUri) && Company(AdvisorServer.Kind(chat.BaseUrl.AbsoluteUri)) == company)
+        {
+            return null;
+        }
+
         return $"{name} is on {server}: your recent turns go to {company}.";
     }
+
+    // Whether turns sent to url leave this PC for a company: a hosted API or Claude Code.
+    private static bool Away(string? url) => ClaudeCliEndpoint.IsClaudeCli(url) || ApiKeys.IsHostedApi(url);
+
+    // The company a server kind's turns go to: Claude Code's and Anthropic's to Anthropic, else the server's own word.
+    private static string Company(string kind) =>
+        kind is AdvisorServer.ClaudeCode or AdvisorServer.Anthropic ? "Anthropic" : UsageText.ServerWord(kind) ?? kind;
 
     private static Uri? Parse(string? url)
     {

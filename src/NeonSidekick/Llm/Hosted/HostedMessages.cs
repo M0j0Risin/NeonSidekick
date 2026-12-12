@@ -68,10 +68,14 @@ public static class HostedMessages
 
     /// <summary>
     /// Every assistant call answered right after its message: the results that name it gathered there (a blank one <see cref="AnthropicRequest.EmptyResult"/>),
-    /// a missing one <see cref="AnthropicRequest.MissingResult"/>, and a result with no call before it turned into a user's text.
+    /// a missing one <see cref="AnthropicRequest.MissingResult"/>, and a result with no call before it turned into a user's text. Only the run of result
+    /// messages right after the call's message answers it (2026-12-12 review #5): a result past a user's message goes as text, its call answered by the
+    /// placeholder at the run's end, and every result's text goes after the run, in order.
     /// </summary>
     private static void PairResults(List<ChatMessage> shaped)
     {
+        static bool IsResults(ChatMessage m) => m.Role == ChatRole.Tool || m.Contents.OfType<FunctionResultContent>().Any();
+        var orphanText = new HashSet<ChatMessage>(ReferenceEqualityComparer.Instance);
         for (int i = 0; i < shaped.Count; i++)
         {
             var message = shaped[i];
@@ -83,10 +87,10 @@ public static class HostedMessages
                     continue;
                 }
 
-                // The results that follow, up to the next assistant message.
+                // The results in the run right after it.
                 var answered = new HashSet<string>(StringComparer.Ordinal);
                 int j = i + 1;
-                for (; j < shaped.Count && shaped[j].Role != ChatRole.Assistant; j++)
+                for (; j < shaped.Count && IsResults(shaped[j]); j++)
                 {
                     foreach (var result in shaped[j].Contents.OfType<FunctionResultContent>())
                     {
@@ -97,7 +101,7 @@ public static class HostedMessages
                 var missing = open.Where(id => !answered.Contains(id)).ToList();
                 if (missing.Count > 0)
                 {
-                    shaped.Insert(i + 1, new ChatMessage(ChatRole.Tool, missing.Select(id => (AIContent)new FunctionResultContent(id, AnthropicRequest.MissingResult)).ToList()));
+                    shaped.Insert(j, new ChatMessage(ChatRole.Tool, missing.Select(id => (AIContent)new FunctionResultContent(id, AnthropicRequest.MissingResult)).ToList()));
                 }
 
                 continue;
@@ -110,7 +114,8 @@ public static class HostedMessages
             }
 
             int owner = shaped.FindLastIndex(i, m => m.Role == ChatRole.Assistant);
-            var calls = owner >= 0 ? shaped[owner].Contents.OfType<FunctionCallContent>().Select(c => c.CallId).ToHashSet(StringComparer.Ordinal) : [];
+            bool inRun = owner >= 0 && Enumerable.Range(owner + 1, i - owner - 1).All(k => IsResults(shaped[k]));
+            var calls = inRun ? shaped[owner].Contents.OfType<FunctionCallContent>().Select(c => c.CallId).ToHashSet(StringComparer.Ordinal) : [];
             bool changed = false;
             var contents = new List<AIContent>(message.Contents.Count);
             var orphans = new List<AIContent>();
@@ -156,8 +161,16 @@ public static class HostedMessages
 
             if (orphans.Count > 0)
             {
-                shaped.Insert(i + 1, new ChatMessage(ChatRole.User, orphans));
-                i++;
+                // After the run (and the text already put there), so the run's later results stay right after their calls.
+                int end = i + 1;
+                while (end < shaped.Count && (IsResults(shaped[end]) || orphanText.Contains(shaped[end])))
+                {
+                    end++;
+                }
+
+                var text = new ChatMessage(ChatRole.User, orphans);
+                orphanText.Add(text);
+                shaped.Insert(end, text);
             }
         }
     }
@@ -180,6 +193,8 @@ public static class HostedMessages
         var seen = new HashSet<string>(StringComparer.Ordinal);
         // An id's calls in order: two calls under one id are answered by its results in the same order.
         var renamed = new Dictionary<string, Queue<string>>(StringComparer.Ordinal);
+        // This round's ids kept as they came: a later call renamed off one queues the kept id first (2026-12-12 review #6), so the results pair in call order.
+        var kept = new HashSet<string>(StringComparer.Ordinal);
         List<ChatMessage>? shaped = null;
         for (int i = 0; i < messages.Count; i++)
         {
@@ -189,6 +204,7 @@ public static class HostedMessages
             {
                 bool signed = message.Contents.OfType<TextReasoningContent>().Any(r => r.ProtectedData is { Length: > 0 });
                 renamed.Clear();   // a new round: its results answer its calls
+                kept.Clear();
                 var contents = new List<AIContent>(message.Contents.Count);
                 bool changed = false;
                 foreach (var content in message.Contents)
@@ -202,6 +218,10 @@ public static class HostedMessages
                             if (!renamed.TryGetValue(id, out var queue))
                             {
                                 renamed[id] = queue = new Queue<string>();
+                                if (kept.Contains(id))
+                                {
+                                    queue.Enqueue(id);
+                                }
                             }
 
                             queue.Enqueue(fresh);
@@ -212,6 +232,7 @@ public static class HostedMessages
                         else
                         {
                             renamed.Remove(id);
+                            kept.Add(id);
                             contents.Add(call);
                         }
 

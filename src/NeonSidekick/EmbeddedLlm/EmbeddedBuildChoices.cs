@@ -217,7 +217,7 @@ public static class EmbeddedBuildChoices
     {
         if (element.ValueKind != JsonValueKind.Object
             || !element.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String
-            || !element.TryGetProperty("bytes", out var bytes) || !bytes.TryGetInt64(out long size)
+            || !element.TryGetProperty("bytes", out var bytes) || bytes.ValueKind != JsonValueKind.Number || !bytes.TryGetInt64(out long size)
             || !element.TryGetProperty("sha256", out var sha) || sha.ValueKind != JsonValueKind.String)
         {
             return null;

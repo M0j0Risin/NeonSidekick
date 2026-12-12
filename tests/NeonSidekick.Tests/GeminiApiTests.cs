@@ -151,6 +151,78 @@ public class GeminiApiTests
         Assert.True(missing.GetProperty("is_error").GetBoolean());
     }
 
+    private static List<JsonElement> Written(IReadOnlyList<ChatMessage> messages, bool withoutThinking = false) =>
+        JsonDocument.Parse(GeminiRequest.Write(messages, null, "gemini-3.5-flash-lite", withoutThinking)).RootElement.GetProperty("input").EnumerateArray().ToList();
+
+    private static FunctionCallContent Received(string id) =>
+        new(id, "get_time", new Dictionary<string, object?>()) { AdditionalProperties = new() { [GeminiRequest.ReceivedKey] = true } };
+
+    /// <summary>A call whose step never stopped before interaction.completed (2026-12-12 review #4): stopped at the finish, never dropped.</summary>
+    [Fact]
+    public async Task ACallStillOpen_AtTheFinish_IsStillACall()
+    {
+        string open = Event("step.start", "{\"index\":0,\"step\":{\"id\":\"c1\",\"type\":\"function_call\",\"name\":\"get_time\",\"arguments\":{}},\"event_type\":\"step.start\"}")
+            + Event("step.delta", "{\"index\":0,\"delta\":{\"arguments\":\"{\\\"zone\\\":\\\"UTC\\\"}\",\"type\":\"arguments_delta\"},\"event_type\":\"step.delta\"}");
+        var (client, _, _) = Client(_ => Sse(Created + open + Completed("requires_action")));
+
+        var reply = (await Stream(client, options: new ChatOptions { Tools = [AIFunctionFactoryless.Named("get_time")] })).ToChatResponse();
+
+        var call = Assert.Single(reply.Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>());
+        Assert.Equal(("c1", "get_time"), (call.CallId, call.Name));
+        Assert.Equal("UTC", call.Arguments!["zone"]?.ToString());
+        Assert.Equal(ChatFinishReason.ToolCalls, reply.FinishReason);
+    }
+
+    /// <summary>A result past a user's text (2026-12-12 review #8): its call already answered as missing, the late result goes as text, never twice.</summary>
+    [Fact]
+    public void AResult_AfterItsCallWasClosed_GoesAsText()
+    {
+        var steps = Written(
+        [
+            new(ChatRole.User, "go"),
+            new(ChatRole.Assistant, [Received("cA")]),
+            new(ChatRole.User, "meanwhile"),
+            new(ChatRole.Tool, [new FunctionResultContent("cA", "late")]),
+        ]);
+
+        var result = Assert.Single(steps, s => s.GetProperty("type").GetString() == "function_result");
+        Assert.Equal(AnthropicRequest.MissingResult, result.GetProperty("result").GetString());
+        Assert.Contains(steps, s => s.GetProperty("type").GetString() == "user_input"
+            && s.GetProperty("content").EnumerateArray().Any(p => p.GetProperty("text").GetString() == "Tool result: late"));
+    }
+
+    /// <summary>
+    /// The resend without thinking (2026-12-12 review #10): an earlier turn's received call goes as text, as Write's rule says, and as a call in a
+    /// normal request; the turn in flight keeps its received call a call either way.
+    /// </summary>
+    [Fact]
+    public void AReceivedCall_GoesAsText_OnTheResend_ButInTheTurnInFlight()
+    {
+        List<ChatMessage> earlier =
+        [
+            new(ChatRole.User, "go"),
+            new(ChatRole.Assistant, [Received("c1")]),
+            new(ChatRole.Tool, [new FunctionResultContent("c1", "noon")]),
+            new(ChatRole.Assistant, "noon"),
+            new(ChatRole.User, "again"),
+        ];
+        static bool AsCall(List<JsonElement> steps, string id) => steps.Any(s => s.GetProperty("type").GetString() == "function_call" && s.GetProperty("id").GetString() == id);
+
+        Assert.True(AsCall(Written(earlier), "c1"));
+        var resent = Written(earlier, withoutThinking: true);
+        Assert.False(AsCall(resent, "c1"));
+        Assert.Contains(resent, s => s.GetProperty("type").GetString() == "user_input"
+            && s.GetProperty("content")[0].GetProperty("text").GetString()!.Contains("Tool call: get_time {}\nTool result: noon", StringComparison.Ordinal));
+
+        List<ChatMessage> inFlight =
+        [
+            new(ChatRole.User, "go"),
+            new(ChatRole.Assistant, [Received("c2")]),
+            new(ChatRole.Tool, [new FunctionResultContent("c2", "noon")]),
+        ];
+        Assert.True(AsCall(Written(inFlight, withoutThinking: true), "c2"));
+    }
+
     [Fact]
     public async Task TheStream_ReadsThoughts_ParallelCalls_AndCountsThinkingAsOutput()
     {

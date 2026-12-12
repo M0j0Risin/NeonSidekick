@@ -583,7 +583,7 @@ public sealed partial class OpenAICompatibleChatClient
         }
 
         if (root.TryGetProperty("prompt_tokens_details"u8, out var prompt) && prompt.ValueKind == JsonValueKind.Object
-            && prompt.TryGetProperty("cache_write_tokens"u8, out var written) && written.TryGetInt64(out long tokens) && tokens > 0)
+            && prompt.TryGetProperty("cache_write_tokens"u8, out var written) && written.ValueKind == JsonValueKind.Number && written.TryGetInt64(out long tokens) && tokens > 0)
         {
             usage.Details.AdditionalCounts ??= new AdditionalPropertiesDictionary<long>();
             usage.Details.AdditionalCounts[Anthropic.AnthropicStream.CacheWriteKey] = tokens;

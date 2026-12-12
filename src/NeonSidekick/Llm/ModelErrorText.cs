@@ -265,9 +265,11 @@ public static class ModelErrorText
     private static bool EndedEarly(Exception ex) =>
         ex is HttpIOException { HttpRequestError: HttpRequestError.ResponseEnded } or HttpRequestException { HttpRequestError: HttpRequestError.ResponseEnded };
 
-    // 429 and 5xx, but never a spent quota (the OpenAI API's insufficient_quota, as OpenAIApiChatClient.IsRetryable reads it).
+    // 429 and 5xx, but never a spent quota (the OpenAI API's insufficient_quota, as OpenAIApiChatClient.IsRetryable reads it; OpenRouter's free
+    // tier's day since 2026-12-12, review #9).
     private static bool TransientStatus(int status, string text) =>
-        (status == 429 && !text.Contains("insufficient_quota", StringComparison.Ordinal)) || status is >= 500 and < 600;
+        (status == 429 && !text.Contains("insufficient_quota", StringComparison.Ordinal) && !text.Contains("free-models-per-day", StringComparison.OrdinalIgnoreCase))
+        || status is >= 500 and < 600;
 
     /// <summary>
     /// What to do about a request too long for the window (2026-11-10, review P3-8/P9-4): <c>/compact</c>, the tool compact mode, and the

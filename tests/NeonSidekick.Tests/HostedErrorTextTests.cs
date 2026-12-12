@@ -27,6 +27,10 @@ public class HostedErrorTextTests
         Assert.Equal(HostedText.NoCredit("needs 300 credits"), ModelErrorText.Readable(new HostedApiException("openrouter", 402, null, "needs 300 credits")));
         Assert.True(ModelErrorText.IsTransient(new HostedApiException("openrouter", 0, "provider_overloaded", "busy")));
         Assert.False(ModelErrorText.IsTransient(new HostedApiException("openrouter", 400, "invalid_request", "bad")));
+        // A spent quota is never transient (2026-12-12 review #9): the free tier's day, or insufficient_quota; a plain rate limit still is.
+        Assert.False(ModelErrorText.IsTransient(new HostedApiException("openrouter", 429, "rate_limit_exceeded", "Rate limit exceeded: free-models-per-day.")));
+        Assert.False(ModelErrorText.IsTransient(new HostedApiException("openrouter", 429, "insufficient_quota", "quota")));
+        Assert.True(ModelErrorText.IsTransient(new HostedApiException("openrouter", 429, "rate_limit_exceeded", "Rate limit exceeded: free-models-per-min.")));
         Assert.True(ModelErrorText.IsTransient(new IOException(HostedRepairStream.StreamCutMessage)));
     }
 

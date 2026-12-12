@@ -1,4 +1,5 @@
 using NeonSidekick.App;
+using NeonSidekick.Diagnostics;
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
@@ -86,6 +87,38 @@ public sealed class EmbeddedBuildChoicesTests : IDisposable
         Assert.NotNull(read.For("y")!.Drafter);
         Assert.Null(read.For("z"));   // an unknown kind
         Assert.False(read.Broken);
+    }
+
+    [Theory]
+    [InlineData("\"5\"")]
+    [InlineData("null")]
+    [InlineData("true")]
+    public void AFileEntrysBytes_ThatArentANumber_SkipTheField_WithAWarning(string bytes)
+    {
+        // 2026-12-12 review #1: TryGetInt64 throws on a non-number, which failed the whole catalog read.
+        var warned = new List<string>();
+        void Seen(DiagnosticEvent entry)
+        {
+            if (entry.Level >= DiagnosticLevel.Warning && entry.Message.Contains(EmbeddedBuildChoices.FileName, StringComparison.Ordinal))
+            {
+                warned.Add(entry.Message);
+            }
+        }
+
+        DiagnosticLog.Emitted += Seen;
+        try
+        {
+            var read = EmbeddedBuildChoices.Parse("""{ "builds": { "x": { "vision": { "name": "v.gguf", "bytes": %b%, "sha256": "%h%" } }, "y": { "alias": "Why" } } }"""
+                .Replace("%b%", bytes, StringComparison.Ordinal).Replace("%h%", new string('d', 64), StringComparison.Ordinal), warn: true);
+            Assert.Null(read.For("x"));
+            Assert.Equal("Why", read.For("y")!.Alias);
+            Assert.False(read.Broken);
+            Assert.Single(warned);
+        }
+        finally
+        {
+            DiagnosticLog.Emitted -= Seen;
+        }
     }
 
     [Fact]
@@ -224,6 +257,61 @@ public sealed class EmbeddedBuildChoicesTests : IDisposable
         files.ReloadCatalog(force: true);
         Assert.False(File.Exists(old));
         Assert.Empty(EmbeddedBuildChoices.Read(ModelsDir).Leftovers);
+    }
+
+    [WindowsFact]
+    public void AReadOnlyChoiceFile_KeepsItsLeftovers_AndTheCatalogReadGoesOn()
+    {
+        // 2026-12-12 review #19: taking the leftovers rewrites builds.json; a refusal there never fails the catalog read (the constructor's at start).
+        var mine = Built("m", "Mine");
+        var files = new EmbeddedModels(ModelsDir, Path.Combine(_home, "llama"), new HttpClient(new StubHttpMessageHandler()), [mine]);
+        string old = EmbeddedModelCatalog.SharedPath(ModelsDir, mine.Mmproj!);
+        Directory.CreateDirectory(Path.GetDirectoryName(old)!);
+        File.WriteAllBytes(old, new byte[mine.Mmproj!.Bytes]);
+        using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal(SharedDrop.Later, files.DropUnusedShared(mine.Mmproj));
+        }
+
+        string choices = EmbeddedBuildChoices.PathFor(ModelsDir);
+        File.SetAttributes(choices, FileAttributes.ReadOnly);
+        try
+        {
+            files.ReloadCatalog(force: true);
+            Assert.Single(EmbeddedBuildChoices.Read(ModelsDir).Leftovers);
+            Assert.Single(files.Catalog);
+        }
+        finally
+        {
+            File.SetAttributes(choices, FileAttributes.Normal);
+        }
+    }
+
+    [WindowsFact]
+    public void AHeldFile_WithAReadOnlyChoiceFile_StillDropsLater_WithoutThrowing()
+    {
+        // 2026-12-12 review #19: recording the leftover can meet a read-only builds.json (UnauthorizedAccessException), not only an IOException.
+        var mine = Built("m", "Mine");
+        var files = new EmbeddedModels(ModelsDir, Path.Combine(_home, "llama"), new HttpClient(new StubHttpMessageHandler()), [mine]);
+        string old = EmbeddedModelCatalog.SharedPath(ModelsDir, mine.Mmproj!);
+        Directory.CreateDirectory(Path.GetDirectoryName(old)!);
+        File.WriteAllBytes(old, new byte[mine.Mmproj!.Bytes]);
+        EmbeddedBuildChoices.SetAlias(ModelsDir, "m", "Mine too");
+        string choices = EmbeddedBuildChoices.PathFor(ModelsDir);
+        File.SetAttributes(choices, FileAttributes.ReadOnly);
+        try
+        {
+            using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.Equal(SharedDrop.Later, files.DropUnusedShared(mine.Mmproj));
+            }
+
+            Assert.Empty(EmbeddedBuildChoices.Read(ModelsDir).Leftovers);
+        }
+        finally
+        {
+            File.SetAttributes(choices, FileAttributes.Normal);
+        }
     }
 
     [Fact]

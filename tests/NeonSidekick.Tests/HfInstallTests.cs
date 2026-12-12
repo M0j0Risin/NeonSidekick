@@ -100,6 +100,21 @@ public sealed class HfInstallTests
         Assert.Equal(8_000 + 900, HfInstall.DownloadBytes(drafted, _ => false, drafter: false));   // Embedded drafter off: never downloaded (review #35)
     }
 
+    /// <summary>A shared drafter's kind from the catalog (2026-12-12 review #15): a plainly named DFlash drafter is DFlash in the fit and the entry.</summary>
+    [Fact]
+    public void AKnownDraftKind_WinsOverTheName_AndIsWrittenToTheEntry()
+    {
+        var repo = Acme();
+        var plain = new HfFile("drafter-Q8_0.gguf", 300, new string('d', 64));
+        var plan = new HfInstallPlan(repo, Quant(repo, "Q4_K_M"), "Acme 7B", "acme-7b-q4", null, plain, HfInstall.Defaults());
+        Assert.Equal(DraftKind.Mtp, plan.DraftKind);
+        Assert.Null(HfInstall.Entry(plan).Drafter!.Kind);
+
+        var known = plan with { KnownDraft = DraftKind.DFlash };
+        Assert.Equal(DraftKind.DFlash, known.DraftKind);
+        Assert.Equal("dflash", HfInstall.Entry(known).Drafter!.Kind);
+    }
+
     [Fact]
     public void ATextOnlyPick_WritesNoProjector()
     {

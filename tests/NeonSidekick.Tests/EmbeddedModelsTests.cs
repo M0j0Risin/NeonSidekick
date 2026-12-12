@@ -1008,6 +1008,27 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Null(memory.Context(setup, 97, 97));
     }
 
+    /// <summary>A cancel during the /props read (2026-12-12 review #14): the running server is still handed back, its context unsaved.</summary>
+    [Fact]
+    public async Task ACancelDuringTheContextRead_StillHandsBackTheRunningServer()
+    {
+        InstallByHand();
+        var memory = EmbeddedFitMemory.Load(Path.Combine(_home, "profiles", "ctx-cancel"));
+        using var cancel = new CancellationTokenSource();
+        var host = new FakeLlamaServerHost();
+        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090, readContext: (_, token) =>
+        {
+            cancel.Cancel();
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult<long?>(381_440);
+        }) { FitMemory = memory };
+
+        var settings = new AppSettingsData { EmbeddedVramOnly = true, EmbeddedVramBudget = 97 };
+        var info = await service.StartAsync(_model, settings, null, cancel.Token);
+        Assert.NotNull(info);
+        Assert.Null(memory.Context(EmbeddedFitSetup.Of(_model, settings, LlamaBackend.Cuda, Gpu5090), 97, 97));
+    }
+
     // ── MTP (2026-09-29) ─────────────────────────────────────────────────────
 
     private (EmbeddedModel Model, EmbeddedModels Files, byte[] Drafter) WithDrafter()
