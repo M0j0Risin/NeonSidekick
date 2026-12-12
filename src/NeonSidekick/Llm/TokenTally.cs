@@ -53,6 +53,9 @@ public sealed class TokenTally
     private TokenUsage _advisors;
     private int _advisorRequests;
     private readonly List<OtherRun> _advisorRuns = [];
+    private TokenUsage _learningApart;
+    private int _learningApartRequests;
+    private readonly List<OtherRun> _learningApartRuns = [];
     private readonly List<OtherRun> _botRuns = [];
     private TokenUsage _compaction;
     private int _compactionRequests;
@@ -479,6 +482,30 @@ public sealed class TokenTally
             AddRun(_advisorRuns, usage, requests, name, model, reasoning);
         }
     }
+
+    /// <summary>
+    /// A reflection ran on its <c>Reflection profile</c>'s other server or model (2026-12-11, the user's ask): <see cref="AddAdvisors"/>'s shape,
+    /// for the same reasons — another profile's server and model, so summed into the conversation it would mislead the context figures. A
+    /// reflection on the chat's own server and model goes to <see cref="AddLearning"/> as ever. Safe from any thread.
+    /// </summary>
+    public void AddLearningApart(TokenUsage usage, int requests, string name, string model, string? reasoning)
+    {
+        lock (_gate)
+        {
+            _learningApart += usage;
+            _learningApartRequests += requests;
+            AddRun(_learningApartRuns, usage, requests, name, model, reasoning);
+        }
+    }
+
+    /// <summary>What the reflections on another profile's server or model used since launch (2026-12-11).</summary>
+    public TokenUsage LearningApart { get { lock (_gate) { return _learningApart; } } }
+
+    /// <summary>Their requests since launch (2026-12-11).</summary>
+    public int LearningApartRequests { get { lock (_gate) { return _learningApartRequests; } } }
+
+    /// <summary>Their runs since launch, one per profile, model and reasoning (2026-12-11).</summary>
+    public IReadOnlyList<OtherRun> LearningApartRuns { get { lock (_gate) { return [.. _learningApartRuns]; } } }
 
     /// <summary>What the advisors used since launch; zero until an advisor's request reported.</summary>
     public TokenUsage Advisors { get { lock (_gate) { return _advisors; } } }

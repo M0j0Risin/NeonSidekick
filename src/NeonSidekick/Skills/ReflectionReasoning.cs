@@ -47,24 +47,26 @@ public static class ReflectionReasoning
     /// <summary>The menu hint next to a word. Pinned.</summary>
     public static string Describe(string name) => name switch
     {
-        Profile => "the profile's LLM reasoning level",
+        Profile => "the profile's LLM reasoning level, or the Reflection profile's",
         _ => ReasoningLevel.Describe(name),
     };
 
     /// <summary>
-    /// The effort the reflection runs at for <paramref name="effective"/>: the profile's level under <see cref="Profile"/>; an unknown saved
-    /// value warns and uses <see cref="Default"/>, the profile's level since 2026-11-30 (thinking off until then).
+    /// The effort the reflection runs at for <paramref name="effective"/>: the profile's level under <see cref="Profile"/> — since 2026-12-11 the
+    /// <c>Reflection profile</c>'s (<paramref name="reflectionProfile"/>, its saved settings) when one is set; an unknown saved value warns and
+    /// uses <see cref="Default"/>, the profile's level since 2026-11-30 (thinking off until then).
     /// </summary>
-    public static ReasoningEffort Resolve(AppSettingsData effective)
+    public static ReasoningEffort Resolve(AppSettingsData effective, AppSettingsData? reflectionProfile = null)
     {
         ArgumentNullException.ThrowIfNull(effective);
+        var own = reflectionProfile ?? effective;
         if (TryParse(effective.ReflectionReasoning, out var effort))
         {
-            return effort ?? ReasoningLevel.Resolve(effective);
+            return effort ?? ReasoningLevel.Resolve(own);
         }
 
         DiagnosticLog.Warn(SkillCatalog.Category,
             $"{nameof(AppSettingsData.ReflectionReasoning)}='{effective.ReflectionReasoning}' is not one of {string.Join(", ", Names)}. Using {Default}.");
-        return ReasoningLevel.Resolve(effective);
+        return ReasoningLevel.Resolve(own);
     }
 }

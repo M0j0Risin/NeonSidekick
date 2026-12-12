@@ -927,6 +927,9 @@ public static partial class UsageText
             Section(RecordsSection(replies, bests, model, width));
         }
 
+        // The Claude Code plan's limits (2026-12-11, the user's ask): after Tokens and Records, before Side runs.
+        Section(LabeledSection(global::NeonSidekick.Claude.ClaudeCliText.PlanLimitsHeading, facts.PlanLimits));
+
         var other = SideRows(tally);
         if (other.Count > 0)
         {
@@ -945,6 +948,25 @@ public static partial class UsageText
         return new StatisticsLayoutResult(new Rows(lines), stops, stopRows, initial);
     }
 
+    /// <summary>A section of label and value rows under its rule, the labels as wide as the widest (2026-12-11, Plan limits); none with no rows.</summary>
+    private static List<IRenderable> LabeledSection(string heading, IReadOnlyList<(string Label, string Value)> rows)
+    {
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        int labels = rows.Max(r => TextCells.Width(r.Label));
+        var section = new List<IRenderable> { new SectionRule(SectionRule.Markup(heading)) };
+        foreach (var (label, value) in rows)
+        {
+            section.Add(new FittedMarkup(new string(' ', SystemPromptSummary.BodyIndent) + "[" + Theme.AccentSecondary.ToMarkup() + "]"
+                + Markup.Escape(label + new string(' ', labels - TextCells.Width(label))) + "[/]" + new string(' ', SlashCommands.HelpColumnGap) + Markup.Escape(value)));
+        }
+
+        return section;
+    }
+
     /// <summary>
     /// The top and the breakdown as lines (2026-11-27): the meter with the headline at its right (the headline alone without a window), the
     /// legend, the reference line, a blank line, then a line per row; the stops are the rows' lines. The Claude Code server's one line instead.
@@ -960,12 +982,6 @@ public static partial class UsageText
             string cut = CutMiddle(id, Math.Max(8, width - SystemPromptSummary.BodyIndent - TextCells.Width(tail)));
             lines.Add(new Text(" "));
             lines.Add(new FittedMarkup(indent + "[" + Theme.Body.ToMarkup() + "]" + Markup.Escape(cut) + "[/]" + (tail.Length > 0 ? Theme.DimMarkup(tail) : "")));
-        }
-
-        if (facts.ClaudeCode)
-        {
-            lines.Add(new FittedMarkup(indent + Theme.DimMarkup(ClaudeCodeContext)));
-            return (lines, [], []);
         }
 
         lines.AddRange(
@@ -1038,6 +1054,13 @@ public static partial class UsageText
             }
 
             lines.Add(new FittedMarkup(line.ToString()));
+        }
+
+        if (facts.ClaudeCode)
+        {
+            // The breakdown on the Claude Code server since 2026-12-11 (the user's ask), the conversation's note under it.
+            lines.Add(new Text(" "));
+            lines.Add(new FittedMarkup(indent + Theme.DimMarkup(ClaudeCodeContext)));
         }
 
         return (lines, stops, stopRows);

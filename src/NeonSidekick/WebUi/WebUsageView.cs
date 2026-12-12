@@ -11,10 +11,10 @@ namespace NeonSidekick.WebUi;
 /// </summary>
 public static class WebUsageView
 {
-    public static WebUsageCard Of(TokenTally tally, ContextLength? window)
+    public static WebUsageCard Of(TokenTally tally, ContextLength? window, IReadOnlyList<(string Label, string Value)>? planLimits = null)
     {
         ArgumentNullException.ThrowIfNull(tally);
-        var shown = UsageText.Sections(tally, window);
+        var shown = UsageText.Sections(tally, window, planLimits);
         if (shown.Nothing)
         {
             return new WebUsageCard(UsageText.Label, null, [], UsageText.NothingCounted);

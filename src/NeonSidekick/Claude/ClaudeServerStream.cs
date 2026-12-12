@@ -41,6 +41,9 @@ public abstract record ClaudeServerEvent
     /// <summary>A model request ended (<c>message_stop</c>): with tool calls since its start, the app's loop runs them now.</summary>
     public sealed record MessageStop : ClaudeServerEvent;
 
+    /// <summary>The plan's limits as a <c>rate_limit_event</c> line reported them (2026-12-11): read whoever's line it is, as <c>result</c> is.</summary>
+    public sealed record RateLimit(ClaudePlanLimit Limit) : ClaudeServerEvent;
+
     /// <summary>The CLI answered a <c>control_request</c> (an interrupt): its id, and whether it succeeded.</summary>
     public sealed record ControlResponse(string? RequestId, bool Success) : ClaudeServerEvent;
 
@@ -100,6 +103,8 @@ public sealed class ClaudeServerStream
                     return [ReadResult(root)];
                 case "control_response":
                     return [ReadControl(root)];
+                case "rate_limit_event":
+                    return ClaudePlanLimit.Read(root) is { } limit ? [new ClaudeServerEvent.RateLimit(limit)] : [];
             }
 
             if (root.TryGetProperty("parent_tool_use_id", out var parent) && parent.ValueKind == JsonValueKind.String)

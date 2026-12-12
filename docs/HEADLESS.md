@@ -82,6 +82,7 @@ You:
 - First the version, `Headless mode` and the server (or `LLM: no server …` and what to do), then a line on the MCP servers if any are set up.
 - A dropped MCP server reconnects at its next call, with a `[notice]`; one that doesn't come back stays down until the next start.
 - **Shell notices:** a `[notice]` the first time an elevated run starts a shell (commands run without admin rights), and one when isolation first sets up the working directory (it adds its own permission entry to its files).
+- **Claude Code plan:** near or at a plan limit, a `[notice]` before the next prompt says so, once per window.
 - **Isolation at the end:** a run ends only once isolation's permission entries are added or taken out, which takes seconds for a large folder.
 - A server that needs a sign-in can't sign in here: sign in from the interactive app first, and headless runs use that sign-in. A call to one still needing it fails the run.
 - `mcp_read` reads the servers' resources too; a read asks only for a server whose `ask` is `always`, so `--allow mcp` covers it.

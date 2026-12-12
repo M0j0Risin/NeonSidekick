@@ -82,7 +82,7 @@ Elsewhere:
 | `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
 | `/memory forget\|edit` | Forgets every memory after a yes, or opens `memory.json` in your editor. |
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
-| `/usage` | Opens on Context: the model, server and KV precision, what fills the window (the prompt, tool groups, history, pictures, thinking) and the token table. `~` marks an estimate; keys in [Pane keys](INTERFACE.md#pane-keys). |
+| `/usage` | Opens on Context: the model, server and KV precision, what fills the window (the prompt, tool groups, history, pictures, thinking), the token table and, on Claude Code, the plan's limits. `~` marks an estimate; keys in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
 | `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. |
@@ -531,7 +531,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **Cast and topic:** the profiles named, or all; the loaded one speaks first. The first word that isn't a profile starts the topic (`/botchat ada max the best pizza`), or the rest after `--`; without one, the bots pick.
 * **Turns:** each bot speaks in its persona and, with speech on, its own voice; its pronouns follow its first TTS voice (`am_`, `bm_`… male, else female). A bot named in the last line speaks next, else a random one.
 * **Servers:** this profile's, or each bot's own under *Botchat servers* `multi`. `/botchat --kill` stops the extra embedded servers (*Botchat embedded mode*).
-* **Tools:** pictures ([Botchat pictures](SETTINGS.md#botchat-pictures)), tools, skills and memory, per the Botchat settings. Never advisors; bots on the Claude Code server get no tools.
+* **Tools:** pictures ([Botchat pictures](SETTINGS.md#botchat-pictures)), tools, skills and memory, per the Botchat settings. Never advisors. A Claude Code bot gets them under *Botchat servers* `multi`; on the chat's own Claude Code (`single`) it's text only.
 * **Length:** `--turns 20` ends after twenty replies, `--minutes 30` after half an hour; a speaking bot finishes first. *Botchat max turns* sets a default, and `--resume` keeps the chat's limits.
 * **Joining in:** a typed line joins before the next reply; with *STT input* on, push-to-talk cuts in. Esc stops the voice, then the bot, then the chat; `/botchat --resume` carries on.
 * **From the Web UI:** the chat shows on the page; its voices play there while *Web UI voice controls* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *Web UI voice controls* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).

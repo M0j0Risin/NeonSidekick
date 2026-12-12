@@ -333,7 +333,9 @@ Claude Code (for `/claude` and as a `/server` choice), then the Anthropic API.
 **Claude Code** is last in `/server` (or `/server claude-code`), with `fable`, `opus`, `sonnet` and `haiku`.
 * One `claude` process runs per session; `/clear`, `/new` and a profile switch start a new one. Messages count against your Claude Code plan.
 * Its own tools are off; it gets the app's tools, so approvals and `ask_user` apply as for any model.
-* Esc interrupts the reply. Claude Code compacts its own conversation (a 200,000-token window), so *LLM auto compact* does nothing.
+* Esc interrupts the reply. Claude Code compacts its own conversation (the window it reports for the model, 200,000 until the first reply), so *LLM auto compact* does nothing.
+* A session's title is written by `haiku`, whatever the chat's model.
+* Near or at a plan limit, a 🖥️ notice says so once per window; `/usage` › Context lists each window's use and reset.
 
 #### OpenAI
 
@@ -483,10 +485,11 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 | Reflection tool-call threshold | How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; `/learn` ignores it. | 4 |
 | Reflection cooldown (min) | How long automatic reflections wait after one wrote a skill (0–1440; 0 is off). | 5 |
 | Reflection cooldown mode | `last-written-skill`: only turns that used the skill just written wait. `all-skills`: every automatic reflection waits. | `last-written-skill` |
-| Reflection yield to turns | A message sent during a reflection pauses it, so the reply gets the server. Off if your server handles parallel requests. | on |
+| Reflection yield to turns | A message sent during a reflection pauses it, so the reply gets the server. Only when reflection runs on the chat's server. Off if your server handles parallel requests. | on |
 | Reflection window | Recent turns a reflection reads (1–5). | 3 |
 | Reflection include sessions | Starts from earlier sessions matching the turn, and can search them. | on |
-| Reflection reasoning | Its reasoning effort: `none`, `low`, `medium`, `high`, `xhigh`, or `profile` (the profile's level). | `profile` |
+| Reflection profile | Runs reflections on another profile's server, model, key and reasoning, never its persona. A missing profile, a failed link or another server on this PC means no reflection; on the chat's own local server it uses the loaded model. | this profile |
+| Reflection reasoning | Its reasoning effort: `none`, `low`, `medium`, `high`, `xhigh`, or `profile` (the profile's level, or the Reflection profile's when set). | `profile` |
 | Reflection max requests | Model requests one reflection may spend (1–20). | 4 |
 | Reflection writes | `create-update`: a new skill or an improvement. `update-only`: improvements only; with none to improve, no reflection runs and `/learn` says so. | `create-update` |
 | Reflection confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`, as **Keep**, **View** or **Discard** at the idle line or a Web UI page. With no bottom pane, `all` runs no reflection. | `all` |

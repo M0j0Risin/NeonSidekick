@@ -345,15 +345,31 @@ public class UsageContextTests
         protected override ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken) => new("done");
     }
 
+    /// <summary>
+    /// The Claude Code server (2026-12-11, the user's ask: "nothing to break down" until then): the prompt and the tools as anywhere, History the
+    /// last request's count less the two, marked as Claude Code's own, never below 0, and the note under the rows.
+    /// </summary>
     [Fact]
-    public void TheClaudeCodeServer_IsOneLine()
+    public void TheClaudeCodeServer_IsBrokenDown_TheConversationTheRemainder()
     {
-        var facts = new ContextFacts(Window, 0, [], [], null, null, 0, false, ClaudeCode: true);
-        Assert.Equal([UsageText.ClaudeCodeContext], UsageText.ContextLines(facts));
+        var group = new ContextToolGroup("Files", 3, 1_500, null);
+        var facts = new ContextFacts(Window, 10_000, [("Rules", 2_000)], [group], null, null, 0, false, ClaudeCode: true) { CountMatches = true };
+        var lines = UsageText.ContextLines(facts);
+        Assert.StartsWith("Context: 10,000 of 32,768 tokens", lines[0], StringComparison.Ordinal);
+        Assert.Contains(lines, line => line.StartsWith("prompt: ", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.StartsWith("tools: ", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.StartsWith("history: ~6.5k", StringComparison.Ordinal) && line.Contains(UsageText.ClaudeCodeHistory, StringComparison.Ordinal));
+        Assert.Equal("(" + UsageText.ClaudeCodeContext + ")", lines[^1]);
+        Assert.Equal(6_500, facts.HistoryTokens);
+
+        // More prompt and tools than the count: the history is 0, never below.
+        Assert.Equal(0, (facts with { LastCounted = 1_000 }).HistoryTokens);
+
         using var console = new TestConsole();
         console.Profile.Width = 120;
         console.Write(UsageText.ContextTab(facts, 120));
-        Assert.Equal(UsageText.ClaudeCodeContext, console.Output.Trim());
+        Assert.Contains(UsageText.ClaudeCodeContext, console.Output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.HistoryLabel, console.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -486,13 +502,16 @@ public class UsageContextTests
         Assert.Null(UsageText.ModelLine(plain));
         Assert.NotEqual("", TabLines(plain)[0]);   // no blank either: the meter leads as ever
 
-        // The plain /usage lines: the model line first, whole; on Claude Code, then its one note.
+        // The plain /usage lines: the model line first, whole; on Claude Code the breakdown too (2026-12-11), its note last.
         Assert.Equal("qwen3-coder-30b · embedded · 8-bit", UsageText.ContextLines(facts)[0]);
         Assert.StartsWith("Context: ", UsageText.ContextLines(facts)[1], StringComparison.Ordinal);
         Assert.StartsWith("Context: ", UsageText.ContextLines(plain)[0], StringComparison.Ordinal);
         var claude = new ContextFacts(Window, 0, [], [], null, null, 0, false, ClaudeCode: true, ModelId: "sonnet", Server: UsageText.ServerClaudeCode);
-        Assert.Equal(["sonnet · Claude Code", UsageText.ClaudeCodeContext], UsageText.ContextLines(claude));
-        Assert.Equal(["", indent + "sonnet · Claude Code", indent + UsageText.ClaudeCodeContext], TabLines(claude).Take(3));
+        Assert.Equal("sonnet · Claude Code", UsageText.ContextLines(claude)[0]);
+        Assert.StartsWith("Context: ", UsageText.ContextLines(claude)[1], StringComparison.Ordinal);
+        Assert.Equal("(" + UsageText.ClaudeCodeContext + ")", UsageText.ContextLines(claude)[^1]);
+        Assert.Equal(["", indent + "sonnet · Claude Code"], TabLines(claude).Take(2));
+        Assert.Contains(indent + UsageText.ClaudeCodeContext, TabLines(claude));
     }
 
     /// <summary>A long id is cut in the middle so its size and quant suffix stay, and the whole dim tail with it (review #7, pass 17).</summary>

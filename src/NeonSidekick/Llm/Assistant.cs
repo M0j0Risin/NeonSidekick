@@ -3543,8 +3543,13 @@ public sealed class Assistant
     /// become real calls in <see cref="SideResponse.Calls"/> (<see cref="AddWrittenCalls"/>) — the turn's rule; in one that offers
     /// none, the answer round, they are only taken out. The main chat's side loops leave it off, as its turn does: a reply that
     /// shows a call as an example would otherwise run it.</para>
+    /// <para><paramref name="modelId"/> (2026-12-11, the user's ask: a session's title on the Claude Code server runs on haiku) is the
+    /// request's <see cref="ChatOptions.ModelId"/>; null, the default, leaves the client's own. Only the Claude Code server's one-shot
+    /// reads it. <paramref name="conversationId"/> (2026-12-11, a side loop with a tool on the Claude Code server) is the request's
+    /// <see cref="ChatOptions.ConversationId"/>: never this instance's <see cref="ConversationId"/>, which on the main assistant names
+    /// the chat's own Claude session, where a title or a side loop must never land.</para>
     /// </summary>
-    public async Task<SideResponse> RequestAsync(IReadOnlyList<ChatMessage> request, IReadOnlyList<AIFunction> tools, ReasoningEffort? effort, CancellationToken cancellationToken, ChatResponseFormat? format = null, IReadOnlyList<(string Name, IReadOnlyList<string> Parameters)>? textToolCalls = null)
+    public async Task<SideResponse> RequestAsync(IReadOnlyList<ChatMessage> request, IReadOnlyList<AIFunction> tools, ReasoningEffort? effort, CancellationToken cancellationToken, ChatResponseFormat? format = null, IReadOnlyList<(string Name, IReadOnlyList<string> Parameters)>? textToolCalls = null, string? modelId = null, string? conversationId = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(tools);
@@ -3553,6 +3558,8 @@ public sealed class Assistant
             Tools = tools.Count > 0 ? new List<AITool>(tools) : null,
             Reasoning = effort is { } level ? new ReasoningOptions { Effort = level } : null,
             ResponseFormat = format,
+            ModelId = modelId,
+            ConversationId = conversationId,
         };
 
         // 2026-12-08, review fix #38: a side request sent with thinking off (a title, the skill learner) carries No thinking's values.

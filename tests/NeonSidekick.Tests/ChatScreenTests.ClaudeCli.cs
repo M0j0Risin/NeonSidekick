@@ -1,6 +1,7 @@
 using NeonSidekick.App;
 using NeonSidekick.Claude;
 using NeonSidekick.Llm;
+using NeonSidekick.Llm.Tools;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
@@ -74,5 +75,103 @@ public partial class ChatScreenTests
 
         Assert.Contains("  · " + BotChat.ClaudeCodeTextOnlyNotice(["neon", "ada"]) + "\n", output);
         Assert.True(output.IndexOf(BotChat.ClaudeCodeTextOnlyNotice(["neon", "ada"]), StringComparison.Ordinal) < output.IndexOf("Hello from Neon.", StringComparison.Ordinal));
+    }
+    /// <summary>
+    /// <c>/botchat</c> under <c>multi</c> on the Claude Code server (2026-12-11, the user's ask): the starter is linked too, each bot names a session
+    /// of its own (the same one across its replies), and no bot is called text-only.
+    /// </summary>
+    [Fact]
+    public async Task BotChat_Multi_OnTheClaudeCodeServer_EachBotHasItsOwnSession_AndNoneIsTextOnly()
+    {
+        BotChatFixture();
+        UseClaudeCli();
+        Settings.Profiles.WriteProfileFile(Settings.Profiles.ProfileFile(_dir, "ada"), new Settings.AppSettingsData { LlmUrl = ClaudeCliEndpoint.Alias, LlmModel = "haiku", TtsVoice = "bm_george" });
+        _settings.Update(d => { d.LlmUrl = ClaudeCliEndpoint.BaseUrl.AbsoluteUri.TrimEnd('/'); d.LlmModel = ClaudeCliEndpoint.DefaultModel; d.BotChatLlmMode = "multi"; });
+        _chat.EnqueueText("Hello from Neon.");
+        _chat.EnqueueText("Hello from Ada.");
+        _chat.EnqueueText("Neon again.");
+        EscDuringRequest(3);
+        PushLine("/botchat");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain("text only", output, StringComparison.OrdinalIgnoreCase);
+        var ids = _chat.Options.Take(3).Select(o => o?.ConversationId).ToList();
+        Assert.All(ids, Assert.NotNull);
+        Assert.Equal(ids[0], ids[2]);      // neon's own session across its replies
+        Assert.NotEqual(ids[0], ids[1]);   // ada's is another
+        Assert.True(_endpoints.Count(e => ClaudeCliEndpoint.IsClaudeCli(e.BaseUrl)) >= 3);   // the chat's, then a link each, the starter's too
+    }
+
+    /// <summary>
+    /// <c>/learn</c> on the Claude Code server (2026-12-11, the user's ask: a reflection there never learned, its one-shot had no tools): the
+    /// reflection names a session of its own, never the chat's, and is offered its tools; the session's title asks for haiku with no session.
+    /// </summary>
+    [Fact]
+    public async Task Learn_OnTheClaudeCodeServer_RunsOnASessionOfItsOwn_WithItsTools_AndTheTitleOnHaiku()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = ClaudeCliEndpoint.BaseUrl.AbsoluteUri.TrimEnd('/'); d.LlmModel = "opus"; d.ReflectionAutoLearn = false; });
+        UseClaudeCli();
+        _chat.EnqueueText("Hello.");
+        _chat.EnqueueText("Nothing to keep.");
+        _chat.EnqueueText("Nothing to keep.");
+        var input = Scripted();
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0: step++; PushLine(input, "hi"); break;
+                case 1: step++; PushLine(input, "/learn"); break;
+                case 2:
+                    if (_session.Learning is { IsCompleted: true } && _session.Titling is not { IsCompleted: false })
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        await RunAsync();
+
+        string? chat = _chat.Options[0]!.ConversationId;
+        Assert.NotNull(chat);
+        var reflection = Assert.Single(_chat.Options, o => o?.ConversationId is { } id && id != chat);
+        Assert.Contains(reflection!.Tools!, t => t.Name == SkillEditorTool.ToolName);
+        Assert.All(_chat.Options.Where(o => o?.ModelId == ClaudeCliEndpoint.TitleModel), o => Assert.Null(o!.ConversationId));
+    }
+
+    /// <summary>A Reflection profile that is gone (2026-12-11): the reflection isn't run, never falling back to the chat's model, and says why.</summary>
+    [Fact]
+    public async Task Learn_WithAMissingReflectionProfile_SaysWhy_AndAsksNothing()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ReflectionProfile = "ghost"; d.ReflectionAutoLearn = false; d.SessionLogging = false; });
+        _chat.EnqueueText("Hello.");
+        var input = Scripted();
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0: step++; PushLine(input, "hi"); break;
+                case 1: step++; PushLine(input, "/learn"); break;
+                case 2:
+                    if (Output.Contains(ChatScreen.LearnFailedPrefix, StringComparison.Ordinal))
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        string output = await RunAsync();
+
+        Assert.Contains(ChatScreen.LearnFailedPrefix + ReflectionProfile.MissingReason("ghost") + ")", output);
+        Assert.Single(_chat.Requests);   // the turn's alone
     }
 }

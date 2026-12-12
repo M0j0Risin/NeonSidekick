@@ -193,6 +193,9 @@ public sealed partial class SidekickApp
     private readonly Func<Perf.IPerfSource>? _perfSource;
     private readonly UI.IFrameHold? _frames;
     private readonly Claude.IClaudeCli? _claude;
+
+    /// <summary>The Claude Code plan's limits for the run (2026-12-11): one store every Claude Code client and the session share.</summary>
+    private readonly Claude.ClaudePlanLimits _planLimits = new();
     private readonly Action<string>? _openViewer;
     private readonly Action<string>? _viewPicture;
     private readonly Action<string>? _followViewer;
@@ -1164,7 +1167,7 @@ public sealed partial class SidekickApp
         await using var claudeServer = _claudeServerFactory();
         _claudeServer = claudeServer;
         using var dockerServers = BuildDockerServers();
-        using var session = new LlmSession(_probe, _contextProbe, _chatClientFactory, _time, _samplingProbe, embedded, claudeServer, ClaudeCliOffered, dockerServers);
+        using var session = new LlmSession(_probe, _contextProbe, _chatClientFactory, _time, _samplingProbe, embedded, claudeServer, ClaudeCliOffered, dockerServers) { PlanLimits = _planLimits };
         // The MCP servers (2026-09-20): connected after the LLM, their tools offered per turn like the screen's; disposed after the loop.
         // Headless has no /mcp (2026-11-19): a server that drops and doesn't come back stays down until the next start, and its texts say so.
         await using var mcp = new McpSession(_settings, _mcpTransport, _time, Mcp.McpText.HeadlessRetryTail);
@@ -1807,6 +1810,12 @@ public sealed partial class SidekickApp
                 foreach (string shellNotice in TakeHeadlessShellNotices())
                 {
                     await HeadlessNoticeLineAsync("[notice] " + shellNotice).ConfigureAwait(false);
+                }
+
+                // The Claude Code plan's warnings (2026-12-11, the user's ask): each once a window, reset and status.
+                foreach (var limit in session.PlanLimits.TakeWarnings())
+                {
+                    await HeadlessNoticeLineAsync("[notice] " + Claude.ClaudeCliText.PlanWarning(limit, _time.GetUtcNow(), _time.LocalTimeZone)).ConfigureAwait(false);
                 }
 
                 await HeadlessMcpNoticesAsync(mcp).ConfigureAwait(false);
@@ -4027,6 +4036,9 @@ public sealed partial class SidekickApp
                             await HeadlessNoticeLineAsync("[tool] " + Claude.ClaudeText.ToolNote(tool.Name, tool.Detail)).ConfigureAwait(false);
                             prefixed = false;
                             break;
+                        case Claude.ClaudeEvent.RateLimit limit:
+                            session.PlanLimits.Note(limit.Limit);   // the same plan as the Claude Code server's (2026-12-11)
+                            break;
                         case Claude.ClaudeEvent.Result end:
                             result = end;
                             break;
@@ -4514,7 +4526,7 @@ public sealed partial class SidekickApp
         await using var claudeServer = _claudeServerFactory();
         _claudeServer = claudeServer;
         using var dockerServers = BuildDockerServers();
-        using var session = new LlmSession(_probe, _contextProbe, _chatClientFactory, _time, _samplingProbe, embedded, claudeServer, ClaudeCliOffered, dockerServers);
+        using var session = new LlmSession(_probe, _contextProbe, _chatClientFactory, _time, _samplingProbe, embedded, claudeServer, ClaudeCliOffered, dockerServers) { PlanLimits = _planLimits };
         using var speech = new SpeechSession(_synthesizerFactory, _playbackFactory, new ModelStore(ModelsDirectory, _modelHttpClient));
         using var voice = BuildVoiceSession();
         // The MCP servers' session (2026-09-20), disposed after the screen: its stdio children end once the alternate buffer is left.
@@ -4751,8 +4763,8 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
             var (host, owns) = ClaudeHostFor(owner, _claudeServer, _claudeServerFactory);
             var context = new Claude.ClaudeCliContext(
                 () => Claude.ClaudeExecutable.Locate((profile ?? EffectiveSettings).ClaudeCodeExecutable, _environment.System, File.Exists),
-                ClaudeCliDirectory);
-            return new Claude.ClaudeCliChatClient(endpoint, host, context, timeouts.Request, ownsHost: owns);
+                ClaudeCliDirectory, PlanLimits: _planLimits);
+            return new Claude.ClaudeCliChatClient(endpoint, host, context, timeouts.Request, ownsHost: owns, ephemeral: owner.Ephemeral);
         }
 
         if (Llm.OpenAIPlatform.OpenAIApi.IsOpenAIApi(endpoint.BaseUrl))
@@ -4792,12 +4804,14 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
     /// owns; a link's (an advisor, a <c>/botchat</c> bot) is a new one from <paramref name="make"/>, owned by its client and
     /// stopped with it. One process holds one conversation, and a launch that differs restarts it, so an advisor over the
     /// chat's would stop the chat's CLI mid-call (until then, <c>AdvisorClaudeGate</c> let only one advisor hold it, and only
-    /// while the chat was elsewhere). A bot's host never starts: its requests are all one-shots. Pure.
+    /// while the chat was elsewhere). A bot's starts under <c>Botchat servers</c> <c>multi</c> (2026-12-11, the user's ask: its turns name a session
+    /// of their own); under <c>single</c> a bot's requests are one-shots over the chat's client. A side loop's (<see cref="ChatClientFor.Ephemeral"/>)
+    /// is its own too. Pure.
     /// </summary>
     internal static (Claude.IClaudeServerHost Host, bool Owns) ClaudeHostFor(ChatClientFor owner, Claude.IClaudeServerHost? main, Func<Claude.IClaudeServerHost> make)
     {
         ArgumentNullException.ThrowIfNull(make);
-        return owner.Linked
+        return owner.Linked || owner.Ephemeral
             ? (make(), true)
             : (main ?? throw new InvalidOperationException(Claude.ClaudeCliText.NotRunningError), false);
     }

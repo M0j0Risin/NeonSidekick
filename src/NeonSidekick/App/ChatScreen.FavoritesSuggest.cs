@@ -77,7 +77,9 @@ internal sealed partial class ChatScreen
     // first picture always goes, so each batch moves on by one at least.
     private static async Task<(IReadOnlyList<FavoriteSuggestion> Found, string? Error, int Used)> SuggestBatchAsync(LlmSession session, IReadOnlyList<FavoriteItem> part, IReadOnlyList<string> existing, long megabytes, CancellationToken cancellationToken)
     {
-        if (session.CreateAssistant(new ConversationHistory(FavoritesText.SuggestSystem)) is not { } asker)
+        // A side assistant (2026-12-11): on the Claude Code server a private process of its own, so suggest_categories is offered there too.
+        using var side = session.CreateSideAssistant(new ConversationHistory(FavoritesText.SuggestSystem));
+        if (side?.Assistant is not { } asker)
         {
             return ([], FavoritesText.SuggestNotConnected, part.Count);
         }
@@ -135,7 +137,7 @@ internal sealed partial class ChatScreen
         try
         {
             IReadOnlyList<ChatMessage> messages = [new(ChatRole.System, FavoritesText.SuggestSystem), new(ChatRole.User, parts)];
-            var response = await asker.RequestAsync(messages, [new SuggestCategoriesTool()], asker.Reasoning, cancellationToken).ConfigureAwait(false);
+            var response = await asker.RequestAsync(messages, [new SuggestCategoriesTool()], asker.Reasoning, cancellationToken, conversationId: side.ConversationId).ConfigureAwait(false);
             if (response.Usage is { } usage)
             {
                 session.Usage.AddReview(usage, SideRequest.CategorySuggestions);

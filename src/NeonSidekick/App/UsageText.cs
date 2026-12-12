@@ -146,7 +146,7 @@ public static partial class UsageText
     /// with the extras (skill learning, <c>/claude</c>, the bots, the advisors) under it. While nothing was counted (<see cref="UsageSections.NothingYet"/>)
     /// the extras stand apart (<see cref="UsageSections.Apart"/>); with no window and no extras either, <see cref="UsageSections.Nothing"/>. Pure.
     /// </summary>
-    public static UsageSections Sections(TokenTally tally, ContextLength? window)
+    public static UsageSections Sections(TokenTally tally, ContextLength? window, IReadOnlyList<(string Label, string Value)>? planLimits = null)
     {
         ArgumentNullException.ThrowIfNull(tally);
         var apart = ApartRows(tally);
@@ -172,14 +172,22 @@ public static partial class UsageText
             }
 
             sections.Add(new(SessionHeading, "", wholeRows));
-            if (extra.Count > 0)
-            {
-                sections.Add(new(SideRunsHeading, "", extra));
-            }
+        }
+
+        // The Claude Code plan's limits (2026-12-11, the user's ask): after the token sections, before Side runs, once any process reported them.
+        bool plan = planLimits is { Count: > 0 };
+        if (plan)
+        {
+            sections.Add(new(global::NeonSidekick.Claude.ClaudeCliText.PlanLimitsHeading, "", planLimits!));
+        }
+
+        if (!whole.IsEmpty && extra.Count > 0)
+        {
+            sections.Add(new(SideRunsHeading, "", extra));
         }
 
         bool nothingYet = whole.IsEmpty;
-        return new UsageSections(sections, nothingYet ? extra : [], nothingYet, nothingYet && window is null && apart.Count == 0);
+        return new UsageSections(sections, nothingYet ? extra : [], nothingYet, nothingYet && window is null && apart.Count == 0 && !plan);
     }
 
     /// <summary>The label column's width on the token sections: the widest label any section shows (2026-10-10). Pure.</summary>
@@ -251,6 +259,13 @@ public static partial class UsageText
         {
             rows.Add((AdvisorsLabel, ApartValue(tally.AdvisorRequests, tally.Advisors)));
             rows.AddRange(tally.AdvisorRuns.Select(run => (SubRowIndent + run.Name, OtherRunValue(run))));
+        }
+
+        // Reflections on another profile's server or model (2026-12-11, Reflection profile): apart, the profile a row under them.
+        if (tally.LearningApartRequests > 0)
+        {
+            rows.Add((LearningApartLabel, ApartValue(tally.LearningApartRequests, tally.LearningApart)));
+            rows.AddRange(tally.LearningApartRuns.Select(run => (SubRowIndent + run.Name, OtherRunValue(run))));
         }
 
         return rows;
@@ -352,6 +367,9 @@ public static partial class UsageText
 
     /// <summary>The Side runs row that says what the skill-learning reflections cost, shown only once one ran. Pinned.</summary>
     public const string LearningLabel = "Skill learning";
+
+    /// <summary>The apart row of the reflections run on another profile's server or model (2026-12-11, Reflection profile). Pinned.</summary>
+    public const string LearningApartLabel = "Reflection profile";
 
     /// <summary>
     /// <c>2 requests · 4,120 tokens</c>: the reflections' requests and their total, part of the totals (since 2026-11-30, Item #10, this run's:
@@ -571,8 +589,14 @@ public static partial class UsageText
     /// <summary>A write that failed (locked, no access).</summary>
     public static string ExportFailed(string shownPath, string reason) => $"Could not write {shownPath}: {reason}";
 
-    /// <summary>The tab's one line on the Claude Code server, which keeps the conversation itself. Pinned.</summary>
-    public const string ClaudeCodeContext = "The Claude Code server manages its own context, so there is nothing here to break down.";
+    /// <summary>
+    /// The note under the breakdown on the Claude Code server (2026-12-11, the user's ask: the tab said "nothing here to break down" though the
+    /// app writes the prompt and offers the tools). Pinned.
+    /// </summary>
+    public const string ClaudeCodeContext = "Claude Code keeps the conversation and compacts it itself: History is its last request less the prompt and tools.";
+
+    /// <summary>The History row's note on the Claude Code server (2026-12-11). Pinned.</summary>
+    public const string ClaudeCodeHistory = "Claude Code's own";
 
     /// <summary>The Context tab's rows, in order (each in its piece's color, so the rows are the bar's legend).</summary>
     public const string PromptLabel = "Prompt";   // "System prompt" until 2026-12-07 (the user's ask: the bar's legend says "prompt")
@@ -1042,7 +1066,7 @@ public static partial class UsageText
         else if (facts.HistoryTokens is { } counted)
         {
             long historyTokens = S(counted);
-            rows.Add(new(HistoryLabel, Approx(historyTokens), Note(historyTokens, MidReply(HistoryFromCount, facts.ReplyRunning)), ContextPiece.History, Tokens: historyTokens) { Kind = ContextRowKind.History });
+            rows.Add(new(HistoryLabel, Approx(historyTokens), Note(historyTokens, facts.ClaudeCode ? ClaudeCodeHistory : MidReply(HistoryFromCount, facts.ReplyRunning)), ContextPiece.History, Tokens: historyTokens) { Kind = ContextRowKind.History });
         }
 
         // Each picture under Pictures (2026-12-01, the user's ask), oldest first: its name, its share, its turn and where it came from, and
@@ -1653,11 +1677,6 @@ public static partial class UsageText
         ArgumentNullException.ThrowIfNull(facts);
         // The model line first (2026-12-05, the pane's order; the Model section's copy after the breakdown until then), whole: no width here.
         string[] model = ModelLine(facts) is { } modelLine ? [modelLine] : [];
-        if (facts.ClaudeCode)
-        {
-            return [.. model, ClaudeCodeContext];
-        }
-
         // The count itself when nothing changed since (2026-11-28), else the scaled estimate and the next-request note.
         long figure = facts.CountMatches ? facts.LastCounted : facts.ShownEstimate;
         string mark = facts.CountMatches ? "" : EstimateMark.ToString();
@@ -1683,8 +1702,17 @@ public static partial class UsageText
             lines.Add(label + ": " + row.Value + note);
         }
 
+        if (facts.ClaudeCode)
+        {
+            lines.Add("(" + ClaudeCodeContext + ")");   // the breakdown since 2026-12-11, the note under it
+        }
+
         return lines;
     }
+
+    /// <summary>The plain lines of the Claude Code plan's limits (2026-12-11): <c>Plan limits — 5-hour: 14% · resets 3:00 PM</c>, one a row; none with no rows. Pure.</summary>
+    public static IReadOnlyList<string> PlanLimitLines(IReadOnlyList<(string Label, string Value)> rows) =>
+        [.. rows.Select(r => global::NeonSidekick.Claude.ClaudeCliText.PlanLimitsHeading + " — " + r.Label + ": " + r.Value)];
 
     // ── Plain lines and the hint row ────────────────────────────────────────
 
@@ -2283,6 +2311,12 @@ public sealed record ContextFacts(
     /// null when the conversation isn't on the embedded server.
     /// </summary>
     public string? KvCache { get; init; }
+
+    /// <summary>
+    /// The Claude Code plan's limits as rows (2026-12-11, the user's ask, <see cref="Claude.ClaudeCliText.PlanRows"/>): a section after Tokens once
+    /// any Claude Code process reported them this run; empty before.
+    /// </summary>
+    public IReadOnlyList<(string Label, string Value)> PlanLimits { get; init; } = [];
 
     /// <summary>The groups switched off from the tab during this visit (2026-11-27), as they were: dimmed rows in their place, Space turning them on.</summary>
     public IReadOnlyList<ContextToolGroup> SwitchedOff { get; init; } = [];

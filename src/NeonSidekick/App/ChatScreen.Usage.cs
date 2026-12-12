@@ -42,11 +42,9 @@ internal sealed partial class ChatScreen
         var wire = Assistant.ThinkingWireFor(url, _session.Endpoint?.ModelId);
         bool inFlightOnly = wire == Assistant.ThinkingWire.InFlightOnly;
         bool preserve = wire == Assistant.ThinkingWire.EveryTurn || effective.LlmPreserveThinking;   // an every-turn wire sends it back whatever the setting says
-        if (ClaudeCliEndpoint.IsClaudeCli(url))
-        {
-            return new ContextFacts(_session.ContextLength, 0, [], [], null, null, 0, effective.LlmPreserveThinking, ClaudeCode: true, ModelId: _session.ShownModelId, Server: UsageServerWord());
-        }
-
+        // The Claude Code server (2026-12-11, the user's ask): the app writes the prompt and offers the tools, so they're broken down as anywhere;
+        // the conversation is the CLI's own, the last request's count less the two (no history estimate, no scaling).
+        bool claudeCode = ClaudeCliEndpoint.IsClaudeCli(url);
         var disabled = TurnDisabled(effective);
         var promptFacts = SystemPromptFacts(effective, disabled);
         var prompt = PromptParts(promptFacts);
@@ -66,7 +64,7 @@ internal sealed partial class ChatScreen
         UsageHistoryParts? parts = null;
         // By the reply, not the turn (2026-11-02, review P11-1): a turn waiting on a watch alone has no request in flight, so the whole history
         // is what the next one sends, not "as last sent".
-        if (!_replyRunning)
+        if (!claudeCode && !_replyRunning)
         {
             var list = _session.History.Messages;
             int thinkingFrom = preserve && !inFlightOnly ? 0 : list.Count;
@@ -80,7 +78,7 @@ internal sealed partial class ChatScreen
                 thinkingGap = ConversationCompactor.Estimate(list, ConversationHistory.InFlightStart(list)).ThinkingTokens;
             }
         }
-        else if (_session.Assistant?.LastSentEstimate is { } sent)
+        else if (!claudeCode && _session.Assistant?.LastSentEstimate is { } sent)
         {
             history = sent;
             asSent = true;
@@ -89,8 +87,9 @@ internal sealed partial class ChatScreen
         var usage = _session.Usage;
         long counted = usage.LastRequest.Total;
         var facts = new ContextFacts(_session.ContextLength, counted, prompt, groups, noTools, history, _session.History.TurnCount, preserve,
-            ModelId: _session.ShownModelId, Server: UsageServerWord())
+            ClaudeCode: claudeCode, ModelId: _session.ShownModelId, Server: UsageServerWord())
         {
+            PlanLimits = PlanLimitRows(),
             SkillParts = UsageSkillParts(promptFacts),
             HistoryTools = parts?.Tools,
             HistoryCallTools = parts?.CallTools,
@@ -111,7 +110,13 @@ internal sealed partial class ChatScreen
             PreviousModel = counted > 0 && usage.HintHidden,
             // The embedded server's cache precision before the count (2026-12-04, the user's ask), only while this conversation runs on it.
             KvCache = EmbeddedKvWord(),
+            CountMatches = claudeCode && counted > 0,   // the count is the figure: nothing estimated to hold against it
         };
+
+        if (claudeCode)
+        {
+            return facts;
+        }
 
         // Scaled to the server's count of the last request (2026-11-28, Item #2 of the /usage cleanup): what the app estimated that request
         // at, its frame and its history, as the main assistant published them with its count (2026-11-29, the review's #1: the counted
@@ -124,6 +129,10 @@ internal sealed partial class ChatScreen
 
         return UsageText.Calibrated(facts, last.Usage.Input, last.Frame + last.History.Total, thinkingGap);
     }
+
+    /// <summary>The Claude Code plan's limits as <c>/usage</c>'s rows (2026-12-11, the user's ask), in this PC's time; none before any process reported them.</summary>
+    private IReadOnlyList<(string Label, string Value)> PlanLimitRows() =>
+        _session.PlanLimits.Latest is { } limit ? ClaudeCliText.PlanRows(limit, _time.GetUtcNow(), _time.LocalTimeZone) : [];
 
     /// <summary>
     /// The tool lists an open Context row reads (2026-11-28): every group as <c>/tools</c> lists it (by label), every MCP server's tools, the

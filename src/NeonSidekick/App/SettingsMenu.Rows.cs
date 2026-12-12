@@ -195,7 +195,7 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyList<IReadOnlyList<(SettingsField First, string Title)>> SkillsMenuSections =
     [
         [(SettingsField.GlobalSkills, "Sources"), (SettingsField.ProjectFile, "Project notes"), (SettingsField.SkillCompactMode, "Prompt and mentions")],
-        [(SettingsField.ReflectionAutoLearn, "When it runs"), (SettingsField.ReflectionWindow, "What it reads"), (SettingsField.ReflectionReasoning, "Effort"), (SettingsField.ReflectionMode, "What it may change")],   // What it may change: Reflection writes, then the confirm mode (2026-10-12, the user's place; Reflection writes above it since 2026-10-16)
+        [(SettingsField.ReflectionAutoLearn, "When it runs"), (SettingsField.ReflectionWindow, "What it reads"), (SettingsField.ReflectionProfile, "Where it runs"), (SettingsField.ReflectionReasoning, "Effort"), (SettingsField.ReflectionMode, "What it may change")],   // What it may change: Reflection writes, then the confirm mode (2026-10-12, the user's place; Reflection writes above it since 2026-10-16)
     ];
 
     /// <summary>The section headings of <c>/mcp</c>' Options tab, indexed like <see cref="McpTabFields"/> (2026-10-10, the user's ask). Pinned.</summary>

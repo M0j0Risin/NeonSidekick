@@ -170,4 +170,101 @@ public static class ClaudeCliText
 
     public static string OneShotStartedLog(int pid, string model) =>
         $"Claude Code server: one-shot request, pid {pid.ToString(CultureInfo.InvariantCulture)}, model {model}";
+
+    // ── the plan's limits (2026-12-11, the user's ask) ───────────────────────
+
+    /// <summary>The <c>/usage</c> Context tab's section, the Web UI's tile and the plain lines' heading. Pinned.</summary>
+    public const string PlanLimitsHeading = "Plan limits";
+
+    /// <summary>The row of a status that is not <c>allowed</c>, shown as the CLI words it. Pinned.</summary>
+    public const string PlanStatusLabel = "Status";
+
+    /// <summary>A window's name: <c>5-hour</c>, <c>7-day</c>, <c>7-day Opus</c>; one this app has never seen as its key, spaced. Pinned.</summary>
+    public static string PlanWindowName(string key) => key switch
+    {
+        "five_hour" => "5-hour",
+        "seven_day" => "7-day",
+        "seven_day_opus" => "7-day Opus",
+        "seven_day_sonnet" => "7-day Sonnet",
+        _ => key.Replace('_', ' '),
+    };
+
+    /// <summary>
+    /// When a window resets, in <paramref name="zone"/>'s time: <c>3:00 PM</c> today, <c>Fri 9:00 AM</c> within the week, <c>Dec 18 9:00 AM</c>
+    /// further. Pinned.
+    /// </summary>
+    public static string PlanWhen(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        var local = TimeZoneInfo.ConvertTime(at, zone);
+        var today = TimeZoneInfo.ConvertTime(now, zone);
+        string time = local.ToString("h:mm tt", CultureInfo.InvariantCulture);
+        return local.Date == today.Date ? time
+            : local.Date > today.Date && local.Date < today.Date.AddDays(7) ? local.ToString("ddd ", CultureInfo.InvariantCulture) + time
+            : local.ToString("MMM d ", CultureInfo.InvariantCulture) + time;
+    }
+
+    /// <summary>A window's share used, a whole percent: <c>14%</c>.</summary>
+    public static string PlanPercent(double utilization) =>
+        ((int)Math.Round(utilization * 100, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture) + "%";
+
+    /// <summary>A window's row: <c>14% · resets 3:00 PM</c>. Pinned.</summary>
+    public static string PlanWindowValue(ClaudePlanWindow window, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        return PlanPercent(window.Utilization) + (window.ResetsAt is { } at ? " · resets " + PlanWhen(at, now, zone) : "");
+    }
+
+    /// <summary>
+    /// The section's rows: one a window (<c>5-hour  14% · resets 3:00 PM</c>), then the status when it isn't <c>allowed</c>; a line that listed no
+    /// window has its own type's row with its reset. Pure.
+    /// </summary>
+    public static IReadOnlyList<(string Label, string Value)> PlanRows(ClaudePlanLimit limit, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(limit);
+        var rows = limit.Windows.Select(w => (PlanWindowName(w.Key), PlanWindowValue(w, now, zone))).ToList();
+        if (rows.Count == 0 && limit.Type is { } type)
+        {
+            rows.Add((PlanWindowName(type), limit.ResetsAt is { } at ? "resets " + PlanWhen(at, now, zone) : "—"));
+        }
+
+        if (limit.Warns)
+        {
+            rows.Add((PlanStatusLabel, limit.Status));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// The warning said once a window, reset and status (under 🖥️; headless a <c>[notice]</c> line): <c>Claude Code plan: the 5-hour limit
+    /// is near (86% used, resets 3:00 PM).</c>, <c>… the 5-hour limit is reached; it resets 3:00 PM.</c>, or a status this app has never seen
+    /// as the CLI words it. Pinned.
+    /// </summary>
+    public static string PlanWarning(ClaudePlanLimit limit, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(limit);
+        string name = limit.Type is { } type ? "the " + PlanWindowName(type) + " limit" : "a limit";
+        string? when = (limit.ResetsAt ?? limit.Current?.ResetsAt) is { } at ? PlanWhen(at, now, zone) : null;
+        if (limit.Rejected)
+        {
+            return "Claude Code plan: " + name + " is reached" + (when is null ? "." : "; it resets " + when + ".");
+        }
+
+        var parts = new List<string>(2);
+        if (limit.Current is { } current)
+        {
+            parts.Add(PlanPercent(current.Utilization) + " used");
+        }
+
+        if (when is not null)
+        {
+            parts.Add("resets " + when);
+        }
+
+        string tail = parts.Count > 0 ? " (" + string.Join(", ", parts) + ")" : "";
+        return limit.Status.Contains("warning", StringComparison.OrdinalIgnoreCase)
+            ? "Claude Code plan: " + name + " is near" + tail + "."
+            : "Claude Code plan: " + name + " says " + limit.Status + tail + ".";
+    }
 }

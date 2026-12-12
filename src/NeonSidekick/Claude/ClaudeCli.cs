@@ -40,6 +40,9 @@ public abstract record ClaudeEvent
     /// <summary>Claude used one of its tools: its name and a short what (<c>Read</c>, <c>src/Foo.cs</c>); <paramref name="Detail"/> may be empty.</summary>
     public sealed record ToolActivity(string Name, string Detail) : ClaudeEvent;
 
+    /// <summary>The plan's limits as a <c>rate_limit_event</c> line reported them (2026-12-11, <see cref="ClaudePlanLimits"/>).</summary>
+    public sealed record RateLimit(ClaudePlanLimit Limit) : ClaudeEvent;
+
     /// <summary>A content block began (2026-10-26): the model producing, though nothing of it may stream (thinking). A one-shot marks the speed's start with it.</summary>
     public sealed record BlockStarted : ClaudeEvent;
 

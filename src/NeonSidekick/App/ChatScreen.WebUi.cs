@@ -133,7 +133,7 @@ internal sealed partial class ChatScreen
             FlashOnPc = text => _pane.Flash(text),
             // The page's status row (2026-10-15): the PC's spinner and usage, read without waiting on the pane's lock.
             StatusNow = WebStatusNow,
-            UsageNow = () => WebUsageView.Of(_session.Usage, _session.ContextLength),
+            UsageNow = () => WebUsageView.Of(_session.Usage, _session.ContextLength, PlanLimitRows()),
             // The Home tab (2026-10-15): its side, and its lease's end checked on the session's 1-second tick.
             Home = new HomeSide(this),
             // The Video tab's player (2026-10-16), and its chores on the same tick: a hold's expiry, a video stopped once the tab is off.

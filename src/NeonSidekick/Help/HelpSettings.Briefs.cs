@@ -509,14 +509,15 @@ public static partial class HelpSettings
 
         // /skills › Reflection
         SettingsField.ReflectionAutoLearn => "Lets the app learn from your work: after enough tool calls, or a tool error the model recovered from, a background reflection writes or improves a skill. Off, /learn still does it when you ask.",
-        SettingsField.ReflectionReasoning => "The reasoning effort for reflections alone, or profile for the profile's own level.",
+        SettingsField.ReflectionReasoning => "The reasoning effort for reflections alone, or profile for the profile's own level (the Reflection profile's when one is set).",
+        SettingsField.ReflectionProfile => NeonSidekick.App.ReflectionProfile.Footer,
         SettingsField.ReflectionWindow => "The last turns a reflection reads (1–5): the latest in full, the earlier ones trimmed.",
         SettingsField.ReflectionMinToolCalls => "How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; /learn ignores it.",
         SettingsField.ReflectionMaxRequests => "The most model requests one reflection may spend before it gives up (1–20).",
         SettingsField.ReflectionIncludesSessions => "A reflection starts with the earlier sessions that match the turn, and can search them.",
         SettingsField.ReflectionCooldownMinutes => "The wait before another automatic reflection, after one wrote a skill (0–1440 min; 0 = off).",
         SettingsField.ReflectionCooldownMode => "last-written-skill makes only turns that used the new skill wait; all-skills makes every automatic reflection wait.",
-        SettingsField.ReflectionYieldsToTurns => "Pauses a reflection when you send a message, so the reply gets the server, and runs it again after. Turn it off if your server handles requests in parallel.",
+        SettingsField.ReflectionYieldsToTurns => "Pauses a reflection when you send a message, so the reply gets the server, and runs it again after. Only when reflection runs on the chat's server.",
         SettingsField.ReflectionMode => "create-update lets a reflection write a new skill or improve one; update-only lets it only improve the skills that exist.",
         SettingsField.ReflectionConfirmMode => "When a reflection asks before writing: none, never; all, before any write; new, before a new skill; edit, before an edit.",
         SettingsField.ReflectionEditsSupportingFiles => "Lets a reflection also change a skill's supporting files (data, examples, scripts beside its SKILL.md). Off, it writes SKILL.md alone.",

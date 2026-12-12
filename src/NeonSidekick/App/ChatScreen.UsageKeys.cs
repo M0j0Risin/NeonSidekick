@@ -44,11 +44,6 @@ internal sealed partial class ChatScreen
         _usageFacts ??= new Lazy<ContextFacts>(() =>
         {
             var facts = ContextFacts();
-            if (facts.ClaudeCode)
-            {
-                return facts;
-            }
-
             _usageOffGroups ??= UsageOffGroups();
             var emptied = _usageOrder is { } first ? UsageEmptied(first.Groups, facts.Groups, _usageSwitchedOff) : [];
             var off = ToolsText.DisabledSet(_effective().ToolsDisabled);

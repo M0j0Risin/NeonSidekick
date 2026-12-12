@@ -2110,6 +2110,7 @@ internal sealed partial class ChatScreen
         _menu.Effective = _effective;
         _menu.RunningContext = () => RunningEmbeddedContext(_session);   // /server's running row reads its real context (2026-12-06)
         _menu.HoldsLearningBack = () => !LearnsNow(_effective());   // the Skills menu's notes (2026-11-30)
+        _menu.ReflectionFacts = () => new ReflectionProfileFacts(_session.Endpoint, _effective(), _session.LinkedModelOf);   // Reflection profile's notes (2026-12-11)
         _menu.SessionAllows = _allowList;   // the allowed-commands list's This session group (2026-11-23)
         // The shopping stores' manager (2026-10-11): /tools › Home › Shopping's row and the /shopping pane's store button.
         _menu.Shopping = _shopping;
@@ -4848,10 +4849,14 @@ internal sealed partial class ChatScreen
     /// while a reflection runs (<see cref="_pendingLearn"/>). <c>Files</c>: the supporting-file actions when
     /// <c>Reflection edit supporting files</c> was on at the decision (2026-09-27), null otherwise. <c>Confirm</c>: <c>Reflection confirm mode</c>
     /// at the decision (2026-10-12), which of its writes wait for the user (<see cref="LearnConfirm"/>). <c>Mode</c>: <c>Reflection writes</c> at the
-    /// decision (2026-10-16), whether it may create a skill or only update one; a queued or paused-and-rerun reflection keeps it.
+    /// decision (2026-10-16), whether it may create a skill or only update one; a queued or paused-and-rerun reflection keeps it. <c>Target</c>: what it
+    /// runs on (2026-12-11, <c>Reflection profile</c>, <see cref="ReflectionTargetNow"/>), decided here too, so it links exactly that.
     /// </summary>
-    private sealed record PendingLearn(ReflectionMaterial Material, bool Forced, SkillRoots Roots, bool External, ReasoningEffort Effort, int MaxRequests, CancellationToken Token, SessionEvidence? Sessions, SessionStore? Store, long? SessionId, int TurnOrdinal, SkillFileAccess? Files = null, ReflectionConfirmScope Confirm = ReflectionConfirmScope.None, ReflectionWriteMode Mode = ReflectionWriteMode.CreateUpdate)
+    private sealed record PendingLearn(ReflectionMaterial Material, bool Forced, SkillRoots Roots, bool External, ReasoningEffort Effort, int MaxRequests, CancellationToken Token, SessionEvidence? Sessions, SessionStore? Store, long? SessionId, int TurnOrdinal, SkillFileAccess? Files = null, ReflectionConfirmScope Confirm = ReflectionConfirmScope.None, ReflectionWriteMode Mode = ReflectionWriteMode.CreateUpdate, ReflectionTarget? Target = null)
     {
+        /// <summary>Whether it runs on the chat's own server: <c>Reflection yield to turns</c> applies only then (2026-12-11).</summary>
+        public bool OnChatServer => Target?.OnChatServer ?? true;
+
         /// <summary>The queued line: the turn's or the pass's — the one progress line (a start prints nothing since later still on 2026-09-19).</summary>
         public string QueuedNotice => Material is ReflectionMaterial.Sessions ? LearnSessionsQueuedNotice : LearnQueuedNotice;
     }
@@ -4992,9 +4997,10 @@ internal sealed partial class ChatScreen
         var evidence = SessionEvidenceFor(effective);
         var (query, result) = evidence is null ? (null, null) : SkillLearner.Evidence(evidence, LastUserLine(turn));
         var material = new ReflectionMaterial.Turn(turn, focus, query, result);
-        var pending = new PendingLearn(material, forced, _catalog.Roots, effective.ExternalSkills, ReflectionReasoning.Resolve(effective), ReflectionMaxRequests.Resolve(effective), cancellationToken,
+        var target = ReflectionTargetNow(effective);
+        var pending = new PendingLearn(material, forced, _catalog.Roots, effective.ExternalSkills, ReflectionReasoning.Resolve(effective, target.Saved), ReflectionMaxRequests.Resolve(effective), cancellationToken,
             evidence, SavesSession(effective) ? _sessions : null, _sessionId, _sessionId is { } sessionId ? _sessions.Summary(sessionId)?.Turns ?? 0 : 0, ReflectionFiles(effective), ReflectionConfirmMode.Resolve(effective),
-            ReflectionMode.Resolve(effective));
+            ReflectionMode.Resolve(effective), target);
         string log = tally + (result is null ? "" : "; with the earlier sessions found for the turn");
         if (QueueOrStart(pending, log))
         {
@@ -5121,7 +5127,7 @@ internal sealed partial class ChatScreen
         bool forced = pending.Forced;
         bool running = _session.IsLearning;
         bool held = LearnHeld(pending);
-        if (!running && _pendingLearn is null && !LearnWaitsForQueue && !held)
+        if (!running && _pendingLearn is null && !LearnWaitsForQueueFor(pending) && !held)
         {
             DiagnosticLog.Info(SkillCatalog.Category, (forced ? "Reflection (/learn): " : "Reflection: ") + log + ".");
             StartLearn(pending);
@@ -5136,7 +5142,7 @@ internal sealed partial class ChatScreen
 
         // The real reason it waits (2026-10-22, a review: a /learn that only displaced a held automatic one was logged as waiting "for the queued
         // messages", none queued, and DrainLearn then started it at once).
-        string where = running ? SkillText.LearnBehindRunning : held ? SkillText.LearnHeldWhere : LearnWaitsForQueue ? SkillText.LearnForQueue : SkillText.LearnInSlot;
+        string where = running ? SkillText.LearnBehindRunning : held ? SkillText.LearnHeldWhere : LearnWaitsForQueueFor(pending) ? SkillText.LearnForQueue : SkillText.LearnInSlot;
         DiagnosticLog.Info(SkillCatalog.Category, SkillText.LearnQueuedLogLine(forced, where, log, displaced: _pendingLearn is not null));
         _pendingLearn = pending;
         if (running)
@@ -5186,7 +5192,8 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void YieldLearn(AppSettingsData effective)
     {
-        if (!effective.ReflectionYieldsToTurns || !_session.IsLearning || _runningLearn is not { } running)
+        // Only a reflection on the chat's own server yields (2026-12-11, Reflection profile): on another there is nothing to make room on.
+        if (!effective.ReflectionYieldsToTurns || !_session.IsLearning || _runningLearn is not { OnChatServer: true } running)
         {
             return;
         }
@@ -5239,6 +5246,9 @@ internal sealed partial class ChatScreen
     /// </summary>
     private bool LearnWaitsForQueue =>
         _effective().ReflectionYieldsToTurns && _restoreDraft is null && QueueDrains && _queue.Count > 0;
+
+    /// <summary><see cref="LearnWaitsForQueue"/> for <paramref name="pending"/>: never for one on another server than the chat's (2026-12-11), which no turn pauses.</summary>
+    private bool LearnWaitsForQueueFor(PendingLearn? pending) => (pending?.OnChatServer ?? true) && LearnWaitsForQueue;
 
     /// <summary>
     /// Whether <paramref name="pending"/> waits in the slot for a review to end (2026-10-21, the user's log of a 70-pass gap review: a
@@ -5323,7 +5333,9 @@ internal sealed partial class ChatScreen
         var guard = new ReflectionWriteGuard(SkillLearner.Live(pending.Roots, globalOn), pending.External, create);
         // Its ask (2026-10-12, Reflection confirm mode): null under confirm-none, so a reflection writes as it always has.
         var confirm = LearnConfirm(pending.Confirm);
-        var job = _session.StartLearning((a, token) => SkillLearner.RunAsync(a, pending.Material, pending.Roots, pending.External, pending.Effort, token, pending.MaxRequests, pending.Sessions, pending.Files, _skillRecords, guard, confirm, globalOn, create, ProjectSourceFor(_effective())), pending.Token);
+        var project = ProjectSourceFor(_effective());
+        var billing = new ReflectionBilling();
+        var job = _session.StartLearning((a, token) => RunReflectionAsync(a, pending, billing, (assistant, id, t) => SkillLearner.RunAsync(assistant, pending.Material, pending.Roots, pending.External, pending.Effort, t, pending.MaxRequests, pending.Sessions, pending.Files, _skillRecords, guard, confirm, globalOn, create, project, id), token), pending.Token);
         if (job is null)
         {
             return;
@@ -5356,8 +5368,16 @@ internal sealed partial class ChatScreen
                 }
             }
 
-            // The notice first, the figures second: once /usage counts the request, the line is queued.
-            _session.Usage.AddLearning(result.Usage, result.Requests);
+            // The notice first, the figures second: once /usage counts the request, the line is queued. A reflection on another profile's server or
+            // model is billed apart, as an advisor's run is (2026-12-11, Reflection profile).
+            if (billing.Apart is { } apart)
+            {
+                _session.Usage.AddLearningApart(result.Usage, result.Requests, apart.Name, apart.Model, apart.Reasoning);
+            }
+            else
+            {
+                _session.Usage.AddLearning(result.Usage, result.Requests);
+            }
             // With or without a notice: a waiting reflection starts at the idle line only once nudged.
             SignalAlert();
         }, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
@@ -5491,8 +5511,9 @@ internal sealed partial class ChatScreen
         ReconcileSkills();
         var material = new ReflectionMaterial.Sessions(records, action.Query);
         var evidence = new SessionEvidence(_sessions, _effective, _sessionId, _time);
-        var pending = new PendingLearn(material, true, _catalog.Roots, effective.ExternalSkills, ReflectionReasoning.Resolve(effective), ReflectionMaxRequests.Resolve(effective), cancellationToken, evidence, _sessions, null, 0, ReflectionFiles(effective), ReflectionConfirmMode.Resolve(effective),
-            ReflectionMode.Resolve(effective));
+        var target = ReflectionTargetNow(effective);   // a /learn sessions pass links the Reflection profile too (2026-12-11)
+        var pending = new PendingLearn(material, true, _catalog.Roots, effective.ExternalSkills, ReflectionReasoning.Resolve(effective, target.Saved), ReflectionMaxRequests.Resolve(effective), cancellationToken, evidence, _sessions, null, 0, ReflectionFiles(effective), ReflectionConfirmMode.Resolve(effective),
+            ReflectionMode.Resolve(effective), target);
         QueueOrStart(pending, action.Query is null ? "the last " + SessionText.Sessions(records.Count) : SessionText.Sessions(records.Count) + " matching " + LogText.Quoted(action.Query));
     }
 
@@ -5509,8 +5530,14 @@ internal sealed partial class ChatScreen
             ForgetChoices();   // a reflection ended, and may have written a skill (2026-12-02): the # list is built again at the next key
         }
 
+        // The Claude Code plan's warnings (2026-12-11, the user's ask): each once a window, reset and status, whichever process read it.
+        foreach (var limit in _session.PlanLimits.TakeWarnings())
+        {
+            _transcript.Notice(NoticeGlyphs.Llm + ClaudeCliText.PlanWarning(limit, _time.GetUtcNow(), _time.LocalTimeZone));
+        }
+
         ResumePausedLearn();
-        _learnAwaitsQueue = LearnWaitsForQueue;
+        _learnAwaitsQueue = LearnWaitsForQueueFor(_pendingLearn);
         if (_pendingLearn is { } next && !_session.IsLearning && !_learnAwaitsQueue && !LearnHeld(next))
         {
             _pendingLearn = null;
@@ -5522,6 +5549,7 @@ internal sealed partial class ChatScreen
     /// <summary>Whether a reflection's notice or a queued reflection waits for the loop top (the idle read's arm-time check).</summary>
     private bool LearnPending =>
         !_learnNotices.IsEmpty
+        || _session.PlanLimits.HasWarnings   // a Claude Code plan warning (2026-12-11)
         || !_learnAsks.IsEmpty   // a reflection's write waiting for the user (2026-10-12, Reflection confirm mode)
         || (!_session.IsLearning && !_learnAwaitsQueue && (Volatile.Read(ref _pausedLearn) is not null || _pendingLearn is { } waiting && !LearnHeld(waiting)));
 
@@ -11698,6 +11726,7 @@ internal sealed partial class ChatScreen
         return UsageText.ContextLines(ContextFacts())   // the model line first since 2026-12-05 (the one-model copy after the breakdown until then)
             .Concat(UsageText.TrendLines(replies))
             .Concat(UsageText.Lines(_session.Usage))
+            .Concat(UsageText.PlanLimitLines(PlanLimitRows()))   // 2026-12-11, after the token lines as the pane has it
             .Concat(UsageText.RecordLines(replies, _sessions.ModelBests(model), model));
     }
 
@@ -13853,6 +13882,8 @@ internal sealed partial class ChatScreen
         DiagnosticLog.EchoToConsole = false;
         Action<DiagnosticEvent> enqueue = OnDiagnostic;
         DiagnosticLog.Emitted += enqueue;
+        Action planWarned = SignalAlert;   // a Claude Code plan warning read off the turn wakes the idle line (2026-12-11)
+        _session.PlanLimits.Warned += planWarned;
         try
         {
             // The alternate buffer first, then the banner into it through the pane (a count of
@@ -14500,6 +14531,7 @@ internal sealed partial class ChatScreen
             }
 
             DiagnosticLog.Emitted -= enqueue;
+            _session.PlanLimits.Warned -= planWarned;
             DiagnosticLog.EchoToConsole = previousEcho;
         }
     }
@@ -18900,7 +18932,10 @@ internal sealed partial class ChatScreen
         bool multi = BotChatLlmMode.Resolve(effective) == BotLlmMode.Multi;
         if (multi)
         {
-            var (linked, linkCancelled) = await LinkBotsAsync(cast, BotChatMultiEmbedded.Resolve(effective), cancellationToken).ConfigureAwait(false);
+            // The starter linked too on the Claude Code server (2026-12-11, the user's pick): a process and session of its own, so the bots' talk never
+            // lands in the chat's Claude session and its turns get the tools. Elsewhere it keeps the chat's connection, as before.
+            bool linkStarter = ClaudeCliEndpoint.IsClaudeCli(_session.Endpoint?.BaseUrl);
+            var (linked, linkCancelled) = await LinkBotsAsync(cast, BotChatMultiEmbedded.Resolve(effective), cancellationToken, linkStarter ? effective : null).ConfigureAwait(false);
             if (linkCancelled || linked is null)
             {
                 EndBotExtras();
@@ -18945,13 +18980,17 @@ internal sealed partial class ChatScreen
         string opening = saved is not null ? BotChat.ResumeNotice(castNames, topic, saved.Replies) : BotChat.StartNotice(castNames, topic);
         _transcript.Notice(opening);
         DiagnosticLog.Info(AppCategory, opening);
-        // The bots on the Claude Code server (2026-10-10, the advisors' lesson: a text-only advisor there says why): every bot's request is
-        // a claude -p of its own, with no tools, so the Botchat tab's tools and memory reach none of them. Said once, before the first reply.
-        var oneShots = cast.Where((_, i) => ClaudeCliEndpoint.IsClaudeCli((links.Count > 0 ? links[i]?.Endpoint : null)?.BaseUrl ?? _session.Endpoint?.BaseUrl)).Select(bot => bot.Name).ToList();
+        // The bots on the chat's own Claude Code server (2026-10-10, the advisors' lesson: a text-only advisor there says why): every such bot's
+        // request is a claude -p of its own, with no tools, so the Botchat tab's tools and memory reach none of them. Said once, before the first
+        // reply. Since 2026-12-11 (the user's ask) a Claude Code bot with a link of its own (multi) has a process and the tools, so isn't named.
+        var oneShots = cast.Where((_, i) => (links.Count == 0 || links[i] is null) && ClaudeCliEndpoint.IsClaudeCli(_session.Endpoint?.BaseUrl)).Select(bot => bot.Name).ToList();
         if (oneShots.Count > 0)
         {
             _transcript.Notice(BotChat.ClaudeCodeTextOnlyNotice(oneShots));
         }
+
+        // Each linked Claude Code bot's own Claude session (2026-12-11): minted once a chat, by name, a resumed chat's carried on.
+        var claudeSessions = new Dictionary<string, string>(saved?.ClaudeSessions ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
         // A resumed chat (2026-09-25) carries on its own session row; a new one begins when there is none and logging is on.
         // Its model every model the cast speaks through (2026-10-10; the starter's alone until then, multi or not).
         long? sessionId = saved?.SessionId ?? (SavesSession(effective)
@@ -19186,6 +19225,25 @@ internal sealed partial class ChatScreen
                 // camera_capture, screen_capture and image_edit pictures reach the transcript (and generate_image's the strip and the
                 // picture log) as ever, but not its model — a text-only server would fail the turn.
                 assistant.ToolPicturesUnseen = BotChat.UnseenToolPictures(sees);   // spared by the guard too (2026-11-21)
+                // A Claude Code bot with a link of its own (2026-12-11, the user's ask, multi only): its turns name its own Claude session, so its
+                // process holds its tools over MCP. The last round can't be asked without the tools there (the CLI's turn carries on as one), so it
+                // gets one round more instead, as an advisor does; a call written out as text is taken out, never run: caught, it would carry an id
+                // of the app's own that the CLI's session has no call for.
+                if (links.Count > 0 && links[next] is { } claudeLink && ClaudeCliEndpoint.IsClaudeCli(claudeLink.Endpoint.BaseUrl))
+                {
+                    if (!claudeSessions.TryGetValue(bot.Name, out string? botSession))
+                    {
+                        botSession = NewClaudeSessionId();
+                        claudeSessions[bot.Name] = botSession;
+                    }
+
+                    assistant.ConversationId = botSession;
+                    assistant.LastRoundAnswers = false;
+                    assistant.TextToolCalls = false;
+                    assistant.WrittenCallsTakenOut = BotChat.ClaudeCodeWrittenForms(assistant.Tools.OfType<AIFunction>(), skillTool is null);
+                    assistant.MaxToolIterations = BotChat.ClaudeCodeToolIterations(assistant.MaxToolIterations);
+                }
+
                 // Side runs names each bot's run (2026-11-29, the user's ask): its model and level, read once before its picture and its turn.
                 _botRunModel = (links.Count > 0 ? links[next]?.Endpoint.ModelId : null) ?? _session.Endpoint?.ModelId;
                 _botRunLevel = Bench.BenchText.ReasoningWord(assistant.Reasoning);
@@ -19348,7 +19406,8 @@ internal sealed partial class ChatScreen
             if (lines.Count > 0)
             {
                 // The last speaker is the last bot line's: a reply cancelled before a word never joined the lines, so its bot has not spoken.
-                _lastBotChat = new BotChatState(starter, castNames, topic, lines.ToList(), lines.LastOrDefault(line => !line.IsUser)?.Speaker, replies, sessionId, _private.StretchId, Turns: turnLimit, Minutes: minuteLimit);
+                _lastBotChat = new BotChatState(starter, castNames, topic, lines.ToList(), lines.LastOrDefault(line => !line.IsUser)?.Speaker, replies, sessionId, _private.StretchId, Turns: turnLimit, Minutes: minuteLimit,
+                    ClaudeSessions: claudeSessions.Count > 0 ? new Dictionary<string, string>(claudeSessions, StringComparer.OrdinalIgnoreCase) : null);
             }
 
             // The pictures still rendering are dropped with the chat; those already made are drawn below.
@@ -19474,13 +19533,14 @@ internal sealed partial class ChatScreen
     /// <see cref="BotParticipant.Profile"/> (all but the starter) reached through <see cref="LlmSession.LinkAsync"/>, together,
     /// under a spinner ESC cancels; one result per bot, in cast order — the starter's empty. Cancelled, the links made are disposed.
     /// </summary>
-    private async Task<((BotLink? Link, string? Problem)[]? Results, bool Cancelled)> LinkBotsAsync(List<BotParticipant> cast, BotEmbeddedMode embeddedMode, CancellationToken cancellationToken)
+    /// <param name="starter">The loaded profile's settings when the starter is linked too (2026-12-11: the chat on the Claude Code server), else null.</param>
+    private async Task<((BotLink? Link, string? Problem)[]? Results, bool Cancelled)> LinkBotsAsync(List<BotParticipant> cast, BotEmbeddedMode embeddedMode, CancellationToken cancellationToken, AppSettingsData? starter = null)
     {
         Task<(BotLink? Link, string? Problem)>[] jobs = [];
         var (results, cancelled) = await UnderWatchAsync(BotChat.LinkingSpinner, token =>
         {
             // Made in cast order, so the first embedded bot is the first at the session's embedded gate (later on 2026-09-29).
-            jobs = cast.Select(bot => bot.Profile is { } profile ? _session.LinkAsync(profile, embeddedMode, NeonSidekick.EmbeddedLlm.ExtraOwner.BotChat, token) : Task.FromResult<(BotLink?, string?)>((null, null))).ToArray();
+            jobs = cast.Select(bot => (bot.Profile ?? starter) is { } profile ? _session.LinkAsync(profile, embeddedMode, NeonSidekick.EmbeddedLlm.ExtraOwner.BotChat, token) : Task.FromResult<(BotLink?, string?)>((null, null))).ToArray();
             return Task.WhenAll(jobs);
         }, cancellationToken).ConfigureAwait(false);
         // A bot's embedded load clears the GPU as the main session's does (2026-10-26, the review's R14): said under the links, cancel or not.
@@ -21435,6 +21495,9 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void StartTitling(long id, string text, string reply, CancellationToken appToken)
     {
+        // On the Claude Code server a title runs on haiku (2026-12-11, the user's ask, no setting): a one-shot on the chat's Opus spends
+        // Opus quota for five words. Read here: a reconnect cancels the title (Disconnect) before another client could see the model.
+        string? titleModel = ClaudeCliEndpoint.IsClaudeCli(_session.Endpoint?.BaseUrl) ? ClaudeCliEndpoint.TitleModel : null;
         _session.StartTitling(async (assistant, token) =>
         {
             try
@@ -21444,7 +21507,7 @@ internal sealed partial class ChatScreen
                     new(ChatRole.System, SessionText.TitleInstruction),
                     new(ChatRole.User, SessionText.TitleRequest(text, reply)),
                 };
-                var response = await assistant.RequestAsync(request, [], ReasoningEffort.None, token).ConfigureAwait(false);
+                var response = await assistant.RequestAsync(request, [], ReasoningEffort.None, token, modelId: titleModel).ConfigureAwait(false);
                 if (SessionText.CleanTitle(response.Text) is { } title && _sessions.SetTitle(id, title, TitleSource.Model))
                 {
                     DiagnosticLog.Debug(SessionsCategory, $"Session {SessionText.Id(id)} titled by the model: {title}");

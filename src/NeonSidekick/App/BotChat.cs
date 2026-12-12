@@ -344,6 +344,28 @@ public static partial class BotChat
     }
 
     /// <summary>
+    /// A Claude Code bot's round trips (2026-12-11, the user's ask): one more than <see cref="ToolIterations"/> gives, as an advisor there has
+    /// (<c>NeonAdvisorTool</c>'s <c>rounds + 1</c>), since its last round can't be asked without the tools. Pure.
+    /// </summary>
+    public static int ClaudeCodeToolIterations(int iterations) => iterations + 1;
+
+    /// <summary>
+    /// The written forms a Claude Code bot's reply has taken out, never run (2026-12-11): those of its offered tools that
+    /// <see cref="CaughtWrittenCalls"/> names, with <c>load_skill</c>'s when none is offered (a skill's content can name it). Pure.
+    /// </summary>
+    public static IReadOnlyList<(string Name, IReadOnlyList<string> Parameters)> ClaudeCodeWrittenForms(IEnumerable<Microsoft.Extensions.AI.AIFunction> tools, bool noSkillTool)
+    {
+        ArgumentNullException.ThrowIfNull(tools);
+        var forms = Assistant.WrittenCallNames(tools.Where(t => CaughtWrittenCalls.Contains(t.Name))).ToList();
+        if (noSkillTool && forms.All(f => f.Name != LoadSkillTool.ToolName))
+        {
+            forms.Add(LoadSkillTool.WrittenForm);
+        }
+
+        return forms;
+    }
+
+    /// <summary>
     /// The tools a bot's calls written out as text are caught for (2026-10-04, <see cref="Assistant.TextToolCallNames"/>): the
     /// four botchat has always offered or now offers itself. A written call to one of the main chat's tools is never run — the
     /// main chat runs none either.
@@ -1130,8 +1152,9 @@ public static partial class BotChat
     public static string StoppedNotice(int replies) => $"(botchat stopped after {UsageText.Plural(replies, "reply", "replies")})";
 
     /// <summary>
-    /// The bots on the Claude Code server (2026-10-10): each request a <c>claude -p</c> of its own, so text only — no tools, no memory
-    /// tools, no <c>generate_image</c> — whatever the Botchat tab offers. Pinned.
+    /// The bots on the chat's own Claude Code server (2026-10-10): each request a <c>claude -p</c> of its own, so text only — no tools, no memory
+    /// tools, no <c>generate_image</c> — whatever the Botchat tab offers. Since 2026-12-11 only under <c>Botchat servers</c> <c>single</c>: under
+    /// <c>multi</c> a Claude Code bot has a process of its own with the tools. Pinned.
     /// </summary>
     public static string ClaudeCodeTextOnlyNotice(IReadOnlyList<string> names) =>
         $"(botchat: {JoinNames(names)} {(names.Count == 1 ? "answers" : "answer")} through Claude Code one request at a time: text only, no tools)";
@@ -1499,7 +1522,8 @@ public sealed record BotChatLine(string Speaker, string Text, bool IsUser = fals
 /// rebuilt without one of them — the replies so far and its session row, if any, and its limits (2026-12-05: a resume without switches keeps
 /// them; 0 is none).
 /// </summary>
-public sealed record BotChatState(string Starter, IReadOnlyList<string> Cast, string Topic, IReadOnlyList<BotChatLine> Lines, string? LastSpeaker, int Replies, long? SessionId, string Private = "", int Turns = 0, int Minutes = 0);
+public sealed record BotChatState(string Starter, IReadOnlyList<string> Cast, string Topic, IReadOnlyList<BotChatLine> Lines, string? LastSpeaker, int Replies, long? SessionId, string Private = "", int Turns = 0, int Minutes = 0,
+    IReadOnlyDictionary<string, string>? ClaudeSessions = null);
 
 /// <summary>
 /// One bot of the chat: its profile's name, its persona (null = the default) and <c>vocalia.md</c> directive,

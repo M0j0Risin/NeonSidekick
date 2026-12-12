@@ -197,6 +197,12 @@ internal sealed partial class LlmSession : IDisposable
     /// <summary>The token tally; survives a reconnect as the conversation does, and its session scope outlives <c>/clear</c>.</summary>
     public TokenTally Usage { get; } = new();
 
+    /// <summary>
+    /// The Claude Code plan's limits for the run (2026-12-11, the user's ask): every Claude Code client the app builds and every <c>/claude</c>
+    /// run writes the latest <c>rate_limit_event</c> here (the app hands its one store in), and <c>/usage</c> reads it.
+    /// </summary>
+    public ClaudePlanLimits PlanLimits { get; init; } = new();
+
     /// <summary>Where the last connect landed, even when the server did not answer; null when nothing was found.</summary>
     public LlmEndpoint? Endpoint { get; private set; }
 
@@ -303,7 +309,7 @@ internal sealed partial class LlmSession : IDisposable
     {
         get
         {
-            var known = _configuredContextLength > 0 ? Llm.ContextLength.Configured(_configuredContextLength) : _detectedContextLength;
+            var known = _configuredContextLength > 0 ? Llm.ContextLength.Configured(_configuredContextLength) : DetectedNow;
             return Volatile.Read(ref _serverLimit) is { } limit && Applies(limit) && (known is not { } figure || limit.Tokens < figure.Tokens)
                 ? new Llm.ContextLength(limit.Tokens, ContextLengthProbe.ServerLimitSource)
                 : known;
@@ -315,6 +321,17 @@ internal sealed partial class LlmSession : IDisposable
     /// <c>Embedded context size</c>, so a configured figure shown as its real one misled <c>/hf</c> and <c>/server</c>); null while unknown.
     /// </summary>
     public ContextLength? DetectedContextLength => _detectedContextLength;
+
+    /// <summary>
+    /// The detected window as it stands now: on the Claude Code server the one its CLI last reported for the model (2026-12-11, the user's
+    /// ask, <see cref="ClaudeCliChatClient.ReportedWindow"/>; its client is never wrapped), else <see cref="DetectedContextLength"/>. A
+    /// model switch builds a new client, so the default stands again until its first reply.
+    /// </summary>
+    private ContextLength? DetectedNow =>
+        Volatile.Read(ref _client) is ClaudeCliChatClient { ReportedWindow: { } reported } ? new Llm.ContextLength(reported, ClaudeCliReportedSource) : _detectedContextLength;
+
+    /// <summary>The source phrase of the window the Claude Code CLI reported (2026-12-11). Pinned.</summary>
+    public const string ClaudeCliReportedSource = "reported by Claude Code";
 
     /// <summary>Whether <paramref name="limit"/> is this endpoint's, learned under today's figures (D4).</summary>
     private bool Applies(ServerLimitRecord limit) =>
@@ -1433,6 +1450,33 @@ internal sealed partial class LlmSession : IDisposable
         return made;
     }
 
+    /// <summary>
+    /// An assistant for a side loop that answers through a tool (2026-12-11, the user's ask: the skill learner, the skill draft and the
+    /// favorites suggestions got no answer on the Claude Code server, whose requests without a conversation id run as a one-shot with no
+    /// tools). Off the Claude Code server it is <see cref="CreateAssistant(ConversationHistory)"/>'s, with no conversation id, and disposing it
+    /// does nothing. On it, the assistant is over a client of its own (<see cref="ChatClientFor.Ephemeral"/>: a private process of its own,
+    /// the tools offered over MCP) with the main assistant's reasoning and sampling, and a fresh conversation id for its requests
+    /// (<see cref="Llm.Assistant.RequestAsync"/>'s <c>conversationId</c>); disposing it stops that process. Null while nothing is connected.
+    /// </summary>
+    public SideAssistant? CreateSideAssistant(ConversationHistory history)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+        if (_client is null || Assistant is not { } main || Endpoint is not { } endpoint)
+        {
+            return null;
+        }
+
+        if (!ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl))
+        {
+            return CreateAssistant(history) is { } shared ? new SideAssistant(shared, null, null) : null;
+        }
+
+        var client = _factory(endpoint, Timeouts, new ChatClientFor(null, Linked: true, Ephemeral: true));
+        var made = new Assistant(client, history, Timeouts, time: _time, reasoning: main.Reasoning) { Sampling = main.Sampling };
+        made.SetWire(endpoint.BaseUrl, endpoint.ModelId);
+        return new SideAssistant(made, Guid.NewGuid().ToString("D"), client);
+    }
+
     /// <summary>An assistant over a bot's own <paramref name="link"/> (<see cref="LinkAsync"/>): its client, timeouts, reasoning effort and sampling, no tools yet (the caller sets a bot's).</summary>
     public Assistant CreateAssistant(ConversationHistory history, BotLink link)
     {
@@ -1459,8 +1503,12 @@ internal sealed partial class LlmSession : IDisposable
     /// user's ask): <paramref name="embeddedMode"/> says what a bot naming another embedded model than the running one gets —
     /// the running one, with <see cref="BotLink.SharedEmbedded"/> set for the warning, or an extra server of its own, held for
     /// <paramref name="owner"/> (2026-10-16: a botchat's end lets go of the bots' extras only, never an advisor's).
+    /// <para>A reflection's link (2026-12-11, <c>Reflection profile</c>) sets two more. <paramref name="loadedModel"/>: on the chat's own local
+    /// server (neither hosted nor Claude Code) the link takes the loaded model whatever the profile names — reflection never swaps models — and
+    /// with the chat on the embedded server it asks for the chat's model, so a parked server reloads that one. <paramref name="ephemeral"/>:
+    /// the client keeps no conversation (<see cref="ChatClientFor.Ephemeral"/>: on the Claude Code server a private process).</para>
     /// </summary>
-    public async Task<(BotLink? Link, string? Problem)> LinkAsync(AppSettingsData profile, BotEmbeddedMode embeddedMode, ExtraOwner owner, CancellationToken cancellationToken)
+    public async Task<(BotLink? Link, string? Problem)> LinkAsync(AppSettingsData profile, BotEmbeddedMode embeddedMode, ExtraOwner owner, CancellationToken cancellationToken, bool loadedModel = false, bool ephemeral = false)
     {
         ArgumentNullException.ThrowIfNull(profile);
         (string Wanted, string Running)? shared = null;
@@ -1488,7 +1536,8 @@ internal sealed partial class LlmSession : IDisposable
 
             string key = ApiKeys.IsHostedApi(starter.BaseUrl) || embedded ? starter.ApiKey
                 : string.IsNullOrWhiteSpace(own) || own == LlmEndpoint.DefaultApiKey ? KeyAt(starter.BaseUrl) : own;
-            string linkedModel = embedded || docker ? starter.ModelId : model ?? starter.ModelId;
+            bool local = !ApiKeys.IsHostedApi(starter.BaseUrl) && !ClaudeCliEndpoint.IsClaudeCli(starter.BaseUrl);
+            string linkedModel = embedded || docker || (loadedModel && local) ? starter.ModelId : model ?? starter.ModelId;
             endpoint = starter with { ModelId = linkedModel, ApiKey = key, PublishedContextLength = null };
             if (Llm.Hosted.HostedProviders.For(starter.BaseUrl) is { } hosted)
             {
@@ -1530,7 +1579,9 @@ internal sealed partial class LlmSession : IDisposable
         }
         else if (EmbeddedEndpoint.IsEmbedded(profile.LlmUrl))
         {
-            var (embedded, problem, sharing) = await LinkEmbeddedAsync(profile, model, embeddedMode, owner, cancellationToken).ConfigureAwait(false);
+            // A reflection's link on the chat's own embedded server asks for the chat's model (2026-12-11): a parked server reloads it, never the profile's.
+            string? wanted = loadedModel && Endpoint is { } chat && EmbeddedEndpoint.IsEmbedded(chat.BaseUrl) ? chat.ModelId : model;
+            var (embedded, problem, sharing) = await LinkEmbeddedAsync(profile, wanted, embeddedMode, owner, cancellationToken).ConfigureAwait(false);
             if (embedded is null)
             {
                 return (null, problem);
@@ -1559,6 +1610,10 @@ internal sealed partial class LlmSession : IDisposable
             }
 
             endpoint = LlmEndpointProbe.Endpoint(LlmServer.From(v1, result, SelfHostedServers.Find(profile.LlmServers, v1)?.Name), key, model, configured: true);
+            if (loadedModel && Endpoint is { } chat && ReflectionProfile.UsesLoadedModel(endpoint, chat))
+            {
+                endpoint = endpoint with { ModelId = chat.ModelId };   // the chat's own local server: the loaded model (2026-12-11)
+            }
         }
 
         var timeouts = LlmTimeouts.Resolve(profile);
@@ -1567,7 +1622,7 @@ internal sealed partial class LlmSession : IDisposable
             // The client is told the profile (2026-10-10): its own server takes its own caps and headers; a borrowed one the loaded profile's.
             // A link to the main host's own server (running, parked, or started by this link; never an extra, which has its own port) counts
             // its requests on the connection's one count, so the idle unload waits for them (2026-11-16, #44).
-            var client = _factory(endpoint, timeouts, new ChatClientFor(borrowed ? null : profile, Linked: true));
+            var client = _factory(endpoint, timeouts, new ChatClientFor(borrowed ? null : profile, Linked: true, Ephemeral: ephemeral));
             if (EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) && endpoint.LiveUrl is { } live)
             {
                 if (_embedded?.Running is { } main && main.BaseUrl == live)
@@ -2183,8 +2238,26 @@ internal sealed partial class LlmSession : IDisposable
 /// profile (the main connect, and a link that borrows its server). <see cref="Linked"/>: a link's client (an advisor, a
 /// <c>/botchat</c> bot), never the main one — on the Claude Code server it gets a process of its own, so it never stops the
 /// chat's (<see cref="SidekickApp.ClaudeHostFor"/>). A struct, so <c>default</c> is the main chat.
+/// <para><see cref="Ephemeral"/> (2026-12-11, a side loop with a tool on the Claude Code server, a reflection's link there): a short-lived
+/// client whose conversation is never kept — on the Claude Code server its process is private (<c>--no-session-persistence</c>), so nothing
+/// lands in the chat's session or the user's Claude Code session list. It implies <see cref="Linked"/>: a process of its own.</para>
 /// </summary>
-internal readonly record struct ChatClientFor(AppSettingsData? Profile, bool Linked);
+internal readonly record struct ChatClientFor(AppSettingsData? Profile, bool Linked, bool Ephemeral = false);
+
+/// <summary>
+/// A side loop's assistant (<see cref="LlmSession.CreateSideAssistant"/>, 2026-12-11): the assistant, the conversation id its requests carry
+/// (null off the Claude Code server) and the client it owns (null when it is the session's). Disposing it disposes that client, which stops
+/// its process.
+/// </summary>
+internal sealed class SideAssistant(Assistant assistant, string? conversationId, IChatClient? owned) : IDisposable
+{
+    public Assistant Assistant { get; } = assistant;
+
+    /// <summary>What <see cref="Llm.Assistant.RequestAsync"/>'s <c>conversationId</c> takes for every request of the loop.</summary>
+    public string? ConversationId { get; } = conversationId;
+
+    public void Dispose() => owned?.Dispose();
+}
 
 /// <summary>
 /// A <c>/botchat</c> bot's own LLM (<see cref="LlmSession.LinkAsync"/>, 2026-09-25): the client over its endpoint, and the

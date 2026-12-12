@@ -16,8 +16,9 @@ namespace NeonSidekick.Claude;
 /// known there; the stream only has it in pieces).</item>
 /// <item><c>result</c>: the <see cref="ClaudeEvent.Result"/> — session, <c>total_cost_usd</c>, tokens (the input counted with
 /// both cache figures: what the request carried), <c>is_error</c> with its <c>errors</c>, and the denied tools.</item>
+/// <item><c>rate_limit_event</c> with a <c>rate_limit_info</c> (2026-12-11): a <see cref="ClaudeEvent.RateLimit"/>, a bare one nothing.</item>
 /// </list>
-/// Everything else (<c>system</c>, <c>rate_limit_event</c>, <c>user</c> tool results, the other stream events) is skipped,
+/// Everything else (<c>system</c>, <c>user</c> tool results, the other stream events) is skipped,
 /// and so is a type this app has never seen — a newer CLI adds kinds, and none of them may fail a reply. A line that is
 /// not JSON is logged and skipped. <see cref="JsonDocument"/>, not a serializer context: nothing is bound to a type, and
 /// that path has no reflection to trip the AOT budget.
@@ -62,6 +63,11 @@ public sealed class ClaudeStreamParser
             {
                 SawResult = true;
                 return [ReadResult(root)];
+            }
+
+            if (type == "rate_limit_event")
+            {
+                return ClaudePlanLimit.Read(root) is { } limit ? [new ClaudeEvent.RateLimit(limit)] : [];
             }
 
             // A subagent's lines carry the Task call's id; only the main thread's are the reply.

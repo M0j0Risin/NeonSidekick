@@ -16,10 +16,12 @@ namespace NeonSidekick.Claude;
 /// <param name="Executable">The CLI's full path as <see cref="ClaudeExecutable.Locate"/> finds it now, or null.</param>
 /// <param name="WorkingDirectory">The folder the CLI starts in: <c>&lt;home&gt;/claude-cli</c>. It has no file tools, so the folder is only where it keeps its per-folder state.</param>
 /// <param name="OneShot">Runs one <c>claude -p</c> child: its launch and its stdin.</param>
+/// <param name="PlanLimits">The run's one store of the plan's limits (2026-12-11), where every <c>rate_limit_event</c> this client reads goes; null keeps none.</param>
 public sealed record ClaudeCliContext(
     Func<string?> Executable,
     string WorkingDirectory,
-    Func<ProcessLaunch, string, CancellationToken, IAsyncEnumerable<ClaudeEvent>>? OneShot = null);
+    Func<ProcessLaunch, string, CancellationToken, IAsyncEnumerable<ClaudeEvent>>? OneShot = null,
+    ClaudePlanLimits? PlanLimits = null);
 
 /// <summary>
 /// The chat client over the Claude Code server (2026-09-30, the user's ask): one long-lived <c>claude</c> process the chat
@@ -38,9 +40,11 @@ public sealed record ClaudeCliContext(
 /// <see cref="ChatOptions.ConversationId"/> (the screen mints and stores it); of the history it carries, only the part
 /// after the model's last message goes to the CLI (<see cref="ClaudeServerInput.Split"/>). A session the CLI has lost
 /// ("No conversation found") starts over under the same id, opening with the conversation so far
-/// (<see cref="ClaudeServerInput.Preamble"/>). A request with no conversation id — a session title, a skill reflection, a
-/// summary, a <c>/botchat</c> bot — is asked beside the chat in a <c>claude -p</c> of its own (<see cref="ClaudeArguments.BuildOneShot"/>),
-/// so nothing it says lands in the chat's session.</para>
+/// (<see cref="ClaudeServerInput.Preamble"/>). A request with no conversation id — a session title (on its own model, haiku), a summary,
+/// a <c>/botchat</c> bot under <c>single</c>, the Ralph reviewer — is asked beside the chat in a <c>claude -p</c> of its own
+/// (<see cref="ClaudeArguments.BuildOneShot"/>, no tools), so nothing it says lands in the chat's session. Since 2026-12-11 a side loop
+/// that answers through a tool (a reflection, a skill draft, the favorites suggestions) and a <c>multi</c> bot name a session of their own
+/// on a client of their own, the side loops' private.</para>
 ///
 /// <para><b>A cancel interrupts.</b> ESC mid-reply sends the CLI's interrupt and waits a moment for its <c>result</c>; a
 /// CLI that does not answer in time is stopped, and the next turn resumes the session on a new one. The chat's host is the
@@ -55,6 +59,7 @@ public sealed class ClaudeCliChatClient : IChatClient
 
     private readonly IClaudeServerHost _host;
     private readonly bool _ownsHost;
+    private readonly bool _ephemeral;
     private readonly ClaudeCliContext _context;
     private readonly TimeSpan _requestTimeout;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -74,11 +79,17 @@ public sealed class ClaudeCliChatClient : IChatClient
     /// <param name="context">Where the CLI is and runs, and how a one-shot request runs.</param>
     /// <param name="requestTimeout">How long one response may take; the CLI is interrupted past it.</param>
     /// <param name="ownsHost">The host is this client's (2026-10-13, a linked profile's): stopped and disposed with it.</param>
-    public ClaudeCliChatClient(LlmEndpoint endpoint, IClaudeServerHost host, ClaudeCliContext context, TimeSpan requestTimeout, bool ownsHost = false)
+    /// <param name="ephemeral">
+    /// A short-lived client whose conversation is never kept (2026-12-11: a side loop with a tool, a reflection on another profile): every
+    /// launch is private (<c>--no-session-persistence</c>), as a private conversation's is, so it never resumes and a restart opens with the
+    /// conversation so far.
+    /// </param>
+    public ClaudeCliChatClient(LlmEndpoint endpoint, IClaudeServerHost host, ClaudeCliContext context, TimeSpan requestTimeout, bool ownsHost = false, bool ephemeral = false)
     {
         Endpoint = endpoint ?? throw new ArgumentNullException(nameof(endpoint));
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _ownsHost = ownsHost;
+        _ephemeral = ephemeral;
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _requestTimeout = requestTimeout > TimeSpan.Zero ? requestTimeout : Timeout.InfiniteTimeSpan;
         _onToolCall = OnToolCallAsync;
@@ -88,6 +99,14 @@ public sealed class ClaudeCliChatClient : IChatClient
 
     /// <summary>What the CLI running now has spent, as its last <c>result</c> said (the figure runs for the process, not the turn).</summary>
     private decimal _spent;
+
+    private int _reportedWindow;
+
+    /// <summary>
+    /// The model's context window as the CLI's last <c>result</c> line reported it (2026-12-11, the user's ask: a model with a bigger
+    /// window showed the wrong fill), or null before a reply has run. <see cref="ClaudeCliEndpoint.DefaultContextWindow"/> stands until then.
+    /// </summary>
+    public int? ReportedWindow => Volatile.Read(ref _reportedWindow) is > 0 and var window ? window : null;
 
     /// <summary>The <c>--effort</c> word for the request's reasoning: none leaves it to the CLI.</summary>
     public static string? EffortOf(ChatOptions? options) => options?.Reasoning?.Effort switch
@@ -156,7 +175,7 @@ public sealed class ClaudeCliChatClient : IChatClient
         var tools = options?.Tools?.OfType<AIFunction>().ToList() ?? [];
         string prompt = tools.Count > 0 ? input.SystemPrompt + "\n\n" + ClaudeCliText.ToolNamesNote : input.SystemPrompt;
         // A private conversation (2026-11-25): the launch says so, so a switch restarts the child; it never resumes, and a start opens with the preamble.
-        bool hidden = Diagnostics.PrivateMode.Active;
+        bool hidden = Diagnostics.PrivateMode.Active || _ephemeral;   // a side loop's process is never kept either (2026-12-11)
         var launch = new ClaudeServerLaunch(executable, sessionId, ClaudeCliEndpoint.ModelOf(Endpoint.ModelId), EffortOf(options), _context.WorkingDirectory,
             prompt, string.Join(",", tools.Select(t => t.Name)), hidden);
         bool resume = !hidden && (_started.Contains(sessionId) || input.HasEarlierTurns);
@@ -244,6 +263,9 @@ public sealed class ClaudeCliChatClient : IChatClient
             {
                 switch (evt)
                 {
+                    case ClaudeServerEvent.RateLimit limit:
+                        _context.PlanLimits?.Note(limit.Limit);
+                        break;
                     case ClaudeServerEvent.Init init:
                         _takesInterrupt = init.Interrupts;
                         if (init.Tools.Any(t => !t.StartsWith(ClaudeArguments.McpToolPrefix, StringComparison.Ordinal)))
@@ -356,6 +378,11 @@ public sealed class ClaudeCliChatClient : IChatClient
     {
         decimal turnCost = Math.Max(0m, result.TotalCostUsd - _spent);
         _spent = Math.Max(_spent, result.TotalCostUsd);
+        if (result.ContextWindow > 0)
+        {
+            Volatile.Write(ref _reportedWindow, result.ContextWindow);
+        }
+
         DiagnosticLog.Info(ClaudeText.Category, ClaudeCliText.TurnLog(result, turnCost));
     }
 
@@ -486,7 +513,8 @@ public sealed class ClaudeCliChatClient : IChatClient
     private async IAsyncEnumerable<ChatResponseUpdate> OneShotAsync(IReadOnlyList<ChatMessage> messages, ChatOptions? options, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         string executable = _context.Executable() ?? throw new ClaudeStartException(ClaudeText.NotFound);
-        string model = ClaudeCliEndpoint.ModelOf(Endpoint.ModelId);
+        // A request's own model (2026-12-11: a session's title, ClaudeCliEndpoint.TitleModel) over the chat's.
+        string model = ClaudeCliEndpoint.ModelOf(options?.ModelId is { Length: > 0 } asked ? asked : Endpoint.ModelId);
         string system = string.Join("\n\n", messages.Where(m => m.Role == ChatRole.System).Select(m => m.Text).Where(t => !string.IsNullOrWhiteSpace(t)));
         string prompt = ClaudeCliText.Flatten(messages.Where(m => m.Role != ChatRole.System).ToList());
         string promptFile = Path.Combine(Path.GetTempPath(), "neonsidekick-claude-" + Guid.NewGuid().ToString("N") + ".md");
@@ -502,6 +530,9 @@ public sealed class ClaudeCliChatClient : IChatClient
                 {
                     case ClaudeEvent.TextDelta text:
                         yield return new ChatResponseUpdate(ChatRole.Assistant, text.Text) { ModelId = model };
+                        break;
+                    case ClaudeEvent.RateLimit limit:
+                        _context.PlanLimits?.Note(limit.Limit);
                         break;
                     case ClaudeEvent.BlockStarted:
                         // The thinking a one-shot never shows, or the text about to come (2026-10-26, the review's R29): the speed's clock starts here.

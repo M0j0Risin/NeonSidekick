@@ -1824,6 +1824,16 @@ public sealed class AppSettingsData
     public string ReflectionReasoning { get; set; } = Skills.ReflectionReasoning.Default;
 
     /// <summary>
+    /// The profile a skill-learning reflection runs on (2026-12-11, the user's ask): its server, model, key and reasoning, linked for the one
+    /// reflection as an advisor's profile is (its <c>persona.md</c> never used: reflection has its own instructions). Blank (the default) is
+    /// this profile: the chat's own server and model, as before; a value naming the loaded profile reads the same. A missing profile, a failed
+    /// link or another server on this PC (a second model on the GPU) means no reflection, never a fallback to the chat's model. On the chat's
+    /// own local server a profile naming another model gets the loaded one: reflection never swaps models. Read at each reflection's decision;
+    /// <c>/skills</c> › Reflection › Where it runs. No variable.
+    /// </summary>
+    public string ReflectionProfile { get; set; } = "";
+
+    /// <summary>
     /// How many of the last turns the skill-learning reflection reads (<c>Skills.ReflectionWindow</c>):
     /// the last in full, the earlier ones as its lead-up with their tool results shortened; the
     /// trigger adds the model's calls up across the turns since the last reflection. One is the

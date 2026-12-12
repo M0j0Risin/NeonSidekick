@@ -158,6 +158,9 @@ internal sealed partial class ChatScreen
                             _transcript.ToolNote(ClaudeText.ToolNote(tool.Name, tool.Detail));
                             busy?.SetLabel(ClaudeText.ToolLabel(tool.Name));
                             break;
+                        case ClaudeEvent.RateLimit limit:
+                            _session.PlanLimits.Note(limit.Limit);   // the same plan as the Claude Code server's (2026-12-11)
+                            break;
                         case ClaudeEvent.Result end:
                             result = end;
                             break;

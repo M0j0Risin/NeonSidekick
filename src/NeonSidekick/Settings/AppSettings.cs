@@ -1249,6 +1249,7 @@ public sealed class AppSettings : IDisposable
         ReflectionMaxRequests = source.ReflectionMaxRequests,
         ReflectionMinToolCalls = source.ReflectionMinToolCalls,
         ReflectionReasoning = source.ReflectionReasoning,
+        ReflectionProfile = source.ReflectionProfile,
         ReflectionWindow = source.ReflectionWindow,
         ReflectionYieldsToTurns = source.ReflectionYieldsToTurns,
         ReflectionEditsSupportingFiles = source.ReflectionEditsSupportingFiles,

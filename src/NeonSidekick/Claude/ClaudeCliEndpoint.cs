@@ -37,11 +37,18 @@ public static class ClaudeCliEndpoint
     public static readonly IReadOnlyList<string> Models = [DefaultModel, .. ClaudeModels.Aliases.Where(alias => alias != DefaultModel)];
 
     /// <summary>
-    /// The context window the models behind the aliases have (2026-09-30: every current Claude model's is 200,000 tokens
-    /// without the 1M beta; the spike's <c>result</c> lines said so, <c>modelUsage.contextWindow</c>). What <c>/usage</c>
-    /// measures against; the CLI compacts its own conversation, so nothing here acts on it.
+    /// The context window assumed before the CLI has reported one (2026-09-30: every Claude model's was 200,000 tokens without
+    /// the 1M beta). Since 2026-12-11 (the user's ask) the window <c>/usage</c> measures against is the one the CLI's last
+    /// <c>result</c> line reported for the model (<c>modelUsage.contextWindow</c>, <see cref="ClaudeCliChatClient.ReportedWindow"/>);
+    /// this is only the value until the first reply. The CLI compacts its own conversation, so nothing here acts on it.
     /// </summary>
     public const int DefaultContextWindow = 200_000;
+
+    /// <summary>
+    /// The model a session's title runs on (2026-12-11, the user's ask, no setting): a title is a few words, so it never spends the
+    /// chat's model's quota. Pinned.
+    /// </summary>
+    public const string TitleModel = "haiku";
 
     /// <summary>Whether <paramref name="baseUrl"/> is the Claude CLI.</summary>
     public static bool IsClaudeCli(Uri? baseUrl) =>

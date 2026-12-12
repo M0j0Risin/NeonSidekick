@@ -44,7 +44,9 @@ internal sealed partial class ChatScreen
     // The request: draft_skill offered alone, a call written out as text caught (a long argument written inline is the likely miss).
     private static async Task<SkillDraft> DraftOnceAsync(LlmSession session, string name, string description, CancellationToken cancellationToken)
     {
-        if (session.CreateAssistant(new ConversationHistory(SkillDraftText.System)) is not { } asker)
+        // A side assistant (2026-12-11): on the Claude Code server a private process of its own, so draft_skill is offered there too.
+        using var side = session.CreateSideAssistant(new ConversationHistory(SkillDraftText.System));
+        if (side?.Assistant is not { } asker)
         {
             return new SkillDraft(null, SkillDraftText.NotConnected);
         }
@@ -52,7 +54,7 @@ internal sealed partial class ChatScreen
         try
         {
             IReadOnlyList<ChatMessage> messages = [new(ChatRole.System, SkillDraftText.System), new(ChatRole.User, SkillDraftText.Request(name, description))];
-            var response = await asker.RequestAsync(messages, [new DraftSkillTool()], asker.Reasoning, cancellationToken, textToolCalls: DraftSkillTool.WrittenCalls).ConfigureAwait(false);
+            var response = await asker.RequestAsync(messages, [new DraftSkillTool()], asker.Reasoning, cancellationToken, textToolCalls: DraftSkillTool.WrittenCalls, conversationId: side.ConversationId).ConfigureAwait(false);
             if (response.Usage is { } usage)
             {
                 session.Usage.AddReview(usage, SideRequest.SkillDraft);

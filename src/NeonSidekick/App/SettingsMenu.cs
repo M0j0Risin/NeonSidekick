@@ -1483,8 +1483,14 @@ public enum SettingsField
     /// <summary>A toggle: whether OpenRouter is offered as a server (<see cref="Settings.AppSettingsData.HostedApis"/>' <c>openrouter</c> entry). Frontier › OpenRouter's first row (2026-12-11, the hosted-providers plan); a reconnect.</summary>
     OpenRouterApi,
 
-    /// <summary>Typed, masked: the OpenRouter API key, saved encrypted in <see cref="Settings.AppSettingsData.HostedApis"/>; empty clears it, a first key switches the provider on. Under the switch (2026-12-11); a reconnect. Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed, masked: the OpenRouter API key, saved encrypted in <see cref="Settings.AppSettingsData.HostedApis"/>; empty clears it, a first key switches the provider on. Under the switch (2026-12-11); a reconnect.</summary>
     OpenRouterApiKey,
+
+    /// <summary>
+    /// A picker: the profile a reflection runs on (<see cref="Settings.AppSettingsData.ReflectionProfile"/>, 2026-12-11, the user's ask), this profile
+    /// or another, avatars first. <c>/skills</c> › Reflection under Where it runs; no reconnect (read at each reflection). Last in the enum, as every newcomer.
+    /// </summary>
+    ReflectionProfile,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, LLM, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans, Botchat since 2026-12-07 — Botchat a root tab after Agents, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -2125,7 +2131,7 @@ internal sealed partial class SettingsMenu
     [
         [SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention],
         // Regrouped 2026-11-28 (Item #13 of the /usage cleanup, the user's pick): when it runs, what it reads, its effort, what it may change.
-        [SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles],   // Reflection edit installed skills retired 2026-12-06 with /skills add
+        [SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionProfile, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles],   // Reflection edit installed skills retired 2026-12-06 with /skills add
     ];
 
     /// <summary>
@@ -3224,6 +3230,7 @@ internal sealed partial class SettingsMenu
         SettingsField.DiffCollapseCount => "Diff collapse count",
         SettingsField.ReflectionAutoLearn => "Reflection auto-run",   // the user's call (2026-11-28): off, /learn still runs one; "Reflection (auto-learn)" until then, "Skills auto learn" before
         SettingsField.ReflectionReasoning => "Reflection reasoning",
+        SettingsField.ReflectionProfile => "Reflection profile",   // 2026-12-11
         SettingsField.ReflectionWindow => "Reflection window",
         SettingsField.ReflectionMinToolCalls => "Reflection tool-call threshold",   // 2026-11-28 ("Reflection min tool calls" until then: "min" read as minutes beside the cooldown)
         SettingsField.ReflectionMaxRequests => "Reflection max requests",
@@ -3656,6 +3663,7 @@ internal sealed partial class SettingsMenu
             SettingsField.DiffCollapseCount => Lines(data.DiffCollapseCount),
             SettingsField.ReflectionAutoLearn => OnOff(data.ReflectionAutoLearn),
             SettingsField.ReflectionReasoning => data.ReflectionReasoning,
+            SettingsField.ReflectionProfile => NeonSidekick.App.ReflectionProfile.Value(data.ReflectionProfile, Path.GetFileName(profileDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)), missing: false),   // the loaded one's own name reads "this profile"
             SettingsField.ReflectionWindow => Turns(data.ReflectionWindow),
             SettingsField.ReflectionMinToolCalls => ToolCalls(data.ReflectionMinToolCalls),
             SettingsField.ReflectionMaxRequests => Requests(data.ReflectionMaxRequests),
@@ -5545,6 +5553,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedGpuLayers => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.GpuLayersNote(saved.EmbeddedGpuLayers, (Effective?.Invoke() ?? saved).EmbeddedVramOnly, EmbeddedLlm?.Running?.Layers),
         SettingsField.MonitorProfileSetup when (Effective?.Invoke().MonitorSetups ?? saved.MonitorSetups) is not { Count: > 0 } => Monitors.MonitorText.SaveOneNote,
         SettingsField.SkillEditor or SettingsField.ReflectionAutoLearn => SkillsText.WhoWritesNote(field, Effective?.Invoke() ?? saved, HoldsLearningBack?.Invoke() == true),
+        SettingsField.ReflectionProfile or SettingsField.ReflectionReasoning or SettingsField.ReflectionYieldsToTurns => ReflectionProfileNote(field, saved),   // 2026-12-11
         _ => null,
     };
 
@@ -7049,6 +7058,11 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.ReflectionReasoning)
         {
             return await PickReflectionReasoningAsync(saved, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.ReflectionProfile)
+        {
+            return await PickReflectionProfileAsync(saved, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.ReflectionCooldownMode)

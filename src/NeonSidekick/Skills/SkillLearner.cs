@@ -445,9 +445,10 @@ public static class SkillLearner
     /// offer a create; with no skill in the catalog it could update (<see cref="ReflectionWriteGuard.Updatable"/>, the guard's installed
     /// policy) nothing is asked and the result is <see cref="SkillLearnOutcome.Nothing"/> with no request — the host's own check at the
     /// decision normally stops it first; this one catches the skills changing in between.
+    /// <paramref name="conversationId"/> (2026-12-11): every request's conversation id, the reflection's own private session on the Claude Code server; null elsewhere.
     /// </summary>
     public static async Task<SkillLearnResult> RunAsync(Assistant assistant, ReflectionMaterial material, SkillRoots roots, bool external, ReasoningEffort effort, CancellationToken cancellationToken, int maxRequests, SessionEvidence? sessions, SkillFileAccess? files = null, SkillRecords? records = null, ReflectionWriteGuard? guard = null,
-        Func<SkillProposal, CancellationToken, Task<bool>>? confirm = null, Func<bool>? globalOn = null, bool create = true, ProjectSkillSource? project = null)
+        Func<SkillProposal, CancellationToken, Task<bool>>? confirm = null, Func<bool>? globalOn = null, bool create = true, ProjectSkillSource? project = null, string? conversationId = null)
     {
         ArgumentNullException.ThrowIfNull(assistant);
         ArgumentNullException.ThrowIfNull(material);
@@ -490,7 +491,8 @@ public static class SkillLearner
         {
             for (int iteration = 1; iteration <= maxRequests; iteration++)
             {
-                var response = await assistant.RequestAsync(messages, tools, effort, cancellationToken).ConfigureAwait(false);
+                // The conversation id (2026-12-11): on the Claude Code server the reflection's own private session, so its tools are offered there.
+                var response = await assistant.RequestAsync(messages, tools, effort, cancellationToken, conversationId: conversationId).ConfigureAwait(false);
                 requests++;
                 if (response.Usage is { } reported)
                 {
