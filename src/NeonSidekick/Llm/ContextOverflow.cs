@@ -80,6 +80,8 @@ public static partial class ContextOverflowMatch
                 ClientResultException { Status: 0 or >= 400 } client => Read(client.GetRawResponse()?.Content?.ToString() is { Length: > 0 } body ? body : client.Message, null),
                 AnthropicApiException anthropic => Read(anthropic.Message, anthropic.ErrorType),
                 OpenAIApiException openAI => Read(openAI.Message, openAI.ErrorType),
+                Hosted.HostedApiException hosted => Read(hosted.Detail, hosted.ErrorType is { Length: > 0 } kind ? kind : null),
+                Gemini.GeminiApiException gemini => Read(gemini.Detail, null),
                 _ => null,
             };
 

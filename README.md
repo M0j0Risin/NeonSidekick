@@ -7,7 +7,7 @@
 
 Neon Sidekick is an AI agent for your terminal, built for local LLMs on consumer hardware. It runs best with 16 GB of VRAM or more, or on an Apple Silicon Mac; a 32 GB card such as an RTX 5090 runs larger models with long context.
 
-Point it at LM Studio, Ollama or any OpenAI-compatible server on your PC or network, or let it download and run a model itself. For a frontier model, it connects to the OpenAI and Anthropic APIs with your own key, or to Claude Code through your subscription.
+Point it at LM Studio, Ollama or any OpenAI-compatible server on your PC or network, or let it download and run a model itself. For a frontier model, it connects to the OpenAI, Anthropic and Gemini APIs or OpenRouter with your own key, or to Claude Code through your subscription.
 
 It's one app for research, IT and admin work (Active Directory, event logs, databases), your smart home through Home Assistant, and creative projects through ComfyUI. For developers, it's a coding agent and a stable C# and .NET 10 base for building and testing agentic tools.
 
@@ -70,7 +70,7 @@ It's one app for research, IT and admin work (Active Directory, event logs, data
 * **Embedded model:** downloads a Gemma, Qwen or Muse model (all read pictures and call tools) and runs it on a built-in llama.cpp.
 * **Model sizes:** builds for 8 GB cards and up, best at 16–32 GB, and NVFP4 builds for NVIDIA's Blackwell cards (Windows only).
 * **Docker servers (Windows only):** your vLLM or SGLang containers as `/server` choices ([vLLM](docs/DOCKER_VLLM_WIN.md), [SGLang](docs/DOCKER_SGLANG_WIN.md)).
-* **Cloud models:** the Anthropic and OpenAI APIs (your key) or Claude Code as the server (`/claude` sends it one message); off until you turn them on.
+* **Cloud models:** the Anthropic, OpenAI and Gemini APIs or OpenRouter (your key), or Claude Code as the server (`/claude` sends it one message); off until you turn them on.
 * **Advisors:** any other profile, local or frontier, can be one, with read-only tools only; `/advisor` asks it yourself.
 * **Benchmarks & meters:** `/bench` benchmarks the model; the performance bar shows CPU, RAM, GPU, network and context use.
 
@@ -133,7 +133,7 @@ It's one app for research, IT and admin work (Active Directory, event logs, data
 ### What you need
 * **A 64-bit Windows 10 or 11 PC** with an Intel or AMD processor with AVX2 (from about 2015 on), or an Apple Silicon Mac (M1 and later). No .NET runtime to install.
 * **Windows Terminal:** the app is built for it. It comes with Windows 11; on Windows 10, install it from the Microsoft Store. On a Mac, [iTerm2](https://iterm2.com) works best ([why](docs/MAC.md#install-and-first-run)); Terminal.app works, with less.
-* **A language model:** one the app downloads and runs, one you run, the OpenAI or Anthropic API, or Claude Code on your Claude subscription.
+* **A language model:** one the app downloads and runs, one you run, the OpenAI, Anthropic or Gemini API, OpenRouter, or Claude Code on your Claude subscription.
 * **For local models, a graphics card with 16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.** Without one they run slowly.
 
 Only for some features:
@@ -176,7 +176,7 @@ If the app has no model to connect to when it starts, or when you switch to such
 | Enter a server's URL | You know the address of an OpenAI-compatible server. |
 | Download an embedded model | You have no server: the app runs a model itself, best on a suitable graphics card or a Mac. |
 | Connect Docker container | You run vLLM or SGLang in Docker Desktop (Windows only). |
-| Use the Anthropic API / Use the OpenAI API | You have an API key (billed per message). |
+| Use the Anthropic API / Use the OpenAI API / Use Gemini / Use OpenRouter | You have an API key (billed per message). |
 | Use Claude Code | You have Claude Code and a Claude subscription. |
 
 Pick one and the app walks you through it and switches that server on; Esc skips. Then type a message and press Enter.

@@ -61,7 +61,7 @@ public partial class SettingsMenuTests
         // Advisors before TTS and STT (the Voice group) later still on 2026-10-10 (the user's order).
         // Chat (General until then), Sessions and Botchat first, the Client group, since later on 2026-10-10 (the user's call); Common and Http in its place since 2026-10-10
         // (the user's call: the LLM tab split); LLM second since 2026-10-04 (the user's order); after OpenAI from 2026-10-03 until then.
-        Assert.Equal(["Chat", "LLM", "Sessions", "Web UI", "TTS", "STT", "Layout", "Embedded", "Self-hosted", "Docker", "Anthropic", "OpenAI", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Embedded before Http, renamed Self-hosted, since 2026-12-04 (the user's asks); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Automation between Advisors and Voice since 2026-10-21 (the user's ask); Toolbars after Web UI since 2026-11-21
+        Assert.Equal(["Chat", "LLM", "Sessions", "Web UI", "TTS", "STT", "Layout", "Embedded", "Self-hosted", "Docker", "Anthropic", "OpenAI", "Gemini", "OpenRouter", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Gemini and OpenRouter after OpenAI since 2026-12-11 (the hosted-providers plan)   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Embedded before Http, renamed Self-hosted, since 2026-12-04 (the user's asks); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Automation between Advisors and Voice since 2026-10-21 (the user's ask); Toolbars after Web UI since 2026-11-21
         Assert.Equal(SettingsMenu.AnthropicTabTitle, SettingsMenu.TabTitles[(int)SettingsTab.Anthropic]);
         Assert.Equal(SettingsMenu.OpenAITabTitle, SettingsMenu.TabTitles[(int)SettingsTab.OpenAI]);
         Assert.Equal(33, SettingsMenu.LabelWidthOf(SettingsMenu.TabFields[(int)SettingsTab.Anthropic]));   // "Claude Code command permissions" since later on 2026-10-10 ("slash command", 39, from 2026-10-10, /claude's rows here); "Anthropic API prompt caching" (30) from 2026-10-04, "Claude API prompt caching" (27) before
@@ -147,6 +147,43 @@ public partial class SettingsMenuTests
         Assert.Contains("  ✗ OpenAI API max tokens " + SettingsMenu.OpenAIApiMaxTokensRangeError + "; keeping 0.", Output);
         Assert.Equal(8192, saved.OpenAIApiMaxTokens);
         Assert.Equal("org-1", saved.OpenAIApiOrganization);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// Frontier › OpenRouter (2026-12-11, the hosted-providers plan): the two rows under Connection with their whole names, the key masked and
+    /// encrypted, a first key switching the provider on, Space flipping it off again with its notice, Gemini's entry untouched.
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_TheOpenRouterTab_AFirstKeySwitchesItOn_AndSpaceFlipsIt()
+    {
+        _settings.Update(d => d.HostedApis = new() { ["gemini"] = new(true, "dpapi:gemini") });
+        var (menu, pane) = PaneMenu();
+        GoTo(SettingsTab.OpenRouter);
+        Down(1);
+        Push(Keys.Enter);                                            // the key: a masked slot
+        _console.Input.PushText("sk-or-secret");
+        Push(Keys.Enter);
+        Push(Keys.Up);
+        Push(Keys.Char(' '));                                      // and off again
+        Push(Keys.Escape);
+
+        Assert.Equal(SettingsChanges.Llm, await menu.ShowAsync(CancellationToken.None));
+
+        var saved = _settings.Current;
+        var entry = HostedApis.Get(saved.HostedApis, "openrouter");
+        Assert.Equal("sk-or-secret", SettingsSecrets.Reveal(entry.Key));
+        Assert.False(entry.On);
+        Assert.DoesNotContain("sk-or-secret", Output);
+        Assert.Contains(Fakes.MenuLayout.Heading("Connection", 120) + "\n▸ OpenRouter API enabled  off\n  OpenRouter API key      (none)\n", Output);
+        Assert.Contains("\n  OpenRouter API enabled  on\n", Output);   // the first key switched it on
+        Assert.Contains("  · OpenRouter API enabled: off", Output);
+        Assert.Equal(new HostedApiEntry(true, "dpapi:gemini"), HostedApis.Get(saved.HostedApis, "gemini"));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.StartsWith(Sql.WindowsCredentials.ProtectedPrefix, entry.Key);
+        }
+
         pane.Dispose();
     }
 }

@@ -157,6 +157,8 @@ public partial class SidekickAppTests
             [EnvironmentOverrides.BraveApiKeyVariable] = "BSA", [EnvironmentOverrides.PrivateVariable] = "on",
             [EnvironmentOverrides.ShellIsolationVariable] = "on", [EnvironmentOverrides.ShellWatchVariable] = "on",
             [EnvironmentOverrides.HuggingFaceKeyVariable] = "hf_x",
+            [EnvironmentOverrides.GeminiApiVariable] = "on", [EnvironmentOverrides.GeminiApiKeyVariable] = "gm",   // 2026-12-11, the hosted-providers plan
+            [EnvironmentOverrides.OpenRouterApiVariable] = "on", [EnvironmentOverrides.OpenRouterApiKeyVariable] = "sk-or",
         };
         var app = App(env: new EnvironmentOverrides(name => values.GetValueOrDefault(name)));
 

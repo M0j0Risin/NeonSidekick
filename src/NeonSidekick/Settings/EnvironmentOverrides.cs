@@ -53,6 +53,18 @@ public sealed class EnvironmentOverrides
     public const string ClaudeCodeServerVariable = Prefix + "CLAUDE_CODE_SERVER";
     public const string OpenAIApiVariable = Prefix + "OPENAI_API";
     public const string OpenAIApiKeyVariable = Prefix + "OPENAI_API_KEY";
+
+    /// <summary>Gemini's switch for one run (2026-12-11, the hosted-providers plan): a switch word.</summary>
+    public const string GeminiApiVariable = Prefix + "GEMINI_API";
+
+    /// <summary>Gemini's key for one run (2026-12-11), plain; never logged.</summary>
+    public const string GeminiApiKeyVariable = Prefix + "GEMINI_API_KEY";
+
+    /// <summary>OpenRouter's switch for one run (2026-12-11, the hosted-providers plan): a switch word.</summary>
+    public const string OpenRouterApiVariable = Prefix + "OPENROUTER_API";
+
+    /// <summary>OpenRouter's key for one run (2026-12-11), plain; never logged.</summary>
+    public const string OpenRouterApiKeyVariable = Prefix + "OPENROUTER_API_KEY";
     public const string LlmSamplingVariable = Prefix + "LLM_SAMPLING";
     public const string HomeAssistantUrlVariable = Prefix + "HA_URL";
     public const string HomeAssistantTokenVariable = Prefix + "HA_TOKEN";
@@ -92,7 +104,9 @@ public sealed class EnvironmentOverrides
         ShellNativeVariable, ClaudeCodeExeVariable, ClaudeCodePermissionsVariable,
         AnthropicApiVariable, AnthropicApiKeyVariable, LlmSamplingVariable, HomeAssistantUrlVariable,
         HomeAssistantTokenVariable, EmbeddedBackendVariable, EmbeddedContextVariable, ClaudeCodeServerVariable,
-        DockerPipeVariable, OpenAIApiVariable, OpenAIApiKeyVariable, YouTubeApiKeyVariable, AdvisorsVariable,
+        DockerPipeVariable, OpenAIApiVariable, OpenAIApiKeyVariable,
+        GeminiApiVariable, GeminiApiKeyVariable, OpenRouterApiVariable, OpenRouterApiKeyVariable,   // 2026-12-11, the table's order
+        YouTubeApiKeyVariable, AdvisorsVariable,
         BraveApiKeyVariable, PrivateVariable, ShellIsolationVariable, ShellWatchVariable, HuggingFaceKeyVariable,
     };
 
@@ -136,6 +150,10 @@ public sealed class EnvironmentOverrides
         [ClaudeCodeServerVariable] = App.SettingsField.ClaudeCodeServer,
         [OpenAIApiVariable] = App.SettingsField.OpenAIApi,
         [OpenAIApiKeyVariable] = App.SettingsField.OpenAIApiKey,
+        [GeminiApiVariable] = App.SettingsField.GeminiApi,
+        [GeminiApiKeyVariable] = App.SettingsField.GeminiApiKey,
+        [OpenRouterApiVariable] = App.SettingsField.OpenRouterApi,
+        [OpenRouterApiKeyVariable] = App.SettingsField.OpenRouterApiKey,
         [YouTubeApiKeyVariable] = App.SettingsField.YouTubeApiKey,
         [BraveApiKeyVariable] = App.SettingsField.WebMetasearchBraveApiKey,
         [HuggingFaceKeyVariable] = App.SettingsField.HuggingFaceApiKey,
@@ -269,6 +287,20 @@ public sealed class EnvironmentOverrides
 
     /// <summary>The OpenAI API key for this launch, plain (2026-10-03); never logged (<see cref="Describe"/> shows <see cref="SecretSet"/>).</summary>
     public string? OpenAIApiKey => Read(OpenAIApiKeyVariable);
+
+    /// <summary>A hosted provider's switch for this launch, or null when unset or not a switch word (2026-12-11): a scripted run offers it without saving it.</summary>
+    public bool? HostedApi(Llm.Hosted.HostedProvider row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return ReadSwitch(row.ApiVariable);
+    }
+
+    /// <summary>A hosted provider's key for this launch, plain (2026-12-11); never logged (<see cref="Describe"/> shows <see cref="SecretSet"/>).</summary>
+    public string? HostedApiKey(Llm.Hosted.HostedProvider row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return Read(row.KeyVariable);
+    }
 
     /// <summary>The YouTube Data API key for this launch, plain (2026-10-05); never logged (<see cref="Describe"/> shows <see cref="SecretSet"/>).</summary>
     public string? YouTubeApiKey => Read(YouTubeApiKeyVariable);
@@ -405,6 +437,7 @@ public sealed class EnvironmentOverrides
                 AnthropicApiVariable => AnthropicApi is not null,
                 ClaudeCodeServerVariable => ClaudeCodeServer is not null,
                 OpenAIApiVariable => OpenAIApi is not null,
+                GeminiApiVariable or OpenRouterApiVariable => ReadSwitch(name) is not null,
                 LlmSamplingVariable => LlmSampling is not null,
                 EmbeddedBackendVariable => EmbeddedBackend is not null,
                 EmbeddedContextVariable => EmbeddedContextSize is not null,
@@ -438,7 +471,7 @@ public sealed class EnvironmentOverrides
         var parts = new List<string>(active.Count);
         foreach (var name in active)
         {
-            parts.Add(name + "=" + (name is LlmApiKeyVariable or AnthropicApiKeyVariable or OpenAIApiKeyVariable or HomeAssistantTokenVariable or YouTubeApiKeyVariable or BraveApiKeyVariable or HuggingFaceKeyVariable ? SecretSet : Read(name)));
+            parts.Add(name + "=" + (name is LlmApiKeyVariable or AnthropicApiKeyVariable or OpenAIApiKeyVariable or GeminiApiKeyVariable or OpenRouterApiKeyVariable or HomeAssistantTokenVariable or YouTubeApiKeyVariable or BraveApiKeyVariable or HuggingFaceKeyVariable ? SecretSet : Read(name)));
         }
 
         return string.Join(", ", parts);
@@ -495,13 +528,30 @@ public sealed class EnvironmentOverrides
         if (ClaudeCodeServer is { } claudeCliServer) effective.ClaudeCodeServer = claudeCliServer;
         if (OpenAIApi is { } openAIApi) effective.OpenAIApi = openAIApi;
         if (OpenAIApiKey is { } openAIApiKey) effective.OpenAIApiKey = openAIApiKey;
+        foreach (var row in Llm.Hosted.HostedProviders.All)
+        {
+            // 2026-12-11, the hosted-providers plan: one variable to one part of the row's entry, the other part as saved.
+            bool? on = HostedApi(row);
+            string? key = HostedApiKey(row);
+            if (on is not null || key is not null)
+            {
+                var entry = HostedApis.Get(effective.HostedApis, row.Id);
+                effective.HostedApis = HostedApis.With(effective.HostedApis, row.Id, new HostedApiEntry(on ?? entry.On, key ?? entry.Key));
+            }
+        }
+
         if (YouTubeApiKey is { } youTubeApiKey) effective.YouTubeApiKey = youTubeApiKey;
         if (BraveApiKey is { } braveApiKey) effective.WebMetasearchBraveApiKey = braveApiKey;
         if (HuggingFaceKey is { } huggingFaceKey) effective.HuggingFaceApiKey = huggingFaceKey;
         if (HomeAssistantUrl is { } haUrl) effective.HomeAssistantUrl = haUrl;
         if (HomeAssistantToken is { } haToken) effective.HomeAssistantToken = haToken;
         if (DockerPipe is { } dockerPipe) effective.DockerEnginePipe = dockerPipe;
-        if (LlmSampling is { } sampling) effective.LlmSampling = Overlay(effective.LlmSampling, sampling);
+        if (LlmSampling is { } sampling)
+        {
+            effective.LlmSampling = Overlay(effective.LlmSampling, sampling);
+            effective.LlmSamplingVariable = sampling.Copy();
+        }
+
         if (EmbeddedBackend is { } embeddedBackend) effective.EmbeddedBackend = embeddedBackend;
         if (EmbeddedContextSize is { } embeddedContext) effective.EmbeddedContextSize = embeddedContext;
 

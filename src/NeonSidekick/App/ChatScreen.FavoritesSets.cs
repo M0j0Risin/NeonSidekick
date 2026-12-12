@@ -600,9 +600,9 @@ internal sealed partial class ChatScreen
         }
 
         var (pictures, bytes) = Llm.PictureBudget.Measure([new ChatMessage(ChatRole.User, [.. pin.Pinned.Parts])]);
-        if (!new Llm.PictureBudget(effective.LlmPictureKeep, effective.LlmPictureMegabytes).HalfFits(pictures, bytes))   // review #1: 0 is no limit, Apply's MB
+        if (!new Llm.PictureBudget(effective.LlmPictureKeep, PictureMegabytes(effective)).HalfFits(pictures, bytes))   // review #1: 0 is no limit, Apply's MB
         {
-            sink.Error(FavoritesText.PinTooLarge(pin.Pinned.Category, pictures, Llm.PictureBudget.FormatMegabytes(bytes), effective.LlmPictureKeep, effective.LlmPictureMegabytes));
+            sink.Error(FavoritesText.PinTooLarge(pin.Pinned.Category, pictures, Llm.PictureBudget.FormatMegabytes(bytes), effective.LlmPictureKeep, PictureMegabytes(effective)));
             return;
         }
 
@@ -745,7 +745,7 @@ internal sealed partial class ChatScreen
             var effective = _effective();
             _flow.Warning(skip == PinSkip.Unseen
                 ? FavoritesText.PinNotSent(pinned.Category)
-                : FavoritesText.PinNotSentTooLarge(pinned.Category, effective.LlmPictureKeep, effective.LlmPictureMegabytes));
+                : FavoritesText.PinNotSentTooLarge(pinned.Category, effective.LlmPictureKeep, PictureMegabytes(effective)));
         }
 
         Volatile.Write(ref _pinSkipSaid, (int)skip);
@@ -771,7 +771,7 @@ internal sealed partial class ChatScreen
 
         var effective = _effective();
         var (pictures, bytes) = Llm.PictureBudget.Measure([new ChatMessage(ChatRole.User, [.. pinned.Parts])]);
-        return new Llm.PictureBudget(effective.LlmPictureKeep, effective.LlmPictureMegabytes).HalfFits(pictures, bytes)
+        return new Llm.PictureBudget(effective.LlmPictureKeep, PictureMegabytes(effective)).HalfFits(pictures, bytes)
             ? (pinned.Parts, PinSkip.None)
             : (null, PinSkip.TooLarge);
     }

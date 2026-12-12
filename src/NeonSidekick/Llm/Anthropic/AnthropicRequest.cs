@@ -367,6 +367,18 @@ public static class AnthropicRequest
         return blocks;
     }
 
+    /// <summary>
+    /// The <see cref="TextReasoningContent.ProtectedData"/> prefixes of the other wires' kept reasoning (2026-12-11, one shared list, the
+    /// hosted-providers plan): the OpenAI API's encrypted reasoning, Gemini's thought signatures, OpenRouter's reasoning details. Never a
+    /// signature here; every request writer skips the others'.
+    /// </summary>
+    public static readonly IReadOnlyList<string> ForeignPrefixes =
+        [OpenAIPlatform.OpenAIRequest.EncryptedPrefix, Gemini.GeminiRequest.ThoughtPrefix, OpenAICompatibleChatClient.DetailsPrefix];
+
+    /// <summary>Whether <paramref name="data"/> is another wire's kept reasoning (<see cref="ForeignPrefixes"/>).</summary>
+    public static bool IsForeign(string data, string? own = null) =>
+        ForeignPrefixes.Any(p => p != own && data.StartsWith(p, StringComparison.Ordinal));
+
     private static List<WireBlock> AssistantBlocks(ChatMessage message, bool keepThinking)
     {
         var blocks = new List<WireBlock>();
@@ -378,9 +390,9 @@ public static class AnthropicRequest
                 case TextReasoningContent reasoning:
                     // A block's text may arrive in several pieces; the one that carries the signature closes it.
                     thinking.Append(reasoning.Text);
-                    if (reasoning.ProtectedData is { } openAI && openAI.StartsWith(OpenAIPlatform.OpenAIRequest.EncryptedPrefix, StringComparison.Ordinal))
+                    if (reasoning.ProtectedData is { } foreign && IsForeign(foreign))
                     {
-                        // The OpenAI API's encrypted reasoning (2026-10-03, a conversation that switched servers): not this wire's.
+                        // Another wire's kept reasoning (2026-10-03, a conversation that switched servers; 2026-12-11 every foreign prefix): not this wire's.
                         thinking.Clear();
                     }
                     else if (reasoning.ProtectedData is { Length: > 0 } signature)

@@ -1,4 +1,5 @@
 using NeonSidekick.Llm.Anthropic;
+using NeonSidekick.Llm.Hosted;
 using NeonSidekick.Llm.OpenAIPlatform;
 using NeonSidekick.Settings;
 
@@ -30,6 +31,13 @@ public static class ApiKeys
         if (OpenAIApi.IsOpenAIApi(baseUrl))
         {
             return OpenAIApi.Key(effective) ?? "";
+        }
+
+        // A hosted provider's host (2026-12-11, the hosted-providers plan): its own key, else none, so a 401 says it. The variable and the saved
+        // servers' keys never reach it, even while its URL is in use.
+        if (HostedProviders.For(baseUrl) is { } hosted)
+        {
+            return HostedProviders.Key(effective, hosted) ?? "";
         }
 
         string variable = effective.LlmApiKey?.Trim() ?? "";
@@ -86,6 +94,20 @@ public static class ApiKeys
             && string.Equals(x.AbsoluteUri.TrimEnd('/'), y.AbsoluteUri.TrimEnd('/'), StringComparison.Ordinal);
     }
 
-    /// <summary>Whether <paramref name="baseUrl"/> is a paid hosted API (the Anthropic API or the OpenAI API), not a local server.</summary>
-    public static bool IsHostedApi(Uri? baseUrl) => ClaudeApi.IsClaudeApi(baseUrl) || OpenAIApi.IsOpenAIApi(baseUrl);
+    /// <summary>
+    /// Whether <paramref name="baseUrl"/> is a paid hosted API (the Anthropic API, the OpenAI API, or a <see cref="HostedProviders"/> row since
+    /// 2026-12-11), not a local server.
+    /// </summary>
+    public static bool IsHostedApi(Uri? baseUrl) => ClaudeApi.IsClaudeApi(baseUrl) || OpenAIApi.IsOpenAIApi(baseUrl) || HostedProviders.For(baseUrl) is not null;
+
+    /// <summary>Whether <paramref name="url"/> (a saved setting, possibly blank or malformed) names a paid hosted API.</summary>
+    public static bool IsHostedApi(string? url) =>
+        !string.IsNullOrWhiteSpace(url) && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var parsed) && IsHostedApi(parsed);
+
+    /// <summary>
+    /// Whether <paramref name="baseUrl"/> takes a PDF as a document part (2026-12-11, the hosted-providers plan: out of <c>IsHostedApi</c>, since the
+    /// compatible client OpenRouter runs on can't send one): the Anthropic API, the OpenAI API and Gemini.
+    /// </summary>
+    public static bool TakesDocuments(Uri? baseUrl) =>
+        ClaudeApi.IsClaudeApi(baseUrl) || OpenAIApi.IsOpenAIApi(baseUrl) || HostedProviders.For(baseUrl) is { Wire: HostedWire.Gemini };
 }

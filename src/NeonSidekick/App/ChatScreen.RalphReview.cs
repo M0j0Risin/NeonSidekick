@@ -64,7 +64,7 @@ internal sealed partial class ChatScreen
             {
                 (verdict, tokens) = byAdvisor
                     ? await RalphReviewers.ByAdvisorAsync(_neonAdvisor, _session.Usage, request, effective, token).ConfigureAwait(false)
-                    : await RalphReviewers.ByModelAsync(_session, RalphFiles, snapshot, step, request, effective.LlmPictureKeep, effective.LlmPictureMegabytes, ModelSeesPictures(), token).ConfigureAwait(false);
+                    : await RalphReviewers.ByModelAsync(_session, RalphFiles, snapshot, step, request, effective.LlmPictureKeep, PictureMegabytes(effective), ModelSeesPictures(), token).ConfigureAwait(false);
             }
         }, KeySource.IsTurnCancel, cancellationToken, pointer: true).ConfigureAwait(false);
         loop.AddReviewTokens(tokens);

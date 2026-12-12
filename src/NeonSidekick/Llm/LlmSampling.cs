@@ -121,25 +121,27 @@ public sealed record LlmSampling
     /// 2026-12-08, review fix #38: the result carries <see cref="WhenNoThinking"/>, the same model's sampling resolved for No thinking, so a
     /// side request sent with thinking off (a summary, a compaction, a title) carries that mode's values, not the turn's Thinking card.
     /// </remarks>
-    public static LlmSampling Resolve(AppSettingsData effective, string? modelId, bool local)
+    /// <param name="ownOnly">A hosted provider (2026-12-11, the hosted-providers plan's section 6): only the model's own entry, none when it is
+    /// off, never <see cref="AnyModel"/>'s or a card's; <c>NEONSIDEKICK_LLM_SAMPLING</c> still applies (<see cref="AppSettingsData.LlmSamplingVariable"/>).</param>
+    public static LlmSampling Resolve(AppSettingsData effective, string? modelId, bool local, bool ownOnly = false)
     {
         ArgumentNullException.ThrowIfNull(effective);
         var mode = SamplingModes.For(effective);
-        var inForce = Resolve(effective, modelId, local, mode);
+        var inForce = Resolve(effective, modelId, local, mode, ownOnly);
         if (mode == SamplingMode.NoThinking)
         {
             return inForce;
         }
 
-        var side = Resolve(effective, modelId, local, SamplingMode.NoThinking);
+        var side = Resolve(effective, modelId, local, SamplingMode.NoThinking, ownOnly);
         return ReferenceEquals(inForce, None) && ReferenceEquals(side, None) ? None : inForce with { WhenNoThinking = side };
     }
 
     /// <summary>
     /// The sampling for <paramref name="modelId"/> in <paramref name="mode"/>, whatever <c>/reasoning</c> says (2026-12-08, review fix #38):
-    /// <see cref="Resolve(AppSettingsData, string?, bool)"/>'s rules for that one mode, with no <see cref="WhenNoThinking"/>.
+    /// <see cref="Resolve(AppSettingsData, string?, bool, bool)"/>'s rules for that one mode, with no <see cref="WhenNoThinking"/>.
     /// </summary>
-    public static LlmSampling Resolve(AppSettingsData effective, string? modelId, bool local, SamplingMode mode)
+    public static LlmSampling Resolve(AppSettingsData effective, string? modelId, bool local, SamplingMode mode, bool ownOnly = false)
     {
         ArgumentNullException.ThrowIfNull(effective);
         var map = effective.LlmSampling is { Count: > 0 } saved ? saved : null;
@@ -150,8 +152,10 @@ public sealed record LlmSampling
             return None;   // the server's own defaults, the * values and the card's too
         }
 
-        var any = map is not null && KeyFor(map, AnyModel) is { } anyKey && map[anyKey] is { Off: false } anyEntry ? anyEntry : null;
-        var card = effective.LlmSamplingCards && local ? SamplingCards.For(modelId) : null;
+        var any = ownOnly
+            ? effective.LlmSamplingVariable
+            : map is not null && KeyFor(map, AnyModel) is { } anyKey && map[anyKey] is { Off: false } anyEntry ? anyEntry : null;
+        var card = effective.LlmSamplingCards && local && !ownOnly ? SamplingCards.For(modelId) : null;
         if (model is null && any is null && card is null)
         {
             return None;

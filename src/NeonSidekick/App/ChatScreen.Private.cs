@@ -155,6 +155,24 @@ internal sealed partial class ChatScreen
         };
     }
 
+    /// <summary>The private stretch Gemini's notice was shown in, so it is shown once a stretch.</summary>
+    private string? _geminiPrivateStretch;
+
+    /// <summary>
+    /// Once a private stretch (2026-11-25, the user's call; the hosted-providers plan's section 9a): the first turn handed to Gemini's own API says
+    /// that Google still gets the messages, keeps them 55 days to check for abuse, and with an unpaid key may use them.
+    /// </summary>
+    private void NoteGeminiPrivate(Uri? url)
+    {
+        if (!Diagnostics.PrivateMode.Active || !Llm.Gemini.GeminiApi.IsGeminiApi(url) || _geminiPrivateStretch == _private.StretchId)
+        {
+            return;
+        }
+
+        _geminiPrivateStretch = _private.StretchId;
+        _transcript.Notice(Llm.Gemini.GeminiApiText.PrivateNotice);
+    }
+
     private void SayPrivateStart(bool fresh)
     {
         foreach (string line in PrivateStartLines(fresh))

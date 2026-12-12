@@ -72,6 +72,7 @@ public static class SettingsImportFixups
         nameof(AppSettingsData.AdvisorList),
         nameof(AppSettingsData.ShellIsolationReadFolders),
         nameof(AppSettingsData.LlmServers),
+        nameof(AppSettingsData.HostedApis),
     };
 
     /// <summary>
@@ -148,6 +149,30 @@ public static class SettingsImportFixups
             if (dropped)
             {
                 reset.Add(nameof(AppSettingsData.LlmServers));
+            }
+        }
+
+        // The hosted providers' keys (2026-12-11, the hosted-providers plan): a key this computer can't read is dropped, the entry (its switch) kept.
+        if (Key(root, nameof(AppSettingsData.HostedApis)) is { } hostedKey && root[hostedKey] is JsonObject hosted)
+        {
+            bool dropped = false;
+            foreach (var pair in hosted)
+            {
+                if (pair.Value is not JsonObject entry || Text(entry, nameof(HostedApiEntry.Key), out string keyName) is not { } stored || stored.Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                if (!Readable(stored.Trim(), windows, context.Environment.Reveal))
+                {
+                    entry.Remove(keyName);
+                    dropped = true;
+                }
+            }
+
+            if (dropped)
+            {
+                reset.Add(nameof(AppSettingsData.HostedApis));
             }
         }
 

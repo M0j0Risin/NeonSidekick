@@ -232,7 +232,7 @@ internal sealed partial class SettingsMenu
                     // A Docker container or a server that listed none: its own default; the container the saved address reached keeps the saved model.
                     model = own && current.Length > 0 ? null : "";
                 }
-                else if (await ChooseModelFromListAsync(ids, cursor, cancellationToken, crumb + AdvisorText.ModelCrumb, close: false).ConfigureAwait(false) is { } id)
+                else if (await ChooseModelFromListAsync(ids, cursor, cancellationToken, crumb + AdvisorText.ModelCrumb, close: false, ModelNotes(choice.Result, choice.BaseUrl)).ConfigureAwait(false) is { } id)
                 {
                     model = id;
                 }
@@ -315,7 +315,8 @@ internal sealed partial class SettingsMenu
 
         string current = saved.LlmModel?.Trim() ?? "";
         var (ids, cursor) = ModelChoices(list, current);
-        if (await ChooseModelFromListAsync(ids, cursor, cancellationToken, AdvisorActionCrumb(entry, ChangeAdvisorModelChoice), close: false).ConfigureAwait(false) is not { } id
+        Uri.TryCreate(url, UriKind.Absolute, out var advisorUrl);
+        if (await ChooseModelFromListAsync(ids, cursor, cancellationToken, AdvisorActionCrumb(entry, ChangeAdvisorModelChoice), close: false, ModelNotes(list, advisorUrl)).ConfigureAwait(false) is not { } id
             || string.Equals(id, current, StringComparison.Ordinal))
         {
             return false;

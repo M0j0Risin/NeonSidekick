@@ -11,7 +11,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 - [App settings (`/settings`)](#app-settings-settings):
   - [Client](#client): [Chat](#chat), [LLM](#llm), [Sessions](#sessions), [Web UI](#web-ui), [TTS](#tts), [STT](#stt), [Layout](#layout)
   - [Local](#local): [Embedded](#embedded), [Self-hosted](#self-hosted), [Docker](#docker)
-  - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai)
+  - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai), [Gemini](#gemini), [OpenRouter](#openrouter)
   - [Agents](#agents): [Advisors](#advisors), [Plans](#plans)
   - [Botchat](#botchat)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
@@ -83,7 +83,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | LLM compact show summary | After a compact, shows the summary (or pruned results) and how many messages were kept. | off |
 | LLM tool compact mode | When tool calls reach the auto-compact share mid-reply, or the server says too long: `compact` (prune, summarize), `prune` (stub), `stop` (end the turn) or `off`. Near the window's end, older turns (pictures too) are pruned, then the newest results cut. | `compact` |
 | LLM max images | The most pictures one request carries, a PDF counting as one (0–500; 0 is no cap). The oldest leave first (`view_image` can show one again); a PDF keeps its text. | 20 |
-| LLM max images (MB) | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. | 24 |
+| LLM max images (MB) | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. Gemini takes 16 at most. | 24 |
 | LLM fun verbs | The spinner shows a random verb in place of `thinking` / `writing`. | off |
 
 #### Sessions
@@ -307,7 +307,7 @@ Your own LLM containers (vLLM, SGLang, anything serving an OpenAI-compatible API
 
 ### Frontier
 
-The hosted APIs: Anthropic (with Claude Code) and OpenAI.
+The hosted APIs: Anthropic (with Claude Code), OpenAI, Gemini and OpenRouter.
 
 #### Anthropic
 
@@ -352,6 +352,35 @@ The OpenAI API as a `/server` choice, over the Responses API (nothing is stored 
 * *LLM reasoning* is sent as the reasoning effort; the thinking shows as OpenAI's summary.
 * *LLM sampling* is not sent; *LLM context length* sets the window the app counts.
 * `/usage` adds *Cache* and *Cost* rows (an estimate at list price).
+
+#### Gemini
+
+Google's Gemini API as a `/server` choice, over its Interactions API (nothing is stored on Google's side).
+
+| Setting | What it does | Default |
+|---|---|---|
+| Gemini API enabled | Offers Gemini on `/server` while a key is set. Variable `NEONSIDEKICK_GEMINI_API`. | off |
+| Gemini API key | Your key from Google AI Studio, saved encrypted; an empty entry clears it. A first key also switches Gemini on. Variable `NEONSIDEKICK_GEMINI_API_KEY`. | empty |
+
+**Gemini** is the **Google Gemini** row in `/server`, the newest Flash model first.
+* Every message is billed to the key's project; the key goes only to generativelanguage.googleapis.com.
+* With an unpaid key Google may use prompts and replies to improve its products, and reviewers may read them. Paid or not, Google keeps them 55 days to check for abuse.
+* *LLM reasoning* is sent as the thinking level, and the thinking shows as Google's summary. *LLM sampling* is not sent.
+* Type `https://generativelanguage.googleapis.com/v1beta` in `/server` for the preview models. Google advises 10 to 20 tools; `/tools` turns families off.
+
+#### OpenRouter
+
+OpenRouter as a `/server` choice: one key for many providers' models.
+
+| Setting | What it does | Default |
+|---|---|---|
+| OpenRouter API enabled | Offers OpenRouter on `/server` while a key is set. Variable `NEONSIDEKICK_OPENROUTER_API`. | off |
+| OpenRouter API key | Your OpenRouter key (`sk-or-…`), saved encrypted; an empty entry clears it. A first key also switches OpenRouter on. Variable `NEONSIDEKICK_OPENROUTER_API_KEY`. | empty |
+
+**OpenRouter** is the **OpenRouter** row in `/server`, with the models that take tools; `openrouter/auto` first. `/model` shows each model's price and window.
+* Every message is billed to the key's account; the key goes only to openrouter.ai. OpenRouter keeps no prompt or reply unless your account turns logging on; the model's provider gets the messages.
+* While private, only providers that keep no data are used. *LLM reasoning* is sent as the reasoning effort.
+* *LLM sampling* sends only the model's own `/sampling` tab, never the all-models one. `/usage`'s *Cost* row is the account's own figure.
 
 ### Agents
 

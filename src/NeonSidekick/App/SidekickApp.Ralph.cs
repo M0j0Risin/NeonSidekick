@@ -132,7 +132,7 @@ public sealed partial class SidekickApp
 
             var (verdict, tokens) = byAdvisor
                 ? await RalphReviewers.ByAdvisorAsync(context.Advisor, context.Session.Usage, request, effective, cancellationToken).ConfigureAwait(false)
-                : await RalphReviewers.ByModelAsync(context.Session, Files, loop.Snapshot, step, request, effective.LlmPictureKeep, effective.LlmPictureMegabytes, ImageCodecs.Available, cancellationToken).ConfigureAwait(false);
+                : await RalphReviewers.ByModelAsync(context.Session, Files, loop.Snapshot, step, request, effective.LlmPictureKeep, Llm.PictureBudget.MegabytesFor(effective, context.Session.Endpoint?.BaseUrl), ImageCodecs.Available, cancellationToken).ConfigureAwait(false);
             loop.AddReviewTokens(tokens);
             Log(RalphReviewers.LogLine(loop.Pass, byAdvisor, verdict));
             return cancellationToken.IsCancellationRequested ? null : verdict;
@@ -594,7 +594,7 @@ public sealed partial class SidekickApp
             IReadOnlyList<ImageAttachment> images = [];
             if (!loop.DropPicturesNext)
             {
-                images = PlanReferences.ForRun(files, path, body, step, effective.LlmPictureKeep, effective.LlmPictureMegabytes, ImageCodecs.Available, out _);
+                images = PlanReferences.ForRun(files, path, body, step, effective.LlmPictureKeep, Llm.PictureBudget.MegabytesFor(effective, context.Session.Endpoint?.BaseUrl), ImageCodecs.Available, out _);
             }
 
             loop.DropPicturesNext = false;

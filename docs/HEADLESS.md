@@ -225,6 +225,7 @@ A profile of its own (`--profile automation`) keeps scripted runs' memory, sessi
 Special servers for `--url`:
 
 - **The Anthropic or OpenAI API:** `--url https://api.anthropic.com` (or `https://api.openai.com`) with `NEONSIDEKICK_ANTHROPIC_API=on` and its key (or the `OPENAI` pair); without them the URL is ignored. Requests are billed to the key's account.
+- **Gemini or OpenRouter:** `--url https://generativelanguage.googleapis.com` (or `https://openrouter.ai`) with `NEONSIDEKICK_GEMINI_API=on` and its key (or the `OPENROUTER` pair); both are needed. Requests are billed to the key's account.
 - **The embedded model:** `--url embedded`, `--model` naming an installed model (else the first). A run never downloads a model, but fetches the llama.cpp runtime the first time. On a Mac it runs on Metal.
   - *Embedded idle unload* doesn't apply, *Embedded warm-up* doesn't run, and a crashed server isn't restarted.
 - **The Claude Code server:** `--url claude-code` with `NEONSIDEKICK_CLAUDE_CODE_SERVER=on` runs your logged-in Claude Code as the model ([Anthropic](SETTINGS.md#anthropic)); `--model` is `fable`, `opus`, `sonnet` (the default) or `haiku`.
@@ -386,7 +387,7 @@ Flags beat variables, and variables beat the profile's saved values. [ENVIRONMEN
 
 - **Profile and home:** `NEONSIDEKICK_PROFILE`, `NEONSIDEKICK_HOME`, `NEONSIDEKICK_PRIVATE`.
 - **Server and model:** `NEONSIDEKICK_LLM_URL`, `NEONSIDEKICK_LLM_MODEL`, `NEONSIDEKICK_LLM_API_KEY`, `NEONSIDEKICK_LLM_REASONING`, `NEONSIDEKICK_LLM_SAMPLING`, `NEONSIDEKICK_LLM_CONTEXT`, `NEONSIDEKICK_LLM_TURN_TIMEOUT` and `NEONSIDEKICK_LLM_REQUEST_TIMEOUT` (raise these two for long jobs).
-- **Hosted and embedded models:** `NEONSIDEKICK_ANTHROPIC_API`, `NEONSIDEKICK_ANTHROPIC_API_KEY`, `NEONSIDEKICK_OPENAI_API`, `NEONSIDEKICK_OPENAI_API_KEY`, `NEONSIDEKICK_CLAUDE_CODE_SERVER`, `NEONSIDEKICK_EMBEDDED_BACKEND`, `NEONSIDEKICK_EMBEDDED_CONTEXT`.
+- **Hosted and embedded models:** `NEONSIDEKICK_ANTHROPIC_API`, `NEONSIDEKICK_ANTHROPIC_API_KEY`, `NEONSIDEKICK_OPENAI_API`, `NEONSIDEKICK_OPENAI_API_KEY`, `NEONSIDEKICK_GEMINI_API`, `NEONSIDEKICK_GEMINI_API_KEY`, `NEONSIDEKICK_OPENROUTER_API`, `NEONSIDEKICK_OPENROUTER_API_KEY`, `NEONSIDEKICK_CLAUDE_CODE_SERVER`, `NEONSIDEKICK_EMBEDDED_BACKEND`, `NEONSIDEKICK_EMBEDDED_CONTEXT`.
 - **Shell:** `NEONSIDEKICK_COMMAND_POLICY`, `NEONSIDEKICK_SHELL_POLICE`, `NEONSIDEKICK_SHELL_NATIVE`, `NEONSIDEKICK_SHELL_ISOLATION` (headless has no pane to turn it on), `NEONSIDEKICK_SHELL_WATCH` (Windows only).
 - **Claude Code and advisors:** `NEONSIDEKICK_CLAUDE_CODE_EXE`, `NEONSIDEKICK_CLAUDE_CODE_PERMISSIONS`, `NEONSIDEKICK_ADVISORS`.
 - **Integrations:** `NEONSIDEKICK_SEARXNG_URL`, `NEONSIDEKICK_OBSIDIAN_VAULT`, `NEONSIDEKICK_COMFY_URL`, `NEONSIDEKICK_DOCKER_PIPE`, `NEONSIDEKICK_HA_URL`, `NEONSIDEKICK_HA_TOKEN`, `NEONSIDEKICK_YOUTUBE_API_KEY` (a search costs 100 of the key's daily quota units), `NEONSIDEKICK_BRAVE_API_KEY`, `NEONSIDEKICK_HF_TOKEN`.

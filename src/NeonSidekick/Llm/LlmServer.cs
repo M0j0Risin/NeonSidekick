@@ -65,6 +65,11 @@ public sealed record LlmServer(Uri BaseUrl, string Name, ProbeResult Result)
             return OpenAIPlatform.OpenAIApi.ServerName;
         }
 
+        if (Hosted.HostedProviders.For(baseUrl) is { } hosted)
+        {
+            return hosted.ServerName;   // 2026-12-11, the hosted-providers plan
+        }
+
         if (Claude.ClaudeCliEndpoint.IsClaudeCli(baseUrl))
         {
             return Claude.ClaudeCliEndpoint.ServerName;

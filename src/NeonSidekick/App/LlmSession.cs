@@ -252,9 +252,11 @@ internal sealed partial class LlmSession : IDisposable
     /// <summary>
     /// Whether the model in use can see pictures (2026-10-18, a run's reference pictures; here since 2026-11-21, feature idea #31, so headless
     /// reads the same test): not the embedded model without its projector, and not without image codecs. Read at each turn, so a model
-    /// switched mid-session is judged afresh.
+    /// switched mid-session is judged afresh. Not a hosted model whose list says it takes no picture (2026-12-11, the hosted-providers plan:
+    /// OpenRouter's <c>input_modalities</c>); a list that says nothing is as before.
     /// </summary>
-    public bool SeesPictures => Files.ImageCodecs.Available && EmbeddedServer is not { Vision: false } && !PicturesRefused;
+    public bool SeesPictures => Files.ImageCodecs.Available && EmbeddedServer is not { Vision: false } && !PicturesRefused
+        && Endpoint?.HostedFacts is not { Pictures: false };
 
     // The server and model that refused pictures (2026-11-22, the review's #39), swapped with Volatile as the server limit is.
     private sealed record PictureRefusal(Uri Url, string Model);
@@ -649,6 +651,7 @@ internal sealed partial class LlmSession : IDisposable
 
         return ClaudeApi.IsClaudeApi(url) ? ClaudeApi.Offered(effective)
             : OpenAIApi.IsOpenAIApi(url) ? OpenAIApi.Offered(effective)
+            : Llm.Hosted.HostedProviders.For(url) is { } hosted ? Llm.Hosted.HostedProviders.Offered(effective, hosted)   // 2026-12-11: switched off, the URL counts as blank
             : DockerEndpoint.LeavesTheGpuAlone(url);
     }
 
@@ -1277,6 +1280,15 @@ internal sealed partial class LlmSession : IDisposable
         Task<ProbeResult>? openAI = OpenAIApi.Offered(effective)
             ? _probe.ProbeAsync(OpenAIApi.BaseUrl, OpenAIApi.Key(effective), cancellationToken, OpenAIApi.HeadersFor(effective, OpenAIApi.BaseUrl))
             : null;
+        // Gemini, then OpenRouter (2026-12-11, the hosted-providers plan): each offered one asked with its own key alongside the scan, at the address in
+        // use when that is one of its other version paths (Gemini's /v1beta), else at its own.
+        var hosted = new List<(Llm.Hosted.HostedProvider Row, Uri Url, Task<ProbeResult> Probe)>();
+        foreach (var row in Llm.Hosted.HostedProviders.All.Where(row => Llm.Hosted.HostedProviders.Offered(effective, row)))
+        {
+            Uri url = Llm.Hosted.HostedProviders.For(effective.LlmUrl) == row && SelfHostedServers.TryNormalize(effective.LlmUrl) is { } inUse ? inUse : row.BaseUrl;
+            hosted.Add((row, url, _probe.ProbeAsync(url, Llm.Hosted.HostedProviders.Key(effective, row), cancellationToken)));
+        }
+
         Task<DockerServerList>? docker = DockerOffered(effective) ? _docker!.ListAsync(effective, cancellationToken) : null;
         IReadOnlyList<LlmServer> scanned = await scan.ConfigureAwait(false);
         var dockerRows = new List<LlmServer>();
@@ -1310,6 +1322,13 @@ internal sealed partial class LlmSession : IDisposable
             var result = await openAI.ConfigureAwait(false);
             DiagnosticLog.Info(Category, $"{OpenAIApi.ServerName}: {result.Detail}.");
             servers.Add(LlmServer.From(OpenAIApi.BaseUrl, result));
+        }
+
+        foreach (var (row, url, probe) in hosted)
+        {
+            var result = await probe.ConfigureAwait(false);
+            DiagnosticLog.Info(Category, $"{row.ServerName}: {result.Detail}.");
+            servers.Add(LlmServer.From(url, result));
         }
 
         servers.AddRange(ClaudeCliRows(effective));
@@ -1358,6 +1377,7 @@ internal sealed partial class LlmSession : IDisposable
         _detectedContextLength = endpoint.PublishedContextLength
             ?? (ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl) ? new ContextLength(ClaudeCliEndpoint.DefaultContextWindow, ClaudeCliSource)
                 : OpenAIApi.IsOpenAIApi(endpoint.BaseUrl) ? new ContextLength(OpenAIModelRules.ContextWindow(endpoint.ModelId), ContextLengthProbe.OpenAIModelTableSource)
+                : Llm.Hosted.HostedProviders.For(endpoint.BaseUrl) is { } hosted ? new ContextLength(hosted.FallbackWindow, ContextLengthProbe.ProviderDefaultSource)   // 2026-12-11
                 : null);
         if (!EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl))
         {
@@ -1382,6 +1402,7 @@ internal sealed partial class LlmSession : IDisposable
             }
 
             Assistant = new Assistant(_client, History, Timeouts, time: _time, reasoning: ReasoningLevel.Resolve(effective)) { Meter = Meter, Sampling = ResolveSampling(effective), ProjectFileAsk = ProjectFileAsk, ResultCut = ResultCut, PublishSentEstimate = true };
+            Assistant.SetWire(Endpoint?.BaseUrl, Endpoint?.ModelId);   // 2026-12-11: set where an assistant is made, so a bot's or an advisor's is right too
             IdleFromNow();
             return true;
         }
@@ -1402,9 +1423,14 @@ internal sealed partial class LlmSession : IDisposable
     public Assistant? CreateAssistant(ConversationHistory history)
     {
         ArgumentNullException.ThrowIfNull(history);
-        return _client is { } client && Assistant is { } main
-            ? new Assistant(client, history, Timeouts, time: _time, reasoning: main.Reasoning) { Sampling = main.Sampling }
-            : null;
+        if (_client is not { } client || Assistant is not { } main)
+        {
+            return null;
+        }
+
+        var made = new Assistant(client, history, Timeouts, time: _time, reasoning: main.Reasoning) { Sampling = main.Sampling };
+        made.SetWire(Endpoint?.BaseUrl, Endpoint?.ModelId);
+        return made;
     }
 
     /// <summary>An assistant over a bot's own <paramref name="link"/> (<see cref="LinkAsync"/>): its client, timeouts, reasoning effort and sampling, no tools yet (the caller sets a bot's).</summary>
@@ -1412,7 +1438,9 @@ internal sealed partial class LlmSession : IDisposable
     {
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(link);
-        return new Assistant(link.Client, history, link.Timeouts, time: _time, reasoning: link.Reasoning) { Sampling = link.Sampling };
+        var made = new Assistant(link.Client, history, link.Timeouts, time: _time, reasoning: link.Reasoning) { Sampling = link.Sampling };
+        made.SetWire(link.Endpoint.BaseUrl, link.Endpoint.ModelId);
+        return made;
     }
 
     /// <summary>
@@ -1460,7 +1488,16 @@ internal sealed partial class LlmSession : IDisposable
 
             string key = ApiKeys.IsHostedApi(starter.BaseUrl) || embedded ? starter.ApiKey
                 : string.IsNullOrWhiteSpace(own) || own == LlmEndpoint.DefaultApiKey ? KeyAt(starter.BaseUrl) : own;
-            endpoint = starter with { ModelId = embedded || docker ? starter.ModelId : model ?? starter.ModelId, ApiKey = key, PublishedContextLength = null };
+            string linkedModel = embedded || docker ? starter.ModelId : model ?? starter.ModelId;
+            endpoint = starter with { ModelId = linkedModel, ApiKey = key, PublishedContextLength = null };
+            if (Llm.Hosted.HostedProviders.For(starter.BaseUrl) is { } hosted)
+            {
+                // A borrowed hosted endpoint (2026-12-11, the hosted-providers plan): the starter's facts are its model's, so another model's come from
+                // the provider's last list (none when it isn't in it), or an advisor's own reasoning level would be read against the wrong model.
+                var facts = linkedModel == starter.ModelId && starter.HostedFacts is { } starterFacts ? starterFacts
+                    : Llm.Hosted.HostedModels.Facts(hosted, _probe.LastList(hosted), linkedModel);
+                endpoint = endpoint with { HostedFacts = facts, PublishedContextLength = facts.Window };
+            }
         }
         else if (DockerEndpoint.IsDocker(profile.LlmUrl))
         {
@@ -1559,7 +1596,7 @@ internal sealed partial class LlmSession : IDisposable
                 linkClient.LlamaCpp = true;   // review fix #7: its reasoning estimate may ask /tokenize too
             }
 
-            return (new BotLink(client, endpoint, timeouts, ReasoningLevel.Resolve(profile), LlmSampling.Resolve(profile, endpoint.ModelId, CardsApplyTo(endpoint.BaseUrl, llama))) { SharedEmbedded = shared }, null);
+            return (new BotLink(client, endpoint, timeouts, ReasoningLevel.Resolve(profile), LlmSampling.Resolve(profile, endpoint.ModelId, CardsApplyTo(endpoint.BaseUrl, llama), ownOnly: Llm.Hosted.HostedProviders.For(endpoint.BaseUrl) is not null)) { SharedEmbedded = shared }, null);
         }
         catch (Exception ex)
         {
@@ -1977,7 +2014,8 @@ internal sealed partial class LlmSession : IDisposable
             || (llamaCpp && !ApiKeys.IsHostedApi(baseUrl) && !ClaudeCliEndpoint.IsClaudeCli(baseUrl)));
 
     /// <summary>The connected model's sampling under <paramref name="effective"/>, the cards only where <see cref="CardsApply"/> (2026-12-08, review fix #13).</summary>
-    public LlmSampling ResolveSampling(AppSettingsData effective) => LlmSampling.Resolve(effective, Endpoint?.ModelId, CardsApply);
+    public LlmSampling ResolveSampling(AppSettingsData effective) =>
+        LlmSampling.Resolve(effective, Endpoint?.ModelId, CardsApply, ownOnly: Llm.Hosted.HostedProviders.For(Endpoint?.BaseUrl) is not null);
 
     // The llama.cpp check of a connect (2026-12-08, review fixes #13 and #7): a self-hosted server whose context window came from /props
     // is llama.cpp already; else /props is asked once (the sampling probe's tier). A hit re-resolves the sampling, so the card goes out

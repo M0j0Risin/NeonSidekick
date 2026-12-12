@@ -79,7 +79,7 @@ internal sealed partial class ChatScreen
         }
 
         var context = new BenchContext(_session.ContextLength?.Tokens);
-        bool claudeApi = ClaudeApi.IsClaudeApi(endpoint.BaseUrl);
+        string? noResponseFormat = BenchText.NoResponseFormat(endpoint);
         var run = BenchRunner.NewRun(assistant, endpoint, context, _time);
         WriteBenchHeading(run, tests, context);   // the window line's facts are on it since 2026-11-29 (headless keeps the line)
         int idCells = BenchText.IdCells(tests);
@@ -110,7 +110,7 @@ internal sealed partial class ChatScreen
             try
             {
                 await _transcript.WithSpinnerAsync(BenchText.Label(1, tests.Count, tests[0]), setLabel => BenchRunner.RunAsync(
-                    assistant, tests, context, claudeApi, _time,
+                    assistant, tests, context, noResponseFormat, _time,
                     (index, count, test) => setLabel(BenchText.Label(index, count, test)),
                     result =>
                     {

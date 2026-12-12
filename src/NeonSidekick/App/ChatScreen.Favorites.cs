@@ -469,7 +469,7 @@ internal sealed partial class ChatScreen
             if (pictures.Count > 0)
             {
                 // Review #80 (2026-11-29): with a pin held, the history keeps what the pin leaves (Assistant.HistoryBudget's rule).
-                var budget = new Llm.PictureBudget(effective.LlmPictureKeep, effective.LlmPictureMegabytes);
+                var budget = new Llm.PictureBudget(effective.LlmPictureKeep, PictureMegabytes(effective));
                 int pinnedPictures = 0;
                 if (PinnedPartsQuiet().Parts is { } pin)
                 {
@@ -478,7 +478,7 @@ internal sealed partial class ChatScreen
                     pinnedPictures = count;
                 }
 
-                sink.Notice(FitNote(name, history, pictures, budget, effective.LlmPictureKeep, effective.LlmPictureMegabytes, pinnedPictures));
+                sink.Notice(FitNote(name, history, pictures, budget, effective.LlmPictureKeep, PictureMegabytes(effective), pinnedPictures));
             }
         }
         catch (OperationCanceledException)

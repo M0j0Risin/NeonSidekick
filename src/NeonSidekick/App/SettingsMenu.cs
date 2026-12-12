@@ -1473,6 +1473,18 @@ public enum SettingsField
     /// and mockup). First on Agents › Plans, under a Plan heading of its own; no reconnect (read at each turn and pass). Last in the enum, as every newcomer.
     /// </summary>
     PlanSizeLimit,
+
+    /// <summary>A toggle: whether the Gemini API is offered as a server (<see cref="Settings.AppSettingsData.HostedApis"/>' <c>gemini</c> entry). Frontier › Gemini's first row (2026-12-11, the hosted-providers plan); a reconnect.</summary>
+    GeminiApi,
+
+    /// <summary>Typed, masked: the Gemini API key, saved encrypted in <see cref="Settings.AppSettingsData.HostedApis"/>; empty clears it, a first key switches the provider on. Under the switch (2026-12-11); a reconnect.</summary>
+    GeminiApiKey,
+
+    /// <summary>A toggle: whether OpenRouter is offered as a server (<see cref="Settings.AppSettingsData.HostedApis"/>' <c>openrouter</c> entry). Frontier › OpenRouter's first row (2026-12-11, the hosted-providers plan); a reconnect.</summary>
+    OpenRouterApi,
+
+    /// <summary>Typed, masked: the OpenRouter API key, saved encrypted in <see cref="Settings.AppSettingsData.HostedApis"/>; empty clears it, a first key switches the provider on. Under the switch (2026-12-11); a reconnect. Last in the enum, as every newcomer.</summary>
+    OpenRouterApiKey,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, LLM, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans, Botchat since 2026-12-07 — Botchat a root tab after Agents, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -1553,6 +1565,12 @@ public enum SettingsTab
 
     /// <summary>The OpenAI API's rows (2026-10-03, the user's ask): the switch, the key, the output cap, the organization and the project. Under Frontier after Anthropic since 2026-12-06 (the user's ask).</summary>
     OpenAI,
+
+    /// <summary>The Gemini API's rows (2026-12-11, the hosted-providers plan, the user's call: one Frontier tab per provider, Gemini before OpenRouter): the switch and the key.</summary>
+    Gemini,
+
+    /// <summary>OpenRouter's rows (2026-12-11, the hosted-providers plan): the switch and the key. Frontier's last.</summary>
+    OpenRouter,
 
     /// <summary>The profile advisors' rows (2026-10-10, the user's ask: a tab of its own under <c>/settings</c>, after Botchat; after STT once Sessions and Botchat moved under Client, later that day; after OpenAI and before TTS later still, the user's order): the switch, the list, then how a call goes. The first of Agents since 2026-12-06 (the user's ask).</summary>
     Advisors,
@@ -1955,7 +1973,7 @@ internal sealed partial class SettingsMenu
     private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>().Where(f => !ShownOnly(f)).ToArray();   // the no-pane list: no shown-only row (2026-12-04)
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, "TTS", "STT", LayoutTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
+    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, "TTS", "STT", LayoutTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, GeminiTabTitle, OpenRouterTabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
 
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps (2026-10-10, the user's pick; "General" until then). Pinned.</summary>
     public const string ChatTabTitle = "Chat";
@@ -2074,6 +2092,8 @@ internal sealed partial class SettingsMenu
         [SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
          SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching],
         [SettingsField.OpenAIApi, SettingsField.OpenAIApiKey, SettingsField.OpenAIApiMaxTokens, SettingsField.OpenAIApiOrganization, SettingsField.OpenAIApiProject],
+        [SettingsField.GeminiApi, SettingsField.GeminiApiKey],   // Gemini (2026-12-11, the hosted-providers plan)
+        [SettingsField.OpenRouterApi, SettingsField.OpenRouterApiKey],   // OpenRouter (2026-12-11)
         [SettingsField.Advisors, SettingsField.AdvisorList,
          SettingsField.AdvisorContext, SettingsField.AdvisorCallsPerTurn, SettingsField.AdvisorMaxToolIterations, SettingsField.AdvisorConfirm,
          SettingsField.AdvisorThreadPairs, SettingsField.AdvisorEmbedded],
@@ -2409,6 +2429,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.LlmRequestTimeoutSeconds or SettingsField.LlmTurnTimeoutSeconds or SettingsField.LlmContextLength or SettingsField.LlmReasoning
             or SettingsField.AnthropicApi or SettingsField.AnthropicApiKey or SettingsField.AnthropicApiMaxTokens or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer
             or SettingsField.OpenAIApi or SettingsField.OpenAIApiKey or SettingsField.OpenAIApiMaxTokens or SettingsField.OpenAIApiOrganization or SettingsField.OpenAIApiProject
+            or SettingsField.GeminiApi or SettingsField.GeminiApiKey or SettingsField.OpenRouterApi or SettingsField.OpenRouterApiKey   // 2026-12-11
             or SettingsField.EmbeddedLlmServer or SettingsField.EmbeddedModels or SettingsField.EmbeddedBackend or SettingsField.EmbeddedContextSize or SettingsField.EmbeddedGpuLayers or SettingsField.EmbeddedVramBudget or SettingsField.EmbeddedVision
             or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly or SettingsField.DockerServers
             or SettingsField.EmbeddedKvCache;   // 2026-12-02: it changes the launch (the fit target with it)
@@ -2806,7 +2827,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.LlmCompactShowSummary or SettingsField.ShellPreferNative or SettingsField.ShellIsolation
             or SettingsField.ObsidianTools or SettingsField.ObsidianAllowDelete or SettingsField.SqlTools or SettingsField.SqlPercentMention or SettingsField.ComfyTools or SettingsField.ComfyReinforceNegatives or SettingsField.ComfyShowPrompts or SettingsField.ComfyCaretMention or SettingsField.ComfyPictureStrip
             or SettingsField.BotChatImageAsync or SettingsField.BotChatMemory or SettingsField.BotChatVision or SettingsField.BotChatMultiEmbeddedKill
-            or SettingsField.AnthropicApi or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer or SettingsField.OpenAIApi or SettingsField.EmbeddedVision or SettingsField.EmbeddedLlmServer or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly
+            or SettingsField.AnthropicApi or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer or SettingsField.OpenAIApi or SettingsField.GeminiApi or SettingsField.OpenRouterApi or SettingsField.EmbeddedVision or SettingsField.EmbeddedLlmServer or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly
             or SettingsField.EmbeddedWarmup
             or SettingsField.HomeAssistantTools or SettingsField.PrintTools or SettingsField.OracleTools or SettingsField.OraclePercentMention or SettingsField.MySqlTools or SettingsField.MySqlPercentMention
             or SettingsField.UncTools or SettingsField.UncWrites or SettingsField.UncStarMention
@@ -3161,6 +3182,10 @@ internal sealed partial class SettingsMenu
         SettingsField.OpenAIApiMaxTokens => "OpenAI API max tokens",
         SettingsField.OpenAIApiOrganization => "OpenAI API organization",
         SettingsField.OpenAIApiProject => "OpenAI API project",
+        SettingsField.GeminiApi => "Gemini API enabled",   // 2026-12-11, the hosted-providers plan
+        SettingsField.GeminiApiKey => "Gemini API key",
+        SettingsField.OpenRouterApi => "OpenRouter API enabled",
+        SettingsField.OpenRouterApiKey => "OpenRouter API key",
         SettingsField.EmbeddedModels => "Embedded models",
         SettingsField.EmbeddedBackend => "Embedded backend",
         SettingsField.EmbeddedContextSize => "Embedded context length",
@@ -3388,6 +3413,8 @@ internal sealed partial class SettingsMenu
             SettingsField.OpenAIApiMaxTokens => data.OpenAIApiMaxTokens > 0 ? Tokens(data.OpenAIApiMaxTokens) : OpenAIApiMaxTokensNoneLabel,
             SettingsField.OpenAIApiOrganization => string.IsNullOrWhiteSpace(data.OpenAIApiOrganization) ? OpenAIApiHeaderNoneLabel : data.OpenAIApiOrganization.Trim(),
             SettingsField.OpenAIApiProject => string.IsNullOrWhiteSpace(data.OpenAIApiProject) ? OpenAIApiHeaderNoneLabel : data.OpenAIApiProject.Trim(),
+            SettingsField.GeminiApi or SettingsField.OpenRouterApi => OnOff(HostedEntry(field, data).On),
+            SettingsField.GeminiApiKey or SettingsField.OpenRouterApiKey => ApiKeyLabel(HostedEntry(field, data).Key),
             SettingsField.EmbeddedModels => EmbeddedModelsDoorLabel,
             SettingsField.EmbeddedBackend => data.EmbeddedBackend,
             SettingsField.EmbeddedContextSize => data.EmbeddedContextSize == 0 ? EmbeddedContextFitLabel : Tokens(data.EmbeddedContextSize),
@@ -4925,6 +4952,8 @@ internal sealed partial class SettingsMenu
         // The key is never put back on the line: typing replaces it, empty clears it.
         SettingsField.AnthropicApiKey => "",
         SettingsField.OpenAIApiKey => "",
+        SettingsField.GeminiApiKey => "",
+        SettingsField.OpenRouterApiKey => "",
         SettingsField.HomeAssistantToken => "",
         SettingsField.YouTubeApiKey => "",
         SettingsField.WebMetasearchBraveApiKey => "",
@@ -5725,7 +5754,7 @@ internal sealed partial class SettingsMenu
         }
 
         string current = session.ShownModelId ?? _settings.Current.LlmModel;   // the unloaded model too (2026-11-16, the review's #19)
-        return await PickModelFromListAsync(listed.Value, current, cancellationToken).ConfigureAwait(false);
+        return await PickModelFromListAsync(listed.Value, current, cancellationToken, session.Endpoint?.BaseUrl).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -5739,7 +5768,7 @@ internal sealed partial class SettingsMenu
     /// server does not list it; with no model in use (a server just picked) the cursor opens on the one the server lists first,
     /// so Enter still takes its default. On the pane the list filters as it is typed (<see cref="PickFilteredModelAsync"/>).</para>
     /// </summary>
-    public async Task<bool> PickModelFromListAsync(ProbeResult listed, string current, CancellationToken cancellationToken)
+    public async Task<bool> PickModelFromListAsync(ProbeResult listed, string current, CancellationToken cancellationToken, Uri? baseUrl = null)
     {
         ArgumentNullException.ThrowIfNull(current);
         if (!CanShowMenus())
@@ -5756,8 +5785,15 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        return SaveModelChoice(await ChooseModelFromListAsync(ids, cursor, cancellationToken).ConfigureAwait(false));
+        return SaveModelChoice(await ChooseModelFromListAsync(ids, cursor, cancellationToken, notes: ModelNotes(listed, baseUrl)).ConfigureAwait(false));
     }
+
+    /// <summary>
+    /// The model picker's per-model line on a hosted provider's list (2026-12-11, the hosted-providers plan: OpenRouter's price and window, Gemini's
+    /// window), read once from the list in hand; null for every other server, which keeps today's footer.
+    /// </summary>
+    public static Func<string, string?>? ModelNotes(ProbeResult listed, Uri? baseUrl) =>
+        Llm.Hosted.HostedProviders.For(baseUrl) is { } row && listed.ModelsJson is { Length: > 0 } json ? Llm.Hosted.HostedModels.Notes(row, json) : null;
 
     /// <summary>Why a model list is empty: the server lists none, or did not answer.</summary>
     public static string NoModelsError(ProbeResult listed) =>
@@ -5793,12 +5829,14 @@ internal sealed partial class SettingsMenu
     /// </summary>
     /// <param name="title">The page's title, <see cref="ModelTitle"/> when null (2026-11-22: an advisor's Change the server crumbs its own).</param>
     /// <param name="close">False keeps the pane open for the visit it came from (2026-11-22, an advisor's Change the server), as <see cref="ConfirmAsync"/>'s.</param>
-    public async Task<string?> ChooseModelFromListAsync(IReadOnlyList<string> ids, int cursor, CancellationToken cancellationToken, string? title = null, bool close = true)
+    /// <param name="notes">Each model's line under its id (<see cref="ModelNotes"/>, 2026-12-11); null for none.</param>
+    public async Task<string?> ChooseModelFromListAsync(IReadOnlyList<string> ids, int cursor, CancellationToken cancellationToken, string? title = null, bool close = true,
+        Func<string, string?>? notes = null)
     {
         ArgumentNullException.ThrowIfNull(ids);
         if (_pane.Enabled)
         {
-            return await PickFilteredModelAsync(ids, cursor, cancellationToken, title ?? ModelTitle, close).ConfigureAwait(false);
+            return await PickFilteredModelAsync(ids, cursor, cancellationToken, title ?? ModelTitle, close, notes).ConfigureAwait(false);
         }
 
         var page = new MenuPage(title ?? ModelTitle, ids.Select(Markup.Escape).ToList(), KeepKeys);
@@ -5811,8 +5849,12 @@ internal sealed partial class SettingsMenu
     /// <summary>A model chosen saved (true when it changed), or <see cref="UnchangedNotice"/> for none.</summary>
     public bool SaveModelChoice(string? id) => id is not null ? SaveModel(id) : Unchanged();
 
-    /// <summary>The footer under the model picker (2026-10-07, the user's ask: a long Hugging Face id is cut at the edge): the whole id, and whether it is the one in use. Pinned.</summary>
-    public static MenuFooter ModelFooter(string id, bool inUse) => new(id, inUse ? ModelInUseNote : null);
+    /// <summary>
+    /// The footer under the model picker (2026-10-07, the user's ask: a long Hugging Face id is cut at the edge): the whole id, and whether it is the
+    /// one in use; on a hosted provider's list the model's line under the id (<paramref name="note"/>, 2026-12-11: price and window). Pinned.
+    /// </summary>
+    public static MenuFooter ModelFooter(string id, bool inUse, string? note = null) =>
+        note is { Length: > 0 } ? new(id + "\n" + note, inUse ? ModelInUseNote : null) { KeepLines = true } : new(id, inUse ? ModelInUseNote : null);
 
     /// <summary>The model footer's last line on the model in use. Pinned.</summary>
     public const string ModelInUseNote = "the model in use";
@@ -5845,10 +5887,10 @@ internal sealed partial class SettingsMenu
     /// the next keeps the model. The cursor opens on <paramref name="cursor"/>, the model in use. The pick, or null on ESC; the
     /// pane closes as it lands.
     /// </summary>
-    private async Task<string?> PickFilteredModelAsync(IReadOnlyList<string> ids, int cursor, CancellationToken cancellationToken, string title, bool close)
+    private async Task<string?> PickFilteredModelAsync(IReadOnlyList<string> ids, int cursor, CancellationToken cancellationToken, string title, bool close, Func<string, string?>? notes)
     {
         int inUse = cursor;
-        return await PickFilteredAsync(ids, cursor, title, ModelKeys, null, i => ModelFooter(ids[i], i == inUse), close, cancellationToken).ConfigureAwait(false) is { } picked
+        return await PickFilteredAsync(ids, cursor, title, ModelKeys, null, i => ModelFooter(ids[i], i == inUse, notes?.Invoke(ids[i])), close, cancellationToken).ConfigureAwait(false) is { } picked
             ? ids[picked]
             : null;
     }
@@ -6767,6 +6809,11 @@ internal sealed partial class SettingsMenu
         }
 
         await _settings.SwitchProfileAsync(name).ConfigureAwait(false);
+        foreach (string line in _settings.TakeUpgradeNotices())
+        {
+            Sink.Notice(line);   // 2026-12-11: a saved server the switched-to profile moved to its Frontier tab, said once
+        }
+
         return true;
     }
 
@@ -6939,7 +6986,7 @@ internal sealed partial class SettingsMenu
             return await TestHomeAssistantAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (field is SettingsField.AnthropicApiKey or SettingsField.OpenAIApiKey)
+        if (field is SettingsField.AnthropicApiKey or SettingsField.OpenAIApiKey or SettingsField.GeminiApiKey or SettingsField.OpenRouterApiKey)
         {
             return await SetApiKeyAsync(field, page, row, cancellationToken).ConfigureAwait(false);
         }
@@ -9999,6 +10046,7 @@ internal sealed partial class SettingsMenu
             SettingsField.AnthropicApiPromptCaching => data.AnthropicApiPromptCaching,
             SettingsField.ClaudeCodeServer => data.ClaudeCodeServer,
             SettingsField.OpenAIApi => data.OpenAIApi,
+            SettingsField.GeminiApi or SettingsField.OpenRouterApi => HostedEntry(field, data).On,
             SettingsField.EmbeddedVision => data.EmbeddedVision,
             SettingsField.EmbeddedVramOnly => data.EmbeddedVramOnly,
             SettingsField.EmbeddedLlmServer => data.EmbeddedLlmServer,
@@ -10157,6 +10205,9 @@ internal sealed partial class SettingsMenu
             case SettingsField.AnthropicApiPromptCaching: data.AnthropicApiPromptCaching = on; break;
             case SettingsField.ClaudeCodeServer: data.ClaudeCodeServer = on; break;
             case SettingsField.OpenAIApi: data.OpenAIApi = on; break;
+            case SettingsField.GeminiApi or SettingsField.OpenRouterApi when Llm.Hosted.HostedProviders.ByField(field) is { } hosted:
+                data.HostedApis = HostedApis.With(data.HostedApis, hosted.Id, HostedEntry(field, data) with { On = on });
+                break;
             case SettingsField.EmbeddedVision: data.EmbeddedVision = on; break;
             case SettingsField.EmbeddedVramOnly: data.EmbeddedVramOnly = on; break;
             case SettingsField.EmbeddedLlmServer: data.EmbeddedLlmServer = on; break;
@@ -10352,6 +10403,7 @@ internal sealed partial class SettingsMenu
         SettingsField.AnthropicApiPromptCaching => on ? "the prompt and conversation are cached between requests (cheaper)" : "every request is billed in full",
         SettingsField.ClaudeCodeServer => on ? "/server offers Claude Code, run with the app's tools, not its own" : "Claude Code is not offered as a server; a running one stops",
         SettingsField.OpenAIApi => on ? "/server offers the OpenAI API while a key is set (billed per message)" : "the OpenAI API is not offered",
+        SettingsField.GeminiApi or SettingsField.OpenRouterApi => Llm.Hosted.HostedText.Flipped(Llm.Hosted.HostedProviders.ByField(field)!, on),
         SettingsField.EmbeddedVision => on ? "the embedded model loads its vision projector and reads images" : "the embedded model reads text alone; about 1 GB less memory",
         SettingsField.EmbeddedVramOnly => on ? "every layer on the GPU; a load that spills into system RAM is refused" : "a model too big for VRAM may run partly from system RAM, slowly",
         SettingsField.EmbeddedLlmServer => on ? "/server offers the embedded models" : "no embedded models in /server; a running one stops",

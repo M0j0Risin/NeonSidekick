@@ -39,7 +39,9 @@ internal sealed partial class ChatScreen
     {
         var effective = _effective();
         var url = _session.Endpoint?.BaseUrl;
-        bool inFlightOnly = Assistant.InFlightOnlyWire(url);
+        var wire = Assistant.ThinkingWireFor(url, _session.Endpoint?.ModelId);
+        bool inFlightOnly = wire == Assistant.ThinkingWire.InFlightOnly;
+        bool preserve = wire == Assistant.ThinkingWire.EveryTurn || effective.LlmPreserveThinking;   // an every-turn wire sends it back whatever the setting says
         if (ClaudeCliEndpoint.IsClaudeCli(url))
         {
             return new ContextFacts(_session.ContextLength, 0, [], [], null, null, 0, effective.LlmPreserveThinking, ClaudeCode: true, ModelId: _session.ShownModelId, Server: UsageServerWord());
@@ -67,7 +69,7 @@ internal sealed partial class ChatScreen
         if (!_replyRunning)
         {
             var list = _session.History.Messages;
-            int thinkingFrom = effective.LlmPreserveThinking && !inFlightOnly ? 0 : list.Count;
+            int thinkingFrom = preserve && !inFlightOnly ? 0 : list.Count;
             history = ConversationCompactor.Estimate(list, thinkingFrom);
             parts = UsageHistoryPartsOf(list, thinkingFrom, effective);
 
@@ -86,7 +88,7 @@ internal sealed partial class ChatScreen
 
         var usage = _session.Usage;
         long counted = usage.LastRequest.Total;
-        var facts = new ContextFacts(_session.ContextLength, counted, prompt, groups, noTools, history, _session.History.TurnCount, effective.LlmPreserveThinking,
+        var facts = new ContextFacts(_session.ContextLength, counted, prompt, groups, noTools, history, _session.History.TurnCount, preserve,
             ModelId: _session.ShownModelId, Server: UsageServerWord())
         {
             SkillParts = UsageSkillParts(promptFacts),

@@ -41,6 +41,12 @@ public enum ConnectChoice
     /// <summary>Claude Code as the server: the Claude Code server switched on.</summary>
     ClaudeCli,
 
+    /// <summary>Gemini (2026-12-11, the hosted-providers plan): its key, then Gemini switched on. After the enum's others, so no value moves.</summary>
+    Gemini,
+
+    /// <summary>OpenRouter (2026-12-11): its key, then OpenRouter switched on.</summary>
+    OpenRouter,
+
     /// <summary>Leave it: the app runs without a model until <c>/server</c>.</summary>
     NotNow,
 }
@@ -80,6 +86,8 @@ internal sealed partial class ChatScreen
 
         rows.Add((ConnectChoice.Anthropic, ConnectText.AnthropicLabel, ConnectText.ApiNote));
         rows.Add((ConnectChoice.OpenAI, ConnectText.OpenAILabel, ConnectText.ApiNote));
+        rows.Add((ConnectChoice.Gemini, ConnectText.Use(Llm.Hosted.HostedProviders.Gemini), ConnectText.ApiNote));   // 2026-12-11, the table's order
+        rows.Add((ConnectChoice.OpenRouter, ConnectText.Use(Llm.Hosted.HostedProviders.OpenRouter), ConnectText.ApiNote));
         rows.Add((ConnectChoice.ClaudeCli, ConnectText.ClaudeCliLabel, ConnectText.ClaudeCliNote));
         rows.Add((ConnectChoice.NotNow, ConnectText.NotNowLabel, ConnectText.NotNowNote));
         return rows;
@@ -115,7 +123,7 @@ internal sealed partial class ChatScreen
             int width = rows.Max(r => r.Label.Length) + 2;
             // Rules between the local ways, the hosted ones and Not now (2026-11-24, the user's ask), built here so ConnectRows stays as it is;
             // the pick maps back to its row.
-            static int Group(ConnectChoice c) => c switch { ConnectChoice.NotNow => 2, ConnectChoice.Anthropic or ConnectChoice.OpenAI or ConnectChoice.ClaudeCli => 1, _ => 0 };
+            static int Group(ConnectChoice c) => c switch { ConnectChoice.NotNow => 2, ConnectChoice.Anthropic or ConnectChoice.OpenAI or ConnectChoice.Gemini or ConnectChoice.OpenRouter or ConnectChoice.ClaudeCli => 1, _ => 0 };
             var ruled = RuledRows.Of([.. Enumerable.Range(0, 3).Select(g => (IReadOnlyList<string>)rows.Where(r => Group(r.Choice) == g).Select(r => ConnectRow(r.Label, r.Note, width)).ToList())]);
             var page = new MenuPage(ConnectTitle, ruled.Rows, ConnectKeys) { Headings = ruled.Headings };
             MenuPick? pick;
@@ -217,6 +225,24 @@ internal sealed partial class ChatScreen
                     }
 
                     break;
+
+                case ConnectChoice.Gemini or ConnectChoice.OpenRouter:
+                {
+                    // 2026-12-11, the hosted-providers plan: as the OpenAI row; a first key switches the provider on already (SetApiKeyAsync).
+                    var hosted = rows[item].Choice == ConnectChoice.Gemini ? Llm.Hosted.HostedProviders.Gemini : Llm.Hosted.HostedProviders.OpenRouter;
+                    if (!await VisitAsync(hosted.KeyField, profile, cancellationToken).ConfigureAwait(false))
+                    {
+                        return;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(HostedApis.Get(_settings.Current.HostedApis, hosted.Id).Key))
+                    {
+                        _settings.Update(d => d.HostedApis = HostedApis.With(d.HostedApis, hosted.Id, HostedApis.Get(d.HostedApis, hosted.Id) with { On = true }));
+                        await ConnectLlmAsync(cancellationToken, quiet: false, startup: false).ConfigureAwait(false);
+                    }
+
+                    break;
+                }
 
                 case ConnectChoice.ClaudeCli:
                     _settings.Update(d => d.ClaudeCodeServer = true);

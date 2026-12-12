@@ -39,6 +39,15 @@ public sealed class ContextLengthProbe
     public const string ContextLengthSource = "context_length on /v1/models";
     public const string MaxInputTokensSource = "max_input_tokens on /v1/models";
 
+    /// <summary>Gemini's window on its model list (2026-12-11, the hosted-providers plan). Pinned.</summary>
+    public const string InputTokenLimitSource = "inputTokenLimit on /models";
+
+    /// <summary>OpenRouter's smaller figure, the provider it routes to (2026-12-11). Pinned.</summary>
+    public const string TopProviderContextSource = "top_provider.context_length on /models";
+
+    /// <summary>A hosted model the list gives no window for: the provider row's fallback (2026-12-11). Pinned.</summary>
+    public const string ProviderDefaultSource = "provider default";
+
     /// <summary>The OpenAI API's window (2026-10-03): its <c>/v1/models</c> names none, so the app's own table (<see cref="OpenAIPlatform.OpenAIModelRules.ContextWindow"/>).</summary>
     public const string OpenAIModelTableSource = "the OpenAI model table";
     public const string LmStudioLoadedSource = "loaded_context_length on /api/v0/models";

@@ -87,6 +87,20 @@ public sealed class AppSettings : IDisposable
     /// <see cref="ArgumentException"/> with <see cref="UnknownProfileMessage"/> rather than falling back — a script must not quietly
     /// run in the wrong profile.
     /// </param>
+    /// <summary>The load's one-time notices not yet shown (2026-12-11, the hosted-providers plan: a saved server moved to its Frontier tab).</summary>
+    private readonly List<string> _upgradeNotices = [];
+
+    /// <summary>The load's one-time notices since the last call, then none: the start's and each profile switch's.</summary>
+    public IReadOnlyList<string> TakeUpgradeNotices()
+    {
+        lock (_upgradeNotices)
+        {
+            var taken = _upgradeNotices.ToList();
+            _upgradeNotices.Clear();
+            return taken;
+        }
+    }
+
     public AppSettings(string storageDirectory, string? profileOverride = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(storageDirectory);
@@ -95,7 +109,7 @@ public sealed class AppSettings : IDisposable
         string wanted = profileOverride ?? Profiles.DefaultName;
         _profileName = Profiles.Resolve(storageDirectory, wanted)
             ?? throw new ArgumentException(UnknownProfileMessage(wanted, Profiles.List(storageDirectory)), nameof(profileOverride));
-        _data = Load(FilePath);
+        _data = Load(FilePath, _upgradeNotices);
         ResetBase(FilePath);
         DiagnosticLog.Info(Category, LoadedProfileNotice(_profileName));
         EnsureProfileDirectories();
@@ -433,7 +447,7 @@ public sealed class AppSettings : IDisposable
         lock (_gate)
         {
             _profileName = resolved;
-            _data = Load(Profiles.ProfileFile(StorageDirectory, resolved));
+            _data = Load(Profiles.ProfileFile(StorageDirectory, resolved), _upgradeNotices);
             ResetBase(Profiles.ProfileFile(StorageDirectory, resolved));
             snapshot = Copy(_data);
         }
@@ -475,7 +489,7 @@ public sealed class AppSettings : IDisposable
         AppSettingsData snapshot;
         lock (_gate)
         {
-            _data = Load(Profiles.ProfileFile(StorageDirectory, resolved));
+            _data = Load(Profiles.ProfileFile(StorageDirectory, resolved), _upgradeNotices);
             ResetBase(Profiles.ProfileFile(StorageDirectory, resolved));
             snapshot = Copy(_data);
         }
@@ -517,7 +531,7 @@ public sealed class AppSettings : IDisposable
         AppSettingsData snapshot;
         lock (_gate)
         {
-            _data = Load(Profiles.ProfileFile(StorageDirectory, target));
+            _data = Load(Profiles.ProfileFile(StorageDirectory, target), _upgradeNotices);
             ResetBase(Profiles.ProfileFile(StorageDirectory, target));
             snapshot = Copy(_data);
         }
@@ -545,7 +559,7 @@ public sealed class AppSettings : IDisposable
             _pendingSave = null;
             _saveTurn++;
             name = _profileName;
-            _data = Load(Profiles.ProfileFile(StorageDirectory, name));
+            _data = Load(Profiles.ProfileFile(StorageDirectory, name), _upgradeNotices);
             ResetBase(Profiles.ProfileFile(StorageDirectory, name));
             snapshot = Copy(_data);
         }
@@ -916,7 +930,7 @@ public sealed class AppSettings : IDisposable
     /// Reads a profile file, falling back to defaults on anything unreadable. Refusing to launch
     /// over a bad value in a preferences file would be absurd, so it is logged loudly instead.
     /// </summary>
-    private static AppSettingsData Load(string filePath)
+    private static AppSettingsData Load(string filePath, List<string> notices)
     {
         // A missing file is a new profile: the plain defaults, a 365-day Session retention with them. Unless the profile already holds sessions
         // (2026-12-06, review #36: a --url or variable user never saved a profile.json, yet has sessions.db): then every session is kept, as
@@ -935,7 +949,19 @@ public sealed class AppSettings : IDisposable
                 // A setting word retired on 2026-10-13 (the settings verbiage pass) reads as its successor; the file follows at the next save.
                 RetiredWords.Upgrade(loaded);
                 KvItemUpgrade.Apply(loaded, json);   // 2026-12-05: the KV cache an item of its own on both bars, kept where it showed
-                bool moved = LlmServersUpgrade.Apply(loaded);   // 2026-12-09, Item #6: the single LLM API key moved onto its server's entry
+                var hosted = new List<Llm.Hosted.HostedProvider>();
+                bool moved = LlmServersUpgrade.Apply(loaded, hosted);   // 2026-12-09, Item #6: the single LLM API key moved onto its server's entry
+                // 2026-12-11, the hosted-providers plan: a saved server on Gemini's or OpenRouter's host moved to its Frontier tab, said once.
+                string profile = Path.GetFileName(Path.GetDirectoryName(filePath)) ?? "";
+                foreach (var row in hosted)
+                {
+                    string line = Llm.Hosted.HostedText.Moved(row, profile);
+                    DiagnosticLog.Info(Category, line);
+                    lock (notices)
+                    {
+                        notices.Add(line);
+                    }
+                }
 
                 // The interrupt needs the wake word (2026-09-13); a profile saved before that
                 // rule loads with it off, and the file follows at the next save.
@@ -1187,6 +1213,7 @@ public sealed class AppSettings : IDisposable
         LlmPreserveThinking = source.LlmPreserveThinking,
         LlmReasoningEstimate = source.LlmReasoningEstimate,
         LlmSampling = LlmSamplingEntry.CopyAll(source.LlmSampling),
+        LlmSamplingVariable = source.LlmSamplingVariable?.Copy(),
         LlmSamplingFromHuggingFace = source.LlmSamplingFromHuggingFace,
         LlmSamplingCards = source.LlmSamplingCards,
         TtsHttpUrl = source.TtsHttpUrl,
@@ -1409,6 +1436,7 @@ public sealed class AppSettings : IDisposable
         ClaudeCodeServer = source.ClaudeCodeServer,
         OpenAIApi = source.OpenAIApi,
         OpenAIApiKey = source.OpenAIApiKey,
+        HostedApis = Settings.HostedApis.Copy(source.HostedApis),   // 2026-12-11: a new dictionary over the same records
         OpenAIApiMaxTokens = source.OpenAIApiMaxTokens,
         OpenAIApiOrganization = source.OpenAIApiOrganization,
         OpenAIApiProject = source.OpenAIApiProject,

@@ -23,7 +23,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public const string LocalTabTitle = "Local";
 
-    /// <summary>The group tab holding the hosted APIs: Anthropic (with the Claude Code server and <c>/claude</c>) and OpenAI (2026-12-06, the user's ask). Pinned.</summary>
+    /// <summary>The group tab holding the hosted APIs: Anthropic (with the Claude Code server and <c>/claude</c>) and OpenAI (2026-12-06, the user's ask), then Gemini and OpenRouter (2026-12-11, the hosted-providers plan). Pinned.</summary>
     public const string FrontierTabTitle = "Frontier";
 
     /// <summary>The group tab holding Advisors and Plans (2026-12-06, the user's ask: two plain root tabs until then); last on the strip until Botchat came after it (2026-12-07). Pinned.</summary>
@@ -57,7 +57,7 @@ internal sealed partial class SettingsMenu
     [
         [SettingsTab.Chat, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Tts, SettingsTab.Stt, SettingsTab.Layout],   // TTS, STT, Layout since 2026-12-05; LLM second since 2026-12-06; Botchat off it since 2026-12-07 (the user's asks)
         [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker],   // Local (2026-12-06, the user's ask): Embedded first again
-        [SettingsTab.Anthropic, SettingsTab.OpenAI],   // Frontier (2026-12-06)
+        [SettingsTab.Anthropic, SettingsTab.OpenAI, SettingsTab.Gemini, SettingsTab.OpenRouter],   // Frontier (2026-12-06); Gemini and OpenRouter since 2026-12-11 (the hosted-providers plan)
         [SettingsTab.Advisors, SettingsTab.Plans],   // Agents (2026-12-06)
         [SettingsTab.BotChat],   // a plain root tab (2026-12-07, the user's ask)
     ];

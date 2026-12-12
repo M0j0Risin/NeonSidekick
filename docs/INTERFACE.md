@@ -688,7 +688,7 @@ Kept on purpose:
 
 Out of its reach:
 
-* What servers it talks to keep: the LLM, speech and MCP servers, Home Assistant, ComfyUI and the sites it reads.
+* What servers it talks to keep: the LLM, speech and MCP servers, Home Assistant, ComfyUI and the sites it reads. On OpenRouter only providers that keep no data are used ([OpenRouter](SETTINGS.md#openrouter)); Gemini still gets the messages ([Gemini](SETTINGS.md#gemini)).
 * What the system keeps: the search index, Recall, the page file, a crash dump, backups and sync, and a deleted file's bytes on the disk.
 * Windows left open, the same session open in another copy of the app, and the Browser and video windows' own history and cookies (the Browser window's in `browser-history.json` under *Web browser privacy* `keep-history`).
 * Without the screen (a redirected console), the terminal keeps what was printed.

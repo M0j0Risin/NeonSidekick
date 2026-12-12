@@ -613,6 +613,7 @@ internal sealed partial class ChatScreen
                 (nameof(AppSettingsData.OpenAIApiMaxTokens), (from, to) => to.OpenAIApiMaxTokens = from.OpenAIApiMaxTokens),
                 (nameof(AppSettingsData.OpenAIApiOrganization), (from, to) => to.OpenAIApiOrganization = from.OpenAIApiOrganization),
                 (nameof(AppSettingsData.OpenAIApiProject), (from, to) => to.OpenAIApiProject = from.OpenAIApiProject),
+                (nameof(AppSettingsData.HostedApis), (from, to) => to.HostedApis = HostedSwitches(from.HostedApis, to.HostedApis)),   // 2026-12-11: the switches, the target's keys left
                 (nameof(AppSettingsData.LlmOneLocalModel), (from, to) => to.LlmOneLocalModel = from.LlmOneLocalModel),
                 (nameof(AppSettingsData.DockerServerOneAtATime), (from, to) => to.DockerServerOneAtATime = from.DockerServerOneAtATime),
                 (nameof(AppSettingsData.EmbeddedIdleUnloadMinutes), (from, to) => to.EmbeddedIdleUnloadMinutes = from.EmbeddedIdleUnloadMinutes),   // 2026-11-16 (#44, the user's pick)

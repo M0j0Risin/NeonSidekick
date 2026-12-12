@@ -746,7 +746,7 @@ internal sealed partial class ChatScreen
         IReadOnlyList<ImageAttachment> images = [];
         if (!loop.DropPicturesNext)
         {
-            images = PlanReferences.ForRun(RalphFiles, path, body, step, effective.LlmPictureKeep, effective.LlmPictureMegabytes, ModelSeesPictures(), out string? unseen);
+            images = PlanReferences.ForRun(RalphFiles, path, body, step, effective.LlmPictureKeep, PictureMegabytes(effective), ModelSeesPictures(), out string? unseen);
             if (unseen is not null && loop.Pass == snapshot.StartPass)
             {
                 _transcript.Notice(unseen);

@@ -1266,6 +1266,14 @@ public sealed class AppSettingsData
     public Dictionary<string, LlmSamplingEntry>? LlmSampling { get; set; }
 
     /// <summary>
+    /// What <c>NEONSIDEKICK_LLM_SAMPLING</c> said for this launch (2026-12-11, the hosted-providers plan's section 6), set only on the effective
+    /// copy and never saved: a hosted provider takes only the model's own entry, never <c>*</c>, so the variable that <c>*</c> carries is kept
+    /// here for a model with no entry (<see cref="Llm.LlmSampling.Resolve(AppSettingsData, string?, bool, bool)"/>).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public LlmSamplingEntry? LlmSamplingVariable { get; set; }
+
+    /// <summary>
     /// Whether the <c>/sampling</c> pane may read a model's sampling defaults from its Hugging Face model card
     /// (2026-09-28, the user's call, off by default): when the server itself says nothing (vLLM, SGLang and LM Studio
     /// expose none; llama.cpp's <c>/props</c> and Ollama's <c>/api/show</c> do) and the model id reads as a repo
@@ -3681,6 +3689,19 @@ public sealed class AppSettingsData
 
     /// <summary>The <c>OpenAI-Project</c> header (2026-10-03, the user's ask); empty sends none, the key's own project then (a project key names it already). A reconnect. No variable.</summary>
     public string OpenAIApiProject { get; set; } = "";
+
+    // ─── Hosted APIs: Gemini, OpenRouter (2026-12-11) ──────────────────────────────
+
+    /// <summary>
+    /// The hosted providers' switches and keys (2026-12-11, the hosted-providers plan, the user's ask: Gemini and OpenRouter as first-class Frontier
+    /// servers, one <c>/settings</c> › Frontier tab each), by <see cref="Llm.Hosted.HostedProvider.Id"/> (<c>gemini</c>, <c>openrouter</c>; ignoring case).
+    /// A provider is offered in <c>/server</c> while its entry is on and its key reads (<see cref="Llm.Hosted.HostedProviders.Offered"/>), and its key
+    /// goes only to its own host (<see cref="Llm.ApiKeys.For"/>). Off and empty by default; unknown ids are kept and ignored; a null entry reads as
+    /// off with no key (<see cref="Settings.HostedApis.Get"/>). The keys are encrypted at rest (<see cref="SettingsSecrets.ProtectAtRest"/>) and the
+    /// whole property is redacted in diffs. <c>/profile reset</c> keeps each key and turns its switch off. Variables
+    /// <c>NEONSIDEKICK_&lt;ID&gt;_API</c> and <c>NEONSIDEKICK_&lt;ID&gt;_API_KEY</c> (<see cref="EnvironmentOverrides"/>).
+    /// </summary>
+    public Dictionary<string, HostedApiEntry>? HostedApis { get; set; }
 
     // ─── Claude Code server (2026-09-30) ───────────────────────────────────────────
 

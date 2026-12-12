@@ -20,7 +20,7 @@ namespace NeonSidekick.Llm;
 /// into <see cref="FunctionCallContent"/> — fully reassembled, one final update per call — so the
 /// turn loop never sees a fragment.</para>
 /// </summary>
-public sealed class OpenAICompatibleChatClient : IChatClient
+public sealed partial class OpenAICompatibleChatClient : IChatClient
 {
     /// <summary>Non-null only when this instance created its own transport, and must dispose it.</summary>
     private readonly HttpClient? _ownedHttpClient;
@@ -61,7 +61,11 @@ public sealed class OpenAICompatibleChatClient : IChatClient
     /// <param name="requestTimeout">Per-request ceiling, already interlocked by <see cref="LlmTimeouts.Resolve"/>.</param>
     /// <param name="httpClient">Optional transport. Tests pass one over a stub handler; it stays the caller's to dispose.</param>
     /// <param name="reasoningEstimate">How a reasoning count the server did not report is estimated (<see cref="ReasoningEstimates"/>), read at each request; null estimates nothing.</param>
-    public OpenAICompatibleChatClient(LlmEndpoint endpoint, TimeSpan requestTimeout, HttpClient? httpClient = null, Func<ReasoningEstimate>? reasoningEstimate = null)
+    /// <param name="hosted">A hosted provider's wire (2026-12-11, the hosted-providers plan's section 6): its request shape, response repairs and one
+    /// retry (<see cref="Hosted.HostedShape"/>); null for every other server.</param>
+    /// <param name="time">The clock the hosted wire's retry waits on; the system's when null.</param>
+    public OpenAICompatibleChatClient(LlmEndpoint endpoint, TimeSpan requestTimeout, HttpClient? httpClient = null, Func<ReasoningEstimate>? reasoningEstimate = null,
+        Hosted.HostedShape? hosted = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         if (string.IsNullOrWhiteSpace(endpoint.ModelId))
@@ -90,8 +94,14 @@ public sealed class OpenAICompatibleChatClient : IChatClient
             // and (b) multiplies the request ceiling: four attempts at 75 s each outlive the 90 s
             // turn budget the ceiling exists to stay under. A transient failure surfaces as a
             // Notice and the user resends; that is cheaper than a silent five-minute stall.
-            RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
+            RetryPolicy = hosted is null ? new ClientRetryPolicy(maxRetries: 0) : new Hosted.HostedRetry(hosted.Row, time),
         };
+
+        if (hosted is not null)
+        {
+            // Per call, outside the retry: only a successful response's content is swapped for a repairing reader (2026-12-11).
+            options.AddPolicy(new Hosted.HostedRepairPolicy(hosted.Row), PipelinePosition.PerCall);
+        }
 
         if (httpClient is not null)
         {
@@ -109,6 +119,8 @@ public sealed class OpenAICompatibleChatClient : IChatClient
         _wrapped = _innerClient.AsIChatClient();
         _http = httpClient ?? _ownedHttpClient!;
         _reasoningEstimate = reasoningEstimate;
+        _hosted = hosted;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <inheritdoc/>
@@ -117,6 +129,11 @@ public sealed class OpenAICompatibleChatClient : IChatClient
         ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        if (_hosted is not null)
+        {
+            return await HostedResponseAsync(messages, options, cancellationToken).ConfigureAwait(false);
+        }
+
         options = await WithTemplateEffortAsync(options, cancellationToken).ConfigureAwait(false);
         var response = await _wrapped.GetResponseAsync(WithReasoningBack(WithCallArguments(ConversationHistory.DocumentsAsText(messages)), PreservesThinking(options)), WithRawFields(options), cancellationToken).ConfigureAwait(false);
         if (response.Usage is { } usage)
@@ -148,6 +165,16 @@ public sealed class OpenAICompatibleChatClient : IChatClient
         ChatOptions? options = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        if (_hosted is not null)
+        {
+            await foreach (var hostedUpdate in HostedStreamingAsync(messages, options, cancellationToken).ConfigureAwait(false))
+            {
+                yield return hostedUpdate;
+            }
+
+            yield break;
+        }
+
         // This request's thinking (2026-09-29), for a reasoning count the server leaves out: the reasoning field's text,
         // and what a server left in <think> tags (a filter of its own that only watches; the update goes on unchanged).
         var thinking = new StringBuilder();

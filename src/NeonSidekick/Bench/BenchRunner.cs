@@ -37,14 +37,14 @@ public static class BenchRunner
 
     /// <summary>
     /// Runs <paramref name="tests"/> in order: <paramref name="onStart"/> before each (1-based index, count, test),
-    /// <paramref name="onDone"/> after. <paramref name="claudeApi"/> skips the tests that need <c>response_format</c>,
-    /// which the Anthropic API does not take.
+    /// <paramref name="onDone"/> after. <paramref name="noResponseFormat"/>, the server that takes no JSON schema
+    /// (<see cref="BenchText.NoResponseFormat"/>), skips the tests that need <c>response_format</c>; null runs them.
     /// </summary>
     public static async Task<IReadOnlyList<BenchResult>> RunAsync(
         Assistant assistant,
         IReadOnlyList<BenchTest> tests,
         BenchContext context,
-        bool claudeApi,
+        string? noResponseFormat,
         TimeProvider time,
         Action<int, int, BenchTest>? onStart,
         Action<BenchResult>? onDone,
@@ -59,7 +59,7 @@ public static class BenchRunner
         {
             cancellationToken.ThrowIfCancellationRequested();
             onStart?.Invoke(i + 1, tests.Count, tests[i]);
-            var result = await RunOneAsync(assistant, tests[i], context, claudeApi, time, cancellationToken).ConfigureAwait(false);
+            var result = await RunOneAsync(assistant, tests[i], context, noResponseFormat, time, cancellationToken).ConfigureAwait(false);
             results.Add(result);
             onDone?.Invoke(result);
         }
@@ -68,14 +68,14 @@ public static class BenchRunner
     }
 
     /// <summary>One test: skipped, asked and judged, or the request's failure as an error.</summary>
-    public static async Task<BenchResult> RunOneAsync(Assistant assistant, BenchTest test, BenchContext context, bool claudeApi, TimeProvider time, CancellationToken cancellationToken)
+    public static async Task<BenchResult> RunOneAsync(Assistant assistant, BenchTest test, BenchContext context, string? noResponseFormat, TimeProvider time, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(assistant);
         ArgumentNullException.ThrowIfNull(test);
         ArgumentNullException.ThrowIfNull(time);
-        if (claudeApi && test.NeedsResponseFormat)
+        if (noResponseFormat is not null && test.NeedsResponseFormat)
         {
-            return new BenchResult { Test = test.Id, Verdict = BenchVerdict.Skipped, Reason = BenchText.SkippedOnClaudeApi };
+            return new BenchResult { Test = test.Id, Verdict = BenchVerdict.Skipped, Reason = BenchText.Skipped(noResponseFormat) };
         }
 
         // No window, no window to fill (2026-11-27): the fallback-sized prompt passed, claiming a full window it never tried.

@@ -40,7 +40,22 @@ internal sealed partial class SettingsMenu
         }
 
         string stored = SettingsSecrets.Protect(submitted.Text.Trim(), out string? protectError);
-        if (field == SettingsField.OpenAIApiKey)
+        if (Llm.Hosted.HostedProviders.ByField(field) is { } hosted)
+        {
+            // 2026-12-11, the hosted-providers plan: a first key switches the provider on too, so the Connect rows need no second step.
+            if (protectError is not null)
+            {
+                Sink.Warning(Llm.Hosted.HostedText.KeyPlainWarning(hosted, protectError));
+            }
+
+            Apply(field, d =>
+            {
+                var entry = HostedApis.Get(d.HostedApis, hosted.Id);
+                bool first = string.IsNullOrWhiteSpace(entry.Key) && stored.Length > 0;
+                d.HostedApis = HostedApis.With(d.HostedApis, hosted.Id, entry with { Key = stored.Length > 0 ? stored : null, On = entry.On || first });
+            });
+        }
+        else if (field == SettingsField.OpenAIApiKey)
         {
             if (protectError is not null)
             {

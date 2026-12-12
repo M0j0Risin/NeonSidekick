@@ -35,6 +35,23 @@ public sealed class SettingsImportFixupsTests
     }
 
     [Fact]
+    public void AHostedProvidersUnreadableKey_IsDropped_ItsSwitchKept()
+    {
+        // 2026-12-11, the hosted-providers plan: reported once, as the saved servers' keys are; a readable key stays as it is.
+        var (root, reset) = Apply("""{ "HostedApis": { "gemini": { "On": true, "Key": "dpapi:AAAA" }, "openrouter": { "On": true, "Key": "dpapi:BBBB" }, "x": null } }""", Context());
+
+        Assert.Null(root["HostedApis"]!["gemini"]!["Key"]);
+        Assert.True((bool)root["HostedApis"]!["gemini"]!["On"]!);
+        Assert.Null(root["HostedApis"]!["openrouter"]!["Key"]);
+        Assert.Equal(["HostedApis"], reset);
+        Assert.Equal("Gemini and OpenRouter API keys", App.SettingsTransferText.SettingLabel("HostedApis"));
+
+        var (kept, none) = Apply("""{ "HostedApis": { "gemini": { "On": true, "Key": "dpapi:AAAA" } } }""", Context(reveal: _ => "k"));
+        Assert.Equal("dpapi:AAAA", (string?)kept["HostedApis"]!["gemini"]!["Key"]);
+        Assert.Empty(none);
+    }
+
+    [Fact]
     public void ASavedServersUnreadableKey_IsDropped_TheEntryKept()
     {
         // 2026-12-09 (Item #6): the entry comes back with its URL and name, keyless; a readable key and a keyless entry stay as they are.

@@ -94,9 +94,9 @@ Elsewhere:
 
 | Command | What it does |
 |---|---|
-| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *⚙️ Manage servers…* ends the Self-hosted list (add a server there), *📦 Manage catalog…* the Embedded list, *🐳 Manage containers…* the Docker list (*Docker server containers*). A word picks that kind; Docker servers are Windows only. |
+| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, found ones, the Anthropic, OpenAI, Gemini and OpenRouter APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *⚙️ Manage servers…* ends the Self-hosted list (add a server there), *📦 Manage catalog…* the Embedded list, *🐳 Manage containers…* the Docker list (*Docker server containers*). A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
-| `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. |
+| `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. On Gemini and OpenRouter, the highlighted model's price and context window show under the list. |
 | `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
 | `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
 | `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*LLM reasoning*). |
@@ -122,7 +122,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile reset [<name>] [--all]` | Resets a profile to the defaults, keeping its URLs, paths, keys, avatars and session retention (and *Embedded servers enabled* with an embedded URL, *Docker servers enabled* with a chosen container's) unless `--all`. |
 | `/profile push\|pull <name>` | Copies every setting but the working directory and session retention; a pull clears the conversation. |
 | `/profile push\|pull keys <name>` | Copies the API keys, the LLM server keys among them (merged by URL); one the source lacks is cleared in the target, one set only by a variable isn't copied. |
-| `/profile push\|pull servers <name>` | Replaces the target's server settings (server, model, reasoning, sampling, one local model, the Embedded, Docker, Anthropic and OpenAI tabs but the keys). |
+| `/profile push\|pull servers <name>` | Replaces the target's server settings (server, model, reasoning, sampling, one local model, the Embedded, Docker, Anthropic, OpenAI, Gemini and OpenRouter tabs but the keys). |
 | `/profile push\|pull homeassistant <name>` | Replaces the target's Home Assistant settings (API key included) and home bar. |
 | `/profile push\|pull toolbar <name>`, `/profile push\|pull perfbar <name>`, `/profile push\|pull statusbar <name>`, `/profile push\|pull barorder <name>` | Replaces the target's toolbar, performance bar or Status bar setup, or the bars' order. |
 | `/profile push\|pull allowed <name> [overwrite]`, `/profile push\|pull policestrings <name> [overwrite]` | Copies *Shell allowed commands* or *Shell police forbidden*. |
@@ -660,7 +660,7 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 | `saturation` | Context Saturation (Window Capacity) | the server accepts a prompt that fills the whole context window; skipped when the context window is unknown |
 
 * `/bench reasoning`, `structured` and `long` run a group (saturation is in none); `/bench all` runs everything, saturation last. Alone, `/bench` lists the tests and their last verdicts at the current reasoning level.
-* A test sends only its own messages (no system prompt, history or tools); the structured tests are skipped over the Anthropic API. Nothing enters the conversation.
+* A test sends only its own messages (no system prompt, history or tools); the structured tests are skipped over the Anthropic API, and on OpenRouter for a model that takes no JSON schema. Nothing enters the conversation.
 * The last 50 runs are saved in the profile's `tests.json`. `/usage bench` shows the recent runs, and its ▷ run starts one; `/bench forget` or Del on the Bench tab deletes them.
 
 ### Imagine options

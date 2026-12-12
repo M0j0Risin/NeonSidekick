@@ -82,7 +82,7 @@ internal sealed partial class ChatScreen
             return length > BrowserPdfReader.MaxBytes ? PdfText.TooBigToAttachAsText(name, length) : null;
         }
 
-        long cap = AttachWireCap(_effective().LlmPictureMegabytes);
+        long cap = AttachWireCap(PictureMegabytes(_effective()));
         return (length + 2) / 3 * 4 > cap ? PdfText.TooBigToAttach(name, length, cap * 3 / 4) : null;
     }
 
@@ -154,7 +154,7 @@ internal sealed partial class ChatScreen
         var baseUrl = _session.Endpoint?.BaseUrl;
         bool takesPdf = TakesPdf();
         long total = images.Sum(i => SentBytes(i, takesPdf));
-        long cap = AttachWireCap(_effective().LlmPictureMegabytes);
+        long cap = AttachWireCap(PictureMegabytes(_effective()));
         if (total > cap)
         {
             return (null, PdfText.TooBigToAttach(string.Join(", ", documents.Select(d => Path.GetFileName(d.Path))), total * 3 / 4, cap * 3 / 4));
@@ -203,8 +203,14 @@ internal sealed partial class ChatScreen
         return (ready, null);
     }
 
-    /// <summary>Whether the chat's endpoint takes a PDF itself (a hosted API); every other one is sent its text (<see cref="PictureBudget.DocumentsAsText"/>).</summary>
-    private bool TakesPdf() => ApiKeys.IsHostedApi(_session.Endpoint?.BaseUrl);
+    /// <summary>
+    /// Whether the chat's endpoint takes a PDF itself (the Anthropic API, the OpenAI API, Gemini: <see cref="ApiKeys.TakesDocuments"/> since 2026-12-11,
+    /// any hosted API until then); every other one, OpenRouter's compatible client among them, is sent its text (<see cref="PictureBudget.DocumentsAsText"/>).
+    /// </summary>
+    /// <summary><c>LLM picture megabytes</c> for the server in use, lowered to its provider's own limit (<see cref="PictureBudget.MegabytesFor(Settings.AppSettingsData, Uri?)"/>, 2026-12-11).</summary>
+    private int PictureMegabytes(Settings.AppSettingsData effective) => PictureBudget.MegabytesFor(effective, _session.Endpoint?.BaseUrl);
+
+    private bool TakesPdf() => ApiKeys.TakesDocuments(_session.Endpoint?.BaseUrl);
 
     /// <summary>
     /// What one attachment weighs on the wire, as <see cref="PictureBudget.WireBytes"/> weighs it: base64 for a picture and for a PDF sent as

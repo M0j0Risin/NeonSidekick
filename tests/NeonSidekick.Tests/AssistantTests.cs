@@ -4486,6 +4486,7 @@ public class AssistantTests
     {
         var (client, history, assistant) = Build(new AIFunction[] { new EchoTool() });
         assistant.ThinkingInFlightOnly = true;
+        assistant.SignedThinking = true;   // 2026-12-11: the shrink keys on the signed wire
         assistant.ContextGuard = new Assistant.TurnContextGuard(10_000, 98, ToolCompactMode.Prune);
         client.Enqueue(FakeChatClient.Call("c1", "echo", EchoArgs(LongText(9000))), FakeChatClient.Usage(500, 10));
         client.EnqueueText("unused");

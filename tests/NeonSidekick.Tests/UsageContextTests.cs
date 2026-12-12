@@ -535,7 +535,9 @@ public class UsageContextTests
         Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://gpu-box:8000/v1"), null));
         Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://gpu-box.local:8000/v1"), null));
         Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("https://gpu.tail1234.ts.net/v1"), null));
-        Assert.Equal("openrouter.ai", UsageText.ServerWordFor(new Uri("https://OpenRouter.ai/api/v1"), null));
+        Assert.Equal("api.example.com", UsageText.ServerWordFor(new Uri("https://API.example.com/v1"), null));
+        Assert.Equal("OpenRouter", UsageText.ServerWordFor(new Uri("https://OpenRouter.ai/api/v1"), null));   // a Frontier provider by its name (2026-12-11)
+        Assert.Equal("Gemini", UsageText.ServerWordFor(new Uri("https://generativelanguage.googleapis.com/v1beta"), null));
         Assert.Equal("embedded", UsageText.ServerWordFor(NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.BaseUrl, "ignored"));
         var docker = NeonSidekick.Docker.DockerEndpoint.BaseUrl("sglang_a");
         Assert.Equal("Docker · sglang", UsageText.ServerWordFor(docker, "sglang"));

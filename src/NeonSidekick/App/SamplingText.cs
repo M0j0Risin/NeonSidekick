@@ -73,6 +73,12 @@ public static class SamplingText
     /// <summary>The caption while the OpenAI API is the server (2026-10-03): its client sends none of these. Pinned.</summary>
     public const string OpenAIApiCaption = "The OpenAI API ignores sampling; these apply to local servers.";
 
+    /// <summary>The caption while Gemini's own API is the server (2026-12-11): its client sends none of these. Pinned.</summary>
+    public const string GeminiCaption = "Google Gemini ignores sampling; these apply to local servers.";
+
+    /// <summary>The all-models tab's caption while OpenRouter is the server (2026-12-11): only a model's own tab is sent there. Pinned.</summary>
+    public const string OpenRouterAnyCaption = "OpenRouter takes only a model's own tab; this one isn't sent there.";
+
     /// <summary>The label column: the longest row name plus two cells.</summary>
     public static readonly int LabelWidth = SamplingField.All.Select(f => f.Wire.Length).Append(ExtraRowName.Length).Max() + 2;
 

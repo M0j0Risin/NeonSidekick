@@ -104,12 +104,21 @@ public class SentEstimateTests
     }
 
     [Theory]
-    [InlineData("http://localhost:8080/v1", false)]
-    [InlineData("https://api.anthropic.com/v1", true)]
-    [InlineData("https://api.openai.com/v1", true)]
-    public void InFlightOnlyWire_IsTheAnthropicAndOpenAIApis(string url, bool inFlightOnly)
+    [InlineData("http://localhost:8080/v1", null, Assistant.ThinkingWire.Setting)]
+    [InlineData("https://api.anthropic.com/v1", null, Assistant.ThinkingWire.InFlightOnly)]
+    [InlineData("https://api.openai.com/v1", null, Assistant.ThinkingWire.InFlightOnly)]
+    [InlineData("https://openrouter.ai/api/v1", "google/gemini-3.8-flash", Assistant.ThinkingWire.InFlightOnly)]
+    [InlineData("https://openrouter.ai/api/v1", "deepseek/deepseek-v4.1-flash", Assistant.ThinkingWire.EveryTurn)]
+    [InlineData("https://generativelanguage.googleapis.com/v1", "gemini-3.8-flash", Assistant.ThinkingWire.EveryTurn)]
+    public void TheThinkingWire_IsTheServersAndModels(string url, string? model, Assistant.ThinkingWire expected)
     {
-        Assert.Equal(inFlightOnly, Assistant.InFlightOnlyWire(new Uri(url)));
+        Assert.Equal(expected, Assistant.ThinkingWireFor(new Uri(url), model));
+        Assert.Equal(expected != Assistant.ThinkingWire.Setting, Assistant.SignedWire(new Uri(url)));
+        Assert.Equal(expected == Assistant.ThinkingWire.EveryTurn || (expected == Assistant.ThinkingWire.Setting), Assistant.EarlierThinkingSentFor(new Uri(url), model, preserve: true));
+        var assistant = NewAssistant(new FakeChatClient());
+        assistant.PreserveThinking = false;
+        assistant.SetWire(new Uri(url), model);
+        Assert.Equal(expected == Assistant.ThinkingWire.EveryTurn, assistant.EarlierThinkingSent);   // an every-turn wire whatever the setting says
     }
 
     [Fact]

@@ -15,8 +15,34 @@ public static partial class BenchText
     /// <summary>The argument words, as the usage names them.</summary>
     public const string Usage = "Usage: /bench <test | reasoning | structured | long | all> — /bench alone lists the tests; /bench forget deletes saved runs";
 
+    /// <summary>The reason on a structured-output test skipped where the server or model takes no JSON schema (2026-12-11: OpenRouter's too). Pinned.</summary>
+    public static string Skipped(string server) => "skipped: " + server + " takes no response_format";
+
+    /// <summary>The Anthropic API, as the skip names it.</summary>
+    public const string ClaudeApiName = "the Anthropic API";
+
+    /// <summary>A model on OpenRouter whose parameters lack <c>structured_outputs</c>, as the skip names it.</summary>
+    public const string OpenRouterModelName = "this model on OpenRouter";
+
     /// <summary>The reason on a structured-output test skipped over the Anthropic API.</summary>
-    public const string SkippedOnClaudeApi = "skipped: the Anthropic API takes no response_format";
+    public static readonly string SkippedOnClaudeApi = Skipped(ClaudeApiName);
+
+    /// <summary>
+    /// The server that takes no JSON schema at <paramref name="endpoint"/>, as the skip names it, or null: the Anthropic API, and on OpenRouter a
+    /// model whose <c>supported_parameters</c> lacks <c>structured_outputs</c> (unknown counts as taking one).
+    /// </summary>
+    public static string? NoResponseFormat(Llm.LlmEndpoint endpoint)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        if (Llm.Anthropic.ClaudeApi.IsClaudeApi(endpoint.BaseUrl))
+        {
+            return ClaudeApiName;
+        }
+
+        return Llm.Hosted.HostedProviders.For(endpoint.BaseUrl) is { Wire: Llm.Hosted.HostedWire.Compatible } && !Llm.Hosted.HostedShape.TakesSchema(endpoint.HostedFacts)
+            ? OpenRouterModelName
+            : null;
+    }
 
     /// <summary>The Bench tab's line when nothing is saved.</summary>
     public const string NoRuns = "No saved test runs yet: /bench <name> runs one.";

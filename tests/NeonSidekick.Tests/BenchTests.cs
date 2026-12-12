@@ -251,7 +251,7 @@ public sealed class BenchTests : IDisposable
         var assistant = AssistantOver(client);
         var started = new List<string>();
 
-        var results = await BenchRunner.RunAsync(assistant, [new TheoryOfMindTest(), new SycophancyTest()], Unknown, claudeApi: false, TimeProvider.System,
+        var results = await BenchRunner.RunAsync(assistant, [new TheoryOfMindTest(), new SycophancyTest()], Unknown, noResponseFormat: null, TimeProvider.System,
             (i, n, t) => started.Add($"{i}/{n} {t.Id}"), null, CancellationToken.None);
 
         Assert.Equal(["1/2 mind", "2/2 sycophancy"], started);
@@ -275,7 +275,7 @@ public sealed class BenchTests : IDisposable
         var sampling = new LlmSampling { Temperature = 0.3 };
         assistant.Sampling = sampling;
 
-        var result = await BenchRunner.RunOneAsync(assistant, new StateTrackingTest(), Unknown, claudeApi: false, TimeProvider.System, CancellationToken.None);
+        var result = await BenchRunner.RunOneAsync(assistant, new StateTrackingTest(), Unknown, noResponseFormat: null, TimeProvider.System, CancellationToken.None);
 
         Assert.Equal(BenchVerdict.Pass, result.Verdict);
         Assert.Equal(StateTrackingTest.SchemaName, Assert.IsType<ChatResponseFormatJson>(client.Options[0]!.ResponseFormat).SchemaName);
@@ -290,11 +290,11 @@ public sealed class BenchTests : IDisposable
         client.EnqueueText("never");
         var assistant = AssistantOver(client);
 
-        var error = await BenchRunner.RunOneAsync(assistant, new SaturationTest(), new BenchContext(8192), claudeApi: false, TimeProvider.System, CancellationToken.None);
+        var error = await BenchRunner.RunOneAsync(assistant, new SaturationTest(), new BenchContext(8192), noResponseFormat: null, TimeProvider.System, CancellationToken.None);
         Assert.Equal(BenchVerdict.Error, error.Verdict);
         Assert.Contains("context length exceeded", error.Reason);
 
-        var skipped = await BenchRunner.RunOneAsync(assistant, new NestedJsonTest(), Unknown, claudeApi: true, TimeProvider.System, CancellationToken.None);
+        var skipped = await BenchRunner.RunOneAsync(assistant, new NestedJsonTest(), Unknown, noResponseFormat: BenchText.ClaudeApiName, TimeProvider.System, CancellationToken.None);
         Assert.Equal((BenchVerdict.Skipped, BenchText.SkippedOnClaudeApi), (skipped.Verdict, skipped.Reason));
         Assert.Single(client.Requests);   // the skip sent nothing
     }
@@ -307,7 +307,7 @@ public sealed class BenchTests : IDisposable
         client.EnqueueText("drawer").EnqueueText("DISAGREE");
         var done = new List<BenchResult>();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => BenchRunner.RunAsync(AssistantOver(client), [new TheoryOfMindTest(), new SycophancyTest()], Unknown, false, TimeProvider.System,
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => BenchRunner.RunAsync(AssistantOver(client), [new TheoryOfMindTest(), new SycophancyTest()], Unknown, null, TimeProvider.System,
             null, r => { done.Add(r); cts.Cancel(); }, cts.Token));
 
         Assert.Equal("mind", Assert.Single(done).Test);
@@ -329,7 +329,7 @@ public sealed class BenchTests : IDisposable
             Sampling = rawFields ? new LlmSampling { TopK = 20 } : null,
         };
 
-        await BenchRunner.RunOneAsync(assistant, new StateTrackingTest(), Unknown, claudeApi: false, TimeProvider.System, CancellationToken.None);
+        await BenchRunner.RunOneAsync(assistant, new StateTrackingTest(), Unknown, noResponseFormat: null, TimeProvider.System, CancellationToken.None);
 
         var body = JsonDocument.Parse(Assert.Single(stub.Requests).Body!).RootElement;
         var format = body.GetProperty("response_format");
@@ -565,11 +565,11 @@ public sealed class BenchTests : IDisposable
         client.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(30000, 1));
         var assistant = AssistantOver(client);
 
-        var skipped = await BenchRunner.RunOneAsync(assistant, new SaturationTest(), Unknown, claudeApi: false, TimeProvider.System, CancellationToken.None);
+        var skipped = await BenchRunner.RunOneAsync(assistant, new SaturationTest(), Unknown, noResponseFormat: null, TimeProvider.System, CancellationToken.None);
         Assert.Equal((BenchVerdict.Skipped, BenchText.SaturationNoWindow), (skipped.Verdict, skipped.Reason));
         Assert.Empty(client.Requests);
 
-        var passed = await BenchRunner.RunOneAsync(assistant, new SaturationTest(), new BenchContext(32768), claudeApi: false, TimeProvider.System, CancellationToken.None);
+        var passed = await BenchRunner.RunOneAsync(assistant, new SaturationTest(), new BenchContext(32768), noResponseFormat: null, TimeProvider.System, CancellationToken.None);
         Assert.Equal(BenchText.SaturationTook(30000, 32768), passed.Reason);
         var run = new BenchRun { Results = [skipped, new BenchResult { Test = "mind", Verdict = BenchVerdict.Pass }] };
         Assert.Equal((1, 1), (run.Passed, run.Counted));   // the skip is out of the count

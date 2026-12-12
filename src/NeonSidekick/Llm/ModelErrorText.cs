@@ -18,8 +18,19 @@ public static class ModelErrorText
     /// <summary>What to do about a server that cannot be reached. Pinned.</summary>
     public const string UnreachableNextStep = "/server picks another; /settings › Client › LLM › LLM URL changes it.";
 
-    /// <summary>What to do about a refused key. Pinned.</summary>
-    public const string KeyNextStep = "/settings › Local › Self-hosted › LLM servers sets the server's key (/settings › Frontier › Anthropic or OpenAI for theirs).";
+    /// <summary>
+    /// What to do about a refused key, the Frontier tabs named from the table (2026-12-11, the hosted-providers plan): "Anthropic, OpenAI,
+    /// Gemini or OpenRouter". Pinned.
+    /// </summary>
+    public static readonly string KeyNextStep = "/settings › Local › Self-hosted › LLM servers sets the server's key (/settings › Frontier › "
+        + FrontierTabs() + " for theirs).";
+
+    private static string FrontierTabs()
+    {
+        var tabs = new List<string> { "Anthropic", "OpenAI" };
+        tabs.AddRange(Llm.Hosted.HostedProviders.All.Select(row => row.Title));
+        return string.Join(", ", tabs.Take(tabs.Count - 1)) + " or " + tabs[^1];
+    }
 
     /// <summary>What to do about a model the server does not have. Pinned.</summary>
     public const string ModelNextStep = "/model picks one the server lists.";
@@ -51,6 +62,16 @@ public static class ModelErrorText
                 where ??= Where(http.Message);
             }
 
+            if (current is Llm.Hosted.HostedApiException hosted)
+            {
+                return HostedLine(hosted);
+            }
+
+            if (current is Llm.Gemini.GeminiApiException gemini)
+            {
+                return GeminiLine(gemini);
+            }
+
             if (EndedEarly(current))
             {
                 return Unreachable(where, "the connection was dropped");
@@ -71,9 +92,21 @@ public static class ModelErrorText
             if (current is ClientResultException { Status: > 0 } failed)
             {
                 string detail = Assistant.ServerDetail(failed) ?? "HTTP " + failed.Status.ToString(CultureInfo.InvariantCulture);
+                string body = failed.GetRawResponse()?.Content?.ToString() ?? "";
+                if (failed.Status == 404 && Llm.Hosted.HostedText.DataPolicyTexts.Any(t => body.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return Llm.Hosted.HostedText.PrivateNoProvider(detail);
+                }
+
+                if (failed.Status == 429 && FreeLimit(failed, body, detail) is { } limit)
+                {
+                    return limit;
+                }
+
                 return failed.Status switch
                 {
                     401 or 403 => "The LLM server refused the key (" + detail + "). " + KeyNextStep,
+                    402 => Llm.Hosted.HostedText.NoCredit(detail),
                     404 => "The LLM server has no such model or endpoint (" + detail + "). " + ModelNextStep,
                     429 => "The LLM server is limiting requests (" + detail + "); wait a moment and send again.",
                     >= 500 and < 600 => "The LLM server failed on its side (" + detail + "); send again, or " + UnreachableNextStep,
@@ -83,6 +116,92 @@ public static class ModelErrorText
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// A hosted provider's own failure (2026-12-11, the hosted-providers plan's section 7): a refused key names only its tab, OpenRouter's 403 is
+    /// moderation or the key's own limit (no key step), a 402 is not enough credit for this request, the rest by status.
+    /// </summary>
+    private static string HostedLine(Llm.Hosted.HostedApiException hosted)
+    {
+        var row = Llm.Hosted.HostedProviders.ById(hosted.ProviderId);
+        string detail = hosted.Detail.Length > 0 ? hosted.Detail : "HTTP " + hosted.Status.ToString(CultureInfo.InvariantCulture);
+        return hosted.Status switch
+        {
+            401 when row is not null => Llm.Hosted.HostedText.KeyRefused(row, detail),
+            403 when row is { Wire: Llm.Hosted.HostedWire.Compatible } => Llm.Hosted.HostedText.Forbidden(row, detail),
+            401 or 403 => "The LLM server refused the key (" + detail + "). " + KeyNextStep,
+            402 => Llm.Hosted.HostedText.NoCredit(detail),
+            429 => "The LLM server is limiting requests (" + detail + "); wait a moment and send again.",
+            _ => Llm.Hosted.HostedText.Failed(row, detail),
+        };
+    }
+
+    /// <summary>
+    /// Gemini's own failure (2026-12-11, the hosted-providers plan's section 11): a bad key (a 400 <c>API_KEY_INVALID</c> as often as a 401) names
+    /// its tab, a 403 the key's project, a model with no free quota, a spent quota, a busy model, a model the key can't use, a blocked reply, a
+    /// refused schema; the rest in Google's words.
+    /// </summary>
+    private static string GeminiLine(Llm.Gemini.GeminiApiException gemini)
+    {
+        string detail = gemini.Detail.Length > 0 ? gemini.Detail : Llm.Gemini.GeminiChatClient.Status(gemini);
+        if (gemini.KeyRefused)
+        {
+            return Llm.Gemini.GeminiApiText.KeyRefused(detail);
+        }
+
+        if (gemini.NoFreeQuota)
+        {
+            return Llm.Gemini.GeminiApiText.NoFreeQuota;
+        }
+
+        if (gemini.Blocked)
+        {
+            return Llm.Gemini.GeminiApiText.Blocked(gemini.ErrorType);
+        }
+
+        if (gemini.ErrorType == "quota_exceeded")
+        {
+            return Llm.Gemini.GeminiApiText.QuotaSpent(detail);
+        }
+
+        if (gemini.Status == 400 && detail.Contains("schema", StringComparison.OrdinalIgnoreCase))
+        {
+            return Llm.Gemini.GeminiApiText.SchemaRefused(detail);
+        }
+
+        return gemini.Status switch
+        {
+            402 => Llm.Hosted.HostedText.NoCredit(detail),
+            403 => Llm.Gemini.GeminiApiText.Forbidden(detail),
+            404 => Llm.Gemini.GeminiApiText.NoModel(detail),
+            429 => "The LLM server is limiting requests (" + detail + "); wait a moment and send again.",
+            >= 500 and < 600 => Llm.Gemini.GeminiApiText.Busy(detail),
+            _ => Llm.Hosted.HostedText.Failed(Llm.Hosted.HostedProviders.Gemini, detail),
+        };
+    }
+
+    /// <summary>OpenRouter's free-model limits and a provider's shared pool, read from a 429's body; null for any other 429.</summary>
+    private static string? FreeLimit(ClientResultException failed, string body, string detail)
+    {
+        var response = failed.GetRawResponse();
+        string? reset = null, remaining = null, date = null;
+        response?.Headers.TryGetValue("X-RateLimit-Reset", out reset);
+        response?.Headers.TryGetValue("X-RateLimit-Remaining", out remaining);
+        response?.Headers.TryGetValue("Date", out date);
+        var refusal = Llm.Hosted.HostedRefusal.Parse(429, body, reset, remaining);
+        var now = DateTimeOffset.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : DateTimeOffset.UtcNow;
+        if (refusal.FreeDayAt(now))
+        {
+            return Llm.Hosted.HostedText.FreeDay(refusal.Reset);
+        }
+
+        if (refusal.FreeMinute)
+        {
+            return Llm.Hosted.HostedText.FreeMinute(refusal.Reset is { } r && r > now ? r - now : null);
+        }
+
+        return refusal.SharedPool ? "The LLM server is limiting requests (" + detail + ")." + Llm.Hosted.HostedText.SharedPool : null;
     }
 
     /// <summary>
@@ -124,8 +243,13 @@ public static class ModelErrorText
                     return anthropic.Status > 0
                         ? TransientStatus(anthropic.Status, anthropic.ErrorType)
                         : anthropic.ErrorType is "overloaded_error" or "api_error" or "rate_limit_error";
+                case NeonSidekick.Llm.Hosted.HostedApiException hosted:
+                    return hosted.IsTransient;
+                case NeonSidekick.Llm.Gemini.GeminiApiException gemini:
+                    return gemini.IsTransient;
                 case IOException io when io.Message is NeonSidekick.Llm.OpenAIPlatform.OpenAIApiChatClient.StreamCutMessage
-                    or NeonSidekick.Llm.Anthropic.AnthropicChatClient.StreamCutMessage:
+                    or NeonSidekick.Llm.Anthropic.AnthropicChatClient.StreamCutMessage or NeonSidekick.Llm.Hosted.HostedRepairStream.StreamCutMessage
+                    or NeonSidekick.Llm.Gemini.GeminiApiText.StreamCut:
                     return true;
             }
         }

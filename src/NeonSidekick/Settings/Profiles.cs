@@ -632,7 +632,24 @@ public static class Profiles
         nameof(AppSettingsData.SessionRetentionDays),
         nameof(AppSettingsData.LlmServers),
         nameof(AppSettingsData.LlmServersPendingKey),
+        nameof(AppSettingsData.HostedApis),
     };
+
+    /// <summary>The hosted providers' entries a plain reset keeps: every key as stored, every switch off (2026-12-11); null for none.</summary>
+    internal static Dictionary<string, HostedApiEntry>? KeptHostedApis(IReadOnlyDictionary<string, HostedApiEntry>? from)
+    {
+        if (HostedApis.Copy(from) is not { } copy)
+        {
+            return null;
+        }
+
+        foreach (string id in copy.Keys.ToList())
+        {
+            copy[id] = copy[id] with { On = false };
+        }
+
+        return copy;
+    }
 
     /// <summary>Copies <see cref="ResetKeptSettings"/> from <paramref name="from"/> onto <paramref name="to"/>, one by one (no reflection under AOT). The keys go as stored, protected or not.</summary>
     internal static void KeepOnReset(AppSettingsData from, AppSettingsData to)
@@ -670,6 +687,9 @@ public static class Profiles
         // 2026-12-09, Item #6: the saved LLM servers and their keys describe this machine's servers, as the URL does; the pending key with them.
         to.LlmServers = from.LlmServers is null ? null : [.. from.LlmServers];
         to.LlmServersPendingKey = from.LlmServersPendingKey;
+        // 2026-12-11, the hosted-providers plan: each hosted provider's key kept with its switch off, as a plain reset keeps the OpenAI API's key
+        // but not its switch.
+        to.HostedApis = KeptHostedApis(from.HostedApis);
         // The embedded switch with a kept embedded URL (2026-10-22, a review: off by default since 2026-10-21, so a reset kept the URL and model and
         // took the switch away, and the saved URL then read as none — the failure the kept settings are for). Not one of ResetKeptSettings: it
         // follows the URL.

@@ -177,6 +177,10 @@ public static partial class HelpSettings
         SettingsField.OpenAIApiOrganization => "The organization requests are billed to, for an account in several. Empty uses the key's default organization.",
         SettingsField.OpenAIApiProject => "The project requests are billed to. Empty sends none; a project key already names its project.",
 
+        // /settings › Frontier › Gemini and › OpenRouter (2026-12-11, the hosted-providers plan)
+        SettingsField.GeminiApi or SettingsField.OpenRouterApi => Llm.Hosted.HostedText.EnabledBand(Llm.Hosted.HostedProviders.ByField(field)!),
+        SettingsField.GeminiApiKey or SettingsField.OpenRouterApiKey => Llm.Hosted.HostedText.KeyBand(Llm.Hosted.HostedProviders.ByField(field)!),
+
         // /settings › Agents › Advisors
         SettingsField.Advisors => "Lets the model ask an advisor (another profile, on its own server and model) for advice. /advisor asks one yourself either way.",
         SettingsField.AdvisorList => "The advisors: other profiles, each with a role and a line on when to ask it. Enter opens the list: add one, from a profile or a template, or change one; Space there switches one off.",

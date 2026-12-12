@@ -129,7 +129,7 @@ public class LiveLlmTests
         var assistant = new Assistant(client, new ConversationHistory(Assistant.DefaultSystemPrompt), new LlmTimeouts(TimeSpan.FromSeconds(180), TimeSpan.FromSeconds(240)));
         var tests = Bench.BenchCatalog.All.Where(t => !t.SizedToWindow).ToList();   // no window-filling prompt (WindowCapacity since 2026-11-27)
 
-        var results = await Bench.BenchRunner.RunAsync(assistant, tests, new Bench.BenchContext(null), claudeApi: false, TimeProvider.System, null, null, CancellationToken.None);
+        var results = await Bench.BenchRunner.RunAsync(assistant, tests, new Bench.BenchContext(null), noResponseFormat: null, TimeProvider.System, null, null, CancellationToken.None);
 
         Assert.Equal(tests.Count, results.Count);
         Assert.All(results, r => Assert.True(r.Verdict is Bench.BenchVerdict.Pass or Bench.BenchVerdict.Fail, r.Test + ": " + r.Reason));

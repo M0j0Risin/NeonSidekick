@@ -991,7 +991,7 @@ public static partial class ConversationCompactor
             if (stubbed is not null)
             {
                 rebuilt ??= new List<AIContent>(contents);
-                rebuilt[i] = new FunctionCallContent(call.CallId, call.Name, stubbed) { InformationalOnly = call.InformationalOnly };
+                rebuilt[i] = new FunctionCallContent(call.CallId, call.Name, stubbed) { InformationalOnly = call.InformationalOnly, AdditionalProperties = call.AdditionalProperties };   // Gemini's marks ride here (2026-12-11)
             }
         }
 

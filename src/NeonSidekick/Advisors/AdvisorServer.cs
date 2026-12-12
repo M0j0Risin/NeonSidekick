@@ -47,6 +47,7 @@ public static class AdvisorServer
         : NeonSidekick.Docker.DockerEndpoint.IsDocker(url) ? Docker
         : Llm.Anthropic.ClaudeApi.IsClaudeApi(url) ? Anthropic
         : Llm.OpenAIPlatform.OpenAIApi.IsOpenAIApi(url) ? OpenAI
+        : Llm.Hosted.HostedProviders.For(url) is { } hosted ? hosted.Id   // gemini, openrouter (2026-12-11, the hosted-providers plan)
         : string.IsNullOrWhiteSpace(url) ? Scan
         : Http;
 

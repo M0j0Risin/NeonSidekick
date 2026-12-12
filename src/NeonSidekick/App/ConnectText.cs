@@ -27,7 +27,14 @@ public static class ConnectText
 
     public const string OpenAILabel = "Use the OpenAI API";
 
-    /// <summary>The two hosted APIs' note.</summary>
+    /// <summary>A hosted provider's row (2026-12-11, the hosted-providers plan): <c>Use Gemini</c>, <c>Use OpenRouter</c>.</summary>
+    public static string Use(Llm.Hosted.HostedProvider row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return "Use " + row.Title;
+    }
+
+    /// <summary>The hosted APIs' note.</summary>
     public const string ApiNote = "your API key, billed per message";
 
     public const string ClaudeCliLabel = "Use Claude Code";

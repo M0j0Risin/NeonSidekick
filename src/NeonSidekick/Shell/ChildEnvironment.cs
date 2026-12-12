@@ -149,6 +149,8 @@ public static class ChildEnvironment
         EnvironmentOverrides.LlmApiKeyVariable,
         EnvironmentOverrides.AnthropicApiKeyVariable,
         EnvironmentOverrides.OpenAIApiKeyVariable,
+        EnvironmentOverrides.GeminiApiKeyVariable,       // 2026-12-11, the hosted-providers plan
+        EnvironmentOverrides.OpenRouterApiKeyVariable,
         EnvironmentOverrides.HomeAssistantTokenVariable,
         EnvironmentOverrides.YouTubeApiKeyVariable,
         EnvironmentOverrides.BraveApiKeyVariable,

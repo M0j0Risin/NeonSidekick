@@ -61,14 +61,18 @@ public sealed class LlmEndpointProbe
         CandidatePorts.Select(p => new Uri("http://127.0.0.1:" + p.ToString(CultureInfo.InvariantCulture) + "/v1")).ToArray();
 
     private readonly HttpClient _http;
+    private readonly HttpClient _hostedHttp;
     private readonly Func<LanHosts> _lanHosts;
 
     /// <param name="http">The transport; tests pass one over a stub handler. The probe applies its own per-call timeout.</param>
     /// <param name="timeout">Per-call ceiling; defaults to <see cref="DefaultTimeout"/>. Tests shorten it.</param>
     /// <param name="lanHosts">The other machines on the network, asked only under <see cref="ScanScope.Remote"/> / <see cref="ScanScope.Both"/>; defaults to <see cref="LanHosts.Discover"/>. Tests pass a fixed list.</param>
-    public LlmEndpointProbe(HttpClient http, TimeSpan? timeout = null, Func<LanHosts>? lanHosts = null)
+    /// <param name="hostedHttp">The transport for the hosted providers' lists (2026-12-11): one that follows no redirect, since Gemini's key rides a
+    /// header .NET keeps on a redirect to another host. Defaults to <paramref name="http"/> (tests).</param>
+    public LlmEndpointProbe(HttpClient http, TimeSpan? timeout = null, Func<LanHosts>? lanHosts = null, HttpClient? hostedHttp = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
+        _hostedHttp = hostedHttp ?? http;
         _lanHosts = lanHosts ?? LanHosts.Discover;
         Timeout = timeout ?? DefaultTimeout;
         if (Timeout <= TimeSpan.Zero)
@@ -148,6 +152,10 @@ public sealed class LlmEndpointProbe
     {
         ArgumentNullException.ThrowIfNull(baseUrl);
         var v1 = LlmEndpoint.NormalizeBaseUrl(baseUrl);
+        if (Hosted.HostedProviders.For(v1) is { } hosted)
+        {
+            return await ProbeHostedAsync(hosted, v1, apiKey, cancellationToken).ConfigureAwait(false);
+        }
 
         // The Anthropic API (2026-09-27): its own key headers and a page size that lists every model at once, and a
         // longer ceiling — it is across the internet, not on a port of this network. The OpenAI API (2026-10-03) takes the
@@ -161,7 +169,7 @@ public sealed class LlmEndpointProbe
             // A per-call ceiling on a startup probe, not the turn budget; the linked-CTS rule
             // is about the turn path, where cancellation means barge-in.
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            budget.CancelAfter((claude || openAI) && Timeout < ClaudeApiTimeout ? ClaudeApiTimeout : Timeout);
+            budget.CancelAfter(CeilingFor(v1));
 
             using var request = new HttpRequestMessage(HttpMethod.Get, modelsUrl);
             if (claude)
@@ -206,7 +214,86 @@ public sealed class LlmEndpointProbe
         }
         catch (OperationCanceledException)
         {
-            return ProbeResult.Missing($"no answer within {LlmTimeouts.Format(Timeout)}");
+            return ProbeResult.Missing($"no answer within {LlmTimeouts.Format(CeilingFor(v1))}");
+        }
+        catch (Exception ex)
+        {
+            return ProbeResult.Missing(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// The model list's ceiling for <paramref name="v1"/>: <see cref="ClaudeApiTimeout"/> for a hosted API (across the internet, not a port of this
+    /// network; every <see cref="ApiKeys.IsHostedApi"/> URL since 2026-12-11, the Anthropic and OpenAI APIs' until then) when <see cref="Timeout"/> is
+    /// shorter, else <see cref="Timeout"/>.
+    /// </summary>
+    public TimeSpan CeilingFor(Uri v1) => ApiKeys.IsHostedApi(v1) && Timeout < ClaudeApiTimeout ? ClaudeApiTimeout : Timeout;
+
+    /// <summary>Each hosted provider's last list body, by id (2026-12-11): a borrowed endpoint's other model reads its facts there.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _lastLists = new(StringComparer.Ordinal);
+
+    /// <summary><paramref name="row"/>'s last model list this probe read, or null.</summary>
+    public string? LastList(Hosted.HostedProvider row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return _lastLists.TryGetValue(row.Id, out string? body) ? body : null;
+    }
+
+    /// <summary>
+    /// A hosted provider's model list (2026-12-11, the hosted-providers plan's section 5): its URL, key header and pages, filtered to the chat models
+    /// (<see cref="Hosted.HostedModels.ChatModels"/>), the body kept for the facts. 401 and 403 (and Gemini's bad-key 400, <c>API_KEY_INVALID</c>)
+    /// name the row's key setting; any other answer names the path asked, never "not an OpenAI-compatible server". No size cap: OpenRouter's list is
+    /// about 0.9 MB, read once. Gemini's later pages that fail keep what came.
+    /// </summary>
+    private async Task<ProbeResult> ProbeHostedAsync(Hosted.HostedProvider row, Uri v1, string? apiKey, CancellationToken cancellationToken)
+    {
+        string path = Hosted.HostedModels.ListPath(row, v1);
+        var ceiling = CeilingFor(v1);
+        try
+        {
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            budget.CancelAfter(ceiling);
+            var pages = new List<string>();
+            string? token = null;
+            do
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, Hosted.HostedModels.ListUrl(row, v1, token));
+                Hosted.HostedModels.AddKey(request, row, apiKey);
+                using var response = await _hostedHttp.SendAsync(request, HttpCompletionOption.ResponseContentRead, budget.Token).ConfigureAwait(false);
+                string body = await response.Content.ReadAsStringAsync(budget.Token).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    if (pages.Count > 0)
+                    {
+                        break;   // a later page failed: what came stands
+                    }
+
+                    if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                        || (response.StatusCode == HttpStatusCode.BadRequest && body.Contains("API_KEY_INVALID", StringComparison.Ordinal)))
+                    {
+                        return new ProbeResult(true, Array.Empty<string>(), Hosted.HostedText.ListWantsKey((int)response.StatusCode, path, row)) { NeedsKey = true };
+                    }
+
+                    return ProbeResult.Missing($"{((int)response.StatusCode).ToString(CultureInfo.InvariantCulture)} on {path}");
+                }
+
+                pages.Add(body);
+                token = row.Wire == Hosted.HostedWire.Gemini ? Hosted.HostedModels.NextPageToken(body) : null;
+            }
+            while (token is not null && pages.Count < 20);
+
+            string models = row.Wire == Hosted.HostedWire.Gemini ? Hosted.HostedModels.JoinPages(pages) : pages[0];
+            _lastLists[row.Id] = models;
+            var ids = Hosted.HostedModels.ChatModels(row, models);
+            return new ProbeResult(true, ids, ChatModels(ids.Count), null, models);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return ProbeResult.Missing("canceled");
+        }
+        catch (OperationCanceledException)
+        {
+            return ProbeResult.Missing($"no answer within {LlmTimeouts.Format(ceiling)}");
         }
         catch (Exception ex)
         {
@@ -477,6 +564,14 @@ public sealed class LlmEndpointProbe
             ? !server.Result.Exists ? NotAnsweringSource : configuredModel is null ? "first listed" : "configured"
             : "probed " + server.BaseUrl;
         string modelId = configuredModel ?? FirstOrFallback(server.Result.ModelIds);
+        if (Hosted.HostedProviders.For(server.BaseUrl) is { } hosted)
+        {
+            // A hosted provider (2026-12-11): its own list shape and window fields, the model's facts beside its window, never another model's entry;
+            // a model the list lacks takes the row's fallback window.
+            var facts = Hosted.HostedModels.Facts(hosted, server.Result.ModelsJson, modelId);
+            return new LlmEndpoint(server.BaseUrl, modelId, NormalizeKey(apiKey), source, facts.Window) { NeedsKey = server.Result.NeedsKey, HostedFacts = facts };
+        }
+
         var published = server.Result.ModelsJson is { } json ? ContextLengthProbe.ParseModelsWindow(json, modelId) : null;
         return new LlmEndpoint(server.BaseUrl, modelId, NormalizeKey(apiKey), source, published) { NeedsKey = server.Result.NeedsKey };
     }
@@ -528,6 +623,11 @@ public sealed class LlmEndpointProbe
         {
             // The OpenAI API's twin (2026-10-03): saved while it was on; off or keyless, the scan finds a server instead.
             DiagnosticLog.Warn(Category, OpenAIApiText.NotOfferedWarning);
+        }
+        else if (Hosted.HostedProviders.NotOffered(effective, effective.LlmUrl) is { } hostedOff)
+        {
+            // Gemini's and OpenRouter's (2026-12-11, the hosted-providers plan): off or keyless, the scan finds a server instead.
+            DiagnosticLog.Warn(Category, Hosted.HostedText.NotOffered(hostedOff));
         }
         else if (!string.IsNullOrWhiteSpace(effective.LlmUrl))
         {

@@ -291,6 +291,12 @@ internal sealed partial class SettingsMenu
             return null;
         }
 
+        if (Llm.Hosted.HostedProviders.For(url) is { } hosted)
+        {
+            Sink.Error(Llm.Hosted.HostedText.UseItsTab(hosted));   // 2026-12-11: a Frontier server, never saved as self-hosted
+            return null;
+        }
+
         if (!SelfHostedServers.IsSelfHosted(url))
         {
             Sink.Error(LlmServerText.NotSelfHosted);

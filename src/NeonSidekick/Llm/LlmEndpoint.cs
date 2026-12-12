@@ -33,6 +33,12 @@ public sealed record LlmEndpoint(Uri BaseUrl, string ModelId, string ApiKey, str
     /// </summary>
     public bool NeedsKey { get; init; }
 
+    /// <summary>
+    /// What a hosted provider's model list says of <see cref="ModelId"/> (2026-12-11, the hosted-providers plan's section 5): its reasoning facts,
+    /// whether it takes pictures, its price and parameters, read from the same body as <see cref="PublishedContextLength"/>. Null for every other server.
+    /// </summary>
+    public Hosted.HostedModelFacts? HostedFacts { get; init; }
+
     /// <summary>The base URL requests are posted to: <see cref="LiveUrl"/> when set, else <see cref="BaseUrl"/>.</summary>
     public Uri WireUrl => LiveUrl ?? BaseUrl;
 
@@ -117,6 +123,13 @@ public sealed record LlmEndpoint(Uri BaseUrl, string ModelId, string ApiKey, str
     public static Uri NormalizeBaseUrl(Uri parsed)
     {
         ArgumentNullException.ThrowIfNull(parsed);
+
+        // A hosted provider's host (2026-12-11, the hosted-providers plan): its own base URL, exact (OpenRouter's is /api/v1, which "/v1" appended
+        // to a bare address never finds), or its other version path where one was typed (Gemini's /v1beta); always https, so a key never goes in clear.
+        if (Hosted.HostedProviders.For(parsed) is { } hosted)
+        {
+            return Hosted.HostedProviders.Normalize(hosted, parsed);
+        }
 
         // Trim the trailing slash *before* the check — "/v1/" would otherwise fail
         // EndsWith("/v1") and yield "/v1/v1", 404ing every request.

@@ -31,7 +31,7 @@ internal sealed partial class ChatScreen
             batch = Math.Min(batch, settings.LlmPictureKeep);   // review #99: a server limit lower than the view cap refused every batch
         }
 
-        long megabytes = settings.LlmPictureMegabytes > 0 ? settings.LlmPictureMegabytes * 1_000_000L : 0;
+        long megabytes = PictureMegabytes(settings) is > 0 and var cap ? cap * 1_000_000L : 0;
         var session = _session;
 
         async Task<FavoriteSuggestions> Work(CancellationToken token)

@@ -10082,6 +10082,7 @@ public partial class ChatScreenTests : IDisposable
         PickYes();
         PushLine("/exit");
 
+        _console.Profile.Width = 520;   // the question and its cleared keys on one row, the Gemini and OpenRouter keys named (2026-12-11)
         string output = await RunAsync();
 
         Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileServersPrompt("work"), SettingsMenu.ConfirmKeys), output);
@@ -10153,6 +10154,7 @@ public partial class ChatScreenTests : IDisposable
         PushLine("hi again");
         PushLine("/exit");
 
+        _console.Profile.Width = 520;   // the question and its cleared keys on one row, the Gemini and OpenRouter keys named (2026-12-11)
         string output = await RunAsync();
 
         Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileServersPrompt("work", pull: true), SettingsMenu.ConfirmKeys), output);
@@ -10194,6 +10196,7 @@ public partial class ChatScreenTests : IDisposable
         var group = ChatScreen.ProfileSettingGroups[ProfileSection.Servers];
         var names = fields.Select(f => f.ToString()).ToList();
         names.Insert(names.IndexOf(nameof(SettingsField.EmbeddedKvCache)) + 1, nameof(AppSettingsData.EmbeddedFitContext));   // the KV cache row's second value
+        names.Insert(names.IndexOf(nameof(SettingsField.OpenAIApiProject)) + 1, nameof(AppSettingsData.HostedApis));   // 2026-12-11: the Gemini and OpenRouter switches
         Assert.Equal(names, group.Select(g => g.Name));
         Assert.True(ChatScreen.IsSettingGroupSection(ProfileSection.Servers));
         var properties = SettingsJsonContext.Default.AppSettingsData.Properties.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
@@ -10240,8 +10243,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.NotSame(from.LlmSampling["qwen3"], to.LlmSampling!["qwen3"]);
         Assert.Equal(0.6, to.LlmSampling["*"].Temperature);
         Assert.Equal(20, to.LlmSampling["qwen3"].TopK);
-        Assert.Equal("Copy this profile's server settings into \"work\"? Its LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work"));
-        Assert.Equal("Copy \"work\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work", pull: true));
+        Assert.Equal("Copy this profile's server settings into \"work\"? Its LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work"));
+        Assert.Equal("Copy \"work\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work", pull: true));
         Assert.Equal("(copied the server settings into \"work\": LLM URL http://x/v1, LLM model qwen3)", ChatScreen.ProfileServersCopiedNotice("work", "http://x/v1", "qwen3"));
         Assert.Equal("(copied the server settings from \"work\": LLM URL http://x/v1, LLM model qwen3)", ChatScreen.ProfileServersCopiedNotice("work", "http://x/v1", "qwen3", pull: true));
     }
@@ -10544,10 +10547,11 @@ public partial class ChatScreenTests : IDisposable
         PickYes();
         PushLine("/exit");
 
+        _console.Profile.Width = 520;   // the question and its cleared keys on one row, the Gemini and OpenRouter keys named (2026-12-11)
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true), SettingsMenu.ConfirmKeys), output);
-        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true), output);
+        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true, hostedSet: []), SettingsMenu.ConfirmKeys), output);
+        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true, hostedSet: []), output);
         var work = ReadProfile(Profiles.ProfileFile(_dir, "work"));
         Assert.Equal("my-llm", SelfHostedServers.Find(work.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey);   // the server keys merged by URL (2026-12-09)
         Assert.Equal("dpapi:AQAAAN", work.AnthropicApiKey);   // as stored: never decrypted on the way
@@ -10573,10 +10577,11 @@ public partial class ChatScreenTests : IDisposable
         PickYes();
         PushLine("/exit");
 
+        _console.Profile.Width = 520;   // the question and its cleared keys on one row, the Gemini and OpenRouter keys named (2026-12-11)
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), SettingsMenu.ConfirmKeys), output);
-        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), output);
+        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false, hostedSet: []), SettingsMenu.ConfirmKeys), output);
+        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false, hostedSet: []), output);
         var work = ReadProfile(Profiles.ProfileFile(_dir, "work"));
         Assert.Equal("my-llm", SelfHostedServers.Find(work.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey);   // the server keys merged by URL (2026-12-09)
         Assert.Equal("", work.AnthropicApiKey);
@@ -10597,7 +10602,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("neon", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), output);
+        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("neon", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false, hostedSet: []), output);
         var data = ReadProfile(Profiles.ProfileFile(_dir, Profiles.DefaultName));
         // "work"'s plain keys were encrypted as it loaded (2026-09-28) and copied as stored.
         Assert.Equal("work-llm", SettingsSecrets.Reveal(SelfHostedServers.Find(data.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey));
@@ -10650,10 +10655,11 @@ public partial class ChatScreenTests : IDisposable
         PickYes();
         PushLine("/exit");
 
+        _console.Profile.Width = 520;   // the question and its cleared keys on one row, the Gemini and OpenRouter keys named (2026-12-11)
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true, hfSet: false), SettingsMenu.ConfirmKeys), output);
-        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true, hfSet: false), output);
+        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true, hfSet: false, hostedSet: []), SettingsMenu.ConfirmKeys), output);
+        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true, hfSet: false, hostedSet: []), output);
         Assert.Equal(("work-llm", "", "work-yt", "work-brave"), (SelfHostedServers.Find(_settings.Current.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey, _settings.Current.AnthropicApiKey, _settings.Current.YouTubeApiKey, SettingsSecrets.Reveal(_settings.Current.WebMetasearchBraveApiKey)));
         Assert.DoesNotContain("work-llm", output);
         Assert.Equal("work-llm", SelfHostedServers.Find(ReadProfile(Profiles.ProfileFile(_dir, "work")).LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey);   // the source untouched
@@ -10663,7 +10669,7 @@ public partial class ChatScreenTests : IDisposable
     public void ProfileKeysText_IsPinned()
     {
         // The question's wording is the contract (the clearing clause is what makes the mirror safe to say yes to).
-        const string Question = "Copy the LLM server keys, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"?";
+        const string Question = "Copy the LLM server keys, the Anthropic, OpenAI, Gemini and OpenRouter API keys, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"?";
         Assert.Equal(Question, ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
         Assert.Equal(Question + " \"work\"'s Anthropic API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
         Assert.Equal(Question + " \"work\"'s OpenAI API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: false, haSet: true, youTubeSet: true, braveSet: true));
@@ -10673,32 +10679,33 @@ public partial class ChatScreenTests : IDisposable
         // The LLM server keys are never among the cleared (2026-12-10, review #19): the merge keeps a target's keys the source lacks.
         Assert.Equal(Question + " \"work\"'s Home Assistant API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: true, openAISet: true, haSet: false, youTubeSet: true, braveSet: true));
         Assert.Equal(Question + " \"work\"'s Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false));
-        const string Pulled = "Copy the LLM server keys, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key from \"work\" into this profile?";
+        const string Pulled = "Copy the LLM server keys, the Anthropic, OpenAI, Gemini and OpenRouter API keys, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key from \"work\" into this profile?";
         Assert.Equal(Pulled, ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true, pull: true));
         Assert.Equal(Pulled + " This profile's Anthropic API key and OpenAI API key are cleared: none in \"work\".", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: true, youTubeSet: true, braveSet: true, pull: true));
-        Assert.Equal("(copied the LLM server keys, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\")", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
-        Assert.Equal("(copied the LLM server keys, the Anthropic API key and the Hugging Face API key into \"work\"; its OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false));
-        Assert.Equal("(copied the Home Assistant API key and the Hugging Face API key into \"work\"; its Anthropic API key, OpenAI API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: true, youTubeSet: false, braveSet: false));
-        Assert.Equal("(copied the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"; its Anthropic API key, OpenAI API key and Home Assistant API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true));
-        Assert.Equal("(cleared \"work\"'s Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false));
-        Assert.Equal("(copied the LLM server keys and the Hugging Face API key from \"work\"; this profile's Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true));
-        Assert.Equal("(cleared this profile's Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true, hfSet: false));
+        Assert.Equal("(copied the LLM server keys, the Anthropic API key, the OpenAI API key, the Gemini API key, the OpenRouter API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\")", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
+        Assert.Equal("(copied the LLM server keys, the Anthropic API key and the Hugging Face API key into \"work\"; its OpenAI API key, Gemini API key, OpenRouter API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hostedSet: []));
+        Assert.Equal("(copied the Home Assistant API key and the Hugging Face API key into \"work\"; its Anthropic API key, OpenAI API key, Gemini API key, OpenRouter API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: true, youTubeSet: false, braveSet: false, hostedSet: []));
+        Assert.Equal("(copied the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"; its Anthropic API key, OpenAI API key, Gemini API key, OpenRouter API key and Home Assistant API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, hostedSet: []));
+        Assert.Equal("(cleared \"work\"'s Anthropic API key, OpenAI API key, Gemini API key, OpenRouter API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false, hostedSet: []));
+        Assert.Equal("(copied the LLM server keys and the Hugging Face API key from \"work\"; this profile's Anthropic API key, OpenAI API key, Gemini API key, OpenRouter API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true, hostedSet: []));
+        Assert.Equal("(cleared this profile's Anthropic API key, OpenAI API key, Gemini API key, OpenRouter API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true, hfSet: false, hostedSet: []));
     }
 
     [Fact]
     public async Task ProfilePushKeys_TheDefaultLlmKey_CountsAsNotSet()
     {
         // LlmEndpoint.DefaultApiKey ("empty") is the placeholder a local server ignores: mirrored as it is, and said to clear.
-        _console.Profile.Width = 400;   // the question on one row: past the fixture's width since the YouTube API key joined (2026-10-05)
+        _console.Profile.Width = 520;   // the question on one row: past the fixture's width since the YouTube API key joined (2026-10-05)
         Profiles.Create(_dir, "work", new AppSettingsData { LlmApiKey = "work-llm", AnthropicApiKey = "work-claude" });
         _settings.Update(d => { d.LlmApiKey = LlmEndpoint.DefaultApiKey; d.AnthropicApiKey = "sk-ant-x"; });
         PushLine("/profile push keys work");
         PickYes();
         PushLine("/exit");
 
+        _console.Profile.Width = 520;   // the question and its cleared keys on one row, the Gemini and OpenRouter keys named (2026-12-11)
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), SettingsMenu.ConfirmKeys), output);
+        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false, hostedSet: []), SettingsMenu.ConfirmKeys), output);
         var work = ReadProfile(Profiles.ProfileFile(_dir, "work"));
         Assert.Equal(LlmEndpoint.DefaultApiKey, work.LlmApiKey);
         Assert.Equal("sk-ant-x", work.AnthropicApiKey);
@@ -27587,10 +27594,10 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public void ConnectRows_AreEveryWayToAModel()
     {
-        Assert.Equal([ConnectChoice.Scan, ConnectChoice.Url, ConnectChoice.Embedded, ConnectChoice.Docker, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: true).Select(r => r.Choice));
+        Assert.Equal([ConnectChoice.Scan, ConnectChoice.Url, ConnectChoice.Embedded, ConnectChoice.Docker, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: true).Select(r => r.Choice));
         Assert.Contains(ChatScreen.ConnectRows(embedded: false, docker: true), r => r.Choice == ConnectChoice.Docker);   // after Embedded (2026-10-05), wherever it can run
         Assert.DoesNotContain(ChatScreen.ConnectRows(embedded: false, docker: true), r => r.Choice == ConnectChoice.Embedded);
-        Assert.Equal([ConnectChoice.Scan, ConnectChoice.Url, ConnectChoice.Embedded, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: false).Select(r => r.Choice));   // a Mac (2026-10-14)
+        Assert.Equal([ConnectChoice.Scan, ConnectChoice.Url, ConnectChoice.Embedded, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: false).Select(r => r.Choice));   // a Mac (2026-10-14)
         Assert.Equal(OperatingSystem.IsWindows(), NeonSidekick.Docker.DockerEndpoint.Here);
         Assert.Equal("Not now", ChatScreen.ConnectRows(embedded: false, docker: true)[^1].Label);
         Assert.Equal("ab   " + Theme.DimMarkup("note"), ChatScreen.ConnectRow("ab", "note", 5));

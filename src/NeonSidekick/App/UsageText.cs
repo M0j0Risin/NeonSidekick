@@ -659,7 +659,7 @@ public static partial class UsageText
         Advisors.AdvisorServer.OpenAI => ServerOpenAI,
         Advisors.AdvisorServer.ClaudeCode => ServerClaudeCode,
         Advisors.AdvisorServer.Http => ServerSelfHosted,
-        _ => null,
+        _ => Llm.Hosted.HostedProviders.ById(kind)?.Title,   // Gemini, OpenRouter (2026-12-11, the hosted-providers plan): never null for a table kind
     };
 
     /// <summary>

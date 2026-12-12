@@ -19,6 +19,8 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 - [Shell](#shell)
 - [Claude](#claude)
 - [OpenAI](#openai)
+- [Gemini](#gemini)
+- [OpenRouter](#openrouter)
 - [Speech](#speech)
 - [Integrations](#integrations)
 - [System variables it reads](#system-variables-it-reads)
@@ -79,6 +81,20 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 |---|---|---|
 | `NEONSIDEKICK_OPENAI_API` | *OpenAI API enabled* | on/off |
 | `NEONSIDEKICK_OPENAI_API_KEY` | *OpenAI API key* | The key as issued. Never logged. Requests are billed to its account. |
+
+## Gemini
+
+| Variable | Overrides | Accepts |
+|---|---|---|
+| `NEONSIDEKICK_GEMINI_API` | *Gemini API enabled* | on/off |
+| `NEONSIDEKICK_GEMINI_API_KEY` | *Gemini API key* | The key as issued. Never logged. Requests are billed to its project. |
+
+## OpenRouter
+
+| Variable | Overrides | Accepts |
+|---|---|---|
+| `NEONSIDEKICK_OPENROUTER_API` | *OpenRouter API enabled* | on/off |
+| `NEONSIDEKICK_OPENROUTER_API_KEY` | *OpenRouter API key* | The key as issued. Never logged. Requests are billed to its account. |
 
 ## Speech
 

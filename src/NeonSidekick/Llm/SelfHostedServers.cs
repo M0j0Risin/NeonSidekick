@@ -234,6 +234,7 @@ public static class SelfHostedServers
     [
         Anthropic.ClaudeApi.ServerName,
         OpenAIPlatform.OpenAIApi.ServerName,
+        .. Hosted.HostedProviders.All.Select(row => row.ServerName),   // 2026-12-11
         Claude.ClaudeCliEndpoint.ServerName,
         Docker.DockerEndpoint.ServerName,
         EmbeddedLlm.EmbeddedEndpoint.ServerName,

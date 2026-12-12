@@ -77,12 +77,13 @@ internal sealed partial class ChatScreen
         int thinkingFrom = 0;
         long historyTokens = 0;
         // Which reason leaves earlier thinking out (2026-11-24, the last-7 review's #22): the setting off, or a server taking back only the turn in flight's.
-        bool inFlightOnly = effective.LlmPreserveThinking && Assistant.InFlightOnlyWire(url);
+        var wire = Assistant.ThinkingWireFor(url, _session.Endpoint?.ModelId);
+        bool inFlightOnly = effective.LlmPreserveThinking && wire == Assistant.ThinkingWire.InFlightOnly;
         if (conversation)
         {
             // Review #94 (2026-11-29): the budget from the settings now (the assistant's is the last turn's), less the pin's share, and the pin put
             // in as the request carries it (Assistant.WithPinned's place).
-            var budget = new PictureBudget(effective.LlmPictureKeep, effective.LlmPictureMegabytes, _session.Assistant?.PictureBudget.DocumentsAsText ?? false);
+            var budget = new PictureBudget(effective.LlmPictureKeep, PictureMegabytes(effective), _session.Assistant?.PictureBudget.DocumentsAsText ?? false);
             var pin = PinnedPartsQuiet().Parts;
             if (pin is not null)
             {
@@ -92,7 +93,7 @@ internal sealed partial class ChatScreen
 
             var kept = budget.Apply(_session.History.Messages).Messages.ToList();
             messages = pin is null ? kept : Assistant.PutPinned(kept, pin, newest: _session.Assistant?.PinnedOnce ?? false);
-            thinkingFrom = effective.LlmPreserveThinking && !Assistant.InFlightOnlyWire(url) ? 0 : messages.Count;
+            thinkingFrom = Assistant.EarlierThinkingSentFor(url, _session.Endpoint?.ModelId, effective.LlmPreserveThinking) ? 0 : messages.Count;
             historyTokens = ConversationCompactor.Estimate(messages, thinkingFrom).Total;
         }
 

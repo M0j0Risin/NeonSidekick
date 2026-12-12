@@ -152,6 +152,19 @@ public static class SettingsSecrets
             }
         }
 
+        // The hosted providers' keys (2026-12-11, the hosted-providers plan): a nested dictionary like the servers' list, unknown ids too; the
+        // dictionary replaced whole, never edited in place (the snapshots share it).
+        if (data.HostedApis is { } hosted)
+        {
+            foreach (var (id, entry) in hosted.ToList())
+            {
+                if (entry is not null && NeedsProtecting(entry.Key))
+                {
+                    changed |= Swap(entry.Key!, v => data.HostedApis = HostedApis.With(data.HostedApis, id, entry with { Key = v }), ref error);
+                }
+            }
+        }
+
         if (error is not null)
         {
             DiagnosticLog.Warn(Category, $"A key in the profile stays unencrypted: {error}.");

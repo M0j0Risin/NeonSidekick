@@ -432,7 +432,8 @@ public sealed partial class SidekickApp
         InitHeadlessWriters(headlessOutput, headlessError);
         _headlessInputRedirected = headlessInputRedirected;
         _smokeChecks = smokeChecks ?? (() => SmokeChecks.Run(AppContext.BaseDirectory, ModelsDirectory));
-        _probe = probe ?? new LlmEndpointProbe(new HttpClient());
+        // The hosted providers' lists over a transport that follows no redirect (2026-12-11): Gemini's key rides a header a redirect would carry along.
+        _probe = probe ?? new LlmEndpointProbe(new HttpClient(), hostedHttp: new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }));
         // An older profile's pending key, saved on the server that accepted it (2026-12-10, review #28, #68): headless and the screen alike.
         _probe.PendingKeyAccepted = (url, stored) =>
         {
@@ -1023,6 +1024,9 @@ public sealed partial class SidekickApp
 
     private bool? _headlessPrivate;
 
+    /// <summary>Whether a headless private run said Gemini's notice (once a run, 2026-12-11).</summary>
+    private bool _geminiPrivateSaid;
+
     /// <summary>Whether this run writes the session store: <c>Session logging</c> on and not private.</summary>
     private bool HeadlessSaves => EffectiveSettings.SessionLogging && !HeadlessPrivate;
 
@@ -1123,6 +1127,12 @@ public sealed partial class SidekickApp
             DiagnosticLog.Emitted -= forward;
             DiagnosticLog.EchoToConsole = previousEcho;
             return startExit;
+        }
+
+        // The load's one-time notices (2026-12-11, the hosted-providers plan): StartNotices reach only the screen, so a headless run says each once.
+        foreach (string line in _settings.TakeUpgradeNotices())
+        {
+            await HeadlessNoticeLineAsync("[notice] " + line).ConfigureAwait(false);
         }
 
         // A private run (2026-11-25): opened before the start's log lines (2026-11-26, the review's #72), the process-wide switches for the whole run, put
@@ -2639,10 +2649,16 @@ public sealed partial class SidekickApp
                 // What the turn was made of (2026-10-10): kept, so an advisor is offered this turn's read-only tools.
                 lastInputs = turnInputs;
                 ChatScreen.PrepareTurn(assistant, turnInputs, memory, persona, operata, vocalia, speechOutput: false, EffectiveSettings.LlmMaxToolIterations, ChatScreen.ContextGuardFor(EffectiveSettings, session.ContextLength, replyFloor: ChatScreen.PlanReplyFloor(plan, files)), skills with { Enabled = EffectiveSettings.AgentSkills, External = EffectiveSettings.AgentSkills && EffectiveSettings.ExternalSkills, ProjectFile = EffectiveSettings.ProjectFile, ProjectSource = HeadlessProjectSource() }, markdown: false, processes, EffectiveSettings.LlmPreserveThinking, session.ResolveSampling(EffectiveSettings));
-                assistant.ThinkingInFlightOnly = Assistant.InFlightOnlyWire(session.Endpoint?.BaseUrl);
+                assistant.SetWire(session.Endpoint?.BaseUrl, session.Endpoint?.ModelId);
+                if (Diagnostics.PrivateMode.Active && Llm.Gemini.GeminiApi.IsGeminiApi(session.Endpoint?.BaseUrl) && !_geminiPrivateSaid)
+                {
+                    // Once a private run (2026-12-11, the hosted-providers plan's section 9a): Google still gets the messages.
+                    _geminiPrivateSaid = true;
+                    await HeadlessNoticeLineAsync("[notice] " + Llm.Gemini.GeminiApiText.PrivateNotice).ConfigureAwait(false);
+                }
                 // An MCP result's pictures to a model that can't see them (2026-11-21, feature idea #31), as the screen does.
                 assistant.ToolPicturesUnseen = ChatScreen.UnseenMcpPictures(session.SeesPictures, assistant.Tools);
-                assistant.PictureBudget = new PictureBudget(EffectiveSettings.LlmPictureKeep, EffectiveSettings.LlmPictureMegabytes);
+                assistant.PictureBudget = new PictureBudget(EffectiveSettings.LlmPictureKeep, PictureBudget.MegabytesFor(EffectiveSettings, session.Endpoint?.BaseUrl));
 
                 // The Claude Code server (2026-09-30), as the screen does: the turn names its session, no guard over a history the CLI does not read.
                 assistant.ConversationId = Claude.ClaudeCliEndpoint.IsClaudeCli(session.Endpoint?.BaseUrl) ? claudeServerSessionId ??= Guid.NewGuid().ToString("D") : null;
@@ -3203,7 +3219,7 @@ public sealed partial class SidekickApp
                 // The plan's reference pictures go with the fresh message (2026-10-18); headless never sees an embedded model's vision flag, so
                 // only image codecs decide.
                 string body = Plans.PlanDocument.Body(text);
-                state.Images = Plans.PlanReferences.ForRun(files, path, body, null, EffectiveSettings.LlmPictureKeep, EffectiveSettings.LlmPictureMegabytes, ImageCodecs.Available, out string? unseen);
+                state.Images = Plans.PlanReferences.ForRun(files, path, body, null, EffectiveSettings.LlmPictureKeep, PictureBudget.MegabytesFor(EffectiveSettings, EffectiveSettings.LlmUrl), ImageCodecs.Available, out string? unseen);
                 if (unseen is not null)
                 {
                     await HeadlessNoticeLineAsync("[notice] " + unseen).ConfigureAwait(false);
@@ -3723,7 +3739,7 @@ public sealed partial class SidekickApp
         // A run starts from a clean slate, as the screen's does (2026-09-30): the conversation forgotten first.
         await forgetConversation().ConfigureAwait(false);
         var context = new Bench.BenchContext(session.ContextLength?.Tokens);
-        bool claudeApi = Llm.Anthropic.ClaudeApi.IsClaudeApi(endpoint.BaseUrl);
+        string? noResponseFormat = Bench.BenchText.NoResponseFormat(endpoint);
         if (tests.Any(t => t.SizedToWindow))
         {
             await HeadlessNoticeLineAsync("[notice] " + Bench.BenchText.ContextLine(context, tests)).ConfigureAwait(false);
@@ -3735,7 +3751,7 @@ public sealed partial class SidekickApp
             foreach (var test in tests)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var result = await Bench.BenchRunner.RunOneAsync(assistant, test, context, claudeApi, _time, cancellationToken).ConfigureAwait(false);
+                var result = await Bench.BenchRunner.RunOneAsync(assistant, test, context, noResponseFormat, _time, cancellationToken).ConfigureAwait(false);
                 run.Results.Add(result);
                 await HeadlessNoticeLineAsync("[notice] " + Bench.BenchText.ResultLine(result)).ConfigureAwait(false);
                 if (Bench.BenchText.AnswerLine(result) is { } answer)
@@ -4522,7 +4538,8 @@ public sealed partial class SidekickApp
         }
 
         screen.DownloadsFolder = DownloadsFolder;
-        screen.StartNotices = StartNotices;   // --import-settings' report, shown after the first draw (2026-11-13)
+        // The load's one-time notices after the import's (2026-12-11, the hosted-providers plan: a saved server moved to its Frontier tab).
+        screen.StartNotices = [.. StartNotices, .. _settings.TakeUpgradeNotices().Select(line => new Settings.SettingsReportLine(line))];   // --import-settings' report, shown after the first draw (2026-11-13)
         screen.StartSession = _options.ResumesSession ? new SessionAtStart(_options.SessionId, _options.SessionLast) : null;   // 2026-11-30, the user's ask
         screen.BareLaunchProfile = _environment.Profile ?? Profiles.DefaultName;
         _screen = screen;
@@ -4746,6 +4763,19 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
                 Llm.OpenAIPlatform.OpenAIApi.Organization(settings), Llm.OpenAIPlatform.OpenAIApi.Project(settings), time: _time);
         }
 
+        if (Llm.Gemini.GeminiApi.IsGeminiApi(endpoint.BaseUrl))
+        {
+            // Gemini's own API (2026-12-11, the hosted-providers plan's section 11), before the compatible fallthrough that would take its host.
+            return new Llm.Gemini.GeminiChatClient(endpoint, timeouts.Request, time: _time);
+        }
+
+        if (Llm.Hosted.HostedProviders.For(endpoint.BaseUrl) is { Wire: Llm.Hosted.HostedWire.Compatible } hosted)
+        {
+            // OpenRouter (2026-12-11, the hosted-providers plan): the compatible client with the hosted wire's shape, repairs and one retry.
+            return new OpenAICompatibleChatClient(endpoint, timeouts.Request, reasoningEstimate: () => ReasoningEstimates.Resolve(profile ?? EffectiveSettings),
+                hosted: new Llm.Hosted.HostedShape(hosted), time: _time);
+        }
+
         if (!Llm.Anthropic.ClaudeApi.IsClaudeApi(endpoint.BaseUrl))
         {
             // The reasoning estimate is read at each request (2026-09-29): a change of the setting needs no reconnect.
@@ -4813,6 +4843,10 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
         SettingsField.ClaudeCodeServer => _environment.ClaudeCodeServer is not null ? EnvironmentOverrides.ClaudeCodeServerVariable : null,
         SettingsField.OpenAIApi => _environment.OpenAIApi is not null ? EnvironmentOverrides.OpenAIApiVariable : null,
         SettingsField.OpenAIApiKey => _environment.OpenAIApiKey is not null ? EnvironmentOverrides.OpenAIApiKeyVariable : null,
+        SettingsField.GeminiApi or SettingsField.OpenRouterApi when Llm.Hosted.HostedProviders.ByField(field) is { } hosted
+            => _environment.HostedApi(hosted) is not null ? hosted.ApiVariable : null,   // 2026-12-11, the hosted-providers plan
+        SettingsField.GeminiApiKey or SettingsField.OpenRouterApiKey when Llm.Hosted.HostedProviders.ByField(field) is { } hosted
+            => _environment.HostedApiKey(hosted) is not null ? hosted.KeyVariable : null,
         SettingsField.YouTubeApiKey => _environment.YouTubeApiKey is not null ? EnvironmentOverrides.YouTubeApiKeyVariable : null,
         SettingsField.WebMetasearchBraveApiKey => _environment.BraveApiKey is not null ? EnvironmentOverrides.BraveApiKeyVariable : null,
         SettingsField.HuggingFaceApiKey => _environment.HuggingFaceKey is not null ? EnvironmentOverrides.HuggingFaceKeyVariable : null,

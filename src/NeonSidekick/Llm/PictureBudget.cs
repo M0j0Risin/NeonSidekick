@@ -221,6 +221,25 @@ public readonly record struct PictureBudget(int Pictures, int Megabytes, bool Do
     }
 
     /// <summary>A size for the operator: <c>31 MB</c> (decimal megabytes, rounded; <c>0.4 MB</c> under one). Pinned.</summary>
+    /// <summary>
+    /// <c>LLM picture megabytes</c> for a request to <paramref name="baseUrl"/> (2026-12-11, the hosted-providers plan's section 7): lowered to the
+    /// provider's own limit where it has one (Gemini's 16), its 0 (no limit) becoming that limit; every other server the setting as it is.
+    /// </summary>
+    public static int MegabytesFor(Settings.AppSettingsData effective, Uri? baseUrl)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return Capped(effective.LlmPictureMegabytes, Hosted.HostedProviders.For(baseUrl)?.MaxMegabytes);
+    }
+
+    /// <summary><see cref="MegabytesFor(Settings.AppSettingsData, Uri?)"/> for a typed URL (headless, where no session is at hand).</summary>
+    public static int MegabytesFor(Settings.AppSettingsData effective, string? url)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return Capped(effective.LlmPictureMegabytes, Hosted.HostedProviders.For(url)?.MaxMegabytes);
+    }
+
+    private static int Capped(int setting, int? cap) => cap is not { } limit ? setting : setting <= 0 ? limit : Math.Min(setting, limit);
+
     public static string FormatMegabytes(long bytes)
     {
         double megabytes = bytes / 1_000_000d;

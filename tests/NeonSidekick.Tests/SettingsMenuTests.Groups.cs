@@ -21,7 +21,7 @@ public partial class SettingsMenuTests
             [
                 [SettingsTab.Chat, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Tts, SettingsTab.Stt, SettingsTab.Layout],   // LLM second since 2026-12-06; TTS, STT, Layout since 2026-12-05; Web UI since 2026-10-14; Botchat here until 2026-12-07; Toolbars 2026-11-21..29
                 [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker],   // Local (2026-12-06): Embedded first again
-                [SettingsTab.Anthropic, SettingsTab.OpenAI],   // Frontier (2026-12-06)
+                [SettingsTab.Anthropic, SettingsTab.OpenAI, SettingsTab.Gemini, SettingsTab.OpenRouter],   // Frontier (2026-12-06); Gemini and OpenRouter since 2026-12-11
                 [SettingsTab.Advisors, SettingsTab.Plans],   // Agents (2026-12-06); Plans a plain tab from 2026-10-21: plan mode's gap review, the Ralph loop and code audits, off Common
                 [SettingsTab.BotChat],   // a plain root tab after Agents (2026-12-07, the user's ask)
             ],
@@ -104,7 +104,7 @@ public partial class SettingsMenuTests
         Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL ", Output);   // whole names under LLM too (KeepsWholeNames, 2026-12-05; no row started "Common " 2026-10-10..12-05)
         Assert.EndsWith(" │ ↳ Chat · LLM · Sessions · Web UI · TTS · STT · Layout ", Head(SettingsTab.Llm));   // LLM under Client since 2026-12-06; Botchat off it since 2026-12-07
         Assert.Contains(" │ ↳ Embedded · Self-hosted · Docker ", Output);   // Local, no dividers (2026-12-06; LLM │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI from 2026-12-04)
-        Assert.Contains(" │ ↳ Anthropic · OpenAI ", Output);   // Frontier
+        Assert.Contains(" │ ↳ Anthropic · OpenAI · Gemini · OpenRouter ", Output);   // Frontier (Gemini and OpenRouter since 2026-12-11)
         Assert.Contains(" │ ↳ Advisors · Plans ", Output);   // Agents
         Assert.DoesNotContain(" │ ↳ LLM ", Output);
         Assert.DoesNotContain("│ Self-hosted", Output);

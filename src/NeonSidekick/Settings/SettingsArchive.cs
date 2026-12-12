@@ -1136,7 +1136,7 @@ public static class SettingsArchive
                 {
                     report.Reset.Add(SettingsTransferText.ResetOne(name, profile.Reset.Select(SettingsTransferText.SettingLabel).ToList()));
                     // A saved server's dropped key is one the person types too (2026-12-09, Item #6).
-                    report.ResetKeys |= profile.Reset.Any(key => key == nameof(AppSettingsData.LlmServers) || SettingsSecrets.Keys.Any(secret => secret.Key == key));
+                    report.ResetKeys |= profile.Reset.Any(key => key is nameof(AppSettingsData.LlmServers) or nameof(AppSettingsData.HostedApis) || SettingsSecrets.Keys.Any(secret => secret.Key == key));
                 }
 
                 report.ConnectionFiles.AddRange(profile.ConnectionFiles.Select(file => $"{Profiles.DirectoryName}/{name}/{ConfigsName}/{file}"));

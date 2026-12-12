@@ -259,13 +259,25 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var options = ids.Select(id => new PickOption(id, id, id == current ? SettingsMenu.ModelInUseNote : null)).ToList();
-        string? chosen = await PickBothAsync(SettingsMenu.ModelTitle, options, current, token => _menu.ChooseModelFromListAsync(ids, cursor, token), cancellationToken).ConfigureAwait(false);
+        // A hosted provider's price and window as each row's note (2026-12-11), "the model in use" after it.
+        var notes = SettingsMenu.ModelNotes(models, _session.Endpoint?.BaseUrl);
+        var options = ids.Select(id => new PickOption(id, id, WebModelNote(notes?.Invoke(id), id == current))).ToList();
+        string? chosen = await PickBothAsync(SettingsMenu.ModelTitle, options, current, token => _menu.ChooseModelFromListAsync(ids, cursor, token, notes: notes), cancellationToken).ConfigureAwait(false);
         if (_menu.SaveModelChoice(chosen))
         {
             await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>A model row's note on the page's card: the hosted line, then <see cref="SettingsMenu.ModelInUseNote"/> on the model in use; null for neither.</summary>
+    internal static string? WebModelNote(string? hosted, bool inUse) =>
+        (hosted, inUse) switch
+        {
+            ({ Length: > 0 } line, true) => line + " · " + SettingsMenu.ModelInUseNote,
+            ({ Length: > 0 } line, false) => line,
+            (_, true) => SettingsMenu.ModelInUseNote,
+            _ => null,
+        };
 
     /// <summary>
     /// The page's form of a list (later on 2026-10-14): the lines in monospace, one close; a list past <see cref="WebUiText.MaxInfoChars"/> keeps its

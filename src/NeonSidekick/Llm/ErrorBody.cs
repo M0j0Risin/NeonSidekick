@@ -46,6 +46,22 @@ internal sealed record ErrorBody(string? Message, string? Type, string? Code, lo
             {
                 fields = error;
                 (message, type, code) = (Str(error, "message"u8), Str(error, "type"u8), Str(error, "code"u8));
+
+                // OpenRouter's wrapped error (2026-12-11, the hosted-providers plan's section 7): "Provider returned error", the provider's own
+                // words in metadata.raw (its JSON, text with JSON inside, or plain text) and the kind in metadata.error_type.
+                if (error.TryGetProperty("metadata"u8, out var metadata) && metadata.ValueKind == JsonValueKind.Object)
+                {
+                    type = Str(metadata, "error_type"u8) ?? type;
+                    if (Str(metadata, "raw"u8) is { } raw)
+                    {
+                        string wrapped = raw.Trim();
+                        int brace = wrapped.IndexOf('{', StringComparison.Ordinal);
+                        var inner = brace >= 0 && !wrapped.AsSpan(brace).Contains("\"metadata\"", StringComparison.Ordinal) ? Parse(wrapped[brace..]) : null;
+                        message = inner?.Message ?? (wrapped.Length > 0 ? wrapped : message);
+                        type ??= inner?.Type;
+                        code ??= inner?.Code;
+                    }
+                }
             }
             else if (error.ValueKind == JsonValueKind.String)
             {

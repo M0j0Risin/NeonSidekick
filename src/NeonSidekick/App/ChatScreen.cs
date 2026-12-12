@@ -100,7 +100,7 @@ public enum ProfileSection
     /// <summary>No section word: every setting but the target's working directory and session retention (<c>Profiles.CopySettings</c>).</summary>
     All,
 
-    /// <summary><c>keys</c>: the seven API keys (the Hugging Face key since 2026-12-05), mirrored (a key unset in the source clears the target's). <c>/keycopy</c> until 2026-10-09.</summary>
+    /// <summary><c>keys</c>: the API keys (the Hugging Face key since 2026-12-05, the hosted providers' since 2026-12-11), mirrored (a key unset in the source clears the target's). <c>/keycopy</c> until 2026-10-09.</summary>
     Keys,
 
     /// <summary><c>servers</c>: <c>ChatScreen.ProfileSettingGroups</c>, mirrored. <c>/srvcopy</c> until 2026-10-09.</summary>
@@ -10700,7 +10700,7 @@ internal sealed partial class ChatScreen
         items.Count <= 1 ? string.Concat(items) : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
 
     /// <summary>The keys' names split by whether the source has them set, in the settings pane's order.</summary>
-    private static (List<string> Set, List<string> Unset) KeyNames(bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool hfSet)
+    private static (List<string> Set, List<string> Unset) KeyNames(bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool hfSet, IReadOnlyCollection<string>? hostedSet)
     {
         var set = new List<string>();
         var unset = new List<string>();
@@ -10711,6 +10711,11 @@ internal sealed partial class ChatScreen
 
         (claudeSet ? set : unset).Add(AnthropicKeyName);
         (openAISet ? set : unset).Add(OpenAIKeyName);
+        foreach (var row in Llm.Hosted.HostedProviders.All)   // 2026-12-11, the hosted-providers plan: after OpenAI, as the Frontier tabs
+        {
+            (hostedSet is null || hostedSet.Contains(row.Id, StringComparer.OrdinalIgnoreCase) ? set : unset).Add(row.KeyName);
+        }
+
         (haSet ? set : unset).Add(HomeAssistantKeyName);
         (youTubeSet ? set : unset).Add(YouTubeKeyName);
         (braveSet ? set : unset).Add(BraveKeyName);
@@ -10722,7 +10727,7 @@ internal sealed partial class ChatScreen
     /// Which of <paramref name="data"/>'s keys are set: the LLM server keys when any saved server has one or an older profile's key waits
     /// (2026-12-09, Item #6), the placeholder counting as unset.
     /// </summary>
-    private static (bool Llm, bool Anthropic, bool OpenAI, bool HomeAssistant, bool YouTube, bool Brave, bool HuggingFace) KeysSet(AppSettingsData data) => (
+    private static (bool Llm, bool Anthropic, bool OpenAI, bool HomeAssistant, bool YouTube, bool Brave, bool HuggingFace, IReadOnlyCollection<string> Hosted) KeysSet(AppSettingsData data) => (
         data.LlmServers?.Any(entry => !string.IsNullOrWhiteSpace(entry.ApiKey) && entry.ApiKey.Trim() != LlmEndpoint.DefaultApiKey) == true
             || !string.IsNullOrWhiteSpace(data.LlmServersPendingKey),
         !string.IsNullOrWhiteSpace(data.AnthropicApiKey),
@@ -10730,7 +10735,8 @@ internal sealed partial class ChatScreen
         !string.IsNullOrWhiteSpace(data.HomeAssistantToken),
         !string.IsNullOrWhiteSpace(data.YouTubeApiKey),
         !string.IsNullOrWhiteSpace(data.WebMetasearchBraveApiKey),
-        !string.IsNullOrWhiteSpace(data.HuggingFaceApiKey));
+        !string.IsNullOrWhiteSpace(data.HuggingFaceApiKey),
+        Llm.Hosted.HostedProviders.All.Where(row => !string.IsNullOrWhiteSpace(HostedApis.Get(data.HostedApis, row.Id).Key)).Select(row => row.Id).ToList());
 
     /// <summary>
     /// The keys copied as stored, mirrored: a key unset in <paramref name="from"/> clears <paramref name="to"/>'s. A <c>dpapi:</c>
@@ -10756,6 +10762,16 @@ internal sealed partial class ChatScreen
         to.YouTubeApiKey = from.YouTubeApiKey;
         to.WebMetasearchBraveApiKey = from.WebMetasearchBraveApiKey;
         to.HuggingFaceApiKey = from.HuggingFaceApiKey;   // 2026-12-05
+        foreach (var row in Llm.Hosted.HostedProviders.All)
+        {
+            // 2026-12-11, the hosted-providers plan: each provider's key mirrored like the OpenAI API's, the target's switch left as it is.
+            var source = HostedApis.Get(from.HostedApis, row.Id);
+            var target = HostedApis.Get(to.HostedApis, row.Id);
+            if (!string.Equals(source.Key, target.Key, StringComparison.Ordinal))
+            {
+                to.HostedApis = HostedApis.With(to.HostedApis, row.Id, target with { Key = string.IsNullOrWhiteSpace(source.Key) ? null : source.Key });
+            }
+        }
     }
 
     /// <summary><see cref="CopyKeys"/>' merge of the saved LLM servers: the target's list with each source entry's key, matched by URL (a container by its name).</summary>
@@ -10792,11 +10808,14 @@ internal sealed partial class ChatScreen
     /// into this profile?</c>), and when a key is not set in the source what the mirror does — <c> "work"'s Anthropic API key is cleared:
     /// none here.</c>, pulled <c> This profile's Anthropic API key is cleared: none in "work".</c> — so the clearing is never a surprise.
     /// </summary>
-    public static string ProfileKeysPrompt(string profile, bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool pull = false, bool hfSet = true)
+    public static string ProfileKeysPrompt(string profile, bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool pull = false, bool hfSet = true, IReadOnlyCollection<string>? hostedSet = null)
     {
-        string series = KeySeries([LlmKeyName, "the " + AnthropicKeyName, "the " + OpenAIKeyName, "the " + HomeAssistantKeyName, "the " + YouTubeKeyName, "the " + BraveKeyName, "the " + HuggingFaceKeyName]);
+        // The four frontier keys named together (2026-12-11: one by one the question no longer fit a line beside its keys).
+        string frontier = "the " + string.Join(", ", new[] { "Anthropic", "OpenAI" }.Concat(Llm.Hosted.HostedProviders.All.Select(row => row.Title)).SkipLast(1))
+            + " and " + Llm.Hosted.HostedProviders.All[^1].Title + " API keys";
+        string series = KeySeries([LlmKeyName, frontier, "the " + HomeAssistantKeyName, "the " + YouTubeKeyName, "the " + BraveKeyName, "the " + HuggingFaceKeyName]);
         string question = pull ? $"Copy the {series} from \"{profile}\" into this profile?" : $"Copy the {series} into \"{profile}\"?";
-        var (_, unset) = KeyNames(llmSet, claudeSet, openAISet, haSet, youTubeSet, braveSet, hfSet);
+        var (_, unset) = KeyNames(llmSet, claudeSet, openAISet, haSet, youTubeSet, braveSet, hfSet, hostedSet);
         if (unset.Count == 0)
         {
             return question;
@@ -10813,9 +10832,9 @@ internal sealed partial class ChatScreen
     /// <c>(copied the LLM API key into "work"; its Anthropic API key cleared)</c>, none <c>(cleared "work"'s LLM API key, …)</c>. A pull
     /// says <c>from "work"</c> and <c>this profile's</c>.
     /// </summary>
-    public static string ProfileKeysCopiedNotice(string profile, bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool pull = false, bool hfSet = true)
+    public static string ProfileKeysCopiedNotice(string profile, bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool pull = false, bool hfSet = true, IReadOnlyCollection<string>? hostedSet = null)
     {
-        var (set, unset) = KeyNames(llmSet, claudeSet, openAISet, haSet, youTubeSet, braveSet, hfSet);
+        var (set, unset) = KeyNames(llmSet, claudeSet, openAISet, haSet, youTubeSet, braveSet, hfSet, hostedSet);
         string owner = pull ? "this profile's" : $"\"{profile}\"'s";
         if (set.Count == 0)
         {
@@ -10828,10 +10847,30 @@ internal sealed partial class ChatScreen
 
     // The server settings (/srvcopy, 2026-10-07): ProfileSettingGroups[ProfileSection.Servers] since 2026-10-26.
 
+    /// <summary>
+    /// A <c>servers</c> copy's hosted providers (2026-12-11, the hosted-providers plan): each row's switch from <paramref name="from"/>, the target's
+    /// own keys left as they are (keys travel with <c>keys</c>); the target's unknown ids kept.
+    /// </summary>
+    internal static Dictionary<string, HostedApiEntry>? HostedSwitches(IReadOnlyDictionary<string, HostedApiEntry>? from, IReadOnlyDictionary<string, HostedApiEntry>? to)
+    {
+        var result = HostedApis.Copy(to);
+        foreach (var row in Llm.Hosted.HostedProviders.All)
+        {
+            bool on = HostedApis.Get(from, row.Id).On;
+            var target = HostedApis.Get(result, row.Id);
+            if (target.On != on)
+            {
+                result = HostedApis.With(result, row.Id, target with { On = on });
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>The question before a <c>servers</c> copy (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open).</summary>
     public static string ProfileServersPrompt(string profile, bool pull = false) => pull
-        ? $"Copy \"{profile}\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced."
-        : $"Copy this profile's server settings into \"{profile}\"? Its LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic API, OpenAI API, Claude Code server and /claude settings are replaced.";
+        ? $"Copy \"{profile}\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced."
+        : $"Copy this profile's server settings into \"{profile}\"? Its LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.";
 
     /// <summary>
     /// A <c>servers</c> copy done: <c>(copied the server settings into "work": LLM URL http://…, LLM model qwen3)</c> — what the target now
@@ -10873,12 +10912,12 @@ internal sealed partial class ChatScreen
         {
             case ProfileSection.Keys:
             {
-                var (llm, anthropic, openAI, homeAssistant, youTube, brave, huggingFace) = KeysSet(from);
+                var (llm, anthropic, openAI, homeAssistant, youTube, brave, huggingFace, hosted) = KeysSet(from);
                 return new(
                     null,
-                    ProfileKeysPrompt(profile, llm, anthropic, openAI, homeAssistant, youTube, brave, pull, huggingFace),
+                    ProfileKeysPrompt(profile, llm, anthropic, openAI, homeAssistant, youTube, brave, pull, huggingFace, hosted),
                     target => CopyKeys(from, target),
-                    (_, _) => ProfileKeysCopiedNotice(profile, llm, anthropic, openAI, homeAssistant, youTube, brave, pull, huggingFace));
+                    (_, _) => ProfileKeysCopiedNotice(profile, llm, anthropic, openAI, homeAssistant, youTube, brave, pull, huggingFace, hosted));
             }
 
             case ProfileSection.Commands:
@@ -13468,7 +13507,7 @@ internal sealed partial class ChatScreen
     /// <summary>The <c>/profile push|pull</c> section words (2026-10-09), in the order the argument list offers them, each with its note. Pinned.</summary>
     public static readonly IReadOnlyList<(string Word, ProfileSection Section, string Note)> ProfileSectionWords =
     [
-        ("keys", ProfileSection.Keys, "the seven API keys, mirrored"),
+        ("keys", ProfileSection.Keys, "the API keys, mirrored"),   // no count since 2026-12-11 (the hosted-providers plan), so a new provider never changes it
         ("servers", ProfileSection.Servers, "the server settings: LLM, Embedded, Self-hosted, Docker, Anthropic and OpenAI"),
         // 2026-10-26 (the user's ask): the home and the bars, mirrored.
         ("homeassistant", ProfileSection.HomeAssistant, "the Home Assistant settings, API key included, and the home bar"),
@@ -15507,6 +15546,7 @@ internal sealed partial class ChatScreen
         string.IsNullOrWhiteSpace(effective.LlmUrl)
         || (Llm.Anthropic.ClaudeApi.IsClaudeApi(effective.LlmUrl) && !Llm.Anthropic.ClaudeApi.Offered(effective))
         || (Llm.OpenAIPlatform.OpenAIApi.IsOpenAIApi(effective.LlmUrl) && !Llm.OpenAIPlatform.OpenAIApi.Offered(effective))
+        || Llm.Hosted.HostedProviders.NotOffered(effective, effective.LlmUrl) is not null   // Gemini's and OpenRouter's likewise (2026-12-11)
         || EmbeddedLlm.EmbeddedEndpoint.SwitchedOff(effective)
         || (ClaudeCliEndpoint.IsClaudeCli(effective.LlmUrl) && !_session.ClaudeCliOffered(effective))
         || DockerEndpoint.IsDocker(effective.LlmUrl);
@@ -15517,7 +15557,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private bool ConnectsWithoutLooking(AppSettingsData effective) =>
         !Llm.LlmScanMode.Scans(Llm.LlmScanMode.Resolve(effective)) && !Llm.Anthropic.ClaudeApi.Offered(effective) && !Llm.OpenAIPlatform.OpenAIApi.Offered(effective)
-        && !EmbeddedOffered && !_session.ClaudeCliOffered(effective) && !_session.DockerOffered(effective);
+        && !Llm.Hosted.HostedProviders.AnyOffered(effective) && !EmbeddedOffered && !_session.ClaudeCliOffered(effective) && !_session.DockerOffered(effective);
 
     /// <summary>
     /// Whether a connect now would look for a server and may open the PC's pickers (2026-10-17, the user's question: a <c>/reasoning</c> from the
@@ -15678,7 +15718,7 @@ internal sealed partial class ChatScreen
                 // /server's walk (2026-09-23, the user's call): the URL saved, then the model over the list the
                 // discovery already holds, then the reasoning level — one connect after, no second request.
                 _menu.SaveServer(picked.BaseUrl);
-                await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken).ConfigureAwait(false);
+                await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken, picked.BaseUrl).ConfigureAwait(false);
                 await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
                 effective = _effective();
                 endpoint = LlmEndpointProbe.Endpoint(picked, Llm.ApiKeys.For(effective, picked.BaseUrl), ConfiguredModel(effective), configured: true);
@@ -16181,7 +16221,7 @@ internal sealed partial class ChatScreen
             // The server in use, else the one saved (2026-10-22, a review: with the scan off and nothing else offered — every default since 2026-10-21 —
             // a typed URL in use met "no server set", and no picker): asked even with the scan off.
             Uri? inUse = _session.ShownBaseUrl ?? (BlankLlmUrl(effective) || !Uri.TryCreate(effective.LlmUrl, UriKind.Absolute, out var saved) ? null : saved);
-            if (inUse is null && !Llm.LlmScanMode.Scans(scope) && !Llm.Anthropic.ClaudeApi.Offered(effective) && !Llm.OpenAIPlatform.OpenAIApi.Offered(effective) && !EmbeddedOffered && !_session.ClaudeCliOffered(effective) && !_session.DockerOffered(effective))
+            if (inUse is null && !Llm.LlmScanMode.Scans(scope) && !Llm.Anthropic.ClaudeApi.Offered(effective) && !Llm.OpenAIPlatform.OpenAIApi.Offered(effective) && !Llm.Hosted.HostedProviders.AnyOffered(effective) && !EmbeddedOffered && !_session.ClaudeCliOffered(effective) && !_session.DockerOffered(effective))
             {
                 // Disabled entirely (the user's call, 2026-09-15): no spinner, no request, the session as it was. Then the Connect a
                 // model page while nothing is connected (2026-10-21: with every server off by default, the way to switch one on).
@@ -16308,6 +16348,12 @@ internal sealed partial class ChatScreen
                 return;
             }
 
+            if (Llm.Hosted.HostedProviders.NotOffered(effective, url) is { } hostedOff)
+            {
+                _transcript.Error(Llm.Hosted.HostedText.NotOffered(hostedOff));   // 2026-12-11: names its Frontier tab
+                return;
+            }
+
             if (EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(url))
             {
                 // /server embedded (2026-09-29): the embedded rows alone, the running model under the cursor.
@@ -16378,7 +16424,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken).ConfigureAwait(false);
+        await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken, picked.BaseUrl).ConfigureAwait(false);
         await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
         await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -20873,7 +20919,7 @@ internal sealed partial class ChatScreen
         // walked again (Interpreters.Revalidate); /tools opening walks the PATH afresh, so an install during the session still shows.
         // The picture budget (2026-10-03), a bot's turn too: read at each turn, so an edit lands at the next request.
         // An attached PDF weighs its text where the endpoint gets text (2026-10-14, the PDF plan's gap 82); a bot's turn carries none.
-        assistant.PictureBudget = new PictureBudget(effective.LlmPictureKeep, effective.LlmPictureMegabytes, DocumentsAsText: bot is null && !ApiKeys.IsHostedApi(_session.Endpoint?.BaseUrl));
+        assistant.PictureBudget = new PictureBudget(effective.LlmPictureKeep, PictureMegabytes(effective), DocumentsAsText: bot is null && !ApiKeys.TakesDocuments(_session.Endpoint?.BaseUrl));   // TakesDocuments since 2026-12-11 (OpenRouter is hosted but sends text)
         // A pinned favorites set (2026-11-29, G15, T2): the main conversation's turn alone; the Claude Code server takes it once (G33).
         assistant.Pinned = bot is null ? PinnedParts() : null;
         assistant.PinnedLabel = bot is null && _pinned is { } pinnedSet ? FavoritesText.PinnedCount(pinnedSet.Category, pinnedSet.Paths.Count) : null;
@@ -20898,7 +20944,8 @@ internal sealed partial class ChatScreen
             _turnPictures = images;   // the directive names a picture sent with this message too (2026-10-18)
             PrepareTurn(assistant, TurnInputs(effective), _memory, _persona, _operata, _vocalia, speaker is not null, effective.LlmMaxToolIterations, ContextGuardFor(effective, _session.ContextLength, replyFloor: TurnReplyFloor()), SkillsFor(effective), markdown, _processes, effective.LlmPreserveThinking, _session.ResolveSampling(effective));
             NoteProjectTrust(effective);   // the turn's scan read the walk again (2026-11-23)
-            assistant.ThinkingInFlightOnly = Assistant.InFlightOnlyWire(_session.Endpoint?.BaseUrl);
+            assistant.SetWire(_session.Endpoint?.BaseUrl, _session.Endpoint?.ModelId);
+            NoteGeminiPrivate(_session.Endpoint?.BaseUrl);
             // An MCP result's pictures to a model that can't see them (2026-11-21, feature idea #31): the user's alone, judged at each turn.
             assistant.ToolPicturesUnseen = UnseenMcpPictures(_session.SeesPictures, assistant.Tools);
             // The tools whose path is the working folder's (2026-11-02, review P2-6): a tool line links only theirs.

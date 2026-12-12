@@ -79,6 +79,8 @@ internal sealed partial class SettingsMenu
                 (SettingsField.OpenAIApi, "Connection"),
                 (SettingsField.OpenAIApiMaxTokens, "Requests"),
             ],
+            [SettingsTab.Gemini] = [(SettingsField.GeminiApi, "Connection")],   // 2026-12-11, the hosted-providers plan
+            [SettingsTab.OpenRouter] = [(SettingsField.OpenRouterApi, "Connection")],
             [SettingsTab.Plans] =   // Gap review, Code audit, Gap reviews and audits, Ralph loop since 2026-12-05 (the user's order: the shared row right after the two runs it serves)
             [
                 (SettingsField.PlanSizeLimit, "Plan"),   // 2026-12-08, the user's ask and screenshot: the plan's own limit first, under a heading of its own
@@ -331,7 +333,8 @@ internal sealed partial class SettingsMenu
     /// call: the OpenAI tab read "API", "API key", "API max tokens"…, a bare "API" saying nothing of whose). Pure.
     /// </summary>
     public static bool KeepsWholeNames(string tabTitle) =>
-        string.Equals(tabTitle, OpenAITabTitle, StringComparison.Ordinal) || string.Equals(tabTitle, LlmTabTitle, StringComparison.Ordinal);   // LLM's rows all start "LLM " (2026-12-05, the user's call: keep the prefix)
+        string.Equals(tabTitle, OpenAITabTitle, StringComparison.Ordinal) || string.Equals(tabTitle, LlmTabTitle, StringComparison.Ordinal)
+        || string.Equals(tabTitle, GeminiTabTitle, StringComparison.Ordinal) || string.Equals(tabTitle, OpenRouterTabTitle, StringComparison.Ordinal);   // 2026-12-11: "API key" alone said nothing of whose, as on OpenAI   // LLM's rows all start "LLM " (2026-12-05, the user's call: keep the prefix)
 
     /// <summary>
     /// What the pane says under the list about <paramref name="field"/> (2026-10-04, the UI review: no row said what it does, while

@@ -75,7 +75,11 @@ public class EnvironmentOverridesTests
             (EnvironmentOverrides.PrivateVariable, " Yes "),   // 2026-11-25, the private-conversations plan
             (EnvironmentOverrides.ShellIsolationVariable, "on"),   // 2026-11-30, the shell sandboxing plan: read only where a backend exists
             (EnvironmentOverrides.ShellWatchVariable, "on"),
-            (EnvironmentOverrides.HuggingFaceKeyVariable, " hf_env "));   // 2026-12-05
+            (EnvironmentOverrides.HuggingFaceKeyVariable, " hf_env "),   // 2026-12-05
+            (EnvironmentOverrides.GeminiApiVariable, " on "),   // 2026-12-11, the hosted-providers plan
+            (EnvironmentOverrides.GeminiApiKeyVariable, " gm-env "),
+            (EnvironmentOverrides.OpenRouterApiVariable, "off"),
+            (EnvironmentOverrides.OpenRouterApiKeyVariable, " sk-or-env "));
 
         var e = env.ApplyTo(new AppSettingsData());
 
@@ -116,6 +120,8 @@ public class EnvironmentOverridesTests
         Assert.Equal("AIza-yt-env", e.YouTubeApiKey);   // trimmed (2026-10-05)
         Assert.Equal("BSA-env", e.WebMetasearchBraveApiKey);   // trimmed (2026-11-07)
         Assert.Equal("hf_env", e.HuggingFaceApiKey);   // trimmed (2026-12-05)
+        Assert.Equal(new HostedApiEntry(true, "gm-env"), HostedApis.Get(e.HostedApis, "gemini"));   // a switch word and a trimmed key (2026-12-11)
+        Assert.Equal(new HostedApiEntry(false, "sk-or-env"), HostedApis.Get(e.HostedApis, "openrouter"));
         Assert.True(e.Advisors);   // a switch word (2026-10-10)
         Assert.True(e.PrivateAtStart);   // a switch word (2026-11-25)
         bool watchHere = Shell.ShellBackends.Here.HasFlag(Shell.ShellBackends.Watch);

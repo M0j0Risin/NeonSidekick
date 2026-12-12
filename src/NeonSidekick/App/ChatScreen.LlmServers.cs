@@ -91,7 +91,7 @@ internal sealed partial class ChatScreen
             if (_overriddenBy(SettingsField.LlmUrl) is null)
             {
                 // The model and reasoning asked only when the saved URL is the one in force (review #53), as /server does.
-                await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken).ConfigureAwait(false);
+                await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken, picked.BaseUrl).ConfigureAwait(false);
                 await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
             }
 

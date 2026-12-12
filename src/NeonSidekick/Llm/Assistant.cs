@@ -1252,11 +1252,101 @@ public sealed class Assistant
     /// </summary>
     public bool ThinkingInFlightOnly { get; set; }
 
-    /// <summary>Whether an earlier turn's thinking goes back on this wire: <see cref="PreserveThinking"/>, unless <see cref="ThinkingInFlightOnly"/>.</summary>
-    public bool EarlierThinkingSent => PreserveThinking && !ThinkingInFlightOnly;
+    /// <summary>
+    /// Whether the wire sends every turn's thinking back whatever <see cref="PreserveThinking"/> says (2026-12-11, the hosted-providers plan):
+    /// Gemini's own API and DeepSeek's models over OpenRouter (<see cref="ThinkingWireFor"/>).
+    /// </summary>
+    public bool ThinkingEveryTurn { get; set; }
 
-    /// <summary>Whether <paramref name="url"/> is a wire whose thinking goes back in the turn in flight alone: the Anthropic API or the OpenAI API.</summary>
-    public static bool InFlightOnlyWire(Uri? url) => Anthropic.ClaudeApi.IsClaudeApi(url) || OpenAIPlatform.OpenAIApi.IsOpenAIApi(url);
+    /// <summary>
+    /// Whether the wire's thinking is signed (2026-12-11): the Anthropic and OpenAI APIs and every hosted provider. An overflow's shrink never
+    /// lightens the turn in flight there (<see cref="ConversationCompactor.LightenTurn"/>), or its signed thinking would no longer match.
+    /// </summary>
+    public bool SignedThinking { get; set; }
+
+    /// <summary>Whether the server is a hosted provider of the table (2026-12-11): a refused request over 128 tools says so.</summary>
+    public bool IsHosted { get; set; }
+
+    /// <summary>Whether an earlier turn's thinking goes back on this wire: every turn's on an every-turn wire, else <see cref="PreserveThinking"/>, unless <see cref="ThinkingInFlightOnly"/>.</summary>
+    public bool EarlierThinkingSent => ThinkingEveryTurn || (PreserveThinking && !ThinkingInFlightOnly);
+
+    /// <summary>How a wire sends thinking back (2026-12-11, the hosted-providers plan: two states were three).</summary>
+    public enum ThinkingWire
+    {
+        /// <summary>As <c>LLM preserve thinking</c> says.</summary>
+        Setting,
+
+        /// <summary>The turn in flight's alone: the Anthropic API, the OpenAI API, OpenRouter but for DeepSeek's models.</summary>
+        InFlightOnly,
+
+        /// <summary>Every turn's: Gemini's own API, DeepSeek's models over OpenRouter.</summary>
+        EveryTurn,
+    }
+
+    /// <summary>How the wire at <paramref name="url"/> sends <paramref name="modelId"/>'s thinking back (<see cref="ThinkingWire"/>).</summary>
+    public static ThinkingWire ThinkingWireFor(Uri? url, string? modelId)
+    {
+        if (Anthropic.ClaudeApi.IsClaudeApi(url) || OpenAIPlatform.OpenAIApi.IsOpenAIApi(url))
+        {
+            return ThinkingWire.InFlightOnly;
+        }
+
+        return Hosted.HostedProviders.For(url) switch
+        {
+            null => ThinkingWire.Setting,
+            { Wire: Hosted.HostedWire.Gemini } => ThinkingWire.EveryTurn,
+            _ when modelId is not null && (modelId.StartsWith("deepseek/", StringComparison.Ordinal) || modelId.StartsWith("~deepseek/", StringComparison.Ordinal)) => ThinkingWire.EveryTurn,
+            _ => ThinkingWire.InFlightOnly,
+        };
+    }
+
+    /// <summary>Whether the wire's thinking is signed (<see cref="SignedThinking"/>).</summary>
+    public static bool SignedWire(Uri? url) =>
+        Anthropic.ClaudeApi.IsClaudeApi(url) || OpenAIPlatform.OpenAIApi.IsOpenAIApi(url) || Hosted.HostedProviders.For(url) is not null;
+
+    /// <summary>
+    /// Whether an earlier turn's thinking goes back for <paramref name="modelId"/> at <paramref name="url"/> with <c>LLM preserve thinking</c>
+    /// <paramref name="preserve"/>: one answer for the turn, <c>/usage</c> and its export.
+    /// </summary>
+    public static bool EarlierThinkingSentFor(Uri? url, string? modelId, bool preserve) => ThinkingWireFor(url, modelId) switch
+    {
+        ThinkingWire.EveryTurn => true,
+        ThinkingWire.InFlightOnly => false,
+        _ => preserve,
+    };
+
+    /// <summary>Sets the wire's thinking flags from the server and model (<see cref="ThinkingInFlightOnly"/>, <see cref="ThinkingEveryTurn"/>, <see cref="SignedThinking"/>, <see cref="IsHosted"/>).</summary>
+    public void SetWire(Uri? url, string? modelId)
+    {
+        var wire = ThinkingWireFor(url, modelId);
+        ThinkingInFlightOnly = wire == ThinkingWire.InFlightOnly;
+        ThinkingEveryTurn = wire == ThinkingWire.EveryTurn;
+        SignedThinking = SignedWire(url);
+        IsHosted = Hosted.HostedProviders.For(url) is not null;
+    }
+
+    /// <summary>The HTTP status of <paramref name="ex"/>'s chain, or null.</summary>
+    internal static int? StatusOf(Exception ex)
+    {
+        foreach (var current in ExceptionChain(ex))
+        {
+            switch (current)
+            {
+                case ClientResultException { Status: > 0 } client:
+                    return client.Status;
+                case Hosted.HostedApiException { Status: > 0 } hosted:
+                    return hosted.Status;
+                case Gemini.GeminiApiException { Status: > 0 } gemini:
+                    return gemini.Status;
+                case OpenAIPlatform.OpenAIApiException { Status: > 0 } openAI:
+                    return openAI.Status;
+                case Anthropic.AnthropicApiException { Status: > 0 } anthropic:
+                    return anthropic.Status;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// The history's estimate as the last request carried it (2026-11-02, the review: the <c>/usage</c> Context tab mid-reply), published
@@ -1725,6 +1815,9 @@ public sealed class Assistant
             switch (current)
             {
                 case ClientResultException { Status: 413 }:
+                case Hosted.HostedApiException { Status: 413 } or Hosted.HostedApiException { ErrorType: "image_too_large" }:
+                case Gemini.GeminiApiException { Status: 413 }:
+                case Gemini.GeminiApiException { Status: 400 } tooBig when tooBig.Detail.Contains("payload size exceeds the limit", StringComparison.OrdinalIgnoreCase):
                 case HttpRequestException { StatusCode: System.Net.HttpStatusCode.RequestEntityTooLarge }:
                 case System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.ConnectionReset or System.Net.Sockets.SocketError.ConnectionAborted }:
                     return true;
@@ -1743,6 +1836,7 @@ public sealed class Assistant
     [
         "image input is not supported", "image_url is only supported by certain models", "not a multimodal model", "at most 0 image(s)",
         "does not support image", "vision is not supported",
+        "No endpoints found that support image input",   // OpenRouter's 404 (2026-12-11), failed_routing_step "Filter by Image Support"
     ];
 
     /// <summary>
@@ -2608,11 +2702,16 @@ public sealed class Assistant
                     hinted = true;
                 }
 
+                // Over 128 tools to a hosted provider that refused the request (2026-12-11, the hosted-providers plan's section 7): some models take 128.
+                string? manyTools = options.Tools is { Count: > Hosted.HostedText.ToolCountSomeTake } offered && IsHosted && StatusOf(failure!) is 400 or 422
+                    ? " " + Hosted.HostedText.ManyTools(offered.Count)
+                    : null;
+
                 // One readable line with the way on when the failure is one a user can act on (2026-10-04, the UI review); the
                 // chain stays in the log above, and a failure this loop has its own hint for keeps the chain and the hint. A failure that may pass
                 // on its own is marked (2026-11-17, the gap-audit-reliability plan), for a loop's pass to send once more.
                 yield return new TurnEvent.Notice(
-                    !hinted && !LooksLikeRequestTimeout(failure!) && (tooLongText ?? ModelErrorText.Readable(failure!)) is { } readable ? readable : "Model error: " + explained,
+                    (!hinted && !LooksLikeRequestTimeout(failure!) && (tooLongText ?? ModelErrorText.Readable(failure!)) is { } readable ? readable : "Model error: " + explained) + manyTools,
                     IsError: true,
                     Failure: tooLongText is null && ModelErrorText.IsTransient(failure!) ? TurnFailure.Transient : TurnFailure.None);
                 yield break;
@@ -2970,7 +3069,7 @@ public sealed class Assistant
         var (superseded, supersededPruned, _) = ConversationCompactor.StubSupersededPlans(pages.Messages, entries);
         var (shrunk, pruned) = ConversationCompactor.PruneRecent(superseded, guard.ProtectSkills, entries);
         pruned += supersededPruned + pages.Stubbed;   // the older page answers stubbed count too (2026-12-11, review #37)
-        if (overflow && !ThinkingInFlightOnly)
+        if (overflow && !SignedThinking)
         {
             shrunk = ConversationCompactor.LightenTurn(shrunk, entries).Messages;
         }
@@ -3312,10 +3411,13 @@ public sealed class Assistant
         {
             attempt = await RequestSummaryAsync(request, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested && PictureBudget.Measure(request).Pictures > 0)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested
+            && (PictureBudget.Measure(request).Pictures > 0
+                || (IsHosted && StatusOf(ex) is 400 or 422 && ContextOverflowMatch.From(ex) is null && ex is not Gemini.GeminiApiException { KeyRefused: true })))
         {
-            // A first try with pictures that failed outright (2026-10-03) goes on to the lean transcript, which has none.
-            DiagnosticLog.Debug(Category, "Summary request failed with pictures in it (" + Explain(ex) + ").");
+            // A first try with pictures that failed outright (2026-10-03) goes on to the lean transcript, which has none; on a hosted provider
+            // (2026-12-11) any refused first try but a too-long one does too, the lean transcript carrying no calls a strict provider could refuse.
+            DiagnosticLog.Debug(Category, "Summary request failed (" + Explain(ex) + "); asking over the lean transcript.");
             attempt = new SummaryAttempt("", null, null, 0, null);
         }
 

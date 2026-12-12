@@ -192,7 +192,8 @@ internal sealed class SamplingMenu
     /// with <see cref="SamplingText.CardCaption"/>, one run of text (a caption reads a line break as a space), set on each sub-tab since a
     /// group shows its shown sub-tab's caption.
     /// </summary>
-    public static MenuPage Page(Dictionary<string, LlmSamplingEntry>? map, IReadOnlyList<string> keys, int tab, bool claudeApi, ServerSampling? server = null, bool openAIApi = false, IReadOnlyList<int>? subs = null, View? view = null)
+    public static MenuPage Page(Dictionary<string, LlmSamplingEntry>? map, IReadOnlyList<string> keys, int tab, bool claudeApi, ServerSampling? server = null, bool openAIApi = false, IReadOnlyList<int>? subs = null, View? view = null,
+        Llm.Hosted.HostedProvider? hosted = null)
     {
         ArgumentNullException.ThrowIfNull(keys);
         view ??= View.Plain;
@@ -203,6 +204,8 @@ internal sealed class SamplingMenu
             var card = k == LlmSampling.AnyModel ? null : SamplingCards.For(k);
             string? said = string.Join(" ", new[] { card is null ? null : SamplingText.CardCaption(card, view.InForce, view.Cards, view.Local), reported is null ? null : SamplingText.SourceCaption(reported) }.OfType<string>());
             string? caption = claudeApi ? SamplingText.ClaudeApiCaption : openAIApi ? SamplingText.OpenAIApiCaption
+                : hosted is { Wire: Llm.Hosted.HostedWire.Gemini } ? SamplingText.GeminiCaption
+                : hosted is not null && k == LlmSampling.AnyModel ? SamplingText.OpenRouterAnyCaption
                 : off ? SamplingText.OffCaption(k == LlmSampling.AnyModel)
                 : said.Length == 0 ? null : said;
             var headings = new HashSet<int> { ClearRuleRow };
@@ -646,6 +649,7 @@ internal sealed class SamplingMenu
 
         bool claudeApi = endpoint is not null && ClaudeApi.IsClaudeApi(endpoint.BaseUrl);
         bool openAIApi = endpoint is not null && Llm.OpenAIPlatform.OpenAIApi.IsOpenAIApi(endpoint.BaseUrl);
+        var hosted = Llm.Hosted.HostedProviders.For(endpoint?.BaseUrl);
         int tab = 0;
         int cursor = 0;
         string? tabKey = null;   // the tab's model, found again by name after each rebuild (2026-12-08, review #43)
@@ -674,7 +678,7 @@ internal sealed class SamplingMenu
                 }
 
                 var subList = keys.Select(k => subs.GetValueOrDefault(k)).ToList();
-                var page = Page(map, keys, tab, claudeApi, server, openAIApi, subList, view);
+                var page = Page(map, keys, tab, claudeApi, server, openAIApi, subList, view, hosted);
                 if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
                     return;
@@ -690,7 +694,7 @@ internal sealed class SamplingMenu
                 var reported = tab == 0 && key != LlmSampling.AnyModel ? server : null;
                 bool apply = HasApply(key, reported);
                 subList[tab] = subIndex;
-                var shown = Page(map, keys, tab, claudeApi, server, openAIApi, subList, view);
+                var shown = Page(map, keys, tab, claudeApi, server, openAIApi, subList, view, hosted);
                 if (pick.Toggle || cursor == ToggleRowOf(apply))
                 {
                     // Space on any row of the tab, or Enter on its toggle row (2026-11-27); an edit while off leaves it off. The whole tab, from any sub-tab.

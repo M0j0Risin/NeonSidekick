@@ -853,7 +853,7 @@ internal sealed partial class ChatScreen
             message = PlanText.ExecuteFreshMessage(path, body);
             // The plan's reference pictures (2026-10-18): a new conversation has nothing of the planning, so they go with the message.
             var effective = _effective();
-            images = PlanReferences.ForRun(_files, path, body, null, effective.LlmPictureKeep, effective.LlmPictureMegabytes, ModelSeesPictures(), out string? unseen);
+            images = PlanReferences.ForRun(_files, path, body, null, effective.LlmPictureKeep, PictureMegabytes(effective), ModelSeesPictures(), out string? unseen);
             if (unseen is not null)
             {
                 _transcript.Notice(unseen);

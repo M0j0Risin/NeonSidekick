@@ -140,6 +140,8 @@ public static partial class SmokeChecks
         results.Add(ProbeWhisper());
         results.Add(ProbeWhisperVad());
         results.Add(ProbeOpenAiSdk());
+        results.Add(ProbeHostedWire());
+        results.Add(ProbeGeminiStream());
         results.Add(ProbeModelCatalog());
         results.Add(OperatingSystem.IsWindows() ? ProbeWinMm() : NotWindows("audio:winmm"));
         results.Add(OperatingSystem.IsWindows() ? ProbeWinMmIn() : NotWindows("audio:winmm-in"));
@@ -1373,6 +1375,88 @@ public static partial class SmokeChecks
         {
             return new SmokeCheck("openai-sdk:construct", false, $"{ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// The hosted wire in the published exe (2026-12-11, the hosted-providers plan): one canned OpenRouter stream with one call through the request
+    /// shape, the repair policy and the retry policy, read back whole; only the published exe shows an AOT failure in them.
+    /// </summary>
+    private static SmokeCheck ProbeHostedWire()
+    {
+        try
+        {
+            const string Stream =
+                ": OPENROUTER PROCESSING\n\n"
+                + "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"smoke\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n"
+                + "data: {\"id\":\"s\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2,\"cost\":0.000001}}\n\n"
+                + "data: [DONE]\n\n";
+            var endpoint = new LlmEndpoint(Llm.Hosted.HostedProviders.OpenRouter.BaseUrl, "smoke/model", "smoke-key", "smoke");
+            using var http = new HttpClient(new CannedHandler(Stream, "text/event-stream"));
+            using var client = new OpenAICompatibleChatClient(endpoint, TimeSpan.FromSeconds(5), http, hosted: new Llm.Hosted.HostedShape(Llm.Hosted.HostedProviders.OpenRouter, () => false));
+            var updates = new List<ChatResponseUpdate>();
+            var enumerator = client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "smoke")], new ChatOptions()).GetAsyncEnumerator();
+            try
+            {
+                while (enumerator.MoveNextAsync().AsTask().GetAwaiter().GetResult())
+                {
+                    updates.Add(enumerator.Current);
+                }
+            }
+            finally
+            {
+                enumerator.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+
+            var call = updates.SelectMany(u => u.Contents).OfType<FunctionCallContent>().SingleOrDefault();
+            long cost = updates.SelectMany(u => u.Contents).OfType<UsageContent>().Select(u => u.Details.AdditionalCounts?.GetValueOrDefault(Llm.Anthropic.AnthropicStream.CostKey) ?? 0).Sum();
+            bool passed = call is { Name: "smoke", Arguments.Count: 0 } && cost == 1_000;
+            return new SmokeCheck("hosted-wire:stream", passed, $"call {call?.Name ?? "none"}, {call?.Arguments?.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "no"} arguments, cost {cost} nano-USD");
+        }
+        catch (Exception ex)
+        {
+            return new SmokeCheck("hosted-wire:stream", false, $"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Gemini's stream reader and request writer in the published exe (2026-12-11): a canned thought and call read, then written back.</summary>
+    private static SmokeCheck ProbeGeminiStream()
+    {
+        try
+        {
+            var reader = new Llm.Gemini.GeminiStream("smoke", new Dictionary<string, string>());
+            var updates = new List<ChatResponseUpdate>();
+            foreach (var (name, data) in new[]
+            {
+                ("interaction.created", "{\"interaction\":{\"model\":\"smoke\"},\"event_type\":\"interaction.created\"}"),
+                ("step.start", "{\"index\":0,\"step\":{\"type\":\"thought\"},\"event_type\":\"step.start\"}"),
+                ("step.delta", "{\"index\":0,\"delta\":{\"signature\":\"sig\",\"type\":\"thought_signature\"},\"event_type\":\"step.delta\"}"),
+                ("step.stop", "{\"index\":0,\"event_type\":\"step.stop\"}"),
+                ("step.start", "{\"index\":1,\"step\":{\"id\":\"c1\",\"type\":\"function_call\",\"name\":\"smoke\",\"arguments\":{}},\"event_type\":\"step.start\"}"),
+                ("step.delta", "{\"index\":1,\"delta\":{\"arguments\":\"{\\\"a\\\":1}\",\"type\":\"arguments_delta\"},\"event_type\":\"step.delta\"}"),
+                ("step.stop", "{\"index\":1,\"event_type\":\"step.stop\"}"),
+                ("interaction.completed", "{\"interaction\":{\"status\":\"requires_action\",\"usage\":{\"total_tokens\":3,\"total_input_tokens\":1,\"total_output_tokens\":1,\"total_thought_tokens\":1}},\"event_type\":\"interaction.completed\"}"),
+            })
+            {
+                updates.AddRange(reader.Handle(name, data));
+            }
+
+            var reply = updates.ToChatResponse().Messages.Single();
+            byte[] body = Llm.Gemini.GeminiRequest.Write([new ChatMessage(ChatRole.User, "smoke"), reply], null, "smoke");
+            string json = System.Text.Encoding.UTF8.GetString(body);
+            bool passed = reader.Stopped && json.Contains("\"signature\":\"sig\"", StringComparison.Ordinal) && json.Contains("\"function_call\"", StringComparison.Ordinal);
+            return new SmokeCheck("gemini:stream", passed, $"{updates.Count} updates; request {body.Length} bytes");
+        }
+        catch (Exception ex)
+        {
+            return new SmokeCheck("gemini:stream", false, $"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>One fixed answer for the hosted wire's probe.</summary>
+    private sealed class CannedHandler(string body, string mediaType) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, mediaType) });
     }
 
     /// <summary>

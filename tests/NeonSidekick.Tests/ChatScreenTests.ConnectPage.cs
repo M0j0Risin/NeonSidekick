@@ -152,6 +152,23 @@ public partial class ChatScreenTests
         Assert.Equal(2, Count(output, "✗ " + LlmSession.NoServerLine(ScanScope.Disabled)));
     }
 
+    /// <summary>A hosted provider's address typed while it is off (2026-12-11, the hosted-providers plan): refused naming its tab, nothing asked of it.</summary>
+    [Theory]
+    [InlineData("https://openrouter.ai", "openrouter")]
+    [InlineData("https://generativelanguage.googleapis.com/v1beta", "gemini")]
+    public async Task Server_AHostedProvidersUrl_WhileItIsOff_IsRefused_NamingItsTab(string url, string id)
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        var input = new ScriptedInput();
+        PushLine(input, "/server " + url);
+        PushLine(input, "/exit");
+
+        string output = await RunAsync(input);
+
+        Assert.Contains(Llm.Hosted.HostedText.NotOffered(Llm.Hosted.HostedProviders.ById(id)!), output, StringComparison.Ordinal);
+        Assert.DoesNotContain(id == "gemini" ? "generativelanguage" : "openrouter.ai", _settings.Current.LlmUrl, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ProfileSwitch_ToAProfileWithNothingOffered_OpensTheConnectPage()
     {
