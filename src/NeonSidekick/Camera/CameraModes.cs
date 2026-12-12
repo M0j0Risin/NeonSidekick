@@ -27,7 +27,7 @@ public enum CameraPreview
 }
 
 /// <summary>
-/// The setting <c>Camera shutter</c> (2026-10-02, the user's call): <c>user</c> or <c>model</c>. The <c>SttDestinationMode</c>
+/// The setting <c>Camera › Shutter</c> (2026-10-02, the user's call): <c>user</c> or <c>model</c>. The <c>SttDestinationMode</c>
 /// shape: <see cref="Resolve"/> is the one place the saved string becomes the enum.
 /// </summary>
 public static class CameraShutterMode
@@ -68,7 +68,7 @@ public static class CameraShutterMode
     }
 }
 
-/// <summary>The setting <c>Camera preview</c> (2026-10-02, the user's call): <c>live</c>, <c>post</c> or <c>off</c> (<c>disabled</c> until 2026-10-13).</summary>
+/// <summary>The setting <c>Camera › Preview</c> (2026-10-02, the user's call): <c>live</c>, <c>post</c> or <c>off</c> (<c>disabled</c> until 2026-10-13).</summary>
 public static class CameraPreviewMode
 {
     public const string Default = "live";

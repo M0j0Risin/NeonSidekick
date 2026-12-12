@@ -285,8 +285,8 @@ public sealed record WebResult(bool Ok, string? Message = null, bool AsText = fa
 }
 
 /// <summary>
-/// The Web UI's tabs and whether each is on (later on 2026-10-15): <i>Web UI chat controls</i>, <i>home controls</i>, <i>shopping controls</i>, and
-/// (2026-10-16) the Video tab while <i>Web UI video controls</i> is on and there is a web player.
+/// The Web UI's tabs and whether each is on (later on 2026-10-15): <i>Web UI › Chat controls</i>, <i>home controls</i>, <i>shopping controls</i>, and
+/// (2026-10-16) the Video tab while <i>Web UI › Video controls</i> is on and there is a web player.
 /// </summary>
 public readonly record struct WebTabs(bool Chat, bool Home, bool Shopping, bool YouTube = false)
 {
@@ -422,7 +422,7 @@ public sealed record WebTextBack(string Text, IReadOnlyList<WebChip>? Chips = nu
 
 /// <summary>
 /// The Home tab (2026-10-15, the plan's Part D): Home Assistant's state (<c>live</c>, <c>connecting</c>, <c>retrying</c>, <c>unauthorized</c>,
-/// <c>off</c>) and its sentence, whether the tab may act (<i>Web UI home controls</i>), the home bar's items as tiles, the rooms (2026-10-16, the
+/// <c>off</c>) and its sentence, whether the tab may act (<i>Web UI › Home controls</i>), the home bar's items as tiles, the rooms (2026-10-16, the
 /// scenes' boxes until then), the cards, what the Chat badge reads (<see cref="Pulse"/>), and the tab's words.
 /// </summary>
 public sealed record WebHome(

@@ -401,7 +401,7 @@ internal sealed partial class SettingsMenu
     private async Task<(bool Done, bool Changed, string? Added)> ComfySummaryAsync(ComfyDraft draft, CancellationToken cancellationToken)
     {
         object at = 0;
-        string title = draft.Editing ? Crumb(FieldName(SettingsField.ComfyWorkflowsOffered) + " › " + draft.Name + " › " + ComfyEditAction) : ComfyWizardTitle;
+        string title = draft.Editing ? Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered) + " › " + draft.Name + " › " + ComfyEditAction) : ComfyWizardTitle;
         while (true)
         {
             var holes = ComfyPlaceholders(draft);

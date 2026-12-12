@@ -6,7 +6,7 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
 
-/// <summary>The Embedded LLM tab of <c>/settings</c> (2026-09-29): its live rows, the catalog door, the typed rows and the backend picker.</summary>
+/// <summary>The Embedded Model tab of <c>/settings</c> (2026-09-29): its live rows, the catalog door, the typed rows and the backend picker.</summary>
 public partial class SettingsMenuTests
 {
     private (SettingsMenu Menu, ScreenPane Pane, FakeEmbeddedLlm Embedded) EmbeddedPane(FakeEmbeddedLlm? embedded = null)
@@ -104,7 +104,7 @@ public partial class SettingsMenuTests
         Assert.Equal(Marks, EmbeddedLlmText.CapabilityColumns(e2b, "", 0));
         Assert.Equal("  ⚡  " + EmbeddedLlmText.VisionGlyph, EmbeddedLlmText.CapabilityColumns(e2b with { ToolCalls = false }, "", 0));   // a blank last slot leaves no trailing blanks
         Assert.True(EmbeddedModelCatalog.Models.All(m => m.Vision && m.ToolCalls));   // every catalog model does both today
-        Assert.Equal("Gemma 4 26B A4B QAT Uncensored  ", SettingsMenu.EmbeddedModelLabel(EmbeddedModelCatalog.Find("gemma-4-26b-a4b-qat-uncensored")!, EmbeddedModelState.Absent)[..32]);   // the longest name, two to spare
+        Assert.Equal("Gemma 4 26B A4B QAT Uncensored  ", SettingsMenu.EmbeddedModelLabel(FixtureCatalog.Model("gemma-4-26b-a4b-qat-uncensored"), EmbeddedModelState.Absent)[..32]);   // the longest name, two to spare
         Assert.Equal(32, SettingsMenu.EmbeddedModelNameFloor);
         Assert.Equal("Remove (frees 4.3 GB)", SettingsMenu.RemoveRow(e2b));   // the model page's words since 2026-12-09 (Item #19)
         Assert.Equal("Install and use (download 4.3 GB + llama.cpp runtime 577 MB)", SettingsMenu.InstallRow(e2b, 577_081_932));
@@ -270,7 +270,7 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         var filter = new EmbeddedModelFilter(8, true);
-        var first = EmbeddedModelCatalog.Models.First(m => filter.Matches(m));
+        var first = FixtureCatalog.WithBuiltIns.First(m => filter.Matches(m));   // the fake's catalog: the uncensored builds are fixtures since 2026-12-12
         Assert.True(first.Uncensored);
         Assert.Equal(first.Id, menu.TakePendingEmbeddedModel()!.Id);
         Assert.Contains(" 📏 size: any · ✓ show: all · ⇅ sort (name) · ⇉ drafter · ◌ uncensored ", Output);   // the catalog's show button after the size (one button each since later on 2026-10-13), uncensored last (later on 2026-09-30)
@@ -308,7 +308,7 @@ public partial class SettingsMenuTests
     public async Task OnThePane_Drafter_KeepsTheModelsThatDraft()
     {
         // Later on 2026-09-30 (the user's ask): D lights drafter, and HauhauCS's E2B, which has none, goes.
-        var plain = EmbeddedModelCatalog.Find("gemma-4-e2b-uncensored")!;
+        var plain = FixtureCatalog.Model("gemma-4-e2b-uncensored");
         var drafted = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
         Assert.False(plain.HasMtp);
         Assert.True(drafted.HasMtp);
@@ -352,8 +352,8 @@ public partial class SettingsMenuTests
         // then) until 2026-10-14 (the user's ask: one mark for every uncensored build).
         Assert.Equal("⛓️‍💥", EmbeddedLlmText.UncensoredGlyph);
         Assert.Equal(2, TextCells.Width(EmbeddedLlmText.UncensoredGlyph));   // one glyph in two cells, as Windows Terminal draws the ZWJ sequence
-        var balanced = EmbeddedModelCatalog.Find("gemma-4-12b-qat-uncensored")!;
-        var aggressive = EmbeddedModelCatalog.Find("gemma-4-e2b-uncensored")!;
+        var balanced = FixtureCatalog.Model("gemma-4-12b-qat-uncensored");
+        var aggressive = FixtureCatalog.Model("gemma-4-e2b-uncensored");
         var normal = EmbeddedModelCatalog.Find("gemma-4-12b")!;
         Assert.Equal(Marks + "  ⛓️‍💥", EmbeddedLlmText.CapabilityColumns(balanced, "", 0));
         Assert.EndsWith("  👁️  🛠️  ⛓️‍💥", EmbeddedLlmText.CapabilityColumns(aggressive, "", 0));   // HauhauCS's "Aggressive" build: the one mark
@@ -367,7 +367,7 @@ public partial class SettingsMenuTests
     {
         // Later on 2026-09-30 (the user's ask): the normal E2B alone at first; X, the uncensored one alone; X again, the normal one.
         var normal = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
-        var uncensored = EmbeddedModelCatalog.Find("gemma-4-e2b-uncensored")!;
+        var uncensored = FixtureCatalog.Model("gemma-4-e2b-uncensored");
         var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [uncensored, normal] });
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog: the normal E2B alone
@@ -393,7 +393,7 @@ public partial class SettingsMenuTests
             d.LlmModel = "gemma-4-e2b-uncensored";
         });
         var normal = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
-        var uncensored = EmbeddedModelCatalog.Find("gemma-4-e2b-uncensored")!;
+        var uncensored = FixtureCatalog.Model("gemma-4-e2b-uncensored");
         var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [normal, uncensored] }.Installed(uncensored.Id));
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog: uncensored lit, on HauhauCS's E2B
@@ -854,7 +854,7 @@ public partial class SettingsMenuTests
     {
         _console.Profile.Width = 240;
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.SelfHosted);   // the Http tab since 2026-10-10, the LLM tab before
+        GoTo(SettingsTab.SelfHosted);   // the Http tab since 2026-10-10, the Model tab before
         Down(SettingsMenu.TabFields[(int)SettingsTab.SelfHosted].ToList().IndexOf(SettingsField.LlmReasoningEstimate));
         Push(Keys.Enter);                       // the page opens on tokenize, the default since 2026-12-07
         Push(Keys.Up, Keys.Enter);              // chars

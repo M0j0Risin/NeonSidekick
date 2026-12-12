@@ -5,7 +5,7 @@ using NeonSidekick.Printing;
 namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
-/// <c>list_printers()</c> (2026-09-28): the installed printers, the Windows default and the <c>Print default printer</c> setting
+/// <c>list_printers()</c> (2026-09-28): the installed printers, the Windows default and the <c>Print › Default printer</c> setting
 /// marked, so the model can name one to <c>print_file</c>. Read-only: plan mode keeps it, and no policy judges it.
 /// </summary>
 public sealed class ListPrintersTool : AIFunction

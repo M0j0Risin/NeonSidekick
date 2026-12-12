@@ -14,7 +14,7 @@ public enum VideoSink
 }
 
 /// <summary>
-/// A video sent to a browser instead of a player of the app's own (2026-10-16, <c>YouTube open links in</c> <c>browser-window</c> or
+/// A video sent to a browser instead of a player of the app's own (2026-10-16, <c>YouTube › Open links in</c> <c>browser-window</c> or
 /// <c>default-browser</c>): its page, where it went after any fallback (<see cref="YouTubeOpenLinksInKind.BrowserWindow"/> or
 /// <see cref="YouTubeOpenLinksInKind.DefaultBrowser"/>), what it was, and the router's version when it went. Status and control name it,
 /// since neither can see or drive a browser.
@@ -32,7 +32,7 @@ public sealed record VideoHandoff(string Url, YouTubeOpenLinksInKind To, string?
 }
 
 /// <summary>
-/// The one <see cref="IVideoPlayer"/> the chat holds (2026-10-16, <c>YouTube open links in</c>): the video window and, when there is one,
+/// The one <see cref="IVideoPlayer"/> the chat holds (2026-10-16, <c>YouTube › Open links in</c>): the video window and, when there is one,
 /// the Web UI's player, one of them active. Status, commands, closes and every listener (<see cref="YouTubeResume"/>,
 /// <see cref="VideoVoicePause"/>, the waits) reach the active one through it. Portable.
 ///

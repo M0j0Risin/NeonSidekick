@@ -106,7 +106,7 @@ internal sealed partial class SettingsMenu
     public const string ComfyNotOnServerMark = "  (not on the server's list)";
 
     public const string ComfyWizardSaveOfferedRow = "Save, and offer it to the model";
-    public const string ComfyWizardSaveHiddenRow = "Save, hidden from the model until you tick it in ComfyUI workflows";
+    public const string ComfyWizardSaveHiddenRow = "Save, hidden from the model until you tick it in ComfyUI › Workflows";
     public const string ComfyWizardTestRow = "Test the workflow";
     public const string ComfyWizardCancelRow = "Cancel";
     public const string ComfyWizardCancelledNotice = "No workflow added.";
@@ -285,7 +285,7 @@ internal sealed partial class SettingsMenu
         public string EffNegative => Negative ?? (Import && !Editing ? Imported?.Negative ?? "" : FamilyDefaults.Negative);
     }
 
-    private string ComfyWizardTitle => Crumb(FieldName(SettingsField.ComfyWorkflowsOffered) + " › " + ComfyNewWorkflowCrumb);
+    private string ComfyWizardTitle => Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered) + " › " + ComfyNewWorkflowCrumb);
 
     private string ComfyFolder(bool global) => global ? _settings.GlobalComfyDirectory : _settings.ProfileComfyDirectory;
 
@@ -1017,7 +1017,7 @@ internal sealed partial class SettingsMenu
             var chosen = read(current) ?? [];
             var on = ComfyWorkflowCatalog.Offered(installed, chosen).Select(w => w.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var columns = ComfyOfferedColumns.Of(installed);
-            var page = new MenuPage(Crumb(FieldName(field)), installed.Select(w => ComfyOfferedRow(w, on.Contains(w.Name), columns)).ToList(), ToggleKeys)
+            var page = new MenuPage(Crumb(QualifiedName(field)), installed.Select(w => ComfyOfferedRow(w, on.Contains(w.Name), columns)).ToList(), ToggleKeys)
             {
                 SpaceToggles = true,
             };

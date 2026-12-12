@@ -14,7 +14,7 @@ public sealed record ComfyValues(string Prompt, string Negative, long Seed, int?
 
 /// <summary>
 /// What a filled graph sends ComfyUI beside the prompts (2026-09-25, the user's ask: the rest of the params under
-/// <c>ComfyUI show prompts</c>), read by <see cref="ComfyWorkflow.ReadParameters"/>; null where the graph has none.
+/// <c>ComfyUI › Show prompts</c>), read by <see cref="ComfyWorkflow.ReadParameters"/>; null where the graph has none.
 /// </summary>
 public sealed record ComfyParameters(int? Width = null, int? Height = null, int? Steps = null, double? Cfg = null, double? Denoise = null, long? Seed = null, string? Sampler = null, string? Scheduler = null);
 

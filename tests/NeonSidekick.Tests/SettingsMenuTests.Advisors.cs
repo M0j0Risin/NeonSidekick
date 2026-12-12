@@ -17,8 +17,8 @@ public partial class SettingsMenuTests
         Assert.Equal("Plans", SettingsMenu.TabTitles[tab + 1]);   // Plans (Automation until 2026-12-05) between Advisors and Voice since 2026-10-21 (the user's ask); TTS until then
         Assert.Equal((3, 0), SettingsMenu.PlaceOf(SettingsTab.Advisors));   // Agents' first since 2026-12-06 (a plain root tab, third, until then)
         // The confirm under the iterations, in the Each call run, since later on 2026-10-10 (the user's ask; last until then).
-        Assert.Equal(["Advisors enabled", "Advisor list", "Advisor context", "Advisor max calls per turn", "Advisor max tool iterations", "Advisor confirm", "Advisor thread length", "Advisor embedded mode"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
-        Assert.Equal(["The panel", "Each call", "Threads and servers"], SettingsMenu.TabSections[SettingsTab.Advisors].Select(s => s.Title));
+        Assert.Equal(["Advisors enabled", "Advisor list", "Context", "Max calls per turn", "Max tool iterations", "Confirm", "Thread length", "Embedded mode"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
+        Assert.Equal(["Advisors", "Asking", "Threads and servers"], SettingsMenu.TabSections[SettingsTab.Advisors].Select(s => s.Title));
         Assert.Equal([SettingsField.Advisors, SettingsField.AdvisorContext, SettingsField.AdvisorThreadPairs], SettingsMenu.TabSections[SettingsTab.Advisors].Select(s => s.First));
         Assert.Equal("Enabled", SettingsMenu.RowName(SettingsField.Advisors, "Advisors"));
         Assert.All(SettingsMenu.TabFields[tab], f => Assert.False(SettingsMenu.IsLlmField(f), f.ToString()));   // read at each call
@@ -269,7 +269,7 @@ public partial class SettingsMenuTests
         Assert.Equal(2, _settings.Current.AdvisorCallsPerTurn);
         Assert.Equal(0, _settings.Current.AdvisorMaxToolIterations);
         Assert.Equal("multi-server", _settings.Current.AdvisorEmbedded);
-        Assert.Contains("Advisor max calls per turn " + SettingsMenu.AdvisorCallsRangeError + "; keeping 2.", Output);
+        Assert.Contains("Max calls per turn " + SettingsMenu.AdvisorCallsRangeError + "; keeping 2.", Output);
         pane.Dispose();
     }
 }

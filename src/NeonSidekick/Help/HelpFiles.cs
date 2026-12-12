@@ -94,7 +94,7 @@ internal static class HelpFiles
             families.Add((Tasks.TaskConfigFile.FileName, "computers whose scheduled tasks may be read or controlled (`local` is built in)", "tasks"));
         }
 
-        families.Add((ActiveDirectory.DirectoryConfigFile.FileName, "Active Directory domains", "directory"));
+        families.Add((ActiveDirectory.DirectoryConfigFile.FileName, "Active Directory › Domains", "directory"));
         string Edit(string word) => word == "mcp" ? "`/mcp` › Servers, or by hand" : string.Format(System.Globalization.CultureInfo.InvariantCulture, ConnectionsEdit, word);
 
         var rows = new List<HelpFile>
@@ -115,7 +115,7 @@ internal static class HelpFiles
             new(HelpFileScope.Home, Advisors.AdvisorTemplates.DirectoryName + "/<id>/", "your own advisor templates: `persona.md` and `advisor.json`, listed with the built-in ones", "`/advisor templates`"),
             new(HelpFileScope.Home, Skills.SkillRoots.DirectoryName + "/", "the global skills, a folder each with its `SKILL.md`", "`/skills`"),
             new(HelpFileScope.Home, Join(Skills.SkillRecordStore.FolderName, Skills.SkillRecordStore.FileName), "the skills' records: when each was made, changed and last used", "`/skills`"),
-            new(HelpFileScope.Home, configs + Comfy.ComfyWorkflowCatalog.DirectoryName + "/", "the global ComfyUI workflows: a JSON graph and a Markdown sidecar each", "*ComfyUI workflows* (`/tools comfy`)"),
+            new(HelpFileScope.Home, configs + Comfy.ComfyWorkflowCatalog.DirectoryName + "/", "the global ComfyUI workflows: a JSON graph and a Markdown sidecar each", "*ComfyUI › Workflows* (`/tools comfy`)"),
             new(HelpFileScope.Home, CustomCommands.CustomCommandRoots.DirectoryName + "/", "the global custom commands, a Markdown file each (`review.md` is `/review`)", "`/commands`"),
             new(HelpFileScope.Home, Diagnostics.CrashReport.FileName, "what the app writes when it crashes"),
             new(HelpFileScope.Home, Files.OwnerLock.MachineIdFileName, "this computer's id, made once, which the plan and audit locks name to tell this computer from another"),
@@ -123,9 +123,9 @@ internal static class HelpFiles
             new(HelpFileScope.Home, Viewer.VideoPage.FolderName + "/", "the video window's browser data (YouTube's cookies) and the page it plays from"),
             new(HelpFileScope.Home, Viewer.BrowserPage.FolderName + "/", "no longer used (each profile has its own); you may delete it"),
             new(HelpFileScope.Profile, Profiles.FileName, "the profile's settings", "`/settings`"),
-            new(HelpFileScope.Profile, Llm.PersonaFile.FileName, "the persona, when it is not the default", "`/sys persona`"),
-            new(HelpFileScope.Profile, Llm.OperataFile.FileName, "the operating rules, when they are not the default", "`/sys operata`"),
-            new(HelpFileScope.Profile, Llm.VocaliaFile.FileName, "the spoken-reply directive, when it is not the default", "`/sys vocalia`"),
+            new(HelpFileScope.Profile, Llm.PersonaFile.FileName, "the persona, when it is not the default", "`/usage persona`"),
+            new(HelpFileScope.Profile, Llm.OperataFile.FileName, "the operating rules, when they are not the default", "`/usage operata`"),
+            new(HelpFileScope.Profile, Llm.VocaliaFile.FileName, "the spoken-reply directive, when it is not the default", "`/usage vocalia`"),
             new(HelpFileScope.Profile, configs, "the profile's own JSON files"),
             new(HelpFileScope.Profile, configs + Memory.MemoryStore.FileName, "the memories", "`/memory`"),
         ]);
@@ -146,7 +146,7 @@ internal static class HelpFiles
             new(HelpFileScope.Profile, configs + Prompts.SavedPrompts.FileName, "your prompts", "`/prompts`"),
             // The picture favorites (2026-11-29, G1): the marks, not the pictures; a settings export carries it, the pictures stay put.
             new(HelpFileScope.Profile, configs + Favorites.PictureFavorites.FileName, "the favorite pictures' marks, categories and notes (the pictures stay where they are)", "`/favorites`"),
-            new(HelpFileScope.Profile, configs + Viewer.BrowserHistory.FileName, "the Browser window's visits, kept while *Web browser privacy* says `keep-history`"),
+            new(HelpFileScope.Profile, configs + Viewer.BrowserHistory.FileName, "the Browser window's visits, kept while *Web › Browser privacy* says `keep-history`"),
             new(HelpFileScope.Profile, configs + EmbeddedLlm.EmbeddedFitMemory.FileName, "the embedded models' measured budgets (*Embedded VRAM budget* `fit`) and the context each got at its last load, per model and settings; this machine's GPU, so left out of the settings zip", "`/server`"),
             new(HelpFileScope.Profile, configs + Mcp.McpTokenStore.FileName, "the MCP sign-ins, encrypted for this Windows user or Keychain and left out of the settings zip; one that won't parse is moved to `mcp-tokens.json.bad`", "`/mcp`"),
             new(HelpFileScope.Profile, configs + Skills.ProjectSkillTrust.FileName, "the folders whose project skills you trusted, and the project skills you disabled; left out of the settings zip; one that won't parse is moved to `project-trust.json.bad`", "`/skills`", SettingsField.ProjectSkills),
@@ -168,7 +168,7 @@ internal static class HelpFiles
             new(HelpFileScope.Profile, AppSettings.ImagesFolderName + "/" + AppSettingsData.DefaultRenderOutputFolder + "/", "the pictures the render tools drew", "`/render`", SettingsField.RenderOutputFolder),
             new(HelpFileScope.Profile, AppSettings.ImagesFolderName + "/" + UI.SplashImages.ProfileFolderName + "/", "the splash pictures, in place of the built-in ones", "`/splash`"),
             new(HelpFileScope.Profile, Skills.SkillRoots.DirectoryName + "/", "this profile's skills", "`/skills`"),
-            new(HelpFileScope.Profile, configs + Comfy.ComfyWorkflowCatalog.DirectoryName + "/", "this profile's ComfyUI workflows", "*ComfyUI workflows* (`/tools comfy`)"),
+            new(HelpFileScope.Profile, configs + Comfy.ComfyWorkflowCatalog.DirectoryName + "/", "this profile's ComfyUI workflows", "*ComfyUI › Workflows* (`/tools comfy`)"),
             new(HelpFileScope.Profile, CustomCommands.CustomCommandRoots.DirectoryName + "/", "this profile's custom commands, run in place of a global one of the same name", "`/commands`"),
             new(HelpFileScope.Profile, Viewer.BrowserPage.FolderName + "/", "the Browser window's browser data (cookies, cache)", "`/browser`"),
             new(HelpFileScope.WorkingFolder, Plans.PlanSlug.Folder + "/", "the plans, a folder each holding `ralph.md`, `ralph.lock` and the reference pictures", "`/plan`"),
@@ -179,7 +179,7 @@ internal static class HelpFiles
         {
             // Shell isolation's record and its lock (2026-11-30, the shell sandboxing plan): Windows only, as a Mac grants nothing.
             int at = rows.FindIndex(r => r.Path == configs + Skills.ProjectSkillTrust.CopiesFolderName + "/") + 1;
-            rows.Insert(at, new(HelpFileScope.Profile, configs + Shell.ShellContainer.RecordName, "the folders *Shell isolation* has granted and the container's id, with `" + Shell.ShellContainer.LockName + "` beside it; both left out of the settings zip", null, SettingsField.ShellIsolation));
+            rows.Insert(at, new(HelpFileScope.Profile, configs + Shell.ShellContainer.RecordName, "the folders *Shell › Isolation* has granted and the container's id, with `" + Shell.ShellContainer.LockName + "` beside it; both left out of the settings zip", null, SettingsField.ShellIsolation));
         }
 
         return rows;

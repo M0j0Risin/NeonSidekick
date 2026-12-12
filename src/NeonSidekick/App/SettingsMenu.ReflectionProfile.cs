@@ -93,7 +93,7 @@ internal sealed partial class SettingsMenu
         }
 
         int at = ReflectionProfile.Named(saved.ReflectionProfile, loaded) is { } current ? names.FindIndex(n => Profiles.NameEquals(n, current)) + 1 : 0;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ReflectionProfile)), rows, PickKeys) { JumpNames = [ReflectionProfile.ThisProfile, .. names] };
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ReflectionProfile)), rows, PickKeys) { JumpNames = [ReflectionProfile.ThisProfile, .. names] };
         if (await PickAsync(page, Math.Max(0, at), cancellationToken).ConfigureAwait(false) is not { } picked)
         {
             return Unchanged();

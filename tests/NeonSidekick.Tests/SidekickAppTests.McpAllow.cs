@@ -178,7 +178,7 @@ public partial class SidekickAppTests
         Assert.DoesNotContain("allows it)", output);   // the police's refusal: --allow wouldn't lift it
     }
 
-    /// <summary><c>--allow code</c> that changes nothing says so (2026-11-24): the policy off or yolo, or the language off in <i>Shell code languages</i>.</summary>
+    /// <summary><c>--allow code</c> that changes nothing says so (2026-11-24): the policy off or yolo, or the language off in <i>Shell › Code languages</i>.</summary>
     [Fact]
     public async Task Headless_AnAllowCodeThatChangesNothing_IsANotice()
     {
@@ -199,7 +199,7 @@ public partial class SidekickAppTests
         output = await Headless("hi\n", options: SidekickOptions.None with { AllowList = ["code:node", "code:powershell"] });
         Assert.Contains("[notice] " + AllowText.ChangesNothing("code:node", AllowText.LanguageOff("node")), output);
         Assert.DoesNotContain("code:powershell changes nothing", output);
-        Assert.Equal("--allow code:node changes nothing: node isn't on in Shell code languages", AllowText.ChangesNothing("code:node", AllowText.LanguageOff("node")));
+        Assert.Equal("--allow code:node changes nothing: node isn't on in Shell › Code languages", AllowText.ChangesNothing("code:node", AllowText.LanguageOff("node")));
     }
 
     /// <summary>A Docker change headless: refused and counted without <c>--allow docker</c>; with it, the change goes on to the engine.</summary>

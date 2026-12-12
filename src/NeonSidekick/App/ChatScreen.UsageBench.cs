@@ -17,6 +17,9 @@ internal sealed partial class ChatScreen
     // The run button closed the pane (2026-12-02): the visit's loop opens the run picker, not a delete.
     private bool _usageBenchRun;
 
+    // The Prompt tab's edit button pressed (2026-12-12): the file's word, which the visit loop opens once the pane has closed.
+    private string? _usagePromptEdit;
+
     // The tests opened in About the tests this visit (2026-12-02), by id.
     private readonly HashSet<string> _benchOpen = new(StringComparer.Ordinal);
 
@@ -149,6 +152,21 @@ internal sealed partial class ChatScreen
             _usageReturnKey = stop >= 0 && stop < targets.Count ? targets[stop] : null;
             _usageReturnIndex = stop;
             _usageBenchRun = true;
+            return InfoStopResult.Close;
+        });
+
+    /// <summary>
+    /// One of the Prompt tab's edit buttons (2026-12-12, the user's ask: <c>/sys</c> folded into <c>/usage</c>): its key or a click closes the pane, the visit
+    /// loop opens <paramref name="word"/>'s file in the editor (<see cref="HandlePromptFilesAsync"/>, as <c>/usage &lt;word&gt;</c>), and the pane comes back
+    /// on Automata › Prompt, built from the files again. A press is synchronous, so it goes the Bench run button's way.
+    /// </summary>
+    private InfoButton UsagePromptEditButton(string title, char key, string word) => new(
+        title,
+        new InfoKey(key),
+        () => true,
+        _ =>
+        {
+            _usagePromptEdit = word;
             return InfoStopResult.Close;
         });
 

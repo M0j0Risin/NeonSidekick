@@ -173,7 +173,7 @@ internal sealed partial class SettingsMenu
         return UncWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + UncWizardValue((UncWizardStep)i, draft))).ToList();
     }
 
-    private string UncWizardTitle => Crumb(FieldName(SettingsField.UncSharesOffered));
+    private string UncWizardTitle => Crumb(QualifiedName(SettingsField.UncSharesOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, under runas its stored password read.</summary>
     private UncDraft UncWizardDraftFrom(UncNamedShare named, bool global)

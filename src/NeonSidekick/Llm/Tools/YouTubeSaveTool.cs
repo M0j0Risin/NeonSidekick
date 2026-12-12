@@ -31,7 +31,7 @@ public sealed class YouTubeSaveTool : AIFunction
 
     private static readonly JsonElement Schema = Build("the one in the video window", "the list in the video window");
 
-    // The schema per YouTube open links in (2026-10-16): only current's words change, the window's byte for byte.
+    // The schema per YouTube › Open links in (2026-10-16): only current's words change, the window's byte for byte.
     private static readonly JsonElement WebSchema = Build("the one in the Web UI's Video tab", "the list in the Web UI's Video tab");
 
     private static readonly JsonElement BrowserSchema = Build(
@@ -78,7 +78,7 @@ public sealed class YouTubeSaveTool : AIFunction
         "Adds a YouTube video or playlist to the user's saved videos (their bookmarks), or removes one. A saved video resumes where it was left the next time it plays, " +
         "a saved playlist at its entry and place. Save only what the user asked to keep.";
 
-    /// <summary>Its <c>current</c> words follow <c>YouTube open links in</c> (2026-10-16), one cached schema per value; the window's byte for byte.</summary>
+    /// <summary>Its <c>current</c> words follow <c>YouTube › Open links in</c> (2026-10-16), one cached schema per value; the window's byte for byte.</summary>
     public override JsonElement JsonSchema => SchemaFor(_target?.Invoke() ?? YouTubeOpenLinksInKind.YouTubeWindow);
 
     /// <summary>The schema where a play goes to <paramref name="target"/>.</summary>

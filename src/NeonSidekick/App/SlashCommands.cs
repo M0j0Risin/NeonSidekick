@@ -65,7 +65,7 @@ public enum SlashCommand
     /// <summary><c>/memory</c>: list what is remembered, Enter offering edit, disable or forget; <c>/memory remember &lt;text&gt;</c> adds one (2026-11-20); <c>/memory read-write|read-only|off</c> sets Memory mode (<c>on|off</c> from 2026-10-03, the user's ask; <c>on</c> gone since 2026-11-20); <c>/memory forget</c> erases every one, after a confirmation (2026-09-22, the user's ask, twice: the wipe was <c>/forget</c>, its own command, until that morning, and <c>/memory copy &lt;profile&gt; [overwrite]</c> was <c>/memcopy</c> (2026-09-17) until later that day; both words are unknown commands now, and the copy itself went on 2026-10-13, <c>/profile push|pull memory</c> since).</summary>
     Memory,
 
-    /// <summary><c>/msgclear</c> (<c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10, the user's rename; the old word is an unknown command now): this profile's message history — the input line's Up/Down recall, stored in <c>sessions.db</c> under <c>Keep message history</c> — emptied, stored and in memory, after a confirmation. No argument.</summary>
+    /// <summary><c>/msgclear</c> (<c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10, the user's rename; the old word is an unknown command now): this profile's message history — the input line's Up/Down recall, stored in <c>sessions.db</c> under <c>Chat › Message history</c> — emptied, stored and in memory, after a confirmation. No argument.</summary>
     MsgClear,
 
     /// <summary>
@@ -74,16 +74,6 @@ public enum SlashCommand
     /// pane — then into the history as a tagged pair, so the model sees it. Waits for a reply's end.
     /// </summary>
     Cmd,
-
-    /// <summary>
-    /// <c>/sys</c>: the system prompt the next turn sends and the tools it offers, in the info pane, until 2026-11-07 (the user's ask: <c>/usage</c>'s
-    /// Prompt, Tools and Skills tabs since; a bare <c>/sys</c> is <see cref="ChatScreen.SysUsageError"/>). Named <c>/sysprompt</c> until
-    /// 2026-09-21, when the retired short alias became the one word. Since 2026-10-09 (the user's ask) <c>/sys persona|operata|vocalia
-    /// [reset]</c> edits or resets the three files the prompt is made from (and <c>copy &lt;profile&gt; [force]</c> copied them until 2026-10-10,
-    /// <c>/profile push|pull persona|operata|vocalia &lt;name&gt; [overwrite]</c> since) — <c>/persona</c>,
-    /// <c>/operata</c> and <c>/vocalia</c> until then (2026-09-16), unknown commands now (<see cref="ChatScreen.SysFileWords"/>).
-    /// </summary>
-    Sys,
 
     /// <summary><c>/usage</c>: the tokens used and the speed — the last reply, this conversation, since launch.</summary>
     Usage,
@@ -138,7 +128,7 @@ public enum SlashCommand
     /// <summary><c>/tree</c>: a tree of the working directory's folders and files, or <c>/tree &lt;path&gt;</c> for a folder under it.</summary>
     Tree,
 
-    /// <summary><c>/vault</c> (2026-09-22, the user's ask: "similar to tree"): the <c>Obsidian vault</c>'s folders and notes as <c>/tree</c> prints the working directory's — the dot-folders (<c>.obsidian</c>, <c>.trash</c>, <c>.git</c>) left out, as the vault tools leave them, and the same <c>File /tree max length</c> and <c>File /tree show sizes</c>. An error while <c>Obsidian tools</c> is off, no vault is set, or the folder cannot be reached or is no vault. Since 2026-09-23 (the user's ask: "work like /tree") <c>/vault &lt;path&gt;</c> walks a folder under the vault instead, and the argument list offers the vault's folders as <c>/tree</c>'s offers the sandbox's.</summary>
+    /// <summary><c>/vault</c> (2026-09-22, the user's ask: "similar to tree"): the <c>Obsidian › Vault</c>'s folders and notes as <c>/tree</c> prints the working directory's — the dot-folders (<c>.obsidian</c>, <c>.trash</c>, <c>.git</c>) left out, as the vault tools leave them, and the same <c>File /tree max length</c> and <c>File › Tree show sizes</c>. An error while <c>Obsidian tools</c> is off, no vault is set, or the folder cannot be reached or is no vault. Since 2026-09-23 (the user's ask: "work like /tree") <c>/vault &lt;path&gt;</c> walks a folder under the vault instead, and the argument list offers the vault's folders as <c>/tree</c>'s offers the sandbox's.</summary>
     Vault,
 
     /// <summary><c>/explore</c>: open the working directory in the system's file browser (Explorer, Finder, …), or <c>/explore &lt;path&gt;</c> for a folder under it.</summary>
@@ -152,7 +142,7 @@ public enum SlashCommand
 
     /// <summary>
     /// <c>/delete &lt;path&gt;</c> (2026-12-05, the user's ask: as <c>/open</c> opens one): a file or a folder with everything in it,
-    /// always after a yes, to the Recycle bin under <c>File deletes to Recycle bin</c>. Refused headless. (<c>/browse</c> stood here from
+    /// always after a yes, to the Recycle bin under <c>File › Delete to Recycle bin</c>. Refused headless. (<c>/browse</c> stood here from
     /// 2026-10-09 until 2026-12-05, when <c>/tree</c> took its pane.)
     /// </summary>
     Delete,
@@ -352,7 +342,7 @@ public enum SlashCommand
     Ad,
 
     /// <summary>
-    /// <c>/monitor</c> (2026-10-23, the monitors plan): bare the monitors pane (a Layout tab, a tab per monitor), <c>list</c> the lines,
+    /// <c>/monitors</c> (2026-10-23, the monitors plan): bare the monitors pane (a Layout tab, a tab per monitor), <c>list</c> the lines,
     /// <c>&lt;n|name&gt;</c> on that monitor's tab, <c>&lt;n|name&gt; input &lt;input&gt;</c>, <c>&lt;n|name&gt; pc &lt;input&gt;|now|auto</c> (later that day:
     /// this PC's input), <c>&lt;n|name&gt; only|primary</c>, <c>extend</c>, <c>duplicate</c> (<see cref="Monitors.MonitorCommand"/>). The user's own
     /// hand, whatever <c>Monitor tools</c> says. Windows only.
@@ -381,7 +371,7 @@ public enum SlashCommand
 
     /// <summary>
     /// <c>/youtube</c> (2026-10-05, the YouTube plan): <c>/youtube &lt;words&gt;</c> searches and picks a video on the pane to play where
-    /// <c>YouTube open links in</c> says (2026-10-16; the video window until then); <c>play &lt;id|link&gt; [&lt;time&gt;] | pause | resume | seek | volume | mute | unmute | close | status</c>
+    /// <c>YouTube › Open links in</c> says (2026-10-16; the video window until then); <c>play &lt;id|link&gt; [&lt;time&gt;] | pause | resume | seek | volume | mute | unmute | close | status</c>
     /// drive it (<see cref="YouTube.YouTubeCommand"/>). The user's own hand: never judged by <c>YouTube tools</c>.
     /// </summary>
     YouTube,
@@ -401,7 +391,7 @@ public enum SlashCommand
     /// <summary>
     /// <c>/print</c> (2026-09-28, the user's ask): a file of the working directory on paper — <c>/print &lt;file&gt;
     /// [printer=&lt;name&gt;] [copies=N] [pages=1-3] [landscape]</c>, <c>/print reply</c> for the last reply, <c>/print printers</c>
-    /// (<see cref="Printing.PrintCommand"/>). The user's own hand: never judged by <c>Print action policy</c>.
+    /// (<see cref="Printing.PrintCommand"/>). The user's own hand: never judged by <c>Print › Policy</c>.
     /// </summary>
     Print,
 
@@ -465,7 +455,7 @@ public enum SlashCommand
     /// <c>doctor</c>, <c>check [--shell &lt;s&gt;] &lt;line&gt;</c> and <c>env</c> report in the transcript; <c>isolation on|off|purge</c>,
     /// <c>policy off|ask|yolo</c> and <c>police off|patrol|detective</c> set (yolo and police off ask first, purge asks too); bare <c>isolation</c>,
     /// <c>policy</c> and <c>police</c> land on their rows, as the toolbar's items do. <c>readfolders [&lt;folder&gt;]</c> (2026-12-03, plan
-    /// reactive-taco item #2) lands on <i>Shell isolation read folders</i>, or with a folder asks, adds it and runs the doctor again (the doctor's
+    /// reactive-taco item #2) lands on <i>Shell › Isolation read folders</i>, or with a folder asks, adds it and runs the doctor again (the doctor's
     /// <c>+</c> note). Never in the conversation.
     /// </summary>
     Shell,
@@ -499,7 +489,7 @@ public enum SlashCommand
     Render,
 
     /// <summary>
-    /// <c>/video &lt;path&gt;</c> (2026-11-12, the video-files plan): a video file from the working directory played where <c>Video files play in</c>
+    /// <c>/video &lt;path&gt;</c> (2026-11-12, the video-files plan): a video file from the working directory played where <c>Video › Video player</c>
     /// says, through <c>play_video</c>'s own tool; <c>play | resume | pause | seek &lt;time&gt; | volume &lt;n&gt; | mute | unmute | status | close</c>
     /// drive it, through <c>video_control</c>'s (<see cref="Viewer.VideoFileCommand"/>). The user's own hand: never judged by <c>Video tools</c>.
     /// Not headless: there is no window.
@@ -629,7 +619,6 @@ public static class SlashCommands
             new("/read", "read text, PDF, Word or slides aloud"),
             new("/splash", "start over with the splash screen"),
             new("/stt", "toggle voice input and the wake word"),
-            new("/sys", "edit the persona, rules or voice"),   // "show or edit the system prompt" until 2026-11-07, when /usage took the showing
             new("/terminal", "open a terminal in a folder"),
             new("/theme", "switch, edit, export or delete themes"),   // delete since 2026-11-20; the summary kept short (DescriptionWidth)
             new(UI.MarkText.Word, UI.MarkText.HelpSummary),
@@ -659,7 +648,7 @@ public static class SlashCommands
     public static readonly IReadOnlySet<string> BasicCommands = new HashSet<string>(StringComparer.Ordinal)
     {
         "/about", "/ask", "/avatar", "/clear", "/compact", "/copy", "/cwd", "/draft", "/exit", "/explore", "/help", "/mark", "/memory", "/model", "/msgclear", "/new", "/perfbar", "/profile",
-        "/prompts", "/private", "/commands", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/shell", "/skills", "/stt", "/sys", "/terminal", "/theme", "/toolbar",
+        "/prompts", "/private", "/commands", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/shell", "/skills", "/stt", "/terminal", "/theme", "/toolbar",
         "/tools", "/tree", "/tts", "/undo", "/usage",
     };
 
@@ -742,7 +731,7 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/downloads", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/hf", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/downloads", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitors", "/midi", "/camera", "/screen", "/youtube", "/hf", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
@@ -755,7 +744,6 @@ public static class SlashCommands
     public const string SkillsWord = "/skills";
     public const string ToolsWord = "/tools";
     public const string McpWord = "/mcp";
-    public const string SysWord = "/sys";
     public const string SessionsWord = "/sessions";   // later on 2026-09-21, the sixth glyph
     public const string RenameWord = "/rename";       // 2026-10-05, what Ctrl+N sends (Ctrl+Alt+R until 2026-10-18): the rename box
     public const string MemoryWord = "/memory";       // 2026-09-22, the disk between the balloon and the lock, while Memory is on
@@ -811,7 +799,6 @@ public static class SlashCommands
             "/keycheck" => SlashCommand.KeyCheck,
             "/cmd" => SlashCommand.Cmd,
             "/msgclear" => SlashCommand.MsgClear,
-            "/sys" => SlashCommand.Sys,
             "/usage" => SlashCommand.Usage,
             "/perfbar" => SlashCommand.Perf,
             "/homebar" => SlashCommand.HomeBar,
@@ -843,7 +830,7 @@ public static class SlashCommands
             "/services" => SlashCommand.Services,
             "/tasks" => SlashCommand.Tasks,
             "/ad" => SlashCommand.Ad,
-            "/monitor" => SlashCommand.Monitor,
+            "/monitors" => SlashCommand.Monitor,
             "/midi" => SlashCommand.Midi,
             "/camera" => SlashCommand.Camera,
             "/screen" => SlashCommand.Screen,
@@ -956,7 +943,6 @@ public static class SlashCommands
         SlashCommand.Help or SlashCommand.Compact or SlashCommand.Server or SlashCommand.Model or SlashCommand.Reasoning or SlashCommand.Sampling or SlashCommand.Theme or SlashCommand.Mark or SlashCommand.Avatar
         or SlashCommand.Tts or SlashCommand.Voice or SlashCommand.Read or SlashCommand.View or SlashCommand.Imagine or SlashCommand.Comfy or SlashCommand.Echo
         or SlashCommand.Learn
-        or SlashCommand.Sys
         or SlashCommand.Memory or SlashCommand.Profile or SlashCommand.Prompts or SlashCommand.Favorites or SlashCommand.Private or SlashCommand.Commands or SlashCommand.Custom or SlashCommand.Timer
         or SlashCommand.Cwd or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Browser or SlashCommand.Terminal or SlashCommand.Shortcut or SlashCommand.Copy or SlashCommand.Session or SlashCommand.Rename or SlashCommand.GitUser
         or SlashCommand.Loop or SlashCommand.Plan or SlashCommand.CodeAudit or SlashCommand.ProjectInit or SlashCommand.BotChat or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Cmd or SlashCommand.Queue or SlashCommand.Skills or SlashCommand.Bench or SlashCommand.Shell

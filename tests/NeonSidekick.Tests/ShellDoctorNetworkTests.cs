@@ -5,7 +5,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// <c>/shell doctor</c>'s network probes (2026-12-02, the user's ask): the internet (<see cref="ShellDoctor.InternetProbeHost"/>) and the router,
-/// each checked from the app first, then connected to from the container and judged against <i>Shell isolation network</i>. The pure parts here;
+/// each checked from the app first, then connected to from the container and judged against <i>Shell › Isolation network</i>. The pure parts here;
 /// the container's real behavior is a hand check (a blocked connection is dropped, not refused: the 2026-12-01 hand run).
 /// </summary>
 public class ShellDoctorNetworkTests

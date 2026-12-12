@@ -52,7 +52,7 @@ internal static class HelpToolCatalog
     private static readonly IReadOnlyList<SettingsField> None = [];
 
     private const string FileSetup = "works under the working directory (*Working directory (cwd)*); every path stays inside it";
-    private const string BrowserSetup = "needs a browser: Edge, Chrome or Brave, or the one *Web browser path* names";
+    private const string BrowserSetup = "needs a browser: Edge, Chrome or Brave, or the one *Web › Browser path* names";
     private const string ConnectionSetup = "needs a connection in `{0}`, offered on `/tools {1}`";
     private const string ExecuteSetup = "only on a connection whose entry says `\"access\": \"readwrite\"`; each change asks on the pane";
 
@@ -118,24 +118,24 @@ internal static class HelpToolCatalog
         T(FavoriteEditTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Marks a picture a favorite, or tags favorites with one of the user's categories; it never makes a category."),
         T(FavoriteCopyTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Copies favorites into the working directory after asking every time; never overwrites. Headless only with `--allow favorites`."),
         // Video (2026-11-12): no setup line; a file with no player opens in its default app.
-        T(PlayVideoTool.ToolName, ToolsText.VideoMenuTitle, SettingsField.VideoTools, "Plays a video file from the working directory where *Video files play in* says.", headless: false),
+        T(PlayVideoTool.ToolName, ToolsText.VideoMenuTitle, SettingsField.VideoTools, "Plays a video file from the working directory where *Video › Video player* says.", headless: false),
         T(VideoControlTool.ToolName, ToolsText.VideoMenuTitle, SettingsField.VideoTools, "Controls the video file playing: play, pause, seek, volume, mute, its status, or close the player.", headless: false),
         // Shell
         T(RunCommandTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Runs a command line in a shell on the user's computer and gives back its exit code and output.",
-            setup: "each line passes *Shell policy* (ask, allowed list or yolo) and the shell police (*Shell police*), and runs isolated while *Shell isolation* is on"),
+            setup: "each line passes *Shell policy* (ask, allowed list or yolo) and the shell police (*Shell › Police*), and runs isolated while *Shell › Isolation* is on"),
         T(ProcessTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Lists, polls, waits on, reads, feeds or ends the background processes `run_command` started."),
         T(ExecuteCodeTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Runs a script in a fresh process in the working directory and gives back what it printed.",
-            setup: "needs an interpreter for one of the languages *Shell code languages* names; each script asks once or for the session; a headless run refuses it unless it has --allow code; runs isolated while *Shell isolation* is on"),
+            setup: "needs an interpreter for one of the languages *Shell › Code languages* names; each script asks once or for the session; a headless run refuses it unless it has --allow code; runs isolated while *Shell › Isolation* is on"),
         // Obsidian
-        T(VaultSearchTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Searches the user's Obsidian vault for a text, by line and by note name.", setup: "needs a vault in *Obsidian vault*"),
-        T(VaultListTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Lists the vault's notes by folder, tag or property.", setup: "needs a vault in *Obsidian vault*"),
-        T(VaultReadTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Reads a note from the vault, found the way Obsidian resolves a link.", setup: "needs a vault in *Obsidian vault*"),
-        T(VaultLinksTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Shows a note's links and embeds, and the notes that link back to it.", setup: "needs a vault in *Obsidian vault*"),
-        T(VaultDailyTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Opens a day's daily note, made from the vault's template when missing, and can append to it.", setup: "needs a vault in *Obsidian vault*"),
-        T(VaultWriteTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Writes a note in the vault: creates, replaces, appends or prepends.", setup: "needs a vault in *Obsidian vault*"),
-        T(VaultPropertiesTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Reads or changes a note's properties (its frontmatter).", setup: "needs a vault in *Obsidian vault*"),
-        T(VaultMoveTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Renames or moves a note and rewrites every link that pointed at it.", setup: "needs a vault in *Obsidian vault*"),
-        T(VaultDeleteTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Deletes a note or attachment where the vault sends deleted files, so it can be restored; in a private conversation *Private deletes* may ask or delete it for good.", needs: [SettingsField.ObsidianAllowDelete], setup: "needs a vault in *Obsidian vault*"),
+        T(VaultSearchTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Searches the user's Obsidian vault for a text, by line and by note name.", setup: "needs a vault in *Obsidian › Vault*"),
+        T(VaultListTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Lists the vault's notes by folder, tag or property.", setup: "needs a vault in *Obsidian › Vault*"),
+        T(VaultReadTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Reads a note from the vault, found the way Obsidian resolves a link.", setup: "needs a vault in *Obsidian › Vault*"),
+        T(VaultLinksTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Shows a note's links and embeds, and the notes that link back to it.", setup: "needs a vault in *Obsidian › Vault*"),
+        T(VaultDailyTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Opens a day's daily note, made from the vault's template when missing, and can append to it.", setup: "needs a vault in *Obsidian › Vault*"),
+        T(VaultWriteTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Writes a note in the vault: creates, replaces, appends or prepends.", setup: "needs a vault in *Obsidian › Vault*"),
+        T(VaultPropertiesTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Reads or changes a note's properties (its frontmatter).", setup: "needs a vault in *Obsidian › Vault*"),
+        T(VaultMoveTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Renames or moves a note and rewrites every link that pointed at it.", setup: "needs a vault in *Obsidian › Vault*"),
+        T(VaultDeleteTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Deletes a note or attachment where the vault sends deleted files, so it can be restored; in a private conversation *Private deletes* may ask or delete it for good.", needs: [SettingsField.ObsidianAllowDelete], setup: "needs a vault in *Obsidian › Vault*"),
         // SQL
         T(SqlConnectionsTool.ToolName, ToolsText.SqlTabTitle, SettingsField.SqlTools, "Lists the SQL Server connections the user has set up.", setup: Conn("sql.json", "sql")),
         T(SqlTablesTool.ToolName, ToolsText.SqlTabTitle, SettingsField.SqlTools, "Lists a SQL Server database's tables and views with their row counts.", setup: Conn("sql.json", "sql")),
@@ -252,7 +252,7 @@ internal static class HelpToolCatalog
         T(AdOuTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Lists Active Directory's OUs as a tree, or one OU's owner, linked GPOs and the objects in it.", setup: DirectorySetup),
         T(AdDomainTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Reads an Active Directory domain: its controllers, levels, password and lockout policy, and its role holders.", setup: DirectorySetup),
         // ComfyUI
-        T(GenerateImageTool.ToolName, ToolsText.ComfyTabTitle, SettingsField.ComfyTools, "Makes pictures on the user's ComfyUI server from one of their workflows.", setup: "needs *ComfyUI URL* and a workflow ticked in *ComfyUI workflows*"),
+        T(GenerateImageTool.ToolName, ToolsText.ComfyTabTitle, SettingsField.ComfyTools, "Makes pictures on the user's ComfyUI server from one of their workflows.", setup: "needs *ComfyUI › URL* and a workflow ticked in *ComfyUI › Workflows*"),
         // Home Assistant
         T(HaOverviewTool.ToolName, ToolsText.HomeAssistantGroupTitle, SettingsField.HomeAssistantTools, "Gives Home Assistant at a glance: lights on by room, media players, temperatures, motion, batteries and lists.", setup: HaSetup),
         T(HaStatesTool.ToolName, ToolsText.HomeAssistantGroupTitle, SettingsField.HomeAssistantTools, "Lists Home Assistant entities with their ids and states, narrowed by name, domain or room.", setup: HaSetup),
@@ -273,9 +273,9 @@ internal static class HelpToolCatalog
         T(ScreenCaptureTool.ToolName, ToolsText.ScreenTabTitle, SettingsField.ScreenTools, "Takes a screenshot of a monitor, every monitor or one window and shows it to the model.", headless: false, pane: true, setup: PictureSetup("screen capture support")),
         T(ScreenListTool.ToolName, ToolsText.ScreenTabTitle, SettingsField.ScreenTools, "Lists the monitors and the windows on the screen, with the target that names each.", headless: false, pane: true, setup: PictureSetup("screen capture support")),
         // YouTube
-        T(YouTubeSearchTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Searches YouTube for videos, playlists or channels: with a *YouTube API key* through YouTube's API, without one by reading YouTube's results page."),
-        T(YouTubePlaylistTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Lists a public YouTube playlist's videos.", setup: "needs a *YouTube API key*"),
-        T(YouTubePlayTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Plays a YouTube video where *YouTube open links in* says.", headless: false, setup: VideoSetup),
+        T(YouTubeSearchTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Searches YouTube for videos, playlists or channels: with a *YouTube › API key* through YouTube's API, without one by reading YouTube's results page."),
+        T(YouTubePlaylistTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Lists a public YouTube playlist's videos.", setup: "needs a *YouTube › API key*"),
+        T(YouTubePlayTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Plays a YouTube video where *YouTube › Open links in* says.", headless: false, setup: VideoSetup),
         T(YouTubeControlTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Controls the video playing: play, pause, seek to a time or a chapter, volume, mute, the playlist, or close the player.", headless: false, setup: VideoSetup),
         T(YouTubeStatusTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Tells what the video player is playing, where it is, its volume and a YouTube video's chapters.", headless: false, setup: VideoSetup),
         T(YouTubeSavedTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Lists the user's saved YouTube videos and playlists and where each was left."),
@@ -306,7 +306,7 @@ internal static class HelpToolCatalog
         // Web
         T(WebSearchTool.ToolName, WebGroup, SettingsField.WebTools, "Searches the web and gives back the top results, from the past day, week, month or year if asked."),
         T(WebFetchTool.ToolName, WebGroup, SettingsField.WebTools, "Fetches a web page and gives back its readable text as Markdown, a part at a time, or its headings, or the passages holding given words."),
-        T(OpenUrlTool.ToolName, WebGroup, SettingsField.WebTools, "Opens a web page in the user's browser on their screen; under *Web browser open* `browser-control`, in the Browser window for the browser_ tools."),
+        T(OpenUrlTool.ToolName, WebGroup, SettingsField.WebTools, "Opens a web page in the user's browser on their screen; under *Web › Browser open* `browser-control`, in the Browser window for the browser_ tools."),
         // The driven Browser window (2026-12-09, the twinkling-stream plan's Item #1)
         T(BrowserReadTool.ToolName, WebGroup, SettingsField.WebTools, "Reads the page in the Browser window: its numbered elements in view, or its text.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
         T(BrowserScreenshotTool.ToolName, WebGroup, SettingsField.WebTools, "Takes a picture of the page in the Browser window.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
@@ -342,18 +342,18 @@ internal static class HelpToolCatalog
     private const string UncSetup = "needs a share in `unc.json`, offered on `/tools unc`";
     private const string UncWriteSetup = "only on a share whose entry says `\"access\": \"readwrite\"`";
     private const string DockerWriteSetup = "each change asks on the pane; a headless run refuses every one unless it has --allow docker";
-    private const string EventLogSetup = "reads the computers offered in *Event log computers*; with none offered, only log files in the working directory";
+    private const string EventLogSetup = "reads the computers offered in *EventLog › Computers*; with none offered, only log files in the working directory";
     private const string NetworkSetup = "each host is judged by *Network tools reach* and the host lists, within a scan budget each turn";
-    private const string ServiceSetup = "reads the computers offered in *Service computers*";
+    private const string ServiceSetup = "reads the computers offered in *Services › Computers*";
     private const string ServiceWriteSetup = "needs an offered computer with `\"access\": \"readwrite\"` whose control list allows the action; each change asks on the pane";
-    private const string TaskSetup = "reads the computers offered in *Task computers*";
+    private const string TaskSetup = "reads the computers offered in *Tasks › Computers*";
     private const string TaskWriteSetup = "needs an offered computer with `\"access\": \"readwrite\"` whose control list allows the action; each change asks on the pane";
-    private const string DirectorySetup = "needs a domain offered in *Directory domains*: one in `ad.json`, or `current` where this computer is joined to one";
-    private const string HaSetup = "needs *Home Assistant URL* and *Home Assistant API key*; an asked call waits on the pane; a headless run refuses an asked call unless it has --allow ha";
+    private const string DirectorySetup = "needs a domain offered in *Directory › Domains*: one in `ad.json`, or `current` where this computer is joined to one";
+    private const string HaSetup = "needs *HomeAssistant › URL* and *HomeAssistant › API key*; an asked call waits on the pane; a headless run refuses an asked call unless it has --allow ha";
 
     // The headless --allow pointers (2026-11-20, the mcp-ask review's #57), in DockerWriteSetup's shape.
-    private const string PrintSetup = "asks under *Print action policy* ask; a headless run refuses it unless it has --allow print";
-    private const string AdvisorSetup = "needs a profile in *Advisor list* that's on (`/advisor list`), or one from a template: `/advisor new <template>`; with *Advisor confirm* on, a headless run refuses it unless it has --allow advisor";
+    private const string PrintSetup = "asks under *Print › Policy* ask; a headless run refuses it unless it has --allow print";
+    private const string AdvisorSetup = "needs a profile in *Advisor list* that's on (`/advisor list`), or one from a template: `/advisor new <template>`; with *Advisors › Confirm* on, a headless run refuses it unless it has --allow advisor";
     private const string VideoSetup = "needs a video player here";
 
     private static string Conn(string file, string word) => string.Format(System.Globalization.CultureInfo.InvariantCulture, ConnectionSetup, file, word);
@@ -361,7 +361,7 @@ internal static class HelpToolCatalog
     private static string PictureSetup(string device) => $"needs {device} and a model that reads pictures; it asks on the pane";
 
     /// <summary>The browser_ tools' setup note (2026-12-09, Item #1).</summary>
-    private const string BrowserControlSetup = "under *Web browser open* `browser-control`, with the Browser window (Windows, or macOS 14 or later)";
+    private const string BrowserControlSetup = "under *Web › Browser open* `browser-control`, with the Browser window (Windows, or macOS 14 or later)";
 
     private static ToolHelp T(string name, string group, SettingsField? @switch, string does, bool headless = true, bool pane = false, IReadOnlyList<SettingsField>? needs = null, string? setup = null) =>
         new(name, group, @switch, does, headless, pane, needs ?? None, setup);
@@ -487,7 +487,7 @@ internal static class HelpToolCatalog
             sb.Append("\n- ").Append(group.Group);
             if (first.Switch is { } field)
             {
-                sb.Append(" (").Append(SettingsMenu.FieldName(field)).Append(')');
+                sb.Append(" (").Append(SettingsMenu.QualifiedName(field)).Append(')');
             }
 
             sb.Append(": ").Append(string.Join(", ", group.Tools.Select(t => $"`{t.Name}`")));
@@ -569,7 +569,7 @@ internal static class HelpToolCatalog
             SettingsField.PostgresMode => DatabaseWriteModes.IsReadWrite(data.PostgresMode),
             SettingsField.SqliteMode => SqliteModes.TryParse(data.SqliteMode, out var mode) && mode == SqliteMode.ReadWrite,
             SettingsField.DuckDbMode => DuckDbModes.TryParse(data.DuckDbMode, out var duckMode) && duckMode == DuckDbMode.ReadWrite,
-            // The browser_ tools' need (2026-12-09, the twinkling-stream plan's Item #3): Web browser open is browser-control.
+            // The browser_ tools' need (2026-12-09, the twinkling-stream plan's Item #3): Web › Browser open is browser-control.
             SettingsField.WebOpenLinksIn => Web.OpenLinksIn.Resolve(data) == Web.OpenLinksInKind.BrowserControl,
             _ => ToolsText.SwitchOn(field, data),
         };
@@ -584,7 +584,7 @@ internal static class HelpToolCatalog
     {
         SettingsField.MemoryMode => SettingsMenu.FieldName(field) + " is not read-write",
         SettingsField.SqlMode or SettingsField.OracleMode or SettingsField.MySqlMode or SettingsField.PostgresMode or SettingsField.SqliteMode or SettingsField.DuckDbMode => SettingsMenu.FieldName(field) + " is read-only",
-        SettingsField.WebOpenLinksIn => SettingsMenu.FieldName(field) + " is not browser-control",
+        SettingsField.WebOpenLinksIn => SettingsMenu.QualifiedName(field) + " is not browser-control",
         _ => ToolsText.SwitchOffReason(field),
     };
 

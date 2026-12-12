@@ -12,7 +12,7 @@ namespace NeonSidekick.Llm.Tools;
 /// player to show the change (<see cref="YouTubeWait.Command"/>) and answers with what the window then reports. Nothing without
 /// a window: <see cref="YouTubeText.NoVideo"/>. Never headless. While a playlist plays (2026-10-08), <c>next</c>, <c>previous</c>
 /// and <c>entry</c> (its value the entry, 1-based) move through it, waiting for the player to show another entry. Since 2026-10-16
-/// (<c>YouTube open links in</c>) the player may be the Web UI's Video tab: a video waiting for the tab answers its held words to every
+/// (<c>YouTube › Open links in</c>) the player may be the Web UI's Video tab: a video waiting for the tab answers its held words to every
 /// action but <c>close</c>, which drops it; a video sent to a browser answers that it can't be controlled. <c>chapter</c> (2026-12-07,
 /// feature idea #52) seeks to a chapter by its number or name (<see cref="YouTubeChapters.Find"/>), answering with the status and the
 /// chapter it is in.
@@ -65,7 +65,7 @@ public sealed class YouTubeControlTool : AIFunction
 
     public override string Name => ToolName;
 
-    /// <summary>Follows <c>YouTube open links in</c> (2026-10-16); the window's is the text before it, byte for byte. Pinned.</summary>
+    /// <summary>Follows <c>YouTube › Open links in</c> (2026-10-16); the window's is the text before it, byte for byte. Pinned.</summary>
     public override string Description => DescriptionFor(_target?.Invoke() ?? YouTubeOpenLinksInKind.YouTubeWindow);
 
     /// <summary>The description where a play goes to <paramref name="target"/>.</summary>

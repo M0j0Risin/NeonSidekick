@@ -8,11 +8,11 @@ namespace NeonSidekick.EmbeddedLlm;
 /// <summary>
 /// The embedded model as the rest of the app sees it (2026-09-29): the catalog and each model's state, installing and
 /// removing, and the one server — started for a model under the settings, reused while nothing it depends on changed,
-/// stopped when another server is chosen (with <c>LLM one local model</c> on; off, 2026-11-10, it stays loaded behind the other
+/// stopped when another server is chosen (with <c>Model › One local model</c> on; off, 2026-11-10, it stays loaded behind the other
 /// server until Ctrl+Alt+X, and another embedded model still replaces it). <see cref="EmbeddedLlmService"/> is the real one; the tests fake it. Beside it,
 /// later on 2026-09-29 (the user's ask: <c>Botchat multi-embedded</c> <c>multi-server</c>), the extra servers a botchat starts
 /// for the bots' other embedded models, one per model (<see cref="StartExtraAsync"/>, <see cref="StopExtras()"/>), and since
-/// 2026-10-10 an advisor's under <c>Advisor embedded mode</c> <c>multi-server</c>; each held by the <see cref="ExtraOwner"/>s using it.
+/// 2026-10-10 an advisor's under <c>Advisors › Embedded mode</c> <c>multi-server</c>; each held by the <see cref="ExtraOwner"/>s using it.
 /// </summary>
 public interface IEmbeddedLlm : IAsyncDisposable
 {
@@ -69,6 +69,14 @@ public interface IEmbeddedLlm : IAsyncDisposable
     /// model not installed or a table that can't be read, so the fit falls back to the catalog's number or the whole file.
     /// </summary>
     long? CpuBytes(EmbeddedModel model);
+
+    /// <summary>
+    /// Reads every installed model's header ahead, on a pool thread, so <see cref="Gguf"/> and <see cref="CpuBytes"/> answer from memory later
+    /// (2026-12-12, the user's report: the first <c>/server</c> after a start paused seconds while the fit marks read 24 models' headers one after
+    /// another on the screen's thread). It only warms the cache: nothing waits on it, a cancel stops it before the next file, and it never throws.
+    /// The fakes keep this no-op.
+    /// </summary>
+    Task ReadLayoutsAheadAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>
     /// The loaded profile's measurements (2026-12-11, plan Items #3 and #7): the <c>fit</c> budget that loaded clean and the context each load got, per
@@ -155,7 +163,7 @@ public interface IEmbeddedLlm : IAsyncDisposable
     /// The kill switch (Ctrl+Alt+X, 2026-10-01, the user's ask: "immediately unload an embedded model"): every server, the
     /// main one and the extras, killed at once without waiting for a start in progress, which then throws with
     /// <see cref="EmbeddedLlmException.Killed"/> — never a CUDA to Vulkan fallback. The ids of the models it unloaded, running
-    /// or loading — a model left loaded behind another server too (<c>LLM one local model</c> off, 2026-11-10); empty when there was
+    /// or loading — a model left loaded behind another server too (<c>Model › One local model</c> off, 2026-11-10); empty when there was
     /// nothing, which the screen reads as "another server with no model behind it: do nothing".
     /// </summary>
     IReadOnlyList<string> Kill();
@@ -227,6 +235,9 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     // Gguf's reads, by path, size and write time (2026-12-06; the metadata and tensor table since 2026-12-11): a replaced file is read again.
     private readonly Dictionary<(string Path, long Length, DateTime Written), Gguf.GgufData?> _layouts = [];
     private readonly Lock _layoutsLock = new();
+
+    // One read per file (2026-12-12): a lookup that meets the read-ahead on a file waits for that read, then finds it cached, never reads it beside it.
+    private readonly Lock _layoutReadLock = new();
 
     /// <summary>The most of a weights file a layout read takes (2026-12-11): the tables end within a few MB past the tokenizer.</summary>
     public const long LayoutCapBytes = 64L << 20;
@@ -325,6 +336,40 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         return NeonSidekick.Gguf.GgufReader.InputBytes(tensors);
     }
 
+    /// <inheritdoc/>
+    public Task ReadLayoutsAheadAsync(CancellationToken cancellationToken) =>
+        // The token is not Task.Run's: one already cancelled there would fault the task instead of ending it quietly.
+        Task.Run(() =>
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            int read = 0;
+            foreach (var model in _files.Catalog)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                if (!_files.State(model).IsInstalled)
+                {
+                    continue;
+                }
+
+                foreach (var spec in EmbeddedModelCatalog.WeightSpecs(_files.ModelsDirectory, model))
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    Layout(spec.Path, model.Id);
+                    read++;
+                }
+            }
+
+            DiagnosticLog.Debug(Category, EmbeddedLlmText.LayoutsReadAhead(read, watch.Elapsed));
+        }, CancellationToken.None);
+
     /// <summary>One file's metadata and tensor table, read once per path, size and write time (a buffered read that seeks over the tokenizer's arrays).</summary>
     private Gguf.GgufData? Layout(string path, string id)
     {
@@ -345,18 +390,29 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
                 }
             }
 
-            Gguf.GgufData? read;
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024))
+            lock (_layoutReadLock)
             {
-                read = NeonSidekick.Gguf.GgufReader.Read(stream, LayoutCapBytes);
-            }
+                lock (_layoutsLock)
+                {
+                    if (_layouts.TryGetValue(key, out var held))
+                    {
+                        return held;   // read meanwhile, by the read-ahead or another lookup
+                    }
+                }
 
-            lock (_layoutsLock)
-            {
-                _layouts[key] = read;
-            }
+                Gguf.GgufData? read;
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024))
+                {
+                    read = NeonSidekick.Gguf.GgufReader.Read(stream, LayoutCapBytes);
+                }
 
-            return read;
+                lock (_layoutsLock)
+                {
+                    _layouts[key] = read;
+                }
+
+                return read;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -617,7 +673,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
             catch (EmbeddedLlmException ex) when (auto && choice.Backend == LlamaBackend.Cuda && !ex.RuntimeMissing && !ex.VramOnlyRefused && !ex.Killed
                 && !ex.ModelUnreadable && !cancellationToken.IsCancellationRequested && !KilledSince(kills))
             {
-                // Out of memory is no broken CUDA (2026-11-11, the review of the one-local-model change): with LLM one local model off the
+                // Out of memory is no broken CUDA (2026-11-11, the review of the one-local-model change): with Model › One local model off the
                 // GPU may hold another model this time only, so the next start asks for CUDA again. Vulkan is still tried once now.
                 _cudaFailed = !ex.VisualCppMissing && !OutOfMemory(ex.Message);
                 DiagnosticLog.Warn(Category, EmbeddedLlmText.CudaFallback(ex.Message));

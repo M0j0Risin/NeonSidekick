@@ -76,7 +76,7 @@ public partial class ToolsMenuTests
         pane.Dispose();
     }
 
-    /// <summary>B opens File browser/tree mode's picker; a pick saves, the page comes back with the new value lit, and no "unchanged" follows.</summary>
+    /// <summary>B opens File › Hidden files's picker; a pick saves, the page comes back with the new value lit, and no "unchanged" follows.</summary>
     [Fact]
     public async Task SwitchPage_Files_TheBrowserButton_PicksTheMode_AndThePageComesBack()
     {
@@ -88,11 +88,11 @@ public partial class ToolsMenuTests
 
         Assert.Equal("show-hidden", _settings.Current.FileBrowserMode);
         string before = "\n" + Titled(ToolsText.Label + " › File tools │ ≡ browser (hide-hidden) ") + "\n";
-        string picker = ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.FileBrowserMode);
+        string picker = ToolsText.Label + " › " + SettingsMenu.QualifiedName(SettingsField.FileBrowserMode);   // the page's crumb names the tab (2026-12-12)
         string after = "\n" + Titled(ToolsText.Label + " › File tools │ ≡ browser (show-hidden) ") + "\n";
         Assert.True(Output.IndexOf(before, StringComparison.Ordinal) < Output.IndexOf(picker, StringComparison.Ordinal), Output);
         Assert.True(Output.IndexOf(picker, StringComparison.Ordinal) < Output.LastIndexOf(after, StringComparison.Ordinal), Output);
-        Assert.Contains("  · File browser/tree mode: show-hidden\n", Output);
+        Assert.Contains("  · Hidden files: show-hidden\n", Output);
         Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -110,7 +110,7 @@ public partial class ToolsMenuTests
         await SwitchPageAsync(settings, SettingsField.YouTubeTools, CancellationToken.None);
 
         Assert.Equal(12, _settings.Current.YouTubeSearchMaxResults);
-        Assert.Contains(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.YouTubeSearchMaxResults), Output);   // its own one-row page
+        Assert.Contains(ToolsText.Label + " › " + SettingsMenu.QualifiedName(SettingsField.YouTubeSearchMaxResults), Output);   // its own one-row page
         Assert.Contains("≡ max (12)", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -127,7 +127,7 @@ public partial class ToolsMenuTests
         await SwitchPageAsync(settings, SettingsField.ScreenTools, CancellationToken.None);
 
         Assert.False(_settings.Current.ScreenPreview);
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.ScreenPreview)) + "\n", Output);
+        Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.QualifiedName(SettingsField.ScreenPreview)) + "\n", Output);
         Assert.Contains("≡ preview (off)", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();

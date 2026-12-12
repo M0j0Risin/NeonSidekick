@@ -576,6 +576,70 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Null(reading.Gguf(model));
     }
 
+    /// <summary>The one installed model of a fresh pair of services over a real tiny GGUF (<see cref="Gguf_ReadsTheWeightsLayout_OncePerFile_NullWhenNotInstalled"/>'s setup); the weights written only with <paramref name="install"/>.</summary>
+    private (EmbeddedModels Files, EmbeddedModel Model, string Path) TinyGguf(bool install)
+    {
+        Directory.CreateDirectory(Path.Combine(ModelsDir, "tiny-model"));
+        Directory.CreateDirectory(SharedDir);
+        byte[] layout = new HfTestData.Gguf().Str("general.architecture", "llama")
+            .Tensor("token_embd.weight", 8, 2048, 1000).Tensor("output.weight", 14, 2048, 1000).Tensor("blk.0.attn_q.weight", 12, 2048, 2048).Bytes();
+        byte[] weights = [.. layout, .. new byte[_weights.Length - layout.Length]];
+        var model = _model with { Model = new EmbeddedFile("tiny.gguf", weights.Length, FakeModelFiles.Sha256(weights)) };
+        var files = new EmbeddedModels(ModelsDir, LlamaDir, new HttpClient(_http), [model], Runtime);
+        string path = files.WeightsPath(model);
+        if (install)
+        {
+            File.WriteAllBytes(path, weights);
+            File.WriteAllBytes(files.MmprojPath(model)!, _mmproj);
+        }
+
+        return (files, model, path);
+    }
+
+    [WindowsFact]   // Windows refuses a second open of a file held FileShare.None, which Layout turns into null: the proof that nothing is read then
+    public async Task ReadLayoutsAhead_ReadsEachInstalledHeader_SoALaterLookupNeedsNoRead()
+    {
+        // 2026-12-12 (the user's report: the first /server paused while the fit marks read every model's header on the screen's thread).
+        var (files, model, path) = TinyGguf(install: true);
+        await using var ahead = new EmbeddedLlmService(files, new FakeLlamaServerHost(), Cuda);
+        await using var cold = new EmbeddedLlmService(files, new FakeLlamaServerHost(), Cuda);
+
+        await ahead.ReadLayoutsAheadAsync(CancellationToken.None);
+
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Equal(2048L * 1000 / 32 * 34, ahead.CpuBytes(model));   // from the cache: the file can't be opened now
+            Assert.Null(cold.CpuBytes(model));                              // no read ahead, and the file held: nothing
+        }
+    }
+
+    [WindowsFact]
+    public async Task ReadLayoutsAhead_Cancelled_EndsQuietly_AndReadsNothing()
+    {
+        var (files, model, path) = TinyGguf(install: true);
+        await using var service = new EmbeddedLlmService(files, new FakeLlamaServerHost(), Cuda);
+        using var cancel = new CancellationTokenSource();
+        await cancel.CancelAsync();
+
+        await service.ReadLayoutsAheadAsync(cancel.Token);   // no TaskCanceledException
+
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Null(service.CpuBytes(model));
+        }
+    }
+
+    [Fact]
+    public async Task ReadLayoutsAhead_SkipsAModelNotInstalled()
+    {
+        var (files, model, _) = TinyGguf(install: false);
+        await using var service = new EmbeddedLlmService(files, new FakeLlamaServerHost(), Cuda);
+
+        await service.ReadLayoutsAheadAsync(CancellationToken.None);
+
+        Assert.Null(service.CpuBytes(model));
+    }
+
     [Fact]
     public async Task Start_InstallsTheRuntime_AndLaunchesUnderTheSettings()
     {
@@ -1251,7 +1315,7 @@ public class EmbeddedModelsTests : IDisposable
     [InlineData("ggml_backend_cuda_buffer_type_alloc_buffer: Failed to allocate CUDA0 buffer of size 4096")]
     public async Task ACudaStartOutOfMemory_FallsBackOnce_AndTheNextStartAsksForCudaAgain(string error)
     {
-        // 2026-11-11 (the review of the one-local-model change): with LLM one local model off another model may hold the GPU this time
+        // 2026-11-11 (the review of the one-local-model change): with Model › One local model off another model may hold the GPU this time
         // only; CUDA isn't broken, so it isn't latched off for the run.
         InstallByHand();
         var host = new FakeLlamaServerHost { Fail = l => l.Backend == LlamaBackend.Cuda ? new EmbeddedLlmException(error) : null };

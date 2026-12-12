@@ -27,12 +27,12 @@ namespace NeonSidekick.Llm;
 /// </summary>
 public sealed class ConversationHistory
 {
-    /// <summary>The cap a fresh history starts with, and <c>LLM max turns</c>' fallback when auto compact cannot run.</summary>
+    /// <summary>The cap a fresh history starts with, and <c>Model › Turns kept</c>' fallback when auto compact cannot run.</summary>
     public const int DefaultMaxTurns = 24;
 
     /// <summary>
     /// How many user turns are kept; older turns fall off the front on the next <see cref="AddUser(string)"/>.
-    /// Null keeps every turn. A fixed 24 until 2026-09-27, when it became <c>LLM max turns</c> (the user's
+    /// Null keeps every turn. A fixed 24 until 2026-09-27, when it became <c>Model › Turns kept</c> (the user's
     /// call): a turn count is the wrong unit for the context — two dozen short voice turns are a few
     /// thousand tokens, and every turn past the cap dropped the oldest for good (the opening pairs with
     /// turn 1, and from the saved session too) and changed the prompt's prefix, so a local server
@@ -53,7 +53,7 @@ public sealed class ConversationHistory
 
     /// <summary>
     /// The <see cref="AIContent.AdditionalProperties"/> key that marks a camera picture's part (2026-10-02; the value is the
-    /// photo's path): <c>SessionHistory</c> stores a line naming it instead, unless <c>Camera keep in sessions</c> is on.
+    /// photo's path): <c>SessionHistory</c> stores a line naming it instead, unless <c>Camera › Keep in sessions</c> is on.
     /// </summary>
     public const string CameraKey = "neon.camera";
 

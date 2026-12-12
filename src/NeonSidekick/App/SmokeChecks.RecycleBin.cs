@@ -5,7 +5,7 @@ namespace NeonSidekick.App;
 public static partial class SmokeChecks
 {
     /// <summary>
-    /// <c>files:recycle-bin</c> (later on 2026-10-15, <c>File deletes to Recycle bin</c>; <c>IFileOperation</c> with its sink since 2026-10-22, review J1) resolved and called in
+    /// <c>files:recycle-bin</c> (later on 2026-10-15, <c>File › Delete to Recycle bin</c>; <c>IFileOperation</c> with its sink since 2026-10-22, review J1) resolved and called in
     /// the published binary through <see cref="WindowsRecycleBin.Call"/>, on an STA thread under the bin's cap, on a path that does not exist in a
     /// fresh temp folder: the struct marshals and the call returns, and nothing is ever put in the bin. The shell has answered a missing file with
     /// more than one code over the years, so the code is reported, never pinned; the folder must be untouched. On a Mac <c>files:trash</c>

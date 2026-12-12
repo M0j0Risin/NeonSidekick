@@ -6,7 +6,7 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
 
-/// <summary><c>Session tab title</c> (2026-12-07, the user's ask): the setting's words and the terminal tab's title it gives.</summary>
+/// <summary><c>Sessions › Tab title</c> (2026-12-07, the user's ask): the setting's words and the terminal tab's title it gives.</summary>
 public class SessionTabTitleTests
 {
     [Theory]
@@ -33,7 +33,7 @@ public class SessionTabTitleTests
         Assert.Equal("the profile, then the session's name: 🤖 neon · HELLO", SessionTabTitle.Describe("profile-session"));
         Assert.Equal("the session's name, the profile until it has one: 🤖 HELLO", SessionTabTitle.Describe("session"));
         Assert.Equal("", SessionTabTitle.Describe("other"));
-        Assert.Equal("Session tab title", SettingsMenu.FieldName(SettingsField.SessionTabTitle));
+        Assert.Equal("Tab title", SettingsMenu.FieldName(SettingsField.SessionTabTitle));   // "Session tab title" until 2026-12-12
         Assert.Equal("profile-session", SettingsMenu.FieldValue(SettingsField.SessionTabTitle, new AppSettingsData { SessionTabTitle = "profile-session" }, ""));
         Assert.False(SettingsMenu.IsToggle(SettingsField.SessionTabTitle));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.SessionTabTitle));

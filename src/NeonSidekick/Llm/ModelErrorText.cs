@@ -16,7 +16,7 @@ namespace NeonSidekick.Llm;
 public static class ModelErrorText
 {
     /// <summary>What to do about a server that cannot be reached. Pinned.</summary>
-    public const string UnreachableNextStep = "/server picks another; /settings › Client › LLM › LLM URL changes it.";
+    public const string UnreachableNextStep = "/server picks another; /settings › Client › Model › Server changes it.";
 
     /// <summary>
     /// What to do about a refused key, the Frontier tabs named from the table (2026-12-11, the hosted-providers plan): "Anthropic, OpenAI,
@@ -273,9 +273,9 @@ public static class ModelErrorText
 
     /// <summary>
     /// What to do about a request too long for the window (2026-11-10, review P3-8/P9-4): <c>/compact</c>, the tool compact mode, and the
-    /// window, which a lower <c>LLM context length</c> makes the guard act within while the server's own is set on the server. Pinned.
+    /// window, which a lower <c>Model › Context length</c> makes the guard act within while the server's own is set on the server. Pinned.
     /// </summary>
-    public const string TooLongNextStep = "/compact shrinks the conversation; LLM tool compact mode (compact or prune) shrinks a long reply's tool results; " + WindowNextStep;
+    public const string TooLongNextStep = "/compact shrinks the conversation; Model › Compact mid-turn (compact or prune) shrinks a long reply's tool results; " + WindowNextStep;
 
     /// <summary>
     /// <see cref="TooLongNextStep"/> under the tool compact modes that shrink (compact, prune), whose retry just failed, so turning one on
@@ -284,7 +284,7 @@ public static class ModelErrorText
     public const string TooLongShrinkingNextStep = "/compact shrinks the conversation; " + WindowNextStep;
 
     /// <summary>The window's half of the advice (2026-11-10, review P9-4). Pinned.</summary>
-    public const string WindowNextStep = "a lower LLM context length makes the guard act sooner, and the server's own window is set on the server (Embedded context size for the embedded model).";
+    public const string WindowNextStep = "a lower Model › Context length makes the guard act sooner, and the server's own window is set on the server (Embedded context size for the embedded model).";
 
     /// <summary>The way on when the user's message alone is past the window (2026-11-10, review P11-2/P24-2). Pinned.</summary>
     public const string MessageNextStep = "Your message and its attachments alone are past the window: send it in parts, or attach less.";

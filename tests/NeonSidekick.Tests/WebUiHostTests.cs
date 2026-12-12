@@ -511,7 +511,7 @@ public sealed partial class WebUiHostTests : IAsyncLifetime
         using var same = await _client.SendAsync(again);
         Assert.Equal(HttpStatusCode.NotModified, same.StatusCode);
 
-        _backend.Css = "";   // Web UI profile theme off: an empty sheet, its own ETag
+        _backend.Css = "";   // Web UI › Profile theme off: an empty sheet, its own ETag
         using var off = await _client.GetAsync("/theme.css");
         Assert.Equal("\"default\"", off.Headers.ETag?.ToString());
         Assert.Equal("", await off.Content.ReadAsStringAsync());

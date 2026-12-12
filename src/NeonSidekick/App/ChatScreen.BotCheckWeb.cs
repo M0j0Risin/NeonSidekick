@@ -87,7 +87,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A bot check card's picture (a Kestrel thread): Forbidden with <i>Web UI bot check control</i> off, NotFound for an ask that is not the live
+    /// A bot check card's picture (a Kestrel thread): Forbidden with <i>Web UI › Bot check control</i> off, NotFound for an ask that is not the live
     /// check's (or one over meanwhile), else the window's picture, null when it didn't draw in time (the host's 503).
     /// </summary>
     private async Task<(WebOutcome Outcome, WebBotCheckFrame? Frame)> WebBotCheckFrameAsync(string askId, int width, CancellationToken cancellationToken)

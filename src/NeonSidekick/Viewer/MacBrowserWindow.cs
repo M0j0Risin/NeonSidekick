@@ -31,13 +31,13 @@ internal static class MacBrowserWindows
     /// <summary>The loaded app profile's folder (<c>Program</c>), read at each open: the store id and the lock live there; null is a temp folder.</summary>
     public static Func<string>? ProfileDirectory { get; set; }
 
-    /// <summary>The setting <c>Web browser privacy</c> as it is now (<c>Program</c>), read when it acts.</summary>
+    /// <summary>The setting <c>Web › Browser privacy</c> as it is now (<c>Program</c>), read when it acts.</summary>
     public static Func<BrowserPrivacyKind>? Privacy { get; set; }
 
     /// <summary>The results page for words typed in the address box (<c>Program</c>: <see cref="BrowserAddress.SearchUrl"/> over the settings in force).</summary>
     public static Func<string, Uri> SearchUrl { get; set; } = BrowserAddress.DuckDuckGo;
 
-    /// <summary>The setting <c>Web browser home page</c> as it is now (<c>Program</c>).</summary>
+    /// <summary>The setting <c>Web › Browser home page</c> as it is now (<c>Program</c>).</summary>
     public static Func<string?>? HomePage { get; set; }
 
     /// <summary>What the bar's open button hands a web page to: the default browser through NSWorkspace. Main thread.</summary>

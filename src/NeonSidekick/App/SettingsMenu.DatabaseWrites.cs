@@ -22,7 +22,7 @@ internal sealed partial class SettingsMenu
     {
         var values = DatabaseWriteModes.Names;
         var rows = values.Select(v => WriteModeLabel(v, family)).ToList();
-        var page = new MenuPage(Crumb(FieldName(field)), rows, PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(field)), rows, PickKeys);
         int at = Math.Max(0, Array.FindIndex(values, v => string.Equals(v, saved?.Trim(), StringComparison.OrdinalIgnoreCase)));
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= values.Length)
@@ -64,7 +64,7 @@ internal sealed partial class SettingsMenu
         while (true)
         {
             var on = ServerStatementKinds.Resolve(get(_settings.Current)).ToHashSet();
-            var page = new MenuPage(Crumb(FieldName(field)), kinds.Select(k => WriteStatementRow(k, family, on.Contains(k))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
+            var page = new MenuPage(Crumb(QualifiedName(field)), kinds.Select(k => WriteStatementRow(k, family, on.Contains(k))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
             var picked = await PickChecklistAsync(page, Math.Min(cursor, kinds.Length - 1), cancellationToken, DefaultChecklistButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {

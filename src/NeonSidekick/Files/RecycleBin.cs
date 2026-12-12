@@ -40,7 +40,7 @@ public enum DeleteWay
 }
 
 /// <summary>
-/// The setting <c>File deletes to Recycle bin</c> (later on 2026-10-15, the user's ask: on by default, every delete was permanent until then):
+/// The setting <c>File › Delete to Recycle bin</c> (later on 2026-10-15, the user's ask: on by default, every delete was permanent until then):
 /// the system's bin for this OS (<see cref="Platform"/>), the checks a path passes before Windows' shell sees it (<see cref="CheckWindows"/>: the
 /// documentation's full-path and <c>\\?\</c> rules, <c>MAX_PATH</c>), the result maps (<see cref="MapWindows"/>, <see cref="MapMac"/>) and the
 /// time limit every call runs under (<see cref="RunCapped"/>). Pure but for <see cref="RunCapped"/>'s thread and <see cref="Platform"/>.
@@ -143,7 +143,7 @@ public static class RecycleBin
 }
 
 /// <summary>
-/// The one delete under <c>File deletes to Recycle bin</c> (later on 2026-10-15): the model's <c>delete</c> (<see cref="WorkingDirectory.Delete"/>)
+/// The one delete under <c>File › Delete to Recycle bin</c> (later on 2026-10-15): the model's <c>delete</c> (<see cref="WorkingDirectory.Delete"/>)
 /// and the pictures' (the viewer's and the thumbnail browser's double-Del, the picture menu's Delete, the Web UI's 🗑️). With a bin it moves the
 /// item there; a drive with no bin is deleted directly (<see cref="DeleteWay.DeletedNoBin"/>); a refusal throws an <see cref="IOException"/> with
 /// the bin's sentence and deletes nothing. A link is always removed directly: the link goes, never what it points at. Without a bin it deletes

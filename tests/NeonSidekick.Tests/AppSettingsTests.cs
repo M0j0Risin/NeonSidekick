@@ -820,7 +820,7 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected, settings.Current.TimerTools);
     }
 
-    /// <summary><c>Web metasearch engines</c>: every engine (null), none ([]) and a list each survive a save and a reload as themselves.</summary>
+    /// <summary><c>Web › Metasearch engines</c>: every engine (null), none ([]) and a list each survive a save and a reload as themselves.</summary>
     [Fact]
     public async Task WebMetasearchEngines_KeepsNullEmptyAndAList_ApartAcrossAReload()
     {
@@ -1008,10 +1008,10 @@ public class AppSettingsTests : IDisposable
         // again on 2026-09-18: CopyUserText is CopyUserPrompt, and the on/off WebBrowserAllowLan
         // became the WebBrowserNetworkMode picker (a LAN user re-picks once); later that day
         // SkillSlashCommands went with its feature, so the key is a retired one too. On 2026-09-19 the
-        // row LLM tools became LLM offer tools and the key followed (LlmOfferTools): a profile that had
+        // row LLM tools became Model › Offer tools and the key followed (LlmOfferTools): a profile that had
         // it off comes back on once, the user's call over a migration.
         // Later still on 2026-09-19 the Files and Web rows took their tab's prefix (File /tree max length,
-        // Web SearXNG URL, …) and six keys followed: TreeMaxLength, TreeShowSizes, MentionFolderMode,
+        // Web › SearXNG URL, …) and six keys followed: TreeMaxLength, TreeShowSizes, MentionFolderMode,
         // FileStaleGuard, ViewImageMaxPerCall and SearxngUrl are old spellings now, skipped the same way.
         // Later still that day Reflection verbose went altogether: a retired key, skipped like ShowProfileName.
         // Later still on 2026-09-19 FileStaleLineNumberGuard went with edit_lines (the eight file tools folded into four): retired, skipped the same way.
@@ -1928,7 +1928,7 @@ public class AppSettingsTests : IDisposable
         // The message queue (2026-09-18): automatic (Queue messages on until 2026-10-09), a cancelled reply empties it.
         Assert.Equal("automatic", s.QueueMode);
         Assert.Equal("automatic", QueueMode.Default);
-        Assert.Equal("empty", s.QueueCancelMode);   // hold until 2026-09-20
+        Assert.Equal("hold", s.QueueCancelMode);   // hold until 2026-09-20, empty until 2026-12-12
         // The paste preview (2026-09-16): 25 lines of a collapsed paste under the sent line, 0 = the label alone.
         Assert.Equal(25, s.PastePreviewLines);
         Assert.Equal(25, PasteBlocks.DefaultPreviewLines);

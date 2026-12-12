@@ -133,14 +133,14 @@ internal sealed class SpeechSession : IDisposable
         $"{ChatScreen.TtsGlyph} TTS: no server at {url} ({detail}); speech off until /tts";
 
     /// <summary>
-    /// The <c>http</c> source with no <see cref="AppSettingsData.TtsHttpUrl"/> (2026-10-05: empty is its default since, as ComfyUI URL's),
+    /// The <c>http</c> source with no <see cref="AppSettingsData.TtsHttpUrl"/> (2026-10-05: empty is its default since, as ComfyUI › URL's),
     /// in <see cref="NoServerLine"/>'s place, which would read "no server at  (…)". Pinned.
     /// </summary>
     public static readonly string NoUrlLine =
-        $"{ChatScreen.TtsGlyph} TTS: http has no HTTP URL (/settings › Client › TTS › HTTP URL); speech off until /tts";
+        $"{ChatScreen.TtsGlyph} TTS: http has no URL (/settings › Client › TTS › URL); speech off until /tts";   // the row "HTTP URL" until 2026-12-12
 
     /// <summary>The detail an <c>http</c> connect without a URL leaves (<see cref="NoUrlLine"/>).</summary>
-    public const string NoUrlDetail = "no HTTP URL is set";
+    public const string NoUrlDetail = "no TTS URL is set";   // "no HTTP URL is set" until 2026-12-12 (the row renamed)
 
     /// <summary>The in-process engine's bad news: the model missing or not downloadable, the runtime or the voices missing beside the exe.</summary>
     public static string NotReadyLine(string detail) =>
@@ -287,7 +287,7 @@ internal sealed class SpeechSession : IDisposable
             if (string.IsNullOrWhiteSpace(Source))
             {
                 Detail = NoUrlDetail;
-                DiagnosticLog.Warn(Category, "The TTS source is http but no TTS HTTP URL is set.");
+                DiagnosticLog.Warn(Category, "The TTS source is http but no TTS URL is set.");
                 return;
             }
 
@@ -299,7 +299,7 @@ internal sealed class SpeechSession : IDisposable
             catch (ArgumentException ex)
             {
                 Detail = "not a valid URL";
-                DiagnosticLog.Error(Category, $"The TTS HTTP URL is not usable: {ex.Message}");
+                DiagnosticLog.Error(Category, $"The TTS URL is not usable: {ex.Message}");
                 return;
             }
 
@@ -424,7 +424,7 @@ internal sealed class SpeechSession : IDisposable
     /// A speaker for the settings menu's preview: <paramref name="voice"/> as given (a name alone
     /// for the pickers, the blend for the mix and speed rows) at <paramref name="speed"/>, through
     /// the connected synthesizer — so null when speech is not ready or <paramref name="request"/>
-    /// (<see cref="RequestFor"/>) is not the one the session connected with (a <c>TTS HTTP URL</c>
+    /// (<see cref="RequestFor"/>) is not the one the session connected with (a <c>TTS URL</c>
     /// or <c>TTS source</c> edited in the same menu session lists from the new source; it speaks
     /// after the reconnect).
     /// The caller has awaited <see cref="StopAsync"/> for the previous preview; the tail rules

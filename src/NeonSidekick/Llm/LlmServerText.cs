@@ -177,7 +177,7 @@ public static class LlmServerText
     public static string RemoveQuestion(string name) => $"Remove {name} from the LLM servers? Its key goes too.";
 
     /// <summary>The removal's second line for the server in use.</summary>
-    public const string RemoveInUseLine = "It's the server in use: LLM URL and LLM model are cleared, and the next connect looks for a server.";
+    public const string RemoveInUseLine = "It's the server in use: Model › Server and Model › Model ID are cleared, and the next connect looks for a server.";
 
     /// <summary>The second line for a container's key-only entry in use (2026-12-10, review #24): only its key goes.</summary>
     public const string RemoveInUseDockerLine = "It's the container in use; it stays in use without the key.";
@@ -195,10 +195,10 @@ public static class LlmServerText
     public static string KeyNotDecrypted(string whose) =>
         $"The saved key for {whose} could not be decrypted (another user's or machine's profile?); sending none. Type it again in LLM servers.";
 
-    /// <summary><c>LLM URL</c>'s value for a self-hosted server.</summary>
+    /// <summary><c>Model › Server</c>'s value for a self-hosted server.</summary>
     public static string SelfHostedValue(string url) => $"{SelfHostedWord} ({url})";
 
-    /// <summary><c>LLM URL</c>'s value for a self-hosted server with a saved name.</summary>
+    /// <summary><c>Model › Server</c>'s value for a self-hosted server with a saved name.</summary>
     public static string SelfHostedNamedValue(string name, string url) => $"{SelfHostedWord}: {name} ({url})";
 
     /// <summary>A refused key at the 401 question: the server's reason, and another try.</summary>

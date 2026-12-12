@@ -230,7 +230,7 @@ internal sealed partial class SettingsMenu
         return SqlWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + SqlWizardValue((SqlWizardStep)i, draft))).ToList();
     }
 
-    private string SqlWizardTitle => Crumb(FieldName(SettingsField.SqlConnectionsOffered));
+    private string SqlWizardTitle => Crumb(QualifiedName(SettingsField.SqlConnectionsOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, its stored password read.</summary>
     private SqlDraft SqlWizardDraftFrom(SqlNamedConnection named, bool global)

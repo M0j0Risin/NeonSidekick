@@ -57,7 +57,7 @@ public static class WebUiText
 
     // ── Opening it on this PC (later on 2026-10-15, /webui browser and the pane's link) ──
 
-    /// <summary><c>/webui browser</c>'s flag: the default browser, whatever <i>Web browser open</i> says.</summary>
+    /// <summary><c>/webui browser</c>'s flag: the default browser, whatever <i>Web › Browser open</i> says.</summary>
     public const string ExternalFlag = "--external";
 
     /// <summary>The address <c>/webui browser</c> opens: one host, so one cookie, under either reach.</summary>
@@ -129,7 +129,7 @@ public static class WebUiText
     /// Names the settings, not the pane's keys (it rides the no-pane notices too), and claims nothing of who reaches it, which Serve may change
     /// unseen (review P1-4, P2-6, P3-1, P3-6). Pinned.
     /// </summary>
-    public const string LocalOnlyNote = "A phone needs Web UI reach lan, or Tailscale Serve and Web UI HTTPS address (/settings › Client › Web UI).";
+    public const string LocalOnlyNote = "A phone needs Web UI › Reach lan, or Tailscale Serve and Web UI › HTTPS address (/settings › Client › Web UI).";
 
     /// <summary>Above the <c>localhost</c> link, in place of the scan hint (2026-11-08, review P1-5: the tab has no QR code). Pinned.</summary>
     public const string LocalLinkHint = "Open the link below in a browser on this computer. It signs the browser in and leaves the address bar at once.";
@@ -295,7 +295,7 @@ public static class WebUiText
     public const string FunnelNote = "Funnel is on: anyone on the internet can reach the Web UI. The token is all that keeps them out.";
 
     /// <summary>Instead of <see cref="FunnelNote"/> under <c>lan</c>, which refuses Funnel's requests (2026-11-01, the review's P1-3). Pinned.</summary>
-    public const string FunnelRefusedNote = "Funnel is on for the Web UI, but Web UI reach lan refuses requests from the internet.";
+    public const string FunnelRefusedNote = "Funnel is on for the Web UI, but Web UI › Reach lan refuses requests from the internet.";
 
     /// <summary>After the HTTPS link where there is no pane, when Funnel opens it (under <c>local</c>). Pinned.</summary>
     public const string FunnelMark = " (HTTPS, open to the internet)";
@@ -315,7 +315,7 @@ public static class WebUiText
         "tailscale serve --bg " + (servePort == 443 ? "" : "--https=" + servePort.ToString(CultureInfo.InvariantCulture) + " ") + port.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Serve has rules, none for this port (a changed <i>Web UI port</i>; 2026-11-01, the review's P2-4: no other port is named, so an unrelated
+    /// Serve has rules, none for this port (a changed <i>Web UI › Port</i>; 2026-11-01, the review's P2-4: no other port is named, so an unrelated
     /// app's rule isn't called a mistake), with the command that adds one when a serve port is free. Pinned.
     /// </summary>
     public static string ServeNoRuleHint(int port, int? freeServePort) =>
@@ -330,8 +330,8 @@ public static class WebUiText
     /// <summary>Serve couldn't be asked (2026-11-01, the review's P6-1): the kind, never a body. Pinned.</summary>
     public static string ServeAskFailedHint(string failure) => "Tailscale Serve couldn't be asked (" + failure + "): no HTTPS tab.";
 
-    /// <summary>A saved <i>Web UI HTTPS address</i> that is neither a word nor an address (2026-11-01, the review's P4-3). Never echoes it. Pinned.</summary>
-    public const string HttpsSettingBrokenHint = "Web UI HTTPS address isn't auto, off or an https address: detecting instead.";
+    /// <summary>A saved <i>Web UI › HTTPS address</i> that is neither a word nor an address (2026-11-01, the review's P4-3). Never echoes it. Pinned.</summary>
+    public const string HttpsSettingBrokenHint = "Web UI › HTTPS address isn't auto, off or an https address: detecting instead.";
 
     /// <summary>Under the HTTPS tab's link when no QR code holds it (a very long address). Pinned.</summary>
     public const string QrTooLongNote = "The link is too long for a QR code: copy it or open it below.";
@@ -374,7 +374,7 @@ public static class WebUiText
         + (others.Count > 0 ? " (rules for " + string.Join(", ", others.Select(p => p.ToString(CultureInfo.InvariantCulture))) + ")" : "") + ".";
 
     public static string HttpsAddressLogLine(string address, bool funnel) =>
-        "Web UI HTTPS address: " + address + " (Tailscale Serve" + (funnel ? ", Funnel on" : "") + ").";
+        "Web UI › HTTPS address: " + address + " (Tailscale Serve" + (funnel ? ", Funnel on" : "") + ").";
 
     public static string ServeAskFailedLogLine(string kind) => "Tailscale Serve: the local service could not be asked: " + kind + ".";
 
@@ -441,7 +441,7 @@ public static class WebUiText
     /// <summary>The reset button on <c>/webui</c>'s strip, after the reach: a new sign-in token, after a yes. Pinned.</summary>
     public const string ResetButton = "reset";
 
-    /// <summary>The reach button on <c>/webui</c>'s strip, after the on/off one: <i>Web UI reach</i> now, <c>lan</c> or <c>local</c>. Pinned.</summary>
+    /// <summary>The reach button on <c>/webui</c>'s strip, after the on/off one: <i>Web UI › Reach</i> now, <c>lan</c> or <c>local</c>. Pinned.</summary>
     public static string ReachButton(WebUiAudience audience) => WebUiReach.Name(audience);
 
     /// <summary>An address's tab title: the host the link names.</summary>
@@ -455,20 +455,20 @@ public static class WebUiText
     /// <summary>An API call without the cookie.</summary>
     public const string SignInNeeded = "Sign in first: open the link /webui shows in the app.";
 
-    /// <summary>An API of the Chat tab while <i>Web UI chat controls</i> is off (later on 2026-10-15); the page goes to <c>/</c>.</summary>
-    public const string ChatTabOff = "The Chat tab is off: Web UI chat controls in /settings › Client › Web UI turns it on.";
+    /// <summary>An API of the Chat tab while <i>Web UI › Chat controls</i> is off (later on 2026-10-15); the page goes to <c>/</c>.</summary>
+    public const string ChatTabOff = "The Chat tab is off: Web UI › Chat controls in /settings › Client › Web UI turns it on.";
 
-    /// <summary>An API of the Home tab while <i>Web UI home controls</i> is off (later on 2026-10-15).</summary>
-    public const string HomeTabOff = "The Home tab is off: Web UI home controls in /settings › Client › Web UI turns it on.";
+    /// <summary>An API of the Home tab while <i>Web UI › Home controls</i> is off (later on 2026-10-15).</summary>
+    public const string HomeTabOff = "The Home tab is off: Web UI › Home controls in /settings › Client › Web UI turns it on.";
 
-    /// <summary>An API of the Shopping tab while <i>Web UI shopping controls</i> is off (later on 2026-10-15); bare <c>/shopping</c> from the page too.</summary>
-    public const string ShoppingTabOff = "The Shopping tab is off: Web UI shopping controls in /settings › Client › Web UI turns it on.";
+    /// <summary>An API of the Shopping tab while <i>Web UI › Shopping controls</i> is off (later on 2026-10-15); bare <c>/shopping</c> from the page too.</summary>
+    public const string ShoppingTabOff = "The Shopping tab is off: Web UI › Shopping controls in /settings › Client › Web UI turns it on.";
 
     /// <summary>
-    /// An API of the Video tab while the tab is off (2026-10-16; <i>Web UI video controls</i> since later that day, <i>YouTube open links
+    /// An API of the Video tab while the tab is off (2026-10-16; <i>Web UI › Video controls</i> since later that day, <i>YouTube open links
     /// in</i> <c>webui-window</c> until then), and <c>/youtube list</c> typed in Chat then.
     /// </summary>
-    public const string YouTubeTabOff = "The Video tab is off: Web UI video controls in /settings › Client › Web UI turns it on.";
+    public const string YouTubeTabOff = "The Video tab is off: Web UI › Video controls in /settings › Client › Web UI turns it on.";
 
     /// <summary>The sentence for a tab that is off; each tab named (2026-10-16: a newcomer never reads another tab's).</summary>
     public static string TabOff(WebTab tab) => tab switch
@@ -488,8 +488,8 @@ public static class WebUiText
 
     // ── Commands from the page (later on 2026-10-14) ──────────────────────────
 
-    /// <summary>Any command while <i>Web UI commands</i> is off.</summary>
-    public const string CommandsOff = "Commands from the Web UI are off: Web UI commands in /settings › Client › Web UI turns them on.";
+    /// <summary>Any command while <i>Web UI › Commands</i> is off.</summary>
+    public const string CommandsOff = "Commands from the Web UI are off: Web UI › Commands in /settings › Client › Web UI turns them on.";
 
     /// <summary>A command kept for the PC (<see cref="App.WebCommands.Never"/>).</summary>
     public static string PcOnly(string word) => word + " runs at the PC only.";
@@ -1204,8 +1204,8 @@ public static class WebUiText
     /// <summary>Over the last picture while the window isn't drawing.</summary>
     public const string BotCheckStalled = "The window isn't drawing right now (is the PC asleep?). Give up, or wait and it may come back.";
 
-    /// <summary>A bot check card's input or picture refused with Web UI bot check control off.</summary>
-    public const string BotCheckControlOff = "Web UI bot check control is off: the page can't see or drive the Browser window.";
+    /// <summary>A bot check card's input or picture refused with Web UI › Bot check control off.</summary>
+    public const string BotCheckControlOff = "Web UI › Bot check control is off: the page can't see or drive the Browser window.";
 
     /// <summary>A picture or input for a check that is over, or never was.</summary>
     public const string BotCheckGone = "That bot check is over.";
@@ -1328,7 +1328,7 @@ public static class WebUiText
     // ── The Home tab (2026-10-15) ─────────────────────────────────────────────
 
     /// <summary>
-    /// Every Home action while <i>Web UI home controls</i> is off: a page from before the switch (later on 2026-10-15, the tab itself goes with the
+    /// Every Home action while <i>Web UI › Home controls</i> is off: a page from before the switch (later on 2026-10-15, the tab itself goes with the
     /// setting, so the host answers its 404 first; this is the backstop's 403).
     /// </summary>
     public const string HomeControlsOff = HomeTabOff;
@@ -1612,7 +1612,7 @@ public static class WebUiText
     public static string RefusedRemoteLogLine(WebUiOrigin origin)
     {
         ArgumentNullException.ThrowIfNull(origin);
-        return "Web UI: refused a connection from " + Where(origin) + (origin.Funnel ? " (Web UI reach lan refuses the internet)." : " (not a private address).");
+        return "Web UI: refused a connection from " + Where(origin) + (origin.Funnel ? " (Web UI › Reach lan refuses the internet)." : " (not a private address).");
     }
 
     /// <summary>A request that failed.</summary>
@@ -1660,7 +1660,7 @@ public static class WebUiText
     // ── Voice (2026-11-13, the webui-voice plan) ──────────────────────────────
 
     /// <summary>The fix a voice failure names when only the Web UI wants voice: <c>/tts on</c> and <c>/stt on</c> would switch the PC's on too. Pinned.</summary>
-    public const string VoiceRetryFix = "turn Web UI voice controls off and on at the PC to try again";
+    public const string VoiceRetryFix = "turn Web UI › Voice controls off and on at the PC to try again";
 
     /// <summary>A page started listening, flashed on the PC's hint row like any page action.</summary>
     public const string ListeningFlash = Glyph + "listening on the Web UI";
@@ -1674,8 +1674,8 @@ public static class WebUiText
     /// <summary>A page's 🎤 while the PC or another page listens. Pinned.</summary>
     public const string VoiceBusy = "The PC or another page is listening; try again when it's done.";
 
-    /// <summary>A voice post with <i>Web UI voice controls</i> off, or the Chat tab off. Pinned.</summary>
-    public const string VoiceOff = "Voice is off at the PC (/settings › Client › Web UI › Web UI voice controls).";
+    /// <summary>A voice post with <i>Web UI › Voice controls</i> off, or the Chat tab off. Pinned.</summary>
+    public const string VoiceOff = "Voice is off at the PC (/settings › Client › Web UI › Voice controls).";
 
     /// <summary>The voice models load at the PC (a connect running). Pinned.</summary>
     public const string VoiceGettingReady = "The PC is getting voice ready; try again in a moment.";

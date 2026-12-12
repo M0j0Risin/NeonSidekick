@@ -195,8 +195,15 @@ public sealed class ReviewSeriesA9235f1eTests : IDisposable
         const string own = "own";
         Assert.Equal(own, SettingsMenu.PictureFolderProblem(SettingsField.CameraOutputFolder, "x/ ..", data, own));
         Assert.Equal(own, SettingsMenu.PictureFolderProblem(SettingsField.CameraOutputFolder, Path.Combine(_dir, "abs"), data, own));
-        Assert.Equal(SettingsMenu.PictureFolderShared(SettingsMenu.FieldName(SettingsField.ComfyOutputFolder)),
+        Assert.Equal(SettingsMenu.PictureFolderShared(SettingsMenu.QualifiedName(SettingsField.ComfyOutputFolder)),
             SettingsMenu.PictureFolderProblem(SettingsField.CameraOutputFolder, " Comfy/ ", data, own));
+        // Three folder rows read "Output folder" since 2026-12-12 (the user's asks): the message names the tab, Camera's or Screen's.
+        Assert.Equal("is the same folder as ComfyUI › Output folder: each picture folder needs its own, since each has a purge",
+            SettingsMenu.PictureFolderProblem(SettingsField.CameraOutputFolder, " Comfy/ ", data, own));
+        Assert.Equal(SettingsMenu.PictureFolderShared("Camera › Output folder"),
+            SettingsMenu.PictureFolderProblem(SettingsField.ScreenOutputFolder, data.CameraOutputFolder!, data, own));
+        Assert.Equal(SettingsMenu.PictureFolderShared("Screen › Output folder"),
+            SettingsMenu.PictureFolderProblem(SettingsField.CameraOutputFolder, data.ScreenOutputFolder!, data, own));
         Assert.Equal(SettingsMenu.PictureFolderShared(HomeAssistant.HaText.StillsFolderOwner),
             SettingsMenu.PictureFolderProblem(SettingsField.RenderOutputFolder, "Home-Cameras", data, own));
         Assert.Null(SettingsMenu.PictureFolderProblem(SettingsField.CameraOutputFolder, "", data, own));

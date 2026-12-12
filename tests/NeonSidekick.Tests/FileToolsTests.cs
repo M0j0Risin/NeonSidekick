@@ -825,7 +825,7 @@ public sealed class FileToolsTests : IDisposable
     [Fact]
     public void SearchFiles_Cap_IsTheSetting_Clamped_AndQuotedByTheSchema()
     {
-        // File search max results (2026-10-01, the user's ask): a constant 200 until then, the default still.
+        // File › Max search results (2026-10-01, the user's ask): a constant 200 until then, the default still.
         Assert.Equal(200, AppSettingsData.DefaultFileSearchMaxResults);
         Assert.Equal(1, AppSettingsData.MinFileSearchMaxResults);
         Assert.Equal(5000, AppSettingsData.MaxFileSearchMaxResults);

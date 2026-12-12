@@ -19,7 +19,7 @@ public sealed record DirectorySource(DirectoryDomain Domain, DirectoryTarget Tar
 }
 
 /// <summary>
-/// The directory's one way in (2026-10-15, the admin-tools plan), the tools' and <c>/ad</c>'s alike: the ticked domains (<c>Directory domains
+/// The directory's one way in (2026-10-15, the admin-tools plan), the tools' and <c>/ad</c>'s alike: the ticked domains (<c>Directory › Domains
 /// offered</c>; <c>current</c> built in on a joined PC), the sign-in (a <c>runas</c> password resolved per call), and the work on a pool thread
 /// under 30 s per search plus the bind's 10 s, abandoned when it runs out. Everything reads; nothing here can write (<see cref="LdapNative"/>
 /// declares no write entry point). Configured domains are the user's own entries: never judged by <c>Network tools reach</c>.

@@ -8,7 +8,7 @@ namespace NeonSidekick.Shell;
 /// kept here for the process (the <see cref="Timers.TimerBoard"/> lifetime — a <c>/clear</c> or a
 /// <c>/new</c> keeps them; a profile switch, a reset or a pull into the loaded profile clears them, 2026-11-23, the user's ask, and a
 /// prefix dropped from the saved list loses the copy <i>Allow always</i> made, <see cref="ForgetDropped"/>), and the permanent ones, read through
-/// <paramref name="permanent"/> from the loaded profile's <c>Shell allowed commands</c> at every
+/// <paramref name="permanent"/> from the loaded profile's <c>Shell › Allowed commands</c> at every
 /// judgement and written back through <paramref name="persist"/> with the merged list (sorted
 /// ordinal, no duplicates — the <c>ToolsDisabled</c> shape). Thread-safe: the gate judges on the turn
 /// task, the pane answers on the watcher's.

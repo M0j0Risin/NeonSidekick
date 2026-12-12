@@ -35,7 +35,7 @@ public enum VaultListing
 /// disk, so it works whether Obsidian is running or not (Obsidian watches the folder and picks every
 /// change up), needs no plugin, no network and starts no process.
 ///
-/// <para>The root is the setting <c>Obsidian vault</c>, read on every call; it is a vault when it holds
+/// <para>The root is the setting <c>Obsidian › Vault</c>, read on every call; it is a vault when it holds
 /// a <c>.obsidian</c> folder (<see cref="IsVault"/>). Every path resolves inside it (<see cref="WorkingDirectory.IsInside"/>,
 /// the sandbox's check on the path's spelling), and nothing under a dot-folder — <c>.obsidian</c> (the
 /// app's config), <c>.trash</c>, <c>.git</c> — is ever written or listed: Obsidian's own. Notes are found
@@ -941,7 +941,7 @@ public sealed class ObsidianVault
     }
 
     /// <summary>
-    /// <c>vault_delete</c> (2026-09-22, the user's ask, behind the setting <c>Obsidian allow delete (.trash)</c>, on by default since 2026-09-23):
+    /// <c>vault_delete</c> (2026-09-22, the user's ask, behind the setting <c>Obsidian › Allow delete (.trash)</c>, on by default since 2026-09-23):
     /// one note — named as Obsidian names it — or one attachment by its path, moved into the vault's <c>.trash</c>
     /// under a free name (Obsidian's "Move to Obsidian trash"), never destroyed. A folder, a file under a dot-folder
     /// or a name nothing matches is refused. The links that still point at it are left alone (a deletion is no

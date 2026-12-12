@@ -258,12 +258,12 @@ public static class EventLogText
     public const string NoneHere = "Error: there are no event logs to read here.";
 
     public static string UnknownComputer(string name, string offered) =>
-        $"Error: no computer named '{name}' is offered in Event log computers" + (offered.Length > 0 ? $"; the offered ones are: {offered}." : "; none is offered.");
+        $"Error: no computer named '{name}' is offered in EventLog › Computers" + (offered.Length > 0 ? $"; the offered ones are: {offered}." : "; none is offered.");
 
     public static string ComputerNeeded(string offered) =>
         $"Error: several computers are offered ({offered}); name one with computer.";
 
-    public const string NoComputerTicked = "Error: no computer is offered in Event log computers (/tools › Admin › EventLog); only .evtx files in the working directory can be read.";
+    public const string NoComputerTicked = "Error: no computer is offered in EventLog › Computers (/tools › Admin › EventLog); only .evtx files in the working directory can be read.";
 
     /// <summary>A log name with a control character in it (2026-10-23, K1). Pinned.</summary>
     public static string BadLogName(string log) => $"Error: '{Llm.Tools.UntrustedText.Name(log)}' is no log's name.";
@@ -303,7 +303,7 @@ public static class EventLogText
     public const string MenuPath = "/tools › Admin › EventLog";
 
     /// <summary>The row a computer's password is set in, its Password row (2026-11-26: the set-password row went).</summary>
-    public const string EditRow = "Edit in Event log computers";
+    public const string EditRow = "Edit in EventLog › Computers";
 
     public static string NoPassword(string name) => $"no password for '{name}'; set it with {EditRow} (its Password row) on {MenuPath}";
 

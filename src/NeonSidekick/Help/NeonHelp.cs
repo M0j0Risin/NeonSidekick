@@ -368,15 +368,24 @@ internal static class NeonHelp
         string.Equals(tab, words, StringComparison.OrdinalIgnoreCase)
         || (words.Length >= 3 && tab.StartsWith(words, StringComparison.OrdinalIgnoreCase))
         || (string.Equals(tab, ToolsText.HomeAssistantTabTitle, StringComparison.Ordinal) && words is "home assistant")   // "homeassistant" is the title itself since 2026-10-10
-        || (string.Equals(tab, SettingsMenu.SelfHostedTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "self hosted" or "selfhosted" or "http");   // Http until 2026-12-04
+        || (string.Equals(tab, SettingsMenu.SelfHostedTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "self hosted" or "selfhosted" or "http")   // Http until 2026-12-04
+        || (string.Equals(tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "llm");   // LLM until 2026-12-12
 
     private static bool IsKeysWord(string q) => q.ToLowerInvariant() is "keys" or "key" or "keyboard" or "shortcuts" or "keyboard shortcuts" or "hotkeys" or "key bindings";
 
-    /// <summary>The settings whose name is <paramref name="q"/> (case aside, a unit suffix like <c>(s)</c> optional): <see cref="Find"/>'s step 8.</summary>
+    /// <summary>
+    /// The settings whose name is <paramref name="q"/> (case aside, a unit suffix like <c>(s)</c> optional): <see cref="Find"/>'s step 8. Since 2026-12-12 (the
+    /// user's asks: the rows lost their tab's word, <c>Camera watch interval (s)</c> now <c>Camera › Watch interval (s)</c>) also the tab's title followed by
+    /// the label, the way most old names read, so a model or a user asking by one still lands; the Model tab's as <c>LLM</c> too, its old title.
+    /// </summary>
     private static List<SettingsField> SettingsNamedExactly(string q)
     {
         string wanted = Squash(q);
-        return HelpLocation.Rows.Where(r => Squash(r.Label) == wanted || Squash(WithoutUnit(r.Label)) == wanted).Select(r => r.Field).ToList();
+        // A trailing s let go too (2026-12-12): a bare "checkpoint" names File › Checkpoints and Plans › Checkpoint alike, as it did while neither label was one word.
+        static string Singular(string s) => s.Length > 3 && s.EndsWith('s') ? s[..^1] : s;
+        bool Is(string name) => Squash(name) == wanted || Squash(WithoutUnit(name)) == wanted || Singular(Squash(name)) == Singular(wanted);
+        return HelpLocation.Rows.Where(r => Is(r.Label) || Is((r.Menu ?? r.Tab) + " " + r.Label)
+            || (string.Equals(r.Menu ?? r.Tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && Is("LLM " + r.Label))).Select(r => r.Field).ToList();
     }
 
     /// <summary>Every setting whose name holds <paramref name="q"/> (three letters or more, at most <see cref="HelpText.MaxMatches"/>, the shortest name first): step 13.</summary>
@@ -513,7 +522,9 @@ internal static class NeonHelp
             int best = Points(word, nameWords, textWords);
             if (best < 3 && HelpText.Synonyms.TryGetValue(word, out var synonym))
             {
-                best = Math.Max(best, Points(synonym, nameWords, textWords));
+                // A synonym in the name scores under the word itself (2026-12-12): "tts voice" found TTS URL level with TTS voice once its
+                // shorter name won the tie ("voice" is a synonym of "tts").
+                best = Math.Max(best, Math.Min(2, Points(synonym, nameWords, textWords)));
             }
 
             score += best;
@@ -556,10 +567,10 @@ internal static class NeonHelp
         return words;
     }
 
-    /// <summary>Letters and digits only, lower case: <c>Camera watch interval (s)</c> is <c>camerawatchintervals</c>.</summary>
+    /// <summary>Letters and digits only, lower case: <c>Camera › Watch interval (s)</c> is <c>camerawatchintervals</c>.</summary>
     private static string Squash(string text) => string.Concat(Words(text));
 
-    /// <summary>A label without its trailing unit in brackets: <c>Camera watch interval (s)</c> is <c>Camera watch interval</c>.</summary>
+    /// <summary>A label without its trailing unit in brackets: <c>Camera › Watch interval (s)</c> is <c>Camera watch interval</c>.</summary>
     private static string WithoutUnit(string label)
     {
         int open = label.LastIndexOf(" (", StringComparison.Ordinal);

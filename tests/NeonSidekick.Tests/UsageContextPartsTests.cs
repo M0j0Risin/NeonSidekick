@@ -581,7 +581,7 @@ public class UsageContextPartsTests
         Assert.Equal("(nothing to prune: no older turn holds a long argument; the last 2 turns stay whole)", UsageText.NothingToPruneNotice(allArguments, 2));
         Assert.Equal("(nothing to prune: no older turn holds a bulky result with no call; the last 2 turns stay whole)", UsageText.NothingToPruneNotice(noCall, 2));
         Assert.Equal("(nothing to prune: loaded skills are kept while Skill compact mode is protected)", UsageText.PruneSkillsKeptNotice);
-        Assert.Equal("It runs as LLM compact mode says: summary.", UsageText.CompactModeCaption(CompactMode.Summary));
+        Assert.Equal("It runs as Model › Compact end-turn says: summary.", UsageText.CompactModeCaption(CompactMode.Summary));
         Assert.Equal("Space = compact", UsageText.KeyCompact);
         Assert.Equal("Space = unpin", UsageText.KeyUnpin);
     }

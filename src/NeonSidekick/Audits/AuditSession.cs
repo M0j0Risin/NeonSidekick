@@ -114,7 +114,7 @@ public sealed class AuditSession
 
     /// <summary>
     /// A call whose changes are low only keeps the clean streak (2026-11-17, <see cref="Settings.AppSettingsData.CodeAuditLowKeepsStreak"/>, the
-    /// shadow rule adopted): read when the audit starts or resumes, as <c>Code audit clean streak</c> is.
+    /// shadow rule adopted): read when the audit starts or resumes, as <c>Plans › Code audit › Clean streak</c> is.
     /// </summary>
     public bool LowKeepsStreak { get; private set; }
 
@@ -511,8 +511,8 @@ public sealed class AuditSession
 
     /// <summary>
     /// The turn's audit part while a pass is under way, else null: the directive (with the advisors and web lines through <c>Compose</c>) and
-    /// <paramref name="tool"/>, <c>present_audit</c>. <paramref name="askUser"/> is <c>Code audit ask user</c>; <paramref name="toolBudget"/>
-    /// <c>Code audit pass tool calls</c>, named against <paramref name="maxToolIterations"/>. <paramref name="gitDiff"/> (2026-11-25): <c>gitlib_diff</c>
+    /// <paramref name="tool"/>, <c>present_audit</c>. <paramref name="askUser"/> is <c>Plans › Code audit › Ask user</c>; <paramref name="toolBudget"/>
+    /// <c>Plans › Pass tool calls</c>, named against <paramref name="maxToolIterations"/>. <paramref name="gitDiff"/> (2026-11-25): <c>gitlib_diff</c>
     /// is offered this turn, so a commit scope's directive may name the call that shows its change (<see cref="AuditText.CommitChangeLine"/>).
     /// <para>2026-10-19, the review: built afresh on every call it parsed the report, read the sidecar and checked every scope file (up to
     /// 5,000) each time the turn's inputs were built — every advisor call and <c>/sys</c> too. Now the directive's state is built once per pass

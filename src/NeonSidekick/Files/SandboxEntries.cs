@@ -3,7 +3,7 @@ namespace NeonSidekick.Files;
 /// <summary>
 /// The working directory behind <c>/tree</c>'s pane (<c>/browse</c>'s 2026-10-09 to 2026-12-05, the user's ask: <c>/tree</c>'s reach, <c>/cwd browse</c>'s pane):
 /// one root, the sandbox's, and under each folder its subfolders and then its files, each list in
-/// <see cref="StringComparer.OrdinalIgnoreCase"/> order. What is listed follows <c>File browser/tree mode</c> as <c>/tree</c> does —
+/// <see cref="StringComparer.OrdinalIgnoreCase"/> order. What is listed follows <c>File › Hidden files</c> as <c>/tree</c> does —
 /// under <see cref="FileBrowserVisibility.HideHidden"/> a hidden or system entry and every dot-name is left out
 /// (<see cref="FileSystemFolders.IsShown(string, FileAttributes)"/>) — and a <c>.git</c> folder is left out either way, as
 /// <c>/tree</c> leaves it. A link or junction is never listed (the walks' <c>ReparsePoint</c> skip), so the tree never shows a
@@ -18,7 +18,7 @@ public sealed class SandboxEntries : IFolderSource
     private readonly Dictionary<string, long> _sizes = new(StringComparer.Ordinal);
 
     /// <param name="root">The sandbox's root, a full path (<see cref="WorkingDirectory.Root"/>).</param>
-    /// <param name="visibility">What <c>File browser/tree mode</c> lists.</param>
+    /// <param name="visibility">What <c>File › Hidden files</c> lists.</param>
     public SandboxEntries(string root, FileBrowserVisibility visibility)
     {
         ArgumentNullException.ThrowIfNull(root);

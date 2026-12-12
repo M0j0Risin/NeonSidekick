@@ -60,36 +60,37 @@ public partial class SettingsMenuTests
     {
         // Advisors before TTS and STT (the Voice group) later still on 2026-10-10 (the user's order).
         // Chat (General until then), Sessions and Botchat first, the Client group, since later on 2026-10-10 (the user's call); Common and Http in its place since 2026-10-10
-        // (the user's call: the LLM tab split); LLM second since 2026-10-04 (the user's order); after OpenAI from 2026-10-03 until then.
-        Assert.Equal(["Chat", "LLM", "Sessions", "Web UI", "TTS", "STT", "Layout", "Embedded", "Self-hosted", "Docker", "Anthropic", "OpenAI", "Gemini", "OpenRouter", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Gemini and OpenRouter after OpenAI since 2026-12-11 (the hosted-providers plan)   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Embedded before Http, renamed Self-hosted, since 2026-12-04 (the user's asks); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Automation between Advisors and Voice since 2026-10-21 (the user's ask); Toolbars after Web UI since 2026-11-21
+        // (the user's call: the Model tab split); LLM second since 2026-10-04 (the user's order); after OpenAI from 2026-10-03 until then.
+        Assert.Equal(["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Embedded", "Self-hosted", "Docker", "Anthropic", "OpenAI", "Gemini", "OpenRouter", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Gemini and OpenRouter after OpenAI since 2026-12-11 (the hosted-providers plan)   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Embedded before Http, renamed Self-hosted, since 2026-12-04 (the user's asks); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Automation between Advisors and Voice since 2026-10-21 (the user's ask); Toolbars after Web UI since 2026-11-21
         Assert.Equal(SettingsMenu.AnthropicTabTitle, SettingsMenu.TabTitles[(int)SettingsTab.Anthropic]);
         Assert.Equal(SettingsMenu.OpenAITabTitle, SettingsMenu.TabTitles[(int)SettingsTab.OpenAI]);
-        Assert.Equal(33, SettingsMenu.LabelWidthOf(SettingsMenu.TabFields[(int)SettingsTab.Anthropic]));   // "Claude Code command permissions" since later on 2026-10-10 ("slash command", 39, from 2026-10-10, /claude's rows here); "Anthropic API prompt caching" (30) from 2026-10-04, "Claude API prompt caching" (27) before
+        Assert.Equal(30, SettingsMenu.LabelWidthOf(SettingsMenu.TabFields[(int)SettingsTab.Anthropic]));   // "Anthropic API prompt caching" since 2026-12-12 (the /claude command rows lost their prefix); "Anthropic › /claude command › Permissions" since later on 2026-10-10 ("slash command", 39, from 2026-10-10, /claude's rows here); "Anthropic API prompt caching" (30) from 2026-10-04, "Claude API prompt caching" (27) before
         Assert.Equal(25, SettingsMenu.LabelWidthOf(SettingsMenu.TabFields[(int)SettingsTab.OpenAI]));   // "OpenAI API organization"
         Assert.Equal("must be 0 (the model's own) or 1024 to 128000 tokens", SettingsMenu.OpenAIApiMaxTokensRangeError);
-        // The OpenAI tab keeps its rows' whole names (2026-10-10, the user's call: "API key" said nothing of whose); the others shorten.
-        Assert.True(SettingsMenu.KeepsWholeNames(SettingsMenu.OpenAITabTitle));
+        // The OpenAI tab kept its rows' whole names from 2026-10-10 (the user's call: "API key" said nothing of whose) until 2026-12-12 (the user's call: trimmed, its title says whose).
+        Assert.False(SettingsMenu.KeepsWholeNames(SettingsMenu.OpenAITabTitle));
         Assert.False(SettingsMenu.KeepsWholeNames("Botchat") || SettingsMenu.KeepsWholeNames(SettingsMenu.AnthropicTabTitle));
-        // The LLM tab's rows all start "LLM ", its title since 2026-12-05 (Common until then), so it keeps whole names as OpenAI does: they
-        // still match /settings search, neon_help and the docs word for word (the user's call, "keep the LLM prefix for now").
-        Assert.Equal("LLM", SettingsMenu.LlmTabTitle);
+        // The Model tab (LLM until 2026-12-12, the user's pick) keeps whole names: Model ID must never read "ID".
+        Assert.Equal("Model", SettingsMenu.LlmTabTitle);
         Assert.True(SettingsMenu.KeepsWholeNames(SettingsMenu.LlmTabTitle));
-        Assert.Equal("URL", SettingsMenu.RowName(SettingsField.LlmUrl, SettingsMenu.LlmTabTitle));   // the short form KeepsWholeNames spares: the pane draws "LLM URL" (the Groups test)
+        Assert.Equal("ID", SettingsMenu.RowName(SettingsField.LlmModel, SettingsMenu.LlmTabTitle));   // the short form KeepsWholeNames spares: the pane draws "Model ID" (the Groups test)
         Assert.Equal("LLM servers", SettingsMenu.RowName(SettingsField.LlmServers, SettingsMenu.SelfHostedTabTitle));
     }
 
     [Fact]
-    public async Task OnThePane_TheOpenAITab_ShowsTheWholeNames()
+    public async Task OnThePane_TheOpenAITab_TrimsItsTitleOffTheRows()
     {
+        // Whole names on the tab from 2026-10-10 until 2026-12-12 (the user's call: trimmed, the tab's title says whose; whole off the tab).
         var (menu, pane) = PaneMenu();
         GoTo(SettingsTab.OpenAI);
         Push(Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        Assert.Contains("▸ " + SettingsMenu.FieldName(SettingsField.OpenAIApi) + " ", Output);
-        Assert.Contains(SettingsMenu.FieldName(SettingsField.OpenAIApiOrganization), Output);
-        Assert.DoesNotContain("▸ API ", Output);
+        Assert.Contains("▸ API enabled ", Output);
+        Assert.Contains("\n  API organization ", Output);
+        Assert.DoesNotContain("▸ " + SettingsMenu.FieldName(SettingsField.OpenAIApi), Output);
+        Assert.Equal("OpenAI API key", SettingsMenu.FieldName(SettingsField.OpenAIApiKey));
         pane.Dispose();
     }
 
@@ -100,8 +101,7 @@ public partial class SettingsMenuTests
         // a save of one is a reconnect, which the screen makes once the pane closes.
         var (menu, pane) = PaneMenu();
         GoTo(SettingsTab.Anthropic);
-        Down(5);                                   // the Claude Code server first since 2026-10-10 (the user's call), /claude's four under it later that day
-        Push(Keys.Enter, Keys.Up, Keys.Enter);     // Anthropic API: the page opens on off, on picked
+        Push(Keys.Enter, Keys.Up, Keys.Enter);     // Anthropic API, the tab's first row since 2026-12-12 (under Claude Code's five until then): the page opens on off, on picked
         Push(Keys.Escape);
 
         Assert.Equal(SettingsChanges.Llm, await menu.ShowAsync(CancellationToken.None));
@@ -175,8 +175,8 @@ public partial class SettingsMenuTests
         Assert.Equal("sk-or-secret", SettingsSecrets.Reveal(entry.Key));
         Assert.False(entry.On);
         Assert.DoesNotContain("sk-or-secret", Output);
-        Assert.Contains(Fakes.MenuLayout.Heading("Connection", 120) + "\n▸ OpenRouter API enabled  off\n  OpenRouter API key      (none)\n", Output);
-        Assert.Contains("\n  OpenRouter API enabled  on\n", Output);   // the first key switched it on
+        Assert.Contains(Fakes.MenuLayout.Heading("Connection", 120) + "\n▸ API enabled  off\n  API key      (none)\n", Output);   // trimmed on the tab since 2026-12-12
+        Assert.Contains("\n  API enabled  on\n", Output);   // the first key switched it on
         Assert.Contains("  · OpenRouter API enabled: off", Output);
         Assert.Equal(new HostedApiEntry(true, "dpapi:gemini"), HostedApis.Get(saved.HostedApis, "gemini"));
         if (OperatingSystem.IsWindows())

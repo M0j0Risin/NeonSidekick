@@ -58,7 +58,7 @@ internal sealed class ToolsMenu
     private readonly INoticeSink _transcript;
     private readonly MenuPane _pane;
 
-    /// <param name="facts">The groups, the <c>LLM offer tools</c> switch and the disabled set; read when the list opens and again after every flip.</param>
+    /// <param name="facts">The groups, the <c>Model › Offer tools</c> switch and the disabled set; read when the list opens and again after every flip.</param>
     /// <param name="settings">The store the flips write to.</param>
     /// <param name="menu">The settings menu whose rows the Ask / Files / Web tabs are.</param>
     /// <param name="transcript">Where the lines outside the pane go: the screen's deferring sink, since the list may open while a reply runs.</param>
@@ -486,7 +486,7 @@ internal sealed class ToolsMenu
     }
 
     /// <summary>
-    /// The <c>Shell allowed commands</c> row alone, as plain lines for a console without the pane
+    /// The <c>Shell › Allowed commands</c> row alone, as plain lines for a console without the pane
     /// (later on 2026-09-21, <c>/cmdlist</c>; <c>/tools shell allowed</c> since 2026-10-09): the row's name as a heading, each prefix indented under it,
     /// <see cref="SettingsMenu.NoAllowedCommandsRow"/> while there is none. Since 2026-11-23 (the user's ask) the session's own allows
     /// (<paramref name="session"/>) come first under the pane's two headings as labels, each prefix four spaces in, the saved ones after
@@ -532,7 +532,7 @@ internal sealed class ToolsMenu
     }
 
     /// <summary>
-    /// What a landing on <c>Shell police</c> prints without the pane (<c>/tools shell police</c> until 2026-12-01): the row's name and its value,
+    /// What a landing on <c>Shell › Police</c> prints without the pane (<c>/tools shell police</c> until 2026-12-01): the row's name and its value,
     /// <c>Shell police: detective</c> (off, patrol or detective since 2026-12-02, when the watch's own line went). Pinned.
     /// </summary>
     public static string PoliceLine(AppSettingsData saved)
@@ -542,8 +542,8 @@ internal sealed class ToolsMenu
     }
 
     /// <summary>
-    /// The police's jurisdiction as one line (2026-12-04, the user's ask): <c>Shell police jurisdiction: all 5</c>, or
-    /// <c>Shell police jurisdiction: 4 of 5 (databases off)</c> naming what's off. The paneless landing's line under <see cref="PoliceLine"/> and
+    /// The police's jurisdiction as one line (2026-12-04, the user's ask): <c>Shell › Police jurisdiction: all 5</c>, or
+    /// <c>Shell › Police jurisdiction: 4 of 5 (databases off)</c> naming what's off. The paneless landing's line under <see cref="PoliceLine"/> and
     /// the row's saved notice. Pinned.
     /// </summary>
     public static string JurisdictionLine(AppSettingsData saved)
@@ -555,7 +555,7 @@ internal sealed class ToolsMenu
     }
 
     /// <summary>
-    /// The <c>Shell police forbidden</c> list as plain lines for a console without the pane (2026-10-03, after
+    /// The <c>Shell › Police forbidden</c> list as plain lines for a console without the pane (2026-10-03, after
     /// <see cref="PoliceLine"/> on <c>/police</c>, <c>/tools shell police</c> since 2026-10-09): the row's name as a heading, each string indented under it,
     /// <see cref="SettingsMenu.NoAllowedCommandsRow"/> while there is none — <see cref="AllowedCommandLines"/>' shape. Pinned.
     /// </summary>
@@ -579,7 +579,7 @@ internal sealed class ToolsMenu
     /// <summary>
     /// What a landing on <paramref name="field"/> prints without the pane (2026-12-01, the toolbar landing, in place of the straight pages'
     /// paneless lines): <c>Shell policy</c> its value then the allowed commands (<see cref="AllowedCommandLines"/>, the session's
-    /// <paramref name="session"/> first), <c>Shell police</c> its value (off, patrol or detective) and the forbidden strings, any other row its plain
+    /// <paramref name="session"/> first), <c>Shell › Police</c> its value (off, patrol or detective) and the forbidden strings, any other row its plain
     /// <c>Name: value</c> line (a group's switch as <see cref="ToolsText.SwitchStateLine"/>). Pure.
     /// </summary>
     public static IEnumerable<string> LandingLines(SettingsField field, AppSettingsData saved, string profileDirectory, IReadOnlyList<string>? session = null)

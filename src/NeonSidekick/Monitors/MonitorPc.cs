@@ -1,13 +1,13 @@
 namespace NeonSidekick.Monitors;
 
 /// <summary>
-/// What <c>/monitor &lt;n&gt; pc …</c> said and, for a change, how to apply it to the saved <c>Monitor PC inputs</c> list (the caller puts it
+/// What <c>/monitors &lt;n&gt; pc …</c> said and, for a change, how to apply it to the saved <c>Monitor PC inputs</c> list (the caller puts it
 /// through its settings' <c>Update</c>). <see cref="Failed"/> marks a refusal.
 /// </summary>
 public sealed record MonitorPcResult(IReadOnlyList<string> Lines, bool Failed, Func<IReadOnlyList<string>?, List<string>?>? Save = null);
 
 /// <summary>
-/// <c>/monitor &lt;n&gt; pc [&lt;input&gt;|now|auto]</c> (later on 2026-10-23, the user's ask: this PC's input a choice, not a name to type), one
+/// <c>/monitors &lt;n&gt; pc [&lt;input&gt;|now|auto]</c> (later on 2026-10-23, the user's ask: this PC's input a choice, not a name to type), one
 /// path for the screen and headless: bare, what is set (the pick, else the cable's guess) and the usage; an input by its given name,
 /// standard name or hex code; <c>now</c> the input it shows now, read afresh (a failed read or a 0x00 saves nothing); <c>auto</c> the pick
 /// cleared. The pick is saved under <see cref="MonitorWords.SavedKey"/>, as the input names are; a monitor with no key is refused. Never

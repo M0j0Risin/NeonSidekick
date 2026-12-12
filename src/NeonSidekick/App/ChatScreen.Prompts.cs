@@ -259,7 +259,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <see cref="SendPrompt"/>'s body (2026-11-29, split out for a timer's prompt, whose origin was stored when it was set: the
     /// <c>AsyncLocal</c>s are empty when the board fires). <paramref name="web"/> and <paramref name="page"/> stay apart: a page command can
-    /// run with no page, and its prompt is still a page's line. <paramref name="honorQueue"/> false (<c>Timer command priority</c>
+    /// run with no page, and its prompt is still a page's line. <paramref name="honorQueue"/> false (<c>Timers › Command priority</c>
     /// <c>queue-bypass</c>) leaves the line for the idle line whatever <c>Queue mode</c> says.
     /// </summary>
     private void SendLine(string text, bool web, WebPageRef? page, bool onWatcher, bool honorQueue = true)

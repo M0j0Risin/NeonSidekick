@@ -122,7 +122,7 @@ public static class ToolbarItems
     /// <see cref="DefaultOrder"/>), Tools, Skills, Commands, Usage (2026-11-07, the user's ask, with Ask), Memory, Saved prompts (2026-10-14, the user's ask),
     /// Queue (2026-10-13, the user's pick), Ask, Shell allowed
     /// commands, Shell police, the Shell, Files, Image (2026-10-10, the user's ask) and Web switches and the path — the lock and the officer still only under a
-    /// policy other than off. Tools, Shell allowed commands, Shell police, the three switches and the path from 2026-10-03; Shell
+    /// policy other than off. Tools, Shell › Allowed commands, Shell police, the three switches and the path from 2026-10-03; Shell
     /// allowed commands, Shell police and the path from 2026-10-02; Settings, Tools, Skills, Sessions and the path from later on
     /// 2026-09-29, every item before; a profile that saved the defaults as null follows. In <see cref="Names"/> order, which
     /// <see cref="Save"/> compares by. Pinned.
@@ -314,7 +314,7 @@ public static class ToolbarItems
     public static string ModelNote(string name) => Title(Model) + ": " + name + " · " + DoubleClickNote;
 
     /// <summary>One click on the KV cache item (2026-12-04; its precision ahead of the model's name until 2026-12-05): <c>Embedded KV cache: 8-bit · double-click to open</c>. Pinned.</summary>
-    public static string KvNote(string precision) => SettingsMenu.FieldName(SettingsField.EmbeddedKvCache) + ": " + precision + " · " + DoubleClickNote;
+    public static string KvNote(string precision) => SettingsMenu.QualifiedName(SettingsField.EmbeddedKvCache) + ": " + precision + " · " + DoubleClickNote;
 
     /// <summary>The checklist's name column: "Working directory path" (22) plus two.</summary>
     public const int TitleWidth = 24;

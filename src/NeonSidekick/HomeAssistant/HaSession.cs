@@ -40,7 +40,7 @@ public sealed class HaSession : IDisposable
     /// <summary>The clock (the history tool's "now").</summary>
     public TimeProvider Time => _time;
 
-    /// <summary>The server as the settings stand, or null when <c>Home Assistant URL</c> is empty or no http(s) URL.</summary>
+    /// <summary>The server as the settings stand, or null when <c>HomeAssistant › URL</c> is empty or no http(s) URL.</summary>
     public static Uri? ServerOf(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -68,7 +68,7 @@ public sealed class HaSession : IDisposable
     /// <summary>Whether a URL and a readable token are both set.</summary>
     public static bool Configured(AppSettingsData effective) => ServerOf(effective) is not null && TokenOf(effective) is not null;
 
-    /// <summary>The per-call ceiling: <c>Home Assistant timeout (s)</c>, clamped.</summary>
+    /// <summary>The per-call ceiling: <c>HomeAssistant › Timeout (s)</c>, clamped.</summary>
     public static TimeSpan TimeoutOf(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -244,7 +244,7 @@ public sealed class HaSession : IDisposable
     }
 
     /// <summary>
-    /// The connection as the settings stand (the settings menu's <c>Home Assistant test connection</c>): <c>/api/config</c>'s
+    /// The connection as the settings stand (the settings menu's <c>HomeAssistant › Test connection</c>): <c>/api/config</c>'s
     /// version and place as one line, or the failure. Never throws but the caller's cancellation.
     /// </summary>
     public async Task<(bool Ok, string Text)> TestAsync(CancellationToken cancellationToken)

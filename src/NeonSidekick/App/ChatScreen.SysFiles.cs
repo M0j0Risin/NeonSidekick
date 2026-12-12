@@ -4,23 +4,23 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.App;
 
-// ── /sys persona|operata|vocalia (2026-10-09) ─────────────────────────────
+// ── /usage persona|operata|vocalia (/sys's from 2026-10-09 until 2026-12-12, when /sys folded into /usage) ──
 
 internal sealed partial class ChatScreen
 {
-    /// <summary><c>/sys persona</c>: the personality, <c>persona.md</c>. Pinned.</summary>
+    /// <summary><c>/usage persona</c>: the personality, <c>persona.md</c>. Pinned.</summary>
     public const string SysPersonaWord = "persona";
 
-    /// <summary><c>/sys operata</c>: the operating rules, <c>operata.md</c>. Pinned.</summary>
+    /// <summary><c>/usage operata</c>: the operating rules, <c>operata.md</c>. Pinned.</summary>
     public const string SysOperataWord = "operata";
 
-    /// <summary><c>/sys vocalia</c>: the spoken-reply directive, <c>vocalia.md</c>. Pinned.</summary>
+    /// <summary><c>/usage vocalia</c>: the spoken-reply directive, <c>vocalia.md</c>. Pinned.</summary>
     public const string SysVocaliaWord = "vocalia";
 
     /// <summary>
     /// The words after <c>/sys</c> and the file each edits (2026-10-09, the user's ask: <c>/persona</c>, <c>/operata</c> and
     /// <c>/vocalia</c> folded under the command that showed the prompt they make, until <c>/usage</c> took that over on 2026-11-07), in the
-    /// prompt's order. Pinned.
+    /// prompt's order. Words of <c>/usage</c> since 2026-12-12 (the user's ask: <c>/sys</c> folded in, no alias). Pinned.
     /// </summary>
     public static readonly IReadOnlyList<(string Word, string File)> SysFileWords =
     [
@@ -29,25 +29,18 @@ internal sealed partial class ChatScreen
         (SysVocaliaWord, VocaliaFile.FileName),
     ];
 
-    /// <summary>The typed command a file's lines name: <c>/sys persona</c>. Pinned.</summary>
-    public static string SysFileCommand(string word) => SlashCommands.SysWord + " " + word;
+    /// <summary>The typed command a file's lines name: <c>/usage persona</c> (<c>/sys persona</c> until 2026-12-12). Pinned.</summary>
+    public static string SysFileCommand(string word) => SlashCommands.UsageWord + " " + word;
 
-    /// <summary><c>/sys</c>'s completion note beside a file word: <c>edit persona.md</c>. Pinned.</summary>
+    /// <summary>The completion note beside a file word: <c>edit persona.md</c>. Pinned.</summary>
     public static string SysFileNote(string fileName) => "edit " + fileName;
 
     /// <summary>
-    /// <c>/sys</c> given nothing, or a first word that is none of the three files. Pinned. Since 2026-11-07 (the user's ask) a bare <c>/sys</c>
-    /// opens no pane, so the error points at <c>/usage prompt</c>, where the system prompt went.
+    /// <c>/usage persona|operata|vocalia [reset]</c> (<c>/sys</c>'s from 2026-10-09 until 2026-12-12; <c>copy &lt;profile&gt; [force]</c> too until 2026-10-10):
+    /// the file's word, then <see cref="HandlePromptFileAsync"/> with the rest, as <c>/persona</c> and its siblings ran it from 2026-09-16. Only reached
+    /// with a file's word (<see cref="UsageText.IsPromptFileWord"/>). The lines go through the flow sink, so the same call serves a pane under a reply.
     /// </summary>
-    public static readonly string SysUsageError = "/sys takes " + SysPersonaWord + ", " + SysOperataWord + " or " + SysVocaliaWord + "; "
-        + SlashCommands.UsageWord + " " + UsageText.PromptWord + " shows the system prompt.";
-
-    /// <summary>
-    /// <c>/sys persona|operata|vocalia [reset]</c> (2026-10-09; <c>copy &lt;profile&gt; [force]</c> too until 2026-10-10): the file's word, then
-    /// <see cref="HandlePromptFileAsync"/> with the rest, as <c>/persona</c> and its siblings ran it from 2026-09-16; no word (since
-    /// 2026-11-07) or a first word that is no file is <see cref="SysUsageError"/>. The lines go through the flow sink, so the same call serves a pane under a reply.
-    /// </summary>
-    private async Task HandleSysFileAsync(string args, CancellationToken cancellationToken)
+    private async Task HandlePromptFilesAsync(string args, CancellationToken cancellationToken)
     {
         string trimmed = args.Trim();
         int space = trimmed.IndexOfAny([' ', '\t']);
@@ -79,13 +72,13 @@ internal sealed partial class ChatScreen
                 await HandlePromptFileAsync(_vocalia, SysFileCommand(SysVocaliaWord), rest, VocaliaCreatedNotice, VocaliaOpenedNotice, VocaliaOpenFailedError, spoken: true, cancellationToken).ConfigureAwait(false);
                 break;
             default:
-                _flow.Error(SysUsageError);
+                _flow.Error(UsageText.UsageError);
                 break;
         }
     }
 
     /// <summary>
-    /// A prompt file's argument list after its word (2026-09-21, <c>/persona</c>'s; <c>/sys persona</c>'s since 2026-10-09): reset (copy, its
+    /// A prompt file's argument list after its word (2026-09-21, <c>/persona</c>'s; <c>/sys persona</c>'s from 2026-10-09, <c>/usage persona</c>'s since 2026-12-12): reset (copy, its
     /// profiles and the force word too until 2026-10-10, when the copy became <c>/profile push|pull persona</c>).
     /// </summary>
     private static IReadOnlyList<CompletionItem> PromptFileChoices(string fileName, string argText, bool persona = false) =>
@@ -93,20 +86,20 @@ internal sealed partial class ChatScreen
             ? [new(ResetWord, PromptFileResetNote(fileName)), new(PersonaTemplateWord, PersonaTemplateNote)]
             : [new(ResetWord, PromptFileResetNote(fileName))], argText);
 
-    // ── /sys persona template [<id>] (2026-11-22, the advisor templates) ──────
+    // ── /usage persona template [<id>] (2026-11-22, the advisor templates; /sys persona template until 2026-12-12) ──────
 
-    /// <summary><c>/sys persona template</c>'s word. Pinned.</summary>
+    /// <summary><c>/usage persona template</c>'s word. Pinned.</summary>
     public const string PersonaTemplateWord = "template";
 
     /// <summary>Its completion note. Pinned.</summary>
     public const string PersonaTemplateNote = "write persona.md from an advisor template";
 
-    /// <summary><c>/sys persona</c>'s usage line, the template form beside reset (the other two files keep <see cref="PromptFileUsageError"/>). Pinned.</summary>
+    /// <summary><c>/usage persona</c>'s usage line, the template form beside reset (the other two files keep <see cref="PromptFileUsageError"/>). Pinned.</summary>
     public static readonly string PersonaUsageError =
         SysFileCommand(SysPersonaWord) + " takes nothing (open " + PersonaFile.FileName + " in your editor), " + ResetWord + ", or " + PersonaTemplateWord + " [<id>].";
 
     /// <summary>The list's heading. Pinned.</summary>
-    public const string PersonaTemplatesHeading = "Advisor templates (/sys persona template <id> writes one to persona.md):";
+    public const string PersonaTemplatesHeading = "Advisor templates (/usage persona template <id> writes one to persona.md):";
 
     /// <summary>An id that is no template. Pinned.</summary>
     public static string UnknownTemplateError(string id, IReadOnlyList<string> ids) =>
@@ -119,13 +112,13 @@ internal sealed partial class ChatScreen
 
     /// <summary>The notice after the write. Pinned.</summary>
     public static string PersonaTemplateNotice(string id) =>
-        $"({NoticeGlyphs.PromptFile(PersonaFile.FileName)}wrote {PersonaFile.FileName} from the {id} template; the next reply uses it; /sys persona edits it)";
+        $"({NoticeGlyphs.PromptFile(PersonaFile.FileName)}wrote {PersonaFile.FileName} from the {id} template; the next reply uses it; /usage persona edits it)";
 
     /// <summary>The write failed. Pinned.</summary>
     public static string PersonaTemplateFailedError(string detail) => $"Could not write {PersonaFile.FileName}: {detail}";
 
     /// <summary>
-    /// <c>/sys persona template [&lt;id&gt;]</c> (2026-11-22, the user's ask): no id lists the templates (<see cref="Advisors.AdvisorText.TemplateLine"/>,
+    /// <c>/usage persona template [&lt;id&gt;]</c> (2026-11-22, the user's ask): no id lists the templates (<see cref="Advisors.AdvisorText.TemplateLine"/>,
     /// yours marked, the home's problems said); an unknown id is an error naming them; else, after a yes every time (a write, or a replace
     /// when the loaded profile has its own persona), the template's persona becomes the loaded profile's <c>persona.md</c>, its own from then on.
     /// </summary>

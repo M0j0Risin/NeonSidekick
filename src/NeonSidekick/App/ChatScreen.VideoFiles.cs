@@ -28,13 +28,13 @@ internal sealed partial class ChatScreen
         /// <summary>No web player, <i>Web UI</i> off, or the Web UI not serving.</summary>
         WebUiOff,
 
-        /// <summary><i>Web UI video controls</i> off: there is no Video tab.</summary>
+        /// <summary><i>Web UI › Video controls</i> off: there is no Video tab.</summary>
         ControlsOff,
     }
 
     /// <summary>
     /// The one test both families' <c>webui-window</c> make (2026-11-13, the review's fix: <see cref="PlayTarget"/> and
-    /// <see cref="FilePlayTarget"/> had a copy each): a router with a web sink, <i>Web UI</i> on and serving, <i>Web UI video controls</i>
+    /// <see cref="FilePlayTarget"/> had a copy each): a router with a web sink, <i>Web UI</i> on and serving, <i>Web UI › Video controls</i>
     /// on. A reason, not a sentence: each caller words it with its own family's fallback.
     /// </summary>
     private WebSinkState WebSinkReady(Settings.AppSettingsData effective) =>
@@ -49,7 +49,7 @@ internal sealed partial class ChatScreen
     private readonly record struct FileTarget(VideoFilesPlayInKind Kind, string? Note, VideoFilesPlayInKind Setting, string? WebReason);
 
     /// <summary>
-    /// Where a video file plays now (<c>Video files play in</c>), worked out once for the play, the spinner's words and the tools'
+    /// Where a video file plays now (<c>Video › Video player</c>), worked out once for the play, the spinner's words and the tools'
     /// descriptions, so they never disagree. <c>webui-window</c> falls back to the video window when <see cref="WebSinkReady"/> says no;
     /// the video window falls back to the default app where there is none or it plays no files (a Mac's). So every fallback ends at the
     /// default app, and the note leading the answer names where the play went: a <c>webui-window</c> → window → default app chain keeps

@@ -10,7 +10,7 @@ namespace NeonSidekick.Llm.Tools;
 /// <c>youtube_search(query, max?, …)</c> (2026-10-05, the YouTube plan): videos on YouTube through the Data API with the user's key
 /// (<see cref="YouTubeDataApi"/>), each a title, channel, length, views, year and the id <c>youtube_play</c> takes. Only videos that
 /// play embedded are listed. Offered while YouTube tools is on and a key is set; headless too. The count is the setting
-/// <c>YouTube search max results</c> unless the call names one. Since 2026-10-08 (the user's ask) it also finds playlists and channels
+/// <c>YouTube › Max results</c> unless the call names one. Since 2026-10-08 (the user's ask) it also finds playlists and channels
 /// (<c>kind</c>) and takes YouTube's filters — order, length, since, region, language, live, captions, safe search — each left out
 /// meaning the user's saved choice (<see cref="YouTubeSearchFilters.Defaults"/>) or YouTube's own; <see cref="YouTubeSearchChoices"/>
 /// checks them as <c>/youtube search</c>'s switches are checked. Since 2026-12-07 (feature idea #51) it works without a key too, through

@@ -14,10 +14,10 @@ public enum FetchOutcome
     /// <summary>Not an <c>http</c> / <c>https</c> URL (a file path, <c>ftp:</c>, a bare word).</summary>
     NotHttp,
 
-    /// <summary>The host is this machine or the local network and <c>Web browser network mode</c> is <c>internet</c>.</summary>
+    /// <summary>The host is this machine or the local network and <c>Web › Browser network mode</c> is <c>internet</c>.</summary>
     LanRefused,
 
-    /// <summary>The host is on the internet and <c>Web browser network mode</c> is <c>local_area_network</c> (2026-09-18).</summary>
+    /// <summary>The host is on the internet and <c>Web › Browser network mode</c> is <c>local_area_network</c> (2026-09-18).</summary>
     InternetRefused,
 
     /// <summary>No answer within <see cref="WebFetcher.FetchTimeout"/>.</summary>
@@ -38,7 +38,7 @@ public enum FetchOutcome
     /// <summary>Anything else: DNS, a refused connection, TLS.</summary>
     Failed,
 
-    /// <summary>A file over the cap its caller set (<c>download_file</c>'s <c>Web download max (MB)</c>, a PDF's): refused, never cut.</summary>
+    /// <summary>A file over the cap its caller set (<c>download_file</c>'s <c>Web › Download max (MB)</c>, a PDF's): refused, never cut.</summary>
     TooBig,
 }
 
@@ -79,7 +79,7 @@ public static class WebText
         "another browser is using its profile folder " + folder + " (one left running, or another NeonSidekick reading a page); end it and try again";
 
     public static readonly string NoBrowser =
-        "Error: no headless browser (Edge, Chrome or Brave) was found; the user can set Web browser path on the Web tab of /tools";
+        "Error: no headless browser (Edge, Chrome or Brave) was found; the user can set Web › Browser path on the Web tab of /tools";
 
     public static readonly string TooManyLinks =
         "Error: " + Llm.Tools.OpenUrlTool.ToolName + " takes at most " + Llm.Tools.OpenUrlTool.MaxUrls.ToString(CultureInfo.InvariantCulture) + " links at a time";
@@ -90,8 +90,8 @@ public static class WebText
     // ---- errors ----
 
     public static string NotHttp(string url) => $"Error: '{url}' is not an http or https URL";
-    public static string LanRefused(string host) => $"Error: '{host}' is on this machine or the local network, which Web browser network mode 'internet' keeps off limits";
-    public static string InternetRefused(string host) => $"Error: '{host}' is on the internet, which Web browser network mode 'lan' keeps off limits";
+    public static string LanRefused(string host) => $"Error: '{host}' is on this machine or the local network, which Web › Browser network mode 'internet' keeps off limits";
+    public static string InternetRefused(string host) => $"Error: '{host}' is on the internet, which Web › Browser network mode 'lan' keeps off limits";
     public static string Timeout(string url, TimeSpan after) => $"Error: '{url}' did not answer within {Llm.LlmTimeouts.Format(after)}";
     public static string Blocked(string url, string detail) => $"Error: '{url}' refused the request ({detail})";
     /// <summary>
@@ -185,7 +185,7 @@ public static class WebText
     public const string SafeSearchStrictHint = "asks them for their strict filter";
 
     /// <summary>What the metasearch says with every engine switched off, or only names it doesn't know (2026-11-06).</summary>
-    public const string MetaSearchNoEngines = "Error: no search engine is turned on in Web metasearch engines";
+    public const string MetaSearchNoEngines = "Error: no search engine is turned on in Web › Metasearch engines";
 
     /// <summary>
     /// A ranged metasearch with no engine turned on that filters by date (2026-11-15, the web-tools plan's §4, feature idea #25): the ones that can, so turning them on reads as a
@@ -204,7 +204,7 @@ public static class WebText
             1 => " " + filtering[0] + " does.",
             _ => " " + string.Join(", ", filtering) + " do.",
         };
-        return "Error: none of the engines turned on in Web metasearch engines filters by date;" + (can.Length == 0 ? "" : can) + " Search without since, or turn one on.";
+        return "Error: none of the engines turned on in Web › Metasearch engines filters by date;" + (can.Length == 0 ? "" : can) + " Search without since, or turn one on.";
     }
 
     /// <summary><c>since</c> that is none of the four words (2026-11-15, the web-tools plan's §4, feature idea #25).</summary>
@@ -231,7 +231,7 @@ public static class WebText
     public const string NoResultsSinceMayHint = "; without since, more engines may answer";
 
     /// <summary>What the metasearch says under network mode <c>lan</c> (2026-11-06): it has no engine on the LAN to ask.</summary>
-    public const string MetaSearchNeedsInternet = "Error: the built-in metasearch asks search engines on the internet, which Web browser network mode 'lan' keeps off limits";
+    public const string MetaSearchNeedsInternet = "Error: the built-in metasearch asks search engines on the internet, which Web › Browser network mode 'lan' keeps off limits";
 
     public static string OpenFailed(string url, string detail) => $"Error: could not open '{url}' in your browser: {detail}";
     public static string BadUrlList(string argument, string raw) => $"Error: '{raw.Trim()}' is not a list of links for '{argument}'";
@@ -332,7 +332,7 @@ public static class WebText
     public static string OpenedHeader(int count) => $"Opened {count.ToString(CultureInfo.InvariantCulture)} links in your browser:";
     public static string OpenedLine(string url) => "- " + url;
 
-    /// <summary>A link opened in the Browser window under <c>Web browser open</c> <c>browser-window</c> (later still on 2026-10-13): the model's line, not the user's cookie notice.</summary>
+    /// <summary>A link opened in the Browser window under <c>Web › Browser open</c> <c>browser-window</c> (later still on 2026-10-13): the model's line, not the user's cookie notice.</summary>
     public static string OpenedInWindow(string url) => $"Opened {url} in the app's Browser window";
 
     /// <summary>The links past the first under <c>browser-window</c>: the window shows one page at a time, so they were not opened.</summary>

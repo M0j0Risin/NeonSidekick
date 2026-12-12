@@ -1,6 +1,8 @@
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.Llm;
 
+using NeonSidekick.Tests.Fakes;
+
 namespace NeonSidekick.Tests;
 
 /// <summary>
@@ -24,7 +26,7 @@ public sealed class SamplingCardsTests
     [InlineData("gemma4:e4b", "Gemma 4")]
     [InlineData("google/gemma-4-31B-it", "Gemma 4")]
     [InlineData("Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-Q4_K_P.gguf", "Gemma 4")]   // not a QAT build: Gemma 4's own values
-    [InlineData("HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced", "HauhauCS Balanced")]
+    [InlineData("HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced", "Gemma 4")]   // its own card went with the uncensored builds (2026-12-12): Gemma 4's rule now
     [InlineData("unsloth/Muse-Glimmer-30B-GGUF", "Muse Glimmer")]
     public void EachFamily_ReadsFromEveryServersSpelling(string id, string card) =>
         Assert.Equal(card, SamplingCards.For(id)?.Name);
@@ -46,7 +48,7 @@ public sealed class SamplingCardsTests
         Assert.Equal((0.7, 0.8, 20, 0.0), Four(SamplingCards.Qwen38.NoThinking));
         Assert.Equal((0.6, 0.95, 20, 0.0), Four(SamplingCards.Qwen3.Thinking));
         Assert.Equal((0.7, 0.8, 20, 0.0), Four(SamplingCards.Qwen3.NoThinking));
-        Assert.Equal((0.6, 0.9, 64, 0.05), Four(SamplingCards.HauhauBalanced.Thinking));
+        Assert.Null(SamplingCards.ByName("HauhauCS Balanced"));   // gone with the uncensored builds (2026-12-12)
         Assert.Same(SamplingCards.Gemma4.Thinking, SamplingCards.Gemma4.NoThinking);   // one set, both modes
         Assert.Null(SamplingCards.Gemma4.Thinking.MinP);
         Assert.Null(SamplingCards.Qwen36.Thinking.PresencePenalty);                   // optional ranges, not carried
@@ -63,7 +65,7 @@ public sealed class SamplingCardsTests
         }
 
         Assert.Equal(new EmbeddedSampling(1.0, 0.95, 64), Card("gemma-4-12b").Launch);
-        Assert.Equal(new EmbeddedSampling(0.6, 0.9, 64), Card("gemma-4-12b-qat-uncensored").Launch);
+        Assert.Equal(new EmbeddedSampling(1.0, 0.95, 64), Card("gemma-4-12b-qat-uncensored").Launch);   // a fixture on Gemma 4's card since 2026-12-12 (HauhauCS Balanced's 0.6/0.9/64 until its card left)
         Assert.Equal(new EmbeddedSampling(1.0, 0.95, 20), Card("qwen3.8-27b").Launch);
         Assert.Equal(new EmbeddedSampling(1.0, 0.95, 64), Card("muse-glimmer-30b").Launch);
         Assert.Equal("Muse Glimmer", Card("muse-glimmer-30b").Name);            // Gemma's triple, Muse's card
@@ -103,7 +105,7 @@ public sealed class SamplingCardsTests
     [Fact]
     public void AnUnderscoreWithNoFamilyAfterIt_StillHasNoCard() => Assert.Null(SamplingCards.For("mistral_7b-instruct"));
 
-    private static SamplingCard Card(string id) => EmbeddedModelCatalog.Find(id)!.Card!;
+    private static SamplingCard Card(string id) => EmbeddedModelCatalog.Find(id, FixtureCatalog.WithBuiltIns)!.Card!;   // the uncensored ids are fixtures since 2026-12-12
 
     private static (double?, double?, int?, double?) Four(Settings.LlmSamplingEntry set) => (set.Temperature, set.TopP, set.TopK, set.MinP);
 }

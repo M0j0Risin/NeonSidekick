@@ -90,7 +90,7 @@ public static class CameraFormats
     }
 
     /// <summary>
-    /// A <c>Camera resolution</c> value read: <c>1280x720</c> (an <c>×</c> or a capital X too, spaces ignored); false for
+    /// A <c>Camera › Resolution</c> value read: <c>1280x720</c> (an <c>×</c> or a capital X too, spaces ignored); false for
     /// anything else or a side outside 16–8192.
     /// </summary>
     public static bool TryParseSize(string? text, out CameraSize size)

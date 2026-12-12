@@ -126,8 +126,8 @@ public sealed record ShellIsolationWant(
 
 /// <summary>
 /// The containment one shell launch runs under (2026-11-30, the shell sandboxing plan): the job's caps (<see cref="Limits"/>, Windows), the
-/// descendant watch's police (<see cref="Watch"/>, Windows, while <i>Shell police</i> is <c>detective</c>), isolation
-/// (<see cref="Isolation"/>, while <i>Shell isolation</i> is on) and the request for the log lines. Built by the pure <see cref="From"/> at each
+/// descendant watch's police (<see cref="Watch"/>, Windows, while <i>Shell › Police</i> is <c>detective</c>), isolation
+/// (<see cref="Isolation"/>, while <i>Shell › Isolation</i> is on) and the request for the log lines. Built by the pure <see cref="From"/> at each
 /// start site on its own thread; <see cref="Prepared"/> is set by <c>ShellContainer.PrepareAsync</c> for an AppContainer, never inside
 /// <see cref="ShellRunner.Start"/>, which only reads it. A launch with none (tests, old call shapes) runs as before.
 /// </summary>

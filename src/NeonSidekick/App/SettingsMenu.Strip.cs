@@ -44,13 +44,14 @@ internal sealed partial class SettingsMenu
     /// Toolbars last since 2026-11-29 (the user's ask and pick: off Client, a plain root tab after Voice); Automation renamed Plans on 2026-12-05 (the user's pick);
     /// Toolbars renamed Layout on 2026-12-05 (the user's pick); Client, Servers, Advisors, Plans later that day (the user's ask: TTS, STT and Layout
     /// under Client after Botchat, the Voice group's name gone; one row of sub-tabs, so TTS and STT stay two tabs, the user's pick); Client, Local,
-    /// Frontier, Agents since 2026-12-06 (the user's asks: Servers split into the servers you run and the hosted APIs, its LLM tab second under
-    /// Client, Advisors and Plans grouped), every root tab a group; Botchat last since 2026-12-07 (the user's ask: off Client), the one plain root tab.
-    /// <see cref="TabTitles"/> and <see cref="TabFields"/> stay the leaf tabs (twelve since the LLM tab's split, later that day), in the order the
+    /// Frontier, Agents since 2026-12-06 (the user's asks: Servers split into the servers you run and the hosted APIs, its Model tab second under
+    /// Client, Advisors and Plans grouped), every root tab a group; Botchat last from 2026-12-07 (the user's ask: off Client), the one plain root tab, until
+    /// 2026-12-12 (the user's ask), when it became the Agents group's third sub-tab, after Plans: every root tab a group again.
+    /// <see cref="TabTitles"/> and <see cref="TabFields"/> stay the leaf tabs (twelve since the Model tab's split, later that day), in the order the
     /// arrows walk them (<see cref="StripTabs"/>), each a sub-tab of its group on the second strip. Pinned.
     /// </summary>
     /// <remarks>Spelled out, never read off <see cref="TabTitles"/>: a static of another part of the class may not be set yet.</remarks>
-    public static readonly IReadOnlyList<string> StripTitles = [ClientTabTitle, LocalTabTitle, FrontierTabTitle, AgentsTabTitle, BotChatTabTitle];
+    public static readonly IReadOnlyList<string> StripTitles = [ClientTabTitle, LocalTabTitle, FrontierTabTitle, AgentsTabTitle];
 
     /// <summary>The tabs each of <see cref="StripTitles"/> holds, in <see cref="SettingsTab"/> order (the enum follows the walk): one for a plain tab, more for a group. Pinned.</summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsTab>> StripTabs =
@@ -58,11 +59,10 @@ internal sealed partial class SettingsMenu
         [SettingsTab.Chat, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Tts, SettingsTab.Stt, SettingsTab.Layout],   // TTS, STT, Layout since 2026-12-05; LLM second since 2026-12-06; Botchat off it since 2026-12-07 (the user's asks)
         [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker],   // Local (2026-12-06, the user's ask): Embedded first again
         [SettingsTab.Anthropic, SettingsTab.OpenAI, SettingsTab.Gemini, SettingsTab.OpenRouter],   // Frontier (2026-12-06); Gemini and OpenRouter since 2026-12-11 (the hosted-providers plan)
-        [SettingsTab.Advisors, SettingsTab.Plans],   // Agents (2026-12-06)
-        [SettingsTab.BotChat],   // a plain root tab (2026-12-07, the user's ask)
+        [SettingsTab.Advisors, SettingsTab.Plans, SettingsTab.BotChat],   // Agents (2026-12-06); Botchat under Agents since 2026-12-12, the user's ask (a plain root tab 2026-12-07 to 2026-12-12)
     ];
 
-    /// <summary>Whether strip tab <paramref name="strip"/> (a <see cref="StripTitles"/> index) is a group: Client, Local, Frontier and Agents, not Botchat (2026-12-07); every one from 2026-12-06 until then; Client and Servers before (Voice too until 2026-12-05). Pure.</summary>
+    /// <summary>Whether strip tab <paramref name="strip"/> (a <see cref="StripTitles"/> index) is a group: Client, Local, Frontier and Agents, every one (Botchat a plain root tab from 2026-12-07 until 2026-12-12; every one from 2026-12-06 until then); Client and Servers before (Voice too until 2026-12-05). Pure.</summary>
     public static bool IsGroup(int strip) => strip >= 0 && strip < StripTabs.Count && StripTabs[strip].Count > 1;
 
     /// <summary>Where settings tab <paramref name="tab"/> sits on the strip: its group's index and its own among the group's (0 on a plain tab). Pure.</summary>
@@ -94,8 +94,8 @@ internal sealed partial class SettingsMenu
     /// The picker's root under a group's tab (2026-10-10, <c>/tools</c>' <c>GroupCrumb</c>): <c>⚙️ Settings › Client</c> for a row of Chat,
     /// LLM, Sessions, Web UI (2026-10-14), TTS, STT or Layout (TTS, STT and Layout since 2026-12-05, LLM since 2026-12-06),
     /// <c>› Local</c> for Embedded, Self-hosted or Docker, <c>› Frontier</c> for Anthropic or OpenAI, <c>› Agents</c> for Advisors or Plans
-    /// (2026-12-06, every tab under a group; <c>› Servers</c> and the bare title for Advisors and Plans until then); the bare title for Botchat, a
-    /// plain tab since 2026-12-07 (under Client until then). Pinned.
+    /// (2026-12-06, every tab under a group; <c>› Servers</c> and the bare title for Advisors and Plans until then), Botchat too since 2026-12-12 (the
+    /// bare title while it was a plain tab, 2026-12-07 to 2026-12-12; under Client until then). Pinned.
     /// </summary>
     public static string GroupCrumb(SettingsTab tab) => PlaceOf(tab) is var (strip, _) && IsGroup(strip) ? Title + " › " + StripTitles[strip] : Title;
 

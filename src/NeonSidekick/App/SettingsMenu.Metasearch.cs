@@ -9,7 +9,7 @@ namespace NeonSidekick.App;
 /// <summary>The built-in metasearch's two rows on the Web tab (2026-11-06): which engines it asks and the filter it asks them for.</summary>
 internal sealed partial class SettingsMenu
 {
-    /// <summary>The value of <c>Web metasearch engines</c>: <c>all</c>, <c>none</c>, the names while three or fewer are on, else how many. Pinned.</summary>
+    /// <summary>The value of <c>Web › Metasearch engines</c>: <c>all</c>, <c>none</c>, the names while three or fewer are on, else how many. Pinned.</summary>
     public static string MetasearchEnginesValue(IReadOnlyList<string>? saved)
     {
         var on = BuiltInMetaSearch.EnginesOn(saved);
@@ -35,7 +35,7 @@ internal sealed partial class SettingsMenu
         while (true)
         {
             var on = BuiltInMetaSearch.EnginesOn(_settings.Current.WebMetasearchEngines).ToHashSet(StringComparer.Ordinal);
-            var page = new MenuPage(Crumb(FieldName(SettingsField.WebMetasearchEngines)), names.Select(n => MetasearchEngineRow(n, on.Contains(n))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebMetasearchEngines)), names.Select(n => MetasearchEngineRow(n, on.Contains(n))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
             var picked = await PickChecklistAsync(page, Math.Min(cursor, names.Count - 1), cancellationToken, DefaultChecklistButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
@@ -70,7 +70,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickMetasearchSafeSearchAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = BuiltInMetaSearch.SafeSearchNames;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.WebMetasearchSafeSearch)), names.Select(MetasearchSafeSearchLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebMetasearchSafeSearch)), names.Select(MetasearchSafeSearchLabel).ToList(), PickKeys);
         int at = Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.WebMetasearchSafeSearch?.Trim(), StringComparison.OrdinalIgnoreCase)));
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)

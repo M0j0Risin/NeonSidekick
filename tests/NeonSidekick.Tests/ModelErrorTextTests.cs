@@ -56,7 +56,7 @@ public class ModelErrorTextTests
     public void AnUnreachableServer_NamesWhereAndWhy_AndTheWayOn()
     {
         Assert.Equal(
-            "Could not reach the LLM server at 127.0.0.1:9 (connection refused). /server picks another; /settings › Client › LLM › LLM URL changes it.",
+            "Could not reach the LLM server at 127.0.0.1:9 (connection refused). /server picks another; /settings › Client › Model › Server changes it.",
             ModelErrorText.Readable(Refused("No connection could be made because the target machine actively refused it. (127.0.0.1:9)", SocketError.ConnectionRefused)));
         Assert.Equal(
             ModelErrorText.Unreachable("nowhere.invalid:80", "the name did not resolve"),
@@ -107,7 +107,7 @@ public class ModelErrorTextTests
         Assert.EndsWith(ModelErrorText.FixedNextStep, ModelErrorText.TooLong(overflow, null, TooLongReason.Fixed), StringComparison.Ordinal);
         Assert.EndsWith(ModelErrorText.TooLongShrinkingNextStep, ModelErrorText.TooLong(overflow, ToolCompactMode.Compact), StringComparison.Ordinal);
         Assert.EndsWith(ModelErrorText.TooLongNextStep, ModelErrorText.TooLong(overflow, ToolCompactMode.Stop), StringComparison.Ordinal);
-        Assert.DoesNotContain("LLM tool compact mode", ModelErrorText.TooLongShrinkingNextStep, StringComparison.Ordinal);
+        Assert.DoesNotContain("Model › Compact mid-turn", ModelErrorText.TooLongShrinkingNextStep, StringComparison.Ordinal);
         Assert.EndsWith(ModelErrorText.WindowNextStep, ModelErrorText.TooLongNextStep, StringComparison.Ordinal);
     }
 }

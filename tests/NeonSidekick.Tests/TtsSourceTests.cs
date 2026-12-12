@@ -48,7 +48,7 @@ public class TtsSourceTests
             Assert.NotEqual("", TtsSource.Describe(name));
         }
 
-        Assert.Equal("a Kokoro-FastAPI server at TTS HTTP URL", TtsSource.Describe("http"));
+        Assert.Equal("a Kokoro-FastAPI server at TTS URL", TtsSource.Describe("http"));
         Assert.Equal("KokoroSharp in this process; kokoro.onnx (326 MB) downloads on first use", TtsSource.Describe("in-process"));
         Assert.Equal("", TtsSource.Describe("local"));
     }

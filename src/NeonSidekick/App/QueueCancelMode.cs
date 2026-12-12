@@ -25,8 +25,8 @@ public enum QueueCancel
 /// </summary>
 public static class QueueCancelMode
 {
-    /// <summary>Empty. The compiled default (hold until 2026-09-20, the user's call), pinned by <c>AppSettingsTests</c>.</summary>
-    public const string Default = "empty";
+    /// <summary>Hold. The compiled default (hold until 2026-09-20; empty from then until 2026-12-12; hold again since, the user's calls), pinned by <c>AppSettingsTests</c>.</summary>
+    public const string Default = "hold";
 
     /// <summary>The modes in menu order.</summary>
     public static readonly string[] Names = { "hold", "drain", "empty" };

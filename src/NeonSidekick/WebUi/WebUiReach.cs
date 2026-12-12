@@ -14,7 +14,7 @@ public enum WebUiAudience
 }
 
 /// <summary>
-/// The setting <c>Web UI reach</c> (2026-10-14, the user's pick: the home network with a token): the two words the operator picks
+/// The setting <c>Web UI › Reach</c> (2026-10-14, the user's pick: the home network with a token): the two words the operator picks
 /// from (<c>local</c>, <c>lan</c>) and their mapping to <see cref="WebUiAudience"/>, <see cref="Web.NetworkMode"/>'s shape.
 /// <see cref="Resolve"/> is the one place the saved string becomes the enum: a hand-edited value that is neither falls back to
 /// <see cref="Default"/> with a warning.

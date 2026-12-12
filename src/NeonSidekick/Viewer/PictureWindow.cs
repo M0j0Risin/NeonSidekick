@@ -9,7 +9,7 @@ namespace NeonSidekick.Viewer;
 
 /// <summary>
 /// The picture viewer window (2026-09-27, the user's ask: their FolderPictureViewer, a WinForms app, brought inside so the
-/// ComfyUI picture strip can open it on the output folder and watch pictures arrive as they are generated). Not WinForms —
+/// ComfyUI › Picture strip can open it on the output folder and watch pictures arrive as they are generated). Not WinForms —
 /// under NativeAOT that is only the unsupported <c>_SuppressWinFormsTrimError</c> opt-in and would move the app to
 /// <c>net10.0-windows</c> — and not the other exe as a child (a process-start site and a second binary to ship), the
 /// user's call: a plain Win32 window over <see cref="ViewerNative"/>, in this process on its own thread, decoded by the
@@ -1797,7 +1797,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     }
 
     // Del (2026-09-27, the user's call): the first arms the shown picture, the title says so and a timer disarms it; a
-    // second on the same picture in time deletes it (to the Recycle bin under File deletes to Recycle bin, later on 2026-10-15), and the next one is shown without waiting for the watcher
+    // second on the same picture in time deletes it (to the Recycle bin under File › Delete to Recycle bin, later on 2026-10-15), and the next one is shown without waiting for the watcher
     // (whose Deleted then finds nothing to remove).
     private void DeleteShown()
     {

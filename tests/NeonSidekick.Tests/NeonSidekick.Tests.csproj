@@ -87,6 +87,9 @@
     <!-- Query plans (2026-11-14, the database-tools plan's #12): each server's EXPLAIN output as the explain tools read it, captured from the
          test containers (SQL Server's showplan XML, PostgreSQL's, MySQL's and MariaDB's JSON) and from DuckDB in process. -->
     <None Include="Fixtures\plans\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The uncensored catalog files that left the built-in catalog on 2026-12-12 (the user's ask), kept as test fixtures only (Fakes/FixtureCatalog),
+         the HauhauCS files' card Gemma 4 since the HauhauCS Balanced card went with them. -->
+    <None Include="Fixtures\catalog\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

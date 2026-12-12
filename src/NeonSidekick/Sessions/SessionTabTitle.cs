@@ -3,7 +3,7 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Sessions;
 
-/// <summary>What the terminal tab's title names (<c>Session tab title</c>, 2026-12-07, the user's ask: Claude Code's tab names the conversation).</summary>
+/// <summary>What the terminal tab's title names (<c>Sessions › Tab title</c>, 2026-12-07, the user's ask: Claude Code's tab names the conversation).</summary>
 public enum TabTitleMode
 {
     /// <summary>The profile alone (<c>🤖 neon</c>), the title before the setting.</summary>
@@ -21,7 +21,7 @@ public enum TabTitleMode
 /// (<c>profile</c>, <c>profile-session</c>, <c>session</c>) and their mapping to <see cref="TabTitleMode"/>, the
 /// <see cref="SessionShowName"/> shape. <see cref="Resolve"/> is the one place the saved string becomes the enum: a hand-edited value
 /// that is none of them falls back to <see cref="Default"/> with a warning. The session's name is whatever the upper rule shows, so
-/// <c>Session show name</c> and a private conversation hold here too.
+/// <c>Sessions › Show name</c> and a private conversation hold here too.
 /// </summary>
 public static class SessionTabTitle
 {

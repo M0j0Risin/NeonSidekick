@@ -114,7 +114,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal("Project notes — off (" + SystemPromptSummary.ProjectFileOffSuffix + ")", Headings(Facts(skills: false, projectFile: false))[2]);   // Project file's own reason (the skills switch's until 2026-11-30)
         var noTools = SystemPromptSummary.PromptSections(Facts(tools: false, catalog: [haiku], project: notes));
         Assert.Equal("Project notes — NEON.md (31 chars)", noTools[2].Heading);
-        Assert.Equal("Skills — not included (LLM offer tools is off)", noTools[4].Heading);
+        Assert.Equal("Skills — not included (Model › Offer tools is off)", noTools[4].Heading);
         Assert.Equal("", noTools[4].Body);
         Assert.Equal(Assistant.SystemPrompt(false, [], tools: false, project: notes), SystemPromptSummary.SystemPrompt(Facts(tools: false, catalog: [haiku], project: notes)));
     }
@@ -229,15 +229,15 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal(Assistant.OperatingRulesWithoutFiles, sections[1].Body);
         Assert.Equal(Assistant.SystemPrompt(false, ["Their name is Chris."], files: false, skills: []), SystemPromptSummary.SystemPrompt(Facts(memories: ["Their name is Chris."], files: false)));
 
-        // LLM offer tools off says so first, whatever File tools reads.
+        // Model › Offer tools off says so first, whatever File tools reads.
         var none = SystemPromptSummary.PromptSections(Facts(tools: false, files: false));
-        Assert.Equal(SystemPromptSummary.OperataLabel + " — default (LLM offer tools is off)", none[1].Heading);
+        Assert.Equal(SystemPromptSummary.OperataLabel + " — default (Model › Offer tools is off)", none[1].Heading);
     }
 
     [Fact]
     public void RecallMemoryOff_PutsTheListInThePrompt()
     {
-        // recall_memory switched off on /tools (2026-09-19) while memory is on: nothing carries the list, so the section holds it as under LLM offer tools off.
+        // recall_memory switched off on /tools (2026-09-19) while memory is on: nothing carries the list, so the section holds it as under Model › Offer tools off.
         var facts = Facts(memories: ["Their name is Chris."], disabled: ["recall_memory"]);
         var sections = SystemPromptSummary.PromptSections(facts);
 
@@ -407,14 +407,14 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal(SettingsField.FileTools, groups[0].Switch);
         Assert.Equal("Files", groups[0].Label);
         Assert.DoesNotContain(SystemPromptSummary.ToolLines(groups), l => l.Contains("not offered", StringComparison.Ordinal));
-        // Nothing offered: the tab and the lines say so, with the reason while LLM offer tools is off.
+        // Nothing offered: the tab and the lines say so, with the reason while Model › Offer tools is off.
         var none = SystemPromptSummary.OfferedOnly(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false));
         Assert.Empty(none);
-        Assert.Equal(["No tools offered (LLM offer tools is off)"], SystemPromptSummary.ToolLines(none, toolsEnabled: false));
+        Assert.Equal(["No tools offered (Model › Offer tools is off)"], SystemPromptSummary.ToolLines(none, toolsEnabled: false));
         Assert.Equal(["No tools offered"], SystemPromptSummary.ToolLines(none));
         var console = new TestConsole();
         console.Write(SystemPromptSummary.ToolsTab(none, toolsEnabled: false));
-        Assert.Contains("No tools offered (LLM offer tools is off)", console.Output);
+        Assert.Contains("No tools offered (Model › Offer tools is off)", console.Output);
     }
 
     /// <summary>The Unix twin of <see cref="OfferedOnly_LeavesOutEveryToolAndGroupTheTurnDoesNotSend"/> (2026-10-06, the macOS build): no picture codecs, so thirteen file tools; only where there are none since a Mac has ImageIO (2026-10-07).</summary>
@@ -433,14 +433,14 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal(SettingsField.FileTools, groups[0].Switch);
         Assert.Equal("Files", groups[0].Label);
         Assert.DoesNotContain(SystemPromptSummary.ToolLines(groups), l => l.Contains("not offered", StringComparison.Ordinal));
-        // Nothing offered: the tab and the lines say so, with the reason while LLM offer tools is off.
+        // Nothing offered: the tab and the lines say so, with the reason while Model › Offer tools is off.
         var none = SystemPromptSummary.OfferedOnly(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false));
         Assert.Empty(none);
-        Assert.Equal(["No tools offered (LLM offer tools is off)"], SystemPromptSummary.ToolLines(none, toolsEnabled: false));
+        Assert.Equal(["No tools offered (Model › Offer tools is off)"], SystemPromptSummary.ToolLines(none, toolsEnabled: false));
         Assert.Equal(["No tools offered"], SystemPromptSummary.ToolLines(none));
         var console = new TestConsole();
         console.Write(SystemPromptSummary.ToolsTab(none, toolsEnabled: false));
-        Assert.Contains("No tools offered (LLM offer tools is off)", console.Output);
+        Assert.Contains("No tools offered (Model › Offer tools is off)", console.Output);
     }
 
     [Fact]
@@ -506,10 +506,10 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal(
             [
                 "Persona — default",
-                SystemPromptSummary.OperataLabel + " — default (LLM offer tools is off)",
+                SystemPromptSummary.OperataLabel + " — default (Model › Offer tools is off)",
                 NoNotesHeading,
                 "Memory — read-write, 1 fact remembered",
-                "Skills — not included (LLM offer tools is off)",
+                "Skills — not included (Model › Offer tools is off)",
             ],
             sections.Select(s => s.Heading));
         Assert.Equal(Assistant.PlainTextRule, sections[1].Body);
@@ -606,7 +606,7 @@ public class SystemPromptSummaryTests : IDisposable
     {
         var haiku = TestSkill("haiku", "Writes haiku.", SkillScope.Profile);
         Assert.Equal(["Skills — off (agent skills is off)"], SystemPromptSummary.SkillsLines(Facts(skills: false, catalog: [haiku])));
-        Assert.Equal(["Skills — not included (LLM offer tools is off)"], SystemPromptSummary.SkillsLines(Facts(tools: false, catalog: [haiku])));
+        Assert.Equal(["Skills — not included (Model › Offer tools is off)"], SystemPromptSummary.SkillsLines(Facts(tools: false, catalog: [haiku])));
     }
 
     /// <summary>The profile-only directive while Global skills is off (2026-11-08, the review), word for word as the block sends it.</summary>
@@ -726,10 +726,10 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.False(off[2].Offered);
         Assert.Equal(on.Where(g => g.Label != "Memory").Select(g => g.Title), off.Where(g => g.Label != "Memory").Select(g => g.Title));
 
-        // LLM offer tools off: every group not offered; memory's own reason first when it is off too.
+        // Model › Offer tools off: every group not offered; memory's own reason first when it is off too.
         var none = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false);
         Assert.Equal(
-            ["Clock (3) — not offered: LLM offer tools is off", "Files (17) — not offered: LLM offer tools is off", "Memory (2) — not offered: LLM offer tools is off", "Timers (3) — not offered: LLM offer tools is off"],
+            ["Clock (3) — not offered: Model › Offer tools is off", "Files (17) — not offered: Model › Offer tools is off", "Memory (2) — not offered: Model › Offer tools is off", "Timers (3) — not offered: Model › Offer tools is off"],
             none.Select(g => g.Title));
         Assert.All(none, g => Assert.False(g.Offered));
         Assert.Equal(on.Select(g => g.Tools), none.Select(g => g.Tools));
@@ -749,7 +749,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.True(G(webOff, "Memory").Offered);
         var webNone = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: false);
         Assert.Equal("Web (4) — not offered: web is off", G(webNone, "Web").Title);
-        Assert.Equal("Web (4) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true), "Web").Title);
+        Assert.Equal("Web (4) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true), "Web").Title);
 
         // The files group (2026-09-15): marked when the setting File tools is off, its own reason first like memory's and the web's.
         var filesOff = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: true, web, webEnabled: true, filesEnabled: false);
@@ -773,10 +773,10 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal("Questions (1) — not offered: ask user is off", G(askOff, "Questions").Title);
         Assert.False(G(askOff, "Questions").Offered);
         Assert.True(G(askOff, "Memory").Offered);
-        // The setting's reason first, then the pane's, then LLM offer tools.
+        // The setting's reason first, then the pane's, then Model › Offer tools.
         Assert.Equal("Questions (1) — not offered: ask user is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: false, paneOn: false), "Questions").Title);
         Assert.Equal("Questions (1) — not offered: no pane", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: false), "Questions").Title);
-        Assert.Equal("Questions (1) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true), "Questions").Title);
+        Assert.Equal("Questions (1) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true), "Questions").Title);
         Assert.Equal(5, SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: true, web, webEnabled: true).Count);
 
         // The skills group (2026-09-16): after memory, before the questions, marked when the setting Agent skills is off (its own reason first); nothing when no list is given.
@@ -797,7 +797,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.False(G(skillsOff, "Skills").Offered);
         Assert.True(G(skillsOff, "Memory").Offered && G(skillsOff, "Questions").Offered);
         Assert.Equal("Skills (2) — not offered: agent skills is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: false), "Skills").Title);
-        Assert.Equal("Skills (2) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true), "Skills").Title);
+        Assert.Equal("Skills (2) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true), "Skills").Title);
 
         // The sessions group (2026-09-18): after the skills, before the questions, marked when the setting Session tools is off (its own reason first); nothing when no list is given.
         using var store = new NeonSidekick.Sessions.SessionStore(Path.Combine(_dir, "sessions"));
@@ -810,7 +810,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal("Sessions (1) — not offered: Session tools is off", G(sessionsOff, "Sessions").Title);
         Assert.False(G(sessionsOff, "Sessions").Offered);
         Assert.True(G(sessionsOff, "Skills").Offered && G(sessionsOff, "Questions").Offered);
-        Assert.Equal("Sessions (1) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true), "Sessions").Title);
+        Assert.Equal("Sessions (1) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true), "Sessions").Title);
 
         // The MCP groups (2026-09-20): one per connected server after the sessions and before the questions, the setting MCP servers their switch, a disabled row naming /mcp.
         var echo = new EchoTool();
@@ -826,7 +826,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal("MCP docker (2) — not offered: MCP servers is off", G(mcpOff, "MCP docker").Title);
         Assert.False(G(mcpOff, "MCP docker").Offered && G(mcpOff, "MCP chrome").Offered);
         Assert.True(G(mcpOff, "Sessions").Offered && G(mcpOff, "Questions").Offered);
-        Assert.Equal("MCP chrome (1) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true, mcp: mcp, mcpEnabled: true), "MCP chrome").Title);
+        Assert.Equal("MCP chrome (1) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true, mcp: mcp, mcpEnabled: true), "MCP chrome").Title);
         Assert.Equal("MCP ", SystemPromptSummary.McpGroupPrefix);
         Assert.Equal(8, SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: true, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true, mcp: [], mcpEnabled: true).Count);   // no server connected: no group
         _ = echo;
@@ -857,10 +857,10 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.False(off[2].Offered);
         Assert.Equal(on.Where(g => g.Label != "Memory").Select(g => g.Title), off.Where(g => g.Label != "Memory").Select(g => g.Title));
 
-        // LLM offer tools off: every group not offered; memory's own reason first when it is off too.
+        // Model › Offer tools off: every group not offered; memory's own reason first when it is off too.
         var none = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false);
         Assert.Equal(
-            ["Clock (3) — not offered: LLM offer tools is off", "Files (17) — not offered: LLM offer tools is off", "Memory (2) — not offered: LLM offer tools is off", "Timers (3) — not offered: LLM offer tools is off"],
+            ["Clock (3) — not offered: Model › Offer tools is off", "Files (17) — not offered: Model › Offer tools is off", "Memory (2) — not offered: Model › Offer tools is off", "Timers (3) — not offered: Model › Offer tools is off"],
             none.Select(g => g.Title));
         Assert.All(none, g => Assert.False(g.Offered));
         Assert.Equal(on.Select(g => g.Tools), none.Select(g => g.Tools));
@@ -880,7 +880,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.True(G(webOff, "Memory").Offered);
         var webNone = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: false);
         Assert.Equal("Web (4) — not offered: web is off", G(webNone, "Web").Title);
-        Assert.Equal("Web (4) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true), "Web").Title);
+        Assert.Equal("Web (4) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true), "Web").Title);
 
         // The files group (2026-09-15): marked when the setting File tools is off, its own reason first like memory's and the web's.
         var filesOff = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: true, web, webEnabled: true, filesEnabled: false);
@@ -904,10 +904,10 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal("Questions (1) — not offered: ask user is off", G(askOff, "Questions").Title);
         Assert.False(G(askOff, "Questions").Offered);
         Assert.True(G(askOff, "Memory").Offered);
-        // The setting's reason first, then the pane's, then LLM offer tools.
+        // The setting's reason first, then the pane's, then Model › Offer tools.
         Assert.Equal("Questions (1) — not offered: ask user is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: false, paneOn: false), "Questions").Title);
         Assert.Equal("Questions (1) — not offered: no pane", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: false), "Questions").Title);
-        Assert.Equal("Questions (1) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true), "Questions").Title);
+        Assert.Equal("Questions (1) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true), "Questions").Title);
         Assert.Equal(5, SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: true, web, webEnabled: true).Count);
 
         // The skills group (2026-09-16): after memory, before the questions, marked when the setting Agent skills is off (its own reason first); nothing when no list is given.
@@ -922,7 +922,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.False(G(skillsOff, "Skills").Offered);
         Assert.True(G(skillsOff, "Memory").Offered && G(skillsOff, "Questions").Offered);
         Assert.Equal("Skills (2) — not offered: agent skills is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: false), "Skills").Title);
-        Assert.Equal("Skills (2) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true), "Skills").Title);
+        Assert.Equal("Skills (2) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true), "Skills").Title);
 
         // The sessions group (2026-09-18): after the skills, before the questions, marked when the setting Session tools is off (its own reason first); nothing when no list is given.
         using var store = new NeonSidekick.Sessions.SessionStore(Path.Combine(_dir, "sessions"));
@@ -935,7 +935,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal("Sessions (1) — not offered: Session tools is off", G(sessionsOff, "Sessions").Title);
         Assert.False(G(sessionsOff, "Sessions").Offered);
         Assert.True(G(sessionsOff, "Skills").Offered && G(sessionsOff, "Questions").Offered);
-        Assert.Equal("Sessions (1) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true), "Sessions").Title);
+        Assert.Equal("Sessions (1) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true), "Sessions").Title);
 
         // The MCP groups (2026-09-20): one per connected server after the sessions and before the questions, the setting MCP servers their switch, a disabled row naming /mcp.
         var echo = new EchoTool();
@@ -951,7 +951,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal("MCP docker (2) — not offered: MCP servers is off", G(mcpOff, "MCP docker").Title);
         Assert.False(G(mcpOff, "MCP docker").Offered && G(mcpOff, "MCP chrome").Offered);
         Assert.True(G(mcpOff, "Sessions").Offered && G(mcpOff, "Questions").Offered);
-        Assert.Equal("MCP chrome (1) — not offered: LLM offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true, mcp: mcp, mcpEnabled: true), "MCP chrome").Title);
+        Assert.Equal("MCP chrome (1) — not offered: Model › Offer tools is off", G(SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: false, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true, mcp: mcp, mcpEnabled: true), "MCP chrome").Title);
         Assert.Equal("MCP ", SystemPromptSummary.McpGroupPrefix);
         Assert.Equal(8, SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: true, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: true, sessions, sessionsEnabled: true, mcp: [], mcpEnabled: true).Count);   // no server connected: no group
         _ = echo;
@@ -1036,7 +1036,7 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Contains(Assistant.SqliteRule, SystemPromptSummary.SystemPrompt(sqlite with { ShellTools = 0, ShellPoliceDatabases = false }));
         Assert.True(Facts(shellPolice: false).Police);   // the police rides the shell rule alone: no shell tool, the default holds
         Assert.False(Facts(shellTools: 1, shellPolice: false).Police);
-        // Shell prefer native tools (2026-09-26): its sentence after the shell rule, as the turn sends it; nothing without a shell tool.
+        // Shell › Prefer native tools (2026-09-26): its sentence after the shell rule, as the turn sends it; nothing without a shell tool.
         Assert.Equal(Assistant.DefaultRules(false, true, git: true, shell: true, native: true), SystemPromptSummary.PromptSections(Facts(gitTools: 11, shellTools: 1) with { ShellNative = true })[1].Body);
         Assert.Contains(Assistant.ShellNativeRule(files: true, git: true, web: false, sql: false), SystemPromptSummary.PromptSections(Facts(gitTools: 11, shellTools: 1) with { ShellNative = true })[1].Body);
         Assert.Equal(Assistant.SystemPrompt(false, [], skills: [], shell: true, native: true), SystemPromptSummary.SystemPrompt(Facts(shellTools: 1) with { ShellNative = true }));

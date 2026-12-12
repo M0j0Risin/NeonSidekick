@@ -10,7 +10,7 @@ public enum BrowserVerb
     /// <summary>The line is wrong: <see cref="BrowserCommandLine.Error"/> says why.</summary>
     Unknown,
 
-    /// <summary>A page in the Browser window (<see cref="BrowserCommandLine.Url"/>; null: <c>Web browser home page</c>).</summary>
+    /// <summary>A page in the Browser window (<see cref="BrowserCommandLine.Url"/>; null: <c>Web › Browser home page</c>).</summary>
     Open,
 
     /// <summary>Saved link <see cref="BrowserCommandLine.Number"/> in the Browser window.</summary>

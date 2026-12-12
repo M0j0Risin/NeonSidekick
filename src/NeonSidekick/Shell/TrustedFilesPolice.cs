@@ -24,7 +24,7 @@ public enum TrustedFinding
 /// <c>run_command</c> line, a script file it runs, an <c>execute_code</c> script or a <c>process</c> write that names <c>.git</c>,
 /// <c>.neon</c> or <c>.claude</c> (a path segment, not <c>.gitignore</c> or <c>.claudeignore</c>), a <c>.mcp.json</c> (since 2026-11-02,
 /// review P12-2: <c>/claude</c> loads both), the project file (<see cref="Llm.ProjectFile.FileNames"/>), the app's home or a package's install folder (2026-11-04, self-update) is
-/// refused, the same inputs and callers as <see cref="SqlitePolice"/>, under <c>Shell police</c>.
+/// refused, the same inputs and callers as <see cref="SqlitePolice"/>, under <c>Shell › Police</c>.
 ///
 /// <para>A <c>git</c> command is read for the install alone (review P9-1): git reaching its own folder is git's business, and <c>git add CLAUDE.md</c> must go on working, but <c>git -C</c> into the install isn't. Words come from <see cref="CommandPrefix"/>'s own reading of each shell, so a quoted run is read whole and a comment, which runs nothing, doesn't trip it (reviews P16-3, P19-4), and a word holding a blank or punctuation is read in pieces too, so <c>os.system("rm -rf .git")</c> and <c>open('.git/config','w')</c> name what they name (reviews P22-3, P22-4). Install checks ask <see cref="WriteGuard"/> itself, identity included, so a package in a home, an 8.3 name, a link, <c>/tmp</c> and NFC can't make the two disagree (reviews P8-4, P16-4, P19-3).</para>
 ///

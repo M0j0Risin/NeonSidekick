@@ -16,7 +16,7 @@ public sealed record HaCameraSave(ImageAttachment Image, string? Saved, string? 
 /// Home Assistant's camera stills made into pictures (2026-10-27, the user's ask: Ring cameras added to Home Assistant showed
 /// nowhere in the app). <see cref="ToAttachment"/> puts the bytes <see cref="HaClient.CameraAsync"/> fetched through
 /// <see cref="ImageFile.TryLoad(byte[], string, out ImageAttachment?, out ImageLoadFailure, bool)"/> as a photo — the metadata
-/// strip and the fit every picture gets — and marks it <see cref="ImageAttachment.Camera"/>, so <c>Camera keep in sessions</c>
+/// strip and the fit every picture gets — and marks it <see cref="ImageAttachment.Camera"/>, so <c>Camera › Keep in sessions</c>
 /// (off by default) decides whether a stored session keeps it. <see cref="Save"/> keeps every still as its own timestamped file in
 /// <see cref="FolderName"/> under the profile's images folder (the user's call, as the webcam's photos are kept; nothing deletes
 /// them), written as the webcam's are (<see cref="CameraCapture.SnapAsync"/>): the stripped bytes, so the file matches what was shown.
@@ -41,7 +41,7 @@ public static partial class HaCamera
     /// </summary>
     public static readonly TimeSpan MinTimeout = TimeSpan.FromSeconds(15);
 
-    /// <summary>A still's ceiling: <c>Home Assistant timeout (s)</c>, but at least <see cref="MinTimeout"/>. Pure.</summary>
+    /// <summary>A still's ceiling: <c>HomeAssistant › Timeout (s)</c>, but at least <see cref="MinTimeout"/>. Pure.</summary>
     public static TimeSpan TimeoutFor(TimeSpan setting) => setting > MinTimeout ? setting : MinTimeout;
 
     /// <summary>

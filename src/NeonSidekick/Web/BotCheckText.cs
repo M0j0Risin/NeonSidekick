@@ -71,7 +71,7 @@ public static class BotCheckText
     public const string ClearedButClientRefused = "; the check was solved in the Browser window, but the site refused the download again";
 
     /// <summary>The page left the network mode's reach after the check (a redirect to the LAN under <c>internet</c>, say). Pinned.</summary>
-    public static string LeftTheReach(string finalUrl) => "; the Browser window ended on " + finalUrl + ", which Web browser network mode keeps off limits";
+    public static string LeftTheReach(string finalUrl) => "; the Browser window ended on " + finalUrl + ", which Web › Browser network mode keeps off limits";
 
     /// <summary>
     /// The page went on to another site after the check (<see cref="BotCheck.LeftTheSite"/>, 2026-10-20): neither its page nor its
@@ -85,7 +85,7 @@ public static class BotCheckText
     // ---- /browser ----
 
     /// <summary><c>/browser</c>'s usage line. Pinned.</summary>
-    public const string BrowserUsage = "Usage: /browser [url] — opens the page (or Web browser home page) in the Browser window; its cookies go to the web tools when you close it. /browser save [url [name]], links [--clear], unsave <n|url> and /browser <n> keep its links; /browser clear history|all clears what it keeps";
+    public const string BrowserUsage = "Usage: /browser [url] — opens the page (or Web › Browser home page) in the Browser window; its cookies go to the web tools when you close it. /browser save [url [name]], links [--clear], unsave <n|url> and /browser <n> keep its links; /browser clear history|all clears what it keeps";
 
     /// <summary>A <c>/browser</c> argument that is no web address. Pinned.</summary>
     public static string NotAUrl(string text) => $"'{text}' is not an http or https address. " + BrowserUsage;

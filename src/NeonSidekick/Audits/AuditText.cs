@@ -129,7 +129,7 @@ public static class AuditText
     public const string BotChatError = "A /botchat is running; end it first (Ctrl+Alt+B, or Esc until the chat ends), then /code-audit";
 
     public const string PlanningError = "Plan mode is on: approve or cancel the plan first (/plan cancel), then /code-audit";
-    public const string NeedsToolsError = "A code audit needs the model's tools: switch LLM offer tools on (/settings) and try again";
+    public const string NeedsToolsError = "A code audit needs the model's tools: switch Model › Offer tools on (/settings) and try again";
     public const string NeedsReadFileError = "A code audit needs read_file: switch File tools on, and read_file on /tools, then try again";
 
     public static string NoSuchReport(string name) =>
@@ -406,12 +406,12 @@ public static class AuditText
     public const string ElsewhereStatus = "running elsewhere";
 
     /// <summary>Headless (2026-10-18) without <c>--allow advisor</c> (2026-11-20, the mcp-ask review's #12): every advisor call would be refused.</summary>
-    public const string ConfirmFallbackNotice = Glyph + " Advisor confirm is on and headless cannot ask, so the model audits alone; --allow advisor lets the advisors review.";
+    public const string ConfirmFallbackNotice = Glyph + " Advisors › Confirm is on and headless cannot ask, so the model audits alone; --allow advisor lets the advisors review.";
 
     /// <summary>Headless: no Esc to stop an audit with no limit; <paramref name="fromCommand"/> when the 0 was typed on the line.</summary>
     public static string HeadlessCapNotice(int cap, bool fromCommand) => fromCommand
         ? $"{Glyph} /code-audit 0 means no limit, but headless has no Esc: at most {N(cap)} passes."
-        : $"{Glyph} Code audit max passes is 0 (no limit), but headless has no Esc: at most {N(cap)} passes.";
+        : $"{Glyph} Plans › Code audit › Max passes is 0 (no limit), but headless has no Esc: at most {N(cap)} passes.";
 
     public static string ResumedNotice(string name, bool newest) => newest ? $"{Glyph} Resuming {name} (the newest report)." : $"{Glyph} Resuming {name}.";
 
@@ -676,7 +676,7 @@ public static class AuditText
         "One they decline goes into present_audit's questions unless their note settles it; one they skip is yours to settle, noting your pick; ask neither again.";
 
     /// <summary>
-    /// The ask bullet under <c>Code audit ask user</c> off (2026-10-18): the audit runs unattended; or with no <c>ask_user</c> offered (2026-10-22). Pinned.
+    /// The ask bullet under <c>Plans › Code audit › Ask user</c> off (2026-10-18): the audit runs unattended; or with no <c>ask_user</c> offered (2026-10-22). Pinned.
     /// It names no photo or screen capture since 2026-10-22: the setting off withholds those tools, and with only <c>ask_user</c> missing they stay.
     /// </summary>
     public const string NoAskLine = "- Do not ask the user anything during this audit: put a question only the user can answer in present_audit's questions.";
@@ -686,7 +686,7 @@ public static class AuditText
 
     /// <summary>
     /// The pass's tool budget (2026-10-18, the user's pick, a soft budget): about <paramref name="budget"/> tool calls, the lower hard cap named
-    /// instead when <c>LLM max tool iterations</c> is below it, and with 0 only "report as you go". Pinned.
+    /// instead when <c>Model › Max tool iterations</c> is below it, and with 0 only "report as you go". Pinned.
     /// </summary>
     public static string BudgetLine(int budget, int maxIterations)
     {
@@ -929,7 +929,7 @@ public static class AuditText
         $"{Glyph} Code audit pass {PlanText.PassOf(pass, limit)}: {CleanWord(light)} ({N(clean)} of {CleanPasses(needed)}); checking again.";
 
     public static string CleanLoweredNotice(int limit, int asked) =>
-        $"{Glyph} The pass limit ({N(limit)}) is below Code audit clean streak ({N(asked)}): this audit finishes on {CleanRun(limit)}.";
+        $"{Glyph} The pass limit ({N(limit)}) is below Plans › Code audit › Clean streak ({N(asked)}): this audit finishes on {CleanRun(limit)}.";
 
     /// <summary>
     /// The convergence (2026-10-18): with the share read, so a quick convergence over a big tree is never taken for a full audit. Since 2026-11-17

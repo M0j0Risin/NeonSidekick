@@ -20,7 +20,7 @@ namespace NeonSidekick.App;
 /// until the word folded in here). A console that cannot show menus gets the numbered list instead, and removes nothing.</para>
 ///
 /// <para>On the pane the title row carries Memory's switch (2026-10-03, the user's ask: "actions at the top, similar to ...
-/// Tools › Shell allowed commands' ask and yolo"): from 2026-10-04 <c>Memory mode</c>'s three buttons (read-write, read-only, off; w, o, x
+/// Tools › Shell › Allowed commands' ask and yolo"): from 2026-10-04 <c>Memory mode</c>'s three buttons (read-write, read-only, off; w, o, x
 /// from 2026-10-07), the lit one the mode in force; since later on 2026-10-13 (the user's call, <c>/queue</c>'s shape) one button,
 /// <see cref="ModeButton"/>, key m, showing the mode in force and stepping to the next (<see cref="NextMode"/>) at each press — the
 /// Memory mode row's own save and notice (<see cref="SettingsMenu.SetMemoryMode"/>) — the list shown again. So the switch is always in reach, the pane opens with nothing remembered too, on one dim row, and

@@ -141,7 +141,7 @@ public partial class ToolsMenuTests
 
     [Fact]
     public void StaleDroppedNotice_NamesTheFieldTheCountAndTheNames() =>
-        Assert.Equal("ComfyUI workflows: dropped 2 no longer listed: a, b", SettingsMenu.StaleDroppedNotice(SettingsField.ComfyWorkflowsOffered, ["a", "b"]));
+        Assert.Equal("Workflows: dropped 2 no longer listed: a, b", SettingsMenu.StaleDroppedNotice(SettingsField.ComfyWorkflowsOffered, ["a", "b"]));
 
     /// <summary>
     /// The ComfyUI list's rows line up (2026-10-04, the user's ask): family, shape and size each start in one column, the size's <c>×</c> too.

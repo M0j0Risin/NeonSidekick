@@ -85,7 +85,7 @@ public static class PlanText
 
     /// <summary>The line after <see cref="DoneNotice"/> when a plan is complete (2026-10-17, the user's ask and words). Pinned.</summary>
     public const string ComesTogetherNotice = Glyph + " I ❤️ it when a plan comes together.";
-    public const string NeedsToolsError = "Plan mode needs the model's tools: switch LLM offer tools on (/settings) and try again";
+    public const string NeedsToolsError = "Plan mode needs the model's tools: switch Model › Offer tools on (/settings) and try again";
     public const string NothingPresentedError = "No plan has been presented yet: ask for it (\"present the plan\") and approve it on the pane, or /plan cancel";
     public static string PlanUnreadableError(string path) => $"The plan file {path} could not be read; plan mode stays on — present it again, or /plan cancel";
     public static string NoSuchPlanError(string name, string verb = OpenWord) => $"No plan named '{name}' under {PlanSlug.Folder}/ — /plan {verb} lists them";
@@ -430,7 +430,7 @@ public static class PlanText
 
     /// <summary>A pass limit below the clean count (2026-10-17, the user's call): said once as pass 1 begins. Pinned.</summary>
     public static string CleanLoweredNotice(int limit, int asked) =>
-        $"{Glyph} The pass limit ({N(limit)}) is below Gap review clean streak ({N(asked)}): this review finishes on {CleanRun(limit)}.";
+        $"{Glyph} The pass limit ({N(limit)}) is below Plans › Gap review › Clean streak ({N(asked)}): this review finishes on {CleanRun(limit)}.";
 
     /// <summary>The approval pane's note once enough passes found no gaps; with <paramref name="clean"/> above 1 (2026-10-17), the confirmation said.</summary>
     public static string ConvergedNote(int passes, int closed, int clean = 1) =>
@@ -536,12 +536,12 @@ public static class PlanText
     public const string GapsYieldedNotice = Glyph + " The gap review was chosen but your message goes first: /plan gaps starts it.";
 
     /// <summary>Headless (2026-10-13) without <c>--allow advisor</c> (2026-11-20, the mcp-ask review's #12): every advisor call would be refused.</summary>
-    public const string GapsConfirmFallbackNotice = Glyph + " Advisor confirm is on and headless cannot ask, so the model reviews the plan alone; --allow advisor lets the advisors review.";
+    public const string GapsConfirmFallbackNotice = Glyph + " Advisors › Confirm is on and headless cannot ask, so the model reviews the plan alone; --allow advisor lets the advisors review.";
 
     /// <summary>Headless (2026-10-13): no Esc to stop a loop with no limit; <paramref name="fromCommand"/> (2026-10-17) when the 0 was typed as <c>/plan gaps 0</c>.</summary>
     public static string GapsHeadlessCapNotice(int cap, bool fromCommand = false) => fromCommand
         ? $"{Glyph} /plan gaps 0 means no limit, but headless has no Esc: at most {N(cap)} passes."
-        : $"{Glyph} Gap review max passes is 0 (no limit), but headless has no Esc: at most {N(cap)} passes.";
+        : $"{Glyph} Plans › Gap review › Max passes is 0 (no limit), but headless has no Esc: at most {N(cap)} passes.";
 
     /// <summary>The --log line of a pass: its gaps whole, whether it asked an advisor, and since 2026-10-17 its minor fixes and its cost.</summary>
     public static string PassLogLine(int pass, int revision, IReadOnlyList<string> gaps, bool advisorAsked, IReadOnlyList<string>? minor = null, PlanPassRecord? cost = null)

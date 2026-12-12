@@ -14,7 +14,7 @@ namespace NeonSidekick.Settings;
 /// snake_case, no word repeating its row's name), still read. Each picker class keeps its own <c>Retired</c> map (old word → new),
 /// which its <c>TryParse</c> reads through <see cref="Current"/>, so a typed <c>/queue mode disabled</c> still works; and
 /// <see cref="Upgrade"/> swaps a loaded profile's old words for the new ones, so the menus show (and the next save writes) today's.
-/// No migration step: a profile file keeps its old word until something is saved. Later retirements join the same way: <c>Web search method</c>'s
+/// No migration step: a profile file keeps its old word until something is saved. Later retirements join the same way: <c>Web › Search method</c>'s
 /// <c>duckduckgo</c> on 2026-11-07, when the scrape it named went; <c>Embedded GPU layers</c>' <c>all</c> on 2026-12-04, which also turns
 /// <c>Embedded VRAM only</c> on.
 /// </summary>

@@ -9,7 +9,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The picture folders on the screen (2026-10-18, the user's ask): <c>/camera</c>, <c>/screen</c>, <c>/splash</c> and <c>/pasted purge</c> — the
-/// Recycle bin under <c>File deletes to Recycle bin</c> (each entry, the folder kept), for good without it, a drive with no bin, a refusal
+/// Recycle bin under <c>File › Delete to Recycle bin</c> (each entry, the folder kept), for good without it, a drive with no bin, a refusal
 /// part-way, an empty setting refused, a missing folder — and <c>/splash</c> and <c>/pasted view|thumbs</c>, under a reply too; the bare
 /// <c>/comfy</c> as <c>/tools comfy</c>.
 /// </summary>

@@ -501,8 +501,20 @@ public static partial class UsageText
     /// <summary>The Project tab's part of the plain hint (2026-11-28, Item #18): it is read-only. Pinned by the hint's fit test.</summary>
     public const string ProjectHint = "/project-init to draft";
 
-    /// <summary>The refusal of any other argument (the three words from <c>/sys</c> since 2026-11-07). Pinned.</summary>
-    public const string UsageError = "/usage takes context, sessions, database, bench, automata (or its prompt, tools, skills, memory or project), sysprompt, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04, database since 2026-12-06
+    /// <summary>The refusal of any other argument (the three words from <c>/sys</c> since 2026-11-07; its three files' words since 2026-12-12, when <c>/sys</c> went). Pinned.</summary>
+    public const string UsageError = "/usage takes context, sessions, database, bench, automata (or its prompt, tools, skills, memory or project), sysprompt, persona, operata or vocalia, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04, database since 2026-12-06
+
+    /// <summary>
+    /// Whether <paramref name="args"/> starts with one of the system prompt's three files' words (2026-12-12, the user's ask: <c>/sys</c> folded into
+    /// <c>/usage</c>, no alias): <c>/usage persona [reset|template [&lt;id&gt;]]</c>, <c>/usage operata [reset]</c>, <c>/usage vocalia [reset]</c>. Pure.
+    /// </summary>
+    public static bool IsPromptFileWord(string args)
+    {
+        string trimmed = (args ?? "").Trim();
+        int space = trimmed.IndexOfAny([' ', '\t']);
+        string word = space < 0 ? trimmed : trimmed[..space];
+        return ChatScreen.SysFileWords.Any(f => string.Equals(f.Word, word, StringComparison.OrdinalIgnoreCase));
+    }
 
     // ── /usage sysprompt (2026-11-23, the user's ask: the word theirs, over "export") ─────────────
 
@@ -1375,9 +1387,9 @@ public static partial class UsageText
 
     /// <summary>
     /// The compact question's caption (2026-12-01, the user's ask: Space on History compacts, the compact row gone): what <c>/compact</c>
-    /// does now, by *LLM compact mode*, which that row's note said. Pinned.
+    /// does now, by *Model › Compact end-turn*, which that row's note said. Pinned.
     /// </summary>
-    public static string CompactModeCaption(CompactMode mode) => "It runs as LLM compact mode says: " + CompactType.Name(mode) + ".";
+    public static string CompactModeCaption(CompactMode mode) => "It runs as Model › Compact end-turn says: " + CompactType.Name(mode) + ".";
 
     /// <summary>
     /// The prune's question (2026-11-29, the user's pick: Enter or Space on Tool calls, Tool results or a tool's row; one whole prune until
@@ -1809,7 +1821,7 @@ public static partial class UsageText
     public const string EstimateMark = "~";
 
     /// <summary>
-    /// The busy row's part (2026-09-25, <c>LLM mid-turn usage</c>): the <see cref="HintPart"/> shape while a turn runs.
+    /// The busy row's part (2026-09-25, <c>Model › Mid-turn usage</c>): the <see cref="HintPart"/> shape while a turn runs.
     /// <see cref="MidTurnUsage.LastKnown"/> is the server's figures as of the last completed request, the speed
     /// <see cref="TokenTally.LastKnownSpeed"/> (the turn before's until this one reports). <see cref="MidTurnUsage.Estimate"/>
     /// is the same until the request streaming now (<paramref name="live"/>) has a chunk, then every figure estimated: the last request's
@@ -2358,7 +2370,7 @@ public sealed record ContextFacts(
 
     public int KeepRecent { get; init; }
 
-    /// <summary>*LLM compact mode* (2026-11-29), for the compact row's note.</summary>
+    /// <summary>*Model › Compact end-turn* (2026-11-29), for the compact row's note.</summary>
     public CompactMode CompactMode { get; init; }
 
     /// <summary>The visit's first order (2026-11-28); null sorts by size, as a visit's first build does.</summary>

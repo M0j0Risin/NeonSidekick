@@ -10,7 +10,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// <c>/code-audit</c> headless (2026-10-18): the screen's words and refusals as <c>[notice]</c> / <c>[error]</c> lines, every pass sent as the
 /// next line without reading stdin (the gap review's slot), and the end said with the no-pane lines (<c>/code-audit fix</c>, <c>open</c>),
-/// since there is no pane. A limit of 0 is <see cref="AppSettingsData.MaxCodeAuditPasses"/> (no Esc here); under <c>Advisor confirm</c> a
+/// since there is no pane. A limit of 0 is <see cref="AppSettingsData.MaxCodeAuditPasses"/> (no Esc here); under <c>Advisors › Confirm</c> a
 /// reviewer other than the model falls back to the model (no confirm to ask on).
 /// </summary>
 public sealed partial class SidekickApp
@@ -180,7 +180,7 @@ public sealed partial class SidekickApp
         var reviewer = named ?? PlanReviewer.Model;
         if (reviewer != PlanReviewer.Model && HeadlessAdvisorsOffered() && HeadlessAdvisorsConfirmBlocked())
         {
-            // Advisor confirm without --allow advisor (2026-11-20, #105): every advisor call would be refused, so the model audits alone.
+            // Advisors › Confirm without --allow advisor (2026-11-20, #105): every advisor call would be refused, so the model audits alone.
             reviewer = PlanReviewer.Model;
             await HeadlessNoticeLineAsync("[notice] " + AuditText.ConfirmFallbackNotice).ConfigureAwait(false);
         }

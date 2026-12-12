@@ -88,7 +88,7 @@ public sealed class PictureStrip
     /// <see cref="Open"/>, the upper rule's 🎞️ (2026-10-03), or a <see cref="Clear"/> (a new chat, whose first picture
     /// shows it) brings it back. Until 2026-10-10 the next <see cref="Add"/> opened it too ("the X to close is just until the
     /// next generation"); since then a closed strip stays closed through later pictures and goes on gathering them, so it is
-    /// current when opened (the user's ask: it popped up again at every generation). Not the <c>ComfyUI picture strip</c>
+    /// current when opened (the user's ask: it popped up again at every generation). Not the <c>ComfyUI › Picture strip</c>
     /// setting, which hides it for good; the pictures are kept either way.
     /// </summary>
     public bool Closed

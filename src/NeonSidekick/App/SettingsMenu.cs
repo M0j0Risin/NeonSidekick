@@ -85,21 +85,21 @@ public enum SettingsField
     /// <summary>The model's context window in tokens for the <c>/usage</c> percentage; 0 = the server's own figure. Last of the LLM rows (enum order within the tab).</summary>
     LlmContextLength,
 
-    /// <summary>A picker over <see cref="Llm.CompactType.Names"/>: what <c>/compact</c> does. On the LLM tab (Common from 2026-10-10 until 2026-12-05) under <see cref="LlmAutoCompactPercent"/> (2026-10-01, the user's call); no reconnect (read at each compact).</summary>
+    /// <summary>A picker over <see cref="Llm.CompactType.Names"/>: what <c>/compact</c> does. On the Model tab (Common from 2026-10-10 until 2026-12-05) under <see cref="LlmAutoCompactPercent"/> (2026-10-01, the user's call); no reconnect (read at each compact).</summary>
     LlmCompactType,
-    /// <summary>How many recent user turns a compact keeps verbatim (0 to <see cref="Llm.ConversationHistory.DefaultMaxTurns"/>). On the LLM tab under <see cref="LlmCompactType"/>; no reconnect.</summary>
+    /// <summary>How many recent user turns a compact keeps verbatim (0 to <see cref="Llm.ConversationHistory.DefaultMaxTurns"/>). On the Model tab under <see cref="LlmCompactType"/>; no reconnect.</summary>
     LlmCompactKeepRecent,
 
-    /// <summary>The share of the window at which the next message compacts first; 0 = off. On the LLM tab under <see cref="LlmMaxTurns"/>, ahead of the compact rows (2026-10-01, the user's call: when, then how); no reconnect.</summary>
+    /// <summary>The share of the window at which the next message compacts first; 0 = off. On the Model tab under <see cref="LlmMaxTurns"/>, ahead of the compact rows (2026-10-01, the user's call: when, then how); no reconnect.</summary>
     LlmAutoCompactPercent,
-    /// <summary>How many user turns the model sees (<see cref="Settings.AppSettingsData.LlmMaxTurns"/>): 0 = auto. On the LLM tab under <see cref="LlmMidTurnUsage"/> (2026-10-01, the user's call; under <see cref="LlmAutoCompactPercent"/> from 2026-09-27); no reconnect (resolved before each message).</summary>
+    /// <summary>How many user turns the model sees (<see cref="Settings.AppSettingsData.LlmMaxTurns"/>): 0 = auto. On the Model tab under <see cref="LlmMidTurnUsage"/> (2026-10-01, the user's call; under <see cref="LlmAutoCompactPercent"/> from 2026-09-27); no reconnect (resolved before each message).</summary>
     LlmMaxTurns,
-    /// <summary>A picker over <see cref="Llm.ToolCompactType.Names"/>: what the tool loop does at the <see cref="CompactAt"/> share mid-turn. The LLM tab's context run's last row, under <see cref="LlmCompactShowSummary"/> (2026-10-01, the user's call; under <see cref="CompactAt"/> before); no reconnect (read at each turn).</summary>
+    /// <summary>A picker over <see cref="Llm.ToolCompactType.Names"/>: what the tool loop does at the <see cref="CompactAt"/> share mid-turn. The Model tab's context run's last row, under <see cref="LlmCompactShowSummary"/> (2026-10-01, the user's call; under <see cref="CompactAt"/> before); no reconnect (read at each turn).</summary>
     LlmToolCompactType,
-    /// <summary>Whether a turn offers the model its tools at all (<see cref="Settings.AppSettingsData.LlmOfferTools"/>). The first row of the LLM tab's tools-and-limits run, above <see cref="MaxToolIterations"/> (2026-10-01, the user's call; still above <see cref="LlmToolCompactType"/>, the user's order of 2026-09-15); no reconnect (read at each turn), but a change clears the conversation (<see cref="SettingsChanges.Conversation"/>).</summary>
+    /// <summary>Whether a turn offers the model its tools at all (<see cref="Settings.AppSettingsData.LlmOfferTools"/>). The first row of the Model tab's tools-and-limits run, above <see cref="MaxToolIterations"/> (2026-10-01, the user's call; still above <see cref="LlmToolCompactType"/>, the user's order of 2026-09-15); no reconnect (read at each turn), but a change clears the conversation (<see cref="SettingsChanges.Conversation"/>).</summary>
     LlmOfferTools,
 
-    /// <summary>Model round trips a message may spend on tools (<see cref="Settings.AppSettingsData.LlmMaxToolIterations"/>). On the LLM tab under <see cref="LlmOfferTools"/>, above the two timeouts (2026-10-01, the user's call); no reconnect (read at each turn).</summary>
+    /// <summary>Model round trips a message may spend on tools (<see cref="Settings.AppSettingsData.LlmMaxToolIterations"/>). On the Model tab under <see cref="LlmOfferTools"/>, above the two timeouts (2026-10-01, the user's call); no reconnect (read at each turn).</summary>
     LlmMaxToolIterations,
     /// <summary>A picker over <see cref="UI.ThumbnailSize.Names"/>: <c>off</c> or how big the transcript's thumbnails are (<see cref="Settings.AppSettingsData.TranscriptThumbnails"/>). On the Chat tab's Replies under <see cref="LlmShowThinking"/> since 2026-12-05 (the user's call: <c>Image thumbnail size</c> until then, under Thumbnails with the retired <c>Show image thumbnails</c> toggle); no reconnect (read at each turn).</summary>
     TranscriptThumbnails,
@@ -110,7 +110,7 @@ public enum SettingsField
     /// <summary>Whether a <c>/tree</c> line carries the file's size (<see cref="Settings.AppSettingsData.FileTreeShowSizes"/>). The Files tab's row under Tree max length (on General until 2026-09-15; the last until the @-mention folder mode, 2026-09-17); no reconnect.</summary>
     FileTreeShowSizes,
 
-    /// <summary>Whether the thinking spinner reads a random <see cref="ThinkingVerbs"/> entry (<see cref="Settings.AppSettingsData.LlmUseFunVerbs"/>). Labelled <c>LLM use fun verbs</c> since 2026-09-15 (the member and the JSON key keep their name so a saved profile still loads); the LLM tab's last row (the LLM tab's until 2026-10-10), alone as the cosmetic one (2026-10-01, the user's call); no reconnect (read at each spinner start).</summary>
+    /// <summary>Whether the thinking spinner reads a random <see cref="ThinkingVerbs"/> entry (<see cref="Settings.AppSettingsData.LlmUseFunVerbs"/>). Labelled <c>LLM use fun verbs</c> since 2026-09-15 (the member and the JSON key keep their name so a saved profile still loads); the Model tab's last row (the Model tab's until 2026-10-10), alone as the cosmetic one (2026-10-01, the user's call); no reconnect (read at each spinner start).</summary>
     LlmUseFunVerbs,
 
     /// <summary>Whether a turn offers <c>web_search</c> / <c>web_fetch</c> (<see cref="Settings.AppSettingsData.WebTools"/>). The Web tab's first row; a toggle, no reconnect (read at each turn).</summary>
@@ -170,7 +170,7 @@ public enum SettingsField
     /// <summary>A toggle: whether replies are shown as styled Markdown and asked for as such (<see cref="Settings.AppSettingsData.TranscriptMarkdown"/>). The Chat tab's first transcript row, above Paste preview lines (2026-10-01; under Image thumbnail size from 2026-09-16, once under @-mention folder mode; the last until Paste preview lines); no reconnect (read at each turn).</summary>
     TranscriptMarkdown,
 
-    /// <summary>Lines of a collapsed paste the transcript shows under the sent line (<see cref="Settings.AppSettingsData.PastePreviewLines"/>); 0 = the label alone. The Chat tab's row under Transcript markdown (2026-10-01; its last row from 2026-09-16 until the two switches of 2026-09-18); no reconnect (read at each idle read).</summary>
+    /// <summary>Lines of a collapsed paste the transcript shows under the sent line (<see cref="Settings.AppSettingsData.PastePreviewLines"/>); 0 = the label alone. The Chat tab's row under Chat › Show markdown (2026-10-01; its last row from 2026-09-16 until the two switches of 2026-09-18); no reconnect (read at each idle read).</summary>
     PastePreviewLines,
 
     /// <summary>A toggle: whether <c>#</c> and part of a name lists the loaded skills on the chat line (<see cref="Settings.AppSettingsData.SkillHashMention"/>). The Options tab of <c>/skills</c>' fourth row (2026-09-17; fifth until later on 2026-09-18, when Skill slash commands went); no reconnect (read at each keystroke).</summary>
@@ -194,7 +194,7 @@ public enum SettingsField
     /// <summary>A toggle: whether the <c>/</c> completion list shows <c>/exit</c>, the inverse of <see cref="Settings.AppSettingsData.HideExitAutocomplete"/> ("Hide /exit autocomplete" until 2026-10-13, the settings verbiage pass: a row reads on for what it shows). The Chat tab's input-line run's last row, under Command typo intercept (2026-10-01; after Paste preview lines from 2026-09-18); no reconnect (read at each keystroke).</summary>
     HideExitAutocomplete,
 
-    /// <summary>A toggle: whether a sent line that is a command's bare name offers the command first (<see cref="Settings.AppSettingsData.CommandTypoIntercept"/>). The Chat tab's row under Keep message history (2026-10-01; before Welcome splash from 2026-09-18); no reconnect (read at each Enter).</summary>
+    /// <summary>A toggle: whether a sent line that is a command's bare name offers the command first (<see cref="Settings.AppSettingsData.CommandTypoIntercept"/>). The Chat tab's row under Chat › Message history (2026-10-01; before Welcome splash from 2026-09-18); no reconnect (read at each Enter).</summary>
     CommandTypoIntercept,
 
     /// <summary>A picker: how the splash greets you under the banner at startup — <c>image</c> / <c>robot</c> / <c>off</c> (since 2026-10-20; <c>fullsize</c> / <c>tiled</c> / <c>disabled</c> before) (<see cref="Settings.AppSettingsData.WelcomeSplashMode"/>; a toggle until 2026-09-24). The Chat tab's row under Theme (2026-10-01; before Show working directory from 2026-09-18, the user's order); no reconnect (read at each show).</summary>
@@ -215,7 +215,7 @@ public enum SettingsField
     /// <summary>A toggle: whether every completed turn is written to the profile's <c>sessions.db</c> (<see cref="Settings.AppSettingsData.SessionLogging"/>). The Sessions tab's first row (2026-09-18); no reconnect (read at each turn's end).</summary>
     SessionLogging,
 
-    /// <summary>Typed: days a session is kept after its last turn, 0 = forever (<see cref="Settings.AppSettingsData.SessionRetentionDays"/>). The Sessions tab's third row, under Session save thinking (2026-10-10, the Saving run; the second from 2026-09-18, the user's order; third that morning); no reconnect (read at startup and after a profile switch).</summary>
+    /// <summary>Typed: days a session is kept after its last turn, 0 = forever (<see cref="Settings.AppSettingsData.SessionRetentionDays"/>). The Sessions tab's third row, under Sessions › Save thinking (2026-10-10, the Saving run; the second from 2026-09-18, the user's order; third that morning); no reconnect (read at startup and after a profile switch).</summary>
     SessionRetentionDays,
 
     /// <summary>A picker over <see cref="Sessions.SessionNamingMode.Names"/>: where a new session's title comes from (<see cref="Settings.AppSettingsData.SessionNamingMode"/>). The Sessions tab's fourth row, first of the Titles run (2026-10-10; the third from 2026-09-18; second that morning); no reconnect (read at the first turn's end).</summary>
@@ -302,7 +302,7 @@ public enum SettingsField
     /// <summary>Typed: the seconds an <c>execute_code</c> script without <c>timeout</c> may run, 1 to 3600 (<see cref="Settings.AppSettingsData.ShellCodeTimeoutSeconds"/>). The Shell tab's eighth row (2026-09-21); no reconnect (read at each call).</summary>
     ShellCodeTimeoutSeconds,
 
-    /// <summary>A toggle: whether a compact's summary, or its pruned results, follow the compact notice in the transcript (<see cref="Settings.AppSettingsData.LlmCompactShowSummary"/>). The LLM tab, right under <see cref="LlmCompactKeepRecent"/> (2026-09-21; above <see cref="LlmToolCompactType"/> since 2026-10-01); no reconnect (read at each compact).</summary>
+    /// <summary>A toggle: whether a compact's summary, or its pruned results, follow the compact notice in the transcript (<see cref="Settings.AppSettingsData.LlmCompactShowSummary"/>). The Model tab, right under <see cref="LlmCompactKeepRecent"/> (2026-09-21; above <see cref="LlmToolCompactType"/> since 2026-10-01); no reconnect (read at each compact).</summary>
     LlmCompactShowSummary,
 
     /// <summary>Typed: the <c>user.email</c> <c>/gituser</c> writes into the working directory's repository (<see cref="Settings.AppSettingsData.GitLibEmail"/>); empty = not set. The GitLib tab's fourth row (2026-09-21); no reconnect (read at each <c>/gituser</c>).</summary>
@@ -380,7 +380,7 @@ public enum SettingsField
 
     /// <summary>
     /// An action row, no setting behind it (2026-11-25, the workflow manager; <c>ComfyAddWorkflow</c>'s place in the enum, the wizard having moved
-    /// into the <c>ComfyUI workflows</c> list): Enter asks the server for its version with the saved URL, the answer or the error on the status line.
+    /// into the <c>ComfyUI › Workflows</c> list): Enter asks the server for its version with the saved URL, the answer or the error on the status line.
     /// The ComfyUI tab, under the URL, as Home Assistant's test row.
     /// </summary>
     ComfyTest,
@@ -415,7 +415,7 @@ public enum SettingsField
     /// <summary>A picker: whose LLM the <c>/botchat</c> bots talk through — <c>single</c> / <c>multi</c> (<see cref="Settings.AppSettingsData.BotChatLlmMode"/>). The Botchat tab's first row (later on 2026-09-25); no reconnect (read at a chat's start).</summary>
     BotChatLlmMode,
 
-    /// <summary>A picker: what the busy row's token tally shows while a turn runs — <c>estimate</c> / <c>last-known</c> (<see cref="Settings.AppSettingsData.LlmMidTurnUsage"/>). On the LLM tab under <see cref="LlmContextLength"/> (2026-09-25); no reconnect (read on every draw).</summary>
+    /// <summary>A picker: what the busy row's token tally shows while a turn runs — <c>estimate</c> / <c>last-known</c> (<see cref="Settings.AppSettingsData.LlmMidTurnUsage"/>). On the Model tab under <see cref="LlmContextLength"/> (2026-09-25); no reconnect (read on every draw).</summary>
     LlmMidTurnUsage,
 
     /// <summary>A toggle: whether the input line's Up/Down history is stored in <c>sessions.db</c> and recalled after a restart (<see cref="Settings.AppSettingsData.KeepMessageHistory"/>). The Chat tab's row under Queue cancel mode (2026-10-01; under Command typo intercept from 2026-09-25, the user's ask); no reconnect (read at each remembered line and each load).</summary>
@@ -427,7 +427,7 @@ public enum SettingsField
     /// <summary>A toggle: whether <c>run_command</c> steps aside for a native tool (<see cref="Settings.AppSettingsData.ShellPreferNative"/>). The Shell tab's row under Shell police (2026-09-26, the user's ask); no reconnect (read at each call and each turn). Last in the enum, as every newcomer.</summary>
     ShellPreferNative,
 
-    /// <summary>A toggle: whether the model's thinking streams into the transcript and folds when the answer starts (<see cref="Settings.AppSettingsData.LlmShowThinking"/>). The LLM tab's row under <see cref="LlmReasoning"/> (2026-10-01, the user's call: the thinking rows together; the last row from 2026-09-26, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle: whether the model's thinking streams into the transcript and folds when the answer starts (<see cref="Settings.AppSettingsData.LlmShowThinking"/>). The Model tab's row under <see cref="LlmReasoning"/> (2026-10-01, the user's call: the thinking rows together; the last row from 2026-09-26, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
     LlmShowThinking,
 
     /// <summary>Typed: the Claude Code CLI <c>/claude</c> starts (<see cref="Settings.AppSettingsData.ClaudeCodeExecutable"/>); empty = looked up. <c>/settings</c>' Anthropic tab's first row, alone under its Claude Code heading, as both the server and <c>/claude</c> read it (later on 2026-10-10, the user's ask; the second, under the Claude Code server's, from earlier that day, when <c>/tools</c>' ClaudeCode tab went; its first row from 2026-09-27, on <c>/settings</c> that morning); read at each <c>/claude</c> and by the Claude Code server.</summary>
@@ -469,13 +469,13 @@ public enum SettingsField
     /// <summary>A checklist: the skills the <c>/botchat</c> bots may load (<see cref="Settings.AppSettingsData.BotChatLimitedSkills"/>). The Botchat tab, under the limited tools (2026-10-04, the user's ask; <c>BotChatPreloadedSkills</c> from 2026-09-27, whose <c>BotChatSkillMode</c> picker went the same day; its <c>Botchat skills enabled</c> switch above it retired 2026-10-27); no reconnect (read per reply).</summary>
     BotChatLimitedSkills,
 
-    /// <summary>A toggle: whether every turn's thinking goes back to a local server and the chat template is asked to keep it (<see cref="Settings.AppSettingsData.LlmPreserveThinking"/>). The Http tab's thinking run, first (2026-10-10, the user's call: only an OpenAI-compatible server reads it; the LLM tab, under Show thinking, from 2026-09-28, the user's question); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle: whether every turn's thinking goes back to a local server and the chat template is asked to keep it (<see cref="Settings.AppSettingsData.LlmPreserveThinking"/>). The Http tab's thinking run, first (2026-10-10, the user's call: only an OpenAI-compatible server reads it; the Model tab, under Show thinking, from 2026-09-28, the user's question); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
     LlmPreserveThinking,
 
     /// <summary>A toggle: whether a reply's thinking is saved with the session (<see cref="Settings.AppSettingsData.SessionSaveThinking"/>). The Sessions tab's second row, under Session logging in the Saving run (2026-10-10, the user's ask; the last row from 2026-09-28, the user's ask); no reconnect (read at each save). Last in the enum, as every newcomer.</summary>
     SessionSaveThinking,
 
-    /// <summary>A door: the models with sampling overrides (<see cref="Settings.AppSettingsData.LlmSampling"/>); Enter opens the <c>/sampling</c> pane (<see cref="SettingsMenu.SamplingPane"/>). The Http tab's sampling run, first (2026-10-10, the user's call: no sampling goes to the Anthropic API, the OpenAI API or the Claude Code server; the LLM tab's row under <see cref="LlmReasoningEstimate"/> from 2026-10-01, the last row from 2026-09-28, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
+    /// <summary>A door: the models with sampling overrides (<see cref="Settings.AppSettingsData.LlmSampling"/>); Enter opens the <c>/sampling</c> pane (<see cref="SettingsMenu.SamplingPane"/>). The Http tab's sampling run, first (2026-10-10, the user's call: no sampling goes to the Anthropic API, the OpenAI API or the Claude Code server; the Model tab's row under <see cref="LlmReasoningEstimate"/> from 2026-10-01, the last row from 2026-09-28, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
     LlmSampling,
 
     /// <summary>A toggle: whether a turn offers the Home Assistant tools (<see cref="Settings.AppSettingsData.HomeAssistantTools"/>). The Home Assistant tab of <c>/tools</c>' first row (2026-09-28); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
@@ -533,7 +533,7 @@ public enum SettingsField
     /// <summary>
     /// A picker: how a reasoning count the server did not report is estimated — <c>off</c>, <c>chars</c>, <c>tokenize</c>
     /// (<see cref="Settings.AppSettingsData.LlmReasoningEstimate"/>, 2026-09-29). The Http tab, under <c>LLM preserve
-    /// thinking</c> (the LLM tab until 2026-10-10); no reconnect (read at each request).
+    /// thinking</c> (the Model tab until 2026-10-10); no reconnect (read at each request).
     /// </summary>
     LlmReasoningEstimate,
 
@@ -796,10 +796,10 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Pdf.PdfEngine.Names"/>: what makes a PDF (<see cref="Settings.AppSettingsData.PdfEngine"/>). The Print tab of <c>/tools</c>, after <see cref="PrintFontSize"/> (2026-10-03, the user's ask); no reconnect (read at each PDF). Last in the enum, as every newcomer.</summary>
     PdfEngine,
 
-    /// <summary>Typed: the most pictures a request carries, 0 (no cap) to 500 (<see cref="Settings.AppSettingsData.LlmPictureKeep"/>). The LLM tab, after <see cref="LlmToolCompactType"/> (2026-10-03, the user's report); no reconnect (read at each request). Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: the most pictures a request carries, 0 (no cap) to 500 (<see cref="Settings.AppSettingsData.LlmPictureKeep"/>). The Model tab, after <see cref="LlmToolCompactType"/> (2026-10-03, the user's report); no reconnect (read at each request). Last in the enum, as every newcomer.</summary>
     LlmPictureKeep,
 
-    /// <summary>Typed: the most megabytes of pictures a request carries, 0 (no cap) to 1000 (<see cref="Settings.AppSettingsData.LlmPictureMegabytes"/>). The LLM tab, under <see cref="LlmPictureKeep"/> (2026-10-03); no reconnect.</summary>
+    /// <summary>Typed: the most megabytes of pictures a request carries, 0 (no cap) to 1000 (<see cref="Settings.AppSettingsData.LlmPictureMegabytes"/>). The Model tab, under <see cref="LlmPictureKeep"/> (2026-10-03); no reconnect.</summary>
     LlmPictureMegabytes,
 
     /// <summary>A toggle: whether the OpenAI API is offered as a server (<see cref="Settings.AppSettingsData.OpenAIApi"/>). <c>/settings</c>' OpenAI tab's first row (2026-10-03); a reconnect.</summary>
@@ -900,16 +900,16 @@ public enum SettingsField
     /// <summary>Typed: how many rows an edit's diff may have before it folds once its tool run is over, 0 (off) to 500 (<see cref="Settings.AppSettingsData.DiffCollapseCount"/>). The Options tab of <c>/tools</c>, under <see cref="DiffMaxLines"/> (2026-10-04, the user's ask and place); no reconnect (read at each result). Last in the enum, as every newcomer.</summary>
     DiffCollapseCount,
 
-    /// <summary>Typed: the quality <c>image_edit</c> writes a JPEG, JPEG XL or HEIF at when the call gives none, 1 to 100 (<see cref="Settings.AppSettingsData.ImageEditQuality"/>). The Files tab of <c>/tools</c>, after File search max results (2026-10-04, the user's pick, with the image tools); the Image menu's first row since 2026-10-10 (<c>/tools</c> › Files › Image, the user's ask); no reconnect (read at each call).</summary>
+    /// <summary>Typed: the quality <c>image_edit</c> writes a JPEG, JPEG XL or HEIF at when the call gives none, 1 to 100 (<see cref="Settings.AppSettingsData.ImageEditQuality"/>). The Files tab of <c>/tools</c>, after File › Max search results (2026-10-04, the user's pick, with the image tools); the Image menu's first row since 2026-10-10 (<c>/tools</c> › Files › Image, the user's ask); no reconnect (read at each call).</summary>
     ImageEditQuality,
 
-    /// <summary>A picker over none, basic and all: the metadata <c>image_edit</c> keeps when the call does not say (<see cref="Settings.AppSettingsData.ImageEditMetadata"/>). The Files tab, under Image edit quality (2026-10-04); the Image menu since 2026-10-10; no reconnect.</summary>
+    /// <summary>A picker over none, basic and all: the metadata <c>image_edit</c> keeps when the call does not say (<see cref="Settings.AppSettingsData.ImageEditMetadata"/>). The Files tab, under Image › Edit quality (2026-10-04); the Image menu since 2026-10-10; no reconnect.</summary>
     ImageEditMetadata,
 
-    /// <summary>Typed: the folder under the profile's images folder (the working directory's until 2026-10-10) <c>image_edit</c> writes into when the call gives no <c>to</c>, empty = beside the source (<see cref="Settings.AppSettingsData.ImageEditOutputFolder"/>). The Files tab's last row (2026-10-04), the Image menu's under Image edit mode since 2026-10-10; the Camera output folder's rule; no reconnect.</summary>
+    /// <summary>Typed: the folder under the profile's images folder (the working directory's until 2026-10-10) <c>image_edit</c> writes into when the call gives no <c>to</c>, empty = beside the source (<see cref="Settings.AppSettingsData.ImageEditOutputFolder"/>). The Files tab's last row (2026-10-04), the Image menu's under Image › Edit mode since 2026-10-10; the Camera output folder's rule; no reconnect.</summary>
     ImageEditOutputFolder,
 
-    /// <summary>A picker over beside-original and overwrite-original: where an edited picture goes, for the picture windows' right-click menu and <c>image_edit</c> (<see cref="Settings.AppSettingsData.ImageEditMode"/>). The Files tab, under Image edit metadata (later on 2026-10-04, the user's ask); the Image menu since 2026-10-10; no reconnect. Last in the enum, as every newcomer.</summary>
+    /// <summary>A picker over beside-original and overwrite-original: where an edited picture goes, for the picture windows' right-click menu and <c>image_edit</c> (<see cref="Settings.AppSettingsData.ImageEditMode"/>). The Files tab, under Image › Keep metadata (later on 2026-10-04, the user's ask); the Image menu since 2026-10-10; no reconnect. Last in the enum, as every newcomer.</summary>
     ImageEditMode,
 
     /// <summary>How the transcript draws the user's sent line (<see cref="Settings.AppSettingsData.UserLineStyle"/>, 2026-10-04): a picker, no reconnect. Last, so the flat list's rows above keep their places.</summary>
@@ -1015,7 +1015,7 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Web.OpenLinksIn.Names"/>: where a link the model opens goes, the default browser or the Browser window, the model driving it under <c>browser-control</c> (2026-12-09) (<see cref="Settings.AppSettingsData.WebOpenLinksIn"/>). The Web tab, right under <see cref="BrowserPrivacy"/> (later still on 2026-10-13, the user's ask and name); no reconnect (read at each call). Last in the enum, as every newcomer.</summary>
     WebOpenLinksIn,
 
-    /// <summary>Typed: the most passes plan mode's gap-closing loop runs, 0 to 100 (50 until 2026-10-21, 20 until 2026-10-18; <c>Gap review max passes</c> since 2026-12-05, <c>Plan gap max passes</c> from 2026-10-21 (<c>LLM plan gap max passes</c> earlier that day, <c>LLM plan gap passes</c> before)), 0 for no limit (<see cref="Settings.AppSettingsData.PlanGapPasses"/>). The first row of the Plans tab (Automation until 2026-12-05), heading its Gap review section (Plan mode until 2026-11-23; on the LLM tab under <see cref="LlmMaxToolIterations"/> from 2026-10-13 until 2026-10-21), last here so the flat list's rows above keep their places; read when a loop starts. It opens the Plan mode section since 2026-10-17, <see cref="PlanGapCleanPasses"/> under it.</summary>
+    /// <summary>Typed: the most passes plan mode's gap-closing loop runs, 0 to 100 (50 until 2026-10-21, 20 until 2026-10-18; <c>Plans › Gap review › Max passes</c> since 2026-12-05, <c>Plan gap max passes</c> from 2026-10-21 (<c>LLM plan gap max passes</c> earlier that day, <c>LLM plan gap passes</c> before)), 0 for no limit (<see cref="Settings.AppSettingsData.PlanGapPasses"/>). The first row of the Plans tab (Automation until 2026-12-05), heading its Gap review section (Plan mode until 2026-11-23; on the Model tab under <see cref="LlmMaxToolIterations"/> from 2026-10-13 until 2026-10-21), last here so the flat list's rows above keep their places; read when a loop starts. It opens the Plan mode section since 2026-10-17, <see cref="PlanGapCleanPasses"/> under it.</summary>
     PlanGapPasses,
 
     /// <summary>A toggle: whether this profile hosts the Web UI (<see cref="Settings.AppSettingsData.WebUi"/>). The Web UI tab under Client (2026-10-14, the user's ask); a flip starts or stops the server (<see cref="SettingsChanges.WebUi"/>), so it is refused mid-turn. Last in the enum, as every newcomer.</summary>
@@ -1275,7 +1275,7 @@ public enum SettingsField
     /// <summary>Typed, masked: a Brave Search API key, saved DPAPI-encrypted (<see cref="Settings.AppSettingsData.WebMetasearchBraveApiKey"/>, 2026-11-07, the user's ask); empty clears it. After <see cref="WebMetasearchSafeSearch"/>; read at the next search, no reconnect.</summary>
     WebMetasearchBraveApiKey,
 
-    /// <summary>A toggle: whether a local model's load stops the others on this computer's GPU first (<see cref="Settings.AppSettingsData.LlmOneLocalModel"/>, 2026-11-10, the user's ask). On the LLM tab under <see cref="LlmModel"/>, in the Connection run (it decides what a connect stops); no reconnect (read at each connect or load). Last in the enum until <see cref="DockerServerOneAtATime"/>.</summary>
+    /// <summary>A toggle: whether a local model's load stops the others on this computer's GPU first (<see cref="Settings.AppSettingsData.LlmOneLocalModel"/>, 2026-11-10, the user's ask). On the Model tab under <see cref="LlmModel"/>, in the Connection run (it decides what a connect stops); no reconnect (read at each connect or load). Last in the enum until <see cref="DockerServerOneAtATime"/>.</summary>
     LlmOneLocalModel,
 
     /// <summary>A toggle: whether starting a chosen container stops the other chosen ones first (<see cref="Settings.AppSettingsData.DockerServerOneAtATime"/>, 2026-11-10, the user's ask). The Docker tab, after <see cref="DockerServerReadyTimeoutSeconds"/>, so <see cref="DockerServerStopOnExit"/> stays its last row; no reconnect (read at each switch). Last in the enum, as every newcomer.</summary>
@@ -1295,7 +1295,7 @@ public enum SettingsField
 
     /// <summary>
     /// A toggle: whether the Chat tab offers voice, 🎤 and 🔊 (<see cref="Settings.AppSettingsData.WebUiVoice"/>, 2026-11-13; shown as
-    /// <i>Web UI voice controls</i> since 2026-11-20). The Web UI tab's
+    /// <i>Web UI › Voice controls</i> since 2026-11-20). The Web UI tab's
     /// Tabs run, right after <see cref="WebUiChatControls"/> (it extends the Chat tab; with the tab off, nothing loads for it, 2026-11-14). Reconnects
     /// both voice sessions (<see cref="SettingsMenu.IsWebVoiceField"/>, the Chat tab's row too), so refused under a reply. Last in the enum, as every newcomer.
     /// </summary>
@@ -1487,7 +1487,7 @@ public enum SettingsField
     ReflectionProfile,
 }
 
-/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, LLM, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans, Botchat since 2026-12-07 — Botchat a root tab after Agents, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
+/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
 public enum SettingsTab
 {
     /// <summary>
@@ -1540,7 +1540,7 @@ public enum SettingsTab
     Embedded,
 
     /// <summary>
-    /// The LLM rows only an OpenAI-compatible HTTP server reads (2026-10-10, the user's call, out of the LLM tab): the saved servers (the
+    /// The LLM rows only an OpenAI-compatible HTTP server reads (2026-10-10, the user's call, out of the Model tab): the saved servers (the
     /// scan setting first until 2026-12-11) and their keys, the thinking sent back and the reasoning estimate, the <c>/sampling</c> door and the cards' switch. A local or LAN
     /// server reads them, and the embedded LLM and Docker's containers, which are such servers too; the Anthropic API, the OpenAI API
     /// and the Claude Code server have clients of their own that never do. "Http", not "Local" (the user's pick) until 2026-12-04, then
@@ -1727,7 +1727,7 @@ internal sealed partial class SettingsMenu
     public const string ModelTitle = "🤖 Model";
 
     /// <summary>The <c>/reasoning</c> picker's label; ESC keeps the level in use. The settings row's level is <see cref="Breadcrumb"/> over <see cref="FieldName"/>.</summary>
-    public const string ReasoningTitle = "💭 LLM reasoning";
+    public const string ReasoningTitle = "💭 Model › Reasoning";
 
     /// <summary>The title of <c>/theme</c>'s picker (2026-09-23); the abacus since 2026-10-04, the toolbar's Themes glyph (the palette until then, ComfyUI's too). Pinned.</summary>
     public const string ThemeTitle = "🧮 Theme";
@@ -1978,8 +1978,8 @@ internal sealed partial class SettingsMenu
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps (2026-10-10, the user's pick; "General" until then). Pinned.</summary>
     public const string ChatTabTitle = "Chat";
 
-    /// <summary>The title of the tab of LLM rows every server reads: "LLM" until 2026-10-10, "Common" from then (the user's call) until 2026-12-05, "LLM" again since (the user's ask). Pinned.</summary>
-    public const string LlmTabTitle = "LLM";
+    /// <summary>The title of the tab of LLM rows every server reads: "LLM" until 2026-10-10, "Common" from then (the user's call) until 2026-12-05, "LLM" again until 2026-12-12, "Model" since (the user's pick). Pinned.</summary>
+    public const string LlmTabTitle = "Model";
 
     /// <summary>The title of the tab of plan mode's gap review, code audits and the Ralph loop, between Advisors and Voice (2026-10-21; Plans since 2026-12-05, the user's pick, Automation until then). Pinned.</summary>
     public const string PlansTabTitle = "Plans";
@@ -2004,13 +2004,13 @@ internal sealed partial class SettingsMenu
     /// 2026-10-14, the user's ask; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, Advisors, TTS, STT — Advisors before Voice, the user's order,
     /// later still on 2026-10-10; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat, and Sessions
     /// and Botchat beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic,
-    /// OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04;
+    /// OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04;
     /// General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03;
     /// General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; General, Sessions, LLM, TTS, STT from 2026-09-18, Sessions right after General; the Ask,
     /// Files and Web tabs are <c>/tools</c>' since 2026-09-19, <see cref="ToolsTabFields"/>, and the Skills tab
     /// <c>/skills</c>' Options tab since later that day, <see cref="SkillsTabFields"/>). Since 2026-12-04 (the user's asks) Embedded comes before
     /// Http, renamed Self-hosted; Chat's runs are Profile, Theme, Avatars, Queue, Input, Prompts, Replies (with <c>LLM show thinking</c>, named
-    /// Transcript thinking, off Common), Thumbnails, Layout and Updates (Replies, with Transcript thumbnails, and Updates alone since 2026-12-05: Thumbnails
+    /// Chat › Show thinking, off Common), Thumbnails, Layout and Updates (Replies, with Chat › Show thumbnails, and Updates alone since 2026-12-05: Thumbnails
     /// folded into Replies and Layout moved to the Layout tab, the user's calls), the draft editor and the image viewer moved to <c>/tools</c> › Files'
     /// File and Image menus (Outside apps); LLM's reasoning sits under the model in Connection; Embedded's runs are Server and models, Loading,
     /// Context, GPU and Vision and drafting. The history below is how it stood before.
@@ -2060,9 +2060,9 @@ internal sealed partial class SettingsMenu
          SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails, SettingsField.ReplyFooter, SettingsField.WebFooter,
          SettingsField.CheckForUpdatesAtStart],
         // LLM second under Client, after Chat (2026-12-06, the user's change of mind).
-        [SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmReasoning, SettingsField.LlmOneLocalModel,
+        [SettingsField.LlmOneLocalModel, SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmReasoning,   // One local model first since 2026-12-12 (the user's ask)
          SettingsField.LlmOfferTools, SettingsField.LlmMaxToolIterations, SettingsField.LlmRequestTimeoutSeconds, SettingsField.LlmTurnTimeoutSeconds,
-         SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns, SettingsField.LlmAutoCompactPercent, SettingsField.LlmCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmCompactShowSummary, SettingsField.LlmToolCompactType,
+         SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns, SettingsField.LlmAutoCompactPercent, SettingsField.LlmCompactType, SettingsField.LlmToolCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmCompactShowSummary,   // Compact end-turn and mid-turn side by side since 2026-12-12 (the user's ask)
          SettingsField.LlmPictureKeep, SettingsField.LlmPictureMegabytes, SettingsField.LlmUseFunVerbs],
         [SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays,
          SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle,
@@ -2089,8 +2089,9 @@ internal sealed partial class SettingsMenu
          SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
          SettingsField.LlmSampling, SettingsField.LlmSamplingCards],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
-        [SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
-         SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching],
+        // Anthropic: the Anthropic API first since 2026-12-12 (the user's ask), then Claude Code (the executable and the server) and /claude command.
+        [SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching,
+         SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort],
         [SettingsField.OpenAIApi, SettingsField.OpenAIApiKey, SettingsField.OpenAIApiMaxTokens, SettingsField.OpenAIApiOrganization, SettingsField.OpenAIApiProject],
         [SettingsField.GeminiApi, SettingsField.GeminiApiKey],   // Gemini (2026-12-11, the hosted-providers plan)
         [SettingsField.OpenRouterApi, SettingsField.OpenRouterApiKey],   // OpenRouter (2026-12-11)
@@ -2139,7 +2140,7 @@ internal sealed partial class SettingsMenu
     /// went, the user's call), the two <c>/tree</c> rows (once General's last two), the @-mention folder mode
     /// (General's until 2026-09-17), the <c>/cwd browse</c> mode under it (2026-09-21) and the <c>view_image</c> cap last (2026-09-19); Web is the seven web rows (2026-09-15, once on General under Memory; the tab read Browser
     /// until later that day), the search method above the Web SearXNG URL it governs (right above until 2026-11-07, when the URL got its own section under Metasearch). The group switch stays each tab's first row.
-    /// Since later still on 2026-09-19 (the user's ask) every Files and Web row carries its tab's word (<c>File /tree max length</c>, <c>Web SearXNG URL</c>, …) and the six JSON keys that
+    /// Since later still on 2026-09-19 (the user's ask) every Files and Web row carries its tab's word (<c>File /tree max length</c>, <c>Web › SearXNG URL</c>, …) and the six JSON keys that
     /// differed followed (<c>FileTreeMaxLength</c>, <c>FileTreeShowSizes</c>, <c>FileMentionFolderMode</c>, <c>FileViewImageMaxPerCall</c>, <c>WebSearxngUrl</c>) — no migration, the old key skipped on load.
     /// Git (2026-09-20; Git (native) from 2026-09-21, its rows <c>Git native …</c>; GitLib since 2026-09-30, the tab and its rows) is its switch, the diff cap, the log cap and the identity pair;
     /// Shell (2026-09-21) is the policy (its switch), the allowed list, the outside-paths police (2026-09-22), the default shell, the two timeouts and the output cap,
@@ -2162,7 +2163,7 @@ internal sealed partial class SettingsMenu
         [SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices],
         [SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes],
         [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
-        [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileBrowserMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor],
+        [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor],
         [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder, SettingsField.RenderOutputFolder, SettingsField.ImageEditor],
         [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncStarMention],
         [SettingsField.PrintTools, SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize, SettingsField.PdfEngine],
@@ -2267,9 +2268,9 @@ internal sealed partial class SettingsMenu
     /// <param name="overriddenBy">The variable or flag that outranks the saved value of a field this launch, or null.</param>
     /// <param name="speech">Lists the voices for the picker and speaks its preview.</param>
     /// <param name="pane">The menu host in the bottom pane; disabled (no pane), every list is a Spectre prompt.</param>
-    /// <param name="locateBrowser">What the empty <c>Web browser path</c> row names: the headless browser auto-detection finds (<see cref="Web.IHeadlessBrowser.Locate"/>); null = the real one.</param>
+    /// <param name="locateBrowser">What the empty <c>Web › Browser path</c> row names: the headless browser auto-detection finds (<see cref="Web.IHeadlessBrowser.Locate"/>); null = the real one.</param>
     /// <param name="installedShells">The shells the <c>Shell default</c> picker marks as found (their <see cref="Shell.ShellKinds.Names"/> words; the screen's <see cref="Shell.Interpreters"/>, 2026-09-21); null = all three marked found.</param>
-    /// <param name="installedLanguages">The languages the <c>Shell code languages</c> list marks as found (their <see cref="Shell.CodeLanguages.Names"/> words); null = all three marked found.</param>
+    /// <param name="installedLanguages">The languages the <c>Shell › Code languages</c> list marks as found (their <see cref="Shell.CodeLanguages.Names"/> words); null = all three marked found.</param>
     /// <param name="testSqlConnection">What the <c>SQL add connection</c> summary's test runs over the unsaved draft (later on 2026-09-23), its typed password in it as a plain <c>file</c> value; null = a real <see cref="Sql.SqlAccess"/> run of <see cref="SqlTestQuery"/>.</param>
     /// <param name="testOracleConnection">What the <c>Oracle add connection</c> summary's test runs over the unsaved draft (2026-09-30), its typed password in it as a plain <c>file</c> value; null = a real <see cref="Oracle.OracleAccess"/> run (<see cref="TestOracleConnectionAsync"/>).</param>
     /// <param name="testMySqlConnection">What the <c>MySQL add connection</c> summary's test runs over the unsaved draft (2026-09-30); null = a real <see cref="MySql.MySqlAccess"/> run (<see cref="TestMySqlConnectionAsync"/>).</param>
@@ -2278,11 +2279,11 @@ internal sealed partial class SettingsMenu
     /// <param name="browseFolder">The folder picker the <c>Working directory (cwd)</c> row opens (2026-09-22, the user's ask): the screen's <c>/cwd browse</c> tree, returning what to save — <c>""</c> for the profile's folder, a full path, or null for nothing chosen. Null (and a console with no pane) falls back to the typed path the row asked for until then.</param>
     public SettingsMenu(IAnsiConsole console, AppSettings settings, Func<SettingsField, string?> overriddenBy, InputLine input, TranscriptRenderer transcript, SpeechSession speech, MenuPane pane, Func<string, string?>? locateBrowser = null, Func<IReadOnlySet<string>>? installedShells = null, Func<IReadOnlySet<string>>? installedLanguages = null, Func<CancellationToken, Task<string?>>? browseFolder = null, Func<string, CancellationToken, Task<string?>>? browseVault = null, Action<string>? openFile = null, Func<Sql.SqlNamedConnection, CancellationToken, Task<Sql.SqlRun>>? testSqlConnection = null, Func<Comfy.ComfyClient?>? comfyClient = null, Func<IReadOnlyList<Skills.Skill>>? botChatSkills = null, Func<CancellationToken, Task<(bool Ok, string Text)>>? testHomeAssistant = null, Func<IReadOnlyList<Printing.PrinterInfo>>? printers = null, Func<Oracle.OracleNamedConnection, CancellationToken, Task<Sql.SqlRun>>? testOracleConnection = null, Func<MySql.MySqlNamedConnection, CancellationToken, Task<Sql.SqlRun>>? testMySqlConnection = null, Func<Unc.UncNamedShare, CancellationToken, Task<Unc.UncResult<int>>>? testUncShare = null, Func<IReadOnlyList<ToolGroup>>? botChatTools = null)
     {
-        // Print default printer's picker (2026-09-28): the screen's spooler in the app; none otherwise, so a test never lists the machine's.
+        // Print › Default printer's picker (2026-09-28): the screen's spooler in the app; none otherwise, so a test never lists the machine's.
         _printers = printers ?? (() => []);
         // The ComfyUI client the add-workflow wizard lists the server's models and runs its test with (later on 2026-09-24): the screen's, so a stub reaches it in tests; null = none, the wizard says there is no server.
         _comfyClient = comfyClient ?? (() => null);
-        // Home Assistant test connection (2026-09-28): the screen's session in the app; a session over the saved settings otherwise.
+        // HomeAssistant › Test connection (2026-09-28): the screen's session in the app; a session over the saved settings otherwise.
         _testHomeAssistant = testHomeAssistant ?? (token => HomeAssistant.HaSession.TestAsync(() => settings.Current, token));
         _botChatSkills = botChatSkills ?? (() => []);
         _botChatTools = botChatTools ?? (() => []);
@@ -2329,8 +2330,8 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The pane this menu is editing for, the first word of every second level's label: <see cref="Title"/>
-    /// (<c>Settings › Web browser mode</c>), or <see cref="ToolsText.Label"/> while <see cref="ToolsMenu"/> hosts the
-    /// Ask / Files / Web rows (<c>Tools › Web browser mode</c>, 2026-09-19); that host sets it for its run and restores it.
+    /// (<c>Settings › Web › Browser mode</c>), or <see cref="ToolsText.Label"/> while <see cref="ToolsMenu"/> hosts the
+    /// Ask / Files / Web rows (<c>Tools › Web › Browser mode</c>, 2026-09-19); that host sets it for its run and restores it.
     /// </summary>
     public string Root { get; set; } = Title;
 
@@ -2392,7 +2393,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, CancellationToken, Task>? BeforeEmbeddedRemove { get; set; }
 
-    /// <summary>Set when a removal cleared the saved LLM URL and model (the model in use went): <see cref="ShowAsync(CancellationToken, bool)"/> then reports an LLM change.</summary>
+    /// <summary>Set when a removal cleared the saved Model › Server and model (the model in use went): <see cref="ShowAsync(CancellationToken, bool)"/> then reports an LLM change.</summary>
     private bool _embeddedLlmCleared;
 
     /// <summary>The model a use or an install on the catalog picker chose, for the screen to download and connect once the pane is closed.</summary>
@@ -2516,7 +2517,7 @@ internal sealed partial class SettingsMenu
     private const int LabelGap = 2;
 
     /// <summary>
-    /// The label column of a settings row: the longest <see cref="FieldName"/> ("LLM request timeout (s)", 23)
+    /// The label column of a settings row: the longest <see cref="FieldName"/> ("Model › Request timeout (s)", 23)
     /// plus <see cref="LabelGap"/> before the value — computed, so a renamed row can never close the gap.
     /// </summary>
     public static readonly int LabelWidth = Fields.Max(f => FieldName(f).Length) + LabelGap;
@@ -2854,13 +2855,13 @@ internal sealed partial class SettingsMenu
         SettingsField.Profile => "Profile",
         SettingsField.ModelAvatar => "Model avatar",
         SettingsField.UserAvatar => "User avatar",
-        SettingsField.LlmUrl => "LLM URL",
-        SettingsField.LlmModel => "LLM model",
+        SettingsField.LlmUrl => "Server",   // "LLM URL" until 2026-12-12 (the user's ask)
+        SettingsField.LlmModel => "Model ID",   // "LLM model" until 2026-12-12 (the user's ask)
         SettingsField.LlmServers => Llm.LlmServerText.ListName,
-        SettingsField.LlmRequestTimeoutSeconds => "LLM request timeout (s)",
-        SettingsField.LlmTurnTimeoutSeconds => "LLM turn timeout (s)",
-        SettingsField.LlmContextLength => "LLM context length",
-        SettingsField.TtsHttpUrl => "TTS HTTP URL",
+        SettingsField.LlmRequestTimeoutSeconds => "Request timeout (s)",   // "LLM request timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.LlmTurnTimeoutSeconds => "Turn timeout (s)",   // "LLM turn timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.LlmContextLength => "Context length",   // "LLM context length" until 2026-12-12 (the user's ask)
+        SettingsField.TtsHttpUrl => "TTS URL",   // "TTS HTTP URL" until 2026-12-12 (the user's ask)
         SettingsField.TtsSource => "TTS source",
         SettingsField.TtsVoice => "TTS voice",
         SettingsField.TtsVoicePreset => "TTS voice preset",
@@ -2868,21 +2869,21 @@ internal sealed partial class SettingsMenu
         SettingsField.SttInput => "STT input",
         SettingsField.SttDestination => "STT destination",
         SettingsField.CameraTools => "Camera tool",
-        SettingsField.CameraShutter => "Camera shutter",
-        SettingsField.CameraPreview => "Camera preview",
-        SettingsField.CameraDevice => "Camera device",
-        SettingsField.CameraResolution => "Camera resolution",
-        SettingsField.CameraKeepInSessions => "Camera keep in sessions",
-        SettingsField.CameraOutputFolder => "Camera output folder",
+        SettingsField.CameraShutter => "Shutter",   // "Camera shutter" until 2026-12-12 (the user's ask)
+        SettingsField.CameraPreview => "Preview",   // "Camera preview" until 2026-12-12 (the user's ask)
+        SettingsField.CameraDevice => "Device",   // "Camera device" until 2026-12-12 (the user's ask)
+        SettingsField.CameraResolution => "Resolution",   // "Camera resolution" until 2026-12-12 (the user's ask)
+        SettingsField.CameraKeepInSessions => "Keep in sessions",   // "Camera keep in sessions" until 2026-12-12 (the user's ask)
+        SettingsField.CameraOutputFolder => "Output folder",   // "Camera output folder" until 2026-12-12 (the user's ask)
         SettingsField.ScreenTools => "Screen tools",
-        SettingsField.ScreenAsk => "Screen policy",
-        SettingsField.ScreenPreview => "Screen preview",
-        SettingsField.ScreenOutputFolder => "Screen output folder",
-        SettingsField.ScreenKeepInSessions => "Screen keep in sessions",
-        SettingsField.CameraWatchSeconds => "Camera watch interval (s)",
-        SettingsField.CameraWatchThreshold => "Camera watch change (%)",
-        SettingsField.CameraWatchUnprompted => "Camera watch unprompted",
-        SettingsField.CameraWatchMinGapSeconds => "Camera watch min gap (s)",
+        SettingsField.ScreenAsk => "Policy",   // "Screen policy" until 2026-12-12 (the user's ask)
+        SettingsField.ScreenPreview => "Preview",   // "Screen preview" until 2026-12-12 (the user's ask)
+        SettingsField.ScreenOutputFolder => "Output folder",   // "Screen output folder" until 2026-12-12 (the user's ask)
+        SettingsField.ScreenKeepInSessions => "Keep in sessions",   // "Screen keep in sessions" until 2026-12-12 (the user's ask)
+        SettingsField.CameraWatchSeconds => "Watch interval (s)",   // "Camera watch interval (s)" until 2026-12-12 (the user's ask)
+        SettingsField.CameraWatchThreshold => "Watch change (%)",   // "Camera watch change (%)" until 2026-12-12 (the user's ask)
+        SettingsField.CameraWatchUnprompted => "Watch unprompted",   // "Camera watch unprompted" until 2026-12-12 (the user's ask)
+        SettingsField.CameraWatchMinGapSeconds => "Watch min gap (s)",   // "Camera watch min gap (s)" until 2026-12-12 (the user's ask)
         SettingsField.BotChatCamera => "Botchat camera",
         SettingsField.BotChatRecentContext => "Botchat recent context",
         SettingsField.SttWake => "STT wake",
@@ -2894,7 +2895,7 @@ internal sealed partial class SettingsMenu
         SettingsField.SttInterrupt => "STT interrupt",
         SettingsField.SttInterruptEchoGuard => "STT interrupt echo guard (%)",
         SettingsField.SttInterruptConfirmMs => "STT interrupt hold (ms)",
-        SettingsField.LlmReasoning => "LLM reasoning",
+        SettingsField.LlmReasoning => "Reasoning",   // "LLM reasoning" until 2026-12-12 (the user's ask)
         SettingsField.TtsVoice2 => "TTS voice 2",
         SettingsField.TtsVoiceMix => "TTS voice mix (%)",
         SettingsField.MemoryMode => "Memory mode",
@@ -2902,147 +2903,147 @@ internal sealed partial class SettingsMenu
         SettingsField.UserLineStyle => "User line style",
         SettingsField.DraftEditor => "Draft editor",
         SettingsField.ImageEditor => "Image viewer",   // "Image editor" until later still on 2026-09-24 (the user's call); the field and the setting keep the old name
-        SettingsField.FileViewImageMaxPerCall => "File view image max images",
-        SettingsField.FileSearchMaxResults => "File search max results",
-        SettingsField.ImageEditQuality => "Image edit quality",
-        SettingsField.ImageEditMetadata => "Image edit metadata",
-        SettingsField.ImageEditMode => "Image edit mode",
+        SettingsField.FileViewImageMaxPerCall => "Max view image",   // "File view image max images" until 2026-12-12 (the user's ask)
+        SettingsField.FileSearchMaxResults => "Max search results",   // "File search max results" until 2026-12-12 (the user's ask)
+        SettingsField.ImageEditQuality => "Edit quality",   // "Image edit quality" until 2026-12-12 (the user's ask)
+        SettingsField.ImageEditMetadata => "Keep metadata",   // "Image edit metadata" until 2026-12-12 (the user's ask)
+        SettingsField.ImageEditMode => "Edit mode",   // "Image edit mode" until 2026-12-12 (the user's ask)
         SettingsField.VideoTools => "Video tools",
-        SettingsField.VideoFilesPlayIn => "Video files play in",
-        SettingsField.ImageEditOutputFolder => "Image edit output folder",
+        SettingsField.VideoFilesPlayIn => "Video player",   // "Video files play in" until 2026-12-12 (the user's ask)
+        SettingsField.ImageEditOutputFolder => "Edit output",   // "Image edit output folder" until 2026-12-12 (the user's ask)
         SettingsField.PastedImagesFolder => "Pasted images folder",
         SettingsField.RenderOutputFolder => "Render output folder",
         SettingsField.McpServers => "MCP servers enabled",
         SettingsField.McpConnectTimeoutSeconds => "MCP connect timeout (s)",
         SettingsField.McpKeepInSessions => "MCP keep in sessions",
-        SettingsField.LlmCompactType => "LLM compact mode",
-        SettingsField.LlmCompactKeepRecent => "LLM compact keep recent",
-        SettingsField.LlmCompactShowSummary => "LLM compact show summary",
-        SettingsField.LlmAutoCompactPercent => "LLM auto compact (%)",
-        SettingsField.LlmMaxTurns => "LLM max turns",
-        SettingsField.LlmToolCompactType => "LLM tool compact mode",
-        SettingsField.LlmPictureKeep => "LLM max images",
-        SettingsField.LlmPictureMegabytes => "LLM max images (MB)",
-        SettingsField.LlmMaxToolIterations => "LLM max tool iterations",
+        SettingsField.LlmCompactType => "Compact end-turn",   // "LLM compact mode" until 2026-12-12 (the user's ask)
+        SettingsField.LlmCompactKeepRecent => "Compact keep recent",   // "LLM compact keep recent" until 2026-12-12 (the user's ask)
+        SettingsField.LlmCompactShowSummary => "Compact show summary",   // "LLM compact show summary" until 2026-12-12 (the user's ask)
+        SettingsField.LlmAutoCompactPercent => "Auto compact (%)",   // "LLM auto compact (%)" until 2026-12-12 (the user's ask)
+        SettingsField.LlmMaxTurns => "Turns kept",   // "LLM max turns" until 2026-12-12 (the user's ask)
+        SettingsField.LlmToolCompactType => "Compact mid-turn",   // "LLM tool compact mode" until 2026-12-12 (the user's ask)
+        SettingsField.LlmPictureKeep => "Max images",   // "LLM max images" until 2026-12-12 (the user's ask)
+        SettingsField.LlmPictureMegabytes => "Max images (MB)",   // "LLM max images (MB)" until 2026-12-12 (the user's ask)
+        SettingsField.LlmMaxToolIterations => "Max tool iterations",   // "LLM max tool iterations" until 2026-12-12 (the user's ask)
         SettingsField.PlanSizeLimit => "Plan size limit",   // 2026-12-08, the user's ask
-        SettingsField.PlanGapPasses => "Gap review max passes",   // the Gap review heading's own prefix ("Plan gap …" until 2026-12-05, the user's ask), as the Ralph loop's and Code audit's rows
-        SettingsField.PlanGapCleanPasses => "Gap review clean streak",   // "Plan gap clean passes" until 2026-12-05 (the user's ask): reads as Code audit low keeps streak does
-        SettingsField.PlanGapAskUser => "Gap review ask user",
-        SettingsField.PlanGapStopTone => "Gap review stop tone",
-        SettingsField.RalphLoopReviewer => "Ralph loop reviewer",
-        SettingsField.RalphLoopCheckpoint => "Ralph loop checkpoint",
-        SettingsField.RalphLoopPasses => "Ralph loop max passes",
-        SettingsField.RalphLoopPassesPerStep => "Ralph loop max step passes",
-        SettingsField.RalphLoopCheckTimeoutSeconds => "Ralph loop check timeout",
-        SettingsField.RalphLoopTokenBudget => "Ralph loop token budget",
-        SettingsField.RalphLoopStopTone => "Ralph loop stop tone",
-        SettingsField.CodeAuditPasses => "Code audit max passes",
-        SettingsField.CodeAuditCleanPasses => "Code audit clean streak",   // "Code audit clean passes" until 2026-12-05 (the user's ask), beside Code audit low keeps streak
-        SettingsField.CodeAuditLowKeepsStreak => "Code audit low keeps streak",
+        SettingsField.PlanGapPasses => "Max passes",   // the Gap review heading's own prefix ("Plan gap …" until 2026-12-05, the user's ask), as the Ralph loop's and Code audit's rows; "Gap review max passes" until 2026-12-12 (the user's ask)
+        SettingsField.PlanGapCleanPasses => "Clean streak",   // "Plan gap clean passes" until 2026-12-05 (the user's ask): reads as Code audit low keeps streak does; "Gap review clean streak" until 2026-12-12 (the user's ask)
+        SettingsField.PlanGapAskUser => "Ask user",   // "Gap review ask user" until 2026-12-12 (the user's ask)
+        SettingsField.PlanGapStopTone => "Stop tone",   // "Gap review stop tone" until 2026-12-12 (the user's ask)
+        SettingsField.RalphLoopReviewer => "Reviewer",   // "Ralph loop reviewer" until 2026-12-12 (the user's ask)
+        SettingsField.RalphLoopCheckpoint => "Checkpoint",   // "Ralph loop checkpoint" until 2026-12-12 (the user's ask)
+        SettingsField.RalphLoopPasses => "Max passes",   // "Ralph loop max passes" until 2026-12-12 (the user's ask)
+        SettingsField.RalphLoopPassesPerStep => "Max step passes",   // "Ralph loop max step passes" until 2026-12-12 (the user's ask)
+        SettingsField.RalphLoopCheckTimeoutSeconds => "Check timeout",   // "Ralph loop check timeout" until 2026-12-12 (the user's ask)
+        SettingsField.RalphLoopTokenBudget => "Token budget",   // "Ralph loop token budget" until 2026-12-12 (the user's ask)
+        SettingsField.RalphLoopStopTone => "Stop tone",   // "Ralph loop stop tone" until 2026-12-12 (the user's ask)
+        SettingsField.CodeAuditPasses => "Max passes",   // "Code audit max passes" until 2026-12-12 (the user's ask)
+        SettingsField.CodeAuditCleanPasses => "Clean streak",   // "Code audit clean passes" until 2026-12-05 (the user's ask), beside Code audit low keeps streak; "Code audit clean streak" until 2026-12-12 (the user's ask)
+        SettingsField.CodeAuditLowKeepsStreak => "Low keeps streak",   // "Code audit low keeps streak" until 2026-12-12 (the user's ask)
         SettingsField.ConfirmFocusByChange => "Confirm focus by change",
-        SettingsField.CodeAuditAskUser => "Code audit ask user",
-        SettingsField.CodeAuditFocus => "Code audit focus",
-        SettingsField.CodeAuditWebResearch => "Code audit web research",
-        SettingsField.CodeAuditPassToolCalls => "Code audit pass tool calls",
-        SettingsField.CodeAuditStopTone => "Code audit stop tone",
+        SettingsField.CodeAuditAskUser => "Ask user",   // "Code audit ask user" until 2026-12-12 (the user's ask)
+        SettingsField.CodeAuditFocus => "Focus",   // "Code audit focus" until 2026-12-12 (the user's ask)
+        SettingsField.CodeAuditWebResearch => "Web research",   // "Code audit web research" until 2026-12-12 (the user's ask)
+        SettingsField.CodeAuditPassToolCalls => "Pass tool calls",   // "Code audit pass tool calls" until 2026-12-12 (the user's ask)
+        SettingsField.CodeAuditStopTone => "Stop tone",   // "Code audit stop tone" until 2026-12-12 (the user's ask)
         SettingsField.WebUi => "Web UI",
-        SettingsField.WebUiPort => "Web UI port",
-        SettingsField.WebUiReach => "Web UI reach",
-        SettingsField.WebUiHttpsAddress => "Web UI HTTPS address",
-        SettingsField.WebUiCommands => "Web UI commands",
-        SettingsField.WebUiConnectionDetails => "Web UI connection details",
-        SettingsField.WebUiBotCheckControl => "Web UI bot check control",
-        SettingsField.WebUiHomeControls => "Web UI home controls",
-        SettingsField.WebUiChatControls => "Web UI chat controls",
-        SettingsField.WebUiVoice => "Web UI voice controls",   // "Web UI voice" until 2026-11-20 (the user's call: named as its neighbors)
-        SettingsField.WebUiShoppingControls => "Web UI shopping controls",
-        SettingsField.WebUiYouTubeControls => "Web UI video controls",
-        SettingsField.WebUiProfileTheme => "Web UI profile theme",
-        SettingsField.TranscriptThumbnails => "Transcript thumbnails",   // Image thumbnail size until 2026-12-05 (the user's call)
-        SettingsField.FileTreeMaxLength => "File /tree max entries",
-        SettingsField.FileTreeShowSizes => "File /tree show sizes",
-        SettingsField.LlmOfferTools => "LLM offer tools",
-        SettingsField.LlmUseFunVerbs => "LLM fun verbs",
-        SettingsField.LlmOneLocalModel => "LLM one local model",
-        SettingsField.TranscriptCommandOutput => "Transcript command output",   // 2026-12-06, the user's ask and name
-        SettingsField.LlmShowThinking => "Transcript thinking",   // off Servers › Common to Chat › Replies (2026-12-04, the user's ask; the key LlmShowThinking stays)
+        SettingsField.WebUiPort => "Port",   // "Web UI port" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiReach => "Reach",   // "Web UI reach" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiHttpsAddress => "HTTPS address",   // "Web UI HTTPS address" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiCommands => "Commands",   // "Web UI commands" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiConnectionDetails => "Connection details",   // "Web UI connection details" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiBotCheckControl => "Bot check control",   // "Web UI bot check control" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiHomeControls => "Home controls",   // "Web UI home controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiChatControls => "Chat controls",   // "Web UI chat controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiVoice => "Voice controls",   // "Web UI voice" until 2026-11-20 (the user's call: named as its neighbors); "Web UI voice controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiShoppingControls => "Shopping controls",   // "Web UI shopping controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiYouTubeControls => "Video controls",   // "Web UI video controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiProfileTheme => "Profile theme",   // "Web UI profile theme" until 2026-12-12 (the user's ask)
+        SettingsField.TranscriptThumbnails => "Show thumbnails",   // Image thumbnail size until 2026-12-05 (the user's call); "Transcript thumbnails" until 2026-12-12 (the user's ask)
+        SettingsField.FileTreeMaxLength => "Tree max entries",   // "File /tree max entries" until 2026-12-12 (the user's ask)
+        SettingsField.FileTreeShowSizes => "Tree show sizes",   // "File /tree show sizes" until 2026-12-12 (the user's ask)
+        SettingsField.LlmOfferTools => "Offer tools",   // "LLM offer tools" until 2026-12-12 (the user's ask)
+        SettingsField.LlmUseFunVerbs => "Fun verbs",   // "LLM fun verbs" until 2026-12-12 (the user's ask)
+        SettingsField.LlmOneLocalModel => "One local model",   // "LLM one local model" until 2026-12-12 (the user's ask)
+        SettingsField.TranscriptCommandOutput => "Show command output",   // 2026-12-06, the user's ask and name; "Transcript command output" until 2026-12-12 (the user's ask)
+        SettingsField.LlmShowThinking => "Show thinking",   // off Servers › Common to Chat › Replies (2026-12-04, the user's ask; the key LlmShowThinking stays); "Transcript thinking" until 2026-12-12 (the user's ask)
         SettingsField.LlmPreserveThinking => "LLM preserve thinking",
         SettingsField.LlmReasoningEstimate => "LLM reasoning estimate",
         SettingsField.LlmSampling => "LLM sampling",
         SettingsField.LlmSamplingCards => "LLM sampling cards",
-        SettingsField.SessionSaveThinking => "Session save thinking",
+        SettingsField.SessionSaveThinking => "Save thinking",   // "Session save thinking" until 2026-12-12 (the user's ask)
         SettingsField.ClaudeCodeExecutable => "Claude Code executable",
-        SettingsField.ClaudeCodePermissions => "Claude Code command permissions",
-        SettingsField.ClaudeCodeModel => "Claude Code command model",
-        SettingsField.ClaudeCodeEffort => "Claude Code command effort",
+        SettingsField.ClaudeCodePermissions => "Permissions",   // "Claude Code command permissions" until 2026-12-12 (the user's ask)
+        SettingsField.ClaudeCodeModel => "Model",   // "Claude Code command model" until 2026-12-12 (the user's ask)
+        SettingsField.ClaudeCodeEffort => "Effort",   // "Claude Code command effort" until 2026-12-12 (the user's ask)
         SettingsField.Advisors => "Advisors enabled",
         SettingsField.AdvisorList => "Advisor list",
-        SettingsField.AdvisorContext => "Advisor context",
-        SettingsField.AdvisorCallsPerTurn => "Advisor max calls per turn",
-        SettingsField.AdvisorMaxToolIterations => "Advisor max tool iterations",
-        SettingsField.AdvisorThreadPairs => "Advisor thread length",
-        SettingsField.AdvisorEmbedded => "Advisor embedded mode",
-        SettingsField.AdvisorConfirm => "Advisor confirm",
+        SettingsField.AdvisorContext => "Context",   // "Advisor context" until 2026-12-12 (the user's ask)
+        SettingsField.AdvisorCallsPerTurn => "Max calls per turn",   // "Advisor max calls per turn" until 2026-12-12 (the user's ask)
+        SettingsField.AdvisorMaxToolIterations => "Max tool iterations",   // "Advisor max tool iterations" until 2026-12-12 (the user's ask)
+        SettingsField.AdvisorThreadPairs => "Thread length",   // "Advisor thread length" until 2026-12-12 (the user's ask)
+        SettingsField.AdvisorEmbedded => "Embedded mode",   // "Advisor embedded mode" until 2026-12-12 (the user's ask)
+        SettingsField.AdvisorConfirm => "Confirm",   // "Advisor confirm" until 2026-12-12 (the user's ask)
         SettingsField.WebTools => "Web tools",
         SettingsField.GitLibTools => "GitLib tools",
-        SettingsField.GitLibDiffMaxLines => "GitLib diff max lines",
+        SettingsField.GitLibDiffMaxLines => "Diff max lines",   // "GitLib diff max lines" until 2026-12-12 (the user's ask)
         SettingsField.ShellCommandPolicy => "Shell policy",
-        SettingsField.ShellCommandAllowed => "Shell allowed commands",
-        SettingsField.ShellPolice => "Shell police",
-        SettingsField.ShellPoliceJurisdiction => "Shell police jurisdiction",
-        SettingsField.ShellPoliceForbiddenStrings => "Shell police forbidden",
-        SettingsField.ShellPreferNative => "Shell prefer native tools",
-        SettingsField.ShellIsolation => "Shell isolation",
-        SettingsField.ShellIsolationNetwork => "Shell isolation network",
-        SettingsField.ShellIsolationReadFolders => "Shell isolation read folders",
-        SettingsField.ShellDefault => "Shell default shell",
-        SettingsField.ShellTimeoutSeconds => "Shell default timeout (s)",
-        SettingsField.ShellForegroundCapSeconds => "Shell max timeout (s)",
-        SettingsField.ShellOutputMaxChars => "Shell output max chars",
-        SettingsField.ShellCodeLanguages => "Shell code languages",
-        SettingsField.ShellCodeTimeoutSeconds => "Shell code default timeout (s)",
-        SettingsField.GitLibLogMaxCommits => "GitLib log max commits",
-        SettingsField.GitLibEmail => "GitLib user email",
-        SettingsField.GitLibName => "GitLib user name",
+        SettingsField.ShellCommandAllowed => "Allowed commands",   // "Shell allowed commands" until 2026-12-12 (the user's ask)
+        SettingsField.ShellPolice => "Police",   // "Shell police" until 2026-12-12 (the user's ask)
+        SettingsField.ShellPoliceJurisdiction => "Police jurisdiction",   // "Shell police jurisdiction" until 2026-12-12 (the user's ask)
+        SettingsField.ShellPoliceForbiddenStrings => "Police forbidden",   // "Shell police forbidden" until 2026-12-12 (the user's ask)
+        SettingsField.ShellPreferNative => "Prefer native tools",   // "Shell prefer native tools" until 2026-12-12 (the user's ask)
+        SettingsField.ShellIsolation => "Isolation",   // "Shell isolation" until 2026-12-12 (the user's ask)
+        SettingsField.ShellIsolationNetwork => "Isolation network",   // "Shell isolation network" until 2026-12-12 (the user's ask)
+        SettingsField.ShellIsolationReadFolders => "Isolation read folders",   // "Shell isolation read folders" until 2026-12-12 (the user's ask)
+        SettingsField.ShellDefault => "Default shell",   // "Shell default shell" until 2026-12-12 (the user's ask)
+        SettingsField.ShellTimeoutSeconds => "Default timeout (s)",   // "Shell default timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.ShellForegroundCapSeconds => "Max timeout (s)",   // "Shell max timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.ShellOutputMaxChars => "Output max chars",   // "Shell output max chars" until 2026-12-12 (the user's ask)
+        SettingsField.ShellCodeLanguages => "Code languages",   // "Shell code languages" until 2026-12-12 (the user's ask)
+        SettingsField.ShellCodeTimeoutSeconds => "Code default timeout (s)",   // "Shell code default timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.GitLibLogMaxCommits => "Log max commits",   // "GitLib log max commits" until 2026-12-12 (the user's ask)
+        SettingsField.GitLibEmail => "User email",   // "GitLib user email" until 2026-12-12 (the user's ask)
+        SettingsField.GitLibName => "User name",   // "GitLib user name" until 2026-12-12 (the user's ask)
         SettingsField.ObsidianTools => "Obsidian tools",
-        SettingsField.ObsidianVault => "Obsidian vault",
+        SettingsField.ObsidianVault => "Vault",   // "Obsidian vault" until 2026-12-12 (the user's ask)
         SettingsField.SqlTools => "SQL tools",
         SettingsField.SqlMode => "SQL mode",
         SettingsField.SqlStatementsAllowed => "SQL statements allowed",
         SettingsField.ComfyTools => "ComfyUI tools",
         SettingsField.HomeAssistantTools => "Home Assistant tools",
         SettingsField.YouTubeTools => "YouTube tools",
-        SettingsField.YouTubeApiKey => "YouTube API key",
-        SettingsField.YouTubeSearchMaxResults => "YouTube search max results",
-        SettingsField.YouTubeAutoplay => "YouTube autoplay",
-        SettingsField.YouTubeVoice => "YouTube while speaking",
-        SettingsField.YouTubeOpenLinksIn => "YouTube open links in",
-        SettingsField.YouTubeSearchOrder => "YouTube search order",
-        SettingsField.YouTubeSafeSearch => "YouTube safe search",
-        SettingsField.YouTubeRegion => "YouTube region",
-        SettingsField.YouTubeLanguage => "YouTube language",
-        SettingsField.HomeAssistantUrl => "Home Assistant URL",
-        SettingsField.HomeAssistantToken => "Home Assistant API key",
-        SettingsField.HomeAssistantTest => "Home Assistant test connection",
-        SettingsField.HomeAssistantActionPolicy => "Home Assistant action policy",
-        SettingsField.HomeAssistantAssistAgent => "Home Assistant Assist agent",
-        SettingsField.HomeAssistantTimeoutSeconds => "Home Assistant timeout (s)",
+        SettingsField.YouTubeApiKey => "API key",   // "YouTube API key" until 2026-12-12 (the user's ask)
+        SettingsField.YouTubeSearchMaxResults => "Max results",   // "YouTube search max results" until 2026-12-12 (the user's ask)
+        SettingsField.YouTubeAutoplay => "Autoplay",   // "YouTube autoplay" until 2026-12-12 (the user's ask)
+        SettingsField.YouTubeVoice => "While speaking",   // "YouTube while speaking" until 2026-12-12 (the user's ask)
+        SettingsField.YouTubeOpenLinksIn => "Open links in",   // "YouTube open links in" until 2026-12-12 (the user's ask)
+        SettingsField.YouTubeSearchOrder => "Search order",   // "YouTube search order" until 2026-12-12 (the user's ask)
+        SettingsField.YouTubeSafeSearch => "Safe search",   // "YouTube safe search" until 2026-12-12 (the user's ask)
+        SettingsField.YouTubeRegion => "Region",   // "YouTube region" until 2026-12-12 (the user's ask)
+        SettingsField.YouTubeLanguage => "Language",   // "YouTube language" until 2026-12-12 (the user's ask)
+        SettingsField.HomeAssistantUrl => "URL",   // "Home Assistant URL" until 2026-12-12 (the user's ask)
+        SettingsField.HomeAssistantToken => "API key",   // "Home Assistant API key" until 2026-12-12 (the user's ask)
+        SettingsField.HomeAssistantTest => "Test connection",   // "Home Assistant test connection" until 2026-12-12 (the user's ask)
+        SettingsField.HomeAssistantActionPolicy => "Action policy",   // "Home Assistant action policy" until 2026-12-12 (the user's ask)
+        SettingsField.HomeAssistantAssistAgent => "Assist agent",   // "Home Assistant Assist agent" until 2026-12-12 (the user's ask)
+        SettingsField.HomeAssistantTimeoutSeconds => "Timeout (s)",   // "Home Assistant timeout (s)" until 2026-12-12 (the user's ask)
         SettingsField.PrintTools => "Print tools",
-        SettingsField.PrintActionPolicy => "Print action policy",
-        SettingsField.PrintDefaultPrinter => "Print default printer",
-        SettingsField.PrintFontSize => "Print font size (pt)",
+        SettingsField.PrintActionPolicy => "Policy",   // "Print action policy" until 2026-12-12 (the user's ask)
+        SettingsField.PrintDefaultPrinter => "Default printer",   // "Print default printer" until 2026-12-12 (the user's ask)
+        SettingsField.PrintFontSize => "Font size (pt)",   // "Print font size (pt)" until 2026-12-12 (the user's ask)
         SettingsField.PdfEngine => "PDF engine",
-        SettingsField.ComfyUrl => "ComfyUI URL",
-        SettingsField.ComfyTimeoutSeconds => "ComfyUI timeout (s)",
-        SettingsField.ComfyMaxPicturesPerCall => "ComfyUI max images per call",
-        SettingsField.ComfyReinforceNegatives => "ComfyUI reinforce negatives",
-        SettingsField.ComfyShowPrompts => "ComfyUI show prompts",
-        SettingsField.ComfyCaretMention => "ComfyUI ^-mention enabled",
-        SettingsField.ComfyPictureStrip => "ComfyUI picture strip",
+        SettingsField.ComfyUrl => "URL",   // "ComfyUI URL" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyTimeoutSeconds => "Timeout (s)",   // "ComfyUI timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyMaxPicturesPerCall => "Max images per call",   // "ComfyUI max images per call" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyReinforceNegatives => "Reinforce negatives",   // "ComfyUI reinforce negatives" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyShowPrompts => "Show prompts",   // "ComfyUI show prompts" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyCaretMention => "^-mention enabled",   // "ComfyUI ^-mention enabled" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyPictureStrip => "Picture strip",   // "ComfyUI picture strip" until 2026-12-12 (the user's ask)
         SettingsField.BotChatLlmMode => "Botchat servers",   // "Botchat LLM mode" until 2026-12-05 (the user's pick: whose server, model and reasoning the bots use)
         SettingsField.BotChatMultiEmbedded => "Botchat embedded mode",
         SettingsField.BotChatMultiEmbeddedKill => "Botchat stop extra servers",
-        SettingsField.LlmMidTurnUsage => "LLM mid-turn usage",
+        SettingsField.LlmMidTurnUsage => "Mid-turn usage",   // "LLM mid-turn usage" until 2026-12-12 (the user's ask)
         SettingsField.BotChatLimitedComfyWorkflows => "Botchat limited workflows",   // "Limited workflows" on the Botchat tab (RowName); "Botchat ComfyUI limited workflows" until 2026-10-27
         SettingsField.BotChatImageMode => "Botchat image mode",
         SettingsField.BotChatImg2ImgMode => "Botchat rework source",
@@ -3054,9 +3055,9 @@ internal sealed partial class SettingsMenu
         SettingsField.BotChatLimitedSkills => "Botchat limited skills",
         SettingsField.BotChatMemory => "Botchat memory enabled",
         SettingsField.BotChatMemoryMode => "Botchat memory mode",
-        SettingsField.ComfyOutputFolder => "ComfyUI output folder",
-        SettingsField.ComfyWorkflowsOffered => "ComfyUI workflows",   // "ComfyUI workflows offered" until 2026-11-25 (the workflow manager)
-        SettingsField.ComfyTest => "ComfyUI test connection",
+        SettingsField.ComfyOutputFolder => "Output folder",   // "ComfyUI output folder" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyWorkflowsOffered => "Workflows",   // "ComfyUI workflows offered" until 2026-11-25 (the workflow manager); "ComfyUI workflows" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyTest => "Test connection",   // "ComfyUI test connection" until 2026-12-12 (the user's ask)
         SettingsField.SqlConnectionsOffered => "SQL connections",   // "SQL connections offered" until 2026-11-27 (the connection managers)
         SettingsField.SqlPercentMention => "SQL %-mention enabled",
         SettingsField.SqlQueryMaxRows => "SQL max rows",
@@ -3105,9 +3106,9 @@ internal sealed partial class SettingsMenu
         SettingsField.UncStarMention => "UNC *-mention enabled",
         SettingsField.DockerTools => "Docker tools",
         SettingsField.EventLogTools => "Event log tools",
-        SettingsField.EventLogComputersOffered => "Event log computers",   // "Event log computers offered" until 2026-11-27 (the connection managers)
-        SettingsField.EventLogMaxEvents => "Event log max events",
-        SettingsField.EventLogScanLimit => "Event log scan limit",
+        SettingsField.EventLogComputersOffered => "Computers",   // "Event log computers offered" until 2026-11-27 (the connection managers); "Event log computers" until 2026-12-12 (the user's ask)
+        SettingsField.EventLogMaxEvents => "Max events",   // "Event log max events" until 2026-12-12 (the user's ask)
+        SettingsField.EventLogScanLimit => "Scan limit",   // "Event log scan limit" until 2026-12-12 (the user's ask)
         SettingsField.DockerWrites => "Docker writes",
         SettingsField.DockerEnginePipe => OperatingSystem.IsMacOS() ? DockerEngineSocketLabel : "Docker engine pipe",   // a Mac's socket, 2026-10-11
         SettingsField.DockerServers => "Docker servers enabled",
@@ -3118,23 +3119,23 @@ internal sealed partial class SettingsMenu
         SettingsField.DockerServerReadyTimeoutSeconds => "Docker container ready timeout (s)",
         SettingsField.DockerServerOneAtATime => "Docker containers one at a time",
         SettingsField.DockerServerStopOnExit => "Docker containers stop on exit",
-        SettingsField.ObsidianAllowDelete => "Obsidian allow delete (.trash)",   // "Obsidian allow delete" until 2026-09-23 (the user's call: the row says where a delete goes)
-        SettingsField.WebBrowserMode => "Web browser mode",
-        SettingsField.WebBrowserPath => "Web browser path",
-        SettingsField.WebBrowserBotcheckWindow => "Web browser botcheck window",
-        SettingsField.WebBrowserHomePage => "Web browser home page",
-        SettingsField.BrowserPrivacy => "Web browser privacy",
-        SettingsField.WebOpenLinksIn => "Web browser open",
-        SettingsField.WebUiSignInMode => "Web UI sign in mode",
-        SettingsField.WebBrowserNetworkMode => "Web browser network mode",
-        SettingsField.WebSearxngUrl => "Web SearXNG URL",
-        SettingsField.WebMetasearchEngines => "Web metasearch engines",
-        SettingsField.WebMetasearchSafeSearch => "Web metasearch safe search",
-        SettingsField.WebMetasearchBraveApiKey => "Web metasearch Brave API key",   // the user's name (2026-11-07): "Web Brave Search API key" until then
+        SettingsField.ObsidianAllowDelete => "Allow delete (.trash)",   // "Obsidian allow delete" until 2026-09-23 (the user's call: the row says where a delete goes); "Obsidian allow delete (.trash)" until 2026-12-12 (the user's ask)
+        SettingsField.WebBrowserMode => "Browser mode",   // "Web browser mode" until 2026-12-12 (the user's ask)
+        SettingsField.WebBrowserPath => "Browser path",   // "Web browser path" until 2026-12-12 (the user's ask)
+        SettingsField.WebBrowserBotcheckWindow => "Browser botcheck window",   // "Web browser botcheck window" until 2026-12-12 (the user's ask)
+        SettingsField.WebBrowserHomePage => "Browser home page",   // "Web browser home page" until 2026-12-12 (the user's ask)
+        SettingsField.BrowserPrivacy => "Browser privacy",   // "Web browser privacy" until 2026-12-12 (the user's ask)
+        SettingsField.WebOpenLinksIn => "Browser open",   // "Web browser open" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiSignInMode => "Sign in mode",   // "Web UI sign in mode" until 2026-12-12 (the user's ask)
+        SettingsField.WebBrowserNetworkMode => "Browser network mode",   // "Web browser network mode" until 2026-12-12 (the user's ask)
+        SettingsField.WebSearxngUrl => "SearXNG URL",   // "Web SearXNG URL" until 2026-12-12 (the user's ask)
+        SettingsField.WebMetasearchEngines => "Metasearch engines",   // "Web metasearch engines" until 2026-12-12 (the user's ask)
+        SettingsField.WebMetasearchSafeSearch => "Metasearch safe search",   // "Web metasearch safe search" until 2026-12-12 (the user's ask)
+        SettingsField.WebMetasearchBraveApiKey => "Metasearch Brave API key",   // the user's name (2026-11-07): "Web Brave Search API key" until then; "Web metasearch Brave API key" until 2026-12-12 (the user's ask)
         SettingsField.HuggingFaceTools => "Hugging Face tools",   // the brand's two words, as "Hugging Face API key" (2026-12-05)
-        SettingsField.HuggingFaceApiKey => "Hugging Face API key",
-        SettingsField.WebSearchMaxResults => "Web search max results",
-        SettingsField.WebDownloadMaxMegabytes => "Web download max (MB)",
+        SettingsField.HuggingFaceApiKey => "Access token",   // "Hugging Face API key" until 2026-12-12 (the user's ask)
+        SettingsField.WebSearchMaxResults => "Search max results",   // "Web search max results" until 2026-12-12 (the user's ask)
+        SettingsField.WebDownloadMaxMegabytes => "Download max (MB)",   // "Web download max (MB)" until 2026-12-12 (the user's ask)
         SettingsField.TtsVoicePreview => "TTS voice preview",
         SettingsField.FileTools => "File tools",
         SettingsField.ImageTools => "Image tools",
@@ -3144,32 +3145,32 @@ internal sealed partial class SettingsMenu
         SettingsField.ClockTools => "Clock tools",
         SettingsField.HelpTools => "Help tools",
         SettingsField.TimerTone => "Timer tone",
-        SettingsField.TimerCommandPriority => "Timer command priority",
-        SettingsField.TimerLoopPriority => "Timer loop priority",
+        SettingsField.TimerCommandPriority => "Command priority",   // "Timer command priority" until 2026-12-12 (the user's ask)
+        SettingsField.TimerLoopPriority => "Loop priority",   // "Timer loop priority" until 2026-12-12 (the user's ask)
         SettingsField.MonitorProfileSetup => "Profile monitor setup",
         SettingsField.SkillEditor => "Skill editor",
-        SettingsField.FileDeletesToRecycleBin => "File deletes to " + Files.FileText.RecycleBinName,
-        SettingsField.FileCheckpoints => "File checkpoints",
-        SettingsField.FileCheckpointKeepDays => "File checkpoints keep (days)",
-        SettingsField.FileCheckpointMaxMegabytes => "File checkpoints max (MB)",
-        SettingsField.FileCheckpointLargestFileMegabytes => "File checkpoints per file (MB)",
+        SettingsField.FileDeletesToRecycleBin => "Delete to " + Files.FileText.RecycleBinName,   // "File deletes to …" until 2026-12-12 (the user's ask)
+        SettingsField.FileCheckpoints => "Checkpoints",   // "File checkpoints" until 2026-12-12 (the user's ask)
+        SettingsField.FileCheckpointKeepDays => "Checkpoints keep (days)",   // "File checkpoints keep (days)" until 2026-12-12 (the user's ask)
+        SettingsField.FileCheckpointMaxMegabytes => "Checkpoints max (MB)",   // "File checkpoints max (MB)" until 2026-12-12 (the user's ask)
+        SettingsField.FileCheckpointLargestFileMegabytes => "Checkpoints per file (MB)",   // "File checkpoints per file (MB)" until 2026-12-12 (the user's ask)
         SettingsField.NetworkTools => "Network tools",
         SettingsField.NetworkToolsReach => "Network tools reach",
-        SettingsField.NetworkMaxHostsPerTurn => "Network tools max hosts per turn",
-        SettingsField.NetworkMaxPortsPerTurn => "Network tools max ports per turn",
-        SettingsField.NetworkAllowedHosts => "Network tools allowed hosts",
-        SettingsField.NetworkDeniedHosts => "Network tools denied hosts",
+        SettingsField.NetworkMaxHostsPerTurn => "Max hosts per turn",   // "Network tools max hosts per turn" until 2026-12-12 (the user's ask)
+        SettingsField.NetworkMaxPortsPerTurn => "Max ports per turn",   // "Network tools max ports per turn" until 2026-12-12 (the user's ask)
+        SettingsField.NetworkAllowedHosts => "Allowed hosts",   // "Network tools allowed hosts" until 2026-12-12 (the user's ask)
+        SettingsField.NetworkDeniedHosts => "Denied hosts",   // "Network tools denied hosts" until 2026-12-12 (the user's ask)
         SettingsField.ServiceTools => "Service tools",
         SettingsField.ServiceWrites => "Service writes",
-        SettingsField.ServiceComputersOffered => "Service computers",   // "Service computers offered" until 2026-11-27 (the connection managers)
+        SettingsField.ServiceComputersOffered => "Computers",   // "Service computers offered" until 2026-11-27 (the connection managers); "Service computers" until 2026-12-12 (the user's ask)
         SettingsField.TaskTools => "Task tools",
         SettingsField.TaskWrites => "Task writes",
-        SettingsField.TaskComputersOffered => "Task computers",   // "Task computers offered" until 2026-11-27 (the connection managers)
+        SettingsField.TaskComputersOffered => "Computers",   // "Task computers offered" until 2026-11-27 (the connection managers); "Task computers" until 2026-12-12 (the user's ask)
         SettingsField.DirectoryTools => "Directory tools",
-        SettingsField.DirectoryDomainsOffered => "Directory domains",   // "Directory domains offered" until 2026-11-27 (the connection managers)
+        SettingsField.DirectoryDomainsOffered => "Domains",   // "Directory domains offered" until 2026-11-27 (the connection managers); "Directory domains" until 2026-12-12 (the user's ask)
         SettingsField.ShoppingStores => "Shopping stores",
         SettingsField.ShoppingList => "Shopping list",
-        SettingsField.WebSearchMethod => "Web search method",
+        SettingsField.WebSearchMethod => "Search method",   // "Web search method" until 2026-12-12 (the user's ask)
         SettingsField.AnthropicApi => "Anthropic API enabled",
         SettingsField.AnthropicApiKey => "Anthropic API key",
         SettingsField.AnthropicApiMaxTokens => "Anthropic API max tokens",
@@ -3200,17 +3201,17 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedCpuLayers => "Embedded CPU layers",   // shown only (2026-12-04): the tab's row reads "CPU layers"
         SettingsField.AskUser => "Ask user",
         SettingsField.AskRepeatGuard => "Ask repeat guard",
-        SettingsField.AskMaxQuestions => "Ask max questions",
-        SettingsField.AskMaxChoices => "Ask max choices per question",
-        SettingsField.FileMentionFolderMode => "File @-mention folder mode",
-        SettingsField.FileBrowserMode => "File browser/tree mode",   // "File browser mode" until 2026-09-23, when /tree came to follow it (the user's call)
+        SettingsField.AskMaxQuestions => "Max questions",   // "Ask max questions" until 2026-12-12 (the user's ask)
+        SettingsField.AskMaxChoices => "Max choices per question",   // "Ask max choices per question" until 2026-12-12 (the user's ask)
+        SettingsField.FileMentionFolderMode => "@-mention folder mode",   // "File @-mention folder mode" until 2026-12-12 (the user's ask)
+        SettingsField.FileBrowserMode => "Hidden files",   // "File browser mode" until 2026-09-23, when /tree came to follow it (the user's call); "File browser/tree mode" until 2026-12-12 (the user's ask)
         SettingsField.AgentSkills => "Agent skills",
         SettingsField.GlobalSkills => "Global skills",
         SettingsField.GlobalCommands => "Global commands",
         SettingsField.ExternalSkills => ExternalSkillsName,
         SettingsField.ProjectSkills => "Project skills",
         SettingsField.ProjectFile => "Project file",
-        SettingsField.TranscriptMarkdown => "Transcript markdown",
+        SettingsField.TranscriptMarkdown => "Show markdown",   // "Transcript markdown" until 2026-12-12 (the user's ask)
         SettingsField.SkillCompactMode => "Skill compact mode",
         SettingsField.PastePreviewLines => "Paste preview lines",
         SettingsField.SkillHashMention => "#-mention enabled",
@@ -3218,7 +3219,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ToolCollapseCount => "Tool collapse count",
         SettingsField.CodeCollapseCount => "Code collapse count",
         SettingsField.ShowFileDiffs => "Show file diffs",
-        SettingsField.DiffMaxLines => "Diff max lines",
+        SettingsField.DiffMaxLines => "Edit diff max lines",   // "Diff max lines" until 2026-12-12 (the user's ask)
         SettingsField.DiffCollapseCount => "Diff collapse count",
         SettingsField.ReflectionAutoLearn => "Reflection auto-run",   // the user's call (2026-11-28): off, /learn still runs one; "Reflection (auto-learn)" until then, "Skills auto learn" before
         SettingsField.ReflectionReasoning => "Reflection reasoning",
@@ -3238,7 +3239,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ClearButton => "Clear button",
         SettingsField.MidiInput => "MIDI input",
         SettingsField.CommandTypoIntercept => "Command typo intercept",
-        SettingsField.KeepMessageHistory => "Keep message history",
+        SettingsField.KeepMessageHistory => "Message history",   // "Keep message history" until 2026-12-12 (the user's ask)
         SettingsField.WelcomeSplash => "Welcome splash",
         SettingsField.ShowHeader => "Show header",   // the user's name (2026-10-01)
         SettingsField.MenuMaxHeight => "Menus max height",   // the user's name (2026-10-01)
@@ -3259,15 +3260,15 @@ internal sealed partial class SettingsMenu
         SettingsField.QueueMode => "Queue mode",   // "Queue messages", a toggle, until 2026-10-09 (the user's call)
         SettingsField.QueueCancelMode => "Queue cancel mode",
         SettingsField.SessionLogging => "Session logging",
-        SettingsField.SessionNamingMode => "Session naming mode",
-        SettingsField.SessionShowName => "Session show name",
-        SettingsField.SessionTabTitle => "Session tab title",
+        SettingsField.SessionNamingMode => "Naming mode",   // "Session naming mode" until 2026-12-12 (the user's ask)
+        SettingsField.SessionShowName => "Show name",   // "Session show name" until 2026-12-12 (the user's ask)
+        SettingsField.SessionTabTitle => "Tab title",   // "Session tab title" until 2026-12-12 (the user's ask)
         SettingsField.PrivateAtStart => "Private at start",
         SettingsField.PrivatePictures => "Private pictures",
         SettingsField.PrivateDeletes => "Private deletes",
         SettingsField.PrivateLogText => "Private log text",
         SettingsField.PrivateLearning => "Private learning",
-        SettingsField.SessionRetentionDays => "Session retention (days)",
+        SettingsField.SessionRetentionDays => "Retention (days)",   // "Session retention (days)" until 2026-12-12 (the user's ask)
         SettingsField.SessionSearchMaxResults => "Session search max results",
         SettingsField.SessionTool => "Session tools",   // "Session tool" until 2026-11-21 (the user's name, as Clock tools and Timer tools)
         _ => field.ToString(),
@@ -3295,7 +3296,7 @@ internal sealed partial class SettingsMenu
             SettingsField.LlmUrl => string.IsNullOrWhiteSpace(data.LlmUrl) ? BlankUrlLabel : NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(data.LlmUrl) ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.UrlDisplay
                 : NeonSidekick.Docker.DockerEndpoint.ContainerOf(data.LlmUrl) is { } container ? NeonSidekick.Docker.DockerServerText.UrlDisplay(container)
                 : SelfHostedUrlValue(data) ?? data.LlmUrl,
-            SettingsField.LlmModel => string.IsNullOrWhiteSpace(data.LlmModel) ? "(first listed)" : data.LlmModel,
+            SettingsField.LlmModel => string.IsNullOrWhiteSpace(data.LlmModel) ? FirstListedLabel : data.LlmModel,
             SettingsField.LlmServers => LlmServersValue(data.LlmServers),
             SettingsField.LlmRequestTimeoutSeconds => Seconds(data.LlmRequestTimeoutSeconds),
             SettingsField.LlmTurnTimeoutSeconds => Seconds(data.LlmTurnTimeoutSeconds),
@@ -3846,7 +3847,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// How the menu shows an empty <see cref="AppSettingsData.ClaudeCodeExecutable"/> (2026-09-27): looked for on the PATH and in the installer's folder.
-    /// <c>(looked up)</c> until 2026-12-05 (the user's ask: the word <c>Web browser path</c> uses); the one found is in the row's band. Pinned.
+    /// <c>(looked up)</c> until 2026-12-05 (the user's ask: the word <c>Web › Browser path</c> uses); the one found is in the row's band. Pinned.
     /// </summary>
     public const string ClaudeAutoLabel = "(auto)";
 
@@ -3875,7 +3876,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The Claude-model pickers' typed row. Pinned.</summary>
     public const string ClaudeModelOtherWord = "Other…";
 
-    /// <summary>One row of the advisor-context picker (the Advisors tab's <c>Advisor context</c>; the Claude Code advisor tool's until 2026-10-10): the word and its hint, padded to eight. Pinned.</summary>
+    /// <summary>One row of the advisor-context picker (the Advisors tab's <c>Advisors › Context</c>; the Claude Code advisor tool's until 2026-10-10): the word and its hint, padded to eight. Pinned.</summary>
     public static string AdvisorContextLabel(string name) =>
         Markup.Escape(name.PadRight(8)) + Theme.DimMarkup(NeonSidekick.Advisors.AdvisorContextMode.Describe(name));
 
@@ -3906,7 +3907,7 @@ internal sealed partial class SettingsMenu
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.HomeAssistantUrl"/> (2026-09-28): no server, so no Home Assistant tool. Pinned.</summary>
     public const string NoHomeAssistantUrlLabel = "(not set)";
 
-    /// <summary>The value column of the <c>Home Assistant test connection</c> action row (2026-09-28). Pinned.</summary>
+    /// <summary>The value column of the <c>HomeAssistant › Test connection</c> action row (2026-09-28). Pinned.</summary>
     public const string HomeAssistantTestLabel = "Enter to ask the server for its version";
 
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.HomeAssistantAssistAgent"/> (2026-09-28). Pinned.</summary>
@@ -3915,7 +3916,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The settings-menu wording for a bad <see cref="SettingsField.HomeAssistantUrl"/>. Pinned.</summary>
     public const string HomeAssistantUrlError = "must be an http or https URL (http://localhost:8123), or empty";
 
-    /// <summary><i>Web UI HTTPS address</i>'s refusal (2026-10-31; the menu's shape since 2026-11-01, the webui-https review's P5-6). Pinned.</summary>
+    /// <summary><i>Web UI › HTTPS address</i>'s refusal (2026-10-31; the menu's shape since 2026-11-01, the webui-https review's P5-6). Pinned.</summary>
     public static readonly string WebUiHttpsAddressError =
         "must be auto, off, or an https://host[:port] address of at most " + NeonSidekick.WebUi.WebUiHttpsSetting.MaxAddressChars.ToString(CultureInfo.InvariantCulture) + " characters";
 
@@ -3924,16 +3925,16 @@ internal sealed partial class SettingsMenu
         "must be " + AppSettingsData.MinHomeAssistantTimeoutSeconds.ToString(CultureInfo.InvariantCulture) + " to " + AppSettingsData.MaxHomeAssistantTimeoutSeconds.ToString(CultureInfo.InvariantCulture) + " seconds";
 
     /// <summary>The warning when DPAPI could not encrypt the token (2026-09-28): it is kept as typed. Pinned.</summary>
-    public static string HomeAssistantTokenPlainWarning(string reason) => $"Home Assistant API key saved unencrypted: {reason}.";
+    public static string HomeAssistantTokenPlainWarning(string reason) => $"HomeAssistant › API key saved unencrypted: {reason}.";
 
     /// <summary>The warning when DPAPI could not encrypt the YouTube API key (2026-10-05): it is kept as typed. Pinned.</summary>
-    public static string YouTubeApiKeyPlainWarning(string reason) => $"YouTube API key saved unencrypted: {reason}.";
+    public static string YouTubeApiKeyPlainWarning(string reason) => $"YouTube › API key saved unencrypted: {reason}.";
 
     /// <summary>The warning when DPAPI could not encrypt the Web metasearch Brave API key (2026-11-07): it is kept as typed. Pinned.</summary>
-    public static string BraveApiKeyPlainWarning(string reason) => $"Web metasearch Brave API key saved unencrypted: {reason}.";   // the row's name since later on 2026-11-07
+    public static string BraveApiKeyPlainWarning(string reason) => $"Web › Metasearch Brave API key saved unencrypted: {reason}.";   // the row's name since later on 2026-11-07
 
     /// <summary>The Hugging Face API key saved plain (2026-12-05), as the other keys say it.</summary>
-    public static string HuggingFaceApiKeyPlainWarning(string reason) => $"Hugging Face API key saved unencrypted: {reason}.";
+    public static string HuggingFaceApiKeyPlainWarning(string reason) => $"HuggingFace › Access token saved unencrypted: {reason}.";
 
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.YouTubeRegion"/> (2026-10-08): no region asked for. Pinned.</summary>
     public const string NoYouTubeRegionLabel = "(any region)";
@@ -3981,7 +3982,7 @@ internal sealed partial class SettingsMenu
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.ComfyUrl"/> (2026-09-24): no server, so no image tool. Pinned.</summary>
     public const string NoComfyUrlLabel = "(not set)";
 
-    /// <summary>How the menu shows an empty <see cref="AppSettingsData.TtsHttpUrl"/> (2026-10-05, the default since then, as ComfyUI URL's). Pinned.</summary>
+    /// <summary>How the menu shows an empty <see cref="AppSettingsData.TtsHttpUrl"/> (2026-10-05, the default since then, as ComfyUI › URL's). Pinned.</summary>
     public const string NoTtsUrlLabel = "(not set)";
 
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.ComfyOutputFolder"/> (2026-09-24): the pictures land in the profile's images folder itself (the working directory until 2026-10-09). Pinned.</summary>
@@ -4073,7 +4074,7 @@ internal sealed partial class SettingsMenu
         {
             if (other != field && string.Equals(PictureFolderKey(value), key, StringComparison.OrdinalIgnoreCase))
             {
-                return PictureFolderShared(FieldName(other));
+                return PictureFolderShared(QualifiedName(other));   // the tab too (2026-12-12): three folder rows read "Output folder"
             }
         }
 
@@ -4166,14 +4167,14 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The checklists' first title-row button (2026-09-29, the user's ask, the Folders pane's <c>collapse all</c> its
     /// model): every row ticked. On Show toolbar, Botchat limited skills, Botchat limited tools, the connection managers, ComfyUI
-    /// workflows offered and Shell code languages. Pinned.
+    /// workflows offered and Shell › Code languages. Pinned.
     /// </summary>
     public const string SelectAllButton = "⊞ select all";
 
     /// <summary>The key that is <see cref="SelectAllButton"/>.</summary>
     public const char SelectAllKey = 'a';
 
-    /// <summary>The checklists' second button (2026-09-29): every row unticked — refused on Shell code languages, where one stays. Pinned.</summary>
+    /// <summary>The checklists' second button (2026-09-29): every row unticked — refused on Shell › Code languages, where one stays. Pinned.</summary>
     public const string SelectNoneButton = "⊠ select none";
 
     /// <summary>The key that is <see cref="SelectNoneButton"/>.</summary>
@@ -4272,7 +4273,7 @@ internal sealed partial class SettingsMenu
         Markup.Escape(Glyphed(ValueGlyph(SettingsField.ShellCommandPolicy, name)) + name.PadRight(5)) + Theme.DimMarkup(Shell.CommandPolicy.Describe(name));
 
     /// <summary>
-    /// The toolbar's glyph for a <c>Shell policy</c> or <c>Shell police</c> value (2026-12-02, the user's ask: the row, its picker and the toolbar's
+    /// The toolbar's glyph for a <c>Shell policy</c> or <c>Shell › Police</c> value (2026-12-02, the user's ask: the row, its picker and the toolbar's
     /// slot show the same one): 🚫 off, 🔒 ask, 🚀 yolo; 🥷 off, 👮 patrol, 🕵️ detective; Shell isolation's 🫧 on, 🦋 off (later that day, with its toolbar
     /// slot). Null for another field or value. The toolbar reads it too
     /// (<c>ChatScreen.ToolbarGlyph</c>), so they can't drift apart. Pure.
@@ -4353,11 +4354,11 @@ internal sealed partial class SettingsMenu
         "Clear all " + total.ToString(CultureInfo.InvariantCulture) + (total == 1 ? " allowed command" : " allowed commands")
         + (session > 0 ? " (" + session.ToString(CultureInfo.InvariantCulture) + " for this session)" : "") + "? Each will ask again.";
 
-    /// <summary>The notice after clear all: <c>Shell allowed commands: all 31 cleared</c>. Pinned.</summary>
+    /// <summary>The notice after clear all: <c>Shell › Allowed commands: all 31 cleared</c>. Pinned.</summary>
     public static string AllowedClearedNotice(int total) => FieldName(SettingsField.ShellCommandAllowed) + ": all " + total.ToString(CultureInfo.InvariantCulture) + " cleared";
 
     /// <summary>
-    /// The notice after an add (2026-12-01): <c>Shell allowed commands: git push added</c>, several joined by commas, and the ones already
+    /// The notice after an add (2026-12-01): <c>Shell › Allowed commands: git push added</c>, several joined by commas, and the ones already
     /// there named after a semicolon. Pinned.
     /// </summary>
     public static string AllowedAddedNotice(IReadOnlyList<string> added, IReadOnlyList<string> already) =>
@@ -4423,7 +4424,7 @@ internal sealed partial class SettingsMenu
     public const string YoloConfirmQuestion = "Change shell policy to yolo (all commands accepted)?";
 
     /// <summary>
-    /// The yes/no asked before <c>Shell police</c> goes from on to off (2026-10-02, the user's ask), on its
+    /// The yes/no asked before <c>Shell › Police</c> goes from on to off (2026-10-02, the user's ask), on its
     /// on/off page wherever that opens — <c>/tools shell police</c> (<c>/police</c> until 2026-10-09) and the picker's P button, Ctrl+Alt+O, the toolbar's officer, the Tools pane's Shell tab; a move
     /// to on never asks; "commands and scripts" since 2026-10-12 (the user's ask: the police check run_command's lines too). Pinned.
     /// </summary>
@@ -4435,13 +4436,13 @@ internal sealed partial class SettingsMenu
     /// <summary>The forbidden-strings list's hint: the top row adds, a string's row removes it. Pinned.</summary>
     public const string ForbiddenKeys = "Enter = add or remove · Esc = back";
 
-    /// <summary>The notice after a string is added: <c>Shell police forbidden: rm -rf added</c>. Pinned.</summary>
+    /// <summary>The notice after a string is added: <c>Shell › Police forbidden: rm -rf added</c>. Pinned.</summary>
     public static string ForbiddenAddedNotice(string entry) => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": " + entry + " added";
 
     /// <summary>The notice when the typed string is in the list already (case and spacing ignored, as the police matches): nothing saved. Pinned.</summary>
     public static string ForbiddenDuplicateNotice(string entry) => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": " + entry + " is already in the list";
 
-    /// <summary>The notice after a string is removed: <c>Shell police forbidden: rm -rf removed</c>. Pinned.</summary>
+    /// <summary>The notice after a string is removed: <c>Shell › Police forbidden: rm -rf removed</c>. Pinned.</summary>
     public static string ForbiddenRemovedNotice(string entry) => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": " + entry + " removed";
 
     /// <summary>
@@ -4468,7 +4469,7 @@ internal sealed partial class SettingsMenu
         ? $"Restore the {defaults} default forbidden strings?"
         : $"Replace the list ({Strings(count)}) with the {defaults} default strings? Any you added are removed.";
 
-    /// <summary>The notice after the defaults are back: <c>Shell police forbidden: 49 defaults restored</c>. Pinned.</summary>
+    /// <summary>The notice after the defaults are back: <c>Shell › Police forbidden: 49 defaults restored</c>. Pinned.</summary>
     public static string ForbiddenRestoredNotice(int defaults) => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": " + defaults.ToString(CultureInfo.InvariantCulture) + " defaults restored";
 
     /// <summary>
@@ -4534,7 +4535,7 @@ internal sealed partial class SettingsMenu
     public static string ForbiddenAlreadyDefaultsNotice => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": already the defaults";
 
     /// <summary>
-    /// The <i>Shell isolation</i> page's button (2026-12-01, the user's pick, the police's shape): removes the profile's container after a yes,
+    /// The <i>Shell › Isolation</i> page's button (2026-12-01, the user's pick, the police's shape): removes the profile's container after a yes,
     /// shown only while there is one and, since 2026-12-03 (the user's pick), isolation is off. <c>🗑️ purge</c> since 2026-12-03 (the user's ask,
     /// one space after the glyph; <c>purge</c> until then), the doctor's purge line's glyph. Pinned.
     /// </summary>
@@ -4649,7 +4650,7 @@ internal sealed partial class SettingsMenu
     /// <summary><see cref="WebToggleKeys"/> with the open-browser button's key, where the screen has a Browser window (later on 2026-10-13). Pinned.</summary>
     public const string WebToggleOpenKeys = "Enter = choose · m = browser mode · o = open browser · Esc = back";
 
-    /// <summary>The notice after a prefix is removed from the allowed list: <c>Shell allowed commands: git push removed</c>. Pinned.</summary>
+    /// <summary>The notice after a prefix is removed from the allowed list: <c>Shell › Allowed commands: git push removed</c>. Pinned.</summary>
     public static string PrefixRemovedNotice(string prefix) => FieldName(SettingsField.ShellCommandAllowed) + ": " + prefix + " removed";
 
     /// <summary>The settings-menu wording for a bad <see cref="SettingsField.GitLibDiffMaxLines"/>. Pinned.</summary>
@@ -4797,7 +4798,7 @@ internal sealed partial class SettingsMenu
         Markup.Escape(name.PadRight(15)) + Theme.DimMarkup(Sessions.SessionShowName.Describe(name));
 
     /// <summary>
-    /// A <c>Session tab title</c> picker row (2026-12-07): the word, then its dim note. Padded to 17, two past <c>profile-session</c>, the longest
+    /// A <c>Sessions › Tab title</c> picker row (2026-12-07): the word, then its dim note. Padded to 17, two past <c>profile-session</c>, the longest
     /// word, so every note starts in one column.
     /// </summary>
     public static string SessionTabTitleLabel(string name) =>
@@ -4823,7 +4824,7 @@ internal sealed partial class SettingsMenu
     public static string TtsSourceLabel(string name) =>
         Markup.Escape(name.PadRight(11)) + Theme.DimMarkup(Speech.TtsSource.Describe(name));
 
-    /// <summary>One row of the <c>Transcript thumbnails</c> picker: <c>off</c> or the size, and its box (padded to nine: <c>fullsize</c> is eight). Pinned.</summary>
+    /// <summary>One row of the <c>Chat › Show thumbnails</c> picker: <c>off</c> or the size, and its box (padded to nine: <c>fullsize</c> is eight). Pinned.</summary>
     public static string TranscriptThumbnailsLabel(string name) =>
         Markup.Escape(name.PadRight(9)) + Theme.DimMarkup(ThumbnailSize.Describe(name));
 
@@ -5033,9 +5034,10 @@ internal sealed partial class SettingsMenu
     public static string OverrideNotice(string overriddenBy) => $"{overriddenBy} still overrides this launch.";
 
     /// <summary>
-    /// The status line after a row is saved: <c>LLM URL: http://…</c>. A row named <c>LLM …</c> wears
+    /// The status line after a row is saved: <c>Server: http://…</c>. A row of the Model tab, or one named <c>LLM …</c>, wears
     /// the LLM's glyph ahead of it (2026-09-22, the user's ask: <c>/server</c>'s URL, model and
-    /// reasoning lines beside the <c>🖥️ LLM:</c> connected line); every other row goes bare. Pinned.
+    /// reasoning lines beside the <c>🖥️ LLM:</c> connected line; the Model tab's rows since 2026-12-12, when they lost their "LLM "); every
+    /// other row goes bare. Pinned.
     /// </summary>
     public static string SavedNotice(SettingsField field, AppSettingsData data, string profileDirectory, string? locatedBrowser = null)
     {
@@ -5045,7 +5047,7 @@ internal sealed partial class SettingsMenu
         }
 
         string name = FieldName(field);
-        string glyph = name.StartsWith("LLM ", StringComparison.Ordinal) ? NoticeGlyphs.Llm : "";
+        string glyph = name.StartsWith("LLM ", StringComparison.Ordinal) || TabFields[(int)SettingsTab.Llm].Contains(field) ? NoticeGlyphs.Llm : "";
         return $"{glyph}{name}: {FieldValue(field, data, profileDirectory, locatedBrowser)}";
     }
 
@@ -5057,7 +5059,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// <see cref="ShowAsync(CancellationToken)"/> for a pane opened while a reply runs
     /// (<paramref name="midTurn"/>): the rows whose change would reconnect a session (LLM, TTS,
-    /// STT), switch the profile, move the working directory or reshape the history (<c>LLM offer tools</c>)
+    /// STT), switch the profile, move the working directory or reshape the history (<c>Model › Offer tools</c>)
     /// are refused with <see cref="NotWhileReplyRunsNotice"/> on the status line (<see cref="RefusedMidTurn"/>),
     /// so the result never carries a flag the screen would act on mid-turn; the other rows edit as ever.
     /// <paramref name="open"/> (2026-09-30) starts on that row's tab with the cursor on it and runs its edit at once, as Enter
@@ -5151,7 +5153,7 @@ internal sealed partial class SettingsMenu
 
                 if (field == SettingsField.Profile)
                 {
-                    if (await PickProfileAsync(Crumb(FieldName(SettingsField.Profile)), SwitchKeys, close: false, cancellationToken).ConfigureAwait(false))
+                    if (await PickProfileAsync(Crumb(QualifiedName(SettingsField.Profile)), SwitchKeys, close: false, cancellationToken).ConfigureAwait(false))
                     {
                         changes |= SettingsChanges.Profile;
                     }
@@ -5169,7 +5171,7 @@ internal sealed partial class SettingsMenu
                     continue;   // a shown-only row (2026-12-04): Enter does nothing either
                 }
 
-                // A group's row picks under its crumb (2026-10-10, /tools' groups' shape): Settings › Client › LLM reasoning. The pane's
+                // A group's row picks under its crumb (2026-10-10, /tools' groups' shape): Settings › Client › Model › Reasoning. The pane's
                 // tabbed page only: the flat list has no tabs, and its tab 0 is the Client group since later that day.
                 string root = Root;
                 Root = page.Tabs is not null && GroupCrumb((SettingsTab)tab) is var crumb && crumb != Title ? crumb : root;
@@ -5438,8 +5440,8 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The settings list as the pane shows it: the <see cref="TabFields"/> under the <see cref="TabTitles"/> strip, each tab padded to its own column, opened on
     /// <paramref name="tab"/> (a <see cref="SettingsTab"/>). Since 2026-10-10 (the user's pick) the strip is <see cref="StripTitles"/>: since 2026-12-06 four groups,
-    /// Client, Local, Frontier and Agents (the six server tabs under Servers and TTS and STT under Voice until then), and Botchat a plain tab after
-    /// them since 2026-12-07 (a one-tab entry, drawn as a <see cref="Leaf"/> with no sub-strip), the groups' tabs on the second strip
+    /// Client, Local, Frontier and Agents (the six server tabs under Servers and TTS and STT under Voice until then; Botchat a plain tab after them from
+    /// 2026-12-07 until 2026-12-12, under Agents since; a one-tab entry would still draw as a <see cref="Leaf"/> with no sub-strip), the groups' tabs on the second strip
     /// (<see cref="MenuTab.SubTabs"/>, <c>/tools</c>' groups' shape), each with its own band, the group's badge counting all of theirs; a group not opened
     /// on shows the sub-tab it was left on (<see cref="_stripSubs"/>).
     /// </summary>
@@ -5489,7 +5491,8 @@ internal sealed partial class SettingsMenu
         string? located = _locateBrowser("");
         // Short names (2026-10-04) only where every row carries the tab's title: a tab of /settings' own, never a /tools one,
         // whose "Web tools" or "Ask user" would be left a bare "Tools" or "User".
-        string? shortTab = shortNames && !KeepsWholeNames(title) && fields.All(f => RowName(f, title) != FieldName(f)) ? title : null;
+        // A tab that trims each row it can (2026-12-12, TrimsEachRow: Anthropic's API rows) needs no such rule; its other rows are drawn whole.
+        string? shortTab = shortNames && !KeepsWholeNames(title) && (TrimsEachRow(title) || fields.All(f => RowName(f, title) != FieldName(f))) ? title : null;
         int width = LabelWidthOf(fields, shortTab);
         var rows = new List<string>(fields.Count + (sections?.Count ?? 0));
         HashSet<int>? headings = null;
@@ -5530,7 +5533,7 @@ internal sealed partial class SettingsMenu
         _ => null,
     };
 
-    /// <summary>A row as a plain line, for a console without the pane: <c>Web browser mode: chromium</c> (the <see cref="SavedNotice"/> shape). The seam <see cref="ToolsMenu"/> prints its settings tabs through.</summary>
+    /// <summary>A row as a plain line, for a console without the pane: <c>Web › Browser mode: chromium</c> (the <see cref="SavedNotice"/> shape). The seam <see cref="ToolsMenu"/> prints its settings tabs through.</summary>
     internal string PlainRow(SettingsField field, AppSettingsData saved) =>
         FieldName(field) + ": " + (EmbeddedValue(field, saved) is { } embedded ? Markup.Remove(embedded) : FieldValue(field, saved, _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null));
 
@@ -5710,11 +5713,18 @@ internal sealed partial class SettingsMenu
         return _input.ReadAsync(initial, remember: false, allowEmpty: allowEmpty, cancellationToken: cancellationToken, escapeCancels: true);
     }
 
+    /// <summary>A blank <c>Model › Model ID</c> as the row shows it, and the picker's first row that clears it (2026-12-12): the server's first listed model. Pinned.</summary>
+    public const string FirstListedLabel = "(first listed)";
+
     /// <summary>
     /// <c>/model</c>: sets <paramref name="requestedId"/> directly when given, otherwise lists the
     /// server's models and lets the user pick. Returns true when the saved model changed.
     /// </summary>
-    public async Task<bool> PickModelAsync(LlmSession session, string requestedId, CancellationToken cancellationToken)
+    /// <param name="firstListedRow">
+    /// A first row <see cref="FirstListedLabel"/> that clears the saved id (2026-12-12, the user's ask: <c>Model › Model ID</c>'s Enter opens this picker,
+    /// and the blank the typed edit allowed stays a choice there); <c>/model</c>'s own list has none.
+    /// </param>
+    public async Task<bool> PickModelAsync(LlmSession session, string requestedId, CancellationToken cancellationToken, bool firstListedRow = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (!string.IsNullOrWhiteSpace(requestedId))
@@ -5736,7 +5746,7 @@ internal sealed partial class SettingsMenu
         }
 
         string current = session.ShownModelId ?? _settings.Current.LlmModel;   // the unloaded model too (2026-11-16, the review's #19)
-        return await PickModelFromListAsync(listed.Value, current, cancellationToken, session.Endpoint?.BaseUrl).ConfigureAwait(false);
+        return await PickModelFromListAsync(listed.Value, current, cancellationToken, session.Endpoint?.BaseUrl, firstListedRow).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -5750,7 +5760,7 @@ internal sealed partial class SettingsMenu
     /// server does not list it; with no model in use (a server just picked) the cursor opens on the one the server lists first,
     /// so Enter still takes its default. On the pane the list filters as it is typed (<see cref="PickFilteredModelAsync"/>).</para>
     /// </summary>
-    public async Task<bool> PickModelFromListAsync(ProbeResult listed, string current, CancellationToken cancellationToken, Uri? baseUrl = null)
+    public async Task<bool> PickModelFromListAsync(ProbeResult listed, string current, CancellationToken cancellationToken, Uri? baseUrl = null, bool firstListedRow = false)
     {
         ArgumentNullException.ThrowIfNull(current);
         if (!CanShowMenus())
@@ -5767,7 +5777,18 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        return SaveModelChoice(await ChooseModelFromListAsync(ids, cursor, cancellationToken, notes: ModelNotes(listed, baseUrl)).ConfigureAwait(false));
+        if (!firstListedRow)
+        {
+            return SaveModelChoice(await ChooseModelFromListAsync(ids, cursor, cancellationToken, notes: ModelNotes(listed, baseUrl)).ConfigureAwait(false));
+        }
+
+        // The settings row's picker (2026-12-12): (first listed) first, the blank saved id's row; its pick clears the id, a change only when one was saved.
+        var notes = ModelNotes(listed, baseUrl);
+        List<string> rows = [FirstListedLabel, .. ids];
+        bool blank = string.IsNullOrWhiteSpace(_settings.Current.LlmModel);
+        int at = blank ? 0 : cursor + 1;
+        string? picked = await ChooseModelFromListAsync(rows, at, cancellationToken, notes: id => id == FirstListedLabel ? null : notes?.Invoke(id)).ConfigureAwait(false);
+        return picked == FirstListedLabel ? (blank ? Unchanged() : SaveModel("")) : SaveModelChoice(picked);
     }
 
     /// <summary>
@@ -6060,7 +6081,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// Which list <see cref="PickServerAsync"/> shows (2026-12-10, review #46): bare <c>/server</c> and <c>LLM URL</c>'s picker (every extra row),
+    /// Which list <see cref="PickServerAsync"/> shows (2026-12-10, review #46): bare <c>/server</c> and <c>Model › Server</c>'s picker (every extra row),
     /// <c>/server embedded</c> (the empty Embedded row and the settings row, both about embedded models) or <c>/server docker</c> (none).
     /// </summary>
     public enum ServerListKind
@@ -6318,6 +6339,14 @@ internal sealed partial class SettingsMenu
                 var buttons = rowButtons.Count == 0 ? null
                     : page.ButtonsAt is null ? rowButtons.Select(b => b with { Hidden = true }).ToList()
                     : rowButtons;
+                // The embedded-only list (2026-12-12, the user's ask: the KV/budget and filter rows scrolled off with the models): every row over the first
+                // model holds still, the models scrolling under them. Only when none of them is a stop; never the headed /server picker, whose
+                // button row sits mid-list under the Embedded heading.
+                if (!headed && !noMatch && page.ButtonsAt is not null && groups[1].Count > 0
+                    && ruled.RowOf(order.IndexOf(groups[1][0])) is int firstModel && firstModel > 0 && Enumerable.Range(0, firstModel).All(r => !page.IsStop(r)))
+                {
+                    page = page with { PinnedRows = firstModel };
+                }
                 if (!order.Contains(cursor) && shown.Count > 0)
                 {
                     // The cursor's row gone (a typed filter set it to -1, a button dropped it: 2026-12-06, review #40): the server in use when
@@ -6917,6 +6946,13 @@ internal sealed partial class SettingsMenu
             return await EditLlmServersAsync(cancellationToken).ConfigureAwait(false) && ServerInUse() != before;
         }
 
+        if (field == SettingsField.LlmModel && ModelPickerRun is { } modelPicker)
+        {
+            // Enter opens /model's picker (2026-12-12, the user's ask: hardly anyone types a model id), (first listed) first; a pick saved
+            // reconnects as the pane closes, as Server's does. /model <id> still takes one typed.
+            return await modelPicker(cancellationToken).ConfigureAwait(false);
+        }
+
         if (field == SettingsField.LlmUrl && ServerPickerRun is { } serverPicker)
         {
             // Enter opens /server's picker (2026-12-09, Item #6, the user's call) over the pane; a pick saved reconnects as the pane closes.
@@ -7302,7 +7338,7 @@ internal sealed partial class SettingsMenu
         {
             // The user line's style (2026-10-04): MemoryMode's picker shape, each row its hint.
             var names = UI.UserLineStyle.Names;
-            var styles = new MenuPage(Crumb(FieldName(field)), names.Select(n => Markup.Escape(n.PadRight(8)) + Theme.DimMarkup(UI.UserLineStyle.Describe(n))).ToList(), PickKeys);
+            var styles = new MenuPage(Crumb(QualifiedName(field)), names.Select(n => Markup.Escape(n.PadRight(8)) + Theme.DimMarkup(UI.UserLineStyle.Describe(n))).ToList(), PickKeys);
             if (await PickAsync(styles, Math.Max(0, Array.IndexOf(names, saved.UserLineStyle)), cancellationToken).ConfigureAwait(false) is not { } index
                 || string.Equals(names[index], saved.UserLineStyle, StringComparison.Ordinal))
             {
@@ -8687,7 +8723,7 @@ internal sealed partial class SettingsMenu
         }
 
         // The secondary picker's "(none)" sits at row 0: Backspace jumps there, Enter still saves.
-        var page = new MenuPage(Crumb(FieldName(field)), voices.Select(Markup.Escape).ToList(), secondary ? NoneKeys : PickKeys)
+        var page = new MenuPage(Crumb(QualifiedName(field)), voices.Select(Markup.Escape).ToList(), secondary ? NoneKeys : PickKeys)
         {
             BackspaceRow = secondary ? 0 : null,
         };
@@ -8743,7 +8779,7 @@ internal sealed partial class SettingsMenu
 
         var matched = Speech.VoicePresets.Match(presets, saved);
         int start = matched is null ? 0 : IndexOf(presets, matched);
-        var page = new MenuPage(Crumb(FieldName(SettingsField.TtsVoicePreset)), PresetRows(presets).Select(Markup.Escape).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.TtsVoicePreset)), PresetRows(presets).Select(Markup.Escape).ToList(), PickKeys);
         Action<int>? highlighted = PreviewWanted(saved)
             ? row => QueuePreview(_speech.RequestFor(saved), VoiceMix.Spec(presets[row].Voice, presets[row].Voice2, presets[row].Mix), presets[row].Speed, cancellationToken)
             : null;
@@ -8846,7 +8882,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The settings row's reasoning picker: the five levels as a second level of the pane, opened on the saved one. Never falls back to typing.</summary>
     private async Task<bool> PickReasoningAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.LlmReasoning)), ReasoningRows(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.LlmReasoning)), ReasoningRows(), PickKeys);
         int? picked = await PickAsync(page, ReasoningCursor(saved.LlmReasoning), cancellationToken).ConfigureAwait(false);
         return picked is { } index ? SaveReasoning(Llm.ReasoningLevel.Levels[index]) : Unchanged();
     }
@@ -8904,7 +8940,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The Claude-permissions picker under the settings list: one <see cref="ClaudePermissionLabel"/> row per <see cref="Claude.ClaudePermission.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickClaudePermissionsAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ClaudeCodePermissions)), Claude.ClaudePermission.Names.Select(ClaudePermissionLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ClaudeCodePermissions)), Claude.ClaudePermission.Names.Select(ClaudePermissionLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Claude.ClaudePermission.Names, saved.ClaudeCodePermissions), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -8917,12 +8953,12 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The Claude-effort picker under the settings list (<c>Claude Code command effort</c>; <c>Claude Code advisor tool effort</c>'s too
+    /// The Claude-effort picker under the settings list (<c>Anthropic › /claude command › Effort</c>; <c>Claude Code advisor tool effort</c>'s too
     /// until 2026-10-10): <see cref="ClaudeDefaultLabel"/> first (the CLI's default), then <c>--effort</c>'s words; the saved one under the cursor.
     /// </summary>
     private async Task<bool> PickClaudeEffortAsync(string saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ClaudeCodeEffort)), Claude.ClaudeEffort.Names.Select(name => ClaudeEffortLabel(name)).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ClaudeCodeEffort)), Claude.ClaudeEffort.Names.Select(name => ClaudeEffortLabel(name)).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(Claude.ClaudeEffort.Names, saved.Trim().ToLowerInvariant())), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -8950,7 +8986,7 @@ internal sealed partial class SettingsMenu
         int cursor = string.IsNullOrWhiteSpace(current) ? 0
             : Claude.ClaudeModels.AliasOf(current) is { } alias ? 1 + Array.IndexOf(Claude.ClaudeModels.Aliases, alias)
             : other;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ClaudeCodeModel)), rows, PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ClaudeCodeModel)), rows, PickKeys);
         int? picked = await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -8971,7 +9007,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickHomeAssistantPolicyAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = HomeAssistant.HaPolicy.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.HomeAssistantActionPolicy)), names.Select(HomeAssistantPolicyLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.HomeAssistantActionPolicy)), names.Select(HomeAssistantPolicyLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, HomeAssistant.HaPolicy.Resolve(saved.HomeAssistantActionPolicy))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -8987,7 +9023,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickPrintPolicyAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = Printing.PrintPolicy.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.PrintActionPolicy)), names.Select(PrintPolicyLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.PrintActionPolicy)), names.Select(PrintPolicyLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, Printing.PrintPolicy.Resolve(saved.PrintActionPolicy))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9003,7 +9039,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickPdfEngineAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = Pdf.PdfEngine.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.PdfEngine)), names.Select(PdfEngineLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.PdfEngine)), names.Select(PdfEngineLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, Pdf.PdfEngine.Resolve(saved.PdfEngine))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9019,7 +9055,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickImageEditMetadataAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = Images.ImageWords.MetadataNames;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ImageEditMetadata)), names.Select(ImageEditMetadataLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ImageEditMetadata)), names.Select(ImageEditMetadataLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, Images.ImageWords.MetadataName(saved.ImageEditMetadata))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9035,7 +9071,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickImageEditModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = Images.ImageWords.EditModeNames;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ImageEditMode)), names.Select(ImageEditModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ImageEditMode)), names.Select(ImageEditModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, Images.ImageWords.EditModeName(saved.ImageEditMode))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9078,7 +9114,7 @@ internal sealed partial class SettingsMenu
             rows.Add(Theme.DimMarkup(Monitors.MonitorText.NoSetupsForProfile));
         }
 
-        var page = new MenuPage(Crumb(FieldName(SettingsField.MonitorProfileSetup)), rows, PickKeys) { Headings = headings.Count > 0 ? headings : null };
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.MonitorProfileSetup)), rows, PickKeys) { Headings = headings.Count > 0 ? headings : null };
         int at = Math.Max(0, names.FindIndex(n => string.Equals(n, current, StringComparison.OrdinalIgnoreCase)));
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= names.Count)
@@ -9103,7 +9139,7 @@ internal sealed partial class SettingsMenu
         }
 
         var rows = names.Select(name => PrinterRow(name, printers)).ToList();
-        var page = new MenuPage(Crumb(FieldName(SettingsField.PrintDefaultPrinter)), rows, PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.PrintDefaultPrinter)), rows, PickKeys);
         int at = Math.Max(0, names.FindIndex(n => string.Equals(n, current, StringComparison.OrdinalIgnoreCase)));
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
@@ -9134,7 +9170,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// <c>Home Assistant test connection</c> (2026-09-28): the server's version and place with the URL and token as saved, or
+    /// <c>HomeAssistant › Test connection</c> (2026-09-28): the server's version and place with the URL and token as saved, or
     /// the failure, as the status line. Nothing is saved.
     /// </summary>
     private async Task<bool> TestHomeAssistantAsync(CancellationToken cancellationToken)
@@ -9153,7 +9189,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// <c>Home Assistant API key</c> (2026-09-28): a masked slot on the pane (<see cref="UI.InputLine"/>'s <c>mask</c>), the token
+    /// <c>HomeAssistant › API key</c> (2026-09-28): a masked slot on the pane (<see cref="UI.InputLine"/>'s <c>mask</c>), the token
     /// never put back on the line — typing replaces it, empty clears it — then encrypted for this Windows user before it reaches
     /// the file (<see cref="HomeAssistant.HaSession.Protect"/>); where DPAPI fails, kept as typed and said so.
     /// </summary>
@@ -9221,7 +9257,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The compact-type picker under the settings list: one <see cref="CompactTypeLabel"/> row per <see cref="Llm.CompactType.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickCompactTypeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.LlmCompactType)), Llm.CompactType.Names.Select(CompactTypeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.LlmCompactType)), Llm.CompactType.Names.Select(CompactTypeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Llm.CompactType.Names, saved.LlmCompactType), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9236,7 +9272,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The tool-compact-type picker under the settings list: one <see cref="ToolCompactTypeLabel"/> row per <see cref="Llm.ToolCompactType.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickToolCompactTypeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.LlmToolCompactType)), Llm.ToolCompactType.Names.Select(ToolCompactTypeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.LlmToolCompactType)), Llm.ToolCompactType.Names.Select(ToolCompactTypeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Llm.ToolCompactType.Names, saved.LlmToolCompactType), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9251,7 +9287,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The @-mention-folder-mode picker under the settings list: one <see cref="MentionFolderModeLabel"/> row per <see cref="Files.MentionFolderMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickMentionFolderModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.FileMentionFolderMode)), Files.MentionFolderMode.Names.Select(MentionFolderModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.FileMentionFolderMode)), Files.MentionFolderMode.Names.Select(MentionFolderModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Files.MentionFolderMode.Names, saved.FileMentionFolderMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9266,7 +9302,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The file-browser-mode picker under the settings list (2026-09-21): one <see cref="FileBrowserModeLabel"/> row per <see cref="Files.FileBrowserMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickFileBrowserModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.FileBrowserMode)), Files.FileBrowserMode.Names.Select(FileBrowserModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.FileBrowserMode)), Files.FileBrowserMode.Names.Select(FileBrowserModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Files.FileBrowserMode.Names, saved.FileBrowserMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9281,7 +9317,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The skill-compact-mode picker under the settings list: one <see cref="SkillCompactModeLabel"/> row per <see cref="Skills.SkillCompactMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickSkillCompactModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.SkillCompactMode)), Skills.SkillCompactMode.Names.Select(SkillCompactModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SkillCompactMode)), Skills.SkillCompactMode.Names.Select(SkillCompactModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Skills.SkillCompactMode.Names, saved.SkillCompactMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9296,7 +9332,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The session-naming-mode picker under the settings list: one <see cref="SessionNamingModeLabel"/> row per <see cref="Sessions.SessionNamingMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickSessionNamingModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.SessionNamingMode)), Sessions.SessionNamingMode.Names.Select(SessionNamingModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SessionNamingMode)), Sessions.SessionNamingMode.Names.Select(SessionNamingModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Sessions.SessionNamingMode.Names, saved.SessionNamingMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9311,7 +9347,7 @@ internal sealed partial class SettingsMenu
     /// <summary>A picker of words under the settings list (2026-11-25, the Private run's two): one <paramref name="label"/> row per word, the saved one under the cursor.</summary>
     private async Task<bool> PickWordAsync(SettingsField field, string[] names, Func<string, string> label, string saved, Action<AppSettingsData, string> set, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(field)), names.Select(label).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(field)), names.Select(label).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.FindIndex(names, n => string.Equals(n, saved?.Trim(), StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9326,7 +9362,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The session-show-name picker under the settings list: one <see cref="SessionShowNameLabel"/> row per <see cref="Sessions.SessionShowName.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickSessionShowNameAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.SessionShowName)), Sessions.SessionShowName.Names.Select(SessionShowNameLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SessionShowName)), Sessions.SessionShowName.Names.Select(SessionShowNameLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Sessions.SessionShowName.Names, saved.SessionShowName), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9341,7 +9377,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The cooldown-mode picker under the settings list: one <see cref="ReflectionCooldownModeLabel"/> row per <see cref="Skills.ReflectionCooldownMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickReflectionCooldownModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ReflectionCooldownMode)), Skills.ReflectionCooldownMode.Names.Select(ReflectionCooldownModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ReflectionCooldownMode)), Skills.ReflectionCooldownMode.Names.Select(ReflectionCooldownModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Skills.ReflectionCooldownMode.Names, saved.ReflectionCooldownMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9360,7 +9396,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The reflection-mode picker under the settings list: one <see cref="ReflectionModeLabel"/> row per <see cref="Skills.ReflectionMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickReflectionModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ReflectionMode)), Skills.ReflectionMode.Names.Select(ReflectionModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ReflectionMode)), Skills.ReflectionMode.Names.Select(ReflectionModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(Skills.ReflectionMode.Names, saved.ReflectionMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9376,14 +9412,14 @@ internal sealed partial class SettingsMenu
     public static string ReflectionConfirmModeLabel(string name) =>
         Markup.Escape(name.PadRight(6)) + Theme.DimMarkup(Skills.ReflectionConfirmMode.Describe(name));   // fourteen until the confirm- prefix went (2026-10-13)
 
-    /// <summary>A <c>Ralph loop reviewer</c> choice and its hint (2026-10-18). Pinned.</summary>
+    /// <summary>A <c>Plans › Reviewer</c> choice and its hint (2026-10-18). Pinned.</summary>
     public static string RalphReviewerLabel(string name) =>
         Markup.Escape(name.PadRight(8)) + Theme.DimMarkup(Plans.RalphReviewerMode.Describe(name));
 
     /// <summary>The Ralph loop's reviewer picker (2026-10-18), the confirm mode's shape.</summary>
     private async Task<bool> PickRalphReviewerAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.RalphLoopReviewer)), Plans.RalphReviewerMode.Names.Select(RalphReviewerLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.RalphLoopReviewer)), Plans.RalphReviewerMode.Names.Select(RalphReviewerLabel).ToList(), PickKeys);
         int at = Plans.RalphReviewerMode.TryParse(saved.RalphLoopReviewer, out var current) ? (int)current : (int)Plans.RalphReviewer.Any;
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= Plans.RalphReviewerMode.Names.Length)
@@ -9399,7 +9435,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The confirm-mode picker under the settings list: one <see cref="ReflectionConfirmModeLabel"/> row per <see cref="Skills.ReflectionConfirmMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickReflectionConfirmModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ReflectionConfirmMode)), Skills.ReflectionConfirmMode.Names.Select(ReflectionConfirmModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ReflectionConfirmMode)), Skills.ReflectionConfirmMode.Names.Select(ReflectionConfirmModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(Skills.ReflectionConfirmMode.Names, saved.ReflectionConfirmMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9414,7 +9450,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The reflection-reasoning picker under the settings list: one <see cref="ReflectionReasoningLabel"/> row per <see cref="Skills.ReflectionReasoning.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickReflectionReasoningAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ReflectionReasoning)), Skills.ReflectionReasoning.Names.Select(ReflectionReasoningLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ReflectionReasoning)), Skills.ReflectionReasoning.Names.Select(ReflectionReasoningLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Skills.ReflectionReasoning.Names, saved.ReflectionReasoning), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -9431,7 +9467,7 @@ internal sealed partial class SettingsMenu
     /// the toolbar's officer until 2026-12-01, when they landed on the row) — the page its row's Enter opens, under whatever <see cref="Root"/> the caller set.
     /// Police going off asks <see cref="PoliceOffConfirmQuestion"/> on the same pane first (2026-10-02). The police's page carried a strings
     /// button from 2026-10-03 until 2026-12-01 (the user's ask: the Shell tab's row opens that list); it is a plain on/off now. The Web tools page
-    /// carries <see cref="WebModeButtons"/> (2026-10-04, the user's ask): M steps <c>Web browser mode</c> at once (later on 2026-10-13), and O opens the Browser window, wherever
+    /// carries <see cref="WebModeButtons"/> (2026-10-04, the user's ask): M steps <c>Web › Browser mode</c> at once (later on 2026-10-13), and O opens the Browser window, wherever
     /// the page opens — the toolbar's 🌐, <c>/tools web</c>, the Web tab's row. True when the value (or the browser mode) changed.
     /// </summary>
     internal Task<bool> EditToggleAsync(SettingsField field, CancellationToken cancellationToken) =>
@@ -9661,7 +9697,7 @@ internal sealed partial class SettingsMenu
             while (true)
             {
                 var view = await openView().ConfigureAwait(false);
-                var page = new MenuPage(Crumb(FieldName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], view.CanPurge ? IsolationToggleKeys : PickKeys)
+                var page = new MenuPage(Crumb(QualifiedName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], view.CanPurge ? IsolationToggleKeys : PickKeys)
                 {
                     Footer = (_, _) => new MenuFooter(string.Join('\n', view.Lines())) { KeepLines = true },
                     FooterRows = IsolationFooterRows,
@@ -9685,7 +9721,7 @@ internal sealed partial class SettingsMenu
         {
             // The Docker tools page carries the manage button (2026-10-11, the user's ask, the police's shape): the bare /docker's
             // container list, then the page again; a logs pick there backs the whole stack out (its line run at the idle line).
-            var docker = new MenuPage(Crumb(FieldName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], DockerToolsKeys);
+            var docker = new MenuPage(Crumb(QualifiedName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], DockerToolsKeys);
             int cursor = was ? 0 : 1;
             while (true)
             {
@@ -9708,7 +9744,7 @@ internal sealed partial class SettingsMenu
             // it shown. The open-browser button (later on 2026-10-13, where the screen has a Browser window) opens it on the home page,
             // the page staying and nothing saved.
             var open = OpenBrowser;
-            var web = new MenuPage(Crumb(FieldName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], !_pane.Enabled ? PickKeys : open is null ? WebToggleKeys : WebToggleOpenKeys);
+            var web = new MenuPage(Crumb(QualifiedName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], !_pane.Enabled ? PickKeys : open is null ? WebToggleKeys : WebToggleOpenKeys);
             int cursor = was ? 0 : 1;
             while (true)
             {
@@ -9741,7 +9777,7 @@ internal sealed partial class SettingsMenu
             // layer there is no button (the screen leaves both callbacks null). Live, snap and screen came on 2026-10-05 (the user's
             // ask), each run as its chord would be in a pane (CameraChord): live toggles its window with the page open, snap and
             // screen close the pane for the screen to run them, so the picture attaches at the idle line.
-            var title = Crumb(FieldName(field));
+            var title = Crumb(QualifiedName(field));
             int cursor = was ? 0 : 1;
             while (true)
             {
@@ -9791,7 +9827,7 @@ internal sealed partial class SettingsMenu
         {
             // The ComfyUI, SQL, Oracle, MySQL, SQLite, PostgreSQL and UNC pages carry the offered button (2026-10-05, the user's ask,
             // the police's shape): the row's own checklist, then the page again with the count read afresh.
-            var page = new MenuPage(Crumb(FieldName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], OfferedToggleKeys);
+            var page = new MenuPage(Crumb(QualifiedName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], OfferedToggleKeys);
             int cursor = was ? 0 : 1;
             while (true)
             {
@@ -9819,7 +9855,7 @@ internal sealed partial class SettingsMenu
             // The File, Print, Screen capture, Obsidian, YouTube and Advisors enabled pages carry their settings' buttons (2026-10-09,
             // the user's ask, the offered button's shape; Advisors' on 2026-10-12): the setting's own editor, then the page again with
             // the values read afresh.
-            var page = new MenuPage(Crumb(FieldName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], SettingButtonKeys(settingButtons));
+            var page = new MenuPage(Crumb(QualifiedName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], SettingButtonKeys(settingButtons));
             int cursor = was ? 0 : 1;
             while (true)
             {
@@ -9843,7 +9879,7 @@ internal sealed partial class SettingsMenu
         }
         else
         {
-            var page = new MenuPage(Crumb(FieldName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], PickKeys);
+            var page = new MenuPage(Crumb(QualifiedName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], PickKeys);
             picked = await PickAsync(page, was ? 0 : 1, cancellationToken).ConfigureAwait(false);
         }
 
@@ -9925,20 +9961,20 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// Asked when <c>Shell isolation</c> is turned on here (2026-11-30): the screen marks the grants notice shown for the run and answers whether
+    /// Asked when <c>Shell › Isolation</c> is turned on here (2026-11-30): the screen marks the grants notice shown for the run and answers whether
     /// grants happen on this system (2026-12-03, the review's #49/#79: Windows' containers only; a Mac's Seatbelt grants nothing, and with no
     /// backend nothing runs). Unset (tests, headless): true.
     /// </summary>
     public Func<bool>? IsolationTurnedOn { get; set; }
 
     /// <summary>
-    /// Whether turning <paramref name="field"/> (Shell isolation) on here says the grants notice: not while a flag or variable decides it
+    /// Whether turning <paramref name="field"/> (Shell › Isolation) on here says the grants notice: not while a flag or variable decides it
     /// (2026-12-03, the review's #49: the save isn't in force), and only where grants happen (<see cref="IsolationTurnedOn"/>, which also marks it shown).
     /// </summary>
     private bool IsolationNoticeDue(SettingsField field) => _overriddenBy(field) is null && (IsolationTurnedOn?.Invoke() ?? true);
 
     /// <summary>
-    /// The <i>Shell isolation</i> page's status (2026-12-01, the screen's: the status read off its thread, the size walked in the background);
+    /// The <i>Shell › Isolation</i> page's status (2026-12-01, the screen's: the status read off its thread, the size walked in the background);
     /// null for a plain on/off page (tests, headless).
     /// </summary>
     public Func<Task<Shell.ShellIsolationView>>? OpenIsolationView { get; set; }
@@ -10446,7 +10482,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The TTS-source picker under the settings list: one <see cref="TtsSourceLabel"/> row per <see cref="Speech.TtsSource.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickTtsSourceAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.TtsSource)), Speech.TtsSource.Names.Select(TtsSourceLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.TtsSource)), Speech.TtsSource.Names.Select(TtsSourceLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Speech.TtsSource.Names, saved.TtsSource), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -10462,7 +10498,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickEmbeddedBackendAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = NeonSidekick.EmbeddedLlm.EmbeddedBackends.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.EmbeddedBackend)), names.Select(EmbeddedBackendLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.EmbeddedBackend)), names.Select(EmbeddedBackendLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.EmbeddedBackend, StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -10545,7 +10581,7 @@ internal sealed partial class SettingsMenu
             List<string> rows = shown.Count > 0 ? [.. shown.Select(i => labels[i])]
                 : text.Length > 0 ? [MenuFilter.NoMatchRow(text)] : [Theme.DimMarkup(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch)];
             int legendAt = block.Count + rows.Count;
-            var page = new MenuPage(Crumb(FieldName(SettingsField.EmbeddedModels)), [.. block, .. rows, .. legend], MenuFilter.HintBeforeEsc(EmbeddedModelsKeys, text))
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.EmbeddedModels)), [.. block, .. rows, .. legend], MenuFilter.HintBeforeEsc(EmbeddedModelsKeys, text))
             {
                 Placeholder = shown.Count == 0,
                 Filter = paned ? text : null,
@@ -10608,7 +10644,7 @@ internal sealed partial class SettingsMenu
 
             // The model page (2026-12-09, Item #19): one page for the catalog and /hf; a model handed over or a jump closes the pane.
             var model = embedded.Catalog[cursor];
-            string CrumbOf(NeonSidekick.EmbeddedLlm.EmbeddedModel m) => Crumb(FieldName(SettingsField.EmbeddedModels)) + " › " + m.Display + " " + m.Quant;
+            string CrumbOf(NeonSidekick.EmbeddedLlm.EmbeddedModel m) => Crumb(QualifiedName(SettingsField.EmbeddedModels)) + " › " + m.Display + " " + m.Quant;
             var catalogBefore = embedded.Catalog;
             if (await ModelPageAsync(embedded, model, ModelPageView.Catalog, CrumbOf(model), cancellationToken,
                 fit: (marks.Fit, marks.Context is { } pageCell ? m => pageCell(EmbeddedCatalogRow(m)) : null), crumbOf: CrumbOf).ConfigureAwait(false) == ModelPageEnd.Closed)
@@ -10639,7 +10675,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The catalog's Remove (2026-09-29; the download stop and the LLM clear later that day, the user's ask): after a yes to
     /// <paramref name="question"/>, a download of the model under way is stopped (<see cref="BeforeEmbeddedRemove"/>), the
-    /// folder goes (the service stops a server that has it loaded first), and when the saved LLM URL and model named it they
+    /// folder goes (the service stops a server that has it loaded first), and when the saved Model › Server and model named it they
     /// are cleared — <see cref="EmbeddedLlmClearedNotice"/> — so no connect looks for a model that is gone. The model in use
     /// is refused while a reply runs: its server is the one answering.
     /// </summary>
@@ -10684,7 +10720,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>The notice when the removed model was the saved LLM (2026-09-29): URL and model cleared. Pinned.</summary>
-    public const string EmbeddedLlmClearedNotice = "It was the saved LLM, so LLM URL and LLM model are cleared; pick another in /server.";
+    public const string EmbeddedLlmClearedNotice = "It was the saved LLM, so Model › Server and Model › Model ID are cleared; pick another in /server.";
 
     /// <summary>A partly downloaded model's removal row (2026-09-29, the user's ask). Pinned.</summary>
     public const string RemovePartialRow = "Remove (the partial download)";
@@ -10989,7 +11025,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The browser-mode picker under the settings list: one <see cref="BrowserModeLabel"/> row per <see cref="Web.BrowserMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickBrowserModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.WebBrowserMode)), Web.BrowserMode.Names.Select(BrowserModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebBrowserMode)), Web.BrowserMode.Names.Select(BrowserModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Web.BrowserMode.Names, saved.WebBrowserMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11005,7 +11041,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickBotcheckWindowAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = Web.BotcheckWindow.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.WebBrowserBotcheckWindow)), names.Select(BotcheckWindowLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebBrowserBotcheckWindow)), names.Select(BotcheckWindowLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.WebBrowserBotcheckWindow)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11022,7 +11058,7 @@ internal sealed partial class SettingsMenu
     {
         var names = Viewer.BrowserPrivacy.Names;
         string current = Viewer.BrowserPrivacy.TryParse(saved.BrowserPrivacy, out var kind) ? Viewer.BrowserPrivacy.Name(kind) : Viewer.BrowserPrivacy.Default;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.BrowserPrivacy)), names.Select(BrowserPrivacyLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.BrowserPrivacy)), names.Select(BrowserPrivacyLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11039,7 +11075,7 @@ internal sealed partial class SettingsMenu
     {
         var names = Web.OpenLinksIn.Names;
         string current = Web.OpenLinksIn.TryParse(saved.WebOpenLinksIn, out var kind) ? Web.OpenLinksIn.Name(kind) : Web.OpenLinksIn.Default;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.WebOpenLinksIn)), names.Select(WebOpenLinksInLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebOpenLinksIn)), names.Select(WebOpenLinksInLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11056,7 +11092,7 @@ internal sealed partial class SettingsMenu
     {
         var names = Web.WebSignInMode.Names;
         string current = Web.WebSignInMode.TryParse(saved.WebBrowserSignInMode, out var kind) ? Web.WebSignInMode.Name(kind) : Web.WebSignInMode.Default;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.WebUiSignInMode)), names.Select(WebSignInModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebUiSignInMode)), names.Select(WebSignInModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11071,7 +11107,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The network-mode picker under the settings list: one <see cref="NetworkModeLabel"/> row per <see cref="Web.NetworkMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickNetworkModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.WebBrowserNetworkMode)), Web.NetworkMode.Names.Select(NetworkModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebBrowserNetworkMode)), Web.NetworkMode.Names.Select(NetworkModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Web.NetworkMode.Names, saved.WebBrowserNetworkMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11087,7 +11123,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickWebUiReachAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = NeonSidekick.WebUi.WebUiReach.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.WebUiReach)), names.Select(WebUiReachLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebUiReach)), names.Select(WebUiReachLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.WebUiReach)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11117,7 +11153,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     private async Task<bool> PickCommandPolicyAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ShellCommandPolicy)), Shell.CommandPolicy.Names.Select(CommandPolicyLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShellCommandPolicy)), Shell.CommandPolicy.Names.Select(CommandPolicyLabel).ToList(), PickKeys);
         int cursor = Array.IndexOf(Shell.CommandPolicy.Names, saved.ShellCommandPolicy);
         int? picked = await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
         saved = _settings.Current;
@@ -11144,7 +11180,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickShellAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var installed = _installedShells();
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ShellDefault)), Shell.ShellKinds.Names.Select(name => ShellLabel(name, installed.Contains(name))).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShellDefault)), Shell.ShellKinds.Names.Select(name => ShellLabel(name, installed.Contains(name))).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Shell.ShellKinds.Names, saved.ShellDefault), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11182,7 +11218,7 @@ internal sealed partial class SettingsMenu
         // (2026-12-01): the list opens on its first prefix while it holds any, set once here, not on each pass.
         int cursor = Shell.CommandAllowList.Merge(_settings.Current.ShellCommandAllowed, []).Count + (SessionAllows?.SessionOnly().Count ?? 0) > 0 ? 1 : 0;
         string filter = "";
-        string title = FieldName(SettingsField.ShellCommandAllowed);
+        string title = QualifiedName(SettingsField.ShellCommandAllowed);
         while (true)
         {
             var allowed = Shell.CommandAllowList.Merge(_settings.Current.ShellCommandAllowed, []);
@@ -11411,7 +11447,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The <c>Shell police forbidden</c> list (2026-10-03, the user's idea): <see cref="AddForbiddenRow"/> on top, then each
+    /// The <c>Shell › Police forbidden</c> list (2026-10-03, the user's idea): <see cref="AddForbiddenRow"/> on top, then each
     /// string (<see cref="Shell.ForbiddenStrings.Sorted"/>). Enter on the top row opens the input slot under it (without the pane, the
     /// prompt line) and a typed string is saved at once (<see cref="ForbiddenAddedNotice"/>, or <see cref="ForbiddenDuplicateNotice"/> and
     /// nothing saved); Enter on a string removes it (<see cref="ForbiddenRemovedNotice"/>). The list is shown again until ESC. The
@@ -11425,7 +11461,7 @@ internal sealed partial class SettingsMenu
     {
         bool changed = false;
         int cursor = 0;
-        string title = FieldName(SettingsField.ShellPoliceForbiddenStrings);
+        string title = QualifiedName(SettingsField.ShellPoliceForbiddenStrings);
         while (true)
         {
             var forbidden = Shell.ForbiddenStrings.Sorted(_settings.Current.ShellPoliceForbiddenStrings);
@@ -11523,7 +11559,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickIsolationNetworkAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = Shell.IsolationNetworks.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ShellIsolationNetwork)), names.Select(IsolationNetworkLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShellIsolationNetwork)), names.Select(IsolationNetworkLabel).ToList(), PickKeys);
         Shell.IsolationNetworks.TryParse(saved.ShellIsolationNetwork, out var mode);
         int? picked = await PickAsync(page, Math.Max(0, names.ToList().IndexOf(Shell.IsolationNetworks.Name(mode))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
@@ -11547,7 +11583,7 @@ internal sealed partial class SettingsMenu
     {
         bool changed = false;
         int cursor = 0;
-        string title = FieldName(SettingsField.ShellIsolationReadFolders);
+        string title = QualifiedName(SettingsField.ShellIsolationReadFolders);
         while (true)
         {
             var folders = _settings.Current.ShellIsolationReadFolders.ToList();
@@ -11710,7 +11746,7 @@ internal sealed partial class SettingsMenu
             int nameCells = labels.Max(TextCells.Width);
             var rows = labels.Select((label, i) => PoliceJurisdictionLabel(label, Shell.ShellPoliceChecks.SwitchOn(saved, (Shell.PoliceJurisdiction)i),
                 Shell.ShellText.PoliceJurisdictionDescriptions[i], nameCells)).ToList();
-            var page = new MenuPage(Crumb(FieldName(SettingsField.ShellPoliceJurisdiction)), rows, ToggleKeys)
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShellPoliceJurisdiction)), rows, ToggleKeys)
             {
                 SpaceToggles = true,
                 HintAt = row => row >= 0 && row < names.Length && Shell.ShellPoliceChecks.Always((Shell.PoliceJurisdiction)row) ? LockedToggleKeys : null,
@@ -11804,7 +11840,7 @@ internal sealed partial class SettingsMenu
         while (true)
         {
             var enabled = Shell.CodeLanguages.Resolve(_settings.Current).Select(Shell.CodeLanguages.Name).ToHashSet(StringComparer.Ordinal);
-            var page = new MenuPage(Crumb(FieldName(SettingsField.ShellCodeLanguages)), Shell.CodeLanguages.Names.Select(name => CodeLanguageLabel(name, enabled.Contains(name), installed.Contains(name))).ToList(), ToggleKeys) { SpaceToggles = true };
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShellCodeLanguages)), Shell.CodeLanguages.Names.Select(name => CodeLanguageLabel(name, enabled.Contains(name), installed.Contains(name))).ToList(), ToggleKeys) { SpaceToggles = true };
             var picked = await PickChecklistAsync(page, cursor, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
@@ -11907,7 +11943,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The queue-mode picker under the settings list (2026-10-09): one <see cref="QueueModeLabel"/> row per <see cref="QueueMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickQueueModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.QueueMode)), QueueMode.Names.Select(QueueModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.QueueMode)), QueueMode.Names.Select(QueueModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(QueueMode.Names, saved.QueueMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11922,7 +11958,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The queue-cancel-mode picker under the settings list: one <see cref="QueueCancelModeLabel"/> row per <see cref="QueueCancelMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickQueueCancelModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.QueueCancelMode)), QueueCancelMode.Names.Select(QueueCancelModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.QueueCancelMode)), QueueCancelMode.Names.Select(QueueCancelModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(QueueCancelMode.Names, saved.QueueCancelMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -11964,7 +12000,7 @@ internal sealed partial class SettingsMenu
         {
             var saved = _settings.Current;
             var order = PaneBars.Order(saved.BarOrder);
-            var page = new MenuPage(Crumb(FieldName(SettingsField.BarOrder)), order.Select(id => PaneBars.Label(id, PaneBars.Shown(id, saved))).ToList(), BarOrderKeys);
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.BarOrder)), order.Select(id => PaneBars.Label(id, PaneBars.Shown(id, saved))).ToList(), BarOrderKeys);
             var picked = await PickOrderedChecklistAsync(page, cursor, cancellationToken, BarOrderButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
@@ -12004,7 +12040,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickEmbeddedHfDownloadTypeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = NeonSidekick.EmbeddedLlm.EmbeddedHfDownloadTypes.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.EmbeddedHfDownloadType)), names.Select(EmbeddedHfDownloadTypeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.EmbeddedHfDownloadType)), names.Select(EmbeddedHfDownloadTypeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.EmbeddedHfDownloadType, StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12024,7 +12060,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickEmbeddedKvCacheAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var rows = KvCacheChoices();
-        var page = new MenuPage(Crumb(FieldName(SettingsField.EmbeddedKvCache)), rows.Select(r => EmbeddedKvCacheLabel(r.Word, r.Target)).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.EmbeddedKvCache)), rows.Select(r => EmbeddedKvCacheLabel(r.Word, r.Target)).ToList(), PickKeys);
         string current = NeonSidekick.EmbeddedLlm.EmbeddedKvCache.Effective(saved.EmbeddedKvCache);
         int target = NeonSidekick.EmbeddedLlm.EmbeddedFitContext.Effective(saved.EmbeddedFitContext);
         int at = rows.FindIndex(r => r.Word == current && (r.Target is null || r.Target == target));
@@ -12047,14 +12083,14 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The <c>Shell police</c> picker (2026-12-02, the user's ask and names: <c>Shell police</c> and <c>Shell police watch</c> one row, the third value <c>strict</c>): <c>off</c>,
+    /// The <c>Shell › Police</c> picker (2026-12-02, the user's ask and names: <c>Shell › Police</c> and <c>Shell police watch</c> one row, the third value <c>strict</c>): <c>off</c>,
     /// <c>on</c>, and <c>watch</c> where the watch can run (Windows), each with what it does; the saved one under the cursor. <c>off</c> asks first
     /// (2026-10-02, the user's ask), on the same pane as the yolo button's question. Both stored switches are set (<see cref="SetPolice"/>).
     /// </summary>
     private async Task<bool> PickShellPoliceAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var modes = Shell.ShellText.PoliceModes(Shell.ShellHost.Here.Backends.HasFlag(Shell.ShellBackends.Watch));
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ShellPolice)), modes.Select(ShellPoliceLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShellPolice)), modes.Select(ShellPoliceLabel).ToList(), PickKeys);
         string current = FieldValue(SettingsField.ShellPolice, saved, _settings.ProfileDirectory);
         int? picked = await PickAsync(page, Math.Max(0, modes.ToList().IndexOf(current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || modes[index] == current)
@@ -12114,7 +12150,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickBotChatMultiEmbeddedAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = App.BotChatMultiEmbedded.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.BotChatMultiEmbedded)), names.Select(BotChatMultiEmbeddedLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.BotChatMultiEmbedded)), names.Select(BotChatMultiEmbeddedLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.BotChatMultiEmbedded, StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12130,7 +12166,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickBotChatLlmModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = App.BotChatLlmMode.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.BotChatLlmMode)), names.Select(BotChatLlmModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.BotChatLlmMode)), names.Select(BotChatLlmModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.BotChatLlmMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12146,7 +12182,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickReasoningEstimateAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = Llm.ReasoningEstimates.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.LlmReasoningEstimate)), names.Select(ReasoningEstimateLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.LlmReasoningEstimate)), names.Select(ReasoningEstimateLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.LlmReasoningEstimate?.Trim(), StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12162,7 +12198,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickMidTurnUsageAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = MidTurnUsageMode.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.LlmMidTurnUsage)), names.Select(MidTurnUsageLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.LlmMidTurnUsage)), names.Select(MidTurnUsageLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.LlmMidTurnUsage)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12178,7 +12214,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickSttDestinationAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = SttDestinationMode.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.SttDestination)), names.Select(SttDestinationLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SttDestination)), names.Select(SttDestinationLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.SttDestination)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12194,7 +12230,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickBotChatImageModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = App.BotChatImageMode.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.BotChatImageMode)), names.Select(BotChatImageModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.BotChatImageMode)), names.Select(BotChatImageModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.BotChatImageMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12226,7 +12262,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickMemoryModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = App.MemoryMode.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.MemoryMode)), names.Select(MemoryModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.MemoryMode)), names.Select(MemoryModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.MemoryMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12247,7 +12283,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickBotChatMemoryModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = App.BotChatMemoryMode.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.BotChatMemoryMode)), names.Select(BotChatMemoryModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.BotChatMemoryMode)), names.Select(BotChatMemoryModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.BotChatMemoryMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12286,7 +12322,7 @@ internal sealed partial class SettingsMenu
             var names = skills.Select(s => s.Name).Concat(gone).ToList();
             int width = names.Max(n => n.Length) + 2;
             var rows = skills.Select(s => LimitedSkillRow(s, on.Contains(s.Name), width)).Concat(gone.Select(n => LimitedGoneRow(n, width))).ToList();
-            var page = new MenuPage(Crumb(FieldName(SettingsField.BotChatLimitedSkills)), rows, ToggleKeys)
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.BotChatLimitedSkills)), rows, ToggleKeys)
             {
                 SpaceToggles = true,
             };
@@ -12355,7 +12391,7 @@ internal sealed partial class SettingsMenu
                 cursor = Math.Max(0, rows.ToList().FindIndex(r => r.Tool is not null));
             }
 
-            var page = new MenuPage(Crumb(FieldName(SettingsField.BotChatLimitedTools)), rows.Select(r => r.Markup).ToList(), ToggleKeys)
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.BotChatLimitedTools)), rows.Select(r => r.Markup).ToList(), ToggleKeys)
             {
                 SpaceToggles = true,
                 Headings = ToolsText.HeadingRows(rows),
@@ -12405,7 +12441,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickBotChatImg2ImgModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = App.BotChatImg2ImgMode.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.BotChatImg2ImgMode)), names.Select(BotChatImg2ImgModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.BotChatImg2ImgMode)), names.Select(BotChatImg2ImgModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.BotChatImg2ImgMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12420,7 +12456,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The welcome-splash picker under the settings list: one <see cref="WelcomeSplashModeLabel"/> row per <see cref="UI.SplashMode.Names"/> entry, the saved one under the cursor (2026-09-24).</summary>
     private async Task<bool> PickWelcomeSplashModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.WelcomeSplash)), UI.SplashMode.Names.Select(WelcomeSplashModeLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.WelcomeSplash)), UI.SplashMode.Names.Select(WelcomeSplashModeLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(UI.SplashMode.Names, saved.WelcomeSplashMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12439,7 +12475,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickHintsBarAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         string current = UI.HintsBarMode.Name(UI.HintsBarMode.Resolve(saved.HintsBar));
-        var page = new MenuPage(Crumb(FieldName(SettingsField.HintsBar)), UI.HintsBarMode.Names.Select(HintsBarLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.HintsBar)), UI.HintsBarMode.Names.Select(HintsBarLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(UI.HintsBarMode.Names, current), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12459,7 +12495,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickMenuMaxHeightAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         UI.MenuHeight.TryParse(saved.MenuMaxHeight, out var current);
-        var page = new MenuPage(Crumb(FieldName(SettingsField.MenuMaxHeight)), UI.MenuHeight.Names.Select(MenuMaxHeightLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.MenuMaxHeight)), UI.MenuHeight.Names.Select(MenuMaxHeightLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(UI.MenuHeight.Names, UI.MenuHeight.Name(current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12474,7 +12510,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The search-method picker under the settings list: one <see cref="SearchMethodLabel"/> row per <see cref="Web.SearchMethod.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickSearchMethodAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.WebSearchMethod)), Web.SearchMethod.Names.Select(SearchMethodLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebSearchMethod)), Web.SearchMethod.Names.Select(SearchMethodLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(Web.SearchMethod.Names, saved.WebSearchMethod), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12486,10 +12522,10 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>The <c>Transcript thumbnails</c> picker under the settings list: one <see cref="TranscriptThumbnailsLabel"/> row per <see cref="ThumbnailSize.Names"/> entry (<c>off</c> first), the saved one under the cursor.</summary>
+    /// <summary>The <c>Chat › Show thumbnails</c> picker under the settings list: one <see cref="TranscriptThumbnailsLabel"/> row per <see cref="ThumbnailSize.Names"/> entry (<c>off</c> first), the saved one under the cursor.</summary>
     private async Task<bool> PickTranscriptThumbnailsAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.TranscriptThumbnails)), ThumbnailSize.Names.Select(TranscriptThumbnailsLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.TranscriptThumbnails)), ThumbnailSize.Names.Select(TranscriptThumbnailsLabel).ToList(), PickKeys);
         // Any case or padding, as the transcript reads it (a review finding, 2026-12-05: a hand-edited "Large" opened on no row).
         int cursor = Array.FindIndex(ThumbnailSize.Names, n => string.Equals(n, saved.TranscriptThumbnails?.Trim(), StringComparison.OrdinalIgnoreCase));
         int? picked = await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
@@ -12507,7 +12543,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickThemeRowAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var themes = ScanThemes().Themes;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.Theme)), ThemeRows(themes), ThemePickKeys) { Side = ThemeSide(themes), JumpNames = ThemeNames(themes) };
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.Theme)), ThemeRows(themes), ThemePickKeys) { Side = ThemeSide(themes), JumpNames = ThemeNames(themes) };
         int? picked = await PickAsync(page, ThemeCursor(saved.Theme, themes), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -12776,7 +12812,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The bin the bare <c>/theme</c> list's delete uses (2026-11-20): the screen's, under <i>File deletes to Recycle bin</i>, read at each call
+    /// The bin the bare <c>/theme</c> list's delete uses (2026-11-20): the screen's, under <i>File › Delete to Recycle bin</i>, read at each call
     /// (tests set the screen's bin after the build); none by default, so a delete is for good.
     /// </summary>
     public Func<IRecycleBin?> ThemeBin { get; set; } = () => null;
@@ -12895,7 +12931,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// <c>/theme delete &lt;name&gt;</c> (2026-11-20, the user's ask): one of the user's themes (a file under the themes folder) deleted after
     /// a yes through <paramref name="confirm"/> (the screen's, which falls back to a typed <c>y</c>), to <paramref name="bin"/> when given
-    /// (<i>File deletes to Recycle bin</i>), else for good (<see cref="DeleteThemeFileAsync"/>). A built-in is refused, an unknown name gets
+    /// (<i>File › Delete to Recycle bin</i>), else for good (<see cref="DeleteThemeFileAsync"/>). A built-in is refused, an unknown name gets
     /// <see cref="ThemeNameError"/>, no name or two <see cref="ThemeText.DeleteUsage"/>. When the theme in force went, the scan names it
     /// again (<see cref="ThemeFallback"/>), saved and put in force, quietly (#27: a look-alike says no "already" ahead of the held lines).
     /// Returns whether the theme in force changed. Its lines are held (<see cref="PrintHeld"/>), printed after the repaint.
@@ -13102,7 +13138,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The settings row's push-to-talk picker: <see cref="PushToTalkKeys"/> as a second level of the pane, opened on the saved key. Never falls back to typing.</summary>
     private async Task<bool> PickPushToTalkAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.SttPushToTalkKey)), PushToTalkRows(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SttPushToTalkKey)), PushToTalkRows(), PickKeys);
         int? picked = await PickAsync(page, PushToTalkCursor(saved.SttPushToTalkKey), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -13123,7 +13159,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The settings row's whisper-model picker: <see cref="ModelStore.WhisperModelNames"/> as a second level of the pane, opened on the saved name. Never falls back to typing.</summary>
     private async Task<bool> PickWhisperModelAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.SttWhisperModel)), WhisperModelRows(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SttWhisperModel)), WhisperModelRows(), PickKeys);
         int? picked = await PickAsync(page, WhisperModelCursor(saved.SttWhisperModel), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -13145,7 +13181,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The settings row's vosk-model picker: <see cref="ModelStore.VoskModelNames"/> as a second level of the pane, opened on the saved name. Never falls back to typing.</summary>
     private async Task<bool> PickVoskModelAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.SttVoskModel)), VoskModelRows(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SttVoskModel)), VoskModelRows(), PickKeys);
         int? picked = await PickAsync(page, VoskModelCursor(saved.SttVoskModel), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -13378,7 +13414,7 @@ internal sealed partial class SettingsMenu
     public const string NoBudgetLabel = "no budget";
 
     /// <summary>
-    /// <c>Ralph loop checkpoint</c>'s value: off, <c>every step</c>, <c>every 3 steps</c> (2026-10-20, a review: written inline beside the named
+    /// <c>Plans › Checkpoint</c>'s value: off, <c>every step</c>, <c>every 3 steps</c> (2026-10-20, a review: written inline beside the named
     /// labels). Pinned.
     /// </summary>
     public static string RalphCheckpointValue(int steps) =>
@@ -13406,7 +13442,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>The focus checklist's error when its last ticked dimension would go (2026-10-18). Pinned.</summary>
-    public const string CodeAuditFocusLastError = "Code audit focus: tick at least one";
+    public const string CodeAuditFocusLastError = "Plans › Focus: tick at least one";
 
     /// <summary>The focus checklist's buttons: all and default, no none (2026-10-18: an empty focus can never be saved).</summary>
     public static readonly IReadOnlyList<MenuButton> CodeAuditFocusButtons = [new(SelectAllButton, SelectAllKey), new(DefaultsButton, DefaultsKey)];
@@ -13427,7 +13463,7 @@ internal sealed partial class SettingsMenu
         while (true)
         {
             var on = Audits.AuditFocus.Normalize(_settings.Current.CodeAuditFocus).ToHashSet(StringComparer.Ordinal);
-            var page = new MenuPage(Crumb(FieldName(SettingsField.CodeAuditFocus)), dimensions.Select(d => Markup.Escape((on.Contains(d) ? "[x] " : "[ ] ") + d)).ToList(), CodeAuditFocusKeys) { SpaceToggles = true };
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.CodeAuditFocus)), dimensions.Select(d => Markup.Escape((on.Contains(d) ? "[x] " : "[ ] ") + d)).ToList(), CodeAuditFocusKeys) { SpaceToggles = true };
             var picked = await PickChecklistAsync(page, Math.Min(cursor, dimensions.Count - 1), cancellationToken, CodeAuditFocusButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
@@ -13464,7 +13500,7 @@ internal sealed partial class SettingsMenu
     /// <summary><c>25 lines</c>, <c>1 line</c>, <c>off</c> at 0: the paste preview count as the row shows it. Pinned.</summary>
     public static string Lines(int value) => value == 0 ? "off" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " line" : " lines");
 
-    /// <summary><c>10 lines</c>, <c>header only</c> at 0: <c>Diff max lines</c> as the row shows it (2026-10-03).</summary>
+    /// <summary><c>10 lines</c>, <c>header only</c> at 0: <c>Options › Edit diff max lines</c> as the row shows it (2026-10-03).</summary>
     public static string DiffLines(int value) => value == 0 ? "header only" : Lines(value);
 
     /// <summary><c>30 days</c>, <c>1 day</c>, <c>forever</c> at 0: the session retention as the row shows it. Pinned.</summary>
@@ -13479,31 +13515,31 @@ internal sealed partial class SettingsMenu
     /// <summary>A hit count as the menu shows it: <c>8 results</c>, <c>1 result</c>. Pinned.</summary>
     public static string Results(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " result" : " results");
 
-    /// <summary>The <c>Shell allowed commands</c> row's value: <c>3 prefixes</c>, <c>1 prefix</c>, <c>none</c> at 0 (2026-09-21). Pinned.</summary>
+    /// <summary>The <c>Shell › Allowed commands</c> row's value: <c>3 prefixes</c>, <c>1 prefix</c>, <c>none</c> at 0 (2026-09-21). Pinned.</summary>
     public static string Prefixes(int value) => value == 0 ? "none" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " prefix" : " prefixes");
 
-    /// <summary>The <c>Shell police forbidden</c> row's value: <c>3 strings</c>, <c>1 string</c>, <c>none</c> at 0 (2026-10-03). Pinned.</summary>
+    /// <summary>The <c>Shell › Police forbidden</c> row's value: <c>3 strings</c>, <c>1 string</c>, <c>none</c> at 0 (2026-10-03). Pinned.</summary>
     public static string Strings(int value) => value == 0 ? "none" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " string" : " strings");
 
     /// <summary><c>none</c>, <c>1 folder</c>, <c>3 folders</c>: the read-folders row's value (2026-11-30). Pinned.</summary>
     public static string Folders(int value) => value == 0 ? "none" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " folder" : " folders");
 
-    /// <summary>The <c>Shell output max chars</c> row's value: <c>30,000 chars</c> (2026-09-21). Pinned.</summary>
+    /// <summary>The <c>Shell › Output max chars</c> row's value: <c>30,000 chars</c> (2026-09-21). Pinned.</summary>
     public static string Chars(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + " chars";
 
-    /// <summary>The <c>Web download max (MB)</c> row's value: <c>50 MB</c>, <c>102,400 MB</c> (2026-10-01). Pinned.</summary>
+    /// <summary>The <c>Web › Download max (MB)</c> row's value: <c>50 MB</c>, <c>102,400 MB</c> (2026-10-01). Pinned.</summary>
     public static string Megabytes(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + " MB";
 
     /// <summary><c>20 commits</c> (the GitLib log cap, 2026-09-20).</summary>
     public static string Commits(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " commit" : " commits");
 
-    /// <summary>The <c>Ask max questions</c> row's value: <c>10 questions</c>, <c>1 question</c>. Pinned.</summary>
+    /// <summary>The <c>Ask › Max questions</c> row's value: <c>10 questions</c>, <c>1 question</c>. Pinned.</summary>
     public static string Questions(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " question" : " questions");
 
     /// <summary>The <c>File view image max (per call)</c> row's value: <c>10 pictures</c>, <c>1 picture</c>. Pinned.</summary>
     public static string Pictures(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " picture" : " pictures");
 
-    /// <summary>The <c>Ask max choices per question</c> row's value: <c>10 choices</c>, <c>1 choice</c>. Pinned.</summary>
+    /// <summary>The <c>Ask › Max choices per question</c> row's value: <c>10 choices</c>, <c>1 choice</c>. Pinned.</summary>
     public static string Choices(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " choice" : " choices");
 
     private static string OnOff(bool on) => on ? "on" : "off";

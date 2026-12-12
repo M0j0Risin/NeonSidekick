@@ -26,6 +26,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task Server_ListsTheInstalledEmbeddedModelsAlone_AndPickingOne_SavesItAndStartsIt()
     {
+        using var yours = FixtureCatalog.AsYours();   // the uncensored 12B is your catalog's since 2026-12-12
         _settings.Update(d => d.TtsOutput = false);
         var embedded = UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b", "gemma-4-12b-qat-uncensored"));
         PushLine("/server");
@@ -53,7 +54,7 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("Gemma 4 E4B QAT", output);
         Assert.Contains("LM Studio      " + "http://127.0.0.1:1234/v1".PadRight(42) + "  1 chat model", output);   // as wide as the widest name and quantisation (review #69)
         Assert.Matches(@"4\.3 GB +⚡", output);   // the drafter column (2026-09-29), one column down the list
-        Assert.Contains("  · 🖥️ LLM URL: " + EmbeddedLlmText.UrlDisplay, output);
+        Assert.Contains("  · 🖥️ Server: " + EmbeddedLlmText.UrlDisplay, output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);
         Assert.DoesNotContain(SettingsMenu.ModelTitle, output);   // an embedded row is one model: no model step
         Assert.Equal("http://embedded.localhost/v1", _settings.Current.LlmUrl);

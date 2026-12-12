@@ -27,7 +27,7 @@ internal sealed partial class SettingsMenu
     {
         IReadOnlyList<string> values = TimerTones.Names;
         var rows = values.Select(n => CameraModeLabel(n, TimerTones.Describe(n))).ToList();
-        var page = new MenuPage(Crumb(FieldName(field)), rows, PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(field)), rows, PickKeys);
         var tone = ToneSetting(field);
         int at = Math.Max(0, values.ToList().IndexOf(TimerTones.Normalize(tone.Get(saved))));
         Action<int>? highlighted = PreviewTone is { } preview
@@ -45,8 +45,8 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The timed prompts' two pickers (2026-11-29, the user's ask, shaped like <c>PickQueueCancelModeAsync</c>): <c>Timer command priority</c>
-    /// (<see cref="TimerCommandPriority.Names"/>) and <c>Timer loop priority</c> (<see cref="TimerLoopPriority.Names"/>), a hint each, the
+    /// The timed prompts' two pickers (2026-11-29, the user's ask, shaped like <c>PickQueueCancelModeAsync</c>): <c>Timers › Command priority</c>
+    /// (<see cref="TimerCommandPriority.Names"/>) and <c>Timers › Loop priority</c> (<see cref="TimerLoopPriority.Names"/>), a hint each, the
     /// cursor on the saved word. True when a pick changed it.
     /// </summary>
     private async Task<bool> PickTimerPriorityAsync(SettingsField field, AppSettingsData saved, CancellationToken cancellationToken)
@@ -56,7 +56,7 @@ internal sealed partial class SettingsMenu
         Func<string, string> describe = command ? TimerCommandPriority.Describe : TimerLoopPriority.Describe;
         string current = command ? TimerCommandPriority.Normalize(saved.TimerCommandPriority) : TimerLoopPriority.Normalize(saved.TimerLoopPriority);
         var rows = names.Select(n => TimerPriorityLabel(n, describe(n))).ToList();
-        var page = new MenuPage(Crumb(FieldName(field)), rows, PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(field)), rows, PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= names.Length)
         {

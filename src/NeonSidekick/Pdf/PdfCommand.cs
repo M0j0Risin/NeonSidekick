@@ -15,7 +15,7 @@ public sealed record PdfArguments(string Target, string? To, PdfPaperSize? Paper
 /// <item><c>/pdf https://… [to=…] [overwrite]</c> — a web page (only an <c>http://</c> or <c>https://</c> start makes one: <c>notes.md</c> is a file);</item>
 /// <item><c>/pdf reply [options]</c> — the last reply, as Markdown.</item>
 /// </list>
-/// Web tools need not be on — the user asked — but <c>Web browser network mode</c> still judges a web page. A path with spaces
+/// Web tools need not be on — the user asked — but <c>Web › Browser network mode</c> still judges a web page. A path with spaces
 /// needs no quotes (every word that is not an option is the path); a <c>to=</c> with spaces does.
 /// <para>
 /// Since 2026-10-14 (the PDF plan's phase 4b, gap 37) it edits PDFs too, through <see cref="PdfEditing"/>, <c>pdf_edit</c>'s door:

@@ -91,7 +91,7 @@ internal sealed partial class CustomCommandsMenu
     /// <param name="pane">The menu host in the bottom pane.</param>
     /// <param name="input">The line a name is typed on, under the page.</param>
     /// <param name="openFile">Opens a file in the user's editor (the screen's seam).</param>
-    /// <param name="bin">The bin a delete goes to, or null to delete for good (<c>File deletes to Recycle bin</c>).</param>
+    /// <param name="bin">The bin a delete goes to, or null to delete for good (<c>File › Delete to Recycle bin</c>).</param>
     /// <param name="menu">The settings menu, whose seams the Options tab's rows go through (2026-11-29).</param>
     /// <param name="skillRoots">The skills' roots (2026-11-28, Item #14 of the /usage cleanup): a command's page offers convert and clone as a skill. Null = neither word.</param>
     /// <param name="records">The skill records: a skill made here records its creation, by the user.</param>

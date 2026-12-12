@@ -1,59 +1,59 @@
 namespace NeonSidekick.Monitors;
 
-/// <summary>What a <c>/monitor</c> line asks for.</summary>
+/// <summary>What a <c>/monitors</c> line asks for.</summary>
 public enum MonitorVerb
 {
     /// <summary>Bare: the pane on its Layout tab.</summary>
     Pane,
 
-    /// <summary><c>/monitor list</c>: the lines.</summary>
+    /// <summary><c>/monitors list</c>: the lines.</summary>
     List,
 
-    /// <summary><c>/monitor &lt;n|name&gt;</c>: the pane on that monitor's tab.</summary>
+    /// <summary><c>/monitors &lt;n|name&gt;</c>: the pane on that monitor's tab.</summary>
     Show,
 
-    /// <summary><c>/monitor &lt;n|name&gt; input &lt;input&gt;</c>.</summary>
+    /// <summary><c>/monitors &lt;n|name&gt; input &lt;input&gt;</c>.</summary>
     Input,
 
-    /// <summary><c>/monitor &lt;n|name&gt; only</c>.</summary>
+    /// <summary><c>/monitors &lt;n|name&gt; only</c>.</summary>
     Only,
 
-    /// <summary><c>/monitor &lt;n|name&gt; primary</c>.</summary>
+    /// <summary><c>/monitors &lt;n|name&gt; primary</c>.</summary>
     Primary,
 
-    /// <summary><c>/monitor extend</c>.</summary>
+    /// <summary><c>/monitors extend</c>.</summary>
     Extend,
 
-    /// <summary><c>/monitor duplicate</c>.</summary>
+    /// <summary><c>/monitors duplicate</c>.</summary>
     Duplicate,
 
-    /// <summary><c>/monitor &lt;n|name&gt; pc [&lt;input&gt;|now|auto]</c> (later on 2026-10-23): which input is this PC's; bare, what is set.</summary>
+    /// <summary><c>/monitors &lt;n|name&gt; pc [&lt;input&gt;|now|auto]</c> (later on 2026-10-23): which input is this PC's; bare, what is set.</summary>
     Pc,
 
-    /// <summary><c>/monitor use [&lt;setup&gt;]</c> (2026-11-30, saved setups): apply a saved setup; bare, the Setups block.</summary>
+    /// <summary><c>/monitors use [&lt;setup&gt;]</c> (2026-11-30, saved setups): apply a saved setup; bare, the Setups block.</summary>
     Use,
 
-    /// <summary><c>/monitor back</c> (and <c>use back</c>): every monitor on another input switched to this PC's.</summary>
+    /// <summary><c>/monitors back</c> (and <c>use back</c>): every monitor on another input switched to this PC's.</summary>
     Back,
 
-    /// <summary><c>/monitor save &lt;name&gt;</c>: the monitors as they are, saved as a setup.</summary>
+    /// <summary><c>/monitors save &lt;name&gt;</c>: the monitors as they are, saved as a setup.</summary>
     Save,
 
-    /// <summary><c>/monitor rename &lt;setup&gt; &lt;new-name&gt;</c>.</summary>
+    /// <summary><c>/monitors rename &lt;setup&gt; &lt;new-name&gt;</c>.</summary>
     Rename,
 
-    /// <summary><c>/monitor delete &lt;setup&gt;</c>.</summary>
+    /// <summary><c>/monitors delete &lt;setup&gt;</c>.</summary>
     Delete,
 
-    /// <summary><c>/monitor undo</c>: the monitors put back as they were before the last setup or <c>back</c>.</summary>
+    /// <summary><c>/monitors undo</c>: the monitors put back as they were before the last setup or <c>back</c>.</summary>
     Undo,
 
-    /// <summary><c>/monitor profile [&lt;setup&gt;|none]</c>: the setup applied when this profile loads; bare, what is set.</summary>
+    /// <summary><c>/monitors profile [&lt;setup&gt;|none]</c>: the setup applied when this profile loads; bare, what is set.</summary>
     Profile,
 }
 
 /// <summary>
-/// A parsed <c>/monitor</c> line: the verb, the monitor as typed (a number or a name), the input as typed (the rest of the line after <c>input</c>),
+/// A parsed <c>/monitors</c> line: the verb, the monitor as typed (a number or a name), the input as typed (the rest of the line after <c>input</c>),
 /// and, for the setup verbs (2026-11-30), the setup as typed and a rename's new name.
 /// </summary>
 public sealed record MonitorArgs(MonitorVerb Verb, string? Monitor = null, string? Input = null, string? Setup = null, string? NewName = null)
@@ -67,19 +67,19 @@ public sealed record MonitorArgs(MonitorVerb Verb, string? Monitor = null, strin
 }
 
 /// <summary>
-/// <c>/monitor</c> (2026-10-23, the monitors plan): bare the pane, <c>list</c> the lines, <c>&lt;n|name&gt;</c> the pane on that monitor's tab,
+/// <c>/monitors</c> (2026-10-23, the monitors plan): bare the pane, <c>list</c> the lines, <c>&lt;n|name&gt;</c> the pane on that monitor's tab,
 /// <c>&lt;n|name&gt; input &lt;input&gt;</c>, <c>&lt;n|name&gt; pc [&lt;input&gt;|now|auto]</c> (later that day: which input is this PC's; <c>now</c> the
 /// one it shows now, <c>auto</c> no pick — the words win over an input given that name, which its standard name or code still reaches),
 /// <c>&lt;n|name&gt; only|primary</c>, <c>extend</c>, <c>duplicate</c>, and since 2026-11-30 the saved setups' <c>use [&lt;setup&gt;]</c>, <c>back</c>,
 /// <c>save &lt;name&gt;</c>, <c>rename &lt;setup&gt; &lt;new-name&gt;</c>, <c>delete &lt;setup&gt;</c>, <c>undo</c> and <c>profile [&lt;setup&gt;|none]</c>
 /// (<c>use back</c> is <c>back</c>). The verbs win over a monitor of
-/// that name, which is reached by its number or quoted (<c>/monitor "list"</c>); after <c>input</c> or <c>pc</c> the rest of the line is the input, so a given
-/// name with spaces needs no quotes (<c>/monitor 2 input Work laptop</c>); a monitor name with spaces is quoted (<c>/monitor "LG ULTRAWIDE" only</c>)
+/// that name, which is reached by its number or quoted (<c>/monitors "list"</c>); after <c>input</c> or <c>pc</c> the rest of the line is the input, so a given
+/// name with spaces needs no quotes (<c>/monitors 2 input Work laptop</c>); a monitor name with spaces is quoted (<c>/monitors "LG ULTRAWIDE" only</c>)
 /// or given by number. A name matches whole or by prefix, any case (<see cref="Find"/>). Pure.
 /// </summary>
 public static class MonitorCommand
 {
-    public const string Word = "/monitor";
+    public const string Word = "/monitors";
     public const string ListWord = "list";
     public const string ExtendWord = "extend";
     public const string DuplicateWord = "duplicate";
@@ -107,7 +107,7 @@ public static class MonitorCommand
     /// <summary>The words after a monitor.</summary>
     public static readonly IReadOnlyList<string> MonitorVerbs = [InputWord, PcWord, OnlyWord, PrimaryWord];
 
-    /// <summary>The line parsed, or null for a form <c>/monitor</c> doesn't take (<see cref="MonitorText.Usage"/>).</summary>
+    /// <summary>The line parsed, or null for a form <c>/monitors</c> doesn't take (<see cref="MonitorText.Usage"/>).</summary>
     public static MonitorArgs? Parse(string args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -282,7 +282,7 @@ public static class MonitorCommand
     }
 
     /// <summary>
-    /// <c>/monitor</c>'s completion (2026-10-23): whole lines, one word further than <paramref name="argText"/> — the verbs, each monitor's
+    /// <c>/monitors</c>'s completion (2026-10-23): whole lines, one word further than <paramref name="argText"/> — the verbs, each monitor's
     /// number and name (quoted when it holds a space), then a monitor's <c>input</c>, <c>pc</c>, <c>only</c> and <c>primary</c>, then its inputs as the
     /// tab shows them (and, after <c>pc</c>, <c>now</c> and <c>auto</c>) — all from <paramref name="state"/>, the board's snapshot, never a DDC/CI read while typing.
     /// Since 2026-11-30 the setup verbs too, and after <c>use</c>, <c>rename</c>, <c>delete</c> and <c>profile</c> the names in <paramref name="setups"/>,

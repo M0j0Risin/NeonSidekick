@@ -19,7 +19,7 @@ public partial class ToolsMenuTests
 
         Assert.Equal(ToolsText.MenuIndex(ToolsText.ComfyTabTitle) + 2, tab);   // the user's place, later on 2026-10-05 (after Screen until then); last on Media since 2026-10-09
         Assert.Equal(ToolsText.AppsTabTitle, ToolsText.TabTitles[TabIndex(ToolsText.YouTubeTabTitle)]);   // on Apps (Integrations until 2026-10-11) since 2026-10-10 (Media from 2026-10-09)
-        Assert.Equal(["YouTube tools", "YouTube API key", "YouTube search max results", "YouTube search order", "YouTube safe search", "YouTube region", "YouTube language", "YouTube open links in", "YouTube autoplay", "YouTube while speaking"], SettingsMenu.ToolsTabFields[tab - 1].Select(SettingsMenu.FieldName));   // open links in on 2026-10-16
+        Assert.Equal(["YouTube tools", "API key", "Max results", "Search order", "Safe search", "Region", "Language", "Open links in", "Autoplay", "While speaking"], SettingsMenu.ToolsTabFields[tab - 1].Select(SettingsMenu.FieldName));   // open links in on 2026-10-16
         Assert.Equal([SettingsField.YouTubeTools, SettingsField.YouTubeAutoplay], SettingsMenu.ToolsTabFields[tab - 1].Where(SettingsMenu.IsToggle));
         Assert.DoesNotContain(SettingsMenu.ToolsTabFields[tab - 1], SettingsMenu.RefusedMidTurn);
         Assert.DoesNotContain(SettingsMenu.ToolsTabFields[tab - 1], SettingsMenu.IsLlmField);   // no reconnect: read at each turn and search
@@ -33,11 +33,11 @@ public partial class ToolsMenuTests
         Assert.Equal(SettingsMenu.ApiKeyEncryptedLabel, SettingsMenu.FieldValue(SettingsField.YouTubeApiKey, new AppSettingsData { YouTubeApiKey = Sql.WindowsCredentials.ProtectedPrefix + "AQAA" }, _settings.ProfileDirectory));
         Assert.Equal("", SettingsMenu.EditableValue(SettingsField.YouTubeApiKey, new AppSettingsData { YouTubeApiKey = "AIza-plain" }));   // never put back on the line
         Assert.Equal("must be 1 to 20 results", SettingsMenu.YouTubeSearchMaxResultsRangeError);
-        Assert.Equal("YouTube API key saved unencrypted: no DPAPI.", SettingsMenu.YouTubeApiKeyPlainWarning("no DPAPI"));
+        Assert.Equal("YouTube › API key saved unencrypted: no DPAPI.", SettingsMenu.YouTubeApiKeyPlainWarning("no DPAPI"));
     }
 
     /// <summary>
-    /// YouTube open links in (2026-10-16, the user's ask and words): first under Playing, a picker over the four words on youtube-window, the
+    /// YouTube › Open links in (2026-10-16, the user's ask and words): first under Playing, a picker over the four words on youtube-window, the
     /// default; a hand-edited value reads as the default it acts as, not as typed.
     /// </summary>
     [Fact]
@@ -52,11 +52,11 @@ public partial class ToolsMenuTests
 
         Assert.Equal(NeonSidekick.YouTube.YouTubeOpenLinksIn.WebUiWindow, _settings.Current.YouTubeOpenLinksIn);
         Assert.Contains("▸ " + Spectre.Console.Markup.Remove(SettingsMenu.YouTubeOpenLinksInLabel(NeonSidekick.YouTube.YouTubeOpenLinksIn.YouTubeWindow)) + "\n", Output);
-        Assert.Contains("  · YouTube open links in: webui-window\n", Output);
+        Assert.Contains("  · Open links in: webui-window\n", Output);
         Assert.False(SettingsMenu.IsToggle(SettingsField.YouTubeOpenLinksIn));
         Assert.Equal("youtube-window", SettingsMenu.FieldValue(SettingsField.YouTubeOpenLinksIn, new AppSettingsData { YouTubeOpenLinksIn = "phone" }, _settings.ProfileDirectory));
         Assert.Equal("browser-window", SettingsMenu.FieldValue(SettingsField.YouTubeOpenLinksIn, new AppSettingsData { YouTubeOpenLinksIn = " Browser-Window " }, _settings.ProfileDirectory));
-        Assert.Equal("youtube-window  ", Spectre.Console.Markup.Remove(SettingsMenu.YouTubeOpenLinksInLabel("youtube-window"))[..16]);   // padded to sixteen, as Web browser open's
+        Assert.Equal("youtube-window  ", Spectre.Console.Markup.Remove(SettingsMenu.YouTubeOpenLinksInLabel("youtube-window"))[..16]);   // padded to sixteen, as Web › Browser open's
         pane.Dispose();
     }
 
@@ -86,10 +86,10 @@ public partial class ToolsMenuTests
         if (OperatingSystem.IsWindows())
         {
             Assert.StartsWith(Sql.WindowsCredentials.ProtectedPrefix, saved.YouTubeApiKey);
-            Assert.Contains("  · YouTube API key: " + SettingsMenu.ApiKeyEncryptedLabel, Output);
+            Assert.Contains("  · API key: " + SettingsMenu.ApiKeyEncryptedLabel, Output);
         }
 
-        Assert.Contains("  ✗ YouTube search max results " + SettingsMenu.YouTubeSearchMaxResultsRangeError + "; keeping 8.", Output);
+        Assert.Contains("  ✗ Max results " + SettingsMenu.YouTubeSearchMaxResultsRangeError + "; keeping 8.", Output);
         Assert.Equal(12, saved.YouTubeSearchMaxResults);
         pane.Dispose();
     }
@@ -102,16 +102,16 @@ public partial class ToolsMenuTests
     public async Task OnThePane_TheYouTubeTab_TheFilterDefaults_PickAndType()
     {
         var (menu, pane, _) = PaneMenu();
-        OpenYouTubeRow(3);                                    // YouTube search order: relevance under the cursor (under the search max since 2026-10-10, autoplay and voice after the filters)
+        OpenYouTubeRow(3);                                    // YouTube › Search order: relevance under the cursor (under the search max since 2026-10-10, autoplay and voice after the filters)
         Push(Keys.Down, Keys.Enter);                          // date
-        Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // YouTube safe search: moderate under the cursor, then strict
-        Push(Keys.Down, Keys.Enter);                          // YouTube region
+        Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // YouTube › Safe search: moderate under the cursor, then strict
+        Push(Keys.Down, Keys.Enter);                          // YouTube › Region
         _console.Input.PushText("USA");
         Push(Keys.Enter);                                     // refused
         Push(Keys.Enter);
         _console.Input.PushText("us");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Enter);                          // YouTube language
+        Push(Keys.Down, Keys.Enter);                          // YouTube › Language
         _console.Input.PushText("english");
         Push(Keys.Enter);                                     // refused
         Push(Keys.Enter);
@@ -123,8 +123,8 @@ public partial class ToolsMenuTests
 
         var saved = _settings.Current;
         Assert.Equal(("date", "strict", "US", "zh-Hans"), (saved.YouTubeSearchOrder, saved.YouTubeSafeSearch, saved.YouTubeRegion, saved.YouTubeLanguage));
-        Assert.Contains("  ✗ YouTube region " + SettingsMenu.YouTubeRegionError + "; keeping " + SettingsMenu.NoYouTubeRegionLabel + ".", Output);
-        Assert.Contains("  ✗ YouTube language " + SettingsMenu.YouTubeLanguageError + "; keeping " + SettingsMenu.NoYouTubeLanguageLabel + ".", Output);
+        Assert.Contains("  ✗ Region " + SettingsMenu.YouTubeRegionError + "; keeping " + SettingsMenu.NoYouTubeRegionLabel + ".", Output);
+        Assert.Contains("  ✗ Language " + SettingsMenu.YouTubeLanguageError + "; keeping " + SettingsMenu.NoYouTubeLanguageLabel + ".", Output);
         Assert.Contains("newest first", Output);                                    // the order picker's notes
         Assert.Contains(SettingsMenu.YouTubeSafeSearchNote("strict"), Output);
         pane.Dispose();

@@ -97,7 +97,7 @@ public class ThumbnailSizeTests
     [InlineData("  OFF ")]
     public void Resolve_Off_IsNoBox_AndNoWarning(string saved)
     {
-        // Transcript thumbnails off (2026-12-05, the retired Show image thumbnails toggle's off): nothing drawn, nothing warned.
+        // Chat › Show thumbnails off (2026-12-05, the retired Show image thumbnails toggle's off): nothing drawn, nothing warned.
         var warnings = new List<DiagnosticEvent>();
         Action<DiagnosticEvent> capture = e => { if (e.Category == "Image" && e.Level == DiagnosticLevel.Warning) warnings.Add(e); };
         DiagnosticLog.Emitted += capture;

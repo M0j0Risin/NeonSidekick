@@ -16,7 +16,7 @@ namespace NeonSidekick.Llm.Tools;
 /// reads <c>Example Domain — https://example.com/ (chars 1–2,100 of 2,100, http)</c>.
 /// <para>
 /// Since 2026-10-13 a page refused by a bot check that wants a person (<see cref="BotCheck.Offers(FetchResult)"/>) can be shown to the
-/// user in the Browser window (<see cref="BotCheckSolver"/>, per <c>Web browser botcheck window</c>); the page they let through is the
+/// user in the Browser window (<see cref="BotCheckSolver"/>, per <c>Web › Browser botcheck window</c>); the page they let through is the
 /// answer, its engine <see cref="WebText.WindowEngine"/>.
 /// </para>
 /// </summary>

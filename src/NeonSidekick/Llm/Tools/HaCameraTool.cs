@@ -9,8 +9,8 @@ namespace NeonSidekick.Llm.Tools;
 /// <c>ha_camera(target?)</c> (2026-10-27, the user's ask: Ring cameras added to Home Assistant, and the model could list them but see
 /// nothing): a camera's still through <c>camera_proxy</c>, stripped and fitted (<see cref="HaCamera.ToAttachment"/>), kept in
 /// <c>home-cameras</c> under the profile's images folder (<see cref="HaCamera.Save"/>), and sent the <c>camera_capture</c> way
-/// (<see cref="ToolImageResult"/>), marked a camera photo so <c>Camera keep in sessions</c> governs it. A read like <c>ha_states</c>
-/// (the user's call): no confirm, no <see cref="HaPolicy"/> gate, so it runs under every <c>Home Assistant action policy</c>, <c>off</c>
+/// (<see cref="ToolImageResult"/>), marked a camera photo so <c>Camera › Keep in sessions</c> governs it. A read like <c>ha_states</c>
+/// (the user's call): no confirm, no <see cref="HaPolicy"/> gate, so it runs under every <c>HomeAssistant › Action policy</c>, <c>off</c>
 /// included. With one camera the target may be left out (<c>ha_media</c>'s rule). A camera Home Assistant reports unavailable is refused
 /// before any fetch, after one fresh read, since the kept snapshot may be 30 s old. The text says when the recording behind the still
 /// was, where Home Assistant knows (<see cref="HaSession.CameraTimeAsync"/>, the user's call after step 0: a Ring still is a frame of the

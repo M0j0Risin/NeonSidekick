@@ -1,6 +1,6 @@
 namespace NeonSidekick.Monitors;
 
-/// <summary>The saved setups' words (2026-11-30, feature idea #55): the Setups block, <c>/monitor use|back|save|rename|delete|undo|profile</c>, the pane's tab and the tool.</summary>
+/// <summary>The saved setups' words (2026-11-30, feature idea #55): the Setups block, <c>/monitors use|back|save|rename|delete|undo|profile</c>, the pane's tab and the tool.</summary>
 public static partial class MonitorText
 {
     // ----- Names -----
@@ -9,9 +9,9 @@ public static partial class MonitorText
 
     public static string SetupNameBad(int max) => "A setup's name is one word of letters, digits, - or _, at most " + max.ToString(System.Globalization.CultureInfo.InvariantCulture) + " characters.";
 
-    public static string SetupNameReserved(string name) => "'" + name + "' is a word of /monitor use and /monitor profile; pick another name.";
+    public static string SetupNameReserved(string name) => "'" + name + "' is a word of /monitors use and /monitors profile; pick another name.";
 
-    public static string SetupNameTaken(string name) => "A setup named '" + name + "' is saved already: /monitor rename or /monitor delete it first.";
+    public static string SetupNameTaken(string name) => "A setup named '" + name + "' is saved already: /monitors rename or /monitors delete it first.";
 
     // ----- The Setups block -----
 
@@ -46,9 +46,9 @@ public static partial class MonitorText
         return parts.Count == 0 ? "Setups:" : "Setups: " + string.Join(" · ", parts);
     }
 
-    public const string NoSetupsYet = "No setups saved yet: /monitor save <name>";
+    public const string NoSetupsYet = "No setups saved yet: /monitors save <name>";
 
-    // ----- /monitor use, back, undo -----
+    // ----- /monitors use, back, undo -----
 
     public static string NoSuchSetup(string name, IReadOnlyList<string> saved) =>
         "No setup is named '" + name + "'" + (saved.Count == 0 ? "; " + NoSetupsYet + "." : "; there are " + string.Join(", ", saved) + ".");
@@ -59,7 +59,7 @@ public static partial class MonitorText
 
     public const string NothingToUndo = "Nothing to undo.";
 
-    /// <summary>The name a setup's result line gives <c>/monitor undo</c>.</summary>
+    /// <summary>The name a setup's result line gives <c>/monitors undo</c>.</summary>
     public const string UndoName = "undo";
 
     public static string SetupLeavesNoScreen(string name) => "Applying " + name + " leaves no screen showing this PC. Apply it?";
@@ -80,7 +80,7 @@ public static partial class MonitorText
 
         if (unknown is { Count: > 0 })
         {
-            text += " This PC's input isn't known on " + string.Join(" and ", unknown) + ": /monitor <n> pc sets it.";
+            text += " This PC's input isn't known on " + string.Join(" and ", unknown) + ": /monitors <n> pc sets it.";
         }
 
         return text;
@@ -89,7 +89,7 @@ public static partial class MonitorText
     /// <summary>A setup's step refused, in its result line: <c>1 LG ULTRAWIDE: No DDC/CI.</c></summary>
     public static string StepRefused(string monitor, string why) => monitor + ": " + why;
 
-    // ----- /monitor save, rename, delete, profile -----
+    // ----- /monitors save, rename, delete, profile -----
 
     public static string SetupSaved(string name, string layout, int inputs, IReadOnlyList<string> skipped) =>
         "(" + Glyph + " Saved " + name + ": " + layout + ", " + inputs.ToString(System.Globalization.CultureInfo.InvariantCulture) + (inputs == 1 ? " input" : " inputs")
@@ -108,17 +108,17 @@ public static partial class MonitorText
 
     public static string ProfileSetupMissing(string name) => "(Profile monitor setup " + name + " isn't saved; nothing changed.)";
 
-    public const string UseNoneRefused = "/monitor use takes a saved setup or back; none is /monitor profile's.";
+    public const string UseNoneRefused = "/monitors use takes a saved setup or back; none is /monitors profile's.";
 
-    public const string ProfileBackRefused = "/monitor profile takes a saved setup or none; back is /monitor use's.";
+    public const string ProfileBackRefused = "/monitors profile takes a saved setup or none; back is /monitors use's.";
 
     // ----- /tools › Devices › Monitors › Profile monitor setup -----
 
-    public const string ProfileNoneNote = "leave the monitors as they are (/monitor profile none)";
+    public const string ProfileNoneNote = "leave the monitors as they are (/monitors profile none)";
 
     public const string NotSavedNote = "not saved any more";
 
-    public const string NoSetupsForProfile = "No setups saved yet: /monitor opens the 🖥️ pane, and \"+ Save the current setup…\" makes one.";
+    public const string NoSetupsForProfile = "No setups saved yet: /monitors opens the 🖥️ pane, and \"+ Save the current setup…\" makes one.";
 
     public const string SaveOneNote = "— save one on the 🖥️ pane";
 
@@ -165,9 +165,9 @@ public static partial class MonitorText
     // ----- The Web UI -----
 
     /// <summary>The forms a page runs (2026-11-30): its refusal of the rest names them.</summary>
-    public const string PageForms = "/monitor list|use [<setup>]|back|undo|save <name>|rename <setup> <new-name>|delete <setup>|profile [<setup>|none]";
+    public const string PageForms = "/monitors list|use [<setup>]|back|undo|save <name>|rename <setup> <new-name>|delete <setup>|profile [<setup>|none]";
 
-    /// <summary>Whether a completion of <c>/monitor</c> is a form the page runs (its first word one of <see cref="PageForms"/>' verbs).</summary>
+    /// <summary>Whether a completion of <c>/monitors</c> is a form the page runs (its first word one of <see cref="PageForms"/>' verbs).</summary>
     public static bool PageRuns(string completion)
     {
         ArgumentNullException.ThrowIfNull(completion);

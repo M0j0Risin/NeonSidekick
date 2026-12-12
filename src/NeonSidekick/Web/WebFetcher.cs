@@ -9,8 +9,8 @@ using NeonSidekick.Diagnostics;
 namespace NeonSidekick.Web;
 
 /// <summary>
-/// What one fetch is told: the engine (the setting <c>Web browser mode</c>), the browser path, where it may reach (the setting
-/// <c>Web browser network mode</c>), and the page it is coming from (an <c>Accept</c> in place of Chrome's from 2026-09-26, the GitHub
+/// What one fetch is told: the engine (the setting <c>Web › Browser mode</c>), the browser path, where it may reach (the setting
+/// <c>Web › Browser network mode</c>), and the page it is coming from (an <c>Accept</c> in place of Chrome's from 2026-09-26, the GitHub
 /// API's media types for <c>/skills add</c>, went with it on 2026-12-06). <see cref="ReadPdf"/> (2026-10-14, the PDF
 /// plan's gaps 15 and 23): a PDF answer is read with pdf.js; false leaves it a refusal that names its media type, for a caller that
 /// only asks what the address is (<c>convert_to_pdf</c>'s bot-check probe).

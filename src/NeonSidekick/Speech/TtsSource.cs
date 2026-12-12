@@ -6,7 +6,7 @@ namespace NeonSidekick.Speech;
 /// <summary>Where speech output is synthesised.</summary>
 public enum TtsEngine
 {
-    /// <summary>A Kokoro-FastAPI server at <c>TTS HTTP URL</c> (<see cref="KokoroHttpSynthesizer"/>).</summary>
+    /// <summary>A Kokoro-FastAPI server at <c>TTS URL</c> (<see cref="KokoroHttpSynthesizer"/>).</summary>
     Http,
 
     /// <summary>KokoroSharp over ONNX Runtime in this process (<see cref="KokoroInProcessSynthesizer"/>); <c>kokoro.onnx</c> downloaded on first use.</summary>
@@ -49,7 +49,7 @@ public static class TtsSource
     /// <summary>The menu hint next to a source. Pinned.</summary>
     public static string Describe(string name) => name switch
     {
-        "http" => "a Kokoro-FastAPI server at TTS HTTP URL",
+        "http" => "a Kokoro-FastAPI server at TTS URL",
         "in-process" => "KokoroSharp in this process; kokoro.onnx (326 MB) downloads on first use",
         _ => "",
     };

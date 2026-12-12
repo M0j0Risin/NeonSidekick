@@ -417,7 +417,7 @@ var recycleBin = NeonSidekick.Files.RecycleBin.Platform();
 // The file checkpoints' store (2026-10-28, the checkpoints plan): portable, the same line on both systems; held here for the exits' flush.
 var checkpoints = new NeonSidekick.Files.CheckpointStore(TimeProvider.System);
 // Tailscale Serve's rules for /webui's HTTPS tab (2026-10-31): one client for the process, asked over Tailscale's pipe only while its
-// adapter is up (the detector's gate, read at each ask). Windows only: a Mac types the address into Web UI HTTPS address.
+// adapter is up (the detector's gate, read at each ask). Windows only: a Mac types the address into Web UI › HTTPS address.
 Func<int, CancellationToken, Task<NeonSidekick.WebUi.TailscaleServeResult?>>? tailscaleServe = null;
 if (OperatingSystem.IsWindows())
 {
@@ -558,7 +558,7 @@ NeonSidekick.Viewer.PictureWindow.Browsed = app.ViewerBrowsed;
 // The thumbnail browser's picks move the viewer and the strip; the picture menu's edits read the effective settings, and its
 // attach, print and lines go to the chat (2026-10-04).
 NeonSidekick.Viewer.ThumbsWindow.Picked = app.ThumbsPicked;
-// The pictures' deletes follow File deletes to Recycle bin (later on 2026-10-15), read at each delete.
+// The pictures' deletes follow File › Delete to Recycle bin (later on 2026-10-15), read at each delete.
 NeonSidekick.Viewer.PictureDeletes.Bin = recycleBin;
 NeonSidekick.Viewer.PictureDeletes.ToRecycleBin = () => app.EffectiveSettings.FileDeletesToRecycleBin;
 NeonSidekick.Viewer.PictureMenu.Settings = () => NeonSidekick.Images.PictureEditSettings.From(app.EffectiveSettings);
@@ -607,12 +607,12 @@ NeonSidekick.Favorites.PictureFavorites.Changed += _ =>
     }
 };
 // The Browser window's address box searches words with the Web search method in force, and its home button and a bare /browser
-// go to Web browser home page (2026-10-13, the navigation bar), both read from the effective settings when used.
+// go to Web › Browser home page (2026-10-13, the navigation bar), both read from the effective settings when used.
 if (OperatingSystem.IsWindows())
 {
     NeonSidekick.Viewer.BrowserWindow.SearchUrl = words => NeonSidekick.Viewer.BrowserAddress.SearchUrl(app.EffectiveSettings, words);
     NeonSidekick.Viewer.BrowserWindow.HomePage = () => app.EffectiveSettings.WebBrowserHomePage;
-    NeonSidekick.Viewer.BrowserWindow.Privacy = () => NeonSidekick.Viewer.BrowserPrivacy.Resolve(app.EffectiveSettings);   // Web browser privacy, read when it acts
+    NeonSidekick.Viewer.BrowserWindow.Privacy = () => NeonSidekick.Viewer.BrowserPrivacy.Resolve(app.EffectiveSettings);   // Web › Browser privacy, read when it acts
 }
 
 // The app's own windows hand back what they have no use for (2026-10-03): TAB brings the terminal forward, found now, while
@@ -703,7 +703,7 @@ NeonSidekick.Viewer.ThumbsWindow.Placed = (x, y) =>
 if (OperatingSystem.IsWindows())
 {
     NeonSidekick.Viewer.VideoWindow.Home = home;
-    // Its links go where YouTube open links in says (2026-10-16): the window's own default, read before it is replaced, is the fallback.
+    // Its links go where YouTube › Open links in says (2026-10-16): the window's own default, read before it is replaced, is the fallback.
     var videoDefaultBrowser = NeonSidekick.Viewer.VideoWindow.OpenLink;
     NeonSidekick.Viewer.VideoWindow.OpenLink = url => app.OpenVideoLink(url, videoDefaultBrowser);
     NeonSidekick.Viewer.VideoWindow.Position = () => settings.Current is { VideoWindowLeft: int x, VideoWindowTop: int y } ? (x, y) : null;
@@ -888,7 +888,7 @@ if (updateInteractive)
     }
 }
 
-// The terminal's title as the app found it (2026-12-08, review fix #85): Session tab title names the conversation, which must not stay on the
+// The terminal's title as the app found it (2026-12-08, review fix #85): Sessions › Tab title names the conversation, which must not stay on the
 // tab once the app is gone. Before ProcessEnd on Windows; a closed window has no title to put back.
 if (!frames.Gone)
 {

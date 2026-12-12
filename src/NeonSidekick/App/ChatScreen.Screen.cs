@@ -161,7 +161,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The message's pictures with the screenshots marked as such (one attached from the line was loaded from its file): one this run took, or
     /// (2026-10-27, the review) one in the screen capture's folder, so a screenshot attached after a restart still follows
-    /// <c>Screen keep in sessions</c>.
+    /// <c>Screen › Keep in sessions</c>.
     /// </summary>
     private IReadOnlyList<ImageAttachment> MarkScreenImages(IReadOnlyList<ImageAttachment> images)
     {

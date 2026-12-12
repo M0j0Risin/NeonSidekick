@@ -6,7 +6,7 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>Advisor context</c>'s words and the recent messages an advisor reads (2026-10-10, out of the Claude Code advisor tool's tests
+/// <c>Advisors › Context</c>'s words and the recent messages an advisor reads (2026-10-10, out of the Claude Code advisor tool's tests
 /// when that tool was retired): the two words, an unknown one read as <c>brief</c>, the last ten messages as lines, and the picker's row.
 /// </summary>
 public class AdvisorRecentTests

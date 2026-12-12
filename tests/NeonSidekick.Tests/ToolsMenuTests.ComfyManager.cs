@@ -82,8 +82,8 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["landscape"], _settings.Current.ComfyWorkflowsOffered);
-        Assert.Matches(@"ComfyUI workflows +none of 2 offered", Output);
-        Assert.Matches(@"ComfyUI workflows +1 of 2 offered", Output);
+        Assert.Matches(@"Workflows +none of 2 offered", Output);
+        Assert.Matches(@"Workflows +1 of 2 offered", Output);
         Assert.Contains(SettingsMenu.ComfyNewWorkflowRow, Output);
         Assert.Contains("[x] landscape", Output);
         Assert.Contains(SettingsMenu.ComfyDuplicateAction, Output);

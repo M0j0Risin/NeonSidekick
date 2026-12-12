@@ -1,6 +1,6 @@
 // NeonSidekick's Web UI, the Home tab (2026-10-15): the home bar's items as tiles over Home Assistant's live states, a room's or a device's
 // sheet, the rooms (2026-10-16: each room's switch, its devices and its scenes; the scenes alone until then), Ask the house, and the cards (the PC's YouTube window, its meters, the model). Read every 1.5 seconds while visible (a 304
-// when nothing changed), every 300 ms for a moment after a tap. The tab exists only while Web UI home controls is on at the PC (later on
+// when nothing changed), every 300 ms for a moment after a tap. The tab exists only while Web UI › Home controls is on at the PC (later on
 // 2026-10-15: a read-only tab whose taps did nothing went); a tap that asks (an unlock, a garage, gate or door, a disarm) asks here first.
 // Every word is the app's (the tab's words come with each read).
 'use strict';

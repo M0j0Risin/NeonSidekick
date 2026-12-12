@@ -8,7 +8,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>ComfyUI workflows</c> (2026-11-25, the user's ask: "one row, one list"): the workflow manager in place of the <c>workflows offered</c>
+/// <c>ComfyUI › Workflows</c> (2026-11-25, the user's ask: "one row, one list"): the workflow manager in place of the <c>workflows offered</c>
 /// checklist and the <c>add workflow</c> row. One list of every installed workflow: Space offers or hides one, <c>a</c>/<c>n</c> all or none,
 /// Del deletes, Enter opens its actions (Edit, Test, offer or hide, Duplicate, Rename, Move, Open the JSON or the Markdown, Delete); the
 /// first row walks a new one in (<c>SettingsMenu.ComfyWizard.cs</c>), and a file the catalog skipped is listed under <c>Skipped</c> with its reason.
@@ -49,7 +49,7 @@ internal sealed partial class SettingsMenu
     public const string ComfyCaptionToolsOff = "ComfyUI tools is off: turn it on so the model can use the workflows ticked here.";
 
     /// <summary>The list's caption when no server is set.</summary>
-    public const string ComfyCaptionNoUrl = "Set ComfyUI URL so these workflows can run.";
+    public const string ComfyCaptionNoUrl = "Set ComfyUI › URL so these workflows can run.";
 
     /// <summary>The list's caption when nothing is offered.</summary>
     public const string ComfyCaptionNoneOffered = "Space ticks a workflow to offer it to the model; none is offered yet.";
@@ -57,7 +57,7 @@ internal sealed partial class SettingsMenu
     public const string ComfyRenameQuestion = "The new name (" + ComfyWorkflowFile.NameRule + ").";
     public const string ComfyDuplicateQuestion = "The copy's name (" + ComfyWorkflowFile.NameRule + ").";
 
-    /// <summary>The value of the <c>ComfyUI workflows</c> row: <see cref="ComfyOfferedValue"/> and <c>offered</c>. Pinned.</summary>
+    /// <summary>The value of the <c>ComfyUI › Workflows</c> row: <see cref="ComfyOfferedValue"/> and <c>offered</c>. Pinned.</summary>
     public static string ComfyWorkflowsValue(IReadOnlyList<string>? offered, IReadOnlyList<ComfyWorkflow> installed) => ComfyOfferedValue(offered, installed) + " offered";
 
     public static string ComfyRenamedNotice(string from, string to, bool global) =>
@@ -156,7 +156,7 @@ internal sealed partial class SettingsMenu
                 cursor = Math.Clamp(cursor, 0, items.Count - 1);
                 var rows = ComfyManagerRows(installed, problems, on);
                 var ruled = RuledRows.Of([[Markup.Escape(ComfyNewWorkflowRow)], rows.Workflows, rows.Skipped], [null, null, ComfySkippedHeading]);
-                var page = new MenuPage(Crumb(FieldName(SettingsField.ComfyWorkflowsOffered)), ruled.Rows, ComfyManagerKeys)
+                var page = new MenuPage(Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered)), ruled.Rows, ComfyManagerKeys)
                 {
                     Headings = ruled.Headings,
                     SpaceToggles = true,
@@ -395,7 +395,7 @@ internal sealed partial class SettingsMenu
                    [ComfyDeleteAction]];
             var actions = groups.SelectMany(g => g).ToList();
             var ruled = RuledRows.Of(groups.Select(g => (IReadOnlyList<string>)g.Select(Markup.Escape).ToList()).ToList());
-            var page = new MenuPage(Crumb(FieldName(SettingsField.ComfyWorkflowsOffered) + " › " + name), ruled.Rows, ComfyActionKeys)
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered) + " › " + name), ruled.Rows, ComfyActionKeys)
             {
                 Headings = ruled.Headings,
                 Caption = workflow is null ? ComfySkippedBand(item.Problem!.FilePath, item.Problem.Problem) : null,

@@ -69,7 +69,7 @@ internal sealed partial class SettingsMenu
     public static string YouTubeFilterLabel(string word, string note) => Markup.Escape(word.PadRight(10)) + Theme.DimMarkup(note);
 
     /// <summary>
-    /// The <c>YouTube search order</c> and <c>YouTube safe search</c> pickers (2026-10-08): one <see cref="YouTubeFilterLabel"/> row
+    /// The <c>YouTube › Search order</c> and <c>YouTube › Safe search</c> pickers (2026-10-08): one <see cref="YouTubeFilterLabel"/> row
     /// per word, the saved one (as <c>YouTubeSearchFilters.Defaults</c> reads it) under the cursor.
     /// </summary>
     private async Task<bool> PickYouTubeFilterAsync(SettingsField field, Settings.AppSettingsData saved, CancellationToken cancellationToken)
@@ -79,7 +79,7 @@ internal sealed partial class SettingsMenu
         var current = YouTube.YouTubeSearchFilters.Defaults(saved);
         var rows = words.Select(w => YouTubeFilterLabel(w, order ? YouTubeOrderNote(w) : YouTubeSafeSearchNote(w))).ToList();
         int cursor = Math.Max(0, words.ToList().IndexOf(order ? current.Order : current.SafeSearch));
-        int? picked = await PickAsync(new MenuPage(Crumb(FieldName(field)), rows, PickKeys), cursor, cancellationToken).ConfigureAwait(false);
+        int? picked = await PickAsync(new MenuPage(Crumb(QualifiedName(field)), rows, PickKeys), cursor, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
             return Unchanged();
@@ -90,11 +90,11 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>The <c>YouTube while speaking</c> picker (2026-10-05): one <see cref="YouTubeVoiceLabel"/> row per word, the saved one under the cursor.</summary>
+    /// <summary>The <c>YouTube › While speaking</c> picker (2026-10-05): one <see cref="YouTubeVoiceLabel"/> row per word, the saved one under the cursor.</summary>
     private async Task<bool> PickYouTubeVoiceAsync(Settings.AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = YouTube.YouTubeVoiceMode.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.YouTubeVoice)), names.Select(YouTubeVoiceLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.YouTubeVoice)), names.Select(YouTubeVoiceLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(names, YouTube.YouTubeVoiceMode.Resolve(saved.YouTubeVoice)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -110,12 +110,12 @@ internal sealed partial class SettingsMenu
     public static string YouTubeOpenLinksInLabel(string name) =>
         Markup.Escape(name.PadRight(16)) + Theme.DimMarkup(YouTube.YouTubeOpenLinksIn.Describe(name));
 
-    /// <summary>The <c>YouTube open links in</c> picker (2026-10-16): one <see cref="YouTubeOpenLinksInLabel"/> row per word, the saved one (as it reads) under the cursor.</summary>
+    /// <summary>The <c>YouTube › Open links in</c> picker (2026-10-16): one <see cref="YouTubeOpenLinksInLabel"/> row per word, the saved one (as it reads) under the cursor.</summary>
     private async Task<bool> PickYouTubeOpenLinksInAsync(Settings.AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = YouTube.YouTubeOpenLinksIn.Names;
         string current = YouTube.YouTubeOpenLinksIn.TryParse(saved.YouTubeOpenLinksIn, out var kind) ? YouTube.YouTubeOpenLinksIn.Name(kind) : YouTube.YouTubeOpenLinksIn.Default;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.YouTubeOpenLinksIn)), names.Select(YouTubeOpenLinksInLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.YouTubeOpenLinksIn)), names.Select(YouTubeOpenLinksInLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Array.IndexOf(names, current), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {

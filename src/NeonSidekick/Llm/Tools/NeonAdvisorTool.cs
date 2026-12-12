@@ -21,7 +21,7 @@ namespace NeonSidekick.Llm.Tools;
 /// <see cref="Excluded"/> — up to <c>Advisor tool iterations</c> round trips, its last round asked for words;</item>
 /// <item>a thread per advisor (<see cref="AdvisorThreads"/>): its questions and answers replayed, the newest <c>Advisor thread
 /// length</c> kept, dropped with the session;</item>
-/// <item><c>Advisor context</c>, <c>Advisor calls per turn</c> and <c>Advisor confirm</c> as the Claude Code advisor tool's rows (retired later on 2026-10-10).</item>
+/// <item><c>Advisors › Context</c>, <c>Advisor calls per turn</c> and <c>Advisors › Confirm</c> as the Claude Code advisor tool's rows (retired later on 2026-10-10).</item>
 /// </list>
 /// A failure is an <c>Error:</c> sentence, never a throw; a cancelled turn's token goes on up.
 /// </summary>
@@ -92,7 +92,7 @@ public sealed class NeonAdvisorTool : AIFunction
     /// <param name="master">The loaded profile's name, for the framing.</param>
     /// <param name="threads">The advisors' threads, the screen's (or headless's) to store and drop.</param>
     /// <param name="offered">The tools this chat would offer a turn now and their rules' text; filtered here to the read-only ones.</param>
-    /// <param name="history">The conversation, for <c>Advisor context: recent</c>.</param>
+    /// <param name="history">The conversation, for <c>Advisors › Context: recent</c>.</param>
     /// <param name="confirm">Asks the user: true for yes, false for no, null when nothing could ask; headless's is <c>--allow advisor</c>'s (2026-11-19, the mcp-ask review's #62).</param>
     /// <param name="view">Shows the call as it runs; null shows nothing.</param>
     /// <param name="spent">

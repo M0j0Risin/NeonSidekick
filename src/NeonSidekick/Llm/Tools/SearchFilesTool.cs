@@ -15,7 +15,7 @@ namespace NeonSidekick.Llm.Tools;
 /// it lists (2026-09-19, when <c>list_directory</c> and <c>recent_files</c> folded in): the folder's
 /// own entries, folders first with sizes, nested to <c>depth</c> levels; the files whose names match
 /// <c>files</c>, every level; or under <c>order</c> modified the most recently changed files, newest
-/// first. <c>limit</c> caps every shape, up to the <c>File search max results</c> setting (2026-10-01, the user's ask; a
+/// first. <c>limit</c> caps every shape, up to the <c>File › Max search results</c> setting (2026-10-01, the user's ask; a
 /// constant 200 until then), which the schema quotes (<see cref="LimitOf"/>). The one file tool that honours the turn's token:
 /// ESC ends a long search. Since 2026-10-09 (the user's call) a full path in the profile's images folder lists and searches there,
 /// read-only, its results full paths for the picture tools; the description names the folder.
@@ -82,7 +82,7 @@ public sealed class SearchFilesTool : FileTool
 
     private static string N(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>The cap <paramref name="effective"/> holds (<c>File search max results</c>), clamped into <see cref="AppSettingsData.MinFileSearchMaxResults"/>–<see cref="AppSettingsData.MaxFileSearchMaxResults"/>. Pure.</summary>
+    /// <summary>The cap <paramref name="effective"/> holds (<c>File › Max search results</c>), clamped into <see cref="AppSettingsData.MinFileSearchMaxResults"/>–<see cref="AppSettingsData.MaxFileSearchMaxResults"/>. Pure.</summary>
     public static int LimitOf(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -90,7 +90,7 @@ public sealed class SearchFilesTool : FileTool
     }
 
     /// <param name="files">The sandbox searched and listed.</param>
-    /// <param name="effective">The settings the cap (<c>File search max results</c>) is read from at every use.</param>
+    /// <param name="effective">The settings the cap (<c>File › Max search results</c>) is read from at every use.</param>
     /// <param name="images">The profile's images folder, listed and searched by its full path (2026-10-09); null = the sandbox alone.</param>
     public SearchFilesTool(WorkingDirectory files, Func<AppSettingsData> effective, WorkingDirectory? images = null) : base(files, images)
     {

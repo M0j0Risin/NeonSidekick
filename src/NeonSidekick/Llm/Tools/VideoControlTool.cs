@@ -63,7 +63,7 @@ public sealed class VideoControlTool : AIFunction
 
     public override string Name => ToolName;
 
-    /// <summary>Follows <c>Video files play in</c>. Pinned.</summary>
+    /// <summary>Follows <c>Video › Video player</c>. Pinned.</summary>
     public override string Description => DescriptionFor(_target?.Invoke() ?? VideoFilesPlayInKind.VideoWindow);
 
     /// <summary>The description where a play goes to <paramref name="target"/>.</summary>

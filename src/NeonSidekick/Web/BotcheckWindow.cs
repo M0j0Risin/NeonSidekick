@@ -17,7 +17,7 @@ public enum BotcheckKind
 }
 
 /// <summary>
-/// The setting <c>Web browser botcheck window</c> (2026-10-13, the user's ask and name): the three words the operator picks from
+/// The setting <c>Web › Browser botcheck window</c> (2026-10-13, the user's ask and name): the three words the operator picks from
 /// (<c>ask</c>, <c>automatic</c>, <c>off</c>) and their mapping to <see cref="BotcheckKind"/>, the <see cref="BrowserMode"/> shape.
 /// When <c>web_fetch</c>, <c>web_search</c>, <c>download_file</c> or <c>convert_to_pdf</c> meets a bot check that wants a person (a
 /// Cloudflare click, a captcha), the Browser window (<c>Viewer.BrowserWindow</c>) can show it to the user, who solves it there;

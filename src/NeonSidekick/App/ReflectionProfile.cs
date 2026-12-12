@@ -51,7 +51,7 @@ internal static class ReflectionProfile
     }
 
     /// <summary>
-    /// Whether a saved <c>LLM URL</c> runs on this PC: the embedded server, a Docker container, or a URL whose host is this PC
+    /// Whether a saved <c>Model › Server</c> runs on this PC: the embedded server, a Docker container, or a URL whose host is this PC
     /// (<see cref="ComputerConfig.IsThisPc"/>: names and loopback; a profile naming this PC by its LAN address isn't caught, accepted).
     /// A blank URL is the chat's own server, a hosted API or Claude Code never this PC's GPU.
     /// </summary>
@@ -72,7 +72,7 @@ internal static class ReflectionProfile
             || (!ClaudeCliEndpoint.IsClaudeCli(chat) && !ApiKeys.IsHostedApi(chat) && ComputerConfig.IsThisPc(chat.Host)));
 
     /// <summary>
-    /// Whether a saved <c>LLM URL</c> reaches the chat's own server: a blank URL borrows it; the embedded server is one server whatever model; a
+    /// Whether a saved <c>Model › Server</c> reaches the chat's own server: a blank URL borrows it; the embedded server is one server whatever model; a
     /// container the same one; any other URL the same base URL.
     /// </summary>
     public static bool SameServer(string? url, LlmEndpoint? chat)

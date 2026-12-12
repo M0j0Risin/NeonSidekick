@@ -79,8 +79,8 @@ public static class NetworkText
         ? $"Error: {Short(host)} is on the internet, and {ReachSetting} allows only this machine and the local network."
         : $"Error: {Short(host)} is this machine or the local network, and {ReachSetting} allows only the internet.";
 
-    public const string AllowedSetting = "Network tools allowed hosts";
-    public const string DeniedSetting = "Network tools denied hosts";
+    public const string AllowedSetting = "Network › Allowed hosts";
+    public const string DeniedSetting = "Network › Denied hosts";
 
     /// <summary>A host one of the lists refuses, naming the list and the entry. Pinned.</summary>
     public static string Denied(string host, string entry) => $"Error: {Short(host)} matches '{entry}' in {DeniedSetting}.";
@@ -95,13 +95,13 @@ public static class NetworkText
 
     /// <summary>The host budget spent; <paramref name="run"/> an automation run's, whose whole run the setting holds (DA8). Pinned.</summary>
     public static string HostBudgetSpent(int hosts, bool run = false) => run
-        ? $"{RunBudgetSpentLead}{hosts.ToString(CultureInfo.InvariantCulture)} hosts, the most Network tools max hosts per turn allows for a whole automation run (a Ralph run, a /loop, a camera watch); the user can raise the setting."
-        : $"{BudgetSpentLead}{hosts.ToString(CultureInfo.InvariantCulture)} hosts, the most Network tools max hosts per turn allows.";
+        ? $"{RunBudgetSpentLead}{hosts.ToString(CultureInfo.InvariantCulture)} hosts, the most Network › Max hosts per turn allows for a whole automation run (a Ralph run, a /loop, a camera watch); the user can raise the setting."
+        : $"{BudgetSpentLead}{hosts.ToString(CultureInfo.InvariantCulture)} hosts, the most Network › Max hosts per turn allows.";
 
     /// <summary>The port budget spent; <paramref name="run"/> as <see cref="HostBudgetSpent"/>. Pinned.</summary>
     public static string PortBudgetSpent(int used, int wanted, bool run = false) => run
-        ? $"{RunBudgetSpentLead}{used.ToString(CultureInfo.InvariantCulture)} host:port pairs and this call would add {wanted.ToString(CultureInfo.InvariantCulture)}, past what Network tools max ports per turn allows for a whole automation run; the user can raise the setting."
-        : $"{BudgetSpentLead}{used.ToString(CultureInfo.InvariantCulture)} host:port pairs and this call would add {wanted.ToString(CultureInfo.InvariantCulture)}, past what Network tools max ports per turn allows.";
+        ? $"{RunBudgetSpentLead}{used.ToString(CultureInfo.InvariantCulture)} host:port pairs and this call would add {wanted.ToString(CultureInfo.InvariantCulture)}, past what Network › Max ports per turn allows for a whole automation run; the user can raise the setting."
+        : $"{BudgetSpentLead}{used.ToString(CultureInfo.InvariantCulture)} host:port pairs and this call would add {wanted.ToString(CultureInfo.InvariantCulture)}, past what Network › Max ports per turn allows.";
 
     /// <summary>Whether a tool's result is one of the budget's refusals (<see cref="HostBudgetSpent"/>, <see cref="PortBudgetSpent"/>).</summary>
     public static bool IsBudgetSpent(string result)

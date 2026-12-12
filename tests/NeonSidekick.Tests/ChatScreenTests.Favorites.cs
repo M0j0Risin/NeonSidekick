@@ -149,7 +149,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task APin_ThatNoLongerFits_IsKeptButNotSent_SaidOnce()
     {
-        // Review #92 (2026-11-29): LLM max images lowered under twice the pin's pictures: the pin stays (📌 not sent) and the requests go
+        // Review #92 (2026-11-29): Model › Max images lowered under twice the pin's pictures: the pin stays (📌 not sent) and the requests go
         // without it, the warning said once.
         _settings.Update(d => { d.TtsOutput = false; d.LlmPictureKeep = 10; });
         _console.Profile.Width = 220;

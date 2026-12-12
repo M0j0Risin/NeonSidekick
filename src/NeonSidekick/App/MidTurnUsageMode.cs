@@ -14,7 +14,7 @@ public enum MidTurnUsage
 }
 
 /// <summary>
-/// The setting <c>LLM mid-turn usage</c> (2026-09-25, the user's words): the busy row carries the token tally
+/// The setting <c>Model › Mid-turn usage</c> (2026-09-25, the user's words): the busy row carries the token tally
 /// the idle row does, and this says how — <c>estimate</c> (the context and the speed ticking with
 /// the stream, marked <c>~</c>; the default again since 2026-11-30, the user's call) or <c>last-known</c> (the server's report of the last completed
 /// request, still between reports; the default from later on 2026-09-25 until 2026-11-30). The server reports usage only in a request's last chunk, so

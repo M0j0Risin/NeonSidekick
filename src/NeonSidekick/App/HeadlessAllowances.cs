@@ -238,7 +238,7 @@ public sealed class HeadlessAllowances
     /// <summary>The <c>confirm</c> hook for Docker, print or Home Assistant: true (logged) when allowed, else the refusal recorded and null.</summary>
     public Func<string, CancellationToken, Task<bool?>> Confirm(AllowKind kind) => (prompt, _) => Task.FromResult(Judge(kind, prompt));
 
-    /// <summary>The advisor's confirm hook (<c>neon_advisor</c> under <c>Advisor confirm</c>).</summary>
+    /// <summary>The advisor's confirm hook (<c>neon_advisor</c> under <c>Advisors › Confirm</c>).</summary>
     public Func<AdvisorEntry, string, CancellationToken, Task<bool?>> Advisor => (advisor, question, _) => Task.FromResult(Judge(AllowKind.Advisor, advisor.Profile + ": " + question));
 
     /// <summary>The one judge of the confirm hooks (#31): true, logged, when the run allows <paramref name="kind"/>; else the refusal recorded and null.</summary>

@@ -232,7 +232,7 @@ public static class EventLogRender
             parts.Add("text=" + Value(text));
         }
 
-        // The limit always (2026-10-23, the admin review's S5: it was left out at 20, while a call without one gets Event log max events).
+        // The limit always (2026-10-23, the admin review's S5: it was left out at 20, while a call without one gets EventLog › Max events).
         parts.Add("before_record=" + cursor.ToString());
         parts.Add("limit=" + query.Limit.ToString(CultureInfo.InvariantCulture));
 

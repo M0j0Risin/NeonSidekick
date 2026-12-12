@@ -6,7 +6,7 @@ namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
 /// <c>ha_assist(text)</c> (2026-09-28, the user's call: Assist as a fallback): a sentence handed to Home Assistant's own
-/// conversation agent (<c>Home Assistant Assist agent</c>, empty = the default) — "turn on the kitchen lights", "what is the
+/// conversation agent (<c>HomeAssistant › Assist agent</c>, empty = the default) — "turn on the kitchen lights", "what is the
 /// temperature in the bathroom?" — for when the typed tools do not fit. Judged as the service it is, <c>conversation.process</c>:
 /// refused under <c>off</c>, run under <c>allow</c>, and under <c>ask</c> the sentence waits for the user's yes on the pane unless
 /// <c>HomeAssistantSafeServices</c> names it (2026-10-14, the user's ask, found by the docs pass: it ran unasked under <c>ask</c>,

@@ -164,7 +164,7 @@ public static class BrowserControlText
     public const string LocalTitle = "🌐 Open a local page?";
 
     public static string LocalCaption(string host) =>
-        $"{UntrustedText.Fenced(host)} is on this machine or your local network, which Web browser network mode internet keeps from the web tools. Let the model open and use it in the Browser window?";
+        $"{UntrustedText.Fenced(host)} is on this machine or your local network, which Web › Browser network mode internet keeps from the web tools. Let the model open and use it in the Browser window?";
 
     public const string ActTitle = "🌐 Let the model act on this site?";
 

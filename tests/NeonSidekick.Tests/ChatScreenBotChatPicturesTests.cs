@@ -35,7 +35,7 @@ public partial class ChatScreenTests
     private string ComfyImages => Path.Combine(_settings.ProfileImagesDirectory, "comfy");
 
     /// <summary>
-    /// The app's picture is drawn at <c>Transcript thumbnails</c> (Image thumbnail size until 2026-12-05) (later on 2026-09-25, the user's report: it filled the window
+    /// The app's picture is drawn at <c>Chat › Show thumbnails</c> (Image thumbnail size until 2026-12-05) (later on 2026-09-25, the user's report: it filled the window
     /// whatever the setting said): a wide picture fills the size's columns, one half-block row at 4 px tall; <c>fullsize</c>
     /// is the window's 238 of 240, less the strip's two-cell margin since 2026-10-03.
     /// </summary>
@@ -61,7 +61,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// Transcript thumbnails off (Show image thumbnails off until 2026-12-05; 2026-09-28, the user's report: botchat drew its pictures whatever the toggle said): the
+    /// Chat › Show thumbnails off (Show image thumbnails off until 2026-12-05; 2026-09-28, the user's report: botchat drew its pictures whatever the toggle said): the
     /// transcript gets the picture's result line alone; the picture is still made and gathered in the strip.
     /// </summary>
     [Fact]

@@ -23,7 +23,7 @@ namespace NeonSidekick.Llm.Tools;
 /// the police stands before the gate (<see cref="PathPolice"/>, the setting <c>Shell
 /// police</c>, on by default): a line whose text names a path outside the working directory is refused
 /// with <see cref="ShellText.OutsidePath"/> and never put to the pane; since 2026-09-26 a line a native tool offered
-/// that turn covers (<see cref="NativeRedirect"/>, the setting <c>Shell prefer native tools</c>) is sent back to that tool
+/// that turn covers (<see cref="NativeRedirect"/>, the setting <c>Shell › Prefer native tools</c>) is sent back to that tool
 /// once a turn, the pane not asked either — lexical, the text and not what
 /// runs — and the description says the command stays under the working directory (off, it says only
 /// where the command starts). The shell is the
@@ -32,7 +32,7 @@ namespace NeonSidekick.Llm.Tools;
 /// the default changes (the <see cref="AskUserTool"/> shape). The wait is bounded by <c>timeout</c>
 /// (the setting <c>Shell timeout (s)</c> by default, the foreground cap at most); on the timeout
 /// the child and everything it started are killed and what it wrote so far comes back under a
-/// timed-out header. Output over <c>Shell output max chars</c> keeps its head and tail, the whole
+/// timed-out header. Output over <c>Shell › Output max chars</c> keeps its head and tail, the whole
 /// text written to <c>.neon\shell\&lt;id&gt;.log</c> under the working directory, where <c>read_file</c>
 /// can reach it. Stdin is closed at once: a command that reads it sees end of input, never a hang.
 /// </summary>
@@ -60,7 +60,7 @@ public sealed class RunCommandTool : AIFunction
     private readonly Func<AppSettingsData> _effective;
     private readonly Random _random;
 
-    // The turn's offer and the lines already sent back to a native tool in it (Shell prefer native tools, 2026-09-26): BeginTurn resets both; the lock because a turn may call tools side by side.
+    // The turn's offer and the lines already sent back to a native tool in it (Shell › Prefer native tools, 2026-09-26): BeginTurn resets both; the lock because a turn may call tools side by side.
     private readonly Lock _turnLock = new();
     private IReadOnlySet<string> _offered = new HashSet<string>(StringComparer.Ordinal);
     private readonly HashSet<string> _redirected = new(StringComparer.Ordinal);
@@ -73,14 +73,14 @@ public sealed class RunCommandTool : AIFunction
     /// <summary>Told each cut-output log's full path (2026-11-26: the conversation's, which a private end deletes); null = nobody.</summary>
     public Action<string>? Spilled { get; init; }
 
-    /// <summary>Shell isolation's Windows side (2026-11-30, the shell sandboxing plan's §4): prepares the container before each isolated start; null where there is none.</summary>
+    /// <summary>Shell › Isolation's Windows side (2026-11-30, the shell sandboxing plan's §4): prepares the container before each isolated start; null where there is none.</summary>
     public ShellContainer? Container { get; init; }
 
     /// <summary>The lower rule's status while a first grant or a wait has real work (§4): held around the prepare; null for none (tests).</summary>
     public Func<string, IDisposable>? Preparing { get; init; }
 
     /// <summary>
-    /// The view a foreground run streams into (2026-12-06, Item #9: the screen's transcript block, while <c>Transcript command output</c> is on
+    /// The view a foreground run streams into (2026-12-06, Item #9: the screen's transcript block, while <c>Chat › Show command output</c> is on
     /// and the styled path draws); null (headless, the tests, the plain path) waits as before, showing nothing until the end.
     /// </summary>
     public Func<ProcessSession, IShellRunView?>? Watching { get; init; }
@@ -99,7 +99,7 @@ public sealed class RunCommandTool : AIFunction
     public override string Name => ToolName;
 
     /// <summary>
-    /// What the model reads with the setting <c>Shell police</c> on (2026-09-22): the command may only
+    /// What the model reads with the setting <c>Shell › Police</c> on (2026-09-22): the command may only
     /// name paths under the working directory, and a refusal is final like a denial. Until that day the one
     /// description said the command "is not confined to" the working directory; neither variant says so now. Pinned.
     /// </summary>
@@ -142,7 +142,7 @@ public sealed class RunCommandTool : AIFunction
 
     /// <summary>
     /// A new turn (2026-09-26): the names it offers, which <see cref="NativeRedirect"/> may send a line to, and no line
-    /// sent back yet — the once-a-turn rule of <c>Shell prefer native tools</c> starts over. Called by
+    /// sent back yet — the once-a-turn rule of <c>Shell › Prefer native tools</c> starts over. Called by
     /// <see cref="App.ChatScreen.PrepareTurn"/>, headless too; never called (tests over the tool alone), nothing is offered and nothing redirected.
     /// </summary>
     public void BeginTurn(IEnumerable<string> offeredNames)
@@ -294,7 +294,7 @@ public sealed class RunCommandTool : AIFunction
             return policed.Shown is { } shown ? new ToolShownResult(policed.ModelText, shown) : policed.ModelText;
         }
 
-        // Then a native tool's own line (Shell prefer native tools, 2026-09-26): sent back once a turn, before the pane is asked. A path outside the working directory
+        // Then a native tool's own line (Shell › Prefer native tools, 2026-09-26): sent back once a turn, before the pane is asked. A path outside the working directory
         // with the police off is the shell's alone, no native tool reaching there.
         if (effective.ShellPreferNative
             && (effective.ShellPolice || PathPolice.Judge(command, _files, workdir, isScript: false, request.Kind) is null)

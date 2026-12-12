@@ -423,7 +423,7 @@ public sealed class WorkingDirectoryTests : IDisposable
     [WindowsFact]
     public void FileTree_ShowHidden_ListsHiddenAndDotEntries()
     {
-        // /tree under File browser/tree mode show-hidden (2026-09-23, the user's call): the Hidden .git and a hidden folder too; the
+        // /tree under File › Hidden files show-hidden (2026-09-23, the user's call): the Hidden .git and a hidden folder too; the
         // default (hideDotEntries, the walk's own Hidden skip) leaves out both and the plain dot-file.
         Put(@".git\HEAD", "");
         Put(".config", "");
@@ -1542,7 +1542,7 @@ public sealed class WorkingDirectoryTests : IDisposable
     }
 
     /// <summary>
-    /// With a bin (2026-10-18, the purges following <c>File deletes to Recycle bin</c>): each of the folder's own entries goes there in name order,
+    /// With a bin (2026-10-18, the purges following <c>File › Delete to Recycle bin</c>): each of the folder's own entries goes there in name order,
     /// counted, the folder kept. Since 2026-10-20 (the code review) the purge never deletes for good behind the bin: a drive with no bin after
     /// all stops it with nothing deleted, and an entry the bin refuses is left while the rest go on.
     /// </summary>

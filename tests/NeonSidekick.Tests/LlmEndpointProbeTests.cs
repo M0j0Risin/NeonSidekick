@@ -157,7 +157,7 @@ public class LlmEndpointProbeTests
     }
 
     /// <summary>
-    /// With LLM URL blank and the variable set, the local server that wants a key is the one taken, and only it is sent the variable (2026-12-11,
+    /// With Model › Server blank and the variable set, the local server that wants a key is the one taken, and only it is sent the variable (2026-12-11,
     /// review #16): a keyless one earlier in no way gets it.
     /// </summary>
     [Fact]
@@ -352,7 +352,7 @@ public class LlmEndpointProbeTests
     public async Task Resolve_AnEncryptedKey_IsSentDecrypted()
     {
         // 2026-09-28: the profile keeps the key DPAPI-encrypted; the server gets the key itself. Since 2026-12-09 (Item #6) the configured URL's is
-        // the variable's (carried in LlmApiKey) and a saved server's its own entry's. Since 2026-12-10 (review #36) the server a blank LLM URL
+        // the variable's (carried in LlmApiKey) and a saved server's its own entry's. Since 2026-12-10 (review #36) the server a blank Model › Server
         // settles on gets the variable's too, as the one in use; the scan's probes never do (ThePendingKey_… and the scan tests hold that).
         if (!OperatingSystem.IsWindows())
         {

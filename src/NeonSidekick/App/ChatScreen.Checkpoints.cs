@@ -9,7 +9,7 @@ using NeonSidekick.WebUi;
 
 namespace NeonSidekick.App;
 
-// ── File checkpoints, /undo and /rewind … files (2026-10-28, the checkpoints plan) ──────────────
+// ── File › Checkpoints, /undo and /rewind … files (2026-10-28, the checkpoints plan) ──────────────
 
 internal sealed partial class ChatScreen
 {
@@ -28,7 +28,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The turn's journal (the plan's "where the turn's journal is made"): over the working folder and the profile's images folder, for a
-    /// main-chat turn while <c>File checkpoints</c> is on and a store was given; never a botchat turn or a Ralph pass (their own
+    /// main-chat turn while <c>File › Checkpoints</c> is on and a store was given; never a botchat turn or a Ralph pass (their own
     /// conversations). Each root's store writer opens at its first entry. Also hands the pending <c>/undo</c> notes to the turn, without
     /// clearing them (2026-10-28, review U1: <see cref="SealTurnJournal"/> does, once the turn used them); returns both.
     /// </summary>
@@ -280,7 +280,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The restore itself under the working spinner, as an attached PDF's read waits (<see cref="WaitUnderWatchAsync"/>): Esc, the page's
-    /// Stop and the kill switch stop it between files, and the report says what came back. The bin is <c>File deletes to Recycle bin</c>'s,
+    /// Stop and the kill switch stop it between files, and the report says what came back. The bin is <c>File › Delete to Recycle bin</c>'s,
     /// for both folders.
     /// </summary>
     private async Task<RestoreReport> RestoreFilesAsync(RestorePlan plan, bool restoreOver, CancellationToken cancellationToken)

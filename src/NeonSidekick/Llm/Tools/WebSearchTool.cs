@@ -9,7 +9,7 @@ namespace NeonSidekick.Llm.Tools;
 /// <c>web_search(query, max_results?)</c>: the top hits from the search engine the settings name
 /// (<see cref="WebAccess.Engine"/>), each a title, a URL and a snippet. The result starts with a
 /// header line, so the transcript's one-line note reads <c>Searched "…" (8 results, metasearch):</c>.
-/// The count is the setting <c>Web search max results</c> unless the call names one, up to
+/// The count is the setting <c>Web › Search max results</c> unless the call names one, up to
 /// <see cref="MaxResults"/>. No engine opens a bot check since the DuckDuckGo scrape went (2026-11-07): the metasearch skips an engine
 /// that refuses.
 /// </summary>

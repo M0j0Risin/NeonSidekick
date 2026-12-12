@@ -8,7 +8,7 @@ namespace NeonSidekick.Docker;
 /// so the GPU is never asked to hold two — unless <c>Docker containers one at a time</c> is off, 2026-11-10, when they run side by side,
 /// each on its own host port and share of the GPU's memory). As with the embedded model (<see cref="EmbeddedLlm.EmbeddedEndpoint"/>), the
 /// provider is told by the URL alone: <see cref="AppSettingsData.LlmUrl"/> saved as <c>http://docker.localhost/&lt;container&gt;/v1</c>
-/// names the container, so <c>LLM URL</c> stays the one place the choice lives — a profile switch, <c>/server</c>,
+/// names the container, so <c>Model › Server</c> stays the one place the choice lives — a profile switch, <c>/server</c>,
 /// <c>--url docker:&lt;name&gt;</c> and <c>NEONSIDEKICK_LLM_URL</c> all route it the same way. The URL is a sentinel, never a place:
 /// the container's published port is found at each start (<see cref="DockerServerHost"/>) and carried as
 /// <see cref="Llm.LlmEndpoint.LiveUrl"/>; <c>.localhost</c> keeps a request posted to it by mistake on this machine.

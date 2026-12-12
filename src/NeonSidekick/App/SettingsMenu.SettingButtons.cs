@@ -99,7 +99,7 @@ internal sealed partial class SettingsMenu
     private Task<bool> EditFromButtonAsync(SettingsField target, CancellationToken cancellationToken)
     {
         var saved = _settings.Current;
-        var page = new MenuPage(Crumb(FieldName(target)), [LiveLabel(target, saved, LabelWidthOf([target]), _locateBrowser(""))], PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(target)), [LiveLabel(target, saved, LabelWidthOf([target]), _locateBrowser(""))], PickKeys);
         return EditAsync(target, saved, page, 0, cancellationToken);
     }
 }

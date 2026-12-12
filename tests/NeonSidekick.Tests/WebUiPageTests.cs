@@ -308,7 +308,7 @@ public sealed partial class WebUiPageTests : IAsyncLifetime
         }
     }
 
-    /// <summary>Home's video card under YouTube open links in (2026-10-16): a video waiting for its tab draws no remote, its meta naming where it plays.</summary>
+    /// <summary>Home's video card under YouTube › Open links in (2026-10-16): a video waiting for its tab draws no remote, its meta naming where it plays.</summary>
     [WindowsFact]
     public async Task Home_AWaitingVideosCard_HasNoRemote_AndItsMetaNamesWhereItPlays()
     {

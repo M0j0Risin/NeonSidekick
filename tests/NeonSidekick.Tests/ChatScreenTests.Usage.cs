@@ -23,6 +23,10 @@ public partial class ChatScreenTests
     /// <summary>The root strip on Prompt or Project, whose source toggle (2026-11-29, Item #25) follows the titles.</summary>
     private static string UsagePaneTitleWithSource => UsagePaneTitle + InfoPane.ToggleSeparator + " " + UsageText.SourceToggleTitle + " ";
 
+    /// <summary>The root strip on the Prompt tab (2026-12-12, /sys folded in): the source toggle, then its three edit buttons.</summary>
+    private static string UsagePromptPaneTitle => UsagePaneTitleWithSource
+        + string.Concat(new[] { UsageText.PromptPersonaButton, UsageText.PromptRulesButton, UsageText.PromptVoiceButton }.Select(b => InfoPane.ToggleSeparator + " " + b + " "));
+
     /// <summary>The strip on the Sessions tab (2026-12-04): its 📁 here button after the tabs.</summary>
     private static string UsageSessionsPaneTitle => UsagePaneTitle + InfoPane.ToggleSeparator + " " + UsageText.SessionsHereButton + " ";
 
@@ -199,6 +203,9 @@ public partial class ChatScreenTests
             new CompletionItem(UsageText.MemoryWord, UsageText.MemoryWordNote),   // 2026-11-28, Item #9
             new CompletionItem(UsageText.ProjectWord, UsageText.ProjectWordNote),   // 2026-11-28, Item #18
             new CompletionItem(UsageText.SyspromptWord, UsageText.SyspromptWordNote),   // 2026-11-23
+            new CompletionItem("persona", ChatScreen.SysFileNote("persona.md")),   // the prompt files, from /sys (2026-12-12)
+            new CompletionItem("operata", ChatScreen.SysFileNote("operata.md")),
+            new CompletionItem("vocalia", ChatScreen.SysFileNote("vocalia.md")),
         ], ChatScreen.ArgumentItems("/usage", "", sources));
         Assert.Single(ChatScreen.ArgumentItems("/usage", "co", sources));
         Assert.Equal([UsageText.DatabaseWord], ChatScreen.ArgumentItems("/usage", "d", sources).Select(i => i.Text));
@@ -228,11 +235,11 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        int first = output.IndexOf(Titled(UsagePaneTitleWithSource) + "\n" + UsageSubStrip(0), StringComparison.Ordinal);
+        int first = output.IndexOf(Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0), StringComparison.Ordinal);
         Assert.True(first >= 0);
         Assert.Contains(HeadingRow("── Persona ── default"), output[first..], StringComparison.Ordinal);
         int bench = output.IndexOf("/usage bench", first, StringComparison.Ordinal);
-        Assert.True(output.IndexOf(Titled(UsagePaneTitleWithSource) + "\n" + UsageSubStrip(0), bench, StringComparison.Ordinal) > bench);   // → from Bench: Prompt
+        Assert.True(output.IndexOf(Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0), bench, StringComparison.Ordinal) > bench);   // → from Bench: Prompt
     }
 
     /// <summary><c>/usage automata</c> with no pane (review 11, pass 6): every sub-tab's lines, each under its title, in strip order.</summary>

@@ -13,7 +13,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// Test (2026-11-25, the workflow manager): a draft, an Edit or an installed workflow run once on the server from a page that keeps its prompt,
 /// its input pictures and its size for the visit, the picture saved under the temp folder's <c>comfy-test</c> and shown in the picture viewer;
-/// and <c>ComfyUI test connection</c>. A server call runs as a task beside the pane (<see cref="ComfyBusyAsync{T}"/>), so Esc cancels it.
+/// and <c>ComfyUI › Test connection</c>. A server call runs as a task beside the pane (<see cref="ComfyBusyAsync{T}"/>), so Esc cancels it.
 /// </summary>
 internal sealed partial class SettingsMenu
 {
@@ -88,7 +88,7 @@ internal sealed partial class SettingsMenu
         }
 
         int slots = workflows.Max(w => w.ImageCount);
-        string title = Crumb(FieldName(SettingsField.ComfyWorkflowsOffered) + " › " + label + " › " + ComfyTestAction);
+        string title = Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered) + " › " + label + " › " + ComfyTestAction);
         int cursor = 0;
         while (true)
         {
@@ -360,7 +360,7 @@ internal sealed partial class SettingsMenu
                         // The page already closed.
                     }
                 }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-                var page = new MenuPage(Crumb(FieldName(SettingsField.ComfyWorkflowsOffered)), [Markup.Escape(label)], ComfyBusyKeys);
+                var page = new MenuPage(Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered)), [Markup.Escape(label)], ComfyBusyKeys);
                 while (!task.IsCompleted)
                 {
                     var pick = await _pane.PickAsync(page, 0, cancellationToken, stale: stale.Token).ConfigureAwait(false);
@@ -401,7 +401,7 @@ internal sealed partial class SettingsMenu
         }
     }
 
-    /// <summary><c>ComfyUI test connection</c>: the server asked for its version, the answer or the error said; <see cref="ComfyText.NoServer"/> with no URL.</summary>
+    /// <summary><c>ComfyUI › Test connection</c>: the server asked for its version, the answer or the error said; <see cref="ComfyText.NoServer"/> with no URL.</summary>
     private async Task<bool> TestComfyConnectionAsync(CancellationToken cancellationToken)
     {
         if (_comfyClient() is not { } client)

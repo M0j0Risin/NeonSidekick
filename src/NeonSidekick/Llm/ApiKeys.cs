@@ -17,7 +17,7 @@ public static class ApiKeys
 {
     /// <summary>
     /// The key a request to <paramref name="baseUrl"/> carries. <paramref name="chosen"/>: the endpoint being built is the one the connect settled on
-    /// while LLM URL is blank (2026-12-10, review #36: a discovered server never got the variable, since nothing is "in use" before a URL is saved);
+    /// while Model › Server is blank (2026-12-10, review #36: a discovered server never got the variable, since nothing is "in use" before a URL is saved);
     /// a scan's probes never pass it, so the variable still goes to one server only.
     /// </summary>
     public static string For(AppSettingsData effective, Uri? baseUrl, bool chosen = false)

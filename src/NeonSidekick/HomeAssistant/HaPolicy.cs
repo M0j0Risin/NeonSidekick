@@ -11,13 +11,13 @@ public enum HaVerdict
     /// <summary>It runs only after the user's yes on the pane; nothing to ask (headless) is a no.</summary>
     Ask,
 
-    /// <summary>It does not run: <c>Home Assistant action policy</c> is <c>off</c>.</summary>
+    /// <summary>It does not run: <c>HomeAssistant › Action policy</c> is <c>off</c>.</summary>
     Refuse,
 }
 
 /// <summary>
 /// Which Home Assistant service calls the model may make (2026-09-28, the user's call: "read + act, ask for risky"): the
-/// setting <c>Home Assistant action policy</c> — <see cref="Off"/> (reads only), <see cref="Ask"/> (the default: the
+/// setting <c>HomeAssistant › Action policy</c> — <see cref="Off"/> (reads only), <see cref="Ask"/> (the default: the
 /// services in <c>HomeAssistantSafeServices</c> run, every other asks on the pane first) or <see cref="Allow"/> (every call
 /// runs) — the shell's <c>Shell policy</c> in shape. A read that goes through a service (<see cref="ReadServices"/>,
 /// <c>todo.get_items</c>) runs under every policy. <c>/ha</c> is the user's own hand and is never judged. Pure.

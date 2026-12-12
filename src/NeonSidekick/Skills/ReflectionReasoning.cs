@@ -7,7 +7,7 @@ namespace NeonSidekick.Skills;
 
 /// <summary>
 /// The <c>Reflection reasoning</c> setting: the reasoning level of the skill-learning reflection
-/// (<see cref="SkillLearner"/>) — <c>profile</c>, the profile's own <c>LLM reasoning</c> level
+/// (<see cref="SkillLearner"/>) — <c>profile</c>, the profile's own <c>Model › Reasoning</c> level
 /// (<c>profile-default</c> until later on 2026-09-19, no old spelling kept), or one of the five
 /// levels outright; <c>none</c> the default from 2026-09-19 to 2026-11-30 (the profile's level before), and <c>profile</c> again since
 /// 2026-11-30 (the user's ask: a reflection thinks at the profile's own level unless told otherwise; a fresh profile's level is

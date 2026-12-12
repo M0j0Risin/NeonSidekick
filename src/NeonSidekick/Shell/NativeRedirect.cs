@@ -7,7 +7,7 @@ namespace NeonSidekick.Shell;
 /// with the verb for <c>git</c>, so only the git verbs a tool covers are here — <c>git push</c>, <c>git pull</c>,
 /// <c>git clone</c> have none and pass. A line of more than one segment (a pipe, <c>&amp;&amp;</c>, <c>;</c>) is shell
 /// work in its own right and never redirected: <c>Get-Content x | Select-Object -First 5</c> is not a <c>read_file</c>.
-/// Pure; the table is pinned by <c>NativeRedirectTests</c>. The setting <c>Shell prefer native tools</c> and the
+/// Pure; the table is pinned by <c>NativeRedirectTests</c>. The setting <c>Shell › Prefer native tools</c> and the
 /// once-a-turn rule live in <see cref="Llm.Tools.RunCommandTool"/>.
 /// </summary>
 public static class NativeRedirect

@@ -12,7 +12,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The picture tools as a group of their own (2026-10-10, the user's ask): <c>view_image</c>, <c>image_info</c> and <c>image_edit</c> off the
 /// file tools, under the <c>Image tools</c> switch on <c>/tools</c> › Files › Image, the word <c>/tools image</c> and the toolbar's 🖼️ (🌄 until 2026-10-27); and
-/// <c>Image edit output folder</c> naming a folder under the profile's images folder (later that day, the user's ask).
+/// <c>Image › Edit output</c> naming a folder under the profile's images folder (later that day, the user's ask).
 /// </summary>
 public sealed class ImageToolsGroupTests : IDisposable
 {

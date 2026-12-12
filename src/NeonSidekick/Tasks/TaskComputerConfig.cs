@@ -58,12 +58,12 @@ public static class TaskConfigFile
     public const string FileName = "tasks.json";
 
     /// <summary>The family's edit row, a constant so the file's template can name it without reading <see cref="Info"/> (2026-11-28).</summary>
-    public const string EditRow = "Edit in Task computers";
+    public const string EditRow = "Edit in Tasks › Computers";
 
     public static readonly ComputerFamilyInfo Info = new(
         TaskText.Category,
         FileName,
-        "Task computers",
+        "Tasks › Computers",
         TaskText.MenuPath,
         EditRow,
         "NeonSidekick/tasks/",
@@ -78,7 +78,7 @@ public static class TaskConfigFile
         "{\n" +
         "  // One entry per computer. Its name is what the model passes as \"computer\", and what /tasks computer:<name> reads.\n" +
         "  // \"local\" is this PC, built in and read-only by default: its entry takes every key below but host, auth, user and password.\n" +
-        "  // A computer is reached only once it is offered in Task computers (" + TaskText.MenuPath + ").\n" +
+        "  // A computer is reached only once it is offered in Tasks › Computers (" + TaskText.MenuPath + ").\n" +
         "  // Remove the leading // from an example to use it, and put it inside \"computers\" below.\n" +
         "  //\n" +
         "  // This PC, the model allowed to run and end the tasks under \\Backup\\ (not privileged ones):\n" +

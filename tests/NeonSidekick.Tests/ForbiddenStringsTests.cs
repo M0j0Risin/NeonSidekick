@@ -91,13 +91,13 @@ public sealed class ForbiddenStringsTests
     [Fact]
     public void TheRow_NameAndValue()
     {
-        Assert.Equal("Shell police forbidden", SettingsMenu.FieldName(SettingsField.ShellPoliceForbiddenStrings));
+        Assert.Equal("Police forbidden", SettingsMenu.FieldName(SettingsField.ShellPoliceForbiddenStrings));
         Assert.Equal("none", SettingsMenu.Strings(0));
         Assert.Equal("1 string", SettingsMenu.Strings(1));
         Assert.Equal("3 strings", SettingsMenu.Strings(3));
         Assert.Equal("2 strings", SettingsMenu.FieldValue(SettingsField.ShellPoliceForbiddenStrings, new AppSettingsData { ShellPoliceForbiddenStrings = ["a", "b", "A"] }, ""));
         Assert.False(SettingsMenu.IsToggle(SettingsField.ShellPoliceForbiddenStrings));
-        Assert.Equal(["Shell police forbidden", "  Format", "  rm -rf"], ToolsMenu.ForbiddenStringLines(new AppSettingsData { ShellPoliceForbiddenStrings = ["rm -rf", "Format"] }));
+        Assert.Equal(["Police forbidden", "  Format", "  rm -rf"], ToolsMenu.ForbiddenStringLines(new AppSettingsData { ShellPoliceForbiddenStrings = ["rm -rf", "Format"] }));
     }
 
     /// <summary>
@@ -107,7 +107,7 @@ public sealed class ForbiddenStringsTests
     [Fact]
     public void TheJurisdictionRow_CountsAndNamesWhatsOff()
     {
-        Assert.Equal("Shell police jurisdiction", SettingsMenu.FieldName(SettingsField.ShellPoliceJurisdiction));
+        Assert.Equal("Police jurisdiction", SettingsMenu.FieldName(SettingsField.ShellPoliceJurisdiction));
         Assert.Equal("all 5", SettingsMenu.FieldValue(SettingsField.ShellPoliceJurisdiction, new AppSettingsData(), ""));
         Assert.Equal("all 5", SettingsMenu.FieldValue(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPolice = false }, ""));
         Assert.Equal("4 of 5", SettingsMenu.FieldValue(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPoliceDatabases = false }, ""));
@@ -115,14 +115,14 @@ public sealed class ForbiddenStringsTests
         Assert.False(SettingsMenu.IsChanged(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPolice = false }, ""));
         Assert.True(SettingsMenu.IsChanged(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPoliceAdmin = false }, ""));
 
-        Assert.Equal("Shell police jurisdiction: all 5", ToolsMenu.JurisdictionLine(new AppSettingsData()));
-        Assert.Equal("Shell police jurisdiction: 4 of 5 (databases off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceDatabases = false }));
-        Assert.Equal("Shell police jurisdiction: 3 of 5 (strings, admin off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceStrings = false, ShellPoliceAdmin = false }));
+        Assert.Equal("Police jurisdiction: all 5", ToolsMenu.JurisdictionLine(new AppSettingsData()));
+        Assert.Equal("Police jurisdiction: 4 of 5 (databases off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceDatabases = false }));
+        Assert.Equal("Police jurisdiction: 3 of 5 (strings, admin off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceStrings = false, ShellPoliceAdmin = false }));
         Assert.Equal(ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceAdmin = false }), SettingsMenu.SavedNotice(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPoliceAdmin = false }, ""));
         Assert.Equal(["Outside and trusted paths", "Forbidden strings", "Project file", "Database commands", "Admin commands"], ShellText.PoliceJurisdictionNames);   // 2026-12-09, Item #14
-        Assert.Equal("Shell police jurisdiction: 3 of 5 (strings, project off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceStrings = false, ShellPoliceProjectFile = false }));
+        Assert.Equal("Police jurisdiction: 3 of 5 (strings, project off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceStrings = false, ShellPoliceProjectFile = false }));
         Assert.Equal("required for police", ShellText.PoliceAlwaysNote);
-        Assert.Equal("Shell police jurisdiction: 4 of 5 (project off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceProjectFile = false }));   // its own switch since 2026-12-04
+        Assert.Equal("Police jurisdiction: 4 of 5 (project off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceProjectFile = false }));   // its own switch since 2026-12-04
     }
 
     [Fact]

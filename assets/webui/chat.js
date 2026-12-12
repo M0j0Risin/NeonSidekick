@@ -554,7 +554,7 @@ function paintOverlayBar() {
 
 // ── The 🗑️ (later on 2026-10-15, the user's ask) ──
 // The PC viewer's double-Del, on a phone: a picture with a file of its own shows 🗑️; the first tap arms it (red, its label says so) for 3 s, the
-// second on the same picture deletes it as File deletes to Recycle bin says. A step, a swipe, a live swap, the PC's point or the overlay closing
+// second on the same picture deletes it as File › Delete to Recycle bin says. A step, a swipe, a live swap, the PC's point or the overlay closing
 // disarms it. Deleted, the view moves to the next older picture (the newer when it was the oldest) or closes; every tile of that file shows its
 // fallback, and the page keeps the file's key so no refresh puts it back (a snapshot starts the page over). Delete does it twice on a desktop.
 const goneKeys = new Set();
@@ -1320,7 +1320,7 @@ function askCard(ask) {
 }
 
 // ── A bot check's card (2026-10-17): the PC's Browser window, live, driven from here ──────────
-// While a bot check runs in the PC's Browser window (Web UI bot check control on), its card shows the window — a picture read about three
+// While a bot check runs in the PC's Browser window (Web UI › Bot check control on), its card shows the window — a picture read about three
 // times a second, nothing sent while it is unchanged (the ETag) — and sends taps, holds, scrolls and typing into it, so a check met away
 // from home can be passed from the phone. The view outlives renderAsks' rebuilds: kept by its ask's id and moved into the new card, stopped
 // once its ask is gone. Its picture's box is exactly the picture (no letterbox), so a tap's place is a fraction of the window's view.
@@ -2940,7 +2940,7 @@ if ('ResizeObserver' in window) {
 logEl.addEventListener('toggle', floatSoon, true);
 
 // ── The picture strip (later on 2026-10-15) ───────────────────────────
-// The PC's ComfyUI strip, newest first, while ComfyUI picture strip is on: a drawer over the status row from 🎞️ (a dot on it says a picture
+// The PC's ComfyUI strip, newest first, while ComfyUI › Picture strip is on: a drawer over the status row from 🎞️ (a dot on it says a picture
 // came since it was last open). A tap opens the overlay over the strip's pictures and moves the PC's highlight and viewer there; each step in
 // the overlay does too, a fast swipe once. The PC's pick is outlined. One footer panel at a time: a question or the usage card closes it.
 
@@ -3910,7 +3910,7 @@ draft.addEventListener('keydown', ev => {
   }
 });
 // ── The dropdown (later on 2026-10-14) ─────────────────────────────────
-// What the app completes as the PC's line does: commands and their words (when Web UI commands is on) and the @ # $ % ^ * mentions. The text
+// What the app completes as the PC's line does: commands and their words (when Web UI › Commands is on) and the @ # $ % ^ * mentions. The text
 // goes up to the end of the word under the cursor; an answer for a text changed since is dropped by its seq.
 
 let completion = null;   // { start, end, items, cursor, truncated }

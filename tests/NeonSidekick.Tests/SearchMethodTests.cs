@@ -49,7 +49,7 @@ public class SearchMethodTests
         }
 
         Assert.Equal("", SearchMethod.Describe("duckduckgo"));   // not offered
-        Assert.Equal("external SearXNG instance at Web SearXNG URL", SearchMethod.Describe("searxng"));
+        Assert.Equal("external SearXNG instance at Web › SearXNG URL", SearchMethod.Describe("searxng"));
         Assert.Equal("", SearchMethod.Describe("google"));
     }
 

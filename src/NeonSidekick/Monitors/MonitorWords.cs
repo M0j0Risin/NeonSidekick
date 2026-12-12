@@ -3,7 +3,7 @@ using NeonSidekick.Files;
 namespace NeonSidekick.Monitors;
 
 /// <summary>
-/// One input as a monitor's tab, <c>/monitor list</c> and <c>monitor_list</c> show it: its code, standard and given names, and its marks
+/// One input as a monitor's tab, <c>/monitors list</c> and <c>monitor_list</c> show it: its code, standard and given names, and its marks
 /// (<see cref="ThisPc"/>, later on 2026-10-23: the user's pick of this PC's input).
 /// </summary>
 public sealed record MonitorInputRow(byte Code, string? Standard, string? Given, bool Hidden, bool Current, bool Away, bool ThisPc = false)
@@ -23,7 +23,7 @@ public sealed record MonitorMerge(MonitorSettings Settings, int Added, int Dupli
 
 /// <summary>
 /// The input names in force (2026-10-23, the monitors plan, <c>Monitor input names</c> and <c>Monitor inputs hidden</c>): saved per profile as
-/// <c>&lt;key&gt;/&lt;hex&gt;</c> (<see cref="MonitorKey"/>, two lower-case digits), read from the settings each time the pane, <c>/monitor</c> or a
+/// <c>&lt;key&gt;/&lt;hex&gt;</c> (<see cref="MonitorKey"/>, two lower-case digits), read from the settings each time the pane, <c>/monitors</c> or a
 /// tool builds its words, so a profile switch follows at once. A key not saved falls back to the one saved key of the same model when exactly
 /// one connected monitor has it (a cable moved, <see cref="MonitorKey.Saved"/>). Later on 2026-10-23, <c>Monitor PC inputs</c> too: which input of
 /// each monitor is this PC's (<see cref="PcInput"/>, <see cref="SetPc"/>), saved the same way, at most one a monitor. Pure.

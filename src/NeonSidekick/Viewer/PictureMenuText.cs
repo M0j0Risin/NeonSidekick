@@ -49,7 +49,7 @@ public static class PictureMenuText
     /// <summary>A Shrink preset's row: <c>Under 2 MB</c>, <c>Under 500 KB</c>.</summary>
     public static string Under(int kb) => "Under " + (kb >= 1024 && kb % 1024 == 0 ? (kb / 1024).ToString(CultureInfo.InvariantCulture) + " MB" : kb.ToString(CultureInfo.InvariantCulture) + " KB");
 
-    /// <summary>The menu's last row, never chosen: where edits go (<c>Image edit mode</c>), so an overwrite is never a surprise.</summary>
+    /// <summary>The menu's last row, never chosen: where edits go (<c>Image › Edit mode</c>), so an overwrite is never a surprise.</summary>
     public static string ModeNote(string mode) => "Edits: " + mode;
 
     /// <summary>The chat's line for an edit that worked: <see cref="Images.ImageText.Written"/>'s, in brackets.</summary>

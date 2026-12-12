@@ -6,7 +6,7 @@ namespace NeonSidekick.WebUi;
 /// <summary>
 /// An edit's diff as the Web UI's page draws it (2026-10-15, the plan's Part B): the terminal's <see cref="DiffView"/> in plain rows — the head
 /// (<c>Added 3 lines, removed 1 line</c>), each row's sign, number and text (its colored pieces joined; the page draws no syntax colors), a null
-/// between two hunks, cut at <c>Diff max lines</c> with the line saying how many more there were, and the fold <c>Diff collapse count</c> asks for with
+/// between two hunks, cut at <c>Options › Edit diff max lines</c> with the line saying how many more there were, and the fold <c>Diff collapse count</c> asks for with
 /// <see cref="DiffFoldText"/>'s summary. Pure.
 /// </summary>
 public static class WebDiffs
@@ -46,7 +46,7 @@ public static class WebDiffs
         }
 
         int fold = collapseCount > 0 && maxLines > 0 && total > collapseCount ? collapseCount : 0;
-        // The head alone (Diff max lines 0) says nothing more, as the PC's.
+        // The head alone (Options › Edit diff max lines 0) says nothing more, as the PC's.
         return new WebDiff(FileText.DiffSummary(diff), rows, maxLines > 0 && taken < total ? FileText.DiffMore(total - taken) : null, fold, fold > 0 ? DiffFoldText.Bare(diff, total) : "");
     }
 }

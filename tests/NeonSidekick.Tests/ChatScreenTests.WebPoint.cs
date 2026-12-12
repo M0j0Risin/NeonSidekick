@@ -11,7 +11,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// Later on 2026-10-15 on the screen: the PC's point (the user's ask: the page's selection follows the PC's) — its strip's step and click, its
 /// viewer's keys on any picture, its thumbnail browser's pick, <c>/view</c> on a picture, never the page's own pick, a step that lets the
-/// highlight go or a folder — and the page's 🗑️: to the bin (a fake) or directly as <i>File deletes to Recycle bin</i> says, the strip dropping the
+/// highlight go or a folder — and the page's 🗑️: to the bin (a fake) or directly as <i>File › Delete to Recycle bin</i> says, the strip dropping the
 /// picture, the picture no longer served, a second delete not found, and no point.
 /// </summary>
 public partial class ChatScreenTests

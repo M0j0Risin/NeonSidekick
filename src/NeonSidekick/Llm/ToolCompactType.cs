@@ -4,7 +4,7 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.Llm;
 
 /// <summary>
-/// What the tool loop does when a request's usage reaches the <c>LLM auto compact (%)</c> share of
+/// What the tool loop does when a request's usage reaches the <c>Model › Auto compact (%)</c> share of
 /// the window mid-turn (<see cref="Assistant.ContextGuard"/>) — the automatic compact checks only
 /// at the top of a message, and one message can walk the context to the ceiling by itself.
 /// </summary>

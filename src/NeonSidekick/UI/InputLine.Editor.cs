@@ -404,7 +404,7 @@ public sealed partial class InputLine
         /// <summary>
         /// The draft cleared, as Esc clears it at the idle line, and the row drawn again (pulled out 2026-12-05 for the ✕, which does
         /// exactly this, a reply's live row included). The cleared draft goes to the history first (2026-10-04, the UI review): Up brings
-        /// back what it took. In memory alone (2026-10-05): never stored by Keep message history.
+        /// back what it took. In memory alone (2026-10-05): never stored by Chat › Message history.
         /// </summary>
         private void ClearDraft()
         {

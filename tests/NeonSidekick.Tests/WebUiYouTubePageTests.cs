@@ -7,7 +7,7 @@ using NeonSidekick.WebUi;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The Video tab in the machine's own browser (2026-10-16, YouTube open links in webui-window), Edge headless and offline (never YouTube):
+/// The Video tab in the machine's own browser (2026-10-16, YouTube › Open links in webui-window), Edge headless and offline (never YouTube):
 /// the nav's link only with the tab on (the pulse serialized as the host writes it), the page with no tab on leaving for YouTube's, the jump
 /// from Chat and Shopping, the banner instead over a draft or a question, the page's own report, a player that never loads, Play here, a
 /// reload's Resume, and the Chat badge. Over a real <see cref="WebVideoPlayer"/>. No browser installed: each test returns.
@@ -115,7 +115,7 @@ public sealed partial class WebUiYouTubePageTests : IAsyncLifetime
         }
 
         await page.WaitAsync("document.getElementById('notabs') !== null", "the page that says none is on");
-        Assert.Contains("Web UI video controls", await page.TextAsync("document.getElementById('notabs').textContent"), StringComparison.Ordinal);
+        Assert.Contains("Web UI › Video controls", await page.TextAsync("document.getElementById('notabs').textContent"), StringComparison.Ordinal);
 
         _backend.TabsOn = new WebTabs(false, false, false, YouTube: true);
         _backend.PulseNow = new WebPulse(false, 0, null, "", "tag", false, false, false, YouTubeTab: true);

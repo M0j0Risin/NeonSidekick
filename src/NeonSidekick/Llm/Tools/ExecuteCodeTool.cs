@@ -11,14 +11,14 @@ namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
 /// <c>execute_code(language, code, timeout?)</c> (2026-09-21): a script in a fresh interpreter
-/// process — python, node or powershell, whichever the setting <c>Shell code languages</c> allows
+/// process — python, node or powershell, whichever the setting <c>Shell › Code languages</c> allows
 /// and the machine has (the enum the model sees is that intersection, rebuilt when it changes) —
 /// that does everything itself (<see cref="CodeLaunch"/> lays out the run). The gate judges the script
 /// under the pseudo-prefix <c>code:&lt;language&gt;</c>, so "allow python scripts for this session" is one
 /// pick. The result is the <c>run_command</c> shape; the run folder under the temp directory goes when
 /// the run does. No kernel: state lives in files the script writes.
 /// Since 2026-09-22 the police reads the script before the gate (<see cref="PathPolice"/>, the setting
-/// <c>Shell police</c>, on by default): a script whose text names a path outside the
+/// <c>Shell › Police</c>, on by default): a script whose text names a path outside the
 /// working directory is refused with <see cref="ShellText.OutsidePath"/>, and the description and the
 /// <c>code</c> property say the script stays under it (off, neither says a word about where it may reach).
 /// The tool bridge (<c>Shell tool bridge</c>: a <c>neon_tools</c> module through which a script called the app's other tools over a
@@ -58,7 +58,7 @@ public sealed class ExecuteCodeTool : AIFunction
     /// <summary>Told each cut-output log's full path (2026-11-26: the conversation's, which a private end deletes); null = nobody.</summary>
     public Action<string>? Spilled { get; init; }
 
-    /// <summary>Shell isolation's Windows side (2026-11-30): prepares the container before an isolated run; null where there is none.</summary>
+    /// <summary>Shell › Isolation's Windows side (2026-11-30): prepares the container before an isolated run; null where there is none.</summary>
     public ShellContainer? Container { get; init; }
 
     /// <summary>The lower rule's status while a first grant or a wait has real work; null for none (tests).</summary>
@@ -86,7 +86,7 @@ public sealed class ExecuteCodeTool : AIFunction
         "Runs a script (python, node or powershell) in a fresh process and returns what it printed; " +
         "it runs in the working directory and may only name paths under it, the same approval as run_command applies, and a denied or refused script must not be retried or worked around.";
 
-    /// <summary><see cref="DescriptionPoliced"/> with the police off (<c>Shell police</c>, 2026-09-22): not a word about where the script may reach. Pinned.</summary>
+    /// <summary><see cref="DescriptionPoliced"/> with the police off (<c>Shell › Police</c>, 2026-09-22): not a word about where the script may reach. Pinned.</summary>
     public const string DescriptionUnpoliced =
         "Runs a script (python, node or powershell) in a fresh process and returns what it printed; " +
         "the same approval as run_command applies, and a denied script must not be retried or worked around.";
@@ -206,7 +206,7 @@ public sealed class ExecuteCodeTool : AIFunction
         }
 
         var request = new CommandRequest(name, code, [ShellText.ScriptPrefix(name)], IsScript: true);
-        // The forbidden strings first (Shell police forbidden, 2026-10-03), anywhere in the script, under the police's own switch, while they're
+        // The forbidden strings first (Shell › Police forbidden, 2026-10-03), anywhere in the script, under the police's own switch, while they're
         // in its jurisdiction (2026-12-04, the user's ask; so are the database and admin tripwires below).
         if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Strings) && ForbiddenStrings.Find(code, effective.ShellPoliceForbiddenStrings) is { } forbidden)
         {

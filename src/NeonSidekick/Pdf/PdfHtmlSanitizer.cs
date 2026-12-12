@@ -8,7 +8,7 @@ namespace NeonSidekick.Pdf;
 /// <summary>
 /// A user's HTML file made fit to print (2026-10-03, <c>convert_to_pdf</c> on an <c>.html</c> file): the browser would otherwise
 /// render whatever the page reaches — a <c>file:///C:/…</c> frame or picture from outside the working directory, a script that
-/// calls out past <c>Web browser network mode</c> — into a PDF inside it. So the page is rebuilt from
+/// calls out past <c>Web › Browser network mode</c> — into a PDF inside it. So the page is rebuilt from
 /// <see cref="HtmlTokenizer"/>'s tokens: scripts, frames, objects, embeds, <c>base</c> and <c>meta http-equiv</c> dropped, event
 /// handlers and <c>javascript:</c> links dropped; its stylesheets and pictures inlined when they resolve inside the sandbox
 /// (<paramref name="resolve"/>), dropped when not; and <see cref="PdfHtml.ContentSecurityPolicy"/> put first, so whatever slips

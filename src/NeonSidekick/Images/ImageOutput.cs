@@ -39,7 +39,7 @@ public static class ImageOutput
     /// <item><paramref name="to"/> naming a file is kept, the format's extension added when it has none; an extension of another
     /// format is refused, an unknown one too.</item>
     /// <item><paramref name="to"/> naming a folder, or none: the source's stem in that folder — or in <paramref name="defaultFolder"/>
-    /// (<c>Image edit output folder</c>), or beside the source when that is empty — as <c>photo.png</c> for a bare format change
+    /// (<c>Image › Edit output</c>), or beside the source when that is empty — as <c>photo.png</c> for a bare format change
     /// (<paramref name="onlyFormatChanged"/>) and <c>photo-edited.png</c> otherwise.</item>
     /// </list>
     /// </summary>

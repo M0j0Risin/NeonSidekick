@@ -173,7 +173,7 @@ public static class DownloadText
 
     /// <summary>
     /// 🗑️'s yes/no on a partial or an orphan. Pinned. <paramref name="toBin"/> (2026-12-08, review fix #72): the bin by its own name (the Trash
-    /// on a Mac) when the delete goes there, "deleted for good" when <c>File deletes to Recycle bin</c> is off.
+    /// on a Mac) when the delete goes there, "deleted for good" when <c>File › Delete to Recycle bin</c> is off.
     /// </summary>
     public static string DeletePrompt(string name, long bytes, bool toBin) =>
         "Delete " + name + " (" + ModelStore.SizeLabel(bytes) + ")? " + (toBin ? "It goes to the " + Files.FileText.RecycleBinName + "." : "It is deleted for good.");

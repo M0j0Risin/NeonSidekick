@@ -8,7 +8,7 @@ namespace NeonSidekick.Llm.Tools;
 /// <summary>
 /// <c>youtube_status()</c> (2026-10-05, the YouTube plan): what the video window last reported — the video, its state, where it is
 /// and how long it runs, the volume — or that none is open. It reads the window's snapshot and never waits on the window. Since
-/// 2026-10-16 (<c>YouTube open links in</c>) the player may be the Web UI's Video tab, and a video sent to a browser is named as such
+/// 2026-10-16 (<c>YouTube › Open links in</c>) the player may be the Web UI's Video tab, and a video sent to a browser is named as such
 /// (<see cref="YouTubeText.StatusOrHandoff"/>), since nothing can be read from one. Since 2026-12-07 (feature idea #52) a YouTube video's
 /// chapters follow: the one playing and the list (<see cref="YouTubeText.ChapterStatus"/>), the first call for a video waiting for the
 /// read up to its budget and saying <see cref="YouTubeText.ChaptersUnread"/> past it.
@@ -50,7 +50,7 @@ public sealed class YouTubeStatusTool : AIFunction
 
     public override string Name => ToolName;
 
-    /// <summary>Follows <c>YouTube open links in</c> (2026-10-16); the window's is the text before it, byte for byte. Pinned.</summary>
+    /// <summary>Follows <c>YouTube › Open links in</c> (2026-10-16); the window's is the text before it, byte for byte. Pinned.</summary>
     public override string Description => DescriptionFor(_target?.Invoke() ?? YouTubeOpenLinksInKind.YouTubeWindow);
 
     /// <summary>The description where a play goes to <paramref name="target"/>.</summary>

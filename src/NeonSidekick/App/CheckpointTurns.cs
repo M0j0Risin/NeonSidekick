@@ -33,7 +33,7 @@ internal static class CheckpointTurns
     public static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
 
     /// <summary>
-    /// The turn's journal over <paramref name="directories"/>' roots, or null with no store or <c>File checkpoints</c> off; each root's writer
+    /// The turn's journal over <paramref name="directories"/>' roots, or null with no store or <c>File › Checkpoints</c> off; each root's writer
     /// opens at its first entry. The directories are watched (2026-10-28, review P11-02): one whose folder moves mid-turn marks the turn incomplete.
     /// </summary>
     public static FileJournal? Begin(ICheckpointStore? store, AppSettingsData effective, string profileDirectory, params WorkingDirectory[] directories)

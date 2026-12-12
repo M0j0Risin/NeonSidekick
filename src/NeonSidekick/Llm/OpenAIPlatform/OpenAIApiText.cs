@@ -4,7 +4,7 @@ namespace NeonSidekick.Llm.OpenAIPlatform;
 public static class OpenAIApiText
 {
     /// <summary>
-    /// The saved LLM URL is the OpenAI API but it is not offered (the switch off, or no key that reads): the connect looks
+    /// The saved Model › Server is the OpenAI API but it is not offered (the switch off, or no key that reads): the connect looks
     /// for a server as a blank URL would. Pinned.
     /// </summary>
     public const string NotOfferedWarning =

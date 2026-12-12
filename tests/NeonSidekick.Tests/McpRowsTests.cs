@@ -142,7 +142,7 @@ public class McpRowsTests : IAsyncDisposable
         // Every row dim while the switches are off: the whole row in one dim span, no label colour.
         Assert.DoesNotContain(Theme.AccentSecondary.ToMarkup(), rows[3].Markup);
 
-        // LLM offer tools off alone: the reload row stays (the master switch is on).
+        // Model › Offer tools off alone: the reload row stays (the master switch is on).
         Assert.Contains(McpRows.ServerRows(Facts(session, toolsEnabled: false)), r => r.Row is McpRow.Reload);
     }
 

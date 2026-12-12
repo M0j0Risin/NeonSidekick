@@ -91,7 +91,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickNetworkReachAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = NetworkToolsReach.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.NetworkToolsReach)), names.Select(NetworkReachLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.NetworkToolsReach)), names.Select(NetworkReachLabel).ToList(), PickKeys);
         int current = Math.Max(0, names.ToList().IndexOf(saved.NetworkToolsReach?.Trim().ToLowerInvariant() ?? NetworkToolsReach.Default));
         if (await PickAsync(page, current, cancellationToken).ConfigureAwait(false) is not { } index)
         {
@@ -144,7 +144,7 @@ internal sealed partial class SettingsMenu
     {
         bool changed = false;
         int cursor = 0;
-        string title = FieldName(field);
+        string title = QualifiedName(field);
         while (true)
         {
             var hosts = get(_settings.Current);

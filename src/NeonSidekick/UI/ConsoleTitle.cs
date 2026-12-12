@@ -33,7 +33,7 @@ public static class ConsoleTitle
     public static bool TrySet(string title) => Keeper.TrySet(title);
 
     /// <summary>
-    /// The title the app found at its first set put back (2026-12-08, review fix #85): <c>Session tab title</c> names the conversation, which
+    /// The title the app found at its first set put back (2026-12-08, review fix #85): <c>Sessions › Tab title</c> names the conversation, which
     /// must not stay on the terminal's tab once the app is gone. Called once as the app ends, before <c>ProcessEnd.Now</c> on Windows;
     /// nothing when no title was set (headless, the checks).
     /// </summary>

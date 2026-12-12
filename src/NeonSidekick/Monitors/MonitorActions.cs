@@ -60,7 +60,7 @@ public sealed record MonitorChange(MonitorInfo? Monitor, byte? Input, MonitorLay
 }
 
 /// <summary>
-/// The one path every monitor change takes (2026-10-23, the monitors plan) — the pane, <c>/monitor</c> (the screen's and headless's) and the
+/// The one path every monitor change takes (2026-10-23, the monitors plan) — the pane, <c>/monitors</c> (the screen's and headless's) and the
 /// tools: the topology read afresh, the change checked against it, applied through <see cref="MonitorCalls"/> (cap and retry), a settle of
 /// <see cref="Settle"/>, the topology and the input read again, and a <see cref="MonitorOutcome"/>. <see cref="WarningAsync"/> is the question a
 /// change asks first — the last screen showing this PC switched away, or a layout around a monitor on another input — after every active
@@ -118,7 +118,7 @@ public sealed class MonitorActions
     }
 
     /// <summary>
-    /// The topology and every monitor's input and capabilities read once, with no board (headless's <c>/monitor list</c>): a duplicated monitor
+    /// The topology and every monitor's input and capabilities read once, with no board (headless's <c>/monitors list</c>): a duplicated monitor
     /// gets its sentence, one whose read fails its problem (one off the desktop that NVIDIA's driver doesn't reach, <see cref="MonitorText.OffDesktop"/>),
     /// a capabilities read that fails the common four.
     /// </summary>
@@ -127,7 +127,7 @@ public sealed class MonitorActions
 
     /// <summary>
     /// <see cref="ReadAllAsync(CancellationToken)"/> over a topology already read, for the monitors <paramref name="which"/> takes; the rest stay
-    /// <see cref="MonitorInputs.Unread"/> (2026-10-27, the review: headless's <c>/monitor 1 input …</c> read every monitor's list, seconds each).
+    /// <see cref="MonitorInputs.Unread"/> (2026-10-27, the review: headless's <c>/monitors 1 input …</c> read every monitor's list, seconds each).
     /// </summary>
     public async Task<MonitorState> ReadAllAsync(MonitorSnapshot snapshot, Func<MonitorInfo, bool> which, CancellationToken cancellationToken)
     {
@@ -269,7 +269,7 @@ public sealed class MonitorActions
     /// </summary>
     public MonitorSetup? UndoRecord => Volatile.Read(ref _undo);
 
-    /// <summary>The undo record taken (cleared), or null: <c>/monitor undo</c> applies it once.</summary>
+    /// <summary>The undo record taken (cleared), or null: <c>/monitors undo</c> applies it once.</summary>
     public MonitorSetup? TakeUndo() => Interlocked.Exchange(ref _undo, null);
 
     /// <summary>
@@ -282,7 +282,7 @@ public sealed class MonitorActions
     /// A setup's steps (<see cref="MonitorSetups.Steps"/>, <see cref="MonitorSetups.Back"/>) in one <see cref="MonitorCalls.Foreground"/> scope, each
     /// through <see cref="ApplyAsync"/> (no question: the caller asked first when the plan leaves no screen); a layout step is checked again against a
     /// fresh read and skipped when it would change nothing now (the primary after an Extend). A refused step is in the outcomes and the rest still run.
-    /// <paramref name="undo"/>, when given, becomes <see cref="UndoRecord"/> before the first step; <c>/monitor undo</c> passes none.
+    /// <paramref name="undo"/>, when given, becomes <see cref="UndoRecord"/> before the first step; <c>/monitors undo</c> passes none.
     /// </summary>
     public async Task<IReadOnlyList<MonitorOutcome>> ApplySetupAsync(MonitorSetupPlan plan, MonitorWords words, MonitorSetup? undo, CancellationToken cancellationToken)
     {

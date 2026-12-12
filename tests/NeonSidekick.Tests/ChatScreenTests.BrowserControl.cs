@@ -9,7 +9,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The model driving the Browser window, on the screen (2026-12-09, the twinkling-stream plan's Items #1-#3): the seven tools offered only
-/// under <i>Web browser open</i> <c>browser-control</c> with a driver and the pane; the per-site act ask (once, for the session, deny),
+/// under <i>Web › Browser open</i> <c>browser-control</c> with a driver and the pane; the per-site act ask (once, for the session, deny),
 /// forgotten on <c>/new</c>; a local page's ask under <c>internet</c>, whose Session answer also covers acting there; <c>open_url</c> opening
 /// without taking the keyboard while the user's own opens still do.
 /// </summary>

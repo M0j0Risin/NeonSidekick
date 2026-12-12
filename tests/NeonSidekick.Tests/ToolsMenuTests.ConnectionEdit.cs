@@ -17,7 +17,7 @@ public partial class ToolsMenuTests
         Assert.Equal("Nothing changed.", SettingsMenu.ConnectionWizardUnchangedNotice);
         Assert.Equal("•••••• (stored)", SettingsMenu.SqlWizardMaskedKept);
         Assert.Equal("Saved 'aw' in x.", SqlText.ConnectionChanged("aw", "x"));
-        Assert.Equal("Could not save 'aw': why.", SqlText.ConnectionChangeFailed("aw", "why"));
+        Assert.Equal("Could not save 'aw': why.", SqlText.ConnectionChangeFailed("aw", "why"));
 
         // An add appends; a rename keeps the old name's place; a hidden save takes it out; the case of a match does not matter.
         Assert.Equal(["a", "new"], SettingsMenu.ConnectionOfferedAfterSave(["a"], null, "new", offer: true));
@@ -67,7 +67,7 @@ public partial class ToolsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(SettingsMenu.SqlWizardHostMovedNotice, Output);
+        Assert.Contains(SettingsMenu.SqlWizardHostMovedNotice, Output);
         Assert.Contains("+ New connection", Output);
         Assert.Contains(SettingsMenu.SqlWizardMaskedKept, Output);
         Assert.Contains("Saved 'adventure' in ", Output);

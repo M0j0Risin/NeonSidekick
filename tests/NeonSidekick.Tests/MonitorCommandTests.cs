@@ -7,7 +7,7 @@ using NeonSidekick.Tests.Fakes;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/monitor</c> (2026-10-23, the monitors plan): its parse — the verbs, names, quotes, an input with spaces —, the monitor lookup, the
+/// <c>/monitors</c> (2026-10-23, the monitors plan): its parse — the verbs, names, quotes, an input with spaces —, the monitor lookup, the
 /// completion from the snapshot alone, its mid-turn class, the check flag, the rule the tools bring, and headless's lines.
 /// </summary>
 public sealed class MonitorCommandTests
@@ -175,7 +175,7 @@ public sealed class MonitorCommandTests
         Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Monitor, ""));
         Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Monitor, "2"));
         Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Monitor, "2 input hdmi-1"));
-        Assert.Equal(SlashCommand.Monitor, SlashCommands.Parse("/monitor 2 only").Command);
+        Assert.Equal(SlashCommand.Monitor, SlashCommands.Parse("/monitors 2 only").Command);
     }
 
     [Fact]

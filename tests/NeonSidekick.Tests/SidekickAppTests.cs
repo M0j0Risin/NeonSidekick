@@ -151,7 +151,7 @@ public partial class SidekickAppTests : IDisposable
 
     /// <summary>The prompt as headless builds it: Agent skills on by default, no skill installed, so every prompt with tools ends with the skills block over an empty catalog (2026-09-16); no timer tool, so the tool rules lose their timer sentence (2026-09-20).</summary>
     private static string SkilledPrompt(bool speechOutput, IReadOnlyList<string>? memories, string? persona = null, string? operatingRules = null, string? voiceDirective = null, bool tools = true, bool web = false, bool files = true, AskLimits? ask = null, ProjectNotes? project = null, IReadOnlyList<Skill>? skills = null, bool sessions = true, bool mcp = false, bool git = true, bool shell = true, bool help = true, bool clock = true, bool save = false, bool memoryHere = true) =>
-        Assistant.SystemPrompt(speechOutput, memories, persona, operatingRules, voiceDirective, tools, web, files, ask, project, skills ?? [], sessions: sessions && tools, mcp: mcp && tools, timers: false, git: git && tools, shell: shell && tools, native: shell && tools, help: help && tools, clock: clock, save: save, memoryHere: memoryHere);   // Shell prefer native tools on by default (2026-09-26); neon_help standing (2026-10-02); Memory mode read-only by default (2026-11-20): no save sentences
+        Assistant.SystemPrompt(speechOutput, memories, persona, operatingRules, voiceDirective, tools, web, files, ask, project, skills ?? [], sessions: sessions && tools, mcp: mcp && tools, timers: false, git: git && tools, shell: shell && tools, native: shell && tools, help: help && tools, clock: clock, save: save, memoryHere: memoryHere);   // Shell › Prefer native tools on by default (2026-09-26); neon_help standing (2026-10-02); Memory mode read-only by default (2026-11-20): no save sentences
 
     /// <summary>Every window title the app set (the <c>setTitle</c> seam): the interactive screen's launch, never headless.</summary>
     private readonly List<string> _titles = new();
@@ -830,7 +830,7 @@ public partial class SidekickAppTests : IDisposable
         Assert.Equal(0, await variable.RunAsync(SidekickOptions.None with { Headless = true }, CancellationToken.None));
         Assert.Equal(EnvironmentOverrides.ShellPoliceVariable, variable.OverriddenBy(SettingsField.ShellPolice));
         Assert.Null(App().OverriddenBy(SettingsField.ShellPolice));
-        // Shell prefer native tools has its variable too (later on 2026-09-26), no flag.
+        // Shell › Prefer native tools has its variable too (later on 2026-09-26), no flag.
         var native = App(new EnvironmentOverrides(n => n == EnvironmentOverrides.ShellNativeVariable ? "off" : null), new StringReader(""), new StringWriter());
         Assert.Equal(0, await native.RunAsync(SidekickOptions.None with { Headless = true }, CancellationToken.None));
         Assert.Equal(EnvironmentOverrides.ShellNativeVariable, native.OverriddenBy(SettingsField.ShellPreferNative));
@@ -860,7 +860,7 @@ public partial class SidekickAppTests : IDisposable
         Assert.Equal(0, await variable.RunAsync(SidekickOptions.None with { Headless = true }, CancellationToken.None));
         Assert.Equal(EnvironmentOverrides.ShellPoliceVariable, variable.OverriddenBy(SettingsField.ShellPolice));
         Assert.Null(App().OverriddenBy(SettingsField.ShellPolice));
-        // Shell prefer native tools has its variable too (later on 2026-09-26), no flag.
+        // Shell › Prefer native tools has its variable too (later on 2026-09-26), no flag.
         var native = App(new EnvironmentOverrides(n => n == EnvironmentOverrides.ShellNativeVariable ? "off" : null), new StringReader(""), new StringWriter());
         Assert.Equal(0, await native.RunAsync(SidekickOptions.None with { Headless = true }, CancellationToken.None));
         Assert.Equal(EnvironmentOverrides.ShellNativeVariable, native.OverriddenBy(SettingsField.ShellPreferNative));
@@ -1089,7 +1089,7 @@ public partial class SidekickAppTests : IDisposable
         Assert.Equal(Assistant.OpeningMemoryCallId, Assert.Single(_chat.Requests[2][7].Contents.OfType<FunctionResultContent>()).CallId);
         Assert.Equal(MemoryPrompt.Heading + "\n- Their name is Chris.\n- They live in Leeds.", Assert.Single(_chat.Requests[2][7].Contents.OfType<FunctionResultContent>()).Result);
         Assert.Equal(1, _chat.Requests[2].Count(m => m.Contents.OfType<FunctionResultContent>().Any(r => r.CallId == Assistant.OpeningMemoryCallId)));
-        // Headless has no pane and no slot: the plain-text rule whatever Transcript markdown (on by default) says.
+        // Headless has no pane and no slot: the plain-text rule whatever Chat › Show markdown (on by default) says.
         Assert.True(_settings.Current.TranscriptMarkdown);
         Assert.Contains(Assistant.PlainTextRule, _chat.Requests[0][0].Text!);
         Assert.DoesNotContain(Assistant.MarkdownRule, _chat.Requests[0][0].Text!);
@@ -1737,7 +1737,7 @@ public partial class SidekickAppTests : IDisposable
     [Fact]
     public async Task Headless_Compact_ShowSummary_PrintsTheSummarysLines_AsNotices()
     {
-        // LLM compact show summary headless (2026-09-21): the detail lines follow the reply line, each a [notice] row.
+        // Model › Compact show summary headless (2026-09-21): the detail lines follow the reply line, each a [notice] row.
         ServerOn1234("llama");
         _settings.Update(d => { d.LlmCompactKeepRecent = 1; d.LlmCompactShowSummary = true; });
         _chat.EnqueueText("one").EnqueueText("two");
@@ -2516,8 +2516,8 @@ public partial class SidekickAppTests : IDisposable
         Assert.Equal(3, clients.Count);   // the pick and the direct form each reconnected; the bad word did not
         Assert.True(clients[0].Disposed);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);
-        Assert.Contains("· 🖥️ LLM reasoning: low", output);
-        Assert.Contains("· 🖥️ LLM reasoning: xhigh", output);
+        Assert.Contains("· 🖥️ Reasoning: low", output);
+        Assert.Contains("· 🖥️ Reasoning: xhigh", output);
         Assert.Contains("✗ " + SettingsMenu.ReasoningLevelError, output);
         Assert.DoesNotContain("LLM: ", output);   // the reconnects are quiet and the panel names the endpoint: the notice is the feedback
 

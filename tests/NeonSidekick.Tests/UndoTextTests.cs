@@ -55,7 +55,7 @@ public sealed class UndoTextTests
     public void NothingNotice_NamesTheSetting_OnlyWhileItIsOff()
     {
         Assert.Equal(UndoText.NothingToUndo, UndoText.NothingNotice(off: false));
-        Assert.EndsWith("; File checkpoints is off in /tools › Files › File)", UndoText.NothingNotice(off: true), StringComparison.Ordinal);
+        Assert.EndsWith("; File › Checkpoints is off in /tools › Files)", UndoText.NothingNotice(off: true), StringComparison.Ordinal);
     }
 
     [Fact]

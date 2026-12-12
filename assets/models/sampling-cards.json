@@ -1,12 +1,6 @@
 {
   "cards": [
     {
-      "name": "HauhauCS Balanced",
-      "match": ["^gemma-?4.*qat.*hauhaucs-balanced"],
-      "thinking": { "temperature": 0.6, "topP": 0.9, "topK": 64, "minP": 0.05 },
-      "source": "HauhauCS's Gemma 4 QAT Balanced builds (e.g. HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced), read 2026-12-07; one set; repeat penalty 1.1 not carried"
-    },
-    {
       "name": "Gemma 4",
       "match": ["^gemma-?4(?!\\d)"],
       "thinking": { "temperature": 1.0, "topP": 0.95, "topK": 64 },

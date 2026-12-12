@@ -7,7 +7,7 @@ namespace NeonSidekick.UI;
 public readonly record struct ThumbnailBox(int Columns, int MaxRows);
 
 /// <summary>
-/// The *Transcript thumbnails* setting: the words the operator picks from (<c>off</c>, <c>tiny</c>, <c>small</c>, <c>medium</c>,
+/// The *Chat › Show thumbnails* setting: the words the operator picks from (<c>off</c>, <c>tiny</c>, <c>small</c>, <c>medium</c>,
 /// <c>large</c>, <c>xlarge</c>, <c>fullsize</c>) and their boxes, the way <see cref="Llm.CompactType"/> maps the compact words.
 /// <c>small</c> is <see cref="ImageThumbnail"/>'s own default. <see cref="Resolve"/> is the one place
 /// the saved string becomes a box: a hand-edited value that is none of them falls back to

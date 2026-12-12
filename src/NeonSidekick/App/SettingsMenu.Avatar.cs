@@ -60,7 +60,7 @@ internal sealed partial class SettingsMenu
         string? chosen;
         try
         {
-            chosen = await ChooseEmojiAsync(AvatarContextNow(), Crumb(FieldName(SettingsField.ModelAvatar)), filter, cancellationToken).ConfigureAwait(false);
+            chosen = await ChooseEmojiAsync(AvatarContextNow(), Crumb(QualifiedName(SettingsField.ModelAvatar)), filter, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -101,7 +101,7 @@ internal sealed partial class SettingsMenu
         string? chosen;
         try
         {
-            chosen = await ChooseEmojiAsync(context, Crumb(FieldName(SettingsField.UserAvatar)), filter, cancellationToken).ConfigureAwait(false);
+            chosen = await ChooseEmojiAsync(context, Crumb(QualifiedName(SettingsField.UserAvatar)), filter, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -328,7 +328,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     private async Task<bool> TypeAvatarAsync(SettingsField field, string saved, Action<AppSettingsData, string> set, CancellationToken cancellationToken)
     {
-        var result = await EditTextAsync(field, new MenuPage(Crumb(FieldName(field)), [], EditKeys), 0, saved, allowEmpty: true, cancellationToken).ConfigureAwait(false);
+        var result = await EditTextAsync(field, new MenuPage(Crumb(QualifiedName(field)), [], EditKeys), 0, saved, allowEmpty: true, cancellationToken).ConfigureAwait(false);
         if (result is not InputResult.Submitted submitted)
         {
             return Unchanged();

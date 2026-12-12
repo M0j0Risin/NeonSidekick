@@ -47,18 +47,18 @@ public static class ComfyText
     public static string StripSelectedHint(int index, int count) =>
         $"← → picture {index.ToString(CultureInfo.InvariantCulture)}/{count.ToString(CultureInfo.InvariantCulture)} · Enter opens";
 
-    /// <summary>The sentence when <c>ComfyUI URL</c> is empty or no http(s) URL. Pinned.</summary>
-    public const string NoServer = "Error: no ComfyUI server is set; set ComfyUI URL on /tools › Apps › ComfyUI (or NEONSIDEKICK_COMFY_URL)";
+    /// <summary>The sentence when <c>ComfyUI › URL</c> is empty or no http(s) URL. Pinned.</summary>
+    public const string NoServer = "Error: no ComfyUI server is set; set ComfyUI › URL on /tools › Apps › ComfyUI (or NEONSIDEKICK_COMFY_URL)";
 
     /// <summary>The sentence when no workflow is in either <c>comfy</c> folder. Pinned.</summary>
     public static string NoWorkflows(IReadOnlyList<string> roots) =>
-        "Error: no ComfyUI workflow found; add one under ComfyUI workflows on /tools › Apps › ComfyUI, or export one from ComfyUI with Export (API) into " + string.Join(" or ", roots);
+        "Error: no ComfyUI workflow found; add one under ComfyUI › Workflows on /tools › Apps › ComfyUI, or export one from ComfyUI with Export (API) into " + string.Join(" or ", roots);
 
     /// <summary>A new workflow's name already used in a <c>comfy</c> folder (the add-workflow wizard, later on 2026-09-24). Pinned.</summary>
     public static string NameTaken(string name, string folder) => $"a workflow named '{name}' is already in {folder}";
 
-    /// <summary>Workflows are installed but <c>ComfyUI workflows</c> (<c>… offered</c> until 2026-11-25) ticks none (later on 2026-09-24). Pinned.</summary>
-    public const string NoneOffered = "Error: no ComfyUI workflow is offered; tick one in ComfyUI workflows on /tools › Apps › ComfyUI";
+    /// <summary>Workflows are installed but <c>ComfyUI › Workflows</c> (<c>… offered</c> until 2026-11-25) ticks none (later on 2026-09-24). Pinned.</summary>
+    public const string NoneOffered = "Error: no ComfyUI workflow is offered; tick one in ComfyUI › Workflows on /tools › Apps › ComfyUI";
 
     /// <summary>A workflow name that is not in the catalog. Pinned.</summary>
     public static string UnknownWorkflow(string name, IReadOnlyList<ComfyWorkflow> workflows) =>
@@ -177,7 +177,7 @@ public static class ComfyText
     /// <summary>A call past its ceiling. Pinned.</summary>
     public static string NoAnswer(string budget) => $"Error: ComfyUI gave no answer within {budget}";
 
-    /// <summary>A generation past <c>ComfyUI timeout (s)</c>: the job may still finish in ComfyUI. Pinned.</summary>
+    /// <summary>A generation past <c>ComfyUI › Timeout (s)</c>: the job may still finish in ComfyUI. Pinned.</summary>
     public static string TimedOut(string budget, string promptId) =>
         $"Error: no picture within {budget}" + (promptId.Length > 0 ? $"; the job ({promptId}) may still finish in ComfyUI's output folder" : "");
 
@@ -338,7 +338,7 @@ public static class ComfyText
     /// <summary>
     /// A generation's result (<see cref="Generated"/>) split for the transcript (later still on 2026-09-24): the first line — the
     /// picture's line — and the rest, one entry per non-blank line (<c>prompt: …</c>, <c>negative: …</c>, <c>params: …</c>, a partial failure's
-    /// error), shown in full under it with <c>ComfyUI show prompts</c> on. Pure.
+    /// error), shown in full under it with <c>ComfyUI › Show prompts</c> on. Pure.
     /// </summary>
     public static (string Head, IReadOnlyList<string> Details) SplitGenerated(string result)
     {
@@ -576,7 +576,7 @@ public static class ComfyText
             lines.Add("  skipped " + Path.GetFileName(problem.FilePath) + ": it " + problem.Problem);
         }
 
-        lines.Add("workflows go in " + string.Join(" or ", roots) + " — add one under ComfyUI workflows on /tools › Apps › ComfyUI, or export one from ComfyUI with Export (API) and put {{prompt}} (and {{negative}}, {{seed}}, {{width}}, {{height}}, {{steps}}, {{cfg}}, {{image}}, {{image2}}, {{image3}}, {{denoise}}) where the values go");
+        lines.Add("workflows go in " + string.Join(" or ", roots) + " — add one under ComfyUI › Workflows on /tools › Apps › ComfyUI, or export one from ComfyUI with Export (API) and put {{prompt}} (and {{negative}}, {{seed}}, {{width}}, {{height}}, {{steps}}, {{cfg}}, {{image}}, {{image2}}, {{image3}}, {{denoise}}) where the values go");
         return lines;
     }
 
@@ -584,10 +584,10 @@ public static class ComfyText
     public const string ToolsOffLine = "ComfyUI tools is off on /tools › Apps › ComfyUI: the model is offered no image tool (/imagine still works)";
 
     /// <summary><c>/comfy offered</c> with no workflow installed at all (2026-10-04). Pinned.</summary>
-    public const string NoWorkflowInstalled = "no ComfyUI workflow is installed yet: add one under ComfyUI workflows on /tools › Apps › ComfyUI";
+    public const string NoWorkflowInstalled = "no ComfyUI workflow is installed yet: add one under ComfyUI › Workflows on /tools › Apps › ComfyUI";
 
     /// <summary><c>/comfy offered</c> with workflows installed and none ticked (2026-10-04). Pinned.</summary>
-    public const string NoneOfferedLine = "no ComfyUI workflow is offered to the model: tick them in ComfyUI workflows on /tools › Apps › ComfyUI";
+    public const string NoneOfferedLine = "no ComfyUI workflow is offered to the model: tick them in ComfyUI › Workflows on /tools › Apps › ComfyUI";
 
     /// <summary>
     /// <c>/comfy offered</c>'s lines (2026-10-04, the user's ask: the offered workflows as a bulleted list, without the server's
@@ -623,7 +623,7 @@ public static class ComfyText
     }
 
     /// <summary>
-    /// What <c>generate_image</c>'s description tells the model about <c>negative_extra</c> while <c>ComfyUI reinforce negatives</c>
+    /// What <c>generate_image</c>'s description tells the model about <c>negative_extra</c> while <c>ComfyUI › Reinforce negatives</c>
     /// is on and a workflow takes it (later still on 2026-09-24, the user's ask). Pinned.
     /// </summary>
     public const string ReinforceGuide =
@@ -686,7 +686,7 @@ public static class ComfyText
     public const string TriggerWordsBadName = "A LoRA name with a colon, a line break or spaces at its ends can't hold trigger words.";
 
     /// <summary>The description while no workflow is installed (the tool is not offered then; this is what <c>/tools</c> shows). Pinned.</summary>
-    public const string DescribeEmpty = "Generates pictures on the user's ComfyUI server from one of their workflows (none is installed yet: see ComfyUI workflows on /tools).";
+    public const string DescribeEmpty = "Generates pictures on the user's ComfyUI server from one of their workflows (none is installed yet: see ComfyUI › Workflows on /tools).";
 
     // ── The workflow manager's Edit (2026-11-25): why a part of a graph can't be changed here, shown dim in its row ──
 

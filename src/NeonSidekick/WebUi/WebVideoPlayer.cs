@@ -68,7 +68,7 @@ public sealed class WebVideoAttachment : IDisposable
 }
 
 /// <summary>
-/// The Web UI's Video tab as a player (2026-10-16, <c>YouTube open links in</c> <c>webui-window</c>, and the tab's own saved list): an
+/// The Web UI's Video tab as a player (2026-10-16, <c>YouTube › Open links in</c> <c>webui-window</c>, and the tab's own saved list): an
 /// <see cref="IVideoPlayer"/> the router (<see cref="RoutedVideoPlayer"/>) plays on, whose video runs in YouTube's player on a phone's or a
 /// browser's Video tab. Portable; one lock, <see cref="Changed"/> and <see cref="TookOver"/> raised outside it; its time is the screen's
 /// <see cref="TimeProvider"/>.

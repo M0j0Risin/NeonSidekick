@@ -6,7 +6,7 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
 
-/// <summary><c>Session tab title</c> on the screen (2026-12-07, the user's ask): the terminal tab follows the session's name as the setting says.</summary>
+/// <summary><c>Sessions › Tab title</c> on the screen (2026-12-07, the user's ask): the terminal tab follows the session's name as the setting says.</summary>
 public partial class ChatScreenTests
 {
     /// <summary>The default, <c>profile</c>: a restore and a rename leave the tab as launch set it.</summary>

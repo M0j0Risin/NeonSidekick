@@ -171,7 +171,7 @@ public class ClaudeCodeSupportTests
         await RunAsync(session.Assistant, "hi");
         Assert.Equal(new ContextLength(1_000_000, LlmSession.ClaudeCliReportedSource), session.ContextLength);
 
-        // A set LLM context length still wins.
+        // A set Model › Context length still wins.
         Assert.True(session.Connect(new AppSettingsData { LlmUrl = "claude-code", LlmModel = "opus", LlmContextLength = 50_000 }, LlmSession.ClaudeCliEndpointOf("opus")));
         Assert.Equal(50_000, session.ContextLength!.Value.Tokens);
     }

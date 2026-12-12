@@ -245,7 +245,7 @@ public partial class ChatScreenTests
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(25), "the line ran its 30 pings: " + clock.Elapsed);
     }
 
-    /// <summary>Output over Shell output max chars stops being drawn at one notice, and the whole of it goes to the spill file the history names.</summary>
+    /// <summary>Output over Shell › Output max chars stops being drawn at one notice, and the whole of it goes to the spill file the history names.</summary>
     [WindowsFact]
     public async Task Cmd_OutputOverTheCap_StopsDrawing_AndSpills()
     {

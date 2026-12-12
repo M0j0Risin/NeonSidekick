@@ -312,7 +312,7 @@ public interface IWebUiBackend
     WebReply SelectStripPicture(WebStripSelect request, IPAddress? remote);
 
     /// <summary>
-    /// The page's 🗑️ (later on 2026-10-15): picture <c>Id</c>'s file deleted as <i>File deletes to Recycle bin</i> says, by the screen's own path for
+    /// The page's 🗑️ (later on 2026-10-15): picture <c>Id</c>'s file deleted as <i>File › Delete to Recycle bin</i> says, by the screen's own path for
     /// that id, never one from the page. NotFound for an id the transcript or the strip doesn't hold, or one with no file.
     /// </summary>
     WebReply DeletePicture(WebPictureDelete request, IPAddress? remote);
@@ -335,7 +335,7 @@ public interface IWebUiBackend
     /// <summary>The sheet's Clear (2026-11-29, <c>/favorites clear</c>): the tab's set unmarked, the page's two taps its yes.</summary>
     WebReply ClearFavorites(WebFavoritesClear request, IPAddress? remote) => new(WebOutcome.NotFound);
 
-    /// <summary><c>/theme.css</c> (2026-10-15): the profile's theme, empty while <i>Web UI profile theme</i> is off.</summary>
+    /// <summary><c>/theme.css</c> (2026-10-15): the profile's theme, empty while <i>Web UI › Profile theme</i> is off.</summary>
     string ThemeCss();
 
     /// <summary><c>/manifest.webmanifest</c> (2026-10-15): an installed page's name, start, icons and colors.</summary>

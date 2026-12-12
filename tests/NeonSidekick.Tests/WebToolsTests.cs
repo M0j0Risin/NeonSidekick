@@ -159,7 +159,7 @@ public sealed partial class WebToolsTests : IDisposable
         Assert.Empty(_opened);
     }
 
-    // ── open_url under Web browser open (later still on 2026-10-13) ────────
+    // ── open_url under Web › Browser open (later still on 2026-10-13) ────────
 
     [Fact]
     public async Task Open_InTheWindow_GoesThere_NotToTheBrowser()
@@ -653,7 +653,7 @@ public sealed partial class WebToolsTests : IDisposable
     [Fact]
     public async Task Download_TheCap_IsTheSetting_TheBodyStreamedToDisk_AndAnOversizeLeavesNothing()
     {
-        // 2026-10-01, the user's ask: the cap is Web download max (MB); the body goes to a temporary sibling, never held whole.
+        // 2026-10-01, the user's ask: the cap is Web › Download max (MB); the body goes to a temporary sibling, never held whole.
         _settings.WebDownloadMaxMegabytes = 1;
         _http.Map("https://example.com/big.bin", (_, _) => Task.FromResult(TrickleStream.Response(new TrickleStream(new byte[1_500_000]), "application/octet-stream")));
         _http.Map("https://example.com/declared.bin", (_, _) => Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.OK, new byte[1_600_000], "application/octet-stream")));

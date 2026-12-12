@@ -146,7 +146,7 @@ internal sealed partial class SettingsMenu
         return MySqlWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + MySqlWizardValue((MySqlWizardStep)i, draft))).ToList();
     }
 
-    private string MySqlWizardTitle => Crumb(FieldName(SettingsField.MySqlConnectionsOffered));
+    private string MySqlWizardTitle => Crumb(QualifiedName(SettingsField.MySqlConnectionsOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, its stored password read.</summary>
     private MySqlDraft MySqlWizardDraftFrom(MySqlNamedConnection named, bool global)

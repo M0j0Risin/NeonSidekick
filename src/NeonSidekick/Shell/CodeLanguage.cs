@@ -17,7 +17,7 @@ public enum CodeLanguage
 }
 
 /// <summary>
-/// The setting <c>Shell code languages</c> (2026-09-21, the user's call: a multiple choice, one or
+/// The setting <c>Shell › Code languages</c> (2026-09-21, the user's call: a multiple choice, one or
 /// more): the three words the operator picks from (<c>powershell</c>, <c>python</c>, <c>node</c>) and
 /// their mapping to <see cref="CodeLanguage"/>, the <see cref="ShellKinds"/> shape over a list.
 /// <see cref="Resolve"/> is the one place the saved list becomes the set: an unknown word is dropped

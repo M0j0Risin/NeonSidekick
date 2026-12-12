@@ -19,7 +19,7 @@ public enum MonitorShowingBasis
 /// <summary>
 /// Whether a monitor shows this PC (later on 2026-10-23, the user's report: the XG27UQDMS switched to HDMI-1 still read "extended" with
 /// nothing to say it showed another machine — Windows keeps a DisplayPort monitor on another input on the desktop, rightly, since its hot-plug
-/// stays up). <see cref="Judge"/> is the one rule every front end reads (<c>/monitor list</c>, <c>monitor_list</c>, the pane's tabs and
+/// stays up). <see cref="Judge"/> is the one rule every front end reads (<c>/monitors list</c>, <c>monitor_list</c>, the pane's tabs and
 /// captions, <see cref="MonitorActions.WarningAsync"/>'s questions, <c>--monitor-check</c>): the user's pick first (<c>Monitor PC inputs</c>),
 /// then the app's own switch away (<see cref="MonitorAway"/>), then the cable's kind against the input's — a DisplayPort (or USB-C) cable
 /// showing HDMI-1/2, or an HDMI cable showing DisplayPort-1/2, is another input; anything else is no guess. Unknown counts as showing this
@@ -90,7 +90,7 @@ public sealed record MonitorShowing(MonitorShowingKind Kind, MonitorShowingBasis
     public static bool CableKnown(string connector) => CableKind(connector) is not null;
 
     /// <summary>
-    /// The one input the pick list and <c>/monitor &lt;n&gt; pc</c> call "guessed": the current input when it is of the cable's kind and the
+    /// The one input the pick list and <c>/monitors &lt;n&gt; pc</c> call "guessed": the current input when it is of the cable's kind and the
     /// monitor is on the desktop, else the only offered input of that kind; null when there are two (the LG's DisplayPort-1 and -2), none, or
     /// the cable is no kind. Off the desktop the current input is another machine's (2026-10-27, the review), so it never counts. Pure.
     /// </summary>

@@ -320,7 +320,7 @@ public sealed class LlmEndpointProbe
     /// answered at all (it wants one), else null. A saved server listed first but silent, or one that answered 401 or 403, no longer beats a working
     /// one after it.
     /// <para>
-    /// With <paramref name="preferKeyed"/> (<c>NEONSIDEKICK_LLM_API_KEY</c> set and LLM URL blank, 2026-12-11, review #16) the first that wants a key
+    /// With <paramref name="preferKeyed"/> (<c>NEONSIDEKICK_LLM_API_KEY</c> set and Model › Server blank, 2026-12-11, review #16) the first that wants a key
     /// and is one of <paramref name="saved"/> or on this machine wins: the variable is that server's key, and only that one server is sent it (a LAN
     /// device that answers 401 never is).
     /// </para>
@@ -628,7 +628,7 @@ public sealed class LlmEndpointProbe
             }
             catch (ArgumentException ex)
             {
-                DiagnosticLog.Error(Category, $"The configured LLM URL is not usable: {ex.Message}");
+                DiagnosticLog.Error(Category, $"The configured Model › Server is not usable: {ex.Message}");
                 return null;
             }
 

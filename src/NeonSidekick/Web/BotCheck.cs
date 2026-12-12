@@ -63,7 +63,7 @@ public sealed record BotCheckResult(BotCheckEnd End, string? Html, string FinalU
 
 /// <summary>
 /// Shows a bot check to the user and waits for it (<c>ChatScreen.SolveBotCheckAsync</c> over <c>Viewer.BrowserWindow</c>): null when
-/// nobody can be asked — headless, off Windows, <c>Web browser botcheck window</c> on <c>disabled</c>, or <c>ask</c> with no pane —
+/// nobody can be asked — headless, off Windows, <c>Web › Browser botcheck window</c> on <c>disabled</c>, or <c>ask</c> with no pane —
 /// which leaves the tool's refusal as it was.
 /// </summary>
 public delegate Task<BotCheckResult?> BotCheckSolver(BotCheckRequest request, CancellationToken cancellationToken);

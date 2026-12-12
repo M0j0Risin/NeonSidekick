@@ -8,7 +8,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// <c>/shell</c> (2026-12-01, the user's ask and picks: the shell's guards in one command) and the landings it shares with the toolbar: the
 /// dispatch, the transcript reports (<c>doctor</c>, <c>check</c>, <c>env</c>, written as <c>/bench</c> writes its block), the setting forms through
-/// <see cref="SettingsMenu.SetFromCommandAsync"/>, and the purge, shared with the <i>Shell isolation</i> page's button. The container's status,
+/// <see cref="SettingsMenu.SetFromCommandAsync"/>, and the purge, shared with the <i>Shell › Isolation</i> page's button. The container's status,
 /// purge and size walk run off the screen's thread.
 /// </summary>
 internal sealed partial class ChatScreen
@@ -27,7 +27,7 @@ internal sealed partial class ChatScreen
 
         if (!_pane.Enabled)
         {
-            // The row's line (2026-12-09, Item #22): a switch's on/off as before, any other row its value (LLM auto compact (%): 90 %), where
+            // The row's line (2026-12-09, Item #22): a switch's on/off as before, any other row its value (Model › Auto compact (%): 90 %), where
             // SwitchStateLine read every field as on or off.
             foreach (string line in ToolsMenu.LandingLines(field, _settings.Current, _settings.ProfileDirectory))
             {
@@ -272,7 +272,7 @@ internal sealed partial class ChatScreen
     /// <summary>The isolation status off the screen's thread: null on a Mac (Seatbelt keeps none), none without a container object.</summary>
     private Task<ShellIsolationStatus?> IsolationStatusAsync(CancellationToken cancellationToken) => ShellReports.StatusAsync(ShellInputs(), cancellationToken);
 
-    /// <summary>The <i>Shell isolation</i> page's status (<see cref="SettingsMenu.OpenIsolationView"/>): read off the thread, the size walked behind.</summary>
+    /// <summary>The <i>Shell › Isolation</i> page's status (<see cref="SettingsMenu.OpenIsolationView"/>): read off the thread, the size walked behind.</summary>
     private async Task<ShellIsolationView> OpenIsolationViewAsync()
     {
         var effective = _effective();

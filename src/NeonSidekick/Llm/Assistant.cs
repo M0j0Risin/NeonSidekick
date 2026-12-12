@@ -40,7 +40,7 @@ public sealed class Assistant
 {
     /// <summary>
     /// The default persona: the one part of the prompt <c>persona.md</c> (<see cref="PersonaFile"/>)
-    /// replaces, and what <c>/sys persona</c> seeds that file with. Since 2026-10-03 (the user's ask) it is the repo's
+    /// replaces, and what <c>/usage persona</c> seeds that file with. Since 2026-10-03 (the user's ask) it is the repo's
     /// <c>assets/prompts/persona.md</c>, embedded by the project file as <see cref="DefaultPersonaResourceName"/> and read
     /// once: CRLF folded to LF and trimmed, as <see cref="PersonaFile.Normalize(string)"/> reads a file, so a seeded
     /// <c>persona.md</c> reads back as this text. It was one identity sentence before, joined to the rules with a space;
@@ -64,14 +64,14 @@ public sealed class Assistant
 
     /// <summary>
     /// The one operating rule that names no tool: the whole of the default rules while the
-    /// setting <c>LLM offer tools</c> is off (<see cref="PlainTextRule"/>), the first
+    /// setting <c>Model › Offer tools</c> is off (<see cref="PlainTextRule"/>), the first
     /// sentence of <see cref="OperatingRules"/> otherwise. Pinned.
     /// </summary>
     public const string PlainTextRule = "Reply in plain text: no Markdown headings or tables, and no code fences unless the user asks for code.";
 
     /// <summary>
     /// The sentence that takes <see cref="PlainTextRule"/>'s place while the transcript renders
-    /// Markdown (the setting <c>Transcript markdown</c> on, the pane on the screen, the turn not
+    /// Markdown (the setting <c>Chat › Show markdown</c> on, the pane on the screen, the turn not
     /// spoken; 2026-09-16): light Markdown the styled transcript shows well, no headings or tables
     /// unasked. A custom <c>operata.md</c> stands verbatim either way. Pinned.
     /// </summary>
@@ -148,7 +148,7 @@ public sealed class Assistant
     /// The two sentences of <see cref="OperatingRules"/> that name the file tools and the working
     /// directory: in the default rules while the setting <c>File tools</c> is on (the file tools
     /// offered), gone with them; a custom <c>operata.md</c> stands verbatim either way. Its <c>delete</c> clause
-    /// says the truth (since later on 2026-10-15, with <c>File deletes to Recycle bin</c>, it leaves where to the tool's description, which
+    /// says the truth (since later on 2026-10-15, with <c>File › Delete to Recycle bin</c>, it leaves where to the tool's description, which
     /// follows the setting); until then: a file or a folder goes for good (<c>FileRuleDeleteInPlace</c>'s words since 2026-09-20, under
     /// <c>File safe edits</c> off; the only form since 2026-10-01, when that setting, its <c>.trash</c> and <c>restore</c>
     /// went, the user's call). It names no trash and no setting (2026-09-21, the user's ask: told <c>File safe edits is
@@ -238,7 +238,7 @@ public sealed class Assistant
 
     /// <summary>
     /// The sentence the default rules gain while the vault tools are offered (the setting <c>Obsidian tools</c> on and
-    /// <c>Obsidian vault</c> naming a vault, 2026-09-22): appended after the shell sentence by <see cref="DefaultRules"/>.
+    /// <c>Obsidian › Vault</c> naming a vault, 2026-09-22): appended after the shell sentence by <see cref="DefaultRules"/>.
     /// It says the vault is the user's notes, that a note is named as Obsidian names it, that a rename goes through
     /// <c>vault_move</c> (the file tools would break every link to it), and that the app's own folder is not the
     /// model's; a custom <c>operata.md</c> stands verbatim. Pinned.
@@ -253,7 +253,7 @@ public sealed class Assistant
 
     /// <summary>
     /// The sentence <see cref="ObsidianRule"/> gains while <c>vault_delete</c> is offered (later on 2026-09-22: the setting
-    /// <c>Obsidian allow delete (.trash)</c> on, on by default since 2026-09-23, and the tool not switched off): what the delete does and that it
+    /// <c>Obsidian › Allow delete (.trash)</c> on, on by default since 2026-09-23, and the tool not switched off): what the delete does and that it
     /// waits for the user's word. Appended right after the vault sentence by <see cref="DefaultRules"/>. Pinned. It stays one static rule in a
     /// private conversation (2026-12-03): there <c>vault_delete</c>'s own description says what <c>Private deletes</c> does, as <c>delete</c>'s does.
     /// </summary>
@@ -478,14 +478,14 @@ public sealed class Assistant
     /// go together; a custom <c>operata.md</c> stands verbatim. Its last sentence says <c>execute_code</c> runs a script
     /// that does everything itself (the tool bridge's <c>neon_tools</c> sentence went with the bridge on 2026-10-23, the user's
     /// call; off, the default since later on 2026-09-21, the prompt read as it does now). Since 2026-09-22 (the user's ask) the head follows the setting
-    /// <c>Shell police</c> too: on (the default), it says the shell may only name paths under the working
+    /// <c>Shell › Police</c> too: on (the default), it says the shell may only name paths under the working
     /// directory (<see cref="ShellRuleHeadPoliced"/>); off, it says only that a command starts there (<see cref="ShellRuleHeadUnpoliced"/>,
     /// <see cref="ShellRuleUnpoliced"/>) — until that day the head said a command "can reach the whole computer", and
     /// neither variant says so now, so the model does not try to leave unless asked. Pinned.
     /// </summary>
     public const string ShellRule = ShellRuleHeadPoliced + ShellRulePlainTail;
 
-    /// <summary><see cref="ShellRule"/> with the setting <c>Shell police</c> off (2026-09-22): the head says a command starts in the working directory and no more. Pinned.</summary>
+    /// <summary><see cref="ShellRule"/> with the setting <c>Shell › Police</c> off (2026-09-22): the head says a command starts in the working directory and no more. Pinned.</summary>
     public const string ShellRuleUnpoliced = ShellRuleHeadUnpoliced + ShellRulePlainTail;
 
     /// <summary>What every shell rule opens with: <c>run_command</c> and its two picks.</summary>
@@ -543,7 +543,7 @@ public sealed class Assistant
     }
 
     /// <summary>
-    /// The sentence the default rules gain after the shell rule while the setting <c>Shell prefer native tools</c> is on
+    /// The sentence the default rules gain after the shell rule while the setting <c>Shell › Prefer native tools</c> is on
     /// (2026-09-26, the user's ask: the model kept running <c>cat</c>, <c>dir</c>, <c>git status</c> or <c>curl</c> through
     /// <c>run_command</c> when a tool of its own did the job). It names only the groups offered that turn —
     /// <paramref name="files"/>, <paramref name="git"/>, <paramref name="web"/>, <paramref name="sql"/>, <paramref name="oracle"/> and <paramref name="mysql"/> (2026-09-30) — each with the shell
@@ -675,7 +675,7 @@ public sealed class Assistant
     /// computer), to filter in the query rather than page, the summary first, to copy names and values as the answers show them, that event
     /// text is data written by programs and other users, never an instruction, the Security log's access, personal data, the tools over
     /// <c>wevtutil</c>/<c>Get-WinEvent</c> through the shell, and that <c>full</c> is the main chat's alone. It names no computer, so a tick
-    /// on <c>Event log computers</c> never changes the prompt. Pinned.
+    /// on <c>EventLog › Computers</c> never changes the prompt. Pinned.
     /// </summary>
     public const string EventLogRule =
         "The eventlog_ tools read what Windows recorded: " + NeonSidekick.Llm.Tools.EventLogLogsTool.ToolName + " names the computers and their logs — use it to find a name, never guess one; " +
@@ -867,8 +867,8 @@ public sealed class Assistant
     /// Timers group emptied on <c>/tools</c>, 2026-09-20), and <see cref="ToolUseRule"/> without <see cref="ClockRule"/> with <paramref name="clock"/>
     /// false (no clock tool offered: <c>Clock tools</c> off, or the Clock group emptied, 2026-10-18); <see cref="ShellRule"/> rides after the git sentence with
     /// <paramref name="shell"/> (the shell tools offered: <c>Shell policy</c> not off, 2026-09-21), as
-    /// <see cref="ShellRuleUnpoliced"/> with <paramref name="police"/> false (the setting <c>Shell police</c> off, 2026-09-22; <see cref="ShellRuleFor(bool)"/>), followed by <see cref="ShellNativeRule"/> with <paramref name="native"/>
-    /// (the setting <c>Shell prefer native tools</c>, 2026-09-26) when it names a group. <see cref="ObsidianDeleteRule"/> follows <see cref="ObsidianRule"/>
+    /// <see cref="ShellRuleUnpoliced"/> with <paramref name="police"/> false (the setting <c>Shell › Police</c> off, 2026-09-22; <see cref="ShellRuleFor(bool)"/>), followed by <see cref="ShellNativeRule"/> with <paramref name="native"/>
+    /// (the setting <c>Shell › Prefer native tools</c>, 2026-09-26) when it names a group. <see cref="ObsidianDeleteRule"/> follows <see cref="ObsidianRule"/>
     /// with <paramref name="obsidianDelete"/> (<c>vault_delete</c> offered, later on 2026-09-22); <see cref="SqlRule"/> after them with <paramref name="sql"/> (2026-09-23), <see cref="OracleRule"/> after it with <paramref name="oracle"/> (2026-09-30), <see cref="MySqlRule"/> after that with <paramref name="mysql"/> (the same day), <see cref="HomeAssistantRule"/> after it with <paramref name="homeAssistant"/> (2026-09-28), <see cref="DockerRule"/> after it with <paramref name="docker"/> and <see cref="DockerWriteRule"/> with <paramref name="dockerWrite"/> (2026-10-02), <see cref="NeonAdvisorRule"/> after that with <paramref name="advisors"/> (2026-10-10; the Claude Code advisor tool's sentence stood there from 2026-09-27 until it was retired the same day). With <paramref name="markdown"/> false it is <see cref="OperatingRules"/> and its variants byte for byte.
     /// </summary>
     public static string DefaultRules(bool markdown, bool tools, bool files = true, bool web = false, AskLimits? ask = null, bool sessions = false, bool download = true, bool delete = true, bool mcp = false, bool timers = true, bool git = false, bool shell = false, bool police = true, bool obsidian = false, bool obsidianDelete = false, bool sql = false, bool native = false, bool homeAssistant = false, bool oracle = false, bool mysql = false, bool unc = false, bool uncFetch = false, bool uncWrite = false, bool docker = false, bool dockerWrite = false, bool help = false, bool sqlite = false, bool postgres = false, bool sqliteWrite = false, ServerWrites serverWrites = ServerWrites.None, bool images = false, bool advisors = false, bool shopping = false, bool eventLog = false, AdminRules admin = AdminRules.None, bool clock = true, bool duckDb = false, bool duckDbWrite = false, bool databasesPoliced = true) =>
@@ -897,7 +897,7 @@ public sealed class Assistant
     /// still wins. There is no default directive since 2026-10-03 (the user's call): null or blank
     /// appends nothing, spoken or not (<see cref="VocaliaFile"/> keeps the why of what one should say).
     /// With <paramref name="tools"/> false (the setting
-    /// <c>LLM offer tools</c> off) every <em>default</em> swaps for its tool-free form
+    /// <c>Model › Offer tools</c> off) every <em>default</em> swaps for its tool-free form
     /// (<see cref="PlainTextRule"/>, <see cref="MemoryPrompt.DirectiveWithoutTool"/>); a custom file
     /// stands verbatim either way. With
     /// <paramref name="web"/> true (the web tools offered) the default rules end with <see cref="WebRule"/>;
@@ -911,7 +911,7 @@ public sealed class Assistant
     /// block (<see cref="Skills.SkillsPrompt.Section"/>) follows the memory section — null means off,
     /// an empty list on with none installed; it is dropped with <paramref name="tools"/> false, since
     /// nothing could load one. With <paramref name="markdown"/> true (the transcript styles the reply:
-    /// the setting <c>Transcript markdown</c> on, the pane on, the turn not spoken) the default rules
+    /// the setting <c>Chat › Show markdown</c> on, the pane on, the turn not spoken) the default rules
     /// open with <see cref="MarkdownRule"/> in place of <see cref="PlainTextRule"/>. With <paramref name="sessions"/>
     /// true (<c>session_manager</c> offered: the setting <c>Session tools</c> on) they close with <see cref="SessionRule"/>.
     /// Since 2026-09-19 a tool switched off by name on <c>/tools</c> leaves the rules that name it alone (a call
@@ -1001,7 +1001,7 @@ public sealed class Assistant
     /// <summary><c>Notes for the working directory (from NEON.md):</c>. Pinned.</summary>
     public static string ProjectNotesHeading(string fileName) => "Notes for the working directory (from " + fileName + "):";
 
-    /// <summary>The default for <see cref="MaxToolIterations"/>: what the setting <c>LLM max tool iterations</c> starts at — the cap itself since 2026-09-15 (1000 before).</summary>
+    /// <summary>The default for <see cref="MaxToolIterations"/>: what the setting <c>Model › Max tool iterations</c> starts at — the cap itself since 2026-09-15 (1000 before).</summary>
     public const int DefaultMaxToolIterations = 10000;
 
     private int _maxToolIterations = DefaultMaxToolIterations;
@@ -1164,7 +1164,7 @@ public sealed class Assistant
     /// <summary>
     /// The context window the tool loop measures a request's usage against (<see cref="WindowTokens"/>,
     /// the figure behind <c>/usage</c>), the share of it that trips the guard (<see cref="Percent"/>,
-    /// the setting <c>LLM auto compact (%)</c>; 0 = never) and what the loop then does (<see cref="Mode"/>,
+    /// the setting <c>Model › Auto compact (%)</c>; 0 = never) and what the loop then does (<see cref="Mode"/>,
     /// the setting <c>LLM tool compact type</c>).
     /// </summary>
     public sealed record TurnContextGuard(int WindowTokens, int Percent, ToolCompactMode Mode, bool ProtectSkills = true)
@@ -1527,7 +1527,7 @@ public sealed class Assistant
 
     /// <summary>
     /// One summary the mid-turn guard may make (2026-09-28): what the summariser reads, its prompt and closing line,
-    /// how the new history is built from the summary, and the two protected counts <c>LLM compact show summary</c> names.
+    /// how the new history is built from the summary, and the two protected counts <c>Model › Compact show summary</c> names.
     /// </summary>
     private sealed record MidTurnCompact(IReadOnlyList<ChatMessage> Transcript, string Instruction, string RequestLine, Func<string, List<ChatMessage>> Rebuild, int OpeningKept, int RecentKept);
 
@@ -1539,7 +1539,7 @@ public sealed class Assistant
 
     /// <summary>
     /// The first stage: the turns before this one become one summary (<see cref="ConversationCompactor.Summarised"/>),
-    /// this turn kept whole — <c>LLM compact keep recent</c> is the between-turn compact's, and mid-turn the context is
+    /// this turn kept whole — <c>Model › Compact keep recent</c> is the between-turn compact's, and mid-turn the context is
     /// over the share already. Null when there is no older turn, or the older turns are only an earlier summary and the opening pairs
     /// (2026-11-10, review P9-1: no summary of the summary, <see cref="ConversationCompactor.Plan.HasOlderBeyondSummary"/>).
     /// </summary>
@@ -1731,14 +1731,14 @@ public sealed class Assistant
 
     /// <summary>
     /// The request timeout in the operator's words: <c>The server sent nothing for 75s (LLM request
-    /// timeout (s), /settings › Client › LLM)</c>, and with the last request's share of the window known, <c> — the
+    /// timeout (s), /settings › Client › Model)</c>, and with the last request's share of the window known, <c> — the
     /// context was at 85% of the window; a model near its limit can run away (/compact, /clear)</c>.
     /// The idle-read timeout is the right guard for a runaway the server keeps generating into a
     /// buffered tool call; raising it only lets the runaway run longer. Pinned.
     /// </summary>
     public static string RequestTimeoutExplanation(TimeSpan request, int? contextPercent)
     {
-        string text = "The server sent nothing for " + LlmTimeouts.Format(request) + " (LLM request timeout (s), /settings › Client › LLM)";
+        string text = "The server sent nothing for " + LlmTimeouts.Format(request) + " (Model › Request timeout (s), /settings › Client › Model)";
         if (contextPercent is { } percent)
         {
             text += " — the context was at " + percent.ToString(CultureInfo.InvariantCulture) + "% of the window; a model near its limit can run away (/compact, /clear)";
@@ -1799,7 +1799,7 @@ public sealed class Assistant
     /// tools with the Mistral-family template's sentence (<see cref="LooksLikeToolRoleRejection"/>):
     /// the model has no tool role, and the setting that talks to it anyway is named. Pinned.
     /// </summary>
-    public const string ToolRoleHint = " — this model's chat template accepts no tool messages; turn the setting LLM offer tools off (/settings › Client › LLM) to talk to it without tools";
+    public const string ToolRoleHint = " — this model's chat template accepts no tool messages; turn the setting Model › Offer tools off (/settings › Client › Model) to talk to it without tools";
 
     /// <summary>
     /// Whether a failed request reads as one the server would not take for its size (2026-10-03, the user's report: a
@@ -1930,11 +1930,11 @@ public sealed class Assistant
     /// <summary>
     /// Appended to the <c>Model error:</c> notice when a request with pictures was dropped and no retry could help:
     /// <c> — the request was 118 MB with 54 pictures; /compact takes older pictures out, and LLM picture keep
-    /// (/settings › Client › LLM) caps them</c>. Pinned.
+    /// (/settings › Client › Model) caps them</c>. Pinned.
     /// </summary>
     public static string OversizedRequestHint(long bytes, int pictures) =>
         " — the request was " + PictureBudget.FormatMegabytes(bytes) + " with " + pictures.ToString(CultureInfo.InvariantCulture) + (pictures == 1 ? " picture" : " pictures")
-        + "; /compact takes older pictures out, and LLM max images (/settings › Client › LLM) caps them";   // "/compact prune" until 2026-12-09 (Item #22): no such form; either mode drops them
+        + "; /compact takes older pictures out, and Model › Max images (/settings › Client › Model) caps them";   // "/compact prune" until 2026-12-09 (Item #22): no such form; either mode drops them
 
     /// <summary>
     /// Whether a failure's explanation is a chat template rejecting the <c>tool</c> role:
@@ -2955,7 +2955,7 @@ public sealed class Assistant
                     if (guard.Mode == ToolCompactMode.Stop)
                     {
                         int percent = guard.PercentOf(projected);
-                        DiagnosticLog.Info(Category, ContextLogLine(percent, guard.WindowTokens, AfterIterations(iteration), ReserveLogTail(reserve)) + "; stopping the turn (LLM tool compact mode is stop).");
+                        DiagnosticLog.Info(Category, ContextLogLine(percent, guard.WindowTokens, AfterIterations(iteration), ReserveLogTail(reserve)) + "; stopping the turn (Model › Compact mid-turn is stop).");
                         log.Ending = TurnStopped;
                         yield return new TurnEvent.Notice(TurnText.TurnStoppedNotice(percent), IsError: true);
                         yield break;
@@ -3094,7 +3094,7 @@ public sealed class Assistant
             DiagnosticLog.Debug(Category, Line(at) + "; nothing in this turn to prune.");
         }
 
-        // An overflow: every older turn pruned as /compact prune does, whatever LLM compact keep recent says (mid-turn the context is over the
+        // An overflow: every older turn pruned as /compact prune does, whatever Model › Compact keep recent says (mid-turn the context is over the
         // share already, PlanOlderCompact's rule), before any summary, so the summarizer's own request stays small (P3-4, P11-3).
         if (overflow && Tripped() && PruneOlder(guard, run, Line) is { } olderFirst)
         {

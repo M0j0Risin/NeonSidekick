@@ -78,7 +78,7 @@ internal sealed partial class SettingsMenu
     public static string AdvisorReasoningNotice(string profile, string level) => FieldName(SettingsField.AdvisorList) + ": " + profile + "'s reasoning: " + level;
 
     /// <summary>
-    /// After a pick the advisor's line won't name (2026-11-22): an embedded advisor under <c>Advisor embedded mode</c> <c>parent-server</c>
+    /// After a pick the advisor's line won't name (2026-11-22): an embedded advisor under <c>Advisors › Embedded mode</c> <c>parent-server</c>
     /// answers on the model running, whatever it saves, so the notice says so rather than read as a failed save. Pinned.
     /// </summary>
     public static string AdvisorSharedModelNote(string running) =>
@@ -368,7 +368,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>An advisor action's page title: <c>Advisor list › architect › Change the model</c>.</summary>
     private string AdvisorActionCrumb(AdvisorEntry entry, int action) =>
-        Crumb(FieldName(SettingsField.AdvisorList) + " › " + entry.Profile + " › " + AdvisorEntryRows[action]);
+        Crumb(QualifiedName(SettingsField.AdvisorList) + " › " + entry.Profile + " › " + AdvisorEntryRows[action]);
 
     /// <summary>
     /// The level <paramref name="saved"/> has in force, by its canonical name (the cursor's lookup is exact, and a hand-edited

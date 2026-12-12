@@ -7,7 +7,7 @@ namespace NeonSidekick.Llm.Tools;
 /// <summary>
 /// <c>ha_call_service(domain, service, entity?, data?)</c> (2026-09-28): any Home Assistant service the typed tools do not
 /// cover — a TV remote's key (<c>remote.send_command</c>), a button, a switch, a script, an automation. Judged by
-/// <c>Home Assistant action policy</c>: under <c>ask</c> anything outside the safe list waits for the user's yes.
+/// <c>HomeAssistant › Action policy</c>: under <c>ask</c> anything outside the safe list waits for the user's yes.
 /// </summary>
 public sealed class HaCallServiceTool : HaTool
 {

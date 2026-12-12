@@ -18,7 +18,7 @@ public readonly record struct Admission(IReadOnlyList<IPAddress> Addresses, Netw
     public bool Admitted => Refusal == NetworkRefusal.None;
 }
 
-/// <summary>Thrown by <see cref="LanPolicy.ConnectAsync"/> for a host the setting <c>Web browser network mode</c> keeps off limits (<c>LanRefusedException</c> until 2026-09-18).</summary>
+/// <summary>Thrown by <see cref="LanPolicy.ConnectAsync"/> for a host the setting <c>Web › Browser network mode</c> keeps off limits (<c>LanRefusedException</c> until 2026-09-18).</summary>
 public sealed class NetworkRefusedException : HttpRequestException
 {
     public NetworkRefusedException(string host, NetworkRefusal reason)
@@ -37,7 +37,7 @@ public sealed class NetworkRefusedException : HttpRequestException
 }
 
 /// <summary>
-/// The setting <c>Web browser network mode</c> enforced where it counts: at the socket, over the addresses
+/// The setting <c>Web › Browser network mode</c> enforced where it counts: at the socket, over the addresses
 /// the host actually resolves to, so a public name that points into the LAN and a redirect into it
 /// are refused as surely as a literal <c>192.168.…</c>. Under <c>internet</c> (the default),
 /// <c>web_fetch</c> reaches nothing on this machine or the local network; under
@@ -54,7 +54,7 @@ public sealed class LanPolicy
 
     private readonly Func<NetworkReach> _reach;
 
-    /// <param name="reach">The live value of the setting <c>Web browser network mode</c>.</param>
+    /// <param name="reach">The live value of the setting <c>Web › Browser network mode</c>.</param>
     public LanPolicy(Func<NetworkReach> reach)
     {
         _reach = reach ?? throw new ArgumentNullException(nameof(reach));

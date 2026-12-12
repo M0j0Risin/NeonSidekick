@@ -74,7 +74,7 @@ public sealed class EnvironmentOverrides
     public const string YouTubeApiKeyVariable = Prefix + "YOUTUBE_API_KEY";
     public const string BraveApiKeyVariable = Prefix + "BRAVE_API_KEY";
 
-    /// <summary>The <c>Hugging Face API key</c> for one run (2026-12-05): named after <see cref="HomeAssistantTokenVariable"/> and Hugging Face's own <c>HF_TOKEN</c>.</summary>
+    /// <summary>The <c>HuggingFace › Access token</c> for one run (2026-12-05): named after <see cref="HomeAssistantTokenVariable"/> and Hugging Face's own <c>HF_TOKEN</c>.</summary>
     public const string HuggingFaceKeyVariable = Prefix + "HF_TOKEN";
 
     /// <summary><c>Private at start</c> for one run (2026-11-25): a switch word, <c>off</c> beating a saved on. <c>--private</c> outranks it.</summary>
@@ -201,7 +201,7 @@ public sealed class EnvironmentOverrides
     /// <summary>The Claude Code CLI's path for <c>/claude</c>, or null (2026-09-27). Checked where it is used (a path that is no file is <c>/claude</c>'s error), not here.</summary>
     public string? ClaudeCodeExecutable => Read(ClaudeCodeExeVariable);
 
-    /// <summary><c>Claude Code command permissions</c> for this launch as one of <see cref="Claude.ClaudePermission.Names"/> (lowercased), or null when unset or not a level (2026-09-27: a scripted headless run says <c>read-write</c> without saving it).</summary>
+    /// <summary><c>Anthropic › /claude command › Permissions</c> for this launch as one of <see cref="Claude.ClaudePermission.Names"/> (lowercased), or null when unset or not a level (2026-09-27: a scripted headless run says <c>read-write</c> without saving it).</summary>
     public string? ClaudeCodePermissions => ReadClaudePermissions(ClaudeCodePermissionsVariable);
 
     /// <summary>Whisper model name or path, or null. Validated where it is used, not here.</summary>
@@ -241,7 +241,7 @@ public sealed class EnvironmentOverrides
     public string? ShellCommandPolicy => ReadCommandPolicy(CommandPolicyVariable);
 
     /// <summary>
-    /// The path police for this launch (<c>Shell police</c>), or null when unset or not a switch word
+    /// The path police for this launch (<c>Shell › Police</c>), or null when unset or not a switch word
     /// (2026-09-26, the user's ask: the police could only be turned off by saving the profile, which every later
     /// launch then inherited). Either way: <c>on</c> can bring it back over a saved <c>off</c>. <c>--no-police</c>
     /// outranks it. Separate from <see cref="ShellCommandPolicy"/> on purpose: <c>yolo</c> never implies it.
@@ -252,7 +252,7 @@ public sealed class EnvironmentOverrides
     public bool? Private => ReadSwitch(PrivateVariable);
 
     /// <summary>
-    /// <c>Shell prefer native tools</c> for this launch, or null when unset or not a switch word (2026-09-26, the
+    /// <c>Shell › Prefer native tools</c> for this launch, or null when unset or not a switch word (2026-09-26, the
     /// police's shape): <c>off</c> lets a run's scripted <c>cat</c> or <c>git status</c> go to the shell as written.
     /// </summary>
     public bool? ShellNative => ReadSwitch(ShellNativeVariable);
@@ -264,7 +264,7 @@ public sealed class EnvironmentOverrides
     /// </summary>
     public ShellBackends Backends { get; init; } = ShellBackends.Here;
 
-    /// <summary><c>Shell isolation</c> for this launch (headless has no pane), or null when unset, not a switch word, or with no backend here.</summary>
+    /// <summary><c>Shell › Isolation</c> for this launch (headless has no pane), or null when unset, not a switch word, or with no backend here.</summary>
     public bool? ShellIsolation => Backends.HasFlag(ShellBackends.Isolation) ? ReadSwitch(ShellIsolationVariable) : null;
 
     /// <summary><c>Shell police watch</c> for this launch, or null when unset, not a switch word, or off Windows (the watch's only backend).</summary>

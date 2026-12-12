@@ -18,7 +18,7 @@ namespace NeonSidekick.App;
 /// is; a random speaker each turn, never the one who spoke last; no tools, only talk; each reply in the
 /// speaker's own persona (its <c>persona.md</c>, rebuilt every turn, never another bot's) and voice; and
 /// every turn on the starting profile's LLM server and model, one after another — a profile's own
-/// <c>LLM URL</c> and <c>LLM model</c> are never read here. The first exception to "no tools" (2026-09-25, the
+/// <c>Model › Server</c> and <c>Model › Model ID</c> are never read here. The first exception to "no tools" (2026-09-25, the
 /// user's ask): pictures — the bots' own <c>generate_image</c> (<see cref="ImageRule"/>) or the app's picture of each reply
 /// (<see cref="ImagePromptInstruction"/>), as <c>Botchat image mode</c> says — over the workflows <c>Botchat limited workflows</c>
 /// names (<see cref="ComfyWorkflows"/>, 2026-10-04, beside <c>Botchat ComfyUI enabled</c> until 2026-10-27; <c>Botchat images
@@ -259,7 +259,7 @@ public static partial class BotChat
     /// A bot's persona without the default identity line (2026-10-13, the user's call: a bot on the default persona was told
     /// "You are Neon" and then <see cref="Rules"/>' "You are ada", two identities). Blank is <see cref="Assistant.DefaultPersona"/>;
     /// a persona opening with <see cref="Assistant.DefaultIdentity"/> on a line of its own (the default, or a <c>persona.md</c>
-    /// seeded from it by <c>/sys persona</c>) loses that line and the blank lines after it, and one that is nothing else is the
+    /// seeded from it by <c>/usage persona</c>) loses that line and the blank lines after it, and one that is nothing else is the
     /// default less its first line. Any other persona is untouched. The text arrives LF-folded and trimmed (<see cref="PromptFile.Read"/>). Pure.
     /// </summary>
     public static string BotPersona(string? persona)
@@ -335,7 +335,7 @@ public static partial class BotChat
     /// The round trips a bot's turn may take (2026-10-04, folding the picture's and the skill's caps of 2026-09-25 and 2026-09-27):
     /// one for its words, two for a picture, two for a skill and a file it bundles, one for a memory — so 3 with a picture or a
     /// skill alone and 5 with both, as before. Offered the main chat's tools, the main chat's cap (<paramref name="mainCap"/>,
-    /// <c>LLM max tool iterations</c>), never fewer than those. Pure.
+    /// <c>Model › Max tool iterations</c>), never fewer than those. Pure.
     /// </summary>
     public static int ToolIterations(int? mainCap, bool image, bool skill, bool memory)
     {

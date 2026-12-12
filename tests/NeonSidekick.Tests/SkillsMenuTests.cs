@@ -2264,7 +2264,7 @@ public partial class SkillsMenuTests : IDisposable
         pane.Dispose();
     }
 
-    /// <summary>With File deletes to Recycle bin off (no bin), the question's caption says the skill goes for good, and it does.</summary>
+    /// <summary>With File › Delete to Recycle bin off (no bin), the question's caption says the skill goes for good, and it does.</summary>
     [Fact]
     public async Task ConvertToCommand_WithNoBin_SaysForGood_AndDeletesIt()
     {

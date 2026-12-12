@@ -6,7 +6,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The page's saved prompts on the session (later on 2026-10-15): bare <c>/prompts</c> opens the page's sheet and queues nothing (refused with
-/// Web UI commands off, as every typed command); its other forms keep their verdicts; the sheet numbers the profile's prompts from 1; a Page
+/// Web UI › Commands off, as every typed command); its other forms keep their verdicts; the sheet numbers the profile's prompts from 1; a Page
 /// line that ever reached the PC's dispatch is refused with its reason.
 /// </summary>
 public sealed partial class WebUiTests

@@ -5,7 +5,7 @@ using NeonSidekick.YouTube;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The router over the video window and the Web UI's player (2026-10-16, <c>YouTube open links in</c>): a switch's one null, raised by the
+/// The router over the video window and the Web UI's player (2026-10-16, <c>YouTube › Open links in</c>): a switch's one null, raised by the
 /// router and never the closing player's; a hand-off's late null dropped and cleared by the next play; a closing player read as closed; a play
 /// waiting for its own player's close, never the other's; the close off the caller's thread; versions that only climb; the web player's takeover.
 /// </summary>

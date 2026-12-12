@@ -30,7 +30,7 @@ public enum HfFailure
     BadId,
 
     /// <summary>
-    /// A 401 to a request that carried the <c>Hugging Face API key</c> (2026-12-06, review #17): the key is stale or revoked, which read as "no
+    /// A 401 to a request that carried the <c>HuggingFace › Access token</c> (2026-12-06, review #17): the key is stale or revoked, which read as "no
     /// such repo" or "gated" before.
     /// </summary>
     KeyRefused,
@@ -53,7 +53,7 @@ public sealed record HfOutcome<T>(T? Value, HfFailure Failure = HfFailure.None, 
 /// <summary>
 /// The calls <c>/hf</c> and the <c>hf_*</c> tools make (2026-12-05): over the app's gated client (the one <c>/youtube</c> uses), so the network
 /// mode and the LAN policy apply with no check of their own; redirects followed by <see cref="HopClientHandler"/> to huggingface.co,
-/// <c>*.huggingface.co</c> and <c>*.hf.co</c> only; every request out of the cookie jar; an answer capped at 8 MB. The <c>Hugging Face API key</c> goes only to a request
+/// <c>*.huggingface.co</c> and <c>*.hf.co</c> only; every request out of the cookie jar; an answer capped at 8 MB. The <c>HuggingFace › Access token</c> goes only to a request
 /// whose host is exactly <c>huggingface.co</c> (the CDN hop's URL is already signed, and the handler drops the header there). One per screen,
 /// shared by the pane and the tools. Never downloads a model: the one file read is a GGUF's header and tensor table (a 64 KB range until 2026-12-11).
 /// </summary>
@@ -142,7 +142,7 @@ public sealed class HfHub : IDisposable
         }
     }
 
-    /// <summary>The <c>Hugging Face API key</c> under <paramref name="effective"/>, decrypted at use (<c>BuiltInMetaSearch.BraveKey</c>'s shape); null with none.</summary>
+    /// <summary>The <c>HuggingFace › Access token</c> under <paramref name="effective"/>, decrypted at use (<c>BuiltInMetaSearch.BraveKey</c>'s shape); null with none.</summary>
     public static string? Key(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);

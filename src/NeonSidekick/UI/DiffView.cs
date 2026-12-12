@@ -51,7 +51,7 @@ public sealed class DiffView : IRenderable, IFoldLayout
     /// <summary>
     /// What folds (2026-10-04, <c>Diff collapse count</c>): from the summary row — the line after the head, the first without one —
     /// to the end, measured by every row of the diff (past the cut too), its summary <see cref="DiffFoldText.Summary"/>. None
-    /// without a collapse count, with the header alone (<c>Diff max lines</c> 0), or for a diff no larger than the count.
+    /// without a collapse count, with the header alone (<c>Options › Edit diff max lines</c> 0), or for a diff no larger than the count.
     /// </summary>
     public FoldLayout? Fold
     {

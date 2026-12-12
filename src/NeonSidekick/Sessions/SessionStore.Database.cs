@@ -8,7 +8,7 @@ namespace NeonSidekick.Sessions;
 /// Database tab's since 2026-12-06, the user's ask, which dropped the three biggest sessions: "we don't need it here").
 /// <paramref name="WithModel"/> and <paramref name="Timed"/> are null while the per-turn model and timing columns are missing for the
 /// run, <paramref name="WithContext"/> while the reply columns are; <paramref name="Weeks"/> the turns a 7-day bucket, the last ending
-/// today, oldest first; <paramref name="RetentionDue"/> the sessions <c>Session retention (days)</c> takes at the next start (0 when it keeps
+/// today, oldest first; <paramref name="RetentionDue"/> the sessions <c>Sessions › Retention (days)</c> takes at the next start (0 when it keeps
 /// them forever). <see cref="Unreadable"/> stands for a store that can't be read now.
 /// </summary>
 public sealed record SessionDbStats(long FileBytes, long WalBytes, long FreeBytes, int Sessions, int Turns, DateTimeOffset? Oldest, DateTimeOffset? Newest,
@@ -26,7 +26,7 @@ public sealed record SessionDbStats(long FileBytes, long WalBytes, long FreeByte
     /// <summary>The zone the figures were read in (2026-12-03, the review's #26): the dates shown convert with it, as the weeks do.</summary>
     public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
 
-    /// <summary><c>Session retention (days)</c> as the figures were read (0: forever).</summary>
+    /// <summary><c>Sessions › Retention (days)</c> as the figures were read (0: forever).</summary>
     public int RetentionDays { get; init; }
 
     /// <summary><c>Session logging</c>, set by the screen (the store doesn't know it).</summary>

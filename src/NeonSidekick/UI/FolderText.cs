@@ -48,7 +48,7 @@ public static class FolderText
     /// <summary><c>/vault</c>'s strip label (2026-12-05): the Obsidian tools' glyph, one source.</summary>
     public const string VaultTitle = App.ChatScreen.ObsidianToolGlyph + " Vault";
 
-    /// <summary>The second strip button (2026-12-05, 🌳 and 💎): every folder opened, up to <c>File /tree max entries</c>.</summary>
+    /// <summary>The second strip button (2026-12-05, 🌳 and 💎): every folder opened, up to <c>File › Tree max entries</c>.</summary>
     public const string ExpandAllButton = "⊞ expand all";
 
     /// <summary>The key that is <see cref="ExpandAllButton"/>.</summary>
@@ -68,7 +68,7 @@ public static class FolderText
 
     /// <summary>The path row's note when ⊞ left folders closed to stay under the cap (a folder is read whole, hence "about"). Pinned.</summary>
     public static string ExpandStoppedNote(int cap) =>
-        "(stopped at about " + cap.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " entries: File /tree max entries)";
+        "(stopped at about " + cap.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " entries: File › Tree max entries)";
 
     /// <summary>Between a file row's name and its size, at least.</summary>
     public const int SizeGap = 2;
@@ -129,7 +129,7 @@ public static class FolderText
     }
 
     /// <summary>
-    /// <see cref="RowMarkup(FolderNode)"/> with a file's size (2026-12-05, <c>File /tree show sizes</c>): dim and right-aligned in
+    /// <see cref="RowMarkup(FolderNode)"/> with a file's size (2026-12-05, <c>File › Tree show sizes</c>): dim and right-aligned in
     /// <paramref name="cells"/> (the row past the pointer), the name cut first when the row is narrow. A folder, or a file with no size kept,
     /// is the plain row.
     /// </summary>

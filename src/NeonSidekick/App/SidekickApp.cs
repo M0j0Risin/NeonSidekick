@@ -130,7 +130,7 @@ public sealed partial class SidekickApp
     private readonly Func<Updates.IUpdater>? _updater;
     private readonly Plans.IRalphVerifier? _ralphVerifier;
 
-    /// <summary>Shell isolation's Windows side (2026-11-30, the shell sandboxing plan): Program's over the real calls on Windows, a fake in tests, none elsewhere.</summary>
+    /// <summary>Shell › Isolation's Windows side (2026-11-30, the shell sandboxing plan): Program's over the real calls on Windows, a fake in tests, none elsewhere.</summary>
     private readonly Shell.ShellContainer? _shellContainer;
 
     /// <summary>
@@ -355,7 +355,7 @@ public sealed partial class SidekickApp
         _taskSystem = taskSystem;
         _directorySystem = directorySystem;
         _joinedDomain = joinedDomain ?? (() => ActiveDirectory.DomainJoin.Current);
-        // The system's Recycle bin (later on 2026-10-15): the model's delete, headless too, while File deletes to Recycle bin is on.
+        // The system's Recycle bin (later on 2026-10-15): the model's delete, headless too, while File › Delete to Recycle bin is on.
         _recycleBin = recycleBin;
         // The event logs (2026-10-15): WindowsEventLogSystem in the app on Windows, a fake in tests, none elsewhere.
         _eventLogSystem = eventLogSystem;
@@ -1297,7 +1297,7 @@ public sealed partial class SidekickApp
             localLogs: () => ChatScreen.LocalLogs(_settings.ProfileDirectory, _settings.StorageDirectory));   // N4
         var eventLogTools = _unifiedLog is not null ? ChatScreen.MacLogTools(macLog, () => EffectiveSettings) : ChatScreen.EventLogTools(eventLog, () => EffectiveSettings);
         // The admin families (2026-10-15, the admin-tools plan): every read headless too, never a change (no pane to ask on); one scan budget, reset each turn.
-        // The monitors (2026-10-23, the monitors plan): /monitor over the bare system, no board and no clock; no tools headless (no pane to ask on).
+        // The monitors (2026-10-23, the monitors plan): /monitors over the bare system, no board and no clock; no tools headless (no pane to ask on).
         var monitorActions = _monitorSystem is null ? null : new Monitors.MonitorActions(new Monitors.MonitorCalls(_monitorSystem, _time), time: _time);
         var network = new Network.NetworkAccess(() => EffectiveSettings, _pinger, _time, identity: () => Web.BrowserIdentity.ForHttp(_web.Browser.Identify(EffectiveSettings.WebBrowserPath)));
         var networkBudget = new Network.NetworkBudget();
@@ -1399,7 +1399,7 @@ public sealed partial class SidekickApp
         string? claudeServerSessionId = null;
         var claude = _claude ?? new Claude.ClaudeProcess(_environment.System);
         // neon_advisor (2026-10-10): the other profiles as advisors, as the screen links them; their threads saved with the session; no one
-        // to confirm with, so a call under Advisor confirm is refused; the advisor's tools are the last turn's read-only ones.
+        // to confirm with, so a call under Advisors › Confirm is refused; the advisor's tools are the last turn's read-only ones.
         var advisorThreads = new Advisors.AdvisorThreads();
         using var advisorHost = new AdvisorHost(session, () => _settings.StorageDirectory, () => EffectiveSettings);
         TurnToolInputs? lastInputs = null;
@@ -2290,7 +2290,7 @@ public sealed partial class SidekickApp
                     continue;
                 }
 
-                // /monitor (2026-10-23, the monitors plan): ahead of the server check too — no LLM needed; list and the changes, unasked.
+                // /monitors (2026-10-23, the monitors plan): ahead of the server check too — no LLM needed; list and the changes, unasked.
                 if (LineParse(text) is (SlashCommand.Monitor, var monitorArgs))
                 {
                     var (monitorLines, monitorFailed) = await MonitorLinesAsync(monitorActions, EffectiveSettings, monitorArgs, change => _settings.Update(change), cancellationToken).ConfigureAwait(false);
@@ -2638,7 +2638,7 @@ public sealed partial class SidekickApp
 
                 // Per turn, as the screen does: a memory saved in this turn is in the next one's prompt; a fresh network scan budget too (2026-10-15).
                 // A gap pass here never asks (2026-10-21): headless never offers ask_user, so the pass gets the open-question wording whatever
-                // Gap review ask user says.
+                // Plans › Gap review › Ask user says.
                 if (planState.Ralph is not { } budgetRun)
                 {
                     networkBudget.Reset();
@@ -3133,7 +3133,7 @@ public sealed partial class SidekickApp
                 var reviewer = named ?? Plans.PlanReviewer.Model;
                 if (reviewer != Plans.PlanReviewer.Model && HeadlessAdvisorsOffered() && HeadlessAdvisorsConfirmBlocked())
                 {
-                    // Advisor confirm without --allow advisor (2026-11-20, #105): every advisor call would be refused, so the model reviews alone.
+                    // Advisors › Confirm without --allow advisor (2026-11-20, #105): every advisor call would be refused, so the model reviews alone.
                     reviewer = Plans.PlanReviewer.Model;
                     await HeadlessNoticeLineAsync("[notice] " + Plans.PlanText.GapsConfirmFallbackNotice).ConfigureAwait(false);
                 }
@@ -3268,7 +3268,7 @@ public sealed partial class SidekickApp
         ChatScreen.AdvisorsOffered(EffectiveSettings) && !ToolsText.DisabledSet(EffectiveSettings.ToolsDisabled).Contains(Llm.Tools.NeonAdvisorTool.ToolName);
 
     /// <summary>
-    /// Whether <c>Advisor confirm</c> keeps a headless review from its advisors (2026-11-19, feature idea #45): on, and the run has no
+    /// Whether <c>Advisors › Confirm</c> keeps a headless review from its advisors (2026-11-19, feature idea #45): on, and the run has no
     /// <c>--allow advisor</c>. The gap review's, the audit's and the Ralph loop's fallbacks to the model alone read it.
     /// </summary>
     /// <summary>
@@ -4580,7 +4580,7 @@ public sealed partial class SidekickApp
 public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
 
     /// <summary>
-    /// A link the video window opens (2026-10-16, <c>YouTube open links in</c>; <c>Program</c> sets <c>VideoWindow.OpenLink</c> and
+    /// A link the video window opens (2026-10-16, <c>YouTube › Open links in</c>; <c>Program</c> sets <c>VideoWindow.OpenLink</c> and
     /// <c>MacVideoWindows.OpenLink</c> to it): the screen routes it, and with no screen (headless, a check mode) <paramref name="defaultBrowser"/> has it.
     /// </summary>
     public void OpenVideoLink(string url, Action<string> defaultBrowser)

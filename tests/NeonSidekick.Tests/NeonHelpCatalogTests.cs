@@ -513,7 +513,7 @@ public class NeonHelpCatalogTests
     [InlineData("--profile", "Flag `--profile <name>`:")]
     [InlineData("--ad-check", "Flag `--ad-check <domain>`:")]
     [InlineData("-h", "Flag `-h, --help`:")]
-    [InlineData("NEONSIDEKICK_LLM_URL", "Variable `NEONSIDEKICK_LLM_URL`: overrides *LLM URL*")]
+    [InlineData("NEONSIDEKICK_LLM_URL", "Variable `NEONSIDEKICK_LLM_URL`: overrides *Model › Server*")]
     [InlineData("HA_TOKEN", "Variable `NEONSIDEKICK_HA_TOKEN`:")]
     [InlineData("HOME variable", "Variable `NEONSIDEKICK_HOME`:")]
     public void AFlagOrAVariable_IsItsAnswer(string query, string start)
@@ -527,7 +527,7 @@ public class NeonHelpCatalogTests
         string both = Win("--url and --model");
         Assert.Contains("Flag `--url <url>`:", both, StringComparison.Ordinal);
         Assert.Contains("Flag `--model <id>`:", both, StringComparison.Ordinal);
-        Assert.Contains("Overrides: LLM URL at /settings › Client › LLM › LLM URL", both, StringComparison.Ordinal);
+        Assert.Contains("Overrides: Model › Server at /settings › Client › Model › Server", both, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -622,11 +622,11 @@ public class NeonHelpCatalogTests
         // The file checkpoints (2026-10-28, the checkpoints plan): undo and revert find /undo, a bare "checkpoint" both features.
         Assert.Contains("/undo", Win("how do I undo file changes"), StringComparison.Ordinal);
         Assert.Contains("/undo", Win("revert"), StringComparison.Ordinal);
-        Assert.Contains("File checkpoints", Win("file checkpoints"), StringComparison.Ordinal);
+        Assert.Contains("File › Checkpoints", Win("file checkpoints"), StringComparison.Ordinal);
         Assert.Contains("Folder `checkpoints", Win("where are file checkpoints kept"), StringComparison.Ordinal);
         string checkpoint = Win("checkpoint");
-        Assert.Contains("File checkpoints", checkpoint, StringComparison.Ordinal);
-        Assert.Contains("Ralph loop checkpoint", checkpoint, StringComparison.Ordinal);
+        Assert.Contains("File › Checkpoints", checkpoint, StringComparison.Ordinal);
+        Assert.Contains("Plans › Checkpoint", checkpoint, StringComparison.Ordinal);
         Assert.Contains("/rewind [<n>] files", Win("/rewind", "command"), StringComparison.Ordinal);
         foreach (string form in new[] { "/undo [<n>]", "/rewind [<n>] files" })   // the command answers follow the running system: the Mac's texts held here
         {

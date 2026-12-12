@@ -167,7 +167,7 @@ public class EmbeddedModelFilterTests
     [Fact]
     public void Uncensored_KeepsTheUncensoredBuilds_AloneOrWithASize()
     {
-        var uncensored = EmbeddedModelCatalog.Models.Where(m => m.Uncensored).ToList();
+        var uncensored = Fakes.FixtureCatalog.WithBuiltIns.Where(m => m.Uncensored).ToList();   // the uncensored builds are fixtures since 2026-12-12 (none built in)
         Assert.NotEmpty(uncensored);
         Assert.All(uncensored, m => Assert.True(m.Repository.Contains("HauhauCS", StringComparison.Ordinal) || m.Repository.StartsWith("TrevorJS/", StringComparison.Ordinal), m.Id));   // HauhauCS's builds, and TrevorJS's Muse Glimmer since 2026-11-06
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Repository.StartsWith("HauhauCS/", StringComparison.Ordinal)), m => Assert.True(m.Uncensored, m.Id));

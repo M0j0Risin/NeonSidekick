@@ -240,7 +240,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// Delete on your template <paramref name="seen"/>: the folder checked again first (the theme menu's rescan), so one gone or changed
     /// since the page opened is a notice and nothing is deleted; else after a yes, through the app's one delete (the Recycle bin when
-    /// <c>File deletes to Recycle bin</c> is on).
+    /// <c>File › Delete to Recycle bin</c> is on).
     /// </summary>
     private async Task DeleteYourTemplateAsync(AdvisorTemplate seen, CancellationToken cancellationToken)
     {
@@ -301,7 +301,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> NewAdvisorFromTemplateAsync(MenuPage listPage, CancellationToken cancellationToken)
     {
         string home = _settings.StorageDirectory;
-        string crumb = FieldName(SettingsField.AdvisorList);
+        string crumb = QualifiedName(SettingsField.AdvisorList);
         if (await PickAdvisorTemplateAsync(crumb + " › " + AdvisorTemplateTitle, [], [], null, cancellationToken).ConfigureAwait(false) is not { Template: { } template })
         {
             return false;
@@ -376,7 +376,7 @@ internal sealed partial class SettingsMenu
 
         tail.Add((DefaultPersonaRow, DefaultPersonaBand));
         tail.Add((SaveTemplateRow, SaveTemplateBand));
-        string crumb = FieldName(SettingsField.AdvisorList) + " › " + entry.Profile + " › " + AdvisorEntryRows[2];
+        string crumb = QualifiedName(SettingsField.AdvisorList) + " › " + entry.Profile + " › " + AdvisorEntryRows[2];
         if (await PickAdvisorTemplateAsync(crumb, [], tail, own, cancellationToken).ConfigureAwait(false) is not { } pick)
         {
             return false;

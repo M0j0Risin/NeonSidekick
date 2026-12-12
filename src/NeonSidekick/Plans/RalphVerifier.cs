@@ -144,7 +144,7 @@ public sealed class RalphVerifier : IRalphVerifier
     public static string ApprovedLogLine(string command, ShellKind shell) =>
         ShellText.ApprovedLogLine(new CommandRequest(ShellKinds.Name(shell), command, CommandPrefix.All(command, shell)), "approved with the plan");
 
-    /// <summary>Shell isolation's Windows side (2026-11-30): prepares the container before an isolated check; null where there is none.</summary>
+    /// <summary>Shell › Isolation's Windows side (2026-11-30): prepares the container before an isolated check; null where there is none.</summary>
     public ShellContainer? Container { get; init; }
 
     /// <summary>The status while a first grant or a wait has real work (headless's grants notice); null for none. The screen's busy label covers the wait.</summary>

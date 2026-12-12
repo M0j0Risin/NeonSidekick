@@ -46,7 +46,7 @@ public enum HostRuleKind
 }
 
 /// <summary>
-/// The settings <c>Network tools allowed hosts</c> and <c>Network tools denied hosts</c> read (2026-10-15, the admin-tools plan, the user's
+/// The settings <c>Network › Allowed hosts</c> and <c>Network › Denied hosts</c> read (2026-10-15, the admin-tools plan, the user's
 /// call): each entry a name (<c>fs01.corp.example</c>), a glob of whole labels (<c>*.corp.example</c> matches <c>a.corp.example</c>, not
 /// <c>corp.example</c>), or a CIDR (<c>10.20.0.0/16</c>, <c>fd00::/8</c>). Names are compared normalized — lowercase, a trailing dot dropped,
 /// an IDN as punycode — and an IPv4-mapped IPv6 address as its IPv4 (<c>LanPolicy</c>'s rule). <see cref="Parse"/> refuses a bad entry with its

@@ -264,7 +264,7 @@ public static partial class YouTubeIds
         "https://www.youtube.com/watch?v=" + id + (start >= 1 ? "&t=" + ((int)start).ToString(CultureInfo.InvariantCulture) + "s" : "");
 
     /// <summary>
-    /// A playlist's page for a browser (2026-10-16, <c>YouTube open links in</c>'s browsers): <c>watch?v=…&amp;list=…</c> (with its <c>t=</c>)
+    /// A playlist's page for a browser (2026-10-16, <c>YouTube › Open links in</c>'s browsers): <c>watch?v=…&amp;list=…</c> (with its <c>t=</c>)
     /// when a video is named, <c>playlist?list=…</c> from its start, else <c>watch?list=…&amp;index=n</c> at entry <paramref name="entry"/>
     /// (0-based here, 1-based in the link).
     /// </summary>

@@ -218,8 +218,10 @@ public class HostedProvidersTests
         Assert.False(SettingsMenu.IsToggle(SettingsField.GeminiApiKey));
         Assert.Equal("", SettingsMenu.EditableValue(SettingsField.OpenRouterApiKey, new AppSettingsData { HostedApis = new() { ["openrouter"] = new(true, "k") } }));
         Assert.Equal(SettingsMenu.Mask("sk-or"), SettingsMenu.FieldValue(SettingsField.OpenRouterApiKey, new AppSettingsData { HostedApis = new() { ["openrouter"] = new(true, "sk-or") } }, "C:\\p"));
-        Assert.True(SettingsMenu.KeepsWholeNames(SettingsMenu.GeminiTabTitle));   // "API key" alone says nothing of whose
-        Assert.True(SettingsMenu.KeepsWholeNames(SettingsMenu.OpenRouterTabTitle));
+        Assert.False(SettingsMenu.KeepsWholeNames(SettingsMenu.GeminiTabTitle));   // trimmed on the tab since 2026-12-12 (the user's call): API key there, its title saying whose
+        Assert.False(SettingsMenu.KeepsWholeNames(SettingsMenu.OpenRouterTabTitle));
+        Assert.Equal("API key", SettingsMenu.RowName(SettingsField.GeminiApiKey, SettingsMenu.GeminiTabTitle));
+        Assert.Equal("Gemini API key", SettingsMenu.FieldName(SettingsField.GeminiApiKey));   // whole off the tab
         Assert.Equal("OpenRouter API key saved unencrypted: no DPAPI.", HostedText.KeyPlainWarning(HostedProviders.OpenRouter, "no DPAPI"));
         Assert.Equal("Gemini and OpenRouter API keys", HostedText.KeysLabel);
     }

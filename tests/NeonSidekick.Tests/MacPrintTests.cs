@@ -155,7 +155,7 @@ public sealed class MacPrintTests : IDisposable
     {
         var brother = new PrinterInfo("Brother_HL_L2340D_series", true, "Brother HL-L2340D series");
 
-        Assert.Equal($"Brother_HL_L2340D_series — Brother HL-L2340D series ({PrintText.DefaultMark}, Print default printer)", PrintText.PrinterLine(brother, "brother_hl_l2340d_series"));
+        Assert.Equal($"Brother_HL_L2340D_series — Brother HL-L2340D series ({PrintText.DefaultMark}, Print › Default printer)", PrintText.PrinterLine(brother, "brother_hl_l2340d_series"));
         Assert.Equal("Office", PrintText.PrinterLine(new PrinterInfo("Office", false), null));
         Assert.Contains("Brother HL-L2340D series", SettingsMenu.PrinterRow("Brother_HL_L2340D_series", [brother]));
     }

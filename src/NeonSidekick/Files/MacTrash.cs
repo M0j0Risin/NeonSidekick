@@ -5,7 +5,7 @@ using static NeonSidekick.Viewer.AppKitNative;
 namespace NeonSidekick.Files;
 
 /// <summary>
-/// A Mac's Trash (later on 2026-10-15, <c>File deletes to Recycle bin</c>, "Trash" on a Mac): <c>[[NSFileManager defaultManager]
+/// A Mac's Trash (later on 2026-10-15, <c>File › Delete to Recycle bin</c>, "Trash" on a Mac): <c>[[NSFileManager defaultManager]
 /// trashItemAtURL:resultingItemURL:error:]</c> inside an autorelease pool of the call's own, off the caller's thread under
 /// <see cref="RecycleBin.Cap"/>. No volume is checked first (Apple's advice: call it and handle the failure); a volume with no Trash
 /// answers <c>NSFeatureUnsupportedError</c>, read as <see cref="RecycleOutcome.NoBin"/> (<see cref="RecycleBin.MapMac"/>), so the caller

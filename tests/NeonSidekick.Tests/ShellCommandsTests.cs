@@ -9,7 +9,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// <c>/shell</c>'s pure parts (2026-12-01, the user's ask and picks): the parser (<see cref="ShellCommand"/>), the check's order and outcome
 /// (<see cref="ShellCheck"/>), the doctor's verdicts and status block (<see cref="ShellDoctor"/>), the environment's groups
-/// (<see cref="ShellEnvironmentView"/>), the <i>Shell isolation</i> page's footer (<see cref="ShellIsolationView"/>) and headless's lines
+/// (<see cref="ShellEnvironmentView"/>), the <i>Shell › Isolation</i> page's footer (<see cref="ShellIsolationView"/>) and headless's lines
 /// (<see cref="SidekickApp.HeadlessShellLinesAsync"/>). Paths are built under a temp base, so the Mac leg reads them as it does Windows'.
 /// </summary>
 public sealed class ShellCommandsTests : IDisposable
@@ -56,7 +56,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(PoliceJurisdiction.Admin, ShellCommand.Parse("police admin on").Jurisdiction);
         Assert.Equal(PoliceJurisdiction.Strings, ShellCommand.Parse("police strings on").Jurisdiction);
         Assert.Equal(["strings", "project", "databases", "admin"], ShellText.JurisdictionWords);   // contract words, in the checklist's order since 2026-12-09
-        Assert.Equal("Outside and trusted paths can't be turned off: the police always checks them. To stop it, set Shell police to off.", ShellText.PoliceAlwaysOn);
+        Assert.Equal("Outside and trusted paths can't be turned off: the police always checks them. To stop it, set Shell › Police to off.", ShellText.PoliceAlwaysOn);
         Assert.True(NeonSidekick.UI.TextCells.Width("✗ " + ShellText.PoliceAlwaysOn) <= NeonSidekick.UI.InfoPane.HintCells);
     }
 

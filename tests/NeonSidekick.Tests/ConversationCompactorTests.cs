@@ -196,7 +196,7 @@ public class ConversationCompactorTests
     [Fact]
     public void Prune_LogsAnEntryPerStub_NamedByItsCall_PicturesCounted()
     {
-        // The entries (2026-09-21, LLM compact show summary): the tool from the call that shares the result's id, the length; a carrier's pictures as one entry.
+        // The entries (2026-09-21, Model › Compact show summary): the tool from the call that shares the result's id, the length; a carrier's pictures as one entry.
         var entries = new List<ConversationCompactor.PrunedEntry>();
         var (_, count) = PruneOlder(ConversationCompactor.Split(ThreeTurns(), keepRecent: 1), entries: entries);
         Assert.Equal(1, count);
@@ -446,7 +446,7 @@ public class ConversationCompactorTests
         Assert.Equal(2, result.RecentKept);                         // the kept turn: its user message and reply
         Assert.Equal(3900, result.Usage!.Value.Input);
         Assert.Equal(50, result.Usage.Value.Output);
-        Assert.Equal("A summary.", result.Summary);   // carried for LLM compact show summary (2026-09-21)
+        Assert.Equal("A summary.", result.Summary);   // carried for Model › Compact show summary (2026-09-21)
         Assert.Empty(result.Entries);
 
         // The request: the instruction, the older turns as they were, the focused request last; no tools, thinking off.

@@ -17,7 +17,7 @@ public enum NetworkReach
 }
 
 /// <summary>
-/// The setting <c>Web browser network mode</c> (2026-09-18, in place of the on/off <c>Browser allow LAN</c>):
+/// The setting <c>Web › Browser network mode</c> (2026-09-18, in place of the on/off <c>Browser allow LAN</c>):
 /// the three words the operator picks from (<c>internet</c>, <c>lan</c>, <c>both</c>)
 /// and their mapping to <see cref="NetworkReach"/>, the <see cref="BrowserMode"/> shape.
 /// <see cref="Resolve"/> is the one place the saved string becomes the enum: a hand-edited value

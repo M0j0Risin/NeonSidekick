@@ -4,7 +4,7 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// The words for <c>/compact</c>: one transcript notice per outcome. Pure statics, every string
-/// pinned. The summary itself is not shown unless <c>LLM compact show summary</c> is on (2026-09-21:
+/// pinned. The summary itself is not shown unless <c>Model › Compact show summary</c> is on (2026-09-21:
 /// <see cref="DetailLines"/>, dim lines under the notice, closed by the two protected counts); the figures are the message counts either
 /// side and, for a summary with a usage report, the summariser's own request — what it read → what
 /// it wrote — not the new context in use, which is only measured at the next reply.
@@ -21,14 +21,14 @@ public static class CompactionText
     public const string CompactUsage = "/compact takes focus <text>, auto <50–99|off>, or nothing.";
 
     /// <summary>Headless, for <c>/compact auto &lt;n|off&gt;</c> (2026-12-09, Item #22): no variable sets it, the shell network's shape. Pinned.</summary>
-    public const string HeadlessAutoError = "headless doesn't change LLM auto compact (%): set it in /settings › Client › LLM";
+    public const string HeadlessAutoError = "headless doesn't change Model › Auto compact (%): set it in /settings › Client › Model";
 
     /// <summary>Headless, for bare <c>/compact auto</c> (2026-12-09, Item #22): its row needs the screen. Pinned.</summary>
     public const string HeadlessAutoLandError = "/compact auto opens its row in /settings, which needs the interactive screen.";
 
     /// <summary>Completion's notes for <c>/compact</c>'s words (2026-12-09, Item #22). Pinned.</summary>
     public const string FocusNote = "tell the summary what to keep";
-    public const string AutoNote = "LLM auto compact (%)";
+    public const string AutoNote = "Model › Auto compact (%)";
     public const string AutoOffNote = "turn the automatic compact off";
 
     /// <summary>
@@ -41,10 +41,10 @@ public static class CompactionText
     /// <summary>
     /// The notice when the server named a smaller context window in a too-long error, or one where none was known (2026-11-09,
     /// <see cref="LlmSession.NoteServerLimit"/>): <c>(🖥️ the server's context window is 32,768 tokens; it is used for this server and model;
-    /// LLM context length sets it)</c> (D4's lifetime since 2026-11-10). The server's own line, so the LLM glyph.
+    /// Model › Context length sets it)</c> (D4's lifetime since 2026-11-10). The server's own line, so the LLM glyph.
     /// </summary>
     public static string ServerLimitNotice(int tokens) =>
-        "(" + NoticeGlyphs.Llm + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the server's context window is {tokens:N0} tokens; it is used for this server and model; LLM context length sets it)");
+        "(" + NoticeGlyphs.Llm + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the server's context window is {tokens:N0} tokens; it is used for this server and model; Model › Context length sets it)");
 
     /// <summary>
     /// A tool's answer to an argument holding a cut result's marker (2026-11-09, <c>ConversationCompactor.HoldsCutMark</c>): a model that read
@@ -171,7 +171,7 @@ public static class CompactionText
     public static string RecentKeptLine(int messages) => "(" + CompactGlyph + UsageText.Plural(messages, "message", "messages") + " protected at the end)";
 
     /// <summary>
-    /// What <c>LLM compact show summary</c> adds under the notice (2026-09-21): the summary's lines
+    /// What <c>Model › Compact show summary</c> adds under the notice (2026-09-21): the summary's lines
     /// (<see cref="SummaryLines"/>) when there is one, then one <see cref="PrunedLine"/> per stubbed
     /// result, in order, and last the two protected counts (<see cref="OpeningKeptLine"/>,
     /// <see cref="RecentKeptLine"/>), which every result has.

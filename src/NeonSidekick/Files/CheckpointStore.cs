@@ -147,7 +147,7 @@ public interface ICheckpointStore
 /// <see cref="Begin"/> to their commit's end or <see cref="Abandon"/>; another process's turn shows by its <c>open/</c> marker, which names its
 /// process and start, so a crash's marker is dead at once (an unreadable one after a day). A store is deleted only once claimed — renamed
 /// to a unique <c>.purging</c> name under the lock while nothing holds it — so a turn that just began is never deleted under it. Retention keeps
-/// the newest <see cref="MaxCheckpoints"/> and <c>File checkpoints max (MB)</c>; the prune then deletes loose objects no kept ref reaches,
+/// the newest <see cref="MaxCheckpoints"/> and <c>File › Checkpoints max (MB)</c>; the prune then deletes loose objects no kept ref reaches,
 /// older than an hour, while nothing else writes to the store, under <c>prune.lock</c> held open exclusively (released by the system on a
 /// crash, review P8-03).</para>
 /// </summary>
@@ -173,7 +173,7 @@ public sealed class CheckpointStore : ICheckpointStore
 
     /// <summary>
     /// The file a store keeps once its folder is missing (2026-10-28, review P6-02): when it was first seen gone (UTC ticks); the store goes only
-    /// after <c>File checkpoints keep (days)</c> since then, and the file goes when the folder is back.
+    /// after <c>File › Checkpoints keep (days)</c> since then, and the file goes when the folder is back.
     /// </summary>
     public const string GoneFile = "gone.txt";
 

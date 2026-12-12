@@ -14,7 +14,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// The connection managers (2026-11-27, the user's ask: no entry of the database, UNC and admin families could be deleted, and each family's
 /// page split its entries over an offered checklist, an Edit wizard row and two open-the-file rows): one list per family, as
-/// <c>ComfyUI workflows</c> is. The first row walks a new entry in; each entry of the profile's file and the home's follows (built-ins first,
+/// <c>ComfyUI › Workflows</c> is. The first row walks a new entry in; each entry of the profile's file and the home's follows (built-ins first,
 /// then A to Z), Space offering or hiding it, <c>a</c>/<c>n</c> all or none, <c>o</c> opening a file, Del deleting it, Enter opening its
 /// actions (Edit, Test, Offer or Hide, Duplicate, Rename, Move, Open the file, Delete); an entry the loader refused is listed under
 /// <c>Skipped</c> with its reason. A global entry a profile entry of its name hides is still listed, dim and not offerable, so it can be
@@ -415,7 +415,7 @@ internal sealed partial class SettingsMenu
             }
 
             var ruled = RuledRows.Of(groups, headings);
-            var page = new MenuPage(Crumb(FieldName(spec.Field)), ruled.Rows, _pane.Enabled ? ConnectionManagerKeys : ConnectionManagerPlainKeys)
+            var page = new MenuPage(Crumb(QualifiedName(spec.Field)), ruled.Rows, _pane.Enabled ? ConnectionManagerKeys : ConnectionManagerPlainKeys)
             {
                 Headings = ruled.Headings,
                 SpaceToggles = true,
@@ -743,7 +743,7 @@ internal sealed partial class SettingsMenu
 
             var actions = groups.SelectMany(g => g).ToList();
             var ruled = RuledRows.Of(groups.Select(g => (IReadOnlyList<string>)g.Select(Markup.Escape).ToList()).ToList());
-            var page = new MenuPage(Crumb(FieldName(spec.Field) + " › " + Shown(name)), ruled.Rows, ComfyActionKeys)
+            var page = new MenuPage(Crumb(QualifiedName(spec.Field) + " › " + Shown(name)), ruled.Rows, ComfyActionKeys)
             {
                 Headings = ruled.Headings,
                 Caption = item.Problem is { } skipped ? ConnectionSkippedBand(item.Path!, UntrustedText.OneLine(skipped.Reason)) : null,

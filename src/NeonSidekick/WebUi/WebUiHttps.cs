@@ -7,7 +7,7 @@ namespace NeonSidekick.WebUi;
 /// <summary>
 /// The HTTPS address <c>/webui</c> offers first (2026-10-31, the user's ask: Tailscale Serve's address in the app): <paramref name="Address"/>
 /// (<c>https://host</c> or <c>https://host:N</c>, no trailing slash), <paramref name="Detected"/> whether Tailscale Serve's rules gave it (else the
-/// setting <i>Web UI HTTPS address</i> did), <paramref name="Public"/> whether Funnel opens it to the internet (never judged for a typed one).
+/// setting <i>Web UI › HTTPS address</i> did), <paramref name="Public"/> whether Funnel opens it to the internet (never judged for a typed one).
 /// </summary>
 public sealed record WebUiHttps(string Address, bool Detected, bool Public);
 
@@ -23,7 +23,7 @@ public sealed record WebUiHttpsState(WebUiHttps? Https, string? ServeHint)
 }
 
 /// <summary>
-/// The setting <i>Web UI HTTPS address</i> (2026-10-31, the user's pick: detect, plus a setting): <c>auto</c> (the default: Tailscale Serve's
+/// The setting <i>Web UI › HTTPS address</i> (2026-10-31, the user's pick: detect, plus a setting): <c>auto</c> (the default: Tailscale Serve's
 /// address, detected on Windows), <c>off</c> (none), or an <c>https://host[:port]</c> address typed for a proxy of one's own (a Mac's Serve,
 /// Caddy, nginx). Words matched without regard to case; blank reads as <c>auto</c>, and a saved value that no longer parses is detected as
 /// <c>auto</c> is, with a hint on the pane saying so (2026-11-01, the review's P4-3). A typed address is used as typed and never checked: the

@@ -104,7 +104,7 @@ public static partial class ShellText
     };
 
     /// <summary><c>/shell police detective</c> where the watch can't run (a Mac): what isn't there, and the choices that are. Pinned.</summary>
-    public const string PoliceDetectiveNotHere = "There's no program watch on this system: Shell police takes off or patrol here.";
+    public const string PoliceDetectiveNotHere = "There's no program watch on this system: Shell › Police takes off or patrol here.";
 
     /// <summary>Completion's note for each of <see cref="SubWords"/>. Pinned.</summary>
     public static string DescribeWord(string word) => word switch
@@ -128,10 +128,10 @@ public static partial class ShellText
         (PolicyWord, "ask") => "ask before a command not on the allowed list",
         (PolicyWord, "yolo") => "run every command unasked",
         (DoctorWord, TryFlag) => "runs /cmd " + ContainerTryLine + ", then the doctor",
-        (PoliceWord, ProjectWord) => "Shell police jurisdiction: the project file",
-        (PoliceWord, StringsWord) => "Shell police jurisdiction: the forbidden strings",
-        (PoliceWord, DatabasesWord) => "Shell police jurisdiction: the database tripwires",
-        (PoliceWord, AdminWord) => "Shell police jurisdiction: the admin tripwires",
+        (PoliceWord, ProjectWord) => "Shell › Police jurisdiction: the project file",
+        (PoliceWord, StringsWord) => "Shell › Police jurisdiction: the forbidden strings",
+        (PoliceWord, DatabasesWord) => "Shell › Police jurisdiction: the database tripwires",
+        (PoliceWord, AdminWord) => "Shell › Police jurisdiction: the admin tripwires",
         (PoliceWord, _) => DescribePolice(value),
         (_, "on") => "turn it on",
         (_, "off") => "turn it off",
@@ -144,7 +144,7 @@ public static partial class ShellText
     /// </summary>
     public const string PolicyLandingLine = Word + " " + PolicyWord;
 
-    /// <summary>The line the police slot (👮, 🕵️, 🥷) runs: lands on <c>Shell police</c>. Pinned.</summary>
+    /// <summary>The line the police slot (👮, 🕵️, 🥷) runs: lands on <c>Shell › Police</c>. Pinned.</summary>
     public const string PoliceLandingLine = Word + " " + PoliceWord;
 
     /// <summary>
@@ -154,10 +154,10 @@ public static partial class ShellText
     public static string ReadFoldersLine(string folder) =>
         Word + " " + ReadFoldersWord + " " + (folder.Contains(' ', StringComparison.Ordinal) ? "\"" + folder + "\"" : folder);
 
-    /// <summary>The line the toolbar's isolation item runs on a double-click (the upper rule's 🫧 until 2026-12-02): lands on <c>Shell isolation</c>. Pinned.</summary>
+    /// <summary>The line the toolbar's isolation item runs on a double-click (the upper rule's 🫧 until 2026-12-02): lands on <c>Shell › Isolation</c>. Pinned.</summary>
     public const string IsolationLandingLine = Word + " " + IsolationWord;
 
-    /// <summary>The line the toolbar's isolation network item runs on a double-click (2026-12-09, Item #13): lands on <c>Shell isolation network</c>. Pinned.</summary>
+    /// <summary>The line the toolbar's isolation network item runs on a double-click (2026-12-09, Item #13): lands on <c>Shell › Isolation network</c>. Pinned.</summary>
     public const string IsolationNetworkLandingLine = IsolationLandingLine + " " + NetworkWord;
 
     /// <summary>
@@ -258,7 +258,7 @@ public static partial class ShellText
     ];
 
     /// <summary><c>/shell police paths off</c>, and a pick on a locked checklist row (2026-12-09, the user's pick of wording). Pinned.</summary>
-    public const string PoliceAlwaysOn = "Outside and trusted paths can't be turned off: the police always checks them. To stop it, set Shell police to off.";
+    public const string PoliceAlwaysOn = "Outside and trusted paths can't be turned off: the police always checks them. To stop it, set Shell › Police to off.";
 
     /// <summary>The jurisdiction row's value: <c>all 5</c> or <c>4 of 5</c>, counting the required one. Pinned.</summary>
     public static string JurisdictionValue(int on) =>
@@ -312,7 +312,7 @@ public static partial class ShellText
     /// <c>/shell readfolders</c> on a Mac (2026-12-03, plan reactive-taco item #2): Seatbelt reads any folder but the denied ones, so there is
     /// nothing to add (never "needs Windows"). Pinned.
     /// </summary>
-    public const string ReadFoldersMacNotice = "Shell isolation read folders aren't used here: isolated commands may read any folder but the app's own and the credential folders.";
+    public const string ReadFoldersMacNotice = "Shell › Isolation read folders aren't used here: isolated commands may read any folder but the app's own and the credential folders.";
 
     /// <summary>Headless, for <c>/shell isolation purge</c>. Pinned.</summary>
     public const string HeadlessPurgeError = "/shell isolation purge asks first, which needs the interactive screen.";
@@ -346,7 +346,7 @@ public static partial class ShellText
     /// <c>/shell isolation</c>, on or off where there's no isolation backend (2026-12-03, the review's #13/#81): a notice, the screen's and
     /// headless's alike. Pinned.
     /// </summary>
-    public const string IsolationNoBackendNotice = "This system has no shell isolation, so Shell isolation can't be turned on here.";
+    public const string IsolationNoBackendNotice = "This system has no shell isolation, so Shell › Isolation can't be turned on here.";
 
     /// <summary>Headless <c>/shell police detective</c> where the watch can run: the variable that turns it on (2026-12-03, the review's #14). Pinned.</summary>
     public static string HeadlessDetectiveError(string variable) =>
@@ -376,7 +376,7 @@ public static partial class ShellText
     public const string HoldersLabel = "✊ Holders";
 
     /// <summary>
-    /// The <i>Shell isolation</i> page's network row (🌎 since 2026-12-04, the user's ask). The doctor's network joined its
+    /// The <i>Shell › Isolation</i> page's network row (🌎 since 2026-12-04, the user's ask). The doctor's network joined its
     /// <see cref="IsolationLabel"/> row that day (<see cref="DoctorIsolation"/>), so only the page uses it.
     /// </summary>
     public const string NetworkLabel = "🌎 Network";
@@ -405,7 +405,7 @@ public static partial class ShellText
     /// <summary>
     /// The hint under the isolation-on <see cref="NoContainerYet"/> line while <i>Shell policy</i> allows commands (2026-12-04, the user's ask; not
     /// with the policy off, where <c>/cmd</c> is refused and the probes' skip already says why). <c>echo hi</c> runs in every default shell. Its
-    /// everyday home is the <i>Shell isolation</i> page's footer, as plain text. In the doctor it shows only when the probes couldn't make the
+    /// everyday home is the <i>Shell › Isolation</i> page's footer, as plain text. In the doctor it shows only when the probes couldn't make the
     /// container (they run first and make it), so there its click (<see cref="ContainerTryCommand"/>) is a retry; the user's pick (2026-12-04) is
     /// to keep it there, so don't "fix" its rare showing. Pinned.
     /// </summary>
@@ -429,7 +429,7 @@ public static partial class ShellText
     /// <summary>
     /// The purge line under a leftover container while isolation is off (2026-12-03, the user's ask; until then a dim hint, "/shell isolation purge
     /// removes the container and its caches"): <c>🗑️ purge the container (/shell isolation purge)</c>, a button in the screen's doctor
-    /// (<see cref="PurgeLine"/>). The glyph also leads the <i>Shell isolation</i> page's <c>🗑️ purge</c> button, one space after it. Pinned.
+    /// (<see cref="PurgeLine"/>). The glyph also leads the <i>Shell › Isolation</i> page's <c>🗑️ purge</c> button, one space after it. Pinned.
     /// </summary>
     public const string PurgeGlyph = "🗑️";
     public const string PurgeLabel = "purge the container";
@@ -589,7 +589,7 @@ public static partial class ShellText
     public const string DoctorProbesNoBackend = "skipped: this system has no shell isolation";
 
     /// <summary>A program whose folder isolated commands can't read: the fix, short.</summary>
-    public const string DoctorNeedsFolder = "add its folder to Shell isolation read folders";
+    public const string DoctorNeedsFolder = "add its folder to Shell › Isolation read folders";
 
     /// <summary>A program in a Program Files folder with its own permissions: the icacls line goes under it.</summary>
     public const string DoctorNeedsAdmin = "run in an admin terminal";   // "needs an administrator once:" until 2026-12-02, "needs administrator" until 2026-12-03 (the user's wording: say what to do)
@@ -644,13 +644,13 @@ public static partial class ShellText
     public const string ProbeNetReached = "reached";
 
     /// <summary>A network probe the mode should block, and it got through: isolation leaked. Pinned.</summary>
-    public const string ProbeNetReachedBlocked = "reached, but Shell isolation network blocks it";
+    public const string ProbeNetReachedBlocked = "reached, but Shell › Isolation network blocks it";
 
     /// <summary>A network probe the mode blocks, and it was blocked. Pinned.</summary>
     public const string ProbeNetBlocked = "blocked";
 
     /// <summary>A network probe the mode allows that got no answer, though the app reached the same target. Pinned.</summary>
-    public const string ProbeNetBlockedAllowed = "blocked, but Shell isolation network allows it";
+    public const string ProbeNetBlockedAllowed = "blocked, but Shell › Isolation network allows it";
 
     /// <summary>The internet probe's skip: the app itself got no answer, so nothing can be judged. Pinned.</summary>
     public const string ProbeNetAppNoAnswer = "skipped: no answer from the app either";

@@ -416,11 +416,11 @@ public static class HelpText
 
     /// <summary>A tool a <c>/project-init</c> pass doesn't offer (2026-11-23). Pinned.</summary>
     public const string LiveProjectInitPass = "a /project-init pass offers only the file and git reads";
-    public const string LiveAuditWeb = "a code-audit pass leaves the web tools out while Code audit web research is off";
-    public const string LiveAuditAsk = "a code-audit pass leaves out the tools that ask while Code audit ask user is off";
-    public const string LiveRalphAsk = "a Ralph loop pass leaves out the tools that ask the user while Ralph loop checkpoint is 0";
+    public const string LiveAuditWeb = "a code-audit pass leaves the web tools out while Plans › Web research is off";
+    public const string LiveAuditAsk = "a code-audit pass leaves out the tools that ask while Plans › Code audit › Ask user is off";
+    public const string LiveRalphAsk = "a Ralph loop pass leaves out the tools that ask the user while Plans › Checkpoint is 0";
     public const string LiveHeadlessRalphAsk = "a headless Ralph loop pass leaves out the tools that ask the user";
-    public const string LiveGapAsk = "a plan gap pass leaves out the tools that ask while Gap review ask user is off";
+    public const string LiveGapAsk = "a plan gap pass leaves out the tools that ask while Plans › Gap review › Ask user is off";
 
     /// <summary><c>Right now: not offered (Camera tool is off).</c>, or with no reason known <c>Right now: not offered.</c> Pinned.</summary>
     public static string LiveNotOffered(string? why) => string.IsNullOrEmpty(why) ? "Right now: not offered." : $"Right now: not offered ({why}).";

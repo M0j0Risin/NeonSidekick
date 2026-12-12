@@ -13,7 +13,7 @@ internal sealed partial class ChatScreen
     /// <summary>The Browser window (<c>Viewer.BrowserWindow.Window</c> on Windows, a fake in tests); null where there is none, and no bot check is then shown to anyone.</summary>
     private readonly Viewer.IBrowserWindow? _browserWindow;
 
-    /// <summary>"Allow for this session" on the bot-check pane (<c>Web browser botcheck window</c> <c>ask</c>); forgotten with the session.</summary>
+    /// <summary>"Allow for this session" on the bot-check pane (<c>Web › Browser botcheck window</c> <c>ask</c>); forgotten with the session.</summary>
     private bool _botCheckAllowed;
 
     /// <summary>The hosts whose bot check the user declined in the running turn: the turn's later calls there are answered without asking.</summary>
@@ -32,7 +32,7 @@ internal sealed partial class ChatScreen
     /// <remarks>
     /// Both panes are on the Web UI's page too since 2026-10-17 (the user's ask: a check met from the phone waited at the PC until they were
     /// home): the allow through <see cref="AllowBothAsync"/>, the wait as a <c>botcheck</c> card (<see cref="WaitBothAsync"/>) that shows the
-    /// window and drives it under <i>Web UI bot check control</i> (<c>ChatScreen.BotCheckWeb.cs</c>).
+    /// window and drives it under <i>Web UI › Bot check control</i> (<c>ChatScreen.BotCheckWeb.cs</c>).
     /// </remarks>
     private async Task<BotCheckResult?> SolveBotCheckAsync(BotCheckRequest request, CancellationToken turnToken)
     {

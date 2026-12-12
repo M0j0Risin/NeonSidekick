@@ -263,6 +263,7 @@ public partial class ChatScreenTests
     public async Task UnderTheLoad_ACancel_FollowsQueueCancelMode_TheQueuedMessageIsDropped()
     {
         // The review's finding: the message queued for a model that never came was sent to none, and lost.
+        _settings.Update(d => d.QueueCancelMode = "empty");   // the default until 2026-12-12 (hold since): this test is empty's
         var embedded = OnTheEmbeddedE2b();
         LoadOnThePane();
         var input = WhenIdle(i => PushLine(i, "/exit"));

@@ -23,7 +23,7 @@ public class SkillsTextTests
 
     /// <summary>
     /// The dim notes on Core › Skills' Skill editor and Reflection auto-run rows (2026-11-30): who writes skills now. A switch above them
-    /// (Agent skills, LLM offer tools for the editor) or a private chat holding learning back wins; no note for any other row.
+    /// (Agent skills, Model › Offer tools for the editor) or a private chat holding learning back wins; no note for any other row.
     /// </summary>
     [Fact]
     public void WhoWritesNote_SaysWhoWritesSkillsNow()
@@ -50,7 +50,7 @@ public class SkillsTextTests
         Assert.Contains("without asking", unasked);
         Assert.Contains("/learn", learnOnly);
 
-        // What wins, in order: Agent skills off, then LLM offer tools off (the editor only), then held back while private.
+        // What wins, in order: Agent skills off, then Model › Offer tools off (the editor only), then held back while private.
         string skillsOff = Note(SettingsField.SkillEditor, d => d.AgentSkills = false)!;
         Assert.Equal(skillsOff, Note(SettingsField.ReflectionAutoLearn, d => d.AgentSkills = false));
         Assert.Equal(skillsOff, Note(SettingsField.SkillEditor, d => { d.AgentSkills = false; d.LlmOfferTools = false; }, heldBack: true));

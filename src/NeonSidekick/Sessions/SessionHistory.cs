@@ -241,7 +241,7 @@ public static class SessionHistory
     /// <summary>
     /// The stored form of <paramref name="messages"/>, compact JSON. A camera picture (<see cref="ConversationHistory.CameraKey"/>)
     /// is stored as a line naming its file (<see cref="Camera.CameraText.NotKept"/>) unless <paramref name="keepCamera"/>
-    /// (<c>Camera keep in sessions</c>, 2026-10-02: off by default, so a resumed session does not carry the user's face); a
+    /// (<c>Camera › Keep in sessions</c>, 2026-10-02: off by default, so a resumed session does not carry the user's face); a
     /// screenshot (<see cref="ConversationHistory.ScreenKey"/>) likewise unless <paramref name="keepScreen"/> (<c>Screen capture keep
     /// in sessions</c>, 2026-10-04), and an MCP tool's picture (<see cref="ConversationHistory.McpKey"/>) unless <paramref name="keepMcp"/>
     /// (<c>MCP keep in sessions</c>, 2026-11-21, off by default: a browser screenshot can hold anything on the page).

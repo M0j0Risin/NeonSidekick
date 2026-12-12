@@ -11,7 +11,7 @@ namespace NeonSidekick.App;
 internal sealed partial class SettingsMenu
 {
     /// <summary>
-    /// The cameras Windows lists, for <c>Camera device</c>'s picker (2026-10-02): the screen's camera session; null where there
+    /// The cameras Windows lists, for <c>Camera › Device</c>'s picker (2026-10-02): the screen's camera session; null where there
     /// is none (the picker then offers only the first-camera row). Throws <see cref="CameraException"/> when the layer fails.
     /// </summary>
     public Func<IReadOnlyList<CameraDevice>>? Cameras { get; set; }
@@ -130,13 +130,13 @@ internal sealed partial class SettingsMenu
         return buttons;
     }
 
-    /// <summary>How the menu shows an empty <c>Camera output folder</c> (2026-10-02; the Screen and Pasted images folders' too): the pictures land in the profile's images folder itself (the working directory until 2026-10-09). Pinned.</summary>
+    /// <summary>How the menu shows an empty <c>Camera › Output folder</c> (2026-10-02; the Screen and Pasted images folders' too): the pictures land in the profile's images folder itself (the working directory until 2026-10-09). Pinned.</summary>
     public const string CameraOutputHereLabel = "(the profile's images folder)";
 
-    /// <summary>The settings-menu wording for a bad <c>Camera output folder</c> (the Screen and Pasted images folders' too; under the images folder since 2026-10-09). Pinned.</summary>
+    /// <summary>The settings-menu wording for a bad <c>Camera › Output folder</c> (the Screen and Pasted images folders' too; under the images folder since 2026-10-09). Pinned.</summary>
     public const string CameraOutputFolderError = "must be a folder under the profile's images folder (a relative path), or empty";
 
-    /// <summary>The <c>Camera device</c> value with none saved: the first camera. Pinned.</summary>
+    /// <summary>The <c>Camera › Device</c> value with none saved: the first camera. Pinned.</summary>
     public const string FirstCameraLabel = "(first camera)";
 
     public static readonly string CameraWatchSecondsRangeError =
@@ -202,7 +202,7 @@ internal sealed partial class SettingsMenu
                 break;
         }
 
-        var page = new MenuPage(Crumb(FieldName(field)), rows, PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(field)), rows, PickKeys);
         int at = Math.Max(0, values.ToList().FindIndex(v => string.Equals(v, current, StringComparison.OrdinalIgnoreCase)));
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= values.Count)

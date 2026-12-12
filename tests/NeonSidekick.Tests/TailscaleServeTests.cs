@@ -495,7 +495,7 @@ public sealed class TailscaleServeTests
         Assert.Equal(WebUiText.HttpsDetectedNote + "\n" + WebUiText.FunnelRefusedNote + "\ns\n\n" + WebUiText.TailscaleScanHint + "\n",
             WebUiText.LinkTabText("s", WebUiLinkKind.Https, detected with { Public = true }, WebUiAudience.LocalAreaNetwork));
         Assert.Equal("Funnel is on: anyone on the internet can reach the Web UI. The token is all that keeps them out.", WebUiText.FunnelNote);
-        Assert.Equal("Funnel is on for the Web UI, but Web UI reach lan refuses requests from the internet.", WebUiText.FunnelRefusedNote);
+        Assert.Equal("Funnel is on for the Web UI, but Web UI › Reach lan refuses requests from the internet.", WebUiText.FunnelRefusedNote);
         Assert.StartsWith(WebUiText.HttpsTypedNote + "\n", WebUiText.LinkTabText("s", WebUiLinkKind.Https, new WebUiHttps("https://p.lan", false, true)), StringComparison.Ordinal);   // a typed one is never judged public
         Assert.DoesNotContain(WebUiText.FunnelNote, WebUiText.LinkTabText("s", WebUiLinkKind.Https, new WebUiHttps("https://p.lan", false, true)), StringComparison.Ordinal);
 
@@ -518,7 +518,7 @@ public sealed class TailscaleServeTests
         Assert.Equal(3, WebUiText.StatusLines(true, true, 8766, WebUiAudience.LocalAreaNetwork, https).Count);   // no hint: three lines
         Assert.Equal(5, WebUiText.StatusLines(true, true, 8766, WebUiAudience.LocalAreaNetwork, null, "a\nb").Count);   // a line per \n
         Assert.Equal("Tailscale Serve couldn't be asked (HTTP 403): no HTTPS tab.", WebUiText.ServeAskFailedHint(WebUiText.ServeFailureStatus(403)));
-        Assert.Equal("Web UI HTTPS address isn't auto, off or an https address: detecting instead.", WebUiText.HttpsSettingBrokenHint);
+        Assert.Equal("Web UI › HTTPS address isn't auto, off or an https address: detecting instead.", WebUiText.HttpsSettingBrokenHint);
     }
 
     /// <summary>
@@ -528,7 +528,7 @@ public sealed class TailscaleServeTests
     [Fact]
     public void TheStatusLines_UnderLocalAlone_SayHowAPhoneGetsIn()
     {
-        Assert.Equal("A phone needs Web UI reach lan, or Tailscale Serve and Web UI HTTPS address (/settings › Client › Web UI).", WebUiText.LocalOnlyNote);
+        Assert.Equal("A phone needs Web UI › Reach lan, or Tailscale Serve and Web UI › HTTPS address (/settings › Client › Web UI).", WebUiText.LocalOnlyNote);
         Assert.Equal(WebUiText.LocalOnlyNote, WebUiText.StatusLines(true, true, 8765, WebUiAudience.Local)[3]);
         Assert.DoesNotContain(WebUiText.LocalOnlyNote, WebUiText.StatusLines(false, false, 8765, WebUiAudience.Local));
         Assert.DoesNotContain(WebUiText.LocalOnlyNote, WebUiText.StatusLines(true, true, 8765, WebUiAudience.LocalAreaNetwork));

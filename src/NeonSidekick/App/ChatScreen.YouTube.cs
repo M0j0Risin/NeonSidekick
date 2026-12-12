@@ -28,7 +28,7 @@ internal sealed partial class ChatScreen
     /// player: the search, the playlist listing and the saved videos. Shared with headless.
     /// </summary>
     /// <remarks>
-    /// <paramref name="route"/>, <paramref name="handoff"/> and <paramref name="target"/> (2026-10-16, <c>YouTube open links in</c>): where a play
+    /// <paramref name="route"/>, <paramref name="handoff"/> and <paramref name="target"/> (2026-10-16, <c>YouTube › Open links in</c>): where a play
     /// goes, the video last sent to a browser, and where a play would go now for the descriptions. Headless passes none: the window's wording.
     /// </remarks>
     public static IReadOnlyList<AIFunction> YouTubeTools(IYouTubeSearch search, IVideoPlayer? player, Func<AppSettingsData> effective, TimeProvider? time = null, Func<YouTubeLibrary>? library = null,
@@ -73,7 +73,7 @@ internal sealed partial class ChatScreen
         return effective.YouTubeTools && YouTubeToolsFor(tools, effective).Count > 0;
     }
 
-    /// <summary>The video's pause while the app speaks or listens (<c>YouTube while speaking</c>); null with no window.</summary>
+    /// <summary>The video's pause while the app speaks or listens (<c>YouTube › While speaking</c>); null with no window.</summary>
     private readonly VideoVoicePause? _videoPause;
 
     /// <summary>The search the tool and <c>/youtube</c> share: the Data API with a key, YouTube's page without one (2026-12-07, <see cref="YouTubeSearchRouter"/>).</summary>

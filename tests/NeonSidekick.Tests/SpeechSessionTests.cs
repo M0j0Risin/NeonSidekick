@@ -366,7 +366,7 @@ public class SpeechSessionTests : IDisposable
         Assert.Null(_speech.BeginPreview(Http("http://127.0.0.1:8880"), "bm_george", 1.0, CancellationToken.None));   // never connected
 
         await ConnectAsync();
-        Assert.Null(_speech.BeginPreview(Http("http://127.0.0.1:8881"), "bm_george", 1.0, CancellationToken.None));   // a TTS HTTP URL edited in the same session
+        Assert.Null(_speech.BeginPreview(Http("http://127.0.0.1:8881"), "bm_george", 1.0, CancellationToken.None));   // a TTS URL edited in the same session
         Assert.Null(Http("not a url"));
         Assert.Null(_speech.BeginPreview(null, "bm_george", 1.0, CancellationToken.None));
         Assert.Null(_speech.BeginPreview(InProcess(), "bm_george", 1.0, CancellationToken.None));   // a TTS source edited in the same session
@@ -469,7 +469,7 @@ public class SpeechSessionTests : IDisposable
         Assert.Equal(SpeechSession.NoUrlDetail, _speech.Detail);
         Assert.Equal(SpeechSession.NoUrlLine, _speech.StatusLine());
         Assert.True(_speech.StatusIsWarning);
-        Assert.Equal("🔊 TTS: http has no HTTP URL (/settings › Client › TTS › HTTP URL); speech off until /tts", SpeechSession.NoUrlLine);
+        Assert.Equal("🔊 TTS: http has no URL (/settings › Client › TTS › URL); speech off until /tts", SpeechSession.NoUrlLine);
         Assert.Null(Http(""));   // the voice picker falls back to typing
     }
 

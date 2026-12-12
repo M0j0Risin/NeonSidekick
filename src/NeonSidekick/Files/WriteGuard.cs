@@ -18,7 +18,7 @@ public enum WriteRole
 /// <param name="SkillRoots">The skill roots (the profile's, the home's, the external <c>.agents\skills</c>).</param>
 /// <param name="Databases">The SQLite databases while the SQLite tools are on, else null.</param>
 /// <param name="ShoppingGuarded">Whether the shopping tools are offered (the shopping list's tripwire).</param>
-/// <param name="RecycleBin">The bin a delete moves to while <c>File deletes to Recycle bin</c> is on, else null.</param>
+/// <param name="RecycleBin">The bin a delete moves to while <c>File › Delete to Recycle bin</c> is on, else null.</param>
 /// <param name="CommandRoots">
 /// The custom commands folders and, for one that is a link, where it points (2026-10-31, review P2-2): both folders are in the home, which
 /// guards them already, but a link's target outside it was guarded by nothing. Null for none.

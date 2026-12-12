@@ -3,7 +3,7 @@ using NeonSidekick.Files;
 namespace NeonSidekick.Shell;
 
 /// <summary>
-/// The <i>Shell isolation</i> page's status (2026-12-01, the user's pick: the status under on/off, a <b>p purge</b> button on the title row): the
+/// The <i>Shell › Isolation</i> page's status (2026-12-01, the user's pick: the status under on/off, a <b>p purge</b> button on the title row): the
 /// status read once when the page opens (off the screen's thread, by the caller), the container's size walked in the background, the footer's
 /// lines read at each draw, so "measuring…" turns into the size when the walk lands. On a Mac (<see cref="Status"/> null) Seatbelt's line.
 /// </summary>

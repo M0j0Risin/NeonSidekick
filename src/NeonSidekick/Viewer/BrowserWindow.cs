@@ -23,7 +23,7 @@ namespace NeonSidekick.Viewer;
 ///
 /// <para>Its navigation bar (later the same day, the user's ask): back, forward, reload or stop, home, the address box with its padlock
 /// and Go, and open in the default browser (<see cref="BrowserToolbar"/>, <c>BrowserWindow.Bar.cs</c>), in both uses. Typed words
-/// search with the app's <c>Web search method</c> (<see cref="SearchUrl"/>); home is <c>Web browser home page</c> (<see cref="HomePage"/>).</para>
+/// search with the app's <c>Web › Search method</c> (<see cref="SearchUrl"/>); home is <c>Web › Browser home page</c> (<see cref="HomePage"/>).</para>
 ///
 /// <para>One window per process. No process-start site: WebView2's runtime starts its own <c>msedgewebview2.exe</c> processes, as
 /// for the video window. Windows-only, so <c>Program</c> reaches it behind <c>OperatingSystem.IsWindows()</c> and passes null
@@ -50,7 +50,7 @@ public static class BrowserWindow
     /// </summary>
     public static Func<string>? ProfileDirectory { get; set; }
 
-    /// <summary>The setting <c>Web browser privacy</c> as it is now (<c>Program</c>), read when it acts; <c>clear-history</c> until it is set.</summary>
+    /// <summary>The setting <c>Web › Browser privacy</c> as it is now (<c>Program</c>), read when it acts; <c>clear-history</c> until it is set.</summary>
     public static Func<BrowserPrivacyKind>? Privacy { get; set; }
 
     /// <summary>The privacy in force now.</summary>
@@ -64,17 +64,17 @@ public static class BrowserWindow
 
     /// <summary>
     /// The results page for words typed in the address box (<c>Program</c>: <see cref="BrowserAddress.SearchUrl"/> over the settings in
-    /// force, so a <c>Web search method</c> change counts at once); DuckDuckGo's until it is set. Called on the window's thread.
+    /// force, so a <c>Web › Search method</c> change counts at once); DuckDuckGo's until it is set. Called on the window's thread.
     /// </summary>
     public static Func<string, Uri> SearchUrl { get; set; } = BrowserAddress.DuckDuckGo;
 
-    /// <summary>The setting <c>Web browser home page</c> as it is now (<c>Program</c>); null or empty is the blank page.</summary>
+    /// <summary>The setting <c>Web › Browser home page</c> as it is now (<c>Program</c>); null or empty is the blank page.</summary>
     public static Func<string?>? HomePage { get; set; }
 
     /// <summary>
     /// What the bar's open button hands the page to: the user's default browser (<see cref="Llm.PersonaFile.OpenInBrowser"/>, the
     /// counted process-start site, as <see cref="VideoWindow.OpenLink"/>), web addresses only. Called on the window's thread. Never follows
-    /// <c>Web browser open</c> (later still on 2026-10-13): under <c>browser-window</c> it would hand the page back to this window.
+    /// <c>Web › Browser open</c> (later still on 2026-10-13): under <c>browser-window</c> it would hand the page back to this window.
     /// </summary>
     public static Action<string> OpenLink { get; set; } = Llm.PersonaFile.OpenInBrowser;
 

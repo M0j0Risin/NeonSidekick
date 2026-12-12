@@ -87,7 +87,7 @@ docker compose up
 
 ## Using it in NeonSidekick
 
-On `/tools` › Core › Web, set *Web search method* to `searxng` and *Web SearXNG URL* to `http://localhost:8888` (or set `NEONSIDEKICK_SEARXNG_URL`; the method must still be `searxng`). The app reads the `json` format, so keep it enabled.
+On `/tools` › Core › Web, set *Web › Search method* to `searxng` and *Web › SearXNG URL* to `http://localhost:8888` (or set `NEONSIDEKICK_SEARXNG_URL`; the method must still be `searxng`). The app reads the `json` format, so keep it enabled.
 
 ## Test output types
 

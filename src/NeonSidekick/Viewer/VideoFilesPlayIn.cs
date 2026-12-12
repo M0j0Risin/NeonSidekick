@@ -17,7 +17,7 @@ public enum VideoFilesPlayInKind
 }
 
 /// <summary>
-/// The setting <c>Video files play in</c> (2026-11-12, the video-files plan; <see cref="YouTube.YouTubeOpenLinksIn"/>'s shape): <c>video-window</c>,
+/// The setting <c>Video › Video player</c> (2026-11-12, the video-files plan; <see cref="YouTube.YouTubeOpenLinksIn"/>'s shape): <c>video-window</c>,
 /// <c>webui-window</c> or <c>default-app</c>. It moves every file play: <c>/view</c> and <c>/video</c> of a video, and <c>play_video</c>.
 /// <c>video-window</c> is the window YouTube's setting calls <c>youtube-window</c>; a file isn't YouTube, and the docs already name it the video
 /// window. <c>webui-window</c> is YouTube's own word for the tab. <c>webui-window</c> falls back to the video window while the Web UI isn't

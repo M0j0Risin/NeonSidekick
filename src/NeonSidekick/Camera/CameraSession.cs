@@ -113,7 +113,7 @@ public sealed class CameraSession : IDisposable
     private IReadOnlyList<CameraDevice>? _last;
 
     /// <summary>
-    /// The device a saved <c>Camera device</c> picks out of <paramref name="devices"/>: the one <see cref="CameraChoice.Find"/> finds (a twin
+    /// The device a saved <c>Camera › Device</c> picks out of <paramref name="devices"/>: the one <see cref="CameraChoice.Find"/> finds (a twin
     /// by its id, then by name; 2026-10-27, the review), else the first. False in <paramref name="fellBack"/> when the value was empty or found.
     /// </summary>
     public static CameraDevice? Choose(IReadOnlyList<CameraDevice> devices, string? name, out bool fellBack)

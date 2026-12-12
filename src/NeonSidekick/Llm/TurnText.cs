@@ -99,7 +99,7 @@ public static class TurnText
 
     /// <summary>The error line when the guard stopped the turn: <c>🛑 Stopped at 85% …</c>. Here since 2026-11-10 (review P1-10). Pinned.</summary>
     public static string TurnStoppedNotice(int percent) =>
-        Assistant.StopGlyph + "Stopped at " + percent.ToString(CultureInfo.InvariantCulture) + "% of the context window (LLM tool compact mode is stop); /compact or /clear before continuing.";
+        Assistant.StopGlyph + "Stopped at " + percent.ToString(CultureInfo.InvariantCulture) + "% of the context window (Model › Compact mid-turn is stop); /compact or /clear before continuing.";
 
     /// <summary>
     /// The line before the shrink after the server said the request was too long (2026-11-10, review P12-3: the cause first): <c>(✂️ the

@@ -128,7 +128,7 @@ public partial class ChatScreenTests
     [WindowsFact]
     public async Task KillSwitch_WithAModelParkedBehindAnotherServer_LeavesItsReplyGoing_AndSaysTheServerStays()
     {
-        // 2026-11-11 (the review of the one-local-model change): LLM one local model off kept Gemma loaded behind the external server; the
+        // 2026-11-11 (the review of the one-local-model change): Model › One local model off kept Gemma loaded behind the external server; the
         // kill unloads it alone, and the reply from the server in use runs to its end.
         _settings.Update(d => { d.TtsOutput = false; d.LlmOneLocalModel = false; d.EmbeddedLlmServer = true; });
         var embedded = UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));

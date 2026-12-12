@@ -11,7 +11,7 @@ internal sealed partial class ChatScreen
 {
     /// <summary>
     /// The model line's server word (2026-12-05): the live URL's kind (an idle-unloaded embedded model's sentinel included), never the saved
-    /// LLM URL, which a blank scan leaves blank; a remote server by its host, a Docker one with its engine (<see cref="UsageText.ServerWordFor"/>,
+    /// Model › Server, which a blank scan leaves blank; a remote server by its host, a Docker one with its engine (<see cref="UsageText.ServerWordFor"/>,
     /// 2026-12-06). The model beside it is the status bar's, <see cref="LlmSession.ShownModelId"/>.
     /// </summary>
     private string? UsageServerWord() => UsageText.ServerWordFor(_session.ShownBaseUrl, _session.ShownDockerEngine);

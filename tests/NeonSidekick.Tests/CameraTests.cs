@@ -332,7 +332,7 @@ public sealed class CameraPureTests
     }
 
     /// <summary>
-    /// <c>Camera device</c> for two cameras with one name (2026-10-27, the review): the one chosen is saved with its id and found by it; an id
+    /// <c>Camera › Device</c> for two cameras with one name (2026-10-27, the review): the one chosen is saved with its id and found by it; an id
     /// no longer listed falls back to the name, then the first with the notice; a lone camera is saved by its name alone.
     /// </summary>
     [Fact]

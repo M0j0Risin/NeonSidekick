@@ -201,7 +201,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// One picture as large as the window allows (the <c>/view</c> box), several as a thumbnail strip. The 📹 camera chip's still comes here
-    /// under <i>Transcript thumbnails</i> off too, by design: always one picture, so the window box, as <c>/view</c>'s.
+    /// under <i>Chat › Show thumbnails</i> off too, by design: always one picture, so the window box, as <c>/view</c>'s.
     /// </summary>
     private void ShowPictures(IReadOnlyList<ImageAttachment> images)
     {

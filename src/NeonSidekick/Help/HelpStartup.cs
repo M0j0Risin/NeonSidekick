@@ -131,7 +131,7 @@ internal static partial class HelpStartup
 
         if (flag.Overrides is { } field && HelpLocation.Of(field, windows) is { } row)
         {
-            sb.Append("\n  Overrides: ").Append(row.Label).Append(" at ").Append(row.Path).Append(", for this launch");
+            sb.Append("\n  Overrides: ").Append(SettingsMenu.QualifiedName(row.Field)).Append(" at ").Append(row.Path).Append(", for this launch");
         }
 
         return sb.Append("\n  ").Append(LayeringLine).ToString();
@@ -145,8 +145,8 @@ internal static partial class HelpStartup
     {
         EnvironmentOverrides.HomeVariable => $"the home folder: the settings, profiles, models, the llama.cpp runtime, skills and the connection files. Default `{HelpFiles.HomeDefault(mac)}`.",
         EnvironmentOverrides.ProfileVariable => "the profile a launch opens: `neon` unless `--profile`, this variable or a shortcut names another (`--profile` wins); an unknown name exits with code 2, and a switch made in the app lasts for the run.",
-        EnvironmentOverrides.HomeAssistantUrlVariable => "sets *Home Assistant URL* for this launch.",
-        EnvironmentOverrides.HomeAssistantTokenVariable => "sets *Home Assistant API key* for this launch; it is never logged.",
+        EnvironmentOverrides.HomeAssistantUrlVariable => "sets *HomeAssistant › URL* for this launch.",
+        EnvironmentOverrides.HomeAssistantTokenVariable => "sets *HomeAssistant › API key* for this launch; it is never logged.",
         EnvironmentOverrides.EmbeddedBackendVariable => mac ? "sets *Embedded backend* for this launch: `auto` or `metal`." : "sets *Embedded backend* for this launch: `auto`, `cuda`, `vulkan` or `cpu`.",
         EnvironmentOverrides.EmbeddedContextVariable => "sets *Embedded context length* for this launch: 0 (fit) or 512–262144 tokens.",
         _ => null,
@@ -171,7 +171,7 @@ internal static partial class HelpStartup
         if (EnvironmentOverrides.Fields.TryGetValue(variable, out var field) && HelpLocation.Of(field, windows) is { } row)
         {
             // The key variable overrides one key, not the whole list its row is (2026-12-09, Item #6): its own heading, the same lines after.
-            string heading = variable == EnvironmentOverrides.LlmApiKeyVariable ? LlmApiKeyHeading : $"overrides *{row.Label}* for this launch.";
+            string heading = variable == EnvironmentOverrides.LlmApiKeyVariable ? LlmApiKeyHeading : $"overrides *{SettingsMenu.QualifiedName(row.Field)}* for this launch.";
             return VariableHeading(variable, heading) +
                 "\n  Setting: " + row.Label + " at " + row.Path + ": " + HelpText.FirstSentence(HelpSettings.Describe(field)) +
                 "\n  " + LayeringLine;
@@ -263,7 +263,7 @@ internal static partial class HelpStartup
 
         foreach (string variable in Variables(windows))
         {
-            string text = EnvironmentOverrides.Fields.TryGetValue(variable, out var field) ? SettingsMenu.FieldName(field) : HandLine(variable, mac) ?? "";
+            string text = EnvironmentOverrides.Fields.TryGetValue(variable, out var field) ? SettingsMenu.QualifiedName(field) : HandLine(variable, mac) ?? "";
             yield return new HelpItem(variable, text, () => Variable(variable, windows, mac));
         }
     }

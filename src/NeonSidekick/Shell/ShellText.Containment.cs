@@ -144,7 +144,7 @@ public static partial class ShellText
     public const string DroppedTokenStartFailed = "the program couldn't be started under the dropped token";
 
     /// <summary>The refusal when isolation is wanted but can't be had for this command: never run unisolated. Pinned.</summary>
-    public const string IsolationUnavailable = "Error: Shell isolation is on, but this command can't be isolated here, so it wasn't run. The user can turn Shell isolation off on the Shell tab of /tools.";
+    public const string IsolationUnavailable = "Error: Shell › Isolation is on, but this command can't be isolated here, so it wasn't run. The user can turn it off in /tools › Core › Shell.";
 
     /// <summary>The refusal when the container couldn't be given its permission on a folder; nothing recorded. Pinned.</summary>
     public static string IsolationGrantFailed(string folder, string reason) =>
@@ -174,7 +174,7 @@ public static partial class ShellText
 
     /// <summary>The refusal for a program outside the folders an isolated command may run from, naming the folder to add. Pinned.</summary>
     public static string IsolationNeedsFolder(string folder) =>
-        $"Error: isolated commands can't run programs from {folder}, so the command wasn't run. The user can add it to Shell isolation read folders on the Shell tab of /tools.";
+        $"Error: isolated commands can't run programs from {folder}, so the command wasn't run. The user can add it to Shell › Isolation read folders on the Shell tab of /tools.";
 
     /// <summary>
     /// After a failed isolated command whose shell said <paramref name="name"/> isn't recognized, when the app finds it at <paramref name="path"/>
@@ -202,14 +202,14 @@ public static partial class ShellText
     /// <c>Start-Process</c> failed "Access is denied"). Pinned.
     /// </summary>
     public const string IsolationShellOpen =
-        "Error: opening a URL or file in its app can't work isolated (Windows refuses it, and may show an error box until someone clicks OK), so the command wasn't run. Use open_url for a web page, or the user can turn Shell isolation off on the Shell tab of /tools.";
+        "Error: opening a URL or file in its app can't work isolated (Windows refuses it, and may show an error box until someone clicks OK), so the command wasn't run. Use open_url for a web page, or the user can turn Shell › Isolation off in /tools › Core › Shell.";
 
     /// <summary>The same for <c>/shell check</c>'s isolation line, short. Pinned.</summary>
     public const string CheckShellOpen = "opening a URL or file in its app can't work isolated: use open_url, or turn isolation off";
 
     /// <summary>The refusal for an MSYS2 or Cygwin program (Git Bash and its tools), whose runtime can't start in the container. Pinned.</summary>
     public static string IsolationMsys(string name) =>
-        $"Error: {name} runs on MSYS2 or Cygwin (as Git Bash does), whose runtime can't start isolated, so the command wasn't run. Use PowerShell or cmd, or the user can turn Shell isolation off on the Shell tab of /tools.";
+        $"Error: {name} runs on MSYS2 or Cygwin (as Git Bash does), whose runtime can't start isolated, so the command wasn't run. Use PowerShell or cmd, or the user can turn Shell › Isolation off in /tools › Core › Shell.";
 
     /// <summary>The refusal when another copy held the record's lock past <c>ShellContainer.LockWait</c>. Pinned.</summary>
     public const string IsolationBusy = "Error: another copy of the app is still setting up isolation for this folder; try again shortly.";
@@ -255,7 +255,7 @@ public static partial class ShellText
         $"Shell isolation couldn't take its permission entry out of {folder}; it will try again at the next start";
 
     /// <summary>At a <c>/cwd</c> into a folder isolation would refuse: the folder still works for every other tool. Pinned.</summary>
-    public static string IsolationFolderRefusedNotice(string reason) => $"Shell commands will be refused here while Shell isolation is on: {reason}.";
+    public static string IsolationFolderRefusedNotice(string reason) => $"Shell commands will be refused here while Shell › Isolation is on: {reason}.";
 
     /// <summary>The reasons a working folder can't be granted (the pure judgments), each pinned.</summary>
     public const string FolderDriveRoot = "a drive's root is too broad";

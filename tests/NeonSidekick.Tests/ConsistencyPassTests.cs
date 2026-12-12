@@ -67,6 +67,7 @@ public class ConsistencyPassTests
         InfoPane.PlainHint(true, UsageText.MemoryManageHint),   // /usage › Automata › Memory, read-only (2026-11-28, Item #9 of the /usage cleanup)
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.ProjectHint),   // /usage › Automata › Project, read-only (2026-11-28, Item #18), its source toggle since 2026-11-29
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord),   // /usage › Automata › Prompt's source toggle (2026-11-29)
+        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.PromptEditKeys),   // the Prompt tab's, its edit buttons' keys (2026-12-12)
         ToolsText.ShellTabKeys,   // Core › Shell's d and e (2026-12-02)
         EmbeddedLlmText.AliasKeys,   // the model page's alias edit (2026-12-11)
         // /hf's hints (2026-12-06, the 2026-12-06 UI asks: none was here, so the 119 cells and the key spelling never saw them).

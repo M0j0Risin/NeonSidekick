@@ -114,7 +114,7 @@ public partial class ChatScreenTests
     /// <summary>
     /// The status row's 👥 (2026-11-14, the user's ask): nothing to resume before a chat; once the page's ⏭️ has stopped one, offered and carried
     /// on as the PC's Ctrl+Alt+B does — the chat's own notice, no "/botchat --resume" row on either screen, nothing in the history, the PC's hint
-    /// row flashed — a second tap meanwhile queueing nothing; refused (and not offered) under Web UI commands off; not offered while the chat
+    /// row flashed — a second tap meanwhile queueing nothing; refused (and not offered) under Web UI › Commands off; not offered while the chat
     /// runs, and offered again once it stops.
     /// </summary>
     [Fact]

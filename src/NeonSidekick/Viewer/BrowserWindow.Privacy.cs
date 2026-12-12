@@ -7,7 +7,7 @@ namespace NeonSidekick.Viewer;
 // ── Privacy, clears and the history menu (later on 2026-10-13) ────────────
 
 /// <summary>
-/// The Browser window's privacy (later on 2026-10-13, the user's ask): under <c>Web browser privacy</c> <c>clear-history</c> its history is
+/// The Browser window's privacy (later on 2026-10-13, the user's ask): under <c>Web › Browser privacy</c> <c>clear-history</c> its history is
 /// cleared at every close (after a visit's cookies are read) and, as a backstop for a close that never finished, as it opens, before
 /// its first page; <c>/browser clear history|all</c> (<see cref="ClearAsync"/>) clears on demand. Beside Chromium's history, which
 /// WebView2 cannot read back, the window keeps its own list of visits (<see cref="BrowserHistory"/>) for the history menu (🕘, Ctrl+H):
@@ -43,7 +43,7 @@ internal sealed unsafe partial class BrowserWindowThread
     private BrowserPrivacyKind _privacy;
 
     /// <summary>
-    /// The window's own profile's <c>Web browser privacy</c>: the setting in force while that profile is loaded, else the last value
+    /// The window's own profile's <c>Web › Browser privacy</c>: the setting in force while that profile is loaded, else the last value
     /// read while it was (2026-10-14, the review: a profile switch closes the old window after the store has loaded the new profile, and
     /// that close read the new profile's privacy, so keep-history's list was deleted under the other's clear-history). The setting is read
     /// before the profile, so a switch between the two reads is seen as a switch and the remembered value kept.

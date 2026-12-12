@@ -144,7 +144,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_LowKeepsStreak_ALowPassShowsItsFinding_ThenTheLowChangeLine_AndConverges()
     {
         _settings.Update(d => d.CodeAuditCleanPasses = 2);   // the confirming pass is this test's subject (1 is the default since 2026-11-19)
-        // 2026-11-17, phase 3 (Code audit low keeps streak on): pass 2 adds only a low finding, so its finding shows and then the clean line
+        // 2026-11-17, phase 3 (Plans › Low keeps streak on): pass 2 adds only a low finding, so its finding shows and then the clean line
         // naming the low change; pass 3 confirms. Nothing calls pass 2 "nothing new".
         _settings.Update(d => d.CodeAuditLowKeepsStreak = true);
         AuditFixture(Line("/code-audit src security"), Key(Keys.Enter), Line("/exit"));

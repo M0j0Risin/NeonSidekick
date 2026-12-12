@@ -61,7 +61,7 @@ public interface IHeadlessBrowser
 /// A real browser for the pages the HTTP client cannot read — a script shell that renders
 /// client-side, a gate that reads the TLS fingerprint — run as Chromium's <c>--headless=new</c>:
 /// Edge (always on Windows 11), Chrome or Brave, found in their standard install
-/// folders or named by the setting <c>Web browser path</c>. <b>The second <c>Process.Start</c> site in the app</b> (the
+/// folders or named by the setting <c>Web › Browser path</c>. <b>The second <c>Process.Start</c> site in the app</b> (the
 /// editor opener is the first): no shell, no window, a throwaway profile folder under the temp
 /// directory — without one a running Edge takes the URL over and this process exits with nothing —
 /// one run at a time, killed with its tree at <see cref="Timeout"/>. On Windows the start itself is <see cref="ChildJob.Start"/>'s
@@ -1843,7 +1843,7 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
 
 /// <summary>
 /// What a print to PDF may reach (2026-10-22, review R1, the fix plan's D10). <c>convert_to_pdf</c> on a web address checked only the
-/// first host against <c>Web browser network mode</c>, and the printing browser then followed a redirect, a frame or a meta refresh to
+/// first host against <c>Web › Browser network mode</c>, and the printing browser then followed a redirect, a frame or a meta refresh to
 /// <c>192.168.1.1</c> or <c>127.0.0.1</c> and printed it into the working directory. Now the browser's own resolver maps the vetted host
 /// to the address <see cref="LanPolicy.Admit"/> approved (no second lookup, so no rebinding) and every other name to nothing, and every
 /// connection but the vetted host's goes to a proxy at the discard port that is not there — which also catches a literal address, which

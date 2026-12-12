@@ -6,7 +6,7 @@ using NeonSidekick.YouTube;
 namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
-/// <c>open_url</c>'s YouTube hook (2026-10-16, <c>YouTube open links in</c>; <c>ChatScreen.OpenYouTubeForToolAsync</c> calls it): a video or
+/// <c>open_url</c>'s YouTube hook (2026-10-16, <c>YouTube › Open links in</c>; <c>ChatScreen.OpenYouTubeForToolAsync</c> calls it): a video or
 /// <c>list=</c> link played through youtube_play's own tool — so a saved video resumes, a <c>list=</c> link plays as a playlist, a mix's link as
 /// its video, and the wait and the words are youtube_play's — its answer the link's line. Passed on with no note while YouTube tools are off,
 /// with no player, for anything not playable (<see cref="YouTubeIds.IsPlayable"/>: a channel's page is a page to look at), and for an id the
@@ -47,7 +47,7 @@ public static class YouTubeOpenUrl
         }
 
         bool wontEmbed = player.Snapshot is { Error: 101 or 150 or 152 or 153 } now && (id is null || now.VideoId == id);
-        DiagnosticLog.Info(Category, $"open_url's {link} did not play ({answer}); passed on to Web browser open.");
+        DiagnosticLog.Info(Category, $"open_url's {link} did not play ({answer}); passed on to Web › Browser open.");
         return new YouTubeLinkOutcome(null, wontEmbed ? YouTubeText.WontEmbedHere : YouTubeText.CouldNotPlay(answer["Error: ".Length..]));
     }
 }

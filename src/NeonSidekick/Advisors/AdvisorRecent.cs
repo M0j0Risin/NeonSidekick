@@ -4,7 +4,7 @@ using NeonSidekick.Diagnostics;
 namespace NeonSidekick.Advisors;
 
 /// <summary>
-/// The <c>Advisor context</c> setting's words (2026-09-27 for the Claude Code advisor tool, the user's call: a setting, not a fixed
+/// The <c>Advisors › Context</c> setting's words (2026-09-27 for the Claude Code advisor tool, the user's call: a setting, not a fixed
 /// choice; the profile advisors' since 2026-10-10, and theirs alone once that tool was retired the same day): what an advisor call
 /// sends besides the model's question. <c>brief</c> — the question and the model's own <c>context</c> argument, nothing else;
 /// <c>recent</c> — those and the last <see cref="AdvisorText.RecentMessages"/> messages of the conversation. Pure; an unknown saved
@@ -48,7 +48,7 @@ public static class AdvisorContextMode
     }
 }
 
-/// <summary>The conversation's last messages as an advisor reads them (<c>Advisor context: recent</c>; the Claude Code advisor tool's until 2026-10-10).</summary>
+/// <summary>The conversation's last messages as an advisor reads them (<c>Advisors › Context: recent</c>; the Claude Code advisor tool's until 2026-10-10).</summary>
 public static class AdvisorRecent
 {
     /// <summary>

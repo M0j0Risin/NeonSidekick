@@ -9,11 +9,10 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
-  - [Client](#client): [Chat](#chat), [LLM](#llm), [Sessions](#sessions), [Web UI](#web-ui), [TTS](#tts), [STT](#stt), [Layout](#layout)
+  - [Client](#client): [Chat](#chat), [Model](#model), [Sessions](#sessions), [Web UI](#web-ui), [TTS](#tts), [STT](#stt), [Layout](#layout)
   - [Local](#local): [Embedded](#embedded), [Self-hosted](#self-hosted), [Docker](#docker)
   - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai), [Gemini](#gemini), [OpenRouter](#openrouter)
-  - [Agents](#agents): [Advisors](#advisors), [Plans](#plans)
-  - [Botchat](#botchat)
+  - [Agents](#agents): [Advisors](#advisors), [Plans](#plans), [Botchat](#botchat)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
 - [Tools settings (`/tools`)](#tools-settings-tools): Offered · [Core](#core) · [Files](#files) · [Apps](#apps) · [Admin](#admin) · [Databases](#databases) · [Devices](#devices) · [Home](#home)
 - [MCP servers (`/mcp`)](#mcp-servers-mcp)
@@ -44,58 +43,58 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Welcome splash | What shows under the banner at startup until your first line: `image`, `robot` or `off` ([The welcome splash](INTERFACE.md#the-welcome-splash)). | `off` |
 | Model avatar | The profile's emoji, leading its replies, `/botchat` lines and the window title. Enter (or `/avatar`) opens the [avatar picker](INTERFACE.md#the-avatar-picker). | 🤖 |
 | User avatar | Your emoji, leading your lines in place of `›`. Enter opens the [picker](INTERFACE.md#the-avatar-picker); 🚫 goes back to `›`. | 🙊 |
-| Keep message history | Saves the ↑/↓ history (newest 100 lines, the Web UI's too) in `sessions.db`, except a private conversation's. Off deletes it at the next profile load; `/msgclear` empties it. | on |
+| Message history | Saves the ↑/↓ history (newest 100 lines, the Web UI's too) in `sessions.db`, except a private conversation's. Off deletes it at the next profile load; `/msgclear` empties it. | on |
 | Command typo intercept | A command typed without its slash (`clear`), or with extra ones, asks *Did you mean /clear?* first. | on |
 | Show /exit in autocomplete | Lists `/exit` in the `/` list; typed in full it works either way. | off |
 | Clear button | A dim ✕ before the ☺ while there's a draft; a click clears it, as Esc does (↑ brings it back). While a reply runs it clears the draft and the reply runs on. | on |
 | Emoji picker | A dim ☺ at the input row's right end; a click opens the emoji picker, while a reply runs too. Ctrl+J opens it too, shown or not (not on a Mac). | off |
 | MIDI input | Runs the commands your MIDI buttons are bound to ([the MIDI pane](INTERFACE.md#the-midi-pane)), even with the terminal in the background. Only bound devices are opened. | off |
 | Queue mode | `automatic`: a message sent during a reply waits in `/queue` and goes when it ends. `manual`: each waits for `➤ send` (`s`) or `/queue send`. `off`: no list. | `automatic` |
-| Queue cancel mode | A canceled reply's queue: `hold` keeps it until your next message (a Web UI message too; the page's **Resume** sends it), `drain` sends the next at once, `empty` drops it. | `empty` |
+| Queue cancel mode | A canceled reply's queue: `hold` keeps it until your next message (a Web UI message too; the page's **Resume** sends it), `drain` sends the next at once, `empty` drops it. | `hold` |
 | User line style | Your sent line, here and on the Web UI's Chat tab: `quiet` (plain), `slab` (on a faint fill) or `bold` (in the user color). | `bold` |
 | Paste preview lines | Lines of a long paste shown dim under its `[Pasted text #n]` placeholder (0–200). | 25 |
-| Transcript markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
-| Transcript thinking | Streams thinking as a dim block, folded to one line when the answer starts (click it, Ctrl+O or `/expand`). Thinking is never spoken or logged. | off |
-| Transcript command output | Streams a running command's last lines, or a background one's while the model waits on it, folded to `▸ ⌸ N lines of output` when it ends. [`/process`](COMMANDS.md) shows output live either way. | off |
-| Transcript thumbnails | `off`, or the thumbnails' size in columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. For pictures you send, a tool fetches or makes, or `/botchat` and `/imagine` draw; `/view` and the 📹 camera chip show theirs either way. | `small` |
+| Show markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
+| Show thinking | Streams thinking as a dim block, folded to one line when the answer starts (click it, Ctrl+O or `/expand`). Thinking is never spoken or logged. | off |
+| Show command output | Streams a running command's last lines, or a background one's while the model waits on it, folded to `▸ ⌸ N lines of output` when it ends. [`/process`](COMMANDS.md) shows output live either way. | off |
+| Show thumbnails | `off`, or the thumbnails' size in columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. For pictures you send, a tool fetches or makes, or `/botchat` and `/imagine` draw; `/view` and the 📹 camera chip show theirs either way. | `small` |
 | Reply footer | A dim line under each reply: time, tokens, speed, tool calls, model, and a tool's time from 2 s (not counting time you spent answering; PC only). | off |
 | Web footer | A dim 📚 line under a reply listing the pages and files it read and its searches, as links; also on the Web UI and in loaded sessions. | off |
 | Check for updates at start | Asks GitHub for a newer release at each start, sending nothing about you, and shows a line and the 📦 marker. Off, nothing is asked; [`/update`](COMMANDS.md#updating) still works. | on |
 
-#### LLM
+#### Model
 
 | Setting | What it does | Default |
 |---|---|---|
-| LLM URL | The server in use: a self-hosted URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`. Enter opens the `/server` picker. Empty: the app asks your saved servers, then you pick at startup. | empty |
-| LLM model | The model id; empty takes the first the server lists. `/model` picks one. | empty (first listed) |
-| LLM reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). On llama.cpp, a level the model's template refuses goes out as the nearest it takes. | `none` |
-| LLM one local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
-| LLM offer tools | Whether the model gets any tools; off for chat templates with no tool role. A change starts a new conversation. | on |
-| LLM max tool iterations | Tool round trips one message may make (1–10000). | 10000 |
-| LLM request timeout (s) | The longest one HTTP request may take (up to 3600). | 3600 |
-| LLM turn timeout (s) | The longest one whole turn may take, tool calls included (up to 21600). | 21600 |
-| LLM context length | The context window in tokens, for the usage percentage; 0 takes the server's. A smaller window the server names in an error is kept for that server and model until this setting or the server's own window changes. | 0 (the server's) |
-| LLM mid-turn usage | The status bar's usage during a reply: `estimate` (live) or `last-known` (the last finished request's). | `estimate` |
-| LLM max turns | User turns the model sees before the oldest drop off (1–500). `auto` keeps all while auto compact can run, else 24. | `auto` |
-| LLM auto compact (%) | How full the context may get before the next message compacts it (50–99, or off); `/compact auto <n\|off>` sets it. It and the mid-reply check leave room for a reply as large as the largest so far (or the plan file), at most a quarter of the window. | 90 |
-| LLM compact mode | `/compact`: `summary` folds older turns into a summary the model writes; `prune` swaps bulky tool results and long arguments for stubs. Both first stub a plan's earlier revisions and reads. | `summary` |
-| LLM compact keep recent | Recent user turns a compact keeps word for word (0–24). | 2 |
-| LLM compact show summary | After a compact, shows the summary (or pruned results) and how many messages were kept. | off |
-| LLM tool compact mode | When tool calls reach the auto-compact share mid-reply, or the server says too long: `compact` (prune, summarize), `prune` (stub), `stop` (end the turn) or `off`. Near the window's end, older turns (pictures too) are pruned, then the newest results cut. | `compact` |
-| LLM max images | The most pictures one request carries, a PDF counting as one (0–500; 0 is no cap). The oldest leave first (`view_image` can show one again); a PDF keeps its text. | 20 |
-| LLM max images (MB) | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. Gemini takes 16 at most. | 24 |
-| LLM fun verbs | The spinner shows a random verb in place of `thinking` / `writing`. | off |
+| One local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
+| Server | The server in use: a self-hosted URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`. Enter opens the `/server` picker. Empty: the app asks your saved servers, then you pick at startup. | empty |
+| Model ID | The model the server runs. Enter picks from the server's list; *(first listed)* clears it, taking the first the server lists. `/model <id>` sets one by name. | empty (first listed) |
+| Reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). On llama.cpp, a level the model's template refuses goes out as the nearest it takes. | `none` |
+| Offer tools | Whether the model gets any tools; off for chat templates with no tool role. A change starts a new conversation. | on |
+| Max tool iterations | Tool round trips one message may make (1–10000). | 10000 |
+| Request timeout (s) | The longest one HTTP request may take (up to 3600). | 3600 |
+| Turn timeout (s) | The longest one whole turn may take, tool calls included (up to 21600). | 21600 |
+| Context length | The context window in tokens, for the usage percentage; 0 takes the server's. A smaller window the server names in an error is kept for that server and model until this setting or the server's own window changes. | 0 (the server's) |
+| Mid-turn usage | The status bar's usage during a reply: `estimate` (live) or `last-known` (the last finished request's). | `estimate` |
+| Turns kept | User turns the model sees before the oldest drop off (1–500). `auto` keeps all while auto compact can run, else 24. | `auto` |
+| Auto compact (%) | How full the context may get before the next message compacts it (50–99, or off); `/compact auto <n\|off>` sets it. It and the mid-reply check leave room for a reply as large as the largest so far (or the plan file), at most a quarter of the window. | 90 |
+| Compact end-turn | `/compact`: `summary` folds older turns into a summary the model writes; `prune` swaps bulky tool results and long arguments for stubs. Both first stub a plan's earlier revisions and reads. | `summary` |
+| Compact mid-turn | When tool calls reach the auto-compact share mid-reply, or the server says too long: `compact` (prune, summarize), `prune` (stub), `stop` (end the turn) or `off`. Near the window's end, older turns (pictures too) are pruned, then the newest results cut. | `compact` |
+| Compact keep recent | Recent user turns a compact keeps word for word (0–24). | 2 |
+| Compact show summary | After a compact, shows the summary (or pruned results) and how many messages were kept. | off |
+| Max images | The most pictures one request carries, a PDF counting as one (0–500; 0 is no cap). The oldest leave first (`view_image` can show one again); a PDF keeps its text. | 20 |
+| Max images (MB) | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. Gemini takes 16 at most. | 24 |
+| Fun verbs | The spinner shows a random verb in place of `thinking` / `writing`. | off |
 
 #### Sessions
 
 | Setting | What it does | Default |
 |---|---|---|
 | Session logging | Saves every turn to the profile's `sessions.db`, for `/sessions` to list, search and restore; never a [private conversation](INTERFACE.md#private-conversations)'s. Each reply's figures go with it, for `/usage`'s all-time records and a restored conversation's trend and totals. | on |
-| Session save thinking | Saves each reply's thinking, so a resumed session can send it back under *LLM preserve thinking*. | off |
-| Session retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 365 |
-| Session naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
-| Session show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
-| Session tab title | What the terminal tab names: `profile`, `profile-session` (`🤖 neon · HELLO`) or `session` (`🤖 HELLO`). Without a name above the input row, the profile. | `profile` |
+| Save thinking | Saves each reply's thinking, so a resumed session can send it back under *LLM preserve thinking*. | off |
+| Retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 365 |
+| Naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
+| Show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
+| Tab title | What the terminal tab names: `profile`, `profile-session` (`🤖 neon · HELLO`) or `session` (`🤖 HELLO`). Without a name above the input row, the profile. | `profile` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
 | Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good. After a crash, at the next start ([INTERFACE](INTERFACE.md#private-conversations)). | `ask` |
 | Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. Read when a conversation goes private. | `ask` |
@@ -104,24 +103,24 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 #### Web UI
 
-A browser front end for this profile, on this computer or (with *Web UI reach* `lan` or Tailscale Serve) a phone: the chat (with voice), Home Assistant, the shopping list and Video. Each tab shows only while its *… controls* setting is on ([the Web UI](INTERFACE.md#web-ui)).
+A browser front end for this profile, on this computer or (with *Reach* `lan` or Tailscale Serve) a phone: the chat (with voice), Home Assistant, the shopping list and Video. Each tab shows only while its *… controls* setting is on ([the Web UI](INTERFACE.md#web-ui)).
 
 | Setting | What it does | Default |
 |---|---|---|
-| Web UI | Serves this profile's pages; `/webui` shows the sign-in link. A profile switch follows the new profile's settings. Refused while a reply runs. | off |
-| Web UI port | The TCP port (1024–65535); one in use or reserved keeps it off with a notice. A change signs browsers out, and [Tailscale Serve](INTERFACE.md#https-through-tailscale-serve) needs its command again. | 8765 |
-| Web UI reach | `local` (this computer, and what a proxy on it forwards, such as Tailscale Serve) or `lan` (your home network and Tailscale tailnet). Either way, a browser signs in with `/webui`'s link. | `local` |
-| Web UI HTTPS address | `auto` (or empty) offers Tailscale Serve's address (Windows only; on a Mac, type it), `off` none, or your proxy's `https://host[:port]`. Its link holds the token: type only an address that reaches this computer. | `auto` |
-| Web UI sign in mode | How `/webui browser` and a double-click on `/webui`'s link or QR code sign your default browser in: `one-time-link` (good once, for a minute, so history keeps no token) or `url-with-token` (the usual link, which history may keep). See [Web UI](INTERFACE.md#web-ui). | `one-time-link` |
-| Web UI commands | Chat tab: lets the page run the slash commands that work from a phone ([Commands from the page](INTERFACE.md#commands-from-the-page)). Off, it only sends messages. | off |
-| Web UI connection details | Chat tab: the page's dropdown shows the `%` and `*` connections' server and database, not just names. The chat shows what the model says either way. | off |
-| Web UI bot check control | Chat tab: the page shows a running bot check live and your taps and typing go into it ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)). Off: only the allow question and *Give up*. | off |
-| Web UI profile theme | Dresses the pages in the profile's theme, following a `/theme` at once; your lines and review lines take the terminal's colors. Off, they keep their own look. | on |
-| Web UI chat controls | Shows the Chat tab: transcript, message line and the app's questions. Off, the page opens on another [tab](INTERFACE.md#web-ui), with no voice; the PC is unchanged. | on |
-| Web UI voice controls | Chat tab: 🎤 to speak a message and 🔊 to hear replies on the page ([Voice](INTERFACE.md#voice)). While the Chat tab is on, the PC downloads and loads the voice models for it, even with its own voice off. | off |
-| Web UI home controls | Shows the [Home tab](INTERFACE.md#the-home-tab) and lets it act. Unlocking, opening a garage, gate or door, and disarming still ask; `/ha` in the chat follows *Web UI commands*. | off |
-| Web UI shopping controls | Shows the Shopping tab: add, tick, change, place and remove lines, and change the store. `/shopping` at the PC is unchanged. | off |
-| Web UI video controls | Shows the [Video tab](INTERFACE.md#the-video-tab) (macOS 14+ on a Mac): it plays videos started there and keeps the saved list. Off, `webui-window` (either setting) plays in the PC's video window. | off |
+| Web UI | Serves this profile's pages; `/webui` shows the sign-in link. A profile switch follows the new profile's settings. Refused while a reply runs. The model has no tool that turns it on or changes it; it only plays YouTube on the Video tab when *YouTube › Open links in* is `webui-window`. | off |
+| Port | The TCP port (1024–65535); one in use or reserved keeps it off with a notice. A change signs browsers out, and [Tailscale Serve](INTERFACE.md#https-through-tailscale-serve) needs its command again. | 8765 |
+| Reach | `local` (this computer, and what a proxy on it forwards, such as Tailscale Serve) or `lan` (your home network and Tailscale tailnet). Either way, a browser signs in with `/webui`'s link. | `local` |
+| HTTPS address | `auto` (or empty) offers Tailscale Serve's address (Windows only; on a Mac, type it), `off` none, or your proxy's `https://host[:port]`. Its link holds the token: type only an address that reaches this computer. | `auto` |
+| Sign in mode | How `/webui browser` and a double-click on `/webui`'s link or QR code sign your default browser in: `one-time-link` (good once, for a minute, so history keeps no token) or `url-with-token` (the usual link, which history may keep). See [Web UI](INTERFACE.md#web-ui). | `one-time-link` |
+| Commands | Chat tab: lets the page run the slash commands that work from a phone ([Commands from the page](INTERFACE.md#commands-from-the-page)). Off, it only sends messages. | off |
+| Connection details | Chat tab: the page's dropdown shows the `%` and `*` connections' server and database, not just names. The chat shows what the model says either way. | off |
+| Bot check control | Chat tab: the page shows a running bot check live and your taps and typing go into it ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)). Off: only the allow question and *Give up*. | off |
+| Profile theme | Dresses the pages in the profile's theme, following a `/theme` at once; your lines and review lines take the terminal's colors. Off, they keep their own look. | on |
+| Chat controls | Shows the Chat tab: transcript, message line and the app's questions. Off, the page opens on another [tab](INTERFACE.md#web-ui), with no voice; the PC is unchanged. | on |
+| Voice controls | Chat tab: 🎤 to speak a message and 🔊 to hear replies on the page ([Voice](INTERFACE.md#voice)). While the Chat tab is on, the PC downloads and loads the voice models for it, even with its own voice off. | off |
+| Home controls | Shows the [Home tab](INTERFACE.md#the-home-tab) and lets it act. Unlocking, opening a garage, gate or door, and disarming still ask; `/ha` in the chat follows *Commands*. | off |
+| Shopping controls | Shows the Shopping tab: add, tick, change, place and remove lines, and change the store. `/shopping` at the PC is unchanged. | off |
+| Video controls | Shows the [Video tab](INTERFACE.md#the-video-tab) (macOS 14+ on a Mac): it plays videos started there and keeps the saved list. Off, `webui-window` (either setting) plays in the PC's video window. | off |
 
 #### TTS
 
@@ -131,7 +130,7 @@ Speech output sets up in the background (🔈 on the lower rule); replies are te
 |---|---|---|
 | TTS output | Reads replies aloud (`/tts`); never code blocks or tables. | off |
 | TTS source | `in-process` runs Kokoro inside the app (downloaded on first use); `http` uses a Kokoro-FastAPI server. | `in-process` |
-| TTS HTTP URL | The Kokoro-FastAPI base URL (`http://localhost:8880/v1`), for `http`. | empty |
+| TTS URL | The Kokoro-FastAPI base URL (`http://localhost:8880/v1`), for `http`. | empty |
 | TTS voice preview | The voice pickers speak the highlighted voice. | on |
 | TTS voice preset | Sets voice, second voice, mix and speed at once. Built in: `amanda`, `neon`, `richard`, `hunter`, `larry`, `jack`, `willow` ([Voice presets](COMMANDS.md#voice-presets)). | `neon` |
 | TTS voice | The Kokoro voice. | `af_heart` |
@@ -193,28 +192,19 @@ A model the app downloads and runs itself on llama.cpp's `llama-server`, on Wind
 The catalog, one row per model; the pane lists each build with its size.
 
 * **An id's suffix** is the quantization: none is UD-Q4_K_XL; `-q5`, `-q6`, `-q8` are UD-Q5_K_XL, UD-Q6_K_XL, UD-Q8_K_XL; `-bf16` is BF16; `-qat` is a QAT build at UD-Q4_K_XL.
-* **Builds:** the quantized ones are Unsloth's, the uncensored ones HauhauCS's, plus TrevorJS's Muse Glimmer.
+* **Builds:** the quantized ones are Unsloth's, the NVFP4 one esatapedico's. Uncensored builds come from `/hf`.
 
 | Model | Ids | Download | Drafter |
 |---|---|---|---|
 | Gemma 4 E2B | `gemma-4-e2b`, `-q5`, `-q6`, `-q8`, `-bf16` | 4.3–10.4 GB | MTP (file) |
-| Gemma 4 E2B Uncensored | `gemma-4-e2b-uncensored` (Q4_K_P) | 4.4 GB | — |
 | Gemma 4 E4B | `gemma-4-e4b`, `-q5`, `-q6`, `-q8`, `-bf16`, `-qat` | 5.3–16.1 GB | MTP (file) |
-| Gemma 4 E4B Uncensored | `gemma-4-e4b-uncensored` (Q4_K_P) | 6.4 GB | — |
 | Gemma 4 12B | `gemma-4-12b`, `-q5`, `-q6`, `-bf16`, `-qat` | 7.1–24.5 GB | MTP (file) |
-| Gemma 4 12B QAT Uncensored | `gemma-4-12b-qat-uncensored` (Q4_K_M) | 7.8 GB | MTP (file) |
 | Gemma 4 26B A4B | `gemma-4-26b-a4b`, `-q5`, `-q6`, `-qat` | 15.7–25 GB | MTP (file) |
-| Gemma 4 26B A4B QAT Uncensored | `gemma-4-26b-a4b-qat-uncensored` (Q4_K_M) | 18.2 GB | MTP (file) |
-| Gemma 4 26B A4B Uncensored | `gemma-4-26b-a4b-uncensored` (Q4_K_P), `-q5` (Q5_K_P), `-q6` (Q6_K_P) | 18.1–24 GB | — |
 | Gemma 4 31B | `gemma-4-31b`, `-q5`, `-qat` | 18.8–23.6 GB | MTP (file) |
-| Gemma 4 31B QAT Uncensored | `gemma-4-31b-qat-uncensored` (Q4_K_M) | 20.2 GB | MTP (file) |
 | Muse Glimmer 30B | `muse-glimmer-30b`, `-q5` | 19.6–25.5 GB | DFlash (file) |
-| Muse Glimmer 30B Uncensored | `muse-glimmer-30b-uncensored` (Q4_K_M) | 20.8 GB | — |
 | Qwen3.6 35B A3B | `qwen3.6-35b-a3b`, `-q5` | 23.3–27.5 GB | — |
-| Qwen3.6 35B A3B Uncensored | `qwen3.6-35b-a3b-uncensored` (Q4_K_P) | 24.3 GB | — |
 | Qwen3.8 27B | `qwen3.8-27b`, `-q5`, `-q6` | 18.5–26.2 GB | MTP (built in) |
 | Qwen3.8 27B NVFP4 (esatapedico) | `qwen3.8-27b-nvfp4-` and `very-low`, `compact-low`, `low`, `medium`, `mid-high`, `high`, `very-high` or `highest` | 15.8–24.1 GB | MTP (built in) |
-| Qwen3.8 27B Uncensored | `qwen3.8-27b-uncensored` (Q4_K_P), `-q5` (Q5_K_P) | 18.9–21.1 GB | MTP (built in) |
 
 **Drafter:** **MTP (file)** is a small file downloaded with the model; **MTP (built in)** is in the model's weights; **DFlash (file)** is a separate 1.6 GB drafter; **—** has none.
 
@@ -238,7 +228,7 @@ The catalog, one row per model; the pane lists each build with its size.
 * **NVFP4 builds** need the CUDA backend on an NVIDIA Blackwell GPU (RTX 50 series or newer); a Mac's catalog leaves them out.
 * **Downloads** are checked against Hugging Face's SHA-256; a stopped one resumes when you pick the model again.
 * **llama.cpp** downloads on first start (662 MB for CUDA, 39 MB Vulkan, 26 MB CPU, 17 MB Metal). If CUDA won't start under `auto`, the app tries Vulkan, unless the model itself can't be read.
-* **The server** listens on `127.0.0.1` only, with a fresh key, and stops when you pick another server ([LLM one local model](#llm)) or quit. One runs at a time, besides a `multi-server` botchat's or advisor's extras.
+* **The server** listens on `127.0.0.1` only, with a fresh key, and stops when you pick another server ([Model › One local model](#model)) or quit. One runs at a time, besides a `multi-server` botchat's or advisor's extras.
 * **Files** (under the home folder): weights in `models\llm\<id>\`, shared projectors and drafters in `models\llm\_shared\`, llama.cpp in `llama\`. `/about` shows them.
 * **Sampling** follows each model card: its thinking or no-thinking values, by `/reasoning`; `/sampling` overrides it.
 * **Memory:** a model needs roughly its download size in VRAM, plus the context, less the input embeddings llama.cpp keeps in system memory (large for Gemma 4 E2B and E4B and Qwen4). The 26B A4B and Qwen3.6 35B A3B (mixture-of-experts) run faster than their size suggests; E2B and E4B call tools less reliably.
@@ -250,7 +240,7 @@ Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama
 
 | Setting | What it does | Default |
 |---|---|---|
-| LLM servers | Your saved servers: URL, an optional name shown in `/server`, and an optional key, saved encrypted (Keychain on a Mac). Its scan rows add what answers on localhost, the local network, or both; nothing scans on its own. A server you use joins; a 401 asks for its key once, at the start too. Changing an address to another host drops its key. Removing the server in use clears *LLM URL* and *LLM model*; one a scan finds again rejoins keyless. | none |
+| LLM servers | Your saved servers: URL, an optional name shown in `/server`, and an optional key, saved encrypted (Keychain on a Mac). Its scan rows add what answers on localhost, the local network, or both; nothing scans on its own. A server you use joins; a 401 asks for its key once, at the start too. Changing an address to another host drops its key. Removing the server in use clears *Model › Server* and *Model › Model ID*; one a scan finds again rejoins keyless. | none |
 | LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
 | LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (llama.cpp's exact count; other servers fall back to `chars` on their own), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
 | LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
@@ -269,7 +259,7 @@ Until you set something, sampling is left to the server and the model.
   4. `*`'s Both
   5. the model card's values for the mode, while *LLM sampling cards* is on and the server is local (embedded, Docker or llama.cpp)
 * A blank row shows dim what would be sent and where from (`(from Both)`, `(from *)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
-* **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Gemma 4, Muse Glimmer and HauhauCS's Balanced builds are known. *apply card values* copies the card into Thinking and No thinking, asking first when it replaces yours.
+* **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Gemma 4 and Muse Glimmer are known. *apply card values* copies the card into Thinking and No thinking, asking first when it replaces yours.
 * **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off `*` lends nothing, and your values are kept.
 
 | Field | Accepts | Sent as | Servers that honor it |
@@ -309,23 +299,23 @@ The hosted APIs: Anthropic (with Claude Code), OpenAI, Gemini and OpenRouter.
 
 #### Anthropic
 
-Claude Code (for `/claude` and as a `/server` choice), then the Anthropic API.
+The Anthropic API, then Claude Code (for `/claude` and as a `/server` choice).
 
 | Setting | What it does | Default |
 |---|---|---|
-| Claude Code executable | The Claude Code CLI, for `/claude` and the Claude Code server. Blank looks on the PATH, then in `%USERPROFILE%\.local\bin` (`~/.local/bin` on a Mac); the band shows the one it finds. | empty (auto) |
-| Claude Code server enabled | Offers Claude Code on `/server` while it is found. | off |
-| Claude Code command permissions | What `/claude` may do: `read-only` (read, search, web) or `read-write` (file edits too, no commands), in the working directory, outside the app's sandbox and approvals. | `read-only` |
-| Claude Code command model | `/claude`'s `--model`: Claude Code's default, `fable`, `opus`, `sonnet`, `haiku`, or *Other…*. | empty (Claude Code's default) |
-| Claude Code command effort | `/claude`'s `--effort`: Claude Code's default, `low`, `medium`, `high`, `xhigh` or `max`. | empty (Claude Code's default) |
 | Anthropic API enabled | Offers the Anthropic API on `/server` while a key is set. | off |
 | Anthropic API key | Your Anthropic key (`sk-ant-…`), saved encrypted; an empty entry clears it. | empty |
 | Anthropic API max tokens | The output cap per request, thinking included (1,024–128,000). | 32,000 |
 | Anthropic API prompt caching | Uses Anthropic's prompt cache, so each request re-reads the last one's content cheaply. | on |
+| Claude Code executable | The Claude Code CLI, for `/claude` and the Claude Code server. Blank looks on the PATH, then in `%USERPROFILE%\.local\bin` (`~/.local/bin` on a Mac); the band shows the one it finds. | empty (auto) |
+| Claude Code server enabled | Offers Claude Code on `/server` while it is found. | off |
+| Permissions | What `/claude` may do: `read-only` (read, search, web) or `read-write` (file edits too, no commands), in the working directory, outside the app's sandbox and approvals. | `read-only` |
+| Model | `/claude`'s `--model`: Claude Code's default, `fable`, `opus`, `sonnet`, `haiku`, or *Other…*. | empty (Claude Code's default) |
+| Effort | `/claude`'s `--effort`: Claude Code's default, `low`, `medium`, `high`, `xhigh` or `max`. | empty (Claude Code's default) |
 
 **The Anthropic API** is the **Anthropic API** row in `/server`, with the account's models.
 * Every message is billed to the key's account; the key goes only to Anthropic.
-* *LLM reasoning* `low` to `xhigh` turns on thinking at that effort; `none` turns it off where the model allows.
+* *Model › Reasoning* `low` to `xhigh` turns on thinking at that effort; `none` turns it off where the model allows.
 * `/usage` adds *Cache* and *Cost* rows (an estimate at list price).
 
 **Claude Code** is last in `/server` (or `/server claude-code`), with `fable`, `opus`, `sonnet` and `haiku`.
@@ -349,8 +339,8 @@ The OpenAI API as a `/server` choice, over the Responses API (nothing is stored 
 
 **The OpenAI API** is the **OpenAI API** row in `/server`, with the account's chat models, newest first.
 * Every message is billed to the key's account; the key goes only to api.openai.com.
-* *LLM reasoning* is sent as the reasoning effort; the thinking shows as OpenAI's summary.
-* *LLM sampling* is not sent; *LLM context length* sets the window the app counts.
+* *Model › Reasoning* is sent as the reasoning effort; the thinking shows as OpenAI's summary.
+* *LLM sampling* is not sent; *Model › Context length* sets the window the app counts.
 * `/usage` adds *Cache* and *Cost* rows (an estimate at list price).
 
 #### Gemini
@@ -365,7 +355,7 @@ Google's Gemini API as a `/server` choice, over its Interactions API (nothing is
 **Gemini** is the **Google Gemini** row in `/server`, the newest Flash model first.
 * Every message is billed to the key's project; the key goes only to generativelanguage.googleapis.com.
 * With an unpaid key Google may use prompts and replies to improve its products, and reviewers may read them. Paid or not, Google keeps them 55 days to check for abuse.
-* *LLM reasoning* is sent as the thinking level, and the thinking shows as Google's summary. *LLM sampling* is not sent.
+* *Model › Reasoning* is sent as the thinking level, and the thinking shows as Google's summary. *LLM sampling* is not sent.
 * Type `https://generativelanguage.googleapis.com/v1beta` in `/server` for the preview models. Google advises 10 to 20 tools; `/tools` turns families off.
 
 #### OpenRouter
@@ -379,7 +369,7 @@ OpenRouter as a `/server` choice: one key for many providers' models.
 
 **OpenRouter** is the **OpenRouter** row in `/server`, with the models that take tools; `openrouter/auto` first. `/model` shows each model's price and window.
 * Every message is billed to the key's account; the key goes only to openrouter.ai. OpenRouter keeps no prompt or reply unless your account turns logging on; the model's provider gets the messages.
-* While private, only providers that keep no data are used. *LLM reasoning* is sent as the reasoning effort.
+* While private, only providers that keep no data are used. *Model › Reasoning* is sent as the reasoning effort.
 * *LLM sampling* sends only the model's own `/sampling` tab, never the all-models one. `/usage`'s *Cost* row is the account's own figure.
 
 ### Agents
@@ -392,14 +382,14 @@ Other profiles this one consults, each in a role you give it: `neon_advisor` for
 |---|---|---|
 | Advisors enabled | Offers the model `neon_advisor` while the list holds an advisor. `/advisor` works either way. | off |
 | Advisor list | The advisors: profiles the model can ask, each with a role and when to ask it. *+ Add an advisor…* adds a profile, *+ New advisor from a template…* makes one; Enter on one changes it, switches to it or removes it; Space switches one off, keeping it, until it's back on. | empty |
-| Advisor context | What the model's calls send: `brief` (the question and context) or `recent` (the last 10 messages too). `/advisor` always sends the last 10. A gap review or code audit pass sends only the question and context. | `brief` |
-| Advisor max calls per turn | The most advisor calls one reply may make (1–10). | 2 |
-| Advisor max tool iterations | Tool round trips an advisor may make before answering (0–10; 0 is text only). | 4 |
-| Advisor confirm | Each call waits for your yes; headless refuses them unless `--allow advisor`. | off |
-| Advisor thread length | Earlier questions and answers each advisor remembers (1–50); `/new` starts over. | 10 |
-| Advisor embedded mode | An advisor on another embedded model: `parent-server` answers on the running model; `multi-server` runs an extra `llama-server` for its model. | `parent-server` |
+| Context | What the model's calls send: `brief` (the question and context) or `recent` (the last 10 messages too). `/advisor` always sends the last 10. A gap review or code audit pass sends only the question and context. | `brief` |
+| Max calls per turn | The most advisor calls one reply may make (1–10). | 2 |
+| Max tool iterations | Tool round trips an advisor may make before answering (0–10; 0 is text only). | 4 |
+| Confirm | Each call waits for your yes; headless refuses them unless `--allow advisor`. | off |
+| Thread length | Earlier questions and answers each advisor remembers (1–50); `/new` starts over. | 10 |
+| Embedded mode | An advisor on another embedded model: `parent-server` answers on the running model; `multi-server` runs an extra `llama-server` for its model. | `parent-server` |
 
-* **Servers:** a blank *LLM URL* in the advisor's profile borrows this chat's server. An embedded advisor needs *Embedded servers enabled*.
+* **Servers:** a blank *Model › Server* in the advisor's profile borrows this chat's server. An embedded advisor needs *Embedded servers enabled*.
 * **On the Claude Code server** each advisor runs its own `claude` process, until the conversation ends or this chat's server or model changes; the next question resumes it, except in a gap review or code audit pass, which starts afresh.
 
 #### Plans
@@ -409,28 +399,28 @@ A plan's size limit, then gap reviews, code audits and the Ralph loop: jobs the 
 | Setting | What it does | Default |
 |---|---|---|
 | Plan size limit | The most characters a plan should take (10,000–80,000). The model is asked to keep under it, a gap review trims past it, and a Ralph pass sends the whole plan up to 1.2× this. | 20,000 |
-| Gap review max passes | The most passes [plan mode](COMMANDS.md#plan-mode)'s **Close gaps…** review runs (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/plan gaps` overrides it. | 50 |
-| Gap review clean streak | Passes in a row with no gaps that end the review (1–5); a lower pass limit lowers it. `/plan gaps confirm` needs at least 2. | 1 |
-| Gap review ask user | Whether a pass may use `ask_user`, `camera_capture` and `screen_capture`. Off, or without `ask_user` (headless), a call only you can make goes into `## Risks`. | on |
-| Gap review stop tone | Rung when a review stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
-| Code audit max passes | The most passes a [code audit](COMMANDS.md#code-audit) runs before its done pane (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/code-audit` overrides it. | 50 |
-| Code audit clean streak | Passes in a row finding nothing new that end an audit (1–5). A pass after a clean one reads unread files first; `/code-audit confirm` needs at least 2. | 1 |
-| Code audit low keeps streak | On, a pass that changed only low findings (or a finding's line, fix or evidence) still counts toward *Code audit clean streak*. Medium or higher, a retraction or new detail restarts it. | off |
-| Code audit ask user | Whether a pass may ask you, take a photo or capture the screen. Off, or without `ask_user`, a question only you can answer goes in the report's Open questions. | on |
-| Code audit focus | What a `/code-audit` naming none covers: security, correctness, performance, maintainability and tests; at least one stays ticked. | all |
-| Code audit web research | Gives passes `web_search`, `web_fetch` and `web_links`. Off by default: audited code may carry instructions that send code out. Off, an advisor asked in a pass gets none either. | off |
-| Code audit pass tool calls | Tool calls a pass is asked to report within (0–500; 0 is no budget). Guidance, not a cut-off: the next pass reads what one leaves. A lower *LLM max tool iterations* is named instead. | 40 |
-| Code audit stop tone | Rung when an audit stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
+| Max passes | The most passes [plan mode](COMMANDS.md#plan-mode)'s **Close gaps…** review runs (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/plan gaps` overrides it. | 50 |
+| Clean streak | Passes in a row with no gaps that end the review (1–5); a lower pass limit lowers it. `/plan gaps confirm` needs at least 2. | 1 |
+| Ask user | Whether a pass may use `ask_user`, `camera_capture` and `screen_capture`. Off, or without `ask_user` (headless), a call only you can make goes into `## Risks`. | on |
+| Stop tone | Rung when a review stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
+| Max passes | The most passes a [code audit](COMMANDS.md#code-audit) runs before its done pane (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/code-audit` overrides it. | 50 |
+| Clean streak | Passes in a row finding nothing new that end an audit (1–5). A pass after a clean one reads unread files first; `/code-audit confirm` needs at least 2. | 1 |
+| Low keeps streak | On, a pass that changed only low findings (or a finding's line, fix or evidence) still counts toward *Clean streak*. Medium or higher, a retraction or new detail restarts it. | off |
+| Ask user | Whether a pass may ask you, take a photo or capture the screen. Off, or without `ask_user`, a question only you can answer goes in the report's Open questions. | on |
+| Focus | What a `/code-audit` naming none covers: security, correctness, performance, maintainability and tests; at least one stays ticked. | all |
+| Web research | Gives passes `web_search`, `web_fetch` and `web_links`. Off by default: audited code may carry instructions that send code out. Off, an advisor asked in a pass gets none either. | off |
+| Pass tool calls | Tool calls a pass is asked to report within (0–500; 0 is no budget). Guidance, not a cut-off: the next pass reads what one leaves. A lower *Model › Max tool iterations* is named instead. | 40 |
+| Stop tone | Rung when an audit stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
 | Confirm focus by change | On, a pass after a clean one looks hardest at what the last change touched, in gap reviews and code audits alike; off, it takes the next area in turn. Read when a review or audit starts. | off |
-| Ralph loop reviewer | Who reviews a [Ralph loop](COMMANDS.md#ralph-loop) step once its check passes: `off`, `model` (one request), `advisor` (the first, its thread untouched) or `any` (an advisor if offered, else the model). A fail unticks the step. | `any` |
-| Ralph loop checkpoint | Asks Keep, Redo, View or Stop after every N steps that stand (0–20; 0 is off). Only with it on may a pass, or the reviewer's `needs_user`, ask you; a `By hand:` step asks either way. | 0 (off) |
-| Ralph loop max passes | The most passes a loop runs (0–200; 0 is three a step, plus one for the final check's fix). A count on `/plan ralph` overrides it. | 0 (three a step) |
-| Ralph loop max step passes | The most passes one step may take before the loop stops (1–20). | 4 |
-| Ralph loop check timeout | Seconds a check command may run before it's stopped and the step unticked (30–3600). | 600 |
-| Ralph loop token budget | Tokens a loop may spend, passes and reviews together (0 is no budget). | 0 (none) |
-| Ralph loop stop tone | Rung when a loop stops on its own (done, blocked, stalled…) or a step waits for your check, never on Esc: silent, chime, bell, beep or alarm. | silent |
+| Reviewer | Who reviews a [Ralph loop](COMMANDS.md#ralph-loop) step once its check passes: `off`, `model` (one request), `advisor` (the first, its thread untouched) or `any` (an advisor if offered, else the model). A fail unticks the step. | `any` |
+| Checkpoint | Asks Keep, Redo, View or Stop after every N steps that stand (0–20; 0 is off). Only with it on may a pass, or the reviewer's `needs_user`, ask you; a `By hand:` step asks either way. | 0 (off) |
+| Max passes | The most passes a loop runs (0–200; 0 is three a step, plus one for the final check's fix). A count on `/plan ralph` overrides it. | 0 (three a step) |
+| Max step passes | The most passes one step may take before the loop stops (1–20). | 4 |
+| Check timeout | Seconds a check command may run before it's stopped and the step unticked (30–3600). | 600 |
+| Token budget | Tokens a loop may spend, passes and reviews together (0 is no budget). | 0 (none) |
+| Stop tone | Rung when a loop stops on its own (done, blocked, stalled…) or a step waits for your check, never on Esc: silent, chime, bell, beep or alarm. | silent |
 
-### Botchat
+#### Botchat
 
 What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations).
 
@@ -439,7 +429,7 @@ What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations)
 | Botchat servers | `single`: every bot uses this profile's server, model and reasoning. `multi`: each uses its own profile's (a blank URL borrows this one's server). | `single` |
 | Botchat embedded mode | Under `multi`, bots on another embedded model: `parent-server` shares the running model; `multi-server` runs one more `llama-server` per model (more memory). | `parent-server` |
 | Botchat stop extra servers | Stops the bots' `multi-server` extras when the chat ends (never an advisor's). Off, they run until `/botchat --kill`, *Embedded idle unload*, or you quit. | on |
-| Botchat limited workflows | The installed workflows the bots draw with (a checklist); needs *ComfyUI tools* and a *ComfyUI URL*. None ticked: no pictures. | none |
+| Botchat limited workflows | The installed workflows the bots draw with (a checklist); needs *ComfyUI tools* and a *ComfyUI › URL*. None ticked: no pictures. | none |
 | Botchat image mode | `automatic`: the app writes a prompt from each reply and draws it. `autonomous`: the bots get `generate_image` ([Botchat pictures](#botchat-pictures)). | `autonomous` |
 | Botchat rework source | What a rework may start from: the `latest` picture, or any of the last 8 (`chat-history`). Needs an image → image workflow. | `latest` |
 | Botchat image async | On: the next bot speaks while a picture renders. Off: each reply waits for its picture. | on |
@@ -453,7 +443,7 @@ What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations)
 | Botchat camera | Each bot turn gets a fresh camera picture of you, kept in memory only. Needs models that read images, and it stays off when the app knows the model can't; never for a chat started from the Web UI. | off |
 | Botchat recent context | Tells every bot the last 10 messages from before `/botchat`, so the topic can point at them. | off |
 
-#### Botchat pictures
+##### Botchat pictures
 
 * **Workflows:** those ticked in *Botchat limited workflows*. Text → image ones draw new pictures; image → image ones rework the chat's.
 * **`automatic`:** after each reply the model writes an image prompt and the app draws it; bots get no tool. With *Botchat limited skills* ticked, the prompt writer may load a skill first ("use the pony-prompts skill for pictures").
@@ -569,40 +559,40 @@ The tools most profiles use, and the pane's own options.
 | Setting | What it does | Default |
 |---|---|---|
 | Web tools | Offers `web_search`, `web_fetch`, `open_url`, `web_links`, `web_save_link` and `download_file`; the link tools read and change the profile's links ([Web](TOOLS.md#web)). | off |
-| Web browser mode | `auto`: HTTP, falling back to a headless browser for a blocked or empty page. `http`: never falls back. `browser`: the browser for every page but a PDF (over HTTP). | `auto` |
-| Web browser path | The Chromium-based browser for headless fetches and for making, reading and editing PDFs. Empty finds Edge, Chrome or Brave (on a Mac, Chromium too, in `/Applications`). | empty (found) |
-| Web browser botcheck window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
-| Web browser home page | Where the Browser window's home button and a bare `/browser` go: an address (`example.com`, `localhost:3000`), or empty for a blank page. | empty |
-| Web browser privacy | `keep-history` keeps the Browser window's visited pages for its history menu; `clear-history` clears them on close. Cookies and sign-ins stay (`/browser clear all` removes them). | `clear-history` |
-| Web browser open | Where `open_url` links go: `default-browser`, `browser-window` (the app's Browser window, one page at a time; else the default browser), or `browser-control` (the window, and the model drives it: [TOOLS.md](TOOLS.md#driving-the-browser-window)). A YouTube link follows *YouTube open links in*. | `browser-window` |
-| Web browser network mode | Where a fetch may reach: `internet` (public addresses), `lan` (the app's computer and the LAN, its adapters' prefixes included) or `both`. Under `browser-control`, a local page asks instead ([TOOLS.md](TOOLS.md#driving-the-browser-window)). | `internet` |
-| Web search method | `metasearch` (built in: asks the engines in *Web metasearch engines*, never opens a bot check, skips an engine that refuses) or `searxng`. A profile keeps its saved method; the old `duckduckgo` reads as `metasearch`. | `metasearch` |
-| Web search max results | Hits per search (1–20). | 20 |
-| Web metasearch engines | Which engines `metasearch` asks: Bing, Brave, DuckDuckGo, Startpage and Wikipedia. With none on, a search asks nobody; only some filter by date ([`since`](TOOLS.md#web)). | all |
-| Web metasearch safe search | The filter `metasearch` asks for: `off`, `moderate` or `strict`. It reaches Bing, Brave and Startpage, and can't change DuckDuckGo's own default. | `off` |
-| Web metasearch Brave API key | A [Brave Search API](https://brave.com/search/api/) key. While set, Brave is asked through its API instead of its results page; searches count against your Brave plan. Saved encrypted. | empty |
-| Web SearXNG URL | The SearXNG instance, for `searxng`. With no usable address, `searxng` uses the metasearch. | empty |
-| Web download max (MB) | The largest file `download_file` saves (1–102,400). | 50 |
+| Browser mode | `auto`: HTTP, falling back to a headless browser for a blocked or empty page. `http`: never falls back. `browser`: the browser for every page but a PDF (over HTTP). | `auto` |
+| Browser path | The Chromium-based browser for headless fetches and for making, reading and editing PDFs. Empty finds Edge, Chrome or Brave (on a Mac, Chromium too, in `/Applications`). | empty (found) |
+| Browser botcheck window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
+| Browser home page | Where the Browser window's home button and a bare `/browser` go: an address (`example.com`, `localhost:3000`), or empty for a blank page. | empty |
+| Browser privacy | `keep-history` keeps the Browser window's visited pages for its history menu; `clear-history` clears them on close. Cookies and sign-ins stay (`/browser clear all` removes them). | `clear-history` |
+| Browser open | Where `open_url` links go: `default-browser`, `browser-window` (the app's Browser window, one page at a time; else the default browser), or `browser-control` (the window, and the model drives it: [TOOLS.md](TOOLS.md#driving-the-browser-window)). A YouTube link follows *YouTube › Open links in*. | `browser-window` |
+| Browser network mode | Where a fetch may reach: `internet` (public addresses), `lan` (the app's computer and the LAN, its adapters' prefixes included) or `both`. Under `browser-control`, a local page asks instead ([TOOLS.md](TOOLS.md#driving-the-browser-window)). | `internet` |
+| Search method | `metasearch` (built in: asks the engines in *Metasearch engines*, never opens a bot check, skips an engine that refuses) or `searxng`. A profile keeps its saved method; the old `duckduckgo` reads as `metasearch`. | `metasearch` |
+| Search max results | Hits per search (1–20). | 20 |
+| Metasearch engines | Which engines `metasearch` asks: Bing, Brave, DuckDuckGo, Startpage and Wikipedia. With none on, a search asks nobody; only some filter by date ([`since`](TOOLS.md#web)). | all |
+| Metasearch safe search | The filter `metasearch` asks for: `off`, `moderate` or `strict`. It reaches Bing, Brave and Startpage, and can't change DuckDuckGo's own default. | `off` |
+| Metasearch Brave API key | A [Brave Search API](https://brave.com/search/api/) key. While set, Brave is asked through its API instead of its results page; searches count against your Brave plan. Saved encrypted. | empty |
+| SearXNG URL | The SearXNG instance, for `searxng`. With no usable address, `searxng` uses the metasearch. | empty |
+| Download max (MB) | The largest file `download_file` saves (1–102,400). | 50 |
 
 #### Shell
 
 | Setting | What it does | Default |
 |---|---|---|
 | Shell policy | How the model may run shell commands: `off` (no shell tools), `ask` (anything not on the allowed list asks first) or `yolo` (runs unasked; the shell police still checks). See [Shell guards](#shell-guards). | `off` |
-| Shell allowed commands | Command prefixes allowed for good (`git status`, `dotnet build`); *Allow … always* or the list's add row adds one, never a script. Entries that aren't commands are dropped as the profile loads; the list also shows this session's allows ([Pane keys](INTERFACE.md#pane-keys)). | empty |
-| Shell police | `patrol` refuses a command, script or process input naming a path outside the working directory or a [trusted file](TOOLS.md#shell). `detective` (Windows only, [Mac](MAC.md#shell-isolation)) also watches the programs a command starts and stops it when one breaks the rules; a tripwire that may miss. `off` asks first, and stops every check. Its *jurisdiction* row turns off the forbidden strings, the project file, database commands or admin commands. | `patrol` |
-| Shell police jurisdiction | What the police checks: outside and [trusted paths](TOOLS.md#shell), required for police; forbidden strings, the project file, database commands and admin commands each on or off. Project file off lets the model manage `NEON.md`/`AGENTS.md`/`CLAUDE.md`: the shell may name it and the file tools write it unasked. `/shell police project\|strings\|databases\|admin on\|off` sets one. | `all 5` |
-| Shell police forbidden | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. Checked only while *Shell police jurisdiction* has them on. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
-| Shell isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | 🦋 unisolated |
-| Shell isolation network | What an isolated command may reach: 🧱 `none`, 🌍 `internet`, 🏡 `lan` or 🌉 `both`; `/shell isolation network <word>` sets it. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
-| Shell isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Add one by pasting its path, `b` to browse, or `/shell readfolders <folder>`. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. One that isn't there is skipped with a notice. | none |
-| Shell prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
-| Shell default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
-| Shell default timeout (s) | How long a foreground command without its own `timeout` may run (1–3600). | 180 |
-| Shell max timeout (s) | The longest any foreground command may run (10–3600). | 600 |
-| Shell output max chars | The output one result carries (2000–500000). Past it, the start and end are kept and the whole text goes to the working directory's `.neon\shell\<id>.log`. | 30000 |
-| Shell code languages | What `execute_code` may run: `powershell`, `python` and `node`, each when its interpreter is found. | all three |
-| Shell code default timeout (s) | How long a script without its own `timeout` may run (1–3600). | 300 |
+| Allowed commands | Command prefixes allowed for good (`git status`, `dotnet build`); *Allow … always* or the list's add row adds one, never a script. Entries that aren't commands are dropped as the profile loads; the list also shows this session's allows ([Pane keys](INTERFACE.md#pane-keys)). | empty |
+| Police | `patrol` refuses a command, script or process input naming a path outside the working directory or a [trusted file](TOOLS.md#shell). `detective` (Windows only, [Mac](MAC.md#shell-isolation)) also watches the programs a command starts and stops it when one breaks the rules; a tripwire that may miss. `off` asks first, and stops every check. Its *jurisdiction* row turns off the forbidden strings, the project file, database commands or admin commands. | `patrol` |
+| Police jurisdiction | What the police checks: outside and [trusted paths](TOOLS.md#shell), required for police; forbidden strings, the project file, database commands and admin commands each on or off. Project file off lets the model manage `NEON.md`/`AGENTS.md`/`CLAUDE.md`: the shell may name it and the file tools write it unasked. `/shell police project\|strings\|databases\|admin on\|off` sets one. | `all 5` |
+| Police forbidden | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. Checked only while *Police jurisdiction* has them on. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
+| Isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | 🦋 unisolated |
+| Isolation network | What an isolated command may reach: 🧱 `none`, 🌍 `internet`, 🏡 `lan` or 🌉 `both`; `/shell isolation network <word>` sets it. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
+| Isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Add one by pasting its path, `b` to browse, or `/shell readfolders <folder>`. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. One that isn't there is skipped with a notice. | none |
+| Prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
+| Default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
+| Default timeout (s) | How long a foreground command without its own `timeout` may run (1–3600). | 180 |
+| Max timeout (s) | The longest any foreground command may run (10–3600). | 600 |
+| Output max chars | The output one result carries (2000–500000). Past it, the start and end are kept and the whole text goes to the working directory's `.neon\shell\<id>.log`. | 30000 |
+| Code languages | What `execute_code` may run: `powershell`, `python` and `node`, each when its interpreter is found. | all three |
+| Code default timeout (s) | How long a script without its own `timeout` may run (1–3600). | 300 |
 
 ##### Shell guards
 
@@ -625,7 +615,7 @@ The tools most profiles use, and the pane's own options.
 * **The working folder:** `cmd` runs a program there only by its path (`.\build.bat`), as PowerShell does, never by its bare name.
 * **Every command in the line** must be allowed: each part of a pipe or `&&` chain, and each command a substitution runs. A substitution the app can't read always asks.
 * **Path police:** refuses an absolute path (`C:\…`, a UNC share, `/etc/hosts`), a `..` that climbs out, `~` or a folder variable (`%USERPROFILE%`, `$HOME`, `!TEMP!`), named or read by call (`os.environ['TEMP']`, `Env:TEMP`), in switches and URLs too. The transcript shows 👮.
-* **What the police sees:** only the text written, not what runs, so a computed path gets past it. With *Shell police* at `detective` (Windows only), the programs a command starts are read too, as a tripwire that may miss. `--no-police` and `NEONSIDEKICK_SHELL_POLICE` override it; `--yolo` doesn't.
+* **What the police sees:** only the text written, not what runs, so a computed path gets past it. With *Police* at `detective` (Windows only), the programs a command starts are read too, as a tripwire that may miss. `--no-police` and `NEONSIDEKICK_SHELL_POLICE` override it; `--yolo` doesn't.
 * **Forbidden strings:** while the police is on and they're in its jurisdiction, a line holding a listed string is refused, even under `yolo` and even when it only searches for it. Case is ignored and runs of spaces count as one (`rm -rf` catches `RM   -RF`). A tripwire, not a sandbox.
   * **The starter list:** actions that do harm anywhere, such as `reset --hard`, `push --force`, `| iex` and `.ssh/id_`; on Windows also `Format-Volume` and `diskpart`, on a Mac `diskutil erase` and `dump-keychain`.
   * **Stricter entries you can add:** `rm -rf`, `Remove-Item -Recurse -Force`, `git clean`, `taskkill /f`, upload sites (`pastebin.com`, `ngrok`), and on a Mac `osascript` or `.zshrc`.
@@ -641,7 +631,7 @@ The tools most profiles use, and the pane's own options.
 ##### Shell isolation
 
 * **What it covers:** `run_command` and its background runs, `execute_code`, `/cmd` and the Ralph loop's checks, whatever the server. MCP servers and `/claude` aren't isolated; `/claude` leaves out the project's settings while it's on.
-* **What a command may do:** write only under the working directory; read Windows' own folders, most of Program Files and *Shell isolation read folders*; no local servers ([a Mac's differ](MAC.md#shell-isolation)), no Docker. The model is told, and each result says `isolated`.
+* **What a command may do:** write only under the working directory; read Windows' own folders, most of Program Files and *Isolation read folders*; no local servers ([a Mac's differ](MAC.md#shell-isolation)), no Docker. The model is told, and each result says `isolated`.
 * **Your files' permissions:** isolation gives the shell its own permission entry on every file in the working directory, and takes it out when you turn it off or move away. While *Shell policy* is `off`, it adds and removes nothing. Turn it off before uninstalling or going back to an older version.
 * **The working directory:** must be local, and not a drive's root, your user folder or the app's own files. Nothing above it is reachable, so make it the project's root.
 * **Drives without permissions** (FAT32 or exFAT sticks and cards) are open to isolated commands, as to every program.
@@ -659,8 +649,8 @@ The tools most profiles use, and the pane's own options.
 |---|---|---|
 | Timer tools | Offers `start_timer`, `stop_timer` and `list_timers`. Off, the prompt drops the timer sentence; `/timer` and running timers keep working. `/tools timers` opens its on/off page. | off |
 | Timer tone | What a timer rings at each repeat until silenced or stopped, mid-reply too: `silent`, `chime`, `bell`, `beep` or `alarm`. For `/timer`'s and the model's timers, even with *Timer tools* off; never a stopwatch or on the Web UI. The picker plays each. | silent |
-| Timer command priority | How a timer's prompt (`/timer … -- <prompt>`) goes when it ends. `queue-bypass`: at the idle line, whatever *Queue mode* says. `queue-honor`: queued as a typed message, so `manual` holds it and *Queue cancel mode* applies. | queue-bypass |
-| Timer loop priority | A timer's prompt that ends during a Ralph loop, gap review, code audit or `/loop`. `loop-wait`: sent when the run ends. `loop-pause`: sent at once, pausing the run; a `/loop` ends after its pass. | loop-wait |
+| Command priority | How a timer's prompt (`/timer … -- <prompt>`) goes when it ends. `queue-bypass`: at the idle line, whatever *Queue mode* says. `queue-honor`: queued as a typed message, so `manual` holds it and *Queue cancel mode* applies. | queue-bypass |
+| Loop priority | A timer's prompt that ends during a Ralph loop, gap review, code audit or `/loop`. `loop-wait`: sent when the run ends. `loop-pause`: sent at once, pausing the run; a `/loop` ends after its pass. | loop-wait |
 
 #### Skills
 
@@ -684,8 +674,8 @@ Reflection, installing and trust are on [`/skills`](#skills-settings-skills).
 |---|---|---|
 | Ask user | Offers `ask_user`: questions you answer in the app, by choice or in your own words. `/ask` switches it; `/tools ask` and the toolbar's 🙋 open its on/off page. | on |
 | Ask repeat guard | On, the same questions with the same choices, asked again in one reply after you declined them, aren't shown; the model is told you declined. | off |
-| Ask max questions | Questions per call (1–10). | 10 |
-| Ask max choices per question | Options per question (2–15). | 10 |
+| Max questions | Questions per call (1–10). | 10 |
+| Max choices per question | Options per question (2–15). | 10 |
 
 #### Help
 
@@ -699,9 +689,9 @@ Reflection, installing and trust are on [`/skills`](#skills-settings-skills).
 |---|---|---|
 | $-mention enabled | `$` and part of a name lists the tools the next turn offers; a pick writes `$name`. | on |
 | Tool collapse count | A run of more tool calls than this folds to one summary line (0–100; 0 never folds). | 2 |
-| Code collapse count | A finished code block longer than this folds to its label (0–100; 0 never folds). Needs *Transcript markdown*. | 20 |
+| Code collapse count | A finished code block longer than this folds to its label (0–100; 0 never folds). Needs *Chat › Show markdown*. | 20 |
 | Show file diffs | A file edit shows its diff under its line, added lines on green, removed on red. The model's result is the same. | on |
-| Diff max lines | The most rows of an edit's diff shown (0–500; 0 shows the header line alone). | 10 |
+| Edit diff max lines | The most rows of an edit's diff shown (0–500; 0 shows the header line alone). | 10 |
 | Diff collapse count | A diff longer than this folds once its tool run ends (0–500; 0 never folds). | 10 |
 
 To open a folded block or diff: click it, Ctrl+O, **⤡** or `/expand`.
@@ -715,30 +705,30 @@ The file tools and the places beyond the working directory they reach.
 | Setting | What it does | Default |
 |---|---|---|
 | File tools | Offers the sandboxed file tools (read, write, patch, search, move, copy, zip, read_pdf, read_office, convert_to_docx, convert_to_xlsx, convert_to_pdf, pdf_edit…), which reach only the working directory. A query's `to` needs it, with `convert_to_xlsx` on. | off |
-| File deletes to Recycle bin | Sends deletes to the Recycle bin (*File deletes to Trash* on a Mac): `delete` (in a private conversation, *Private deletes*), `/undo`, `/rewind … files`, the picture windows, *ComfyUI workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/render`, `/ha stills purge`). | on |
-| File checkpoints | Keeps what the file tools change each turn, so `/undo` and `/rewind … files` can put it back ([what's covered](TOOLS.md#undoing-file-changes)). Turned off, kept ones can still be undone. | on |
-| File checkpoints keep (days) | Checkpoints older than this are cleared when the profile loads (startup or a switch; 0–3650; 0 clears none by age). A gone working folder's are kept as long. | 90 |
-| File checkpoints max (MB) | The most one working folder's checkpoints may hold (100–102400); the oldest go first, the newest always stays. | 2,048 |
-| File checkpoints per file (MB) | The largest file a checkpoint keeps (1–2048); a bigger one is still changed but can't be put back. | 64 |
-| File /tree max entries | The most entries ⊞ expand all opens in `/tree` and `/vault`, and the text tree prints where there is no pane (1–10000). | 500 |
-| File /tree show sizes | `/tree` and `/vault` show each file's size. | on |
-| File @-mention folder mode | Picking a folder from the `@` list: `remain` opens it in the list; `apply` writes `@folder/` and closes it. | `remain` |
-| File browser/tree mode | `hide-hidden` leaves hidden, system and dot entries out of the folder browsers and `/tree`; `show-hidden` lists them. | `show-hidden` |
-| File view image max images | Pictures one `view_image` call loads, and pages one `read_pdf` call with pictures draws (1–100). | 10 |
-| File search max results | The most rows one `search_files` or `unc_search` call returns (1–5000). | 200 |
+| Delete to Recycle bin | Sends deletes to the Recycle bin (*Delete to Trash* on a Mac): `delete` (in a private conversation, *Private deletes*), `/undo`, `/rewind … files`, the picture windows, *ComfyUI › Workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/render`, `/ha stills purge`). | on |
+| Checkpoints | Keeps what the file tools change each turn, so `/undo` and `/rewind … files` can put it back ([what's covered](TOOLS.md#undoing-file-changes)). Turned off, kept ones can still be undone. | on |
+| Checkpoints keep (days) | Checkpoints older than this are cleared when the profile loads (startup or a switch; 0–3650; 0 clears none by age). A gone working folder's are kept as long. | 90 |
+| Checkpoints max (MB) | The most one working folder's checkpoints may hold (100–102400); the oldest go first, the newest always stays. | 2,048 |
+| Checkpoints per file (MB) | The largest file a checkpoint keeps (1–2048); a bigger one is still changed but can't be put back. | 64 |
+| Hidden files | `hide-hidden` leaves hidden, system and dot entries out of the folder browsers and `/tree`; `show-hidden` lists them. | `show-hidden` |
+| Tree max entries | The most entries ⊞ expand all opens in `/tree` and `/vault`, and the text tree prints where there is no pane (1–10000). | 500 |
+| Tree show sizes | `/tree` and `/vault` show each file's size. | on |
+| @-mention folder mode | Picking a folder from the `@` list: `remain` opens it in the list; `apply` writes `@folder/` and closes it. | `remain` |
+| Max view image | Pictures one `view_image` call loads, and pages one `read_pdf` call with pictures draws (1–100). | 10 |
+| Max search results | The most rows one `search_files` or `unc_search` call returns (1–5000). | 200 |
 | Draft editor | The program `/draft` opens (`code --wait`, `notepad`…); it must wait for the file to close. Works with *File tools* off. | empty (the system's editor for `.txt` files) |
 
-What *File deletes to Recycle bin* can't send to the bin is gone for good: a file on a share or removable drive (a purge there asks first), one too big for the bin, and a command's or script's deletes.
+What *Delete to Recycle bin* can't send to the bin is gone for good: a file on a share or removable drive (a purge there asks first), one too big for the bin, and a command's or script's deletes.
 
 #### Image
 
 | Setting | What it does | Default |
 |---|---|---|
 | Image tools | Offers `view_image`, `image_info`, `image_edit` and `set_splash_image` (with or without *File tools*), over pictures in the working directory and the profile's `images` folder; with a browser found, `render_picture`, `render_chart` and `render_collage` too. | off |
-| Image edit quality | The JPEG (or JPEG XL, HEIF) quality `image_edit` uses when the model gives none (1–100). A Mac writes no JPEG XL. | 90 |
-| Image edit metadata | Metadata `image_edit` keeps: `none`, `basic` (author, date taken, camera…) or `all` (basic plus GPS position). | `none` |
-| Image edit mode | `beside-original` writes an edit to a new file beside the source; `overwrite-original` replaces the source without asking. For `image_edit` and the picture windows' right-click menu. | `beside-original` |
-| Image edit output folder | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. Not another picture setting's folder. | empty (beside the source) |
+| Edit quality | The JPEG (or JPEG XL, HEIF) quality `image_edit` uses when the model gives none (1–100). A Mac writes no JPEG XL. | 90 |
+| Keep metadata | Metadata `image_edit` keeps: `none`, `basic` (author, date taken, camera…) or `all` (basic plus GPS position). | `none` |
+| Edit mode | `beside-original` writes an edit to a new file beside the source; `overwrite-original` replaces the source without asking. For `image_edit` and the picture windows' right-click menu. | `beside-original` |
+| Edit output | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. Not another picture setting's folder. | empty (beside the source) |
 | Pasted images folder | Where a pasted picture, or a picture or PDF sent from the Web UI, is saved, under the profile's `images`, for the picture tools. `/pasted view`, `thumbs` and `purge` open or empty it. Not another picture setting's folder. | `pasted` |
 | Render output folder | Where the render tools save their diagrams, charts and collages, under the profile's `images`; off the Files tab, deleted by a private conversation. `/render view`, `thumbs` and `purge` open or empty it. Not another picture setting's folder. | `render` |
 | Image viewer | Where a double-clicked picture opens: empty for the [picture viewer](INTERFACE.md#the-picture-viewer), `system` for the system's app, or a command given the path (`mspaint`). Works with *Image tools* off. | empty (the picture viewer) |
@@ -747,8 +737,8 @@ What *File deletes to Recycle bin* can't send to the bin is gone for good: a fil
 
 | Setting | What it does | Default |
 |---|---|---|
-| Video tools | Offers `play_video` and `video_control`, which play a video file from the working directory and pause, seek or close it ([Video](TOOLS.md#video)). Never YouTube. | off |
-| Video files play in | Where `/view`, `/video` and `play_video` play a file: `video-window`, `webui-window` (the [Video tab](INTERFACE.md#the-video-tab), else the window) or `default-app`. With no window that can play it, the default app. | `video-window` |
+| Video tools | Offers `play_video` and `video_control`, which play a video file from the working directory and pause, seek or close it ([Video](TOOLS.md#video)). | off |
+| Video player | Where `/view`, `/video` and `play_video` play a file: `video-window`, `webui-window` (the [Video tab](INTERFACE.md#the-video-tab), else the window) or `default-app`. With no window that can play it, the default app. | `video-window` |
 
 #### UNC
 
@@ -766,10 +756,10 @@ Network shares and folders outside the working directory ([UNC shares](TOOLS.md#
 | Setting | What it does | Default |
 |---|---|---|
 | GitLib tools | Offers the built-in git tools (status, log, diff, stage, commit…) over the working directory's repository; off, git goes through the shell. The Ralph loop and `/code-audit` still read it, never write. | off |
-| GitLib diff max lines | Where a `gitlib_diff` patch is cut (20–5000). | 500 |
-| GitLib log max commits | Commits `gitlib_log` returns by default (1–200). | 20 |
-| GitLib user email | The `user.email` `/gituser` writes into the repository's config. Isolated git also uses it when your git settings set none, GitLib tools on or off; Windows only ([Mac](MAC.md#shell-isolation)). | empty |
-| GitLib user name | The `user.name` `/gituser` writes beside it, and isolated git's fallback as for the email. | empty |
+| Diff max lines | Where a `gitlib_diff` patch is cut (20–5000). | 500 |
+| Log max commits | Commits `gitlib_log` returns by default (1–200). | 20 |
+| User email | The `user.email` `/gituser` writes into the repository's config. Isolated git also uses it when your git settings set none, GitLib tools on or off; Windows only ([Mac](MAC.md#shell-isolation)). | empty |
+| User name | The `user.name` `/gituser` writes beside it, and isolated git's fallback as for the email. | empty |
 
 ### Apps
 
@@ -787,47 +777,47 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 
 | Setting | What it does | Default |
 |---|---|---|
-| ComfyUI tools | Offers `generate_image` once *ComfyUI URL* is set and a workflow is installed. | off |
-| ComfyUI URL | The ComfyUI server, often on your LAN (`http://gpu-box:8188`). | empty |
-| ComfyUI test connection | Asks the server for its version with the saved URL. | — |
-| ComfyUI workflows | Your installed workflows; the ticked ones are offered to the model, and `/imagine <name>` can still use a hidden one. **+ New workflow** adds one ([Managing workflows](TOOLS.md#managing-workflows)). | none offered |
-| ComfyUI ^-mention enabled | `^` and part of a name lists the offered workflows; a pick writes `^name`. | on |
-| ComfyUI timeout (s) | How long to wait for one generation, queue included (10–3600). | 300 |
-| ComfyUI max images per call | The most pictures one `generate_image` call or `/imagine --count` makes (1–16). | 5 |
-| ComfyUI reinforce negatives | When the model writes the prompt, adds a few negative tags where the image model tends to drift. | on |
-| ComfyUI show prompts | Shows the `prompt:`, `negative:` and `params:` lines under each picture. | on |
-| ComfyUI picture strip | The session's pictures as thumbnails above the input line: with the line empty, ←/→ highlight one, Enter opens it; **×**, or **🎞️** on the rule under it, hides the strip until **🎞️**. Also rules the Web UI's picture drawer. | on |
-| ComfyUI output folder | Where pictures are saved, under the profile's `images` folder. Not another picture setting's folder. | `comfy` |
+| ComfyUI tools | Offers `generate_image` once *URL* is set and a workflow is installed. | off |
+| URL | The ComfyUI server, often on your LAN (`http://gpu-box:8188`). | empty |
+| Test connection | Asks the server for its version with the saved URL. | — |
+| Workflows | Your installed workflows; the ticked ones are offered to the model, and `/imagine <name>` can still use a hidden one. **+ New workflow** adds one ([Managing workflows](TOOLS.md#managing-workflows)). | none offered |
+| ^-mention enabled | `^` and part of a name lists the offered workflows; a pick writes `^name`. | on |
+| Timeout (s) | How long to wait for one generation, queue included (10–3600). | 300 |
+| Max images per call | The most pictures one `generate_image` call or `/imagine --count` makes (1–16). | 5 |
+| Reinforce negatives | When the model writes the prompt, adds a few negative tags where the image model tends to drift. | on |
+| Show prompts | Shows the `prompt:`, `negative:` and `params:` lines under each picture. | on |
+| Picture strip | The session's pictures as thumbnails above the input line: with the line empty, ←/→ highlight one, Enter opens it; **×**, or **🎞️** on the rule under it, hides the strip until **🎞️**. Also rules the Web UI's picture drawer. | on |
+| Output folder | Where pictures are saved, under the profile's `images` folder. Not another picture setting's folder. | `comfy` |
 
 #### YouTube
 
 | Setting | What it does | Default |
 |---|---|---|
-| YouTube tools | Offers the [YouTube tools](TOOLS.md#youtube): search, and playback where *YouTube open links in* says. The [video window](INTERFACE.md#the-video-window) needs WebView2 on Windows, or macOS 14+. | off |
-| YouTube API key | A YouTube Data API v3 key from the [Google Cloud Console](https://console.cloud.google.com/). Search works without it; it adds playlists, the date, rating and title orders and strict safe search. Saved encrypted. | empty |
-| YouTube search max results | Results a search lists (1–20). | 8 |
-| YouTube search order | `relevance`, `date` (newest first), `views`, `rating` or `title`, unless a search names one. Without a key, `date`, `rating` and `title` sort by relevance, and the answer says so. | `relevance` |
-| YouTube safe search | How much restricted content a search leaves out: `none`, `moderate` or `strict`. | `moderate` |
-| YouTube region | A two-letter country code (`US`, `GB`) a search asks for; empty for any. | empty (any region) |
-| YouTube language | A language code (`en`, `es`) whose results rank higher; empty for any. | empty (any language) |
-| YouTube open links in | Where videos play: `youtube-window`, `browser-window` (else the default browser), `default-browser` or `webui-window` (the [Video tab](INTERFACE.md#the-video-tab)). Covers `youtube_play`, `/youtube play` and its lists, the video window's links, and `open_url` on a video link under *YouTube tools*. The model can't see or steer a video in a browser. | `youtube-window` |
-| YouTube autoplay | Whether a played video starts at once or waits for play. | on |
-| YouTube while speaking | What a playing video (a video file too) does while the app speaks or listens: `pause`, `duck` (to 15 %) or `none`. | `pause` |
+| YouTube tools | Offers the [YouTube tools](TOOLS.md#youtube): search, and playback where *Open links in* says. The [video window](INTERFACE.md#the-video-window) needs WebView2 on Windows, or macOS 14+. | off |
+| API key | A YouTube Data API v3 key from the [Google Cloud Console](https://console.cloud.google.com/). Search works without it; it adds playlists, the date, rating and title orders and strict safe search. Saved encrypted. | empty |
+| Max results | Results a search lists (1–20). | 8 |
+| Search order | `relevance`, `date` (newest first), `views`, `rating` or `title`, unless a search names one. Without a key, `date`, `rating` and `title` sort by relevance, and the answer says so. | `relevance` |
+| Safe search | How much restricted content a search leaves out: `none`, `moderate` or `strict`. | `moderate` |
+| Region | A two-letter country code (`US`, `GB`) a search asks for; empty for any. | empty (any region) |
+| Language | A language code (`en`, `es`) whose results rank higher; empty for any. | empty (any language) |
+| Open links in | Where videos play: `youtube-window`, `browser-window` (else the default browser), `default-browser` or `webui-window` (the [Video tab](INTERFACE.md#the-video-tab)). Covers `youtube_play`, `/youtube play` and its lists, the video window's links, and `open_url` on a video link under *YouTube tools*. The model can't see or steer a video in a browser. | `youtube-window` |
+| Autoplay | Whether a played video starts at once or waits for play. | on |
+| While speaking | What a playing video (a video file too) does while the app speaks or listens: `pause`, `duck` (to 15 %) or `none`. | `pause` |
 
 #### Obsidian
 
 | Setting | What it does | Default |
 |---|---|---|
 | Obsidian tools | Offers the vault tools (search, list, read, links, daily, write, properties, move) once a vault is set. | off |
-| Obsidian vault | The vault's folder (the one holding `.obsidian`), separate from the working directory. | empty |
-| Obsidian allow delete (.trash) | Offers `vault_delete`: a note or attachment goes to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says. | on |
+| Vault | The vault's folder (the one holding `.obsidian`), separate from the working directory. | empty |
+| Allow delete (.trash) | Offers `vault_delete`: a note or attachment goes to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says. | on |
 
 #### HuggingFace
 
 | Setting | What it does | Default |
 |---|---|---|
 | Hugging Face tools | Offers the [Hugging Face tools](TOOLS.md#hugging-face): search models, list a repo's quants with what fits this PC, read a model card. Read-only; `/hf` works either way. | off |
-| Hugging Face API key | A read-only access token (huggingface.co › Settings › Access Tokens): raises the rate limit and opens gated repos to `/hf` and the tools. Sent only to huggingface.co; saved encrypted. | empty |
+| Access token | A read-only access token (huggingface.co › Settings › Access Tokens): raises the rate limit and opens gated repos to `/hf` and the tools. Sent only to huggingface.co; saved encrypted. | empty |
 
 ### Admin
 
@@ -840,22 +830,22 @@ See [Network](TOOLS.md#network).
 | Setting | What it does | Default |
 |---|---|---|
 | Network tools | Offers `net_dns`, `net_ping`, `net_trace`, `net_port`, `net_tls` and `net_http`, one host a call, held to the reach, host lists and turn budget. `/net` works either way. | off |
-| Network tools reach | What a host may resolve to: `same-as-web` follows *Web browser network mode*; `internet`, `lan` or `both` for these tools alone. | `same-as-web` |
-| Network tools max hosts per turn | Distinct hosts (by address) the model's calls may reach in one turn, advisors' included (1–64). A Ralph run, `/loop` or camera watch gets this many for the whole run. | 8 |
-| Network tools max ports per turn | Distinct ports `net_port`, `net_tls` and `net_http` may try in one turn (1–256); one budget for a whole automation run. | 32 |
-| Network tools allowed hosts | If set, the only hosts reached: names, `*.corp.example` wildcards or address blocks (`10.20.0.0/16`). A bad entry is refused as you type. | empty (anything the reach admits) |
-| Network tools denied hosts | Hosts never reached, in the same forms (a name by its addresses too); wins over the allowed list. | empty |
+| Network tools reach | What a host may resolve to: `same-as-web` follows *Web › Browser network mode*; `internet`, `lan` or `both` for these tools alone. | `same-as-web` |
+| Max hosts per turn | Distinct hosts (by address) the model's calls may reach in one turn, advisors' included (1–64). A Ralph run, `/loop` or camera watch gets this many for the whole run. | 8 |
+| Max ports per turn | Distinct ports `net_port`, `net_tls` and `net_http` may try in one turn (1–256); one budget for a whole automation run. | 32 |
+| Allowed hosts | If set, the only hosts reached: names, `*.corp.example` wildcards or address blocks (`10.20.0.0/16`). A bad entry is refused as you type. | empty (anything the reach admits) |
+| Denied hosts | Hosts never reached, in the same forms (a name by its addresses too); wins over the allowed list. | empty |
 
 #### EventLog
 
-See [Event logs](TOOLS.md#event-logs). On a Mac only *Event log tools*, `local` in *Event log computers* (not offered, only `.logarchive` folders are read), the max events, the scan limit and `local`'s `detail` in `eventlog.json` apply ([Event logs on a Mac](TOOLS.md#event-logs-on-a-mac)).
+See [Event logs](TOOLS.md#event-logs). On a Mac only *Event log tools*, `local` in *Computers* (not offered, only `.logarchive` folders are read), the max events, the scan limit and `local`'s `detail` in `eventlog.json` apply ([Event logs on a Mac](TOOLS.md#event-logs-on-a-mac)).
 
 | Setting | What it does | Default |
 |---|---|---|
-| Event log tools | Offers `eventlog_logs`, `eventlog_search`, `eventlog_summary` and `eventlog_event`, read-only, over the offered computers and the working directory's `.evtx` files. `/eventlog` works either way; the on/off page's `o` opens *Event log computers*. | off |
-| Event log computers | As *SQL connections*, with `local` (the computer running NeonSidekick) first. Edit's test reads the newest System event; with none offered, the tools read `.evtx` files alone. | `local` |
-| Event log max events | Events a search lists when the model names no `limit`, and a page of `/eventlog` (1–100). | 20 |
-| Event log scan limit | The most events one search reads before it stops and says how far back it got (1,000–30,000); a quarter of it on a remote computer. | 20,000 |
+| Event log tools | Offers `eventlog_logs`, `eventlog_search`, `eventlog_summary` and `eventlog_event`, read-only, over the offered computers and the working directory's `.evtx` files. `/eventlog` works either way; the on/off page's `o` opens *Computers*. | off |
+| Computers | As *SQL connections*, with `local` (the computer running NeonSidekick) first. Edit's test reads the newest System event; with none offered, the tools read `.evtx` files alone. | `local` |
+| Max events | Events a search lists when the model names no `limit`, and a page of `/eventlog` (1–100). | 20 |
+| Scan limit | The most events one search reads before it stops and says how far back it got (1,000–30,000); a quarter of it on a remote computer. | 20,000 |
 
 #### Services
 
@@ -865,7 +855,7 @@ See [Services](TOOLS.md#services). The computer rows work like EventLog's, over 
 |---|---|---|
 | Service tools | Offers `service_list` and `service_info`, read-only, over the offered computers; with *Service writes* also `service_control` and `service_start_type`. `/services` works either way. | off |
 | Service writes | The master switch for start, stop, restart and start type. Each call asks first, only on a `readwrite` computer within its `control` and `controlActions`; never a driver or protected service, never headless. | off |
-| Service computers | As *Event log computers*. Edit: host, sign-in, access, the services visible, and under `readwrite` what may change, the actions allowed and its own protected list; its test lists the services. | `local` |
+| Computers | As *EventLog › Computers*. Edit: host, sign-in, access, the services visible, and under `readwrite` what may change, the actions allowed and its own protected list; its test lists the services. | `local` |
 
 #### Tasks
 
@@ -875,7 +865,7 @@ See [Scheduled tasks](TOOLS.md#scheduled-tasks). The same rows over `tasks.json`
 |---|---|---|
 | Task tools | Offers `task_list` and `task_info`, read-only; with *Task writes* also `task_control`. `/tasks` works either way. | off |
 | Task writes | The master switch for `task_control` (run, end, enable, disable). Each call asks first, only on a `readwrite` computer within its `control` and `controlActions`, never headless; a privileged task's run, end or enable needs `privileged` in the entry. | off |
-| Task computers | As *Service computers*, with the folders visible in place of services and *Privileged* in place of the protected list; its test lists the tasks. | `local` |
+| Computers | As *Services › Computers*, with the folders visible in place of services and *Privileged* in place of the protected list; its test lists the tasks. | `local` |
 
 #### Directory
 
@@ -884,7 +874,7 @@ See [Active Directory](TOOLS.md#active-directory). Always read-only. On a Mac: K
 | Setting | What it does | Default |
 |---|---|---|
 | Directory tools | Offers `ad_user`, `ad_group`, `ad_memberof`, `ad_computer`, `ad_find`, `ad_ou` and `ad_domain` over the offered domains; the directory is never written. A list's `to` writes a CSV, only with *File tools* on and not in plan mode. `/ad` works either way. | off |
-| Directory domains | As *SQL connections*, with `current` (the domain this computer is joined to, if any) first. Edit: name, server, base, LDAPS, sign-in and detail; its test binds, reads the root object and finds a user. | `current` when joined, else none |
+| Domains | As *SQL connections*, with `current` (the domain this computer is joined to, if any) first. Edit: name, server, base, LDAPS, sign-in and detail; its test binds, reads the root object and finds a user. | `current` when joined, else none |
 
 ### Databases
 
@@ -979,26 +969,26 @@ The camera, screen, monitor and printer tools.
 | Setting | What it does | Default |
 |---|---|---|
 | Camera tool | Offers `camera_capture`, so the model can ask you for a photo; never headless or to an embedded model without vision. `/camera` works either way. On a Mac: macOS 14 or later. | off |
-| Camera shutter | `user`: you see the request and take, retake, send or decline the photo ([keys](INTERFACE.md#pane-keys)); the Web UI offers **Take and send** (no preview) or **Cancel**. `model`: you allow or deny, and the app takes it. | `user` |
-| Camera preview | `live`: a [camera window](INTERFACE.md#the-camera-window) shows the picture while you frame it. `post`: the picture viewer opens on the photo. `off`: no window. | `live` |
-| Camera device | The camera, by its system name (of two with one name, the one chosen). `(first camera)`, or one not connected, uses the first. | empty (the first camera) |
-| Camera resolution | The size asked for (`640x480`, `1280x720` or `1920x1080`); the camera uses its nearest. | `1280x720` |
-| Camera output folder | Where photos are saved, under the profile's `images` folder. Not another picture setting's folder. | `camera` |
-| Camera keep in sessions | Keeps photos, and Home Assistant camera stills, in stored sessions. Off, a line naming the photo is kept instead. | off |
-| Camera watch interval (s) | How often `/camera watch` looks (2–3600). | 10 |
-| Camera watch change (%) | How much of the picture must change to count (1–100). `--camera-check` prints your camera's noise. | 8% |
-| Camera watch unprompted | On, the model is shown a changed picture unasked when nothing else is going on. Off, it rides your next message. | off |
-| Camera watch min gap (s) | The least time between unprompted watch turns (30–3600). | 120 |
+| Shutter | `user`: you see the request and take, retake, send or decline the photo ([keys](INTERFACE.md#pane-keys)); the Web UI offers **Take and send** (no preview) or **Cancel**. `model`: you allow or deny, and the app takes it. | `user` |
+| Preview | `live`: a [camera window](INTERFACE.md#the-camera-window) shows the picture while you frame it. `post`: the picture viewer opens on the photo. `off`: no window. | `live` |
+| Device | The camera, by its system name (of two with one name, the one chosen). `(first camera)`, or one not connected, uses the first. | empty (the first camera) |
+| Resolution | The size asked for (`640x480`, `1280x720` or `1920x1080`); the camera uses its nearest. | `1280x720` |
+| Output folder | Where photos are saved, under the profile's `images` folder. Not another picture setting's folder. | `camera` |
+| Keep in sessions | Keeps photos, and Home Assistant camera stills, in stored sessions. Off, a line naming the photo is kept instead. | off |
+| Watch interval (s) | How often `/camera watch` looks (2–3600). | 10 |
+| Watch change (%) | How much of the picture must change to count (1–100). `--camera-check` prints your camera's noise. | 8% |
+| Watch unprompted | On, the model is shown a changed picture unasked when nothing else is going on. Off, it rides your next message. | off |
+| Watch min gap (s) | The least time between unprompted watch turns (30–3600). | 120 |
 
 #### Screen
 
 | Setting | What it does | Default |
 |---|---|---|
 | Screen tools | Offers `screen_capture` and `screen_list`, so the model can see a monitor or window; never headless or to an embedded model without vision. On a Mac: macOS 14 or later, with the [Screen Recording permission](MAC.md#install-and-first-run). | off |
-| Screen policy | `ask`: asks you first, naming what would be captured and why. `allow`: taken without asking. | `ask` |
-| Screen preview | The picture viewer opens on each screenshot, so you see what was sent. | on |
-| Screen output folder | Where screenshots are saved, under the profile's `images` folder. Not another picture setting's folder. | `screen` |
-| Screen keep in sessions | Keeps screenshots in stored sessions. Off, a line naming the screenshot is kept instead. | off |
+| Policy | `ask`: asks you first, naming what would be captured and why. `allow`: taken without asking. | `ask` |
+| Preview | The picture viewer opens on each screenshot, so you see what was sent. | on |
+| Output folder | Where screenshots are saved, under the profile's `images` folder. Not another picture setting's folder. | `screen` |
+| Keep in sessions | Keeps screenshots in stored sessions. Off, a line naming the screenshot is kept instead. | off |
 
 #### Monitors
 
@@ -1006,7 +996,7 @@ Windows only.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Monitor tools | Offers the [monitor tools](TOOLS.md#monitors) (`monitor_list`, `monitor_input`, `monitor_layout`, `monitor_setup`); changes ask first, and only with the pane. `/monitor` works either way. | off |
+| Monitor tools | Offers the [monitor tools](TOOLS.md#monitors) (`monitor_list`, `monitor_input`, `monitor_layout`, `monitor_setup`); changes ask first, and only with the pane. `/monitors` works either way. | off |
 | Profile monitor setup | The saved monitor setup applied when this profile loads, at start or on a switch; `none` leaves the monitors alone. Works whatever *Monitor tools* says. | none |
 
 Each monitor's input names, hidden inputs, *This PC's input* and the saved setups are set per profile on the [monitors pane](INTERFACE.md#the-monitors-pane); a plain `/profile reset` keeps them, and `/settings import` drops the PC's input picks and the setups.
@@ -1016,9 +1006,9 @@ Each monitor's input names, hidden inputs, *This PC's input* and the saved setup
 | Setting | What it does | Default |
 |---|---|---|
 | Print tools | Offers `list_printers` and `print_file`; `/print` works either way. On a Mac they print through CUPS, to the printers in System Settings. | off |
-| Print action policy | `off`: list printers only. `ask`: each print waits for your yes (refused headless unless `--allow print`). `allow`: prints without asking. `/print` never asks. | `ask` |
-| Print default printer | Where a print goes when none is named. | empty (the system default) |
-| Print font size (pt) | The body text size for printed listings and Markdown (6–24). | 10 |
+| Policy | `off`: list printers only. `ask`: each print waits for your yes (refused headless unless `--allow print`). `allow`: prints without asking. `/print` never asks. | `ask` |
+| Default printer | Where a print goes when none is named. | empty (the system default) |
+| Font size (pt) | The body text size for printed listings and Markdown (6–24). | 10 |
 | PDF engine | What makes PDFs for `convert_to_pdf` and `/pdf`: `auto` (a Chromium browser, else Microsoft Print to PDF), `browser` or `printer` (Windows only). Editing a PDF always needs the browser ([Making PDFs](TOOLS.md#making-pdfs)). | `auto` |
 
 ### Home
@@ -1030,12 +1020,12 @@ The household's tools.
 | Setting | What it does | Default |
 |---|---|---|
 | Home Assistant tools | Offers the Home Assistant tools (`ha_overview`, `ha_states`, `ha_history`, `ha_camera`, `ha_lights`, `ha_scene`, `ha_media`, `ha_todo`, `ha_call_service`, `ha_assist`) once a URL and token are set. | off |
-| Home Assistant URL | Your server (`http://localhost:8123`, or one on your LAN). | empty |
-| Home Assistant API key | A long-lived access token (your Home Assistant profile › Security), saved encrypted; empty clears it. | empty |
-| Home Assistant test connection | Asks the server for its version with the saved URL and token. | — |
-| Home Assistant action policy | `off`: read only. `ask`: lights, scenes, media and to-do lists run; anything else (a switch, script, automation, a sentence for Assist) asks first, refused headless unless `--allow ha`. `allow`: everything runs. `/ha` never asks. | `ask` |
-| Home Assistant Assist agent | The conversation agent `ha_assist` and `/ha say` use. | empty (Home Assistant's default) |
-| Home Assistant timeout (s) | How long one request may take (2–60); a camera's picture gets at least 15 s. | 10 |
+| URL | Your server (`http://localhost:8123`, or one on your LAN). | empty |
+| API key | A long-lived access token (your Home Assistant profile › Security), saved encrypted; empty clears it. | empty |
+| Test connection | Asks the server for its version with the saved URL and token. | — |
+| Action policy | `off`: read only. `ask`: lights, scenes, media and to-do lists run; anything else (a switch, script, automation, a sentence for Assist) asks first, refused headless unless `--allow ha`. `allow`: everything runs. `/ha` never asks. | `ask` |
+| Assist agent | The conversation agent `ha_assist` and `/ha say` use. | empty (Home Assistant's default) |
+| Timeout (s) | How long one request may take (2–60); a camera's picture gets at least 15 s. | 10 |
 
 The services that run unasked under `ask` can be changed in `profile.json` (`HomeAssistantSafeServices`); adding `conversation.process` there lets `ha_assist` run unasked.
 
@@ -1079,7 +1069,7 @@ Your own `/name` prompts ([Custom commands](COMMANDS.md#custom-commands)) on the
 
 ## System prompt (`/usage`)
 
-The Prompt, Tools and Skills tabs of `/usage` (`/usage prompt`, `tools`, `skills`) are a read-only view of what the next request sends the model: the prompt section by section, every tool, and the skills block. `/sys persona`, `/sys operata` and `/sys vocalia` open its three files in your editor (`reset` restores the default); `/profile push|pull persona|operata|vocalia <name> [overwrite]` copies one to or from another profile.
+The Prompt, Tools and Skills tabs of `/usage` (`/usage prompt`, `tools`, `skills`) are a read-only view of what the next request sends the model: the prompt section by section, every tool, and the skills block. `/usage persona`, `/usage operata` and `/usage vocalia` open its three files in your editor (`reset` restores the default); `/profile push|pull persona|operata|vocalia <name> [overwrite]` copies one to or from another profile.
 
 ### Prompt
 
@@ -1098,4 +1088,4 @@ Every tool the reply may call, grouped as on `/tools` (plus one group per MCP se
 
 ### Skills
 
-The skills block's directive, word for word, then each skill the model is offered. Each shows its scope (profile, global or external), whether it's locked, its description, its `SKILL.md` file and any warning from loading it. When the catalog isn't sent, the heading says why (*Agent skills* or *LLM offer tools* off).
+The skills block's directive, word for word, then each skill the model is offered. Each shows its scope (profile, global or external), whether it's locked, its description, its `SKILL.md` file and any warning from loading it. When the catalog isn't sent, the heading says why (*Agent skills* or *Model › Offer tools* off).

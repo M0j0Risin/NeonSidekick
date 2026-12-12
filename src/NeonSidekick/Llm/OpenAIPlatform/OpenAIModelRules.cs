@@ -4,7 +4,7 @@ namespace NeonSidekick.Llm.OpenAIPlatform;
 
 /// <summary>
 /// What one OpenAI model takes (2026-10-03, from OpenAI's model pages that day; <see cref="Anthropic.ClaudeModelRules"/>'s
-/// twin). The families differ in ways that 400 a request, so the <c>LLM reasoning</c> levels are shaped per model id:
+/// twin). The families differ in ways that 400 a request, so the <c>Model › Reasoning</c> levels are shaped per model id:
 /// <list type="bullet">
 /// <item>No reasoning (GPT-4.1, GPT-4o, chatgpt-4o): no <c>reasoning_effort</c> at all — the field is a 400 there.</item>
 /// <item>GPT-5, 5-mini, 5-nano: <c>minimal</c> is their lowest word; no <c>xhigh</c>.</item>

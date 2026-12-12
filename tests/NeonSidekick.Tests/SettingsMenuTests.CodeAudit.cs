@@ -16,7 +16,7 @@ public partial class SettingsMenuTests
         var section = SettingsMenu.TabSections[SettingsTab.Plans].Single(s => s.Title == "Code audit");
         Assert.Equal(SettingsField.CodeAuditPasses, section.First);
         Assert.Equal(
-            ["Code audit max passes", "Code audit clean streak", "Code audit low keeps streak", "Code audit ask user", "Code audit focus", "Code audit web research", "Code audit pass tool calls", "Code audit stop tone"],
+            ["Max passes", "Clean streak", "Low keeps streak", "Ask user", "Focus", "Web research", "Pass tool calls", "Stop tone"],
             new[] { SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone }.Select(SettingsMenu.FieldName));
         Assert.True(SettingsMenu.IsToggle(SettingsField.CodeAuditAskUser));
         Assert.True(SettingsMenu.IsToggle(SettingsField.CodeAuditWebResearch));

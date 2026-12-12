@@ -23,13 +23,13 @@ public partial class ChatScreenTests
     public async Task MonitorSetup_SaveUseUndoListDelete_Typed_TheDeleteAsks()
     {
         var fake = MonitorsFixture(pane: false);
-        PushLine("/monitor save desk");
-        PushLine("/monitor 1 input hdmi-1");
-        PushLine("/monitor use desk");
-        PushLine("/monitor undo");
-        PushLine("/monitor list");
-        PushLine("/monitor profile desk");
-        PushLine("/monitor delete desk");
+        PushLine("/monitors save desk");
+        PushLine("/monitors 1 input hdmi-1");
+        PushLine("/monitors use desk");
+        PushLine("/monitors undo");
+        PushLine("/monitors list");
+        PushLine("/monitors profile desk");
+        PushLine("/monitors delete desk");
         PickYes();
         PushLine("/exit");
 
@@ -52,9 +52,9 @@ public partial class ChatScreenTests
     {
         var fake = MonitorsFixture(pane: false);
         _settings.Update(d => d.MonitorSetups = [new("away", null, [new MonitorSetupInput(SetupLgKey, "LG ULTRAWIDE", "11"), new MonitorSetupInput(SetupXgKey, "XG27UQDMS", "12")])]);
-        PushLine("/monitor use away");
+        PushLine("/monitors use away");
         PushLine("n");
-        PushLine("/monitor delete away");
+        PushLine("/monitors delete away");
         PushLine("n");
         PushLine("/exit");
 
@@ -103,7 +103,7 @@ public partial class ChatScreenTests
         var fake = MonitorsFixture(pane: true);
         _settings.Update(d => d.MonitorSetups = [LgAway()]);
         GatedSteps(
-            Now(Line("/monitor")),
+            Now(Line("/monitors")),
             Shown(MonitorText.SaveSetupRow, input => input.Push(Keys.Down, Keys.Down, Keys.Char('p'))),   // the save row, back, desk
             (() => _settings.Current.MonitorProfileSetup is not null, input => input.Push(Keys.Enter)),
             Now(input =>

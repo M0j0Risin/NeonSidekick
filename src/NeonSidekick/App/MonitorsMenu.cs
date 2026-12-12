@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// The monitors pane (2026-10-23, the monitors plan): the 🖥️ chip's right-click, <c>/monitor</c> and <c>/monitor &lt;n&gt;</c>. A tabbed page over
+/// The monitors pane (2026-10-23, the monitors plan): the 🖥️ chip's right-click, <c>/monitors</c> and <c>/monitors &lt;n&gt;</c>. A tabbed page over
 /// the menu pane — a Layout tab (Extend all · Duplicate · Only <i>n</i> · Make <i>n</i> primary, a row that would change nothing left out,
 /// the layout in force its caption) then a tab per monitor: its inputs (● current, ↩ the one the app switched it away from, given names
 /// beside the standard ones, hidden ones left out unless current, the one picked as this PC's tagged), a rule, Only this monitor · Make primary ·

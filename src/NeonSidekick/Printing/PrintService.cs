@@ -71,7 +71,7 @@ public sealed class PrintService
 
     /// <summary>
     /// The printer a request means: <paramref name="requested"/> when given — its exact name, else the one printer whose name
-    /// holds it — else the setting <c>Print default printer</c>, else the Windows default.
+    /// holds it — else the setting <c>Print › Default printer</c>, else the Windows default.
     /// </summary>
     public (string? Name, string? Error) ResolvePrinter(string? requested, IReadOnlyList<PrinterInfo> printers)
     {

@@ -84,7 +84,7 @@ public sealed class WebUiHost : IWebUiHost
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
     /// <summary>
-    /// The Video tab's page alone (2026-10-16, <c>YouTube open links in</c> <c>webui-window</c>): <see cref="ContentSecurityPolicy"/> with
+    /// The Video tab's page alone (2026-10-16, <c>YouTube › Open links in</c> <c>webui-window</c>): <see cref="ContentSecurityPolicy"/> with
     /// YouTube's player let in, and <see cref="YouTubeReferrerPolicy"/>. <b>The trust, the user's call on 2026-10-15:</b> YouTube's player
     /// script runs in the Web UI's own page on this tab (not isolated on a second port, nor driven by raw undocumented messages), so while
     /// the tab is open that script can do what the signed-in page can — send a chat line the model acts on, for one — though never read the
@@ -890,7 +890,7 @@ public sealed class WebUiHost : IWebUiHost
 
     /// <summary>
     /// A bot check card's picture (2026-10-17): the screen's answer for the ask and the width (clamped), its tag the ETag, an unchanged picture a
-    /// 304 with no body. 403 with <i>Web UI bot check control</i> off, 404 for a check that is over, 503 when the window didn't draw in time.
+    /// 304 with no body. 403 with <i>Web UI › Bot check control</i> off, 404 for a check that is over, 503 when the window didn't draw in time.
     /// </summary>
     private async Task BotCheckFrameAsync(HttpContext context)
     {

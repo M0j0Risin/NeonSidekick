@@ -2,6 +2,8 @@
 
 The models NeonSidekick can download and run itself, one JSON file per Hugging Face repository, at `<owner>/<repo>.json`. The files are built into the exe; the GGUFs are downloaded from Hugging Face into the home's `models/llm/` at install. Keep them with `tools/ModelCatalog.cs` (commands in [docs/BUILD.md](../../../docs/BUILD.md#adding-an-embedded-model)).
 
+No uncensored build is built in: `/hf` installs one into your catalog.
+
 ## The file
 
 ```json

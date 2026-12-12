@@ -291,7 +291,7 @@ public sealed class ImageToolsTests : IDisposable
     }
 
     /// <summary>
-    /// Image edit mode overwrite-original (later on 2026-10-04, the user's call: it rules image_edit too): with no to the result replaces
+    /// Image › Edit mode overwrite-original (later on 2026-10-04, the user's call: it rules image_edit too): with no to the result replaces
     /// the source, a format change writes the new name and deletes the source, an explicit to is untouched, and the description says so.
     /// </summary>
     [Fact]
@@ -304,7 +304,7 @@ public sealed class ImageToolsTests : IDisposable
         Assert.False(Exists("p/cat-edited.bmp"));
         string converted = await Text(Edit, ("path", "p/cat.bmp"), ("format", "png"));
         Starts("wrote " + Rel("p/cat.png") + " (PNG", converted);
-        Ends("; deleted " + Rel("p/cat.bmp") + " (Image edit mode: overwrite-original)", converted);
+        Ends("; deleted " + Rel("p/cat.bmp") + " (Image › Edit mode: overwrite-original)", converted);
         Assert.False(Exists("p/cat.bmp"));
         Starts("wrote " + Rel("p/copy.png"), await Text(Edit, ("path", "p/cat.png"), ("to", "p/copy.png"), ("filter", "gray")));
         Assert.True(Exists("p/cat.png"));

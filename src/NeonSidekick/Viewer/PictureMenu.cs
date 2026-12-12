@@ -27,7 +27,7 @@ public static class PictureMenu
     public static Action<string>? Print { get; set; }
 
     /// <summary>
-    /// Whether Use as ComfyUI input… is offered now (2026-12-05): a <c>ComfyUI URL</c> and a workflow that takes a picture, read at each
+    /// Whether Use as ComfyUI input… is offered now (2026-12-05): a <c>ComfyUI › URL</c> and a workflow that takes a picture, read at each
     /// right-click; null, false or a throw leaves the row out, as <c>/favorites</c> does.
     /// </summary>
     public static Func<bool>? ComfyOffered { get; set; }

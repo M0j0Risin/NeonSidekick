@@ -84,15 +84,15 @@ From top to bottom:
 * **Enter** sends; Ctrl+Enter or Shift+Enter starts a new line (Ctrl+Enter alone on a Mac, [MAC.md](MAC.md#keys--mouse)). ↑/↓ step through earlier messages and move through a wrapped draft.
 * **Copy and paste:** Ctrl+A or a drag selects, Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes text. A right-click on the line, or Alt+V, pastes pictures too.
 * **Ctrl+C** with nothing selected stops the speech, else cancels the reply; twice at an idle line, it exits.
-* **Lists:** `/` commands, `@` files, `#` skills, `$` tools, `%` database connections, `^` ComfyUI workflows, `*` UNC shares. They work inside a command's text too, except in `/read`, `/view`, `/print`, `/pdf` and `/docx` ([Completion lists](#completion-lists)).
+* **Lists:** `/` commands, `@` files, `#` skills, `$` tools, `%` database connections, `^` ComfyUI › Workflows, `*` UNC shares. They work inside a command's text too, except in `/read`, `/view`, `/print`, `/pdf` and `/docx` ([Completion lists](#completion-lists)).
 * **Drop a picture** from the picture strip or the transcript onto the input row to attach it (**🖼️ drop on line**).
 * **During a reply** Enter queues the message. Esc stops the speech, then closes an open list, then cancels the reply; it never clears your draft.
 * **At the idle line** Esc clears the draft (↑ brings it back); Esc twice on an empty line opens `/rewind`.
 * **Voice:** with *STT input* on, the *STT push-to-talk key* records a message; with *STT wake* on, so does saying the wake phrase.
-* **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them. A running command's output streams under it (*Transcript command output*).
+* **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them. A running command's output streams under it (*Chat › Show command output*).
 * **Code blocks:** ⧉ on a block's label, or a right-click anywhere on the block, copies it.
-* **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path (a tool's folder, ready for *Shell isolation read folders*, or the outside write's folder), or an `icacls` line's command.
-* **A `+` note** in `/shell doctor`: a click adds that tool's folder to *Shell isolation read folders* after a yes, and runs the doctor again. With isolation off and no other copy holding the container, a click on the 🗑️ line runs `/shell isolation purge` (asks first). The `try:` line runs `/shell doctor --try`.
+* **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path (a tool's folder, ready for *Shell › Isolation read folders*, or the outside write's folder), or an `icacls` line's command.
+* **A `+` note** in `/shell doctor`: a click adds that tool's folder to *Shell › Isolation read folders* after a yes, and runs the doctor again. With isolation off and no other copy holding the container, a click on the 🗑️ line runs `/shell isolation purge` (asks first). The `try:` line runs `/shell doctor --try`.
 * **Tables** too wide for the window show each row as a card of header and value lines, every other card shaded (with no color, a line between cards).
 * **During `/read`** (📖): Space on an empty line pauses and resumes; ←/→ step a sentence.
 * **The mouse:** a double-click selects a word, and on the `›` the whole draft.
@@ -105,7 +105,7 @@ From top to bottom:
 * **A PDF** dropped on the line (or its path pasted) is attached as `[PDF #n report.pdf]`; on a `/command` line it stays a path. Sending waits while its text is read (*Reading the attached PDF*; Esc keeps the draft).
   * The Anthropic and OpenAI APIs get the PDF itself (Anthropic reads 100 pages at most and warns of more).
   * Other servers get its first 100 pages' text; a scan or a locked PDF is refused. Text over half the context window is cut, the rest left to `read_pdf`.
-  * A line's pictures and PDFs may total *LLM max images (MB)*; a PDF sent as text counts its text (32 MB a file at most). A saved session keeps the PDF's text, not the file.
+  * A line's pictures and PDFs may total *Model › Max images (MB)*; a PDF sent as text counts its text (32 MB a file at most). A saved session keeps the PDF's text, not the file.
 * **On a Mac** the paste keys differ (Cmd+V is text only), and Option+Delete deletes a word: [What differs](MAC.md#what-differs).
 
 ### Completion lists
@@ -182,16 +182,16 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list`, `/browser links` | Alt+D or Del removes (asks) · Alt+C or Shift+Del clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | **Tools and safety** | |
 | `/tools` › Offered | Enter or Space switches a tool · Space on a heading switches its group, Enter opens its settings · type to filter |
-| *Shell allowed commands* | top row adds (a command; its prefixes are saved) · Enter or Del removes (asks; a *This session* row is forgotten for the session) · Alt+C or Shift+Del clears all (asks) · type to filter |
-| *Shell isolation* | `p` or 🗑️ purge removes the profile's container and its caches (asks; Windows, while isolation is off, one exists and no other copy holds it); the container, its grants and the network show under the choices |
-| *Shell police forbidden* | top row adds · Enter or Del removes (asks) · `r` restore defaults (asks) |
-| `/tools web` | `m` *Web browser mode* · `o` opens the Browser window (Windows, macOS 14+) |
-| `/tools files` · `image` · `obsidian` · `advisors` · `print` | `b` *File browser/tree mode* · `e` *Image edit mode* · `v` *Obsidian vault* · `a` *Advisor list* · `p` *Print default printer* |
-| `/tools` › Files › Video | `p` *Video files play in* |
+| *Shell › Allowed commands* | top row adds (a command; its prefixes are saved) · Enter or Del removes (asks; a *This session* row is forgotten for the session) · Alt+C or Shift+Del clears all (asks) · type to filter |
+| *Shell › Isolation* | `p` or 🗑️ purge removes the profile's container and its caches (asks; Windows, while isolation is off, one exists and no other copy holds it); the container, its grants and the network show under the choices |
+| *Shell › Police forbidden* | top row adds · Enter or Del removes (asks) · `r` restore defaults (asks) |
+| `/tools web` | `m` *Web › Browser mode* · `o` opens the Browser window (Windows, macOS 14+) |
+| `/tools files` · `image` · `obsidian` · `advisors` · `print` | `b` *File › Hidden files* · `e` *Image › Edit mode* · `v` *Obsidian › Vault* · `a` *Advisor list* · `p` *Print › Default printer* |
+| `/tools` › Files › Video | `p` *Video › Video player* |
 | `/tools` › Core › Shell | `d` runs `/shell doctor`, `e` runs `/shell env` (the pane closes, the report lands in the transcript) |
 | `/tools camera` | `w` watch · `l` live · `s` snap · `c` screen |
-| *ComfyUI workflows* | Space offers or hides · `a` all · `n` none · `c` checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
-| The connection lists (*SQL connections* … *UNC shares*, *Event log computers*, *Service computers*, *Task computers*, *Directory domains*) | Space offers or hides · `a` all · `n` none · `o` opens a file · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
+| *ComfyUI › Workflows* | Space offers or hides · `a` all · `n` none · `c` checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
+| The connection lists (*SQL connections* … *UNC shares*, *EventLog › Computers*, *Services › Computers*, *Tasks › Computers*, *Directory › Domains*) | Space offers or hides · `a` all · `n` none · `o` opens a file · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
 | A ComfyUI workflow's LoRAs page | Enter strength · Space on/off · `t` trigger words · Del removes · Esc back |
 | A ComfyUI test or check under way | Esc cancels it |
 | A wizard's summary, a ComfyUI workflow's Edit | Enter on a row changes it, the cursor coming back to it · Esc or Cancel with unsaved changes asks: Save (offered or hidden as it was), Discard or Keep editing · Cancel on a new one asks first |
@@ -234,7 +234,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/homebar edit` | **On the bar**: [Bar checklists](#bar-checklists); Enter for rename and emoji · other tabs: Space or Enter adds or removes, type to filter |
 | A room's pane on the home bar | Space switches a device · Enter its actions |
 | **Monitors** | |
-| The monitors pane (`/monitor`, the 🖥️ chip) | ←/→ a tab · Enter switches an input or applies a layout row or setup · on Setups: `e` edit · `p` this profile's · `r` rename · Del delete · Shift+↑/↓ move · Esc closes |
+| The monitors pane (`/monitors`, the 🖥️ chip) | ←/→ a tab · Enter switches an input or applies a layout row or setup · on Setups: `e` edit · `p` this profile's · `r` rename · Del delete · Shift+↑/↓ move · Esc closes |
 | A monitor's *Input names…* | Enter renames (empty clears it) · `h` hides or shows · Del clears the name · Esc back to the monitor's tab |
 | A monitor's *This PC's input…* | Enter picks · Esc back to the monitor's tab |
 | **MIDI** | |
@@ -271,7 +271,7 @@ Windows only.
 
 ### The monitors pane
 
-Windows only. `/monitor` or a right-click on the home bar's 🖥️.
+Windows only. `/monitors` or a right-click on the home bar's 🖥️.
 
 * **Setups tab** (first): *+ Save the current setup…*, `back` (every monitor to this PC) and your saved setups in columns. Enter applies one; it asks first only when no screen would show this PC.
 * **A setup's edit page** (`e`): its Layout and a row a monitor. Enter picks, Space keeps or leaves out, `f` takes it from now, Del drops a monitor that isn't connected.
@@ -297,12 +297,12 @@ Windows only. `/monitor` or a right-click on the home bar's 🖥️.
 
 ### Folder picker
 
-* **Opens from** `/cwd browse` and the *Working directory (cwd)* and *Obsidian vault* rows: a folder tree, with `⌂ profile` (the profile's `files` folder) and `▣ images` above the drives.
+* **Opens from** `/cwd browse` and the *Working directory (cwd)* and *Obsidian › Vault* rows: a folder tree, with `⌂ profile` (the profile's `files` folder) and `▣ images` above the drives.
 * **Keys:** Space, → and ← (or a click on a folder's icon) open and close folders, `-` collapses all, and Enter or a double-click on a name chooses.
 
 ### Tree pane
 
-* **`/tree [<folder>|<file>]`** (🌳 Tree) opens a tree of the working directory, folders first; **`/vault`** (💎 Vault) the same over the Obsidian vault. *File browser/tree mode* decides what `/tree` lists; `.git` folders and links are left out.
+* **`/tree [<folder>|<file>]`** (🌳 Tree) opens a tree of the working directory, folders first; **`/vault`** (💎 Vault) the same over the Obsidian vault. *File › Hidden files* decides what `/tree` lists; `.git` folders and links are left out.
 * **Keys:** Space, → and ← open and close folders, `-` collapses all and `+` expands all. Enter or a double-click opens a file: a picture, PDF or video as `/view` does, anything else in its default app (always on 💎).
 * **Alt+M** (or `@ mention`, 🌳 only) closes the pane with the row as an `@` mention on the input line. **Del** deletes the row after a yes; on 💎 one note or attachment, where the vault sends deleted files.
 
@@ -355,7 +355,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 * **Window chords** (Ctrl+G, Ctrl+B, Ctrl+Alt+U, Ctrl+Alt+V) close their window when pressed again (Ctrl+B a minimized Browser window too); the typed command only opens it. Ctrl+B leaves the Browser window open while a bot check waits in it.
 * **A MIDI button** you bound runs its command as a shortcut does, here and during a reply, even with the terminal in the background ([The MIDI pane](#the-midi-pane)).
 * **Bars** have no shortcut: `/perfbar`, `/toolbar`, `/homebar` and `/header` show or hide them.
-* **Ctrl+Alt+X** twice within two seconds unloads the embedded model, canceling any reply, load or botchat on it. If it was in use, pick a server again (*LLM URL* is kept); another server stays ([LLM one local model](SETTINGS.md#llm)).
+* **Ctrl+Alt+X** twice within two seconds unloads the embedded model, canceling any reply, load or botchat on it. If it was in use, pick a server again (*Model › Server* is kept); another server stays ([LLM one local model](SETTINGS.md#llm)).
 * **F9 and F10** need no modifier; the picture viewer and thumbnail browser use them for their own keys.
 * **On a Mac**, Ctrl+] stands in for Ctrl+., Ctrl+D for Ctrl+M and Ctrl+Option+A for Ctrl+Alt+M (the originals work in the app's windows). Ctrl+Option chords need Option as Meta ([What differs](MAC.md#what-differs)).
 * **A chord that does nothing** may be another program's global hotkey: `/keycheck`, or `k` on `/help`'s Keys tab, lists what holds each one.
@@ -363,16 +363,16 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 ## Commands typed during a reply
 
 * **Open their pane over the reply:**
-  * Info: `/help`, `/sys persona`, `/sys operata`, `/sys vocalia`, `/about`, `/usage`, `/keycheck`, `/tree`, `/vault`, `/delete`
+  * Info: `/help`, `/usage persona`, `/usage operata`, `/usage vocalia`, `/about`, `/usage`, `/keycheck`, `/tree`, `/vault`, `/delete`
   * Settings: `/settings`, `/tools`, `/mcp`, `/skills`, `/commands`, `/comfy`, `/reasoning`, `/sampling`, `/webui`, `/toolbar edit`, `/perfbar edit`, `/homebar edit`, a home bar chip's pane
   * Conversation: `/memory`, `/queue`, `/sessions`, `/sessions here`, `/sessions title`, `/rename`, `/msgclear`, `/prompts`
-  * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitor`, `/midi` (and `learn`), `/ad`, `/youtube`, `/hf`, `/shopping`, `/browser links`, `/camera list`, `/ha states`, `/process`, `/downloads`, `/update`, `/update rollback`
+  * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitors`, `/midi` (and `learn`), `/ad`, `/youtube`, `/hf`, `/shopping`, `/browser links`, `/camera list`, `/ha states`, `/process`, `/downloads`, `/update`, `/update rollback`
 * **Run at once:**
   * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window`, `/log`, `/terminal`, `/shortcut`, `/explore`, `/open`, `/cwd`
   * Voice and camera: `/tts`, `/stt` (and `wake`, `interrupt`), `/camera live`, `watch`, `off`, `use`, `view` and `thumbs`, `/screen view` and `thumbs`
   * Pictures: `/view <path>` (and `--thumbs`), and `view` or `thumbs` after `/comfy`, `/splash`, `/pasted`, `/render` or `/ha stills`
   * The reply's settings: `/reasoning <level>`, `/sampling <field> <value>`, `/sampling off|on`, `/queue clear`, `/queue send`, `/queue mode <word>`, `/queue cancel <word>`
-  * Others: `/update notes` and `cancel`, `/downloads clear`, `/copy`, `/memory remember`, `/timer`, `/ha`, `/webui copy`, `/webui browser`, `/browser <url>`, `/prompts <n>`, `/process <id>`, `/docker logs <container>`, `/monitor list`, `/midi list`, `on`, `off` and `forget`, `/commands save <name>` (saves the message the reply answers)
+  * Others: `/update notes` and `cancel`, `/downloads clear`, `/copy`, `/memory remember`, `/timer`, `/ha`, `/webui copy`, `/webui browser`, `/browser <url>`, `/prompts <n>`, `/process <id>`, `/docker logs <container>`, `/monitors list`, `/midi list`, `on`, `off` and `forget`, `/commands save <name>` (saves the message the reply answers)
 * **Stop the reply first:** `/clear`, `/new`, `/splash`, `/rewind`, `/undo` (`/undo purge` waits instead), `/exit`
 * **Everything else** waits for the reply, queued behind earlier messages (*Queue cancel mode* applies).
 
@@ -425,7 +425,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | Toolbar item | Shown | Opens |
 |---|---|---|
 | ⚙️ 🪪 🧮 🔌 🪄 💬 📊 | always | `/settings`, `/profile`, `/theme`, `/mcp`, `/commands`, `/sessions`, `/usage` |
-| 🛠️ | dark while no tool is offered (*LLM offer tools* off, or all off on `/tools`' Offered tab) | `/tools` |
+| 🛠️ | dark while no tool is offered (*Model › Offer tools* off, or all off on `/tools`' Offered tab) | `/tools` |
 | 🎓 | dark while *Agent skills* is off | `/skills` |
 | 📱 | dark while *Web UI* is off | `/webui` |
 | 🎹 | dark while *MIDI input* is off | `/midi` |
@@ -434,9 +434,9 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | ⏳ | dark while *Queue mode* is `off` | `/queue` |
 | 🙋 | dark while *Ask user* is off | `/tools ask` |
 | 🔒 / 🚀 / 🚫 | *Shell policy* `ask` / `yolo` / `off` | `/shell policy` |
-| 👮 / 🥷 / 🕵️ | *Shell police* `patrol` / `off` / `detective` (Windows only); dark while the policy is `off` | `/shell police` |
-| 🫧 / 🦋 | *Shell isolation* `on` / `off`; dark while the policy is `off` | `/shell isolation` |
-| 🧱 / 🌍 / 🏡 / 🌉 | *Shell isolation network* (what an isolated command may reach); dark while the policy is `off` or isolation is off | `/shell isolation network` |
+| 👮 / 🥷 / 🕵️ | *Shell › Police* `patrol` / `off` / `detective` (Windows only); dark while the policy is `off` | `/shell police` |
+| 🫧 / 🦋 | *Shell › Isolation* `on` / `off`; dark while the policy is `off` | `/shell isolation` |
+| 🧱 / 🌍 / 🏡 / 🌉 | *Shell › Isolation network* (what an isolated command may reach); dark while the policy is `off` or isolation is off | `/shell isolation network` |
 | 📁 🖼️ 🌐 🦉 🐳 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ | dark while off | `/tools files`, `image`, `web`, `advisors`, `docker`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print` |
 | 🪵 | dark while off, or where there are no event logs to read | `/tools eventlog` |
 | 📡 | dark while off | `/tools network` |
@@ -548,7 +548,7 @@ What every window shares:
 | Right-click, Apps key, Shift+F10 | The [picture menu](#the-picture-menu) |
 | F11 or double-click | Full screen |
 | Drag the picture | Copies it where you drop it |
-| Del twice within 2 s | Deletes the picture: to the Recycle bin (the Trash on a Mac) under *File deletes to Recycle bin*, else for good. Refused on a favorite |
+| Del twice within 2 s | Deletes the picture: to the Recycle bin (the Trash on a Mac) under *File › Delete to Recycle bin*, else for good. Refused on a favorite |
 | F | Marks or unmarks the picture as a [favorite](COMMANDS.md#picture-favorites) (★ in the title); Ctrl+F still goes to the chat |
 | F9 · ↑ / ↓ · F10 | Slide show on or off (5 s) · a second more or less · folder or random order |
 | Esc | Stops the slide show, then leaves full screen, then closes |
@@ -561,8 +561,8 @@ What every window shares:
 A right-click in the viewer or the thumbnail browser.
 
 * **The other window:** Open in the viewer (in the thumbnail browser), Show in the thumbnails (in the viewer: the picture's folder, or the favorites set it's showing, the picture selected).
-* **Edits:** rotate and flip, color (grayscale, sepia, negative, polaroid), resize, convert (PNG, JPEG, GIF, BMP), shrink the file under a size, strip metadata losslessly. *Image edit mode* decides whether an edit writes `photo-edited.png` or replaces the picture.
-* **The file:** copy its path, show it in Explorer (Finder on a Mac), attach, use as ComfyUI input, print, add to the splash images, or delete it unasked (for good unless *File deletes to Recycle bin* is on). Attach and ComfyUI input work mid-reply.
+* **Edits:** rotate and flip, color (grayscale, sepia, negative, polaroid), resize, convert (PNG, JPEG, GIF, BMP), shrink the file under a size, strip metadata losslessly. *Image › Edit mode* decides whether an edit writes `photo-edited.png` or replaces the picture.
+* **The file:** copy its path, show it in Explorer (Finder on a Mac), attach, use as ComfyUI input, print, add to the splash images, or delete it unasked (for good unless *File › Delete to Recycle bin* is on). Attach and ComfyUI input work mid-reply.
 * **Favorites:** ★ Favorite marks or unmarks it; Categories › puts it in one category per click (several at once: the `/favorites` pane or the Web UI). Make categories in `/favorites`.
 
 ### The thumbnail browser
@@ -617,13 +617,13 @@ A right-click in the viewer or the thumbnail browser.
 `/camera live` (Ctrl+Alt+V) shows the camera live until you close the window or type `/camera off` (macOS 14+ on a Mac).
 
 * It never takes the keyboard. F11 or a double-click is full screen; Esc leaves full screen, then closes it.
-* *Camera preview* `live` shows the camera pane's shot here as you frame it.
+* *Camera › Preview* `live` shows the camera pane's shot here as you frame it.
 * Live view, the pane, watch mode and `/botchat` can share the camera at once. Ctrl+Alt+V closes only a window `/camera live` opened.
 * **An unplugged camera freezes the window silently** on its last frame, with nothing in the transcript, until `/camera off`.
 
 ### The video window
 
-Where YouTube videos play under *YouTube open links in* `youtube-window`, the default ([TOOLS.md](TOOLS.md#youtube)), and video files under *Video files play in* `video-window` ([TOOLS.md](TOOLS.md#video)).
+Where YouTube videos play under *YouTube › Open links in* `youtube-window`, the default ([TOOLS.md](TOOLS.md#youtube)), and video files under *Video › Video player* `video-window` ([TOOLS.md](TOOLS.md#video)).
 
 * A video or playlist link clicked in it (the YouTube logo, an end screen) plays where the setting says; anything else opens in your default browser.
 * It doesn't take the keyboard. F11 is full screen; Esc leaves it, then closes the window. YouTube's own keys (Space or K, ←/→, F, M) work once you click into the video.
@@ -634,10 +634,10 @@ Where YouTube videos play under *YouTube open links in* `youtube-window`, the de
 
 A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebKit: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac)). When you close it, its cookies go to the web tools.
 
-* **What opens it:** the web tools, for a bot check ([TOOLS.md](TOOLS.md#the-browser-window)), which a Web UI page can also see and drive with *Web UI bot check control* on ([A bot check from the page](#a-bot-check-from-the-page)). `/browser [url]` opens it for you (bare, on *Web browser home page*).
-* **Driven by the model** (*Web browser open* `browser-control`): its title starts *model* and it doesn't take the keyboard; closing it stops the drive ([TOOLS.md](TOOLS.md#driving-the-browser-window)).
+* **What opens it:** the web tools, for a bot check ([TOOLS.md](TOOLS.md#the-browser-window)), which a Web UI page can also see and drive with *Web UI › Bot check control* on ([A bot check from the page](#a-bot-check-from-the-page)). `/browser [url]` opens it for you (bare, on *Web › Browser home page*).
+* **Driven by the model** (*Web › Browser open* `browser-control`): its title starts *model* and it doesn't take the keyboard; closing it stops the drive ([TOOLS.md](TOOLS.md#driving-the-browser-window)).
 * **The bar:** back, forward, reload (✕ stops a load), home, a padlock (https) or a warning (http), the address box, Go, and open in your default browser.
-* **The address box:** words that aren't an address search with *Web search method* (DuckDuckGo's site under `metasearch`, which has no results page); `file:`, `javascript:` and local paths are refused.
+* **The address box:** words that aren't an address search with *Web › Search method* (DuckDuckGo's site under `metasearch`, which has no results page); `file:`, `javascript:` and local paths are refused.
 * **Keys:** Ctrl+W closes; F5 or Ctrl+R reloads; Alt+← / Alt+→ go back and forward; Ctrl+L, Alt+D or F6 go to the address box (Esc there restores it).
 * **More keys:** Ctrl+H the history; Ctrl+D saves or unsaves the page; Ctrl+Shift+O the links; Esc stops a load and never closes the window.
 * **Its keys win:** inside it, Ctrl+W and Ctrl+H are its own, not the terminal's. Ctrl+B in the terminal opens and closes it (never under tmux, whose prefix is Ctrl+B).
@@ -647,7 +647,7 @@ A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebK
   * ⌘F finds (⌘G, ⌘⇧G), ⌘+ ⌘- ⌘0 zoom, ⌘P prints; ⌘C, ⌘V and the other editing keys work in the address box and the page.
   * Full screen is ⌃⌘F; a page's own full screen fills a Space of its own, as in Safari.
 * **Full screen:** F11, keeping the bar. A page's own full screen (a video's button) takes the window and hides the bar. Esc leaves the page's first, then F11's.
-* **History** (🕘, Ctrl+H): newest first, older by day, with **Clear history**. *Web browser privacy* `clear-history` clears it at each close; `keep-history` keeps it in `<profile>\configs\browser-history.json`. Cookies and sign-ins stay either way.
+* **History** (🕘, Ctrl+H): newest first, older by day, with **Clear history**. *Web › Browser privacy* `clear-history` clears it at each close; `keep-history` keeps it in `<profile>\configs\browser-history.json`. Cookies and sign-ins stay either way.
 * **Links** (☆, ★ on a saved page): up to 190, the first 15 on the menu, the rest in submenus, all on `/browser links` (⭐). Kept in `<profile>\configs\browser-links.json`.
 * An address holding a user name or password is never saved. The model reaches the links with `web_links` and `web_save_link` ([TOOLS.md](TOOLS.md#web)).
 * **Per profile:** sign-ins and solved checks are kept per profile (a Mac's: [MAC.md](MAC.md#the-browser-window-on-a-mac)); switching profiles closes the window. Two copies of the app can each open it on different profiles; a second copy on the same profile can't open it.
@@ -690,7 +690,7 @@ Out of its reach:
 
 * What servers it talks to keep: the LLM, speech and MCP servers, Home Assistant, ComfyUI and the sites it reads. On OpenRouter only providers that keep no data are used ([OpenRouter](SETTINGS.md#openrouter)); Gemini still gets the messages ([Gemini](SETTINGS.md#gemini)).
 * What the system keeps: the search index, Recall, the page file, a crash dump, backups and sync, and a deleted file's bytes on the disk.
-* Windows left open, the same session open in another copy of the app, and the Browser and video windows' own history and cookies (the Browser window's in `browser-history.json` under *Web browser privacy* `keep-history`).
+* Windows left open, the same session open in another copy of the app, and the Browser and video windows' own history and cookies (the Browser window's in `browser-history.json` under *Web › Browser privacy* `keep-history`).
 * Without the screen (a redirected console), the terminal keeps what was printed.
 * A copy made with the terminal's own selection, or from the Web UI page: the app can't mark those.
 
@@ -700,7 +700,7 @@ A browser front end for the loaded profile, on your phone or another computer: t
 
 Turn it on with `/webui on` or *Web UI* (`/settings` › Client › Web UI). Not headless.
 
-Out of the box only this computer reaches it. For a phone, set *Web UI reach* to `lan` (`l` in the pane), or keep `local` and turn on [HTTPS through Tailscale Serve](#https-through-tailscale-serve).
+Out of the box only this computer reaches it. For a phone, set *Web UI › Reach* to `lan` (`l` in the pane), or keep `local` and turn on [HTTPS through Tailscale Serve](#https-through-tailscale-serve).
 
 ☰ › ℹ️ About shows the version, its licenses and a link to this version's source code on GitHub. A build between releases may link to a tag that doesn't exist yet, or to an older one without its changes.
 
@@ -708,7 +708,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI reach* to
 
 * **The pane:** `/webui` (Ctrl+Alt+W, or the toolbar's 📱) shows a tab per address of the computer running NeonSidekick, each with its sign-in link, and a QR code wherever a phone can reach it. Scan the code with the phone's camera, or open the link in a browser that reaches that address (`localhost`: this computer alone).
 * **The addresses:** the HTTPS one first when there is one ([Tailscale Serve](#https-through-tailscale-serve)), then Tailscale's ([Away from home](#away-from-home)), then the home network's adapters, fastest first (`localhost` under `local`).
-* **HTTPS only:** keep *Web UI reach* at `local`; the tabs are then the HTTPS one and `localhost`.
+* **HTTPS only:** keep *Web UI › Reach* at `local`; the tabs are then the HTTPS one and `localhost`.
 * Other VPN tunnels (and WSL's virtual switch on Windows) aren't listed, but a browser through them connects with the address typed.
 * **The link** signs the browser in and leaves the address bar at once; the browser keeps a cookie for a year.
 * **The token:** each profile has its own, kept encrypted. `/webui reset`, or a new port, makes a new one and signs every browser out.
@@ -718,37 +718,37 @@ Out of the box only this computer reaches it. For a phone, set *Web UI reach* to
 #### The pane's buttons
 
 * **The strip:** `📱 Web UI │ HTTPS · 100.78.20.125 · 192.168.1.217 │ enabled │ lan │ reset │ copy`, the address tabs, then the buttons.
-* `e` turns *Web UI* on or off, `l` switches *Web UI reach* between `lan` and `local`, `r` makes a new token after a yes (as `/webui reset`). The server restarts at once.
+* `e` turns *Web UI* on or off, `l` switches *Web UI › Reach* between `lan` and `local`, `r` makes a new token after a yes (as `/webui reset`). The server restarts at once.
 * **copy** (`c`) puts the shown tab's sign-in link on the clipboard; `/webui copy` puts the first tab's.
 * **A double-click on the link or the QR code** opens it on the app's computer, as `/webui browser` does.
 * **Over a reply** the buttons act at once; a phone watching that reply drops for a moment and reconnects.
 
 #### On the app's computer: `/webui browser`
 
-* `/webui browser` (or Ctrl+W) opens the Web UI signed in: in the Browser window under *Web browser open* `browser-window` or `browser-control`, else in your default browser (always, with `--external`).
-* **The link:** the default browser signs in as *Web UI sign in mode* says. The Browser window gets a one-time link (good once, for a minute) while *Web browser privacy* is `keep-history`, else the usual one.
+* `/webui browser` (or Ctrl+W) opens the Web UI signed in: in the Browser window under *Web › Browser open* `browser-window` or `browser-control`, else in your default browser (always, with `--external`).
+* **The link:** the default browser signs in as *Web UI › Sign in mode* says. The Browser window gets a one-time link (good once, for a minute) while *Web › Browser privacy* is `keep-history`, else the usual one.
 * The transcript and the log say where it opened, never the link. The Browser window keeps no sign-in link in its history or links, never shows one to the model, and never hands the Web UI's cookie to the web tools.
 
 #### Away from home
 
 * Install Tailscale on both devices and sign them in to one tailnet. Scan the HTTPS tab's code once, or the Tailscale tab's without Serve.
-* Nothing to open on the router; *Web UI reach* must be `lan`, or `local` with [Tailscale Serve](#https-through-tailscale-serve). If Windows calls Tailscale's network Public, the phone can't connect over plain http ([the firewall](#safety-and-the-network)).
+* Nothing to open on the router; *Web UI › Reach* must be `lan`, or `local` with [Tailscale Serve](#https-through-tailscale-serve). If Windows calls Tailscale's network Public, the phone can't connect over plain http ([the firewall](#safety-and-the-network)).
 
 #### HTTPS through Tailscale Serve
 
 The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real certificate, reachable only on your tailnet.
 
 * **Once, in Tailscale's admin console:** turn on MagicDNS and HTTPS certificates (DNS page).
-* **On the app's computer:** run `tailscale serve --bg <port>`, where `<port>` is *Web UI port*. `tailscale serve status` shows the address, `https://<computer>.<tailnet>.ts.net`. For HTTPS alone, keep *Web UI reach* at `local` ([Signing in](#signing-in)).
-* **Signing in:** `/webui` then opens on an **HTTPS** tab with that address's QR code and link. Windows finds the address itself; on a Mac, type it into *Web UI HTTPS address*.
+* **On the app's computer:** run `tailscale serve --bg <port>`, where `<port>` is *Web UI › Port*. `tailscale serve status` shows the address, `https://<computer>.<tailnet>.ts.net`. For HTTPS alone, keep *Web UI › Reach* at `local` ([Signing in](#signing-in)).
+* **Signing in:** `/webui` then opens on an **HTTPS** tab with that address's QR code and link. Windows finds the address itself; on a Mac, type it into *Web UI › HTTPS address*.
 * **Use `tailscale serve`, not `tailscale funnel`:** under `local`, Funnel puts the page on the internet with only the token in the way; `lan` refuses Funnel's requests. The HTTPS tab says which; a Funnel address gets only one-time links, each good once for a minute.
-* **Another port:** Serve doesn't follow a new *Web UI port*: run `tailscale serve --bg <port>` again. A second profile takes its own HTTPS port, e.g. `tailscale serve --bg --https=8443 8766`.
+* **Another port:** Serve doesn't follow a new *Web UI › Port*: run `tailscale serve --bg <port>` again. A second profile takes its own HTTPS port, e.g. `tailscale serve --bg --https=8443 8766`.
 * **No rule for the port:** `/webui` names the command that adds one. **To stop:** `tailscale serve reset`.
 * The cookie is per address: a phone signed in over http signs in again over https.
 
 ### The tabs
 
-* **The tabs:** Chat, Home, Shopping and Video, each shown only while its setting is on: *Web UI chat controls* (on by default), *Web UI home controls*, *Web UI shopping controls* and *Web UI video controls* (off).
+* **The tabs:** Chat, Home, Shopping and Video, each shown only while its setting is on: *Web UI › Chat controls* (on by default), *Web UI › Home controls*, *Web UI › Shopping controls* and *Web UI › Video controls* (off).
 * **The ☰ menu:** Chat is a link in the header; the other tabs that are on sit behind ☰, which names the open one (🏠 Home ▾); ℹ️ About is last.
 * **With Chat off** the page opens on Home, else Shopping, else Video, and the phone gets no transcript, message line or questions (the PC asks as always).
 * With none on, the page names the four settings and opens a tab once one is on. A tab turned off while open moves to one that's on.
@@ -761,7 +761,7 @@ The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real ce
 * **Sending:** Enter sends on a desktop; on a phone it adds a line (tap ➤). ✕ clears the box and *Undo* puts it back. Stop (■) shows while a reply runs or this page's voice plays on.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
 * **Attachments are saved** under *Pasted images folder*, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
-* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI connection details* adds a `%` or `*` connection's server and database.
+* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI › Connection details* adds a `%` or `*` connection's server and database.
 * **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and on the [Queue tab](#queue-prompts-history-and-memory), not in `/queue`) and goes when the reply ends, even under *Queue mode* `manual`. At most 20 wait, 48 KB each.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
 * **Dropped** by `/clear`, `/new`, a resume, a rewind, a profile switch or *Queue cancel mode* `empty`. Their text and attachments go back to the page, except on a profile switch; `/queue clear` leaves them.
@@ -769,10 +769,10 @@ The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real ce
 
 #### What the page shows
 
-* **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*Transcript thinking*), diffs and folded tool runs; not the panes you open at the PC.
-* **Folds** follow *Diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. ↕ opens or closes every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
+* **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*Chat › Show thinking*), diffs and folded tool runs; not the panes you open at the PC.
+* **Folds** follow *Options › Edit diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. ↕ opens or closes every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
 * It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch).
-* **The status row** over the message box shows the PC's spinner and clock while it works, and the usage at the right, live under *LLM mid-turn usage*. A tap on the usage opens the `/usage` figures in a card (typed `/usage` stays refused).
+* **The status row** over the message box shows the PC's spinner and clock while it works, and the usage at the right, live under *Model › Mid-turn usage*. A tap on the usage opens the `/usage` figures in a card (typed `/usage` stays refused).
 * **🧠** leads the row while a reflection runs; two taps cancel it, as Ctrl+L does.
 * **⏭️** shows during a botchat and does what Esc does at the PC: stops the voice, then the bot, then the chat. Over a picture's spinner it skips the picture.
 * **👥** shows after a botchat stops, as at the PC; a tap carries it on as Ctrl+Alt+B does, its voices on this page under 🔊.
@@ -790,18 +790,18 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 
 #### Sessions and files
 
-* **🗂️** at the top opens a sheet on its last tab; Back or Esc closes it. It opens with *Web UI commands* off too.
-* **Sessions:** the newest 50, the one on screen marked; the filter searches titles, and from three letters what was said. Two taps on another resume it, as `/sessions <id>` does; it needs *Web UI commands* and an idle PC.
+* **🗂️** at the top opens a sheet on its last tab; Back or Esc closes it. It opens with *Web UI › Commands* off too.
+* **Sessions:** the newest 50, the one on screen marked; the filter searches titles, and from three letters what was said. Two taps on another resume it, as `/sessions <id>` does; it needs *Web UI › Commands* and an idle PC.
 * **Files:** what the model made in this conversation with the file tools, newest first; a tap opens it. It lists what `/undo` covers ([not covered](TOOLS.md#undoing-file-changes)), and `/clear` or `/new` empties it.
 * **What opens:** PDFs, pictures and text show in the browser; Office files download for Word or Excel; anything else downloads as is.
 
 #### Pictures
 
-* **Every picture the chat holds** shows as a thumbnail, even with *Transcript thumbnails* `off`. The model's own `camera_capture` and `screen_capture` pictures show nowhere, as at the PC.
+* **Every picture the chat holds** shows as a thumbnail, even with *Chat › Show thumbnails* `off`. The model's own `camera_capture` and `screen_capture` pictures show nowhere, as at the PC.
 * **A tap** opens it full screen: swipe or ‹ › to step; *Open original* opens the file itself. On the newest picture it's live, replaced as new ones arrive.
 * **It follows the PC:** moving to a picture at the PC (strip, viewer or thumbnail browser) moves an open full view to it.
-* **🎞️** (while *ComfyUI picture strip* is on and there are pictures) opens a drawer of the strip, the PC's pick outlined; a tap there moves the PC's strip, viewer and thumbnail browser too.
-* **🗑️** (two taps) deletes a picture as the viewer's Del does: to the Recycle bin or Trash under *File deletes to Recycle bin*, else for good. A pasted or phone picture or a camera watch frame has none; a favorite's is dimmed.
+* **🎞️** (while *ComfyUI › Picture strip* is on and there are pictures) opens a drawer of the strip, the PC's pick outlined; a tap there moves the PC's strip, viewer and thumbnail browser too.
+* **🗑️** (two taps) deletes a picture as the viewer's Del does: to the Recycle bin or Trash under *File › Delete to Recycle bin*, else for good. A pasted or phone picture or a camera watch frame has none; a favorite's is dimmed.
 * **☆/★** marks or unmarks a picture with a saved file as a [favorite](COMMANDS.md#picture-favorites); **🏷️** (with categories made at the PC) checks it into them.
 * **`/favorites`** opens the Favorites sheet: a tab per category, tiles that open full view, **Attach** (the set as chips for the next message, as many as the page holds), 🎲 one at random, and 🗑️ **clear** (tap twice: unmarks the tab's set; the files stay).
 * A picture is served only while the page's transcript holds it: after `/clear` or a rewind its address answers nothing.
@@ -812,14 +812,14 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 * **On both sides at once** (the first answer wins): a command's approval, `ask_user`, an allow (camera, screen, a database write, an MCP call), a yes/no, the plan's approval, a code audit's done pane and a reflection's skill.
 * The page shows a command, a statement or an MCP call's arguments whole, and a reflection's skill as its summary with **Keep** and **Discard**.
 * **`ask_user`** on the page: **Submit** sends your answers, the rest as skipped; a second tap clears a pick. **Decline** opens a note box; a second tap or Send declines them all. Answers survive a reconnect.
-* **The camera's shutter** (*Camera shutter* `user`) offers **Take and send**: the PC's camera takes the photo, with no preview.
+* **The camera's shutter** (*Camera › Shutter* `user`) offers **Take and send**: the PC's camera takes the photo, with no preview.
 * **At the PC only:** the plan's Close gaps and a code audit's reviewer page; meanwhile the page says "waiting for an answer at the PC".
 * **A bot check:** the allow question, then a card ([A bot check from the page](#a-bot-check-from-the-page)).
 * **The Chat badge:** on the other tabs, a dot while a reply runs and a count while a question waits, in the tab's title too (`(n)`). An Android phone also vibrates once on a new question.
 
 #### Voice
 
-With *Web UI voice controls* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, whatever *TTS output* and *STT input* say.
+With *Web UI › Voice controls* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, whatever *TTS output* and *STT input* say.
 
 * **🎤** listens until you stop talking; a second tap sends at once, and Cancel (or Esc on a desktop) drops it. It needs the HTTPS address ([HTTPS through Tailscale Serve](#https-through-tailscale-serve)).
 * **What you said** goes where *STT destination* says: sent as a message (never a command), or put in this page's box.
@@ -845,7 +845,7 @@ With *Web UI voice controls* on, the Chat tab talks both ways. While the tab is 
 
 ### The Home tab
 
-**Home** is the house and the PC at a glance, shown only with *Web UI home controls* on (off by default).
+**Home** is the house and the PC at a glance, shown only with *Web UI › Home controls* on (off by default).
 
 * **The tiles:** the home bar's items in its order, names and emoji, live and colored as on the bar (🛒 stays on Shopping).
   * A tap does what a double-click on the chip does; a camera's opens its sheet with a still and ↻.
@@ -856,43 +856,43 @@ With *Web UI voice controls* on, the Chat tab talks both ways. While the tab is 
 * **Ask the house:** a line for Home Assistant's Assist (as `/ha say`), its answer under it.
 * **Now playing** (while a video is open, in the PC's window or on the Video tab): its title and a remote.
 * **The PC:** CPU, RAM, GPU, VRAM, the network's rates, and the model's name (💤 while unloaded), server, context window and usage.
-* **The log:** each action and camera still viewed is logged with the phone's address; what was asked of the house is not. `/ha` typed in Chat follows *Web UI commands*, not this tab's setting.
+* **The log:** each action and camera still viewed is logged with the phone's address; what was asked of the house is not. `/ha` typed in Chat follows *Web UI › Commands*, not this tab's setting.
 
 ### The Video tab
 
 **YouTube** plays videos on the phone (or a browser) in the app's own player, so `youtube_control`, `youtube_status`, `/youtube pause` and Home's Now playing reach it.
 
-* **Where plays go:** the model's plays go to the tab while *YouTube open links in* is `webui-window`.
-* **The fallback:** with *Web UI video controls* off (the default), or the Web UI not serving, `webui-window` plays in the PC's video window. Without a video window (a Mac before macOS 14) there is no tab.
-* **With it on**, the tab shows whatever *YouTube open links in* says: a video you start there plays there; `youtube_play`, `/youtube` and `open_url` follow the setting.
+* **Where plays go:** the model's plays go to the tab while *YouTube › Open links in* is `webui-window`.
+* **The fallback:** with *Web UI › Video controls* off (the default), or the Web UI not serving, `webui-window` plays in the PC's video window. Without a video window (a Mac before macOS 14) there is no tab.
+* **With it on**, the tab shows whatever *YouTube › Open links in* says: a video you start there plays there; `youtube_play`, `/youtube` and `open_url` follow the setting.
 * **The jump:** a play with no Video tab in view waits for one, and the open pages go there; while you're typing or answering, a *▶ A video is waiting — Watch* banner shows instead. Unopened, it goes after 10 minutes.
 * **Which tab plays:** the one shown most recently; a playing tab keeps playing, even hidden. The others offer *Play here*, taking the video over from about 3 seconds back.
 * **Sound:** a phone starts a video only after a tap on it. The tab tries with sound, then muted, else asks for the tap.
 * **Chapters:** a YouTube video's chapters list under the player, the one playing lit; a tap goes to one.
 * **Resume:** leaving the tab, locking the phone or a reload stops the video and keeps its place; coming back offers *Resume "title" at 3:12*.
-* **Video files** from the PC play here under *Video files play in* `webui-window`, tagged *file on the PC*. Only that file is served, to a signed-in page, over Tailscale Funnel too.
+* **Video files** from the PC play here under *Video › Video player* `webui-window`, tagged *file on the PC*. Only that file is served, to a signed-in page, over Tailscale Funnel too.
 * **A file's keys:** Space or K pause and play, ← → go 5 s, M mutes, F full screen; a focused button keeps its own keys.
 * **On an iPhone** a file's volume is the phone's buttons: Home hides quieter and louder for it; mute works.
 * **Saved videos** (`/youtube list`'s) sit under the player: a tap plays one here, whatever the setting says; ⋯ moves or removes it; ☆ saves the playing video; while a playlist plays, ☆ Save the playlist saves it (▤, resumed at its entry).
 * **⛶ Fill window** fills the browser's window with the video under a slim bar (YouTube's own button is still full screen). ✕ Exit, Esc or Back leave (after a tap on the video, Esc is YouTube's).
-* **Limits:** on an iPhone *YouTube while speaking* `duck` does nothing (`pause` works).
+* **Limits:** on an iPhone *YouTube › While speaking* `duck` does nothing (`pause` works).
 * `/youtube` typed in Chat is refused, except bare `/youtube` and `/youtube list`, which point to this tab's saved videos; ask the model to play instead.
 * **Trust:** the tab runs YouTube's player script in the Web UI's own page, so while it's open that script can do what the page can, but never read the sign-in cookie.
 * The page lets in only YouTube's player script, its frame, and its thumbnails (`i.ytimg.com`).
 
 ### Commands from the page
 
-With *Web UI commands* on (off by default), the page sends slash commands too. They run at the idle line as if typed at the PC, after anything queued there; under a `/botchat` they wait for its end. Off, every command is refused, naming the setting.
+With *Web UI › Commands* on (off by default), the page sends slash commands too. They run at the idle line as if typed at the PC, after anything queued there; under a `/botchat` they wait for its end. Off, every command is refused, naming the setting.
 
 * **A command's questions** ask at the PC and on the page at once; the first answer wins.
 
 | Kind | Commands | On the page |
 |---|---|---|
-| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code-audit …`, `/project-init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/msgclear`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/monitor use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
+| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code-audit …`, `/project-init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/msgclear`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
-| List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code-audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitor list`, bare `/monitor use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy status`, `/comfy offered` | A card with the lines; Close |
+| List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code-audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy status`, `/comfy offered` | A card with the lines; Close |
 | Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/downloads`, `/settings export\|import`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
-| Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens the [queue and prompts sheet](#queue-prompts-history-and-memory) on its Prompts or Queue tab, or the 🗂️ sheet on its Sessions tab (the sheets' buttons do too, even with *Web UI commands* off) |
+| Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens the [queue and prompts sheet](#queue-prompts-history-and-memory) on its Prompts or Queue tab, or the 🗂️ sheet on its Sessions tab (the sheets' buttons do too, even with *Web UI › Commands* off) |
 | Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, bare `/compact auto`, `/advisor list`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
 
 * **A Ralph loop:** its confirm, checkpoint and by-hand check ask on both sides; the status row shows 🔁 (🔎 for an audit, ⟳ for a `/loop`), and Stop ends the loop.
@@ -911,8 +911,8 @@ With *Web UI commands* on (off by default), the page sends slash commands too. T
 
 A bot check (a Cloudflare click, a captcha) runs in the PC's Browser window, since its pass is a cookie only that browser can use ([TOOLS.md](TOOLS.md#the-browser-window)). The Chat tab brings it to you:
 
-* **The allow question** (*Web browser botcheck window* `ask`): Deny, Allow once or Allow for this session, on both sides at once; the first answer wins.
-* **The card** offers *Give up*; with *Web UI bot check control* on, it also shows the window live:
+* **The allow question** (*Web › Browser botcheck window* `ask`): Deny, Allow once or Allow for this session, on both sides at once; the first answer wins.
+* **The card** offers *Give up*; with *Web UI › Bot check control* on, it also shows the window live:
   * **Tap** to click; **touch and hold** to press and hold, let go to release.
   * 🔍 zooms (fit, 2×, 3×); ▲ ▼ scroll the page.
   * The text box types into the field you tapped; ⏎ ⌫ ⇥ send Enter, Backspace and Tab.
@@ -926,14 +926,14 @@ A bot check (a Cloudflare click, a captcha) runs in the PC's Browser window, sin
 * Private here doesn't mean safe (a router's NAT loopback, Docker or Tailscale can present one): the token is the gate.
 * **Plain HTTP:** the page itself is plain HTTP; for HTTPS, see [HTTPS through Tailscale Serve](#https-through-tailscale-serve).
 * **The firewall:** Windows asks to let the app through the first time it serves the network; allow it on private networks (on one Windows calls Public, the phone can't connect). A Mac asks too.
-* **A port that won't open:** another program uses it, or Windows reserves it (`netsh int ipv4 show excludedportrange protocol=tcp` lists the reserved ranges). Pick another in *Web UI port*.
+* **A port that won't open:** another program uses it, or Windows reserves it (`netsh int ipv4 show excludedportrange protocol=tcp` lists the reserved ranges). Pick another in *Web UI › Port*.
 * **Too fast:** taps, uploads, a bot check card's input, Ask the house, voice and pasted sign-ins are limited per address; past that the page says to slow down.
 * **Voice:** a page's audio goes only to and from a signed-in page, and is never saved.
 * **Files:** the video file playing and the files the model made serve only to a signed-in page, over Tailscale Funnel too. Made files come whole and never run as the page.
 
 ### The page's look
 
-* **The theme:** with *Web UI profile theme* on (the default), the pages take the profile's theme and follow a `/theme` at once; off, they keep their own look: black, like the app's windows with *Themed external windows* off.
+* **The theme:** with *Web UI › Profile theme* on (the default), the pages take the profile's theme and follow a `/theme` at once; off, they keep their own look: black, like the app's windows with *Themed external windows* off.
 * **Add to Home Screen** installs the page as an app that opens full screen on Chat. One added from Safari keeps its own cookies: paste the sign-in link (or its token) on its sign-in page.
 * **Reduced motion:** with the phone's reduce-motion on, the spinner and animations stand still. The controls carry labels for a screen reader.
 * **A new version** reloads the page once, its draft kept.

@@ -122,7 +122,7 @@ public static class SettingsArchive
 
     /// <summary>
     /// Whether <paramref name="relative"/> (a path under the home, <c>/</c>-separated) is a settings file the zip carries: the home's
-    /// <c>configs/*.json</c> and ComfyUI workflows (<c>configs/comfy/</c> since 2026-11-23), themes and voice presets (top level and one non-dot
+    /// <c>configs/*.json</c> and ComfyUI › Workflows (<c>configs/comfy/</c> since 2026-11-23), themes and voice presets (top level and one non-dot
     /// subfolder), and skills and commands as their catalogs read them; each valid, non-temporary profile's <c>profile.json</c>, prompt files,
     /// <c>configs/*.json</c> but the browser's history, its workflows, and its own skills and commands. Extensions and fixed names match ignoring case, as the catalogs read them. Pure.
     /// </summary>
@@ -180,7 +180,7 @@ public static class SettingsArchive
         return IsCatalogItem(s);
     }
 
-    /// <summary>Shell isolation's record or its lock (2026-11-30, the shell sandboxing plan): machine-local, left out of an archive both ways.</summary>
+    /// <summary>Shell › Isolation's record or its lock (2026-11-30, the shell sandboxing plan): machine-local, left out of an archive both ways.</summary>
     private static bool IsShellIsolationFile(string name) => Is(name, Shell.ShellContainer.RecordName) || Is(name, Shell.ShellContainer.LockName);
 
     /// <summary>A skill's file (its folder one level down, never under <c>.git</c> or <c>node_modules</c>) or a command; a workflow is <see cref="IsComfyItem"/>'s since 2026-11-23.</summary>

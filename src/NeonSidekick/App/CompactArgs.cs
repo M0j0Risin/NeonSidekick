@@ -1,8 +1,8 @@
 namespace NeonSidekick.App;
 
 /// <summary>
-/// What a <c>/compact</c> line asks for (2026-12-09, Item #22, the user's calls): bare, one compact under <i>LLM compact mode</i>;
-/// <c>focus &lt;text&gt;</c>, the same with the summary told what to keep; <c>auto [50–99|off]</c>, <i>LLM auto compact (%)</i> landed on or set;
+/// What a <c>/compact</c> line asks for (2026-12-09, Item #22, the user's calls): bare, one compact under <i>Model › Compact end-turn</i>;
+/// <c>focus &lt;text&gt;</c>, the same with the summary told what to keep; <c>auto [50–99|off]</c>, <i>Model › Auto compact (%)</i> landed on or set;
 /// anything else <see cref="CompactionText.CompactUsage"/>, so a typo never compacts (a plain <c>/compact keep the notes</c> was a focus until
 /// then). The first word ends at any white space, as a command's own word does (a line break after <c>focus</c> too), and is matched in any
 /// case; the focus keeps its own line breaks. Pure.

@@ -84,7 +84,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The HTTPS address <c>/webui</c> offers first (2026-10-31, the user's ask) and the hint line beside it (2026-11-01, the review's P5-7), only
-    /// while serving (P1-5: a typed address too): <i>Web UI HTTPS address</i> <c>off</c> none; a typed address as typed, never checked (the
+    /// while serving (P1-5: a typed address too): <i>Web UI › HTTPS address</i> <c>off</c> none; a typed address as typed, never checked (the
     /// setting is the PC's, and its row says to type only one that reaches this computer); <c>auto</c>, Tailscale Serve's rule for the port asked
     /// through <see cref="_tailscaleServe"/>, with a hint for a rule elsewhere, a failed ask, or a saved value that is no word and no address (P4-3).
     /// No adapter up (Tailscale not in use): no hint. A cancel of <paramref name="cancellationToken"/> throws.
@@ -153,7 +153,7 @@ internal sealed partial class ChatScreen
             StripSelect = WebStripSelect,
             // The picture the PC's own hand moved to (later on 2026-10-15): the page's open view follows it.
             PointNow = PcPointNow,
-            // The overlay's 🗑️ (later on 2026-10-15): the screen's own path for the id, File deletes to Recycle bin read now.
+            // The overlay's 🗑️ (later on 2026-10-15): the screen's own path for the id, File › Delete to Recycle bin read now.
             PictureDelete = WebDeletePicture,
             // The page's picture favorites (2026-11-29, phase 7): ChatScreen.WebFavorites.cs.
             FavoriteToggle = WebToggleFavorite,
@@ -328,7 +328,7 @@ internal sealed partial class ChatScreen
         (_effective().ComfyPictureStrip ? "on" : "off") + "|" + _pictureStrip.Version.ToString(CultureInfo.InvariantCulture) + "|" + (_pictureStrip.Count > 0 ? "some" : "none");
 
     /// <summary>
-    /// The strip as the page's drawer shows it (any thread): its pictures newest first and the PC's highlight, or null while <i>ComfyUI picture strip</i>
+    /// The strip as the page's drawer shows it (any thread): its pictures newest first and the PC's highlight, or null while <i>ComfyUI › Picture strip</i>
     /// is off or it holds none. The PC's × is the PC's own: the page's drawer follows the setting alone.
     /// </summary>
     private WebStrip? WebStripNow()
@@ -373,7 +373,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A strip picture picked on the page (a Kestrel thread): checked here, then handed to a pool thread, the latest pick winning, so a request never
-    /// waits on the pane or a viewer. False while <i>ComfyUI picture strip</i> is off or the strip no longer holds it.
+    /// waits on the pane or a viewer. False while <i>ComfyUI › Picture strip</i> is off or the strip no longer holds it.
     /// </summary>
     private bool WebStripSelect(int id)
     {
@@ -432,7 +432,7 @@ internal sealed partial class ChatScreen
 
     // ── The page's 🗑️ (later on 2026-10-15, the user's ask) ──────────────────
     // A picture deleted from the page's full view, as the PC's viewer deletes one: the id's own registered file (never a path from the page), to
-    // the Recycle bin under File deletes to Recycle bin, else directly. The deleted file's every id stops being served (the server checks a file
+    // the Recycle bin under File › Delete to Recycle bin, else directly. The deleted file's every id stops being served (the server checks a file
     // before its cache, but a picture registered with its bytes too would still draw), the strip drops it, the PC's hint row flashes, and an
     // audit line names the picture alone. The viewer and the thumbnail browser see it leave through their watchers, which make no point.
 
@@ -824,9 +824,9 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The Web UI's tabs on now (later on 2026-10-15, the user's call: a tab exists only while its controls are on): <i>Web UI chat controls</i>,
-    /// <i>home controls</i>, <i>shopping controls</i>, and (2026-10-16) <i>Web UI video controls</i> where there is a web player, whatever
-    /// <i>YouTube open links in</i> says. Any thread.
+    /// The Web UI's tabs on now (later on 2026-10-15, the user's call: a tab exists only while its controls are on): <i>Web UI › Chat controls</i>,
+    /// <i>home controls</i>, <i>shopping controls</i>, and (2026-10-16) <i>Web UI › Video controls</i> where there is a web player, whatever
+    /// <i>YouTube › Open links in</i> says. Any thread.
     /// </summary>
     private WebTabs WebTabsNow()
     {
@@ -837,7 +837,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The Video tab's chores on the session's 1-second tick (2026-10-16): a request held too long dropped, and the tab's video stopped
-    /// (its place saved) once the tab is off (<i>Web UI video controls</i> off, or the Web UI not serving). Not on <i>YouTube open links in</i>
+    /// (its place saved) once the tab is off (<i>Web UI › Video controls</i> off, or the Web UI not serving). Not on <i>YouTube › Open links in</i>
     /// alone: the tab plays its saved list under <c>youtube-window</c> too, and a play in the video window closes the tab's through the router's
     /// switch. A playing PC window is left alone the other way round, until the next play.
     /// </summary>
@@ -987,7 +987,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether the page's status row offers 👥 (2026-11-14, the user's ask: the PC's 👥 on the page): the PC's own (<see cref="BotChatResumable"/>),
-    /// no 👥 of the page's already on its way, and <c>/botchat --resume</c> allowed from the page (not under <i>Web UI commands</i> off). Any thread.
+    /// no 👥 of the page's already on its way, and <c>/botchat --resume</c> allowed from the page (not under <i>Web UI › Commands</i> off). Any thread.
     /// </summary>
     private bool WebBotResumeOffered =>
         BotChatResumable && Volatile.Read(ref _webChordInFlight) == 0
@@ -1126,7 +1126,7 @@ internal sealed partial class ChatScreen
     ];
 
     /// <summary><c>/webui browser</c>'s flag's note for the completion list.</summary>
-    public const string ExternalNote = "in the default browser, whatever Web browser open says";
+    public const string ExternalNote = "in the default browser, whatever Web › Browser open says";
 
     /// <summary>
     /// <c>/webui [on|off|copy|reset]</c> (2026-10-14): bare, the pane with the state and the sign-in links (an info pane, so the token stays
@@ -1259,10 +1259,10 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The Web UI opened on this PC at <paramref name="baseAddress"/> (later on 2026-10-15, the user's ask; a base address since 2026-11-01, the
     /// review's P1-11): <c>/webui browser</c> (null: 127.0.0.1 at the port served, read once the server is up) and a double-click on the pane's
-    /// link (its tab's <c>http://host:port</c> or <c>https://host[:port]</c>). <i>Web browser open</i> <c>browser-window</c> (and not <paramref name="external"/>) opens
-    /// the app's Browser window with the usual sign-in link, or a one-time link under <i>Web browser privacy</i> <c>keep-history</c>, whose kept
+    /// link (its tab's <c>http://host:port</c> or <c>https://host[:port]</c>). <i>Web › Browser open</i> <c>browser-window</c> (and not <paramref name="external"/>) opens
+    /// the app's Browser window with the usual sign-in link, or a one-time link under <i>Web › Browser privacy</i> <c>keep-history</c>, whose kept
     /// history would hold the token; a window that can't take it now, and <c>default-browser</c>, go to the default browser, signed in as
-    /// <i>Web UI sign in mode</i> says. The notice and the log name where, never the link; the window hands none of its cookies over.
+    /// <i>Web UI › Sign in mode</i> says. The notice and the log name where, never the link; the window hands none of its cookies over.
     /// </summary>
     private async Task OpenWebUiHereAsync(string? baseAddress, bool external, INoticeSink sink)
     {
@@ -1377,7 +1377,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/webui</c>'s pane: on or off, the port, the reach and a tab per address with its QR code and link (the token in them, never in the
     /// transcript but without a pane). Three buttons lead the strip (2026-10-14, the user's ask, <see cref="InfoAction"/>): <c>enabled</c>/<c>disabled</c>
-    /// switches <i>Web UI</i>, <c>lan</c>/<c>local</c> <i>Web UI reach</i>, and <c>reset</c> makes a new token after a yes (<c>/webui reset</c>);
+    /// switches <i>Web UI</i>, <c>lan</c>/<c>local</c> <i>Web UI › Reach</i>, and <c>reset</c> makes a new token after a yes (<c>/webui reset</c>);
     /// pressed, the setting is saved, the server starts, stops or restarts on it, and the pane opens again on what changed. Its lines go through
     /// <paramref name="sink"/>; <paramref name="onWatcher"/> (over a reply, later on 2026-10-15) leaves the server's queued notices to the turn
     /// task's act drain, the transcript's one writer under a reply.

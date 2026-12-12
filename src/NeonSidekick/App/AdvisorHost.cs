@@ -8,7 +8,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// The app's <see cref="IAdvisorHost"/> (2026-10-10, the profile advisors): an advisor's profile read off disk without loading it
 /// (<see cref="Profiles.ReadProfileFile"/>, its <c>persona.md</c>), and its link made by the session the way a <c>/botchat</c> bot's is
-/// (<see cref="LlmSession.LinkAsync(AppSettingsData, BotEmbeddedMode, ExtraOwner, CancellationToken)"/>) under <c>Advisor embedded mode</c>,
+/// (<see cref="LlmSession.LinkAsync(AppSettingsData, BotEmbeddedMode, ExtraOwner, CancellationToken)"/>) under <c>Advisors › Embedded mode</c>,
 /// an extra embedded server held as <see cref="ExtraOwner.Advisor"/>'s (2026-10-16: a botchat's end no longer stops it; since 2026-12-05 the
 /// idle unload does, by <c>Embedded idle unload (min)</c>, and a kept link on it is made again).
 /// A link is kept for the advisor's later calls while the session's server, the advisor's <c>profile.json</c> and the mode are
@@ -32,7 +32,7 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
 
     /// <param name="session">The session the links are made by (and whose server a blank URL borrows).</param>
     /// <param name="home">The home the profiles live under.</param>
-    /// <param name="effective">The loaded profile's settings, for <c>Advisor embedded mode</c>.</param>
+    /// <param name="effective">The loaded profile's settings, for <c>Advisors › Embedded mode</c>.</param>
     public AdvisorHost(LlmSession session, Func<string> home, Func<AppSettingsData> effective)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));

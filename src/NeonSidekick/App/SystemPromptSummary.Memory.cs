@@ -34,7 +34,7 @@ public static partial class SystemPromptSummary
     /// <summary>With <c>recall_memory</c> on but no opening call in this conversation (#42): the model reaches the list only by calling it. Pinned.</summary>
     public const string MemoryRecallOnly = "This conversation has no opening " + RecallMemoryTool.ToolName + " call; the list is reached only by calling it.";
 
-    /// <summary>Where the list goes with <c>recall_memory</c> off or <c>LLM offer tools</c> off. Pinned.</summary>
+    /// <summary>Where the list goes with <c>recall_memory</c> off or <c>Model › Offer tools</c> off. Pinned.</summary>
     public const string MemoryInPrompt = "The list is in the system prompt.";
 
     /// <summary>Where the list goes under <c>Memory mode</c> off. Pinned.</summary>

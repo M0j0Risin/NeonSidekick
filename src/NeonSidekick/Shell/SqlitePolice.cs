@@ -5,7 +5,7 @@ namespace NeonSidekick.Shell;
 
 /// <summary>
 /// The shell police's SQLite rule (2026-10-05, the user's call after a model, under Shell policy yolo, wrote a script
-/// that inserted into a database SQLite mode kept read-only): while the SQLite tools are on and <c>Shell police</c> is, a
+/// that inserted into a database SQLite mode kept read-only): while the SQLite tools are on and <c>Shell › Police</c> is, a
 /// <c>run_command</c> line, an <c>execute_code</c> script or a <c>process</c> write that reaches SQLite is refused before the gate is
 /// asked, whatever the policy, so a database is reached only through the sqlite_ tools, whose layers, mode, kinds and allow pane
 /// then hold. Reaching SQLite is, case ignored: the word <c>sqlite</c> anywhere (the sqlite3 CLI, Python's sqlite3,

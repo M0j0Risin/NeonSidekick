@@ -37,7 +37,7 @@ public sealed class FitBlockTests
         Assert.Equal("✅ fits · 🚫 won't fit", EmbeddedLlmText.FitMarksLegendOf([FitMark.WontFit, FitMark.Fits, FitMark.Fits]));
         Assert.Null(EmbeddedLlmText.FitMarksLegendOf([]));
         var e2b = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
-        var uncensored = EmbeddedModelCatalog.Find("gemma-4-e2b-uncensored")!;
+        var uncensored = FixtureCatalog.Model("gemma-4-e2b-uncensored");
         Assert.Equal("⚡ drafter · 👁️ vision · 🛠️ tools", EmbeddedLlmText.CapabilityLegendOf([e2b]));
         Assert.EndsWith("⛓️‍💥 uncensored", EmbeddedLlmText.CapabilityLegendOf([uncensored]));
         Assert.DoesNotContain("uncensored", EmbeddedLlmText.CapabilityLegendOf([uncensored], uncensored: false));

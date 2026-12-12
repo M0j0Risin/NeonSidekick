@@ -5,7 +5,7 @@ using NeonSidekick.Viewer;
 namespace NeonSidekick.Web;
 
 /// <summary>
-/// Where the driven Browser window may load a page (2026-12-09, the twinkling-stream plan's Items #1 and #2): <c>Web browser network mode</c> held to
+/// Where the driven Browser window may load a page (2026-12-09, the twinkling-stream plan's Items #1 and #2): <c>Web › Browser network mode</c> held to
 /// the model's page loads, as it is to <c>web_fetch</c>. The app's own pages — the Web UI, its sign-in links, staged PDFs — are refused before
 /// anything else (a model driving the Web UI could approve its own asks). Under <c>both</c> everything else goes. A host spelled as this machine or
 /// the LAN, or a literal address, is judged at once; a name is looked up (<see cref="AdmitAsync"/>, the same pre-check <c>web_fetch</c> makes) and
@@ -29,7 +29,7 @@ public sealed class BrowserNavigationGate
     private readonly TimeProvider _time;
     private readonly ConcurrentDictionary<(string Host, int Port, NetworkReach Reach), (NavigationVerdict Verdict, string? Why, long At)> _cache = new();
 
-    /// <param name="reach">The live <c>Web browser network mode</c>.</param>
+    /// <param name="reach">The live <c>Web › Browser network mode</c>.</param>
     /// <param name="preflight">
     /// The fetcher's judgement of a host under a reach (<see cref="WebFetcher.AdmitAsync"/>): the refusal, and the addresses it judged — none for a
     /// name that didn't resolve (2026-12-10, review #14: the refusal alone read a failed lookup as a good one).

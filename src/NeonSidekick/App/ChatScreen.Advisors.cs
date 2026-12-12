@@ -86,7 +86,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>Advisor confirm</c>'s question, on the turn task: the yes/no pane through the watcher (<see cref="ApproveCommandAsync"/>'s shape; the Claude Code advisor tool's confirm, retired later that day, had it too).
+    /// <c>Advisors › Confirm</c>'s question, on the turn task: the yes/no pane through the watcher (<see cref="ApproveCommandAsync"/>'s shape; the Claude Code advisor tool's confirm, retired later that day, had it too).
     /// Null (never asked) without the pane or a watcher to run it.
     /// </summary>
     private async Task<bool?> ConfirmNeonAdvisorAsync(AdvisorEntry advisor, string question, CancellationToken turnToken)
@@ -158,7 +158,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/advisor</c> (2026-10-10, the user's own hand on the profile advisors): bare, the advisors listed; <c>/advisor &lt;name&gt;
     /// &lt;question&gt;</c>, the question put to that one through <c>neon_advisor</c>'s own path — its thread, its link, this chat's
-    /// read-only tools, the conversation's last messages always (<c>Advisor context</c> is the model's calls'; the user's call, later on 2026-10-10) — on or off whatever <c>Advisors enabled</c> says, never capped or confirmed (it is the
+    /// read-only tools, the conversation's last messages always (<c>Advisors › Context</c> is the model's calls'; the user's call, later on 2026-10-10) — on or off whatever <c>Advisors enabled</c> says, never capped or confirmed (it is the
     /// user's own ask). ESC cancels. The pair joins the model's history tagged (<see cref="AdvisorText.HistoryUser"/>), as
     /// <c>/claude</c>'s does, and the store as a turn.
     /// </summary>
@@ -225,7 +225,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Always the recent messages (2026-10-10, the user's call): no model writes a brief for /advisor, so under Advisor context
+        // Always the recent messages (2026-10-10, the user's call): no model writes a brief for /advisor, so under Advisors › Context
         // brief the advisor knew nothing of the conversation; that setting is the model's calls' alone.
         var recent = AdvisorRecent.Lines(_session.History.Messages);
         using var askCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

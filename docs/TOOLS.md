@@ -25,7 +25,7 @@ Settings in *italics* are in [SETTINGS.md](SETTINGS.md), with their values and d
 * **A group appears only when it can work:** Obsidian needs a vault, the databases and UNC a connection or share you offered, Home Assistant its URL and key, ComfyUI its URL and a workflow.
 * **Headless** leaves some tools out, and refuses anything that would stop to ask you unless `--allow` names it: [Before you start](HEADLESS.md#before-you-start).
 * **Plan mode** ([COMMANDS.md](COMMANDS.md#plan-mode)) keeps the reading tools, `ask_user`, `camera_capture`, the screen tools and `neon_advisor`, and adds `present_plan`. `gitlib_tag`, `gitlib_branch` and `gitlib_stash` stay for listing only. It drops the MCP tools but `mcp_read`, and every tool that changes or starts something (`start_timer`, `open`, `process`, `image_edit`…).
-* **Code audit** ([COMMANDS.md](COMMANDS.md#code-audit)) keeps the file, picture, PDF and git reads, `neon_advisor`, `neon_help`, `get_current_time`, `load_skill`, `recall_memory` and `ask_user`, and adds `present_audit`. The web's reads join under *Code audit web research*; an advisor in a pass gets the same set.
+* **Code audit** ([COMMANDS.md](COMMANDS.md#code-audit)) keeps the file, picture, PDF and git reads, `neon_advisor`, `neon_help`, `get_current_time`, `load_skill`, `recall_memory` and `ask_user`, and adds `present_audit`. The web's reads join under *Plans › Web research*; an advisor in a pass gets the same set.
 * **/project-init** ([COMMANDS.md](COMMANDS.md#project-notes)) keeps `get_working_directory`, `search_files`, `file_info`, `read_file`, the git reads (`gitlib_status`, `gitlib_log`, `gitlib_show`, `gitlib_diff`, `gitlib_blame`) and `ask_user`, and adds `present_project_notes`. Nothing else, not even your memories.
 * **On a Mac:** what runs there is in [MAC.md](MAC.md#what-works); a group that behaves differently has its own "… on a Mac" section below.
 * **A misnamed argument is answered:** a call with an argument the tool doesn't take runs nothing and is told the likely name. A tool that takes no arguments runs, with a note; an MCP tool is checked only when its schema is closed.
@@ -38,14 +38,14 @@ Under *Web tools*.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `web_search` | `query, max_results?, since?` | Searches with *Web search method* (the built-in metasearch or SearXNG): title, URL, snippet. |
+| `web_search` | `query, max_results?, since?` | Searches with *Web › Search method* (the built-in metasearch or SearXNG): title, URL, snippet. |
 | `web_fetch` | `url, offset?, find?, outline?` | A page as Markdown, 32,000 characters at a time (a `#anchor` starts there). Also text, JSON, XML, CSV, and a PDF's outline and first 40 pages ([Reading PDFs](#reading-pdfs)). |
-| `open_url` | `url?, urls?` | Opens up to five links in your browser, or one in the [Browser window](#the-browser-window) under *Web browser open* (`browser-control`: [driven](#driving-the-browser-window)); a YouTube link where *YouTube open links in* says. |
+| `open_url` | `url?, urls?` | Opens up to five links in your browser, or one in the [Browser window](#the-browser-window) under *Web › Browser open* (`browser-control`: [driven](#driving-the-browser-window)); a YouTube link where *YouTube › Open links in* says. |
 | `web_links` | `filter?` | Your saved links (as `/browser links` shows), at most 100; `filter` keeps those holding all its words. |
 | `web_save_link` | `action, url, name?` | `add`, `remove` or `rename` a saved link; `url` may be its `web_links` number, or `current` for the Browser window's page. |
-| `download_file` | `url, path?, overwrite?, sha256?, sha512?` | Downloads into the working directory (needs *File tools*), up to *Web download max (MB)*, marked as from the internet so SmartScreen, Gatekeeper and Protected View check it (`unzip` passes the mark on). ✕ in `/downloads` cancels it. |
+| `download_file` | `url, path?, overwrite?, sha256?, sha512?` | Downloads into the working directory (needs *File tools*), up to *Web › Download max (MB)*, marked as from the internet so SmartScreen, Gatekeeper and Protected View check it (`unzip` passes the mark on). ✕ in `/downloads` cancels it. |
 
-* **A page that refuses a plain fetch**, or needs scripts, is tried again in a headless Edge, Chrome or Brave (Chromium on a Mac), per *Web browser mode*. Its cookies stay in `%TEMP%\NeonSidekick\browser` (`$TMPDIR/NeonSidekick/browser` on a Mac).
+* **A page that refuses a plain fetch**, or needs scripts, is tried again in a headless Edge, Chrome or Brave (Chromium on a Mac), per *Web › Browser mode*. Its cookies stay in `%TEMP%\NeonSidekick\browser` (`$TMPDIR/NeonSidekick/browser` on a Mac).
 * **Bot checks:** one that clears by itself is waited on briefly; one that wants a click goes to the Browser window, or is reported blocked.
 * **Pacing:** a short rate limit is waited out, and one site gets at most a request a second.
 * **Recent results:** `web_search`'s `since` (`day`, `week`, `month`, `year`) asks only the engines with a date filter: Brave, Startpage, and the Brave API with a key. On a SearXNG instance, engines without one sit it out.
@@ -58,14 +58,14 @@ Under *Web tools*.
 
 The app's own browser (macOS 14+ on a Mac), for a bot check the web tools can't pass. Its bar, keys, history and links: [The Browser window](INTERFACE.md#the-browser-window).
 
-* **When:** `web_fetch`, `download_file` and `convert_to_pdf` offer it on a 403 or 503 page, or a check's page; never for a rate limit, an API's JSON or XML refusal, or headless. *Web browser botcheck window* says whether it asks first.
+* **When:** `web_fetch`, `download_file` and `convert_to_pdf` offer it on a 403 or 503 page, or a check's page; never for a rate limit, an API's JSON or XML refusal, or headless. *Web › Browser botcheck window* says whether it asks first.
 * **Solving:** Esc, *Give up*, closing the window or 5 minutes gives up. Once the check is gone and the page settles, the window closes and the tool goes on with that page.
-* **From the phone:** the Web UI's Chat tab can answer it and, with *Web UI bot check control*, drive the window ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)).
+* **From the phone:** the Web UI's Chat tab can answer it and, with *Web UI › Bot check control*, drive the window ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)).
 * **Cookies:** the site's cookies go to the web tools for this run. A page that ends on another site is refused, and none of its cookies are read. On a Mac: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac).
 
 #### Driving the Browser window
 
-Under *Web browser open* `browser-control`, the model reads and uses the page in the Browser window: to test a site or do what you ask there. `open_url` opens the page, and these follow (with the pane; not in headless):
+Under *Web › Browser open* `browser-control`, the model reads and uses the page in the Browser window: to test a site or do what you ask there. `open_url` opens the page, and these follow (with the pane; not in headless):
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -79,7 +79,7 @@ Under *Web browser open* `browser-control`, the model reads and uses the page in
 
 * **Asks:** the first click, typing or key on each site asks (once, for the session, or no). A password or card field, or a field inside a frame, asks every time. Reading and scrolling don't ask.
 * **Your own page:** a page you opened (`/browser`, or browsed to yourself) asks before the model sees it, also when the model's act lands on one. A page you take over without leaving its address stays the model's.
-* **A local page:** under *Web browser network mode* `internet`, a page on this machine or your LAN asks instead of being refused; a Session answer covers acting there too. Other web tools still refuse it.
+* **A local page:** under *Web › Browser network mode* `internet`, a page on this machine or your LAN asks instead of being refused; a Session answer covers acting there too. Other web tools still refuse it.
 * **Network mode:** holds the model's page loads and the page's frames by their address, as it does `web_fetch`; a refused one opens nothing. What a page fetches inside itself isn't held, nor a name that changes address within a minute: such a name can reach this machine or your LAN without the local-page question.
 * **Forms:** one the model submits is judged before it goes and keeps its fields. One a page submits by script to a site not looked up yet loads without them.
 * **Never the app's own pages:** the Web UI (by any name for this machine), its sign-in links and staged PDFs are refused.
@@ -97,7 +97,7 @@ Under *Web browser open* `browser-control`, the model reads and uses the page in
 
 ### Shell
 
-Under *Shell policy*. Commands run in the working directory, guarded by *Shell policy* and *Shell police* ([Shell guards](SETTINGS.md#shell-guards)).
+Under *Shell policy*. Commands run in the working directory, guarded by *Shell policy* and *Shell › Police* ([Shell guards](SETTINGS.md#shell-guards)).
 
 * `/cmd` runs your own line through the same guards, limits and isolation ([Your own shell line](COMMANDS.md#your-own-shell-line)); for an uncontained shell, use `/terminal`.
 * `/shell doctor` shows which tools run isolated and how to fix one that doesn't; `/shell check <line>` shows what a line would meet ([Shell commands](COMMANDS.md#shell-commands)).
@@ -108,9 +108,9 @@ Under *Shell policy*. Commands run in the working directory, guarded by *Shell p
 * **Limits:** on Windows each command and everything it starts may hold at most 1,024 processes and 75% of the PC's memory. A command that reaches one goes on; its result says which limit it hit.
 * **Admin rights:** commands never run elevated, even when the app is. For an elevated prompt use `/terminal` (Ctrl+.). The app's own admin tools are unaffected.
 * **Exit codes:** a PowerShell line's exit code is its last program's.
-* **The watch** (*Shell police* `detective`, Windows only, not the default): also reads the programs a command starts and stops it when one breaks the police's rules. A tripwire that may miss a short-lived program, never a guarantee.
+* **The watch** (*Shell › Police* `detective`, Windows only, not the default): also reads the programs a command starts and stops it when one breaks the police's rules. A tripwire that may miss a short-lived program, never a guarantee.
 * **What only isolation holds:** a program Windows starts for a command (a UAC prompt's Yes, Task Scheduler, WMI, Explorer) runs outside the limits and the watch. Elevation requests and WMI process starts are on the starter forbidden list.
-* **Isolation** (*Shell isolation*, off by default): a command can write only in the working directory and reach no local server or Docker; results say `isolated` ([Shell isolation](SETTINGS.md#shell-isolation)). It covers the app's shell tools on any server, not MCP servers. While it's on, [`/claude`](COMMANDS.md#claude-code-from-the-chat) skips the project's settings and `.mcp.json`, and your MCP servers too.
+* **Isolation** (*Shell › Isolation*, off by default): a command can write only in the working directory and reach no local server or Docker; results say `isolated` ([Shell isolation](SETTINGS.md#shell-isolation)). It covers the app's shell tools on any server, not MCP servers. While it's on, [`/claude`](COMMANDS.md#claude-code-from-the-chat) skips the project's settings and `.mcp.json`, and your MCP servers too.
 * **Secrets stay out:** an isolated command starts without any variable whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CONNECTION` or `CREDENTIAL`, and without the SSH or gpg agent. `gh`, `npm publish` or an HTTPS push that needs one runs with isolation off; `/shell env` lists them.
 * **What fails isolated on Windows:** opening a URL or file in its app (`start`, `Start-Process`, `explorer`), refused before it runs, since Windows would show an error box and wait; cmd's `dir`, `vol` and `tree` (they read the drive's root), `ping`, WMI cmdlets such as `Test-NetConnection` and `Get-CimInstance`, and Git Bash with its tools. PowerShell's `Get-ChildItem` lists folders, and `curl.exe` tests a connection. A Store-installed pwsh can't run isolated, so isolated commands use Windows PowerShell 5.1.
 * **"Not recognized" isolated:** when an isolated command fails because a program you have installed is out of isolation's reach, its result says where the program is and how to open it up.
@@ -186,7 +186,7 @@ Under *Ask user*. Not offered headless.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `ask_user` | `questions` | Asks you up to *Ask max questions* questions: single, multi or free text, options with optional descriptions and a recommended pick. Skip any on Submit; Esc, or a note, declines them all. |
+| `ask_user` | `questions` | Asks you up to *Ask › Max questions* questions: single, multi or free text, options with optional descriptions and a recommended pick. Skip any on Submit; Esc, or a note, declines them all. |
 
 ### Help
 
@@ -218,7 +218,7 @@ Under *File tools*. Paths are relative to the working directory; nothing outside
 | `create_directory` | `path` | Creates a folder and any missing parents. |
 | `move` | `from, to, overwrite?` | Renames or moves a file or folder; replaces nothing unless `overwrite`, and says what it replaced. A moved favorite keeps its mark; a favorite is never replaced. |
 | `copy` | `from, to, overwrite?` | Copies under the same rule; a folder over a folder merges. Hidden files come along; every `.git` and guarded file is left out and named. Refused if it would leave under 1 GB free. |
-| `delete` | `path` | To the Recycle bin (the Trash on a Mac) under *File deletes to Recycle bin*, else for good, as on a drive with no bin (a share, a removable drive), which it says. An item the bin can't take isn't deleted. `.git`, its contents and a folder holding one are refused, and so are a favorite and a folder holding one. A [private conversation](INTERFACE.md#private-conversations) follows *Private deletes*. |
+| `delete` | `path` | To the Recycle bin (the Trash on a Mac) under *File › Delete to Recycle bin*, else for good, as on a drive with no bin (a share, a removable drive), which it says. An item the bin can't take isn't deleted. `.git`, its contents and a folder holding one are refused, and so are a favorite and a folder holding one. A [private conversation](INTERFACE.md#private-conversations) follows *Private deletes*. |
 | `zip` | `path, to?, overwrite?` | Packs a file or folder into a `.zip`, beside it under a free name or at `to` (`overwrite` for that). Hidden files and empty folders come along; up to 5,000 entries and 500 MB. |
 | `unzip` | `path, to?, overwrite?` | Extracts a `.zip` into a folder, all or nothing: up to 5,000 entries and 500 MB, no zip bomb. Every `.git` and guarded entry is left out and named. A downloaded archive's internet mark goes on every file, so the system still warns. |
 | `open` | `path?, share?` | Opens a document, PDF, audio, video or text file in its own program, a picture where *Image viewer* says, or a folder in Explorer (Finder on a Mac); `share` opens one on a UNC share. Programs, scripts, shortcuts, installers and unlisted types are refused (`/open` opens them). |
@@ -237,7 +237,7 @@ Under *File tools*. Paths are relative to the working directory; nothing outside
   * your commands folders, and where a linked one points (`/commands` changes them)
   * a SQLite or DuckDB database while its tools are on
 * **The file is judged, not its spelling:** a short `~1` name, a stream after `:` or a swapped-in link is refused too.
-* **The project file** (`NEON.md`, `AGENTS.md`, `CLAUDE.md` in the working directory) changes only after you allow it on the pane; with nobody to ask (headless, an advisor, a script, a pass that may not ask) it is refused. With *Shell police jurisdiction*'s Project file off, it's written unasked.
+* **The project file** (`NEON.md`, `AGENTS.md`, `CLAUDE.md` in the working directory) changes only after you allow it on the pane; with nobody to ask (headless, an advisor, a script, a pass that may not ask) it is refused. With *Shell › Police jurisdiction*'s Project file off, it's written unasked.
 * **Refused paths:** `~/` or `file:` paths, device names (`NUL`, `COM1`), pipes and sockets, and a working directory deleted during the session (never made again).
 * **Keeping a file's form:** a character the file's encoding can't hold is refused, never written as `?`. A read-only file is never written over; a hard-linked one is written in place; a replace keeps permissions.
 * **More:**
@@ -248,11 +248,11 @@ Under *File tools*. Paths are relative to the working directory; nothing outside
 
 #### Undoing file changes
 
-With *File checkpoints* on, each turn keeps what the file tools changed, so `/undo` and `/rewind … files` put it back ([Commands](COMMANDS.md#conversation)).
+With *File › Checkpoints* on, each turn keeps what the file tools changed, so `/undo` and `/rewind … files` put it back ([Commands](COMMANDS.md#conversation)).
 
 * **Covered:** the tools above, and the pictures, PDFs, downloads and exports other tools save into the working directory or `images`.
 * **Not covered** (`/undo` names them): shell commands and scripts, the git tools, UNC and vault writes, databases, skills and MCP tools.
-* **Changed since:** a file you changed after the turn asks: restore over it or skip. What it replaces, and a file the turn made, go to the Recycle bin under *File deletes to Recycle bin*; off, or with no bin, they're deleted for good.
+* **Changed since:** a file you changed after the turn asks: restore over it or skip. What it replaces, and a file the turn made, go to the Recycle bin under *File › Delete to Recycle bin*; off, or with no bin, they're deleted for good.
 * **Kept in the profile**, never the project, so git sees nothing. Automated passes (Ralph loop, plan gap review, code audit) and `/botchat` turns keep none.
 
 #### Reading PDFs
@@ -260,7 +260,7 @@ With *File checkpoints* on, each turn keeps what the file tools changed, so `/un
 `read_pdf` reads a PDF in a headless Edge, Chrome, Brave or (on a Mac) Chromium, and needs one; `read_file` points to it.
 
 * **Pages:** `"3"`, `"2-5"`, `"5-"` or `"1,3,7-9"` (up to 100 parts), physical numbers (the printed one shows beside). Left out, it starts at page 1 with the outline; a long read comes in part, `next` naming what's left. A page past 32,000 characters is cut; `from_char` with that one page reads on.
-* **`find`** lists up to 20 pages holding every word (any case or accent, hyphen-split too) in the first 2,000 pages. **`pictures`** sends pages as pictures (up to *File view image max images*). **`fields`** lists a form's fields for `pdf_edit`, values cut at 1,000 characters.
+* **`find`** lists up to 20 pages holding every word (any case or accent, hyphen-split too) in the first 2,000 pages. **`pictures`** sends pages as pictures (up to *File › Max view image*). **`fields`** lists a form's fields for `pdf_edit`, values cut at 1,000 characters.
 * **Comments:** `annotations: true` lists notes, highlights (with the text they mark), stamps and drawings with their authors, replies nested, up to 2,000. `pages` narrows it.
 * **Tables:** `tables: true` rebuilds clearly aligned tables as Markdown; borderless or merged-cell ones stay text, and the answer says which page to view as a picture.
 * **Limits:** 32 MB; a locked PDF is refused. Chinese, Japanese and Korean read. `share`, or a `\\server\share` path, reads one on an offered UNC share in place.
@@ -313,7 +313,7 @@ Under *Image tools* (`/tools image`, or the toolbar's 🖼️), apart from *File
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `view_image` | `path?, paths?` | Attaches pictures to the next message (up to *File view image max images*, each once) for the model to see, without their metadata. |
+| `view_image` | `path?, paths?` | Attaches pictures to the next message (up to *File › Max view image*, each once) for the model to see, without their metadata. |
 | `image_info` | `path?, paths?` | Format, size, frames, transparency, orientation and metadata (EXIF, GPS, XMP…) of up to 20 files, and what `image_edit` can write. |
 | `image_edit` | `path, to?, overwrite?, format?, quality?, max_kb?, width?, height?, scale?, fit?, anchor?, interpolation?, crop_x?, crop_y?, crop_width?, crop_height?, rotate?, flip?, filter?, brightness?, contrast?, saturation?, hue?, tint?, tint_amount?, blur?, sharpen?, pad?, background?, metadata?, dpi?, chroma?, colors?, dither?, interlace?, view?` | Resizes, crops, rotates, recolors or converts a picture into a new file ([Editing pictures](#editing-pictures)). |
 | `set_splash_image` | `path, name?` | Copies a picture into the profile's `images\splash` for the welcome splash; the first replaces the bundled set. |
@@ -330,13 +330,13 @@ Under *Image tools* (`/tools image`, or the toolbar's 🖼️), apart from *File
 
 * **Size:** `width` and/or `height`, or `scale`; with both, `fit` is `contain`, `cover` (cut at `anchor`), `pad`, `stretch` or `shrink`. A crop needs all four `crop_*`; `rotate` is 90, 180, 270 or -90; `filter` is `gray`, `sepia`, `negative` or `polaroid`. Colors: names, `#rgb`, `#rrggbb`, `#rrggbbaa`.
 * **Formats:** writes PNG, JPEG, GIF, BMP and TIFF (JPEG XL and HEIF with Windows' extensions); reads WebP and AVIF when Windows has their codecs (never writes them). A Mac's: [MAC.md](MAC.md#what-works).
-* **`max_kb`** (1 KB = 1,000 bytes) lowers quality, then size, until it fits. **Metadata** is dropped unless kept (*Image edit metadata*, `metadata`); `metadata: none` alone strips EXIF, GPS, XMP and a JPEG's thumbnail without re-encoding, keeping the orientation.
-* **Output:** `photo-edited.png` beside the source (or in *Image edit output folder*) under a free name, or `to`, which replaces a file only with `overwrite`. Under *Image edit mode* the source itself, the old one to the Recycle bin when that setting is on.
+* **`max_kb`** (1 KB = 1,000 bytes) lowers quality, then size, until it fits. **Metadata** is dropped unless kept (*Image › Keep metadata*, `metadata`); `metadata: none` alone strips EXIF, GPS, XMP and a JPEG's thumbnail without re-encoding, keeping the orientation.
+* **Output:** `photo-edited.png` beside the source (or in *Image › Edit output*) under a free name, or `to`, which replaces a file only with `overwrite`. Under *Image › Edit mode* the source itself, the old one to the Recycle bin when that setting is on.
 * **Limits:** 200 MB and 100 megapixels in; 32,768 pixels a side and 100 megapixels out.
 
 #### Rendered pictures
 
-The render tools draw in a headless Edge, Chrome or Brave (or the one *Web browser path* names), and are offered only while one is found. The picture comes back to the model, so it can look and fix what it drew.
+The render tools draw in a headless Edge, Chrome or Brave (or the one *Web › Browser path* names), and are offered only while one is found. The picture comes back to the model, so it can look and fix what it drew.
 
 * **Safe by design:** the model's SVG and HTML run no script and fetch nothing; the browser has no network. Mermaid, shipped inside the app, runs in its strict mode, so web icons (`fa:`) don't draw.
 * **Pictures in a page** come only from the working directory (`<img src="photo.jpg">`) or, by full path, the profile's `images` folder. Any not found or over the size budget are named in the answer.
@@ -347,7 +347,7 @@ The render tools draw in a headless Edge, Chrome or Brave (or the one *Web brows
 
 ### Video
 
-Under *Video tools* (`/tools` › Files › Video); off in a new profile. They play a video file from the working directory (MP4, M4V, MOV, WebM; MKV may play) where *Video files play in* says. Never YouTube, and the model sees none of the video.
+Under *Video tools* (`/tools` › Files › Video); off in a new profile. They play a video file from the working directory (MP4, M4V, MOV, WebM; MKV may play) where *Video › Video player* says. Never YouTube, and the model sees none of the video.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -397,7 +397,7 @@ Under *UNC tools*. They reach named network shares (`\\server\share`, or a folde
 | `unc_patch` | `share?, path, old_text?, new_text?, replace_all?, edits?` | Changes part of a text file, or several parts with `edits`. |
 | `unc_create_directory` | `share?, path` | Creates a folder. |
 | `unc_move` / `unc_copy` | `share?, from, to, overwrite?` | Moves, renames or copies within one share. |
-| `unc_delete` | `share?, path` | Deletes a file or folder: for good on a network share; in an outside folder on this PC, to the Recycle bin under *File deletes to Recycle bin*. Off by default. |
+| `unc_delete` | `share?, path` | Deletes a file or folder: for good on a network share; in an outside folder on this PC, to the Recycle bin under *File › Delete to Recycle bin*. Off by default. |
 | `unc_put` | `from, share?, to?, overwrite?` | Copies from the working directory onto a share (needs *File tools*), up to 5,000 files and 500 MB. |
 
 `share` may be left out for a full path or a single share. `--unc-check <share>` tests a share.
@@ -414,7 +414,7 @@ Under *UNC tools*. They reach named network shares (`\\server\share`, or a folde
 Under *GitLib tools*: git inside the app, for when the model should never run `git`. Local only (no `fetch`, `pull`, `push` or `clone`), on a repository at or under the working directory; `path` picks it.
 
 * `gitlib_discard` and `gitlib_delete` lose work for good; `gitlib_delete` starts off.
-* Commits, reverts and annotated tags need *GitLib user email* and *GitLib user name*, which `/gituser` writes into the repository.
+* Commits, reverts and annotated tags need *Git › User email* and *Git › User name*, which `/gituser` writes into the repository.
 * **Commit text is untrusted:** a clone carries whoever wrote its commits, so authors, subjects, messages, tag messages, stash messages and remote branch and tag names reach the model fenced (`⟪ ⟫`). File contents and diffs aren't.
 
 | Tool | Arguments | What it does |
@@ -466,7 +466,7 @@ Turn on *Docker servers enabled* and tick them in *Docker server containers* (`/
 * The list holds containers matching *Docker server match words* or labeled `neonsidekick.llm=true`. Examples: [vLLM](DOCKER_VLLM_WIN.md), [SGLang](DOCKER_SGLANG_WIN.md).
 * **Picking one:** `/server` lists a row per chosen container; `docker:<container>` picks one (also in `--url` and `NEONSIDEKICK_LLM_URL`).
 * **Switching** stops the other chosen containers, then starts this one and waits until it's ready ([the Docker timeouts](SETTINGS.md#docker)). A failed stop starts nothing; Esc or Ctrl+C cancels the wait, not a stop or start already sent.
-* **Clearing the GPU:** with [LLM one local model](SETTINGS.md#llm) on, the running chosen containers stop before the embedded model loads or a server on this computer connects (`localhost`, `0.0.0.0`, a blank *LLM URL*). Ones the app didn't start stop too; the transcript names each.
+* **Clearing the GPU:** with [Model › One local model](SETTINGS.md#model) on, the running chosen containers stop before the embedded model loads or a server on this computer connects (`localhost`, `0.0.0.0`, a blank *Model › Server*). Ones the app didn't start stop too; the transcript names each.
   * A container publishing that server's port, or on the `host` network, is that server and keeps running. One behind a proxy on another port: pick it as `docker:<name>`, or leave it unticked.
   * Bots' and advisors' embedded models clear the GPU the same way, sparing the container in use. They share a running container but never start one.
 * Other servers leave the containers running. *Docker containers stop on exit* stops them at exit.
@@ -484,11 +484,11 @@ The same tools work over the engine's socket (Docker Desktop, OrbStack, Colima o
 
 ### ComfyUI
 
-Under *ComfyUI tools*. `generate_image` runs **your own ComfyUI workflows** on your server (*ComfyUI URL*) and shows the pictures to the model.
+Under *ComfyUI tools*. `generate_image` runs **your own ComfyUI › Workflows** on your server (*ComfyUI › URL*) and shows the pictures to the model.
 
 #### Adding a workflow
 
-**With the wizard** (**+ New workflow** in *ComfyUI workflows* on `/tools` › Apps › ComfyUI):
+**With the wizard** (**+ New workflow** in *ComfyUI › Workflows* on `/tools` › Apps › ComfyUI):
 
 * **Build** makes a text → image workflow, an image → image one, or both, from your server's checkpoints and samplers.
 * **Run** imports one of the server's recent runs; the app's own runs stay hidden until you show them.
@@ -530,9 +530,9 @@ Prefer source_anime; keep rating_safe unless asked.
 
 #### Managing workflows
 
-*ComfyUI workflows* lists every installed workflow with its family, shape, size and folder. Files it can't read are listed under **Skipped** with the reason.
+*ComfyUI › Workflows* lists every installed workflow with its family, shape, size and folder. Files it can't read are listed under **Skipped** with the reason.
 
-* **Space** offers or hides one, `a` / `n` all or none, **Del** deletes one (to the Recycle bin under *File deletes to Recycle bin*), `c` checks them all against the server.
+* **Space** offers or hides one, `a` / `n` all or none, **Del** deletes one (to the Recycle bin under *File › Delete to Recycle bin*), `c` checks them all against the server.
 * **Enter** opens one: **Edit** (the wizard's summary, over the installed files), **Test**, **Check against the server**, **Duplicate**, **Rename**, **Move** to the other folder, **Open** the JSON or the Markdown.
 * **Edit** changes only what it can change safely: a part it can't (two samplers, a value another node sets) shows why. Only the keys you change are written.
 * **Trigger words:** on the LoRAs page, `t` sets a LoRA's words. They go in front of every prompt for that workflow, `/imagine` and your own prompts too, never twice, and only while the LoRA is in play.
@@ -543,7 +543,7 @@ Prefer source_anime; keep rating_safe unless asked.
 #### Prompts
 
 - **Describe what you want** and the model writes the prompt in the family's style (below), with its default negative; **give your own** ("use this prompt: …") and it passes it unchanged (`verbatim: true`). Either way, the workflow's LoRA trigger words go in front.
-- **Skip the model:** `/imagine score_9, score_8_up, source_anime, 1girl -- score_4, blurry --seed 42` ([Imagine options](COMMANDS.md#imagine-options)). *ComfyUI workflows* limits the choice.
+- **Skip the model:** `/imagine score_9, score_8_up, source_anime, 1girl -- score_4, blurry --seed 42` ([Imagine options](COMMANDS.md#imagine-options)). *ComfyUI › Workflows* limits the choice.
 
 | Family | Prompt style the model writes |
 |---|---|
@@ -575,23 +575,23 @@ A workflow can take up to three pictures.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `generate_image` | `prompt?, workflow?, negative?, negative_extra?, verbatim?, width?, height?, seed?, steps?, cfg?, denoise?, image?, image2?, image3?, count?` | Runs a workflow, saving 1 to *ComfyUI max images per call* pictures in *ComfyUI output folder* under the profile's `images` folder; they follow in the next message. |
+| `generate_image` | `prompt?, workflow?, negative?, negative_extra?, verbatim?, width?, height?, seed?, steps?, cfg?, denoise?, image?, image2?, image3?, count?` | Runs a workflow, saving 1 to *ComfyUI › Max images per call* pictures in *ComfyUI › Output folder* under the profile's `images` folder; they follow in the next message. |
 
 * `image` is a working-directory path, a saved picture's full path, or a pasted `[Image #N]`. A refused run names the node and input at fault (a missing checkpoint, a bad value).
 
 ### YouTube
 
-Under *YouTube tools*. Videos play where *YouTube open links in* says:
+Under *YouTube tools*. Videos play where *YouTube › Open links in* says:
 
 * The app's [video window](INTERFACE.md#the-video-window): it needs the WebView2 Runtime on Windows, macOS 14+ on a Mac.
-* The Browser window, the default browser, or the Web UI's [Video tab](INTERFACE.md#the-video-tab) (with *Web UI video controls* on).
+* The Browser window, the default browser, or the Web UI's [Video tab](INTERFACE.md#the-video-tab) (with *Web UI › Video controls* on).
 * The app's players refuse a video YouTube won't let be embedded.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `youtube_search` | `query, max?, kind?, order?, length?, since?, region?, language?, live?, captions?, safe_search?` | Finds videos, playlists or channels (`kind`); with *YouTube API key*, embeddable videos only. Without a key it reads YouTube's results page, and filters left out follow the *YouTube search* settings. |
+| `youtube_search` | `query, max?, kind?, order?, length?, since?, region?, language?, live?, captions?, safe_search?` | Finds videos, playlists or channels (`kind`); with *YouTube › API key*, embeddable videos only. Without a key it reads YouTube's results page, and filters left out follow the *YouTube search* settings. |
 | `youtube_playlist` | `playlist?, max?` | A public playlist's videos (`max` 1–200, 50 by default), by id, link or channel; left out, the one playing. |
-| `youtube_play` | `video?, start?, playlist?, entry?` | Plays a video by id or link from `start` (`90` or `1:30`), or a playlist from `entry`; cued instead with *YouTube autoplay* off. |
+| `youtube_play` | `video?, start?, playlist?, entry?` | Plays a video by id or link from `start` (`90` or `1:30`), or a playlist from `entry`; cued instead with *YouTube › Autoplay* off. |
 | `youtube_control` | `action, value?` | `play`, `pause`, `seek`, `chapter` (a number or name), `forward` / `back` (10 s by default), `volume` (0–100), `mute`, `unmute`, `next` / `previous` / `entry`, or `close`. |
 | `youtube_status` | — | What the player plays: video, state, position, volume, playlist entry, and a YouTube video's chapters (the creator's or YouTube's own, no key needed). |
 | `youtube_saved` | — | Your saved videos and playlists, numbered, with where each was left (or `watched`). |
@@ -604,7 +604,7 @@ Under *YouTube tools*. Videos play where *YouTube open links in* says:
 
 ### Obsidian
 
-Under *Obsidian tools*, on the files of the vault *Obsidian vault* names (Obsidian needn't run). Notes are found by name, `[[wikilink]]`, alias or path, as Obsidian resolves a link: the linking note's folder first, `./` and `../` from it.
+Under *Obsidian tools*, on the files of the vault *Obsidian › Vault* names (Obsidian needn't run). Notes are found by name, `[[wikilink]]`, alias or path, as Obsidian resolves a link: the linking note's folder first, `./` and `../` from it.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -616,7 +616,7 @@ Under *Obsidian tools*, on the files of the vault *Obsidian vault* names (Obsidi
 | `vault_write` | `note, content, mode?, heading?` | `create`, `overwrite`, `append` or `prepend`, to the note or one heading's section. |
 | `vault_properties` | `note, set?, remove?` | Lists, sets or removes properties in one write; only the named keys change. |
 | `vault_move` | `note, to` | Renames or moves a note and rewrites every link to it, in properties and canvases too; a move that fails puts the rewritten notes back. |
-| `vault_delete` | `note` | Moves a note or attachment (never a folder) to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says; never for good outside a private conversation's *Private deletes*. Only under *Obsidian allow delete (.trash)*. |
+| `vault_delete` | `note` | Moves a note or attachment (never a folder) to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says; never for good outside a private conversation's *Private deletes*. Only under *Obsidian › Allow delete (.trash)*. |
 
 * **Changes find their note strictly:** a write, move, delete or property change takes a path or a name, never an alias, and asks for the path when several notes share the name. A link never resolves by an alias, as in Obsidian.
 * **Limits:** 200,000 characters a write, 2 MB a note; a link or value shows 200 characters, a result 32,000.
@@ -632,7 +632,7 @@ Under *Hugging Face tools* (off by default). Read-only: the tools search and rea
 | `hf_card` | `id, base?` | The repo's model card, or with `base` its base model's, cleaned of HTML and cut at about 24,000 characters. |
 
 * **Fit marks** are the embedded models' marks, on this PC's GPU and settings; a `~` size is estimated from the parameter count. With no embedded model support there are no marks.
-* **The key:** *Hugging Face API key* is optional. It raises the rate limit and opens gated repos, and goes only to huggingface.co.
+* **The key:** *HuggingFace › Access token* is optional. It raises the rate limit and opens gated repos, and goes only to huggingface.co.
 * **Untrusted text:** file names, license names and cards reach the model fenced (`⟪ ⟫`).
 
 ## Admin
@@ -642,7 +642,7 @@ Checks on the network, and on computers' own records and machinery.
 * **Where they run:** the network tools and Active Directory work everywhere; on a Mac the event logs read the Mac's own logs; services and scheduled tasks are **Windows only**.
 * Each family has a command (`/net`, `/eventlog`, `/services`, `/tasks`, `/ad`) to run them yourself, even with the tools off.
 * **Where computers live:** `eventlog.json`, `services.json`, `tasks.json` and (domains) `ad.json`, in the home's or profile's `configs` folder like the [database connections](#managing-connections); the profile's wins a name clash.
-* **Nothing is reached until offered** in its list (*Event log computers*, *Service computers*, *Task computers*, *Directory domains*), which adds, tests and deletes entries as [the database lists](#managing-connections) do.
+* **Nothing is reached until offered** in its list (*EventLog › Computers*, *Services › Computers*, *Tasks › Computers*, *Directory › Domains*), which adds, tests and deletes entries as [the database lists](#managing-connections) do.
 
 ### Network
 
@@ -658,11 +658,11 @@ Under *Network tools*. Small checks on one host at a time: is it up, what does i
 | `net_http` | `url, method?, follow?, browser?` | Whether a web address answers: the status, HTTP version, a few headers and each redirect (up to 10, each held to the reach, the lists and the blocked ports). No page, cookies or credentials; an untrusted certificate is reported, not refused. |
 
 * **One host per call:** a name or an address (`net_http` takes one web address). For the others, a range, block, list, URL, `host:port` or short-form address (`10.1`) is refused.
-* **Where they may go:** *Network tools reach*, *Network tools allowed hosts* and *Network tools denied hosts* ([Network settings](SETTINGS.md#network)).
+* **Where they may go:** *Network tools reach*, *Network › Allowed hosts* and *Network › Denied hosts* ([Network settings](SETTINGS.md#network)).
   * Every address a name resolves to is judged; under `lan` only LAN ones are used. A denied name denies its addresses too, so another name or the bare address won't reach it.
   * The LAN is the private ranges, this machine's addresses and its adapters' prefixes (VPNs too), so public neighbors count. Under `internet` a one-label or `.local`-style name is refused before any lookup.
   * A `net_dns` question is judged like a host (a PTR by its address) and counts toward the budget.
-* **Budgets:** *Network tools max hosts per turn* and *Network tools max ports per turn*, spent by advisors and refused names too; a Ralph run, a `/loop` or a camera watch gets one budget for the whole run. At most 4 addresses of one host are checked.
+* **Budgets:** *Network › Max hosts per turn* and *Network › Max ports per turn*, spent by advisors and refused names too; a Ralph run, a `/loop` or a camera watch gets one budget for the whole run. At most 4 addresses of one host are checked.
 * **Nothing fetched, nothing sent:** a TLS check downloads no certificate or revocation list, and no credential is ever sent. Server text (TXT records, certificate names, banners) is fenced as untrusted data (`⟪ ⟫`), an answer held to 16,000 characters.
 
 ### Event logs
@@ -678,13 +678,13 @@ Under *Event log tools*. **Read-only:** what Windows recorded (a crash, a failed
 
 * **The log:** a name `eventlog_logs` lists (`app`, `sys`, `sec`, `setup`, `ps` for PowerShell/Operational), or an `.evtx` path in the working directory (never with `computer`). With no `level` or `audit`, Security shows audit failures, other logs critical events, errors and warnings.
 * **Filters:** `level` (`critical,error,warning,information,verbose` or `all`), `id` (`41,1074`, `4700-4799`), `provider`, `since`/`until` (`2h`, or a time), `audit`, `field` (`Name=value` in EventData) and `text` (provider, fields, message). At most 20 terms.
-* **Limits:** *Event log max events* per page and *Event log scan limit* per call; the answer says how far back it got.
+* **Limits:** *EventLog › Max events* per page and *EventLog › Scan limit* per call; the answer says how far back it got.
 * **Forwarded logs:** a ForwardedEvents record carries a tag (`1200@3f9a2c1b`), as each computer numbers its own. Copy it whole into `before_record` or `record`.
 * **Security** needs the Event Log Readers group, or the app run as administrator. Analytic and Debug logs read oldest-first only and can't be searched.
 
 #### Event log computers
 
-`local` is the app's computer, built in, and the only one offered in *Event log computers* until you change it (for the model and `/eventlog` alike). Edit's Password row there changes a runas password.
+`local` is the app's computer, built in, and the only one offered in *EventLog › Computers* until you change it (for the model and `/eventlog` alike). Edit's Password row there changes a runas password.
 
 * **`host`** (required): the name or address (`localhost` is a loopback session).
 * **`auth`**: `windows` (default, as you) or `runas`, with **`user`** (`DOMAIN\name`, `name@domain`, or `box\admin` for its own account) and **`passwordStore`** `file` or `credman` (`NeonSidekick/eventlog/<name>`). **`authMethod`**: `default`, `negotiate`, `kerberos` or `ntlm`.
@@ -732,8 +732,8 @@ The same four tools read the Mac's own logs: the unified log and the report file
 | `install` | `/var/log/install.log`: software installs and updates. | the last day |
 | `<name>.logarchive` | A saved unified log in the working directory (`log collect` makes one), read like `system`. | the archive's last hour (before its newest entry) |
 
-* **The unified log is vast,** so a read keeps to its window and *Event log scan limit*, says how far back it got, and names a process that filled most of it (with the `exclude_process` to drop it). With `until` and no `since`, it's the hour (day, week) before `until`.
-* **What's offered:** with `local` not offered in *Event log computers*, only `.logarchive` folders are read. `local`'s `logs` in `eventlog.json` (`"logs": ["system"]`) limits the other three; `eventlog_logs` lists the rest as not offered.
+* **The unified log is vast,** so a read keeps to its window and *EventLog › Scan limit*, says how far back it got, and names a process that filled most of it (with the `exclude_process` to drop it). With `until` and no `since`, it's the hour (day, week) before `until`.
+* **What's offered:** with `local` not offered in *EventLog › Computers*, only `.logarchive` folders are read. `local`'s `logs` in `eventlog.json` (`"logs": ["system"]`) limits the other three; `eventlog_logs` lists the rest as not offered.
 * **Detail:** only the `local` entry applies; `redacted` (the default) also writes your home folder as `~` and hides other accounts' names in `/Users/…` paths. `crashes` and `install` ignore `level`, `subsystem` and `category`, and say so.
 * **Permissions:** the unified log needs an administrator account, the system's report folder the `_analyticsusers` group (administrators are in it). A folder you can't read is named. `--eventlog-check local` tests them.
 
@@ -872,7 +872,7 @@ The same tools, `/ad` and `--ad-check`, read-only as on Windows.
 
 ### What the shell may not do while these are on
 
-While *Service tools*, *Task tools*, *Directory tools* or *Event log tools* is on, *Shell police* (while *Shell police jurisdiction*'s Admin commands is on) refuses a `run_command` line, a script it runs, an `execute_code` script or a `process` write that would change one of them, before any approval, whatever *Shell policy* says.
+While *Service tools*, *Task tools*, *Directory tools* or *Event log tools* is on, *Shell › Police* (while *Shell › Police jurisdiction*'s Admin commands is on) refuses a `run_command` line, a script it runs, an `execute_code` script or a `process` write that would change one of them, before any approval, whatever *Shell policy* says.
 
 * **Refused,** changing:
   * a service (`sc stop`, `net stop`, `Restart-Service`, a `ServiceController`'s `.Stop()`, WMI's `StopService`, its registry key…)
@@ -1106,7 +1106,7 @@ The SQLite tools read database **files**: no server, no password. Changes need o
 * **Reading** opens the file read-only, whatever the mode; a statement past *SQLite query timeout (s)*, or stopped with Esc, is interrupted.
 * **Always refused:** `ATTACH`/`DETACH`, `VACUUM INTO`, `writable_schema`, `sqlite_dbpage`, `load_extension()`, setting `schema_version`, and the pragmas that reach the whole app (`soft_heap_limit`, `hard_heap_limit`, `temp_store_directory`, `data_store_directory`).
 * **The rest of the app keeps out** while *SQLite tools* is on:
-  * The shell police refuses a command or script that reaches SQLite, while *Shell police jurisdiction*'s Database commands is on.
+  * The shell police refuses a command or script that reaches SQLite, while *Shell › Police jurisdiction*'s Database commands is on.
   * The file tools never change a database file: one ending `.db`, `.db3`, `.sqlite`, `.sqlite3`, `.s3db`, `.sl3`, `.sl2` or `.sqlitedb`, any file that starts as a SQLite database, their journals, or one `sqlite.json` names. Nor do they delete or move a folder holding one. Reading and copying one still work.
 * **Creating a database:** `create: true` needs `create` ticked and *SQLite sandbox files* on; the file ends `.db`, `.sqlite`, `.sqlite3` or `.db3`, in an existing folder of the working directory. If the statement fails, the file is removed.
 
@@ -1130,7 +1130,7 @@ The DuckDB tools read DuckDB database **files** and the CSV, Parquet and JSON fi
 * **Nothing is ever installed or loaded**: no extension, no secret, no setting changed. A query may use up to a quarter of the computer's memory and 10 GB of temporary disk space.
 * **Always refused:** `ATTACH`/`DETACH`, `COPY`, `EXPORT`/`IMPORT`, `INSTALL`/`LOAD`, `SET`, SQL handed over as text (`query()`, `PREPARE`), `glob()`, and moving a sequence in a read.
 * **The rest of the app keeps out** while *DuckDB tools* is on:
-  * The shell police refuses a command or script that reaches DuckDB, while *Shell police jurisdiction*'s Database commands is on.
+  * The shell police refuses a command or script that reaches DuckDB, while *Shell › Police jurisdiction*'s Database commands is on.
   * The file tools never change a DuckDB file: one ending `.duckdb` or `.ddb`, any file that starts as a DuckDB database, its `.wal`, or one `duckdb.json` names. Reading and copying one still work.
 * **Creating a database:** `create: true` needs `create` ticked and *DuckDB sandbox files* on; the file ends `.duckdb` or `.ddb`, in an existing folder of the working directory. If the statement fails, the file is removed. Load a data file with `CREATE TABLE t AS SELECT * FROM 'data.csv'`.
 
@@ -1142,7 +1142,7 @@ Under *Camera tool*. Not offered headless, or when the embedded model can't see 
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `camera_capture` | `prompt` | Shows the model's request ("Hold the label up"), then waits for you to take the photo or allow it (*Camera shutter*). Saved in *Camera output folder* under the profile's `images` folder. |
+| `camera_capture` | `prompt` | Shows the model's request ("Hold the label up"), then waits for you to take the photo or allow it (*Camera › Shutter*). Saved in *Camera › Output folder* under the profile's `images` folder. |
 
 * A declined photo isn't asked for again that turn. See also [Camera](COMMANDS.md#camera).
 
@@ -1152,7 +1152,7 @@ Under *Screen tools*. Not offered headless, or when the embedded model can't see
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `screen_capture` | `target?, prompt` | Captures a monitor, every monitor or a window ([Screen capture](COMMANDS.md#screen-capture)), asking first per *Screen policy*. Saved in *Screen output folder* under the profile's `images` folder. |
+| `screen_capture` | `target?, prompt` | Captures a monitor, every monitor or a window ([Screen capture](COMMANDS.md#screen-capture)), asking first per *Screen › Policy*. Saved in *Screen › Output folder* under the profile's `images` folder. |
 | `screen_list` | — | The monitors and windows with their targets; titles and sizes only. |
 
 * A denied capture isn't asked for again that turn.
@@ -1164,7 +1164,7 @@ Under *Monitor tools*. Windows only ([MAC.md](MAC.md#what-works)): the layout th
 * **Changes ask first,** on the pane (and the Web UI's page), naming the monitor and the input or layout. Never offered headless or without a pane.
 * **Switching away may drop the screen:** a monitor on another source can leave this PC's desktop until its buttons or the other machine bring it back.
 * **Off the desktop:** on an NVIDIA card its tab still reads and switches its input, sending nothing else. Switching to this PC's input also runs Extend all (other monitors off the desktop come back, a Duplicate ends).
-* **The last screen:** the question warns when no other monitor would still show this PC, judged by each monitor's *This PC's input*, else the cable (HDMI on a DisplayPort cable, or the reverse, is another input). Only you set that pick, on the pane or with `/monitor <monitor> pc`; the model reads it in `monitor_list`.
+* **The last screen:** the question warns when no other monitor would still show this PC, judged by each monitor's *This PC's input*, else the cable (HDMI on a DisplayPort cable, or the reverse, is another input). Only you set that pick, on the pane or with `/monitors <monitor> pc`; the model reads it in `monitor_list`.
 * **Limits:** a monitor that doesn't answer DDC/CI on another input, or answers with no input (0x00), counts as showing this PC. Picture-by-picture may read as another input.
 * **Hardware text** (names, the capabilities string) is cleaned of hidden characters; the raw capabilities string never reaches the model.
 
@@ -1177,24 +1177,24 @@ Under *Monitor tools*. Windows only ([MAC.md](MAC.md#what-works)): the layout th
 
 ### Printing
 
-Under *Print tools*. `/print` and these tools print on any installed printer; *Print action policy* decides whether `print_file` asks first, and Esc cancels a print.
+Under *Print tools*. `/print` and these tools print on any installed printer; *Print › Policy* decides whether `print_file` asks first, and Esc cancels a print.
 
 * **Drawn by the app:** text and code as a listing, Markdown formatted, a picture (PNG, JPEG, GIF, WebP, BMP) on one page; each page headed with the file's name and *page N of M*.
 * **Anything else on Windows** (a PDF, an Office file) goes to its own program on the default printer, with no choice of printer, copies, pages or landscape. On a Mac: [What differs](MAC.md#what-differs).
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `list_printers` | — | The printers, marking the system's default and *Print default printer*. |
-| `print_file` | `path, printer?, copies?, pages?, landscape?` | Prints a working-directory file on a printer (else *Print default printer*, else the default), 1–10 copies, pages like `1-3,5`. |
+| `list_printers` | — | The printers, marking the system's default and *Print › Default printer*. |
+| `print_file` | `path, printer?, copies?, pages?, landscape?` | Prints a working-directory file on a printer (else *Print › Default printer*, else the default), 1–10 copies, pages like `1-3,5`. |
 
 #### Making PDFs
 
 `/pdf` and `convert_to_pdf` make a PDF in the working directory.
 
-* **Sources:** Markdown (pictures from the working directory only), text and code, a picture (PNG, JPEG, GIF, WebP, BMP or SVG; convert HEIC or TIFF with `image_edit` first), an HTML file (scripts removed), or a web page (when *Web browser network mode* allows it).
+* **Sources:** Markdown (pictures from the working directory only), text and code, a picture (PNG, JPEG, GIF, WebP, BMP or SVG; convert HEIC or TIFF with `image_edit` first), an HTML file (scripts removed), or a web page (when *Web › Browser network mode* allows it).
   * A PDF, or an address serving one, is refused, pointing to `read_pdf`, `pdf_edit`, `web_fetch` or `download_file`.
 * **Pages:** US Letter by default (`paper` `a4` or `legal`), portrait unless `landscape`, over an HTML file's own size; a web page keeps its layout. A PDF over 100 MB is not kept.
-* **What a print reaches:** a web page only its own host, at the address *Web browser network mode* approved (a redirect, frame or picture elsewhere prints missing); a file's page no network.
+* **What a print reaches:** a web page only its own host, at the address *Web › Browser network mode* approved (a redirect, frame or picture elsewhere prints missing); a file's page no network.
   * A page behind a bot check goes to [the Browser window](#the-browser-window), which prints the page you let through, not held this way.
 * **The engine** (*PDF engine*): Edge, Chrome, Brave or (on a Mac) Chromium. Without one, Microsoft Print to PDF draws Markdown, text and pictures in black and white (Windows only).
 * **Output:** beside the source (`example.com-intro.pdf` for a page; a `.neon/` plan or audit at the top of the working folder) under a free name, or `to`, which replaces a PDF only with `overwrite`.
@@ -1203,10 +1203,10 @@ Under *Print tools*. `/print` and these tools print on any installed printer; *P
 
 ### Home Assistant
 
-Under *Home Assistant tools*, with *Home Assistant URL* and *Home Assistant API key* (a long-lived token). [The home bar](INTERFACE.md#the-home-bar) lets you control the home yourself with just the URL and key. No server yet? [Home Assistant with Docker](DOCKER_HOMEASSISTANT_WIN_MAC.md).
+Under *Home Assistant tools*, with *HomeAssistant › URL* and *HomeAssistant › API key* (a long-lived token). [The home bar](INTERFACE.md#the-home-bar) lets you control the home yourself with just the URL and key. No server yet? [Home Assistant with Docker](DOCKER_HOMEASSISTANT_WIN_MAC.md).
 
 * **Names, not ids:** "the den", "kitchen and hallway" or "all"; a room uses its group light if it has one. An ambiguous name comes back as a question.
-* *Home Assistant action policy* decides what runs unasked; under `ask` only safe services do.
+* *HomeAssistant › Action policy* decides what runs unasked; under `ask` only safe services do.
 * **Camera pictures** are a read, so `ha_camera` runs under every policy, but never for an advisor or a model that reads no pictures. A camera's token and signed links are left out of `ha_states`.
 
 | Tool | Arguments | What it does |
@@ -1266,7 +1266,7 @@ Under *Advisors enabled*. Advisors are other profiles of this home, each in a ro
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `neon_advisor` | `advisor, question, context?` | Asks one advisor that's on, by profile or role, on its own server and model; it may use this chat's read-only tools for up to *Advisor max tool iterations* round trips. |
+| `neon_advisor` | `advisor, question, context?` | Asks one advisor that's on, by profile or role, on its own server and model; it may use this chat's read-only tools for up to *Advisors › Max tool iterations* round trips. |
 
 * Each advisor's description goes into `neon_advisor`'s description, so the model knows when to ask which one.
 * Offered while an advisor is listed; in plan mode the model consults fitting advisors before presenting a plan. Each advisor keeps one thread per conversation; during a gap review or code audit pass it answers without it.
@@ -1373,7 +1373,7 @@ Under *MCP servers enabled*. An MCP (Model Context Protocol) server is an outsid
 * **A sign-in server without PKCE S256** in its metadata can't be signed in to: the MCP library refuses it.
 * **A self-hosted server whose sign-in page is plain `http` on another computer** can't be signed in to: the app opens only `https` sign-in pages.
 * **SQL Server `runas` on another machine:** a dropped session the SQL Server driver reconnects, and the sign-in hold against a real domain account, are untried on a second machine.
-* **Shell isolation** is a test: which toolchains need *Shell isolation read folders*, and whether it holds with the Windows Firewall service off, are unproven.
+* **Shell › Isolation** is a test: which toolchains need *Shell › Isolation read folders*, and whether it holds with the Windows Firewall service off, are unproven.
 * **Hard links under isolation:** a file in the working directory hard-linked to a file elsewhere shares its permissions, so isolation's entry reaches every name it has.
 * **`/claude` under isolation** still reads the project's `CLAUDE.md`, which an isolated command can write on Windows.
 * **Isolation inside another program's job:** when the app itself runs in a job (some terminals and launchers), isolated commands run without the extra desktop and clipboard limits.

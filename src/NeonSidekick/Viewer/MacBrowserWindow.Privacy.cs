@@ -7,7 +7,7 @@ namespace NeonSidekick.Viewer;
 // ── Privacy, clears, the list of visits and the saved links (2026-10-18, the Mac Browser plan's Phase 2) ──
 
 /// <summary>
-/// The Mac Browser window's privacy, as Windows': under <c>Web browser privacy</c> <c>clear-history</c> the window's own list of visits lives
+/// The Mac Browser window's privacy, as Windows': under <c>Web › Browser privacy</c> <c>clear-history</c> the window's own list of visits lives
 /// only while it is open (its file deleted at the close, and as a backstop at the open); under <c>keep-history</c> it is kept in the
 /// profile's <c>browser-history.json</c>, saved 2 s after a visit. WebKit keeps no browsing history beyond the open view's back and forward
 /// list, so the list and its file are all a history clear takes; <c>/browser clear all</c> also empties the profile's WebKit store

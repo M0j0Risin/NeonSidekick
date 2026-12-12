@@ -24,7 +24,7 @@ public sealed record TaskSource(Computer<TaskComputerConfig> Computer, TaskTarge
 }
 
 /// <summary>
-/// The scheduled tasks' one way in (2026-10-15, the admin-tools plan, <c>ServiceAccess</c>'s twin): the ticked computers (<c>Task computers
+/// The scheduled tasks' one way in (2026-10-15, the admin-tools plan, <c>ServiceAccess</c>'s twin): the ticked computers (<c>Tasks › Computers
 /// offered</c>), the visible folders, the sign-in, and the work on a pool thread — a read under 30 s (this PC) or 60 s (remote), abandoned when
 /// it runs out; a change waited out. <see cref="WriteRefusal"/> holds the one order of checks: the switch → <c>access</c> → <c>folders</c> →
 /// <c>control</c> → <c>\Microsoft\</c> → <c>controlActions</c> → privileged, the approval after. Every change is audited.

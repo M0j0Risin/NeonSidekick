@@ -476,7 +476,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// Shell prefer native tools (2026-09-26): under ask, a line a native tool the turn offers covers comes back not run and the
+    /// Shell › Prefer native tools (2026-09-26): under ask, a line a native tool the turn offers covers comes back not run and the
     /// pane is never asked; the same line again in the turn is put to the pane (denied here), so a real need reaches the user.
     /// </summary>
     [WindowsFact]

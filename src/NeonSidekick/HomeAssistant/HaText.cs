@@ -25,7 +25,7 @@ public static partial class HaText
     // ─── failures ───────────────────────────────────────────────────────────────
 
     /// <summary>No URL or no readable token. Pinned.</summary>
-    public const string NotConfigured = "Error: Home Assistant is not set up; set Home Assistant URL and Home Assistant API key on the Home Assistant tab of /tools";
+    public const string NotConfigured = "Error: Home Assistant is not set up; set HomeAssistant › URL and HomeAssistant › API key on the Home Assistant tab of /tools";
 
     /// <summary>A 401: the token was refused. Pinned.</summary>
     public const string Unauthorized = "Error: Home Assistant refused the access token (401); make a new long-lived access token in your Home Assistant profile (Security) and set it on the Home Assistant tab of /tools";
@@ -37,13 +37,13 @@ public static partial class HaText
     public const string BadData = "Error: \"data\" must be a JSON object, such as {\"brightness_pct\": 40}";
 
     /// <summary>The policy is <c>off</c>. Pinned.</summary>
-    public const string PolicyOff = "Error: Home Assistant action policy is off, so the model may only read states; the user can switch things with /ha";
+    public const string PolicyOff = "Error: HomeAssistant › Action policy is off, so the model may only read states; the user can switch things with /ha";
 
     /// <summary>The user said no on the pane. Pinned.</summary>
     public const string Declined = "Error: the user declined this Home Assistant action; do not retry it unless they ask";
 
     /// <summary>The call needed the user's yes and nothing could ask (headless, no pane). Pinned.</summary>
-    public const string NotAsked = "Error: this Home Assistant action needs the user's yes and nobody could be asked; the user can run it with /ha, or allow it with Home Assistant action policy";
+    public const string NotAsked = "Error: this Home Assistant action needs the user's yes and nobody could be asked; the user can run it with /ha, or allow it with HomeAssistant › Action policy";
 
     /// <summary>No answer in time.</summary>
     public static string NoAnswer(string timeout) => $"Error: Home Assistant did not answer within {timeout}";

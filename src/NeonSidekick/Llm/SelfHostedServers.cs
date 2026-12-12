@@ -5,13 +5,13 @@ namespace NeonSidekick.Llm;
 
 /// <summary>
 /// The saved LLM servers' rules (2026-12-09, the twinkling-stream plan's Item #6), pure: the URL's form (<see cref="Normalize"/>, over
-/// <see cref="LlmEndpoint.NormalizeBaseUrl(string)"/>, so the list, <c>LLM URL</c> and the probe can't disagree), finding an entry, adding one
+/// <see cref="LlmEndpoint.NormalizeBaseUrl(string)"/>, so the list, <c>Model › Server</c> and the probe can't disagree), finding an entry, adding one
 /// (never a sentinel: the embedded model, Claude Code, a Docker container's URL or a hosted API), and a name's checks (<see cref="NameProblem"/>).
 /// Keys and connections go by URL; the name is display only.
 /// </summary>
 public static class SelfHostedServers
 {
-    /// <summary>The longest name (the manager pane and the <c>LLM URL</c> row show it whole; the picker's column cuts it).</summary>
+    /// <summary>The longest name (the manager pane and the <c>Model › Server</c> row show it whole; the picker's column cuts it).</summary>
     public const int NameMax = 32;
 
     /// <summary>Whether <paramref name="url"/> is a self-hosted server's: http(s), and none of the sentinels or hosted APIs.</summary>

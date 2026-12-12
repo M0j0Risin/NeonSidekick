@@ -27,13 +27,13 @@ public static class PrintText
     // ─── the policy ─────────────────────────────────────────────────────────────
 
     /// <summary>The policy is <c>off</c>. Pinned.</summary>
-    public const string PolicyOff = "Error: Print action policy is off, so the model may not print; the user can print with /print";
+    public const string PolicyOff = "Error: Print › Policy is off, so the model may not print; the user can print with /print";
 
     /// <summary>The user said no on the pane. Pinned.</summary>
     public const string Declined = "Error: the user declined this print; do not retry it unless they ask";
 
     /// <summary>The print needed the user's yes and nothing could ask (headless, no pane). Pinned.</summary>
-    public const string NotAsked = "Error: printing needs the user's yes and nobody could be asked; the user can print with /print, or allow it with Print action policy";
+    public const string NotAsked = "Error: printing needs the user's yes and nobody could be asked; the user can print with /print, or allow it with Print › Policy";
 
     // ─── failures ───────────────────────────────────────────────────────────────
 
@@ -220,7 +220,7 @@ public static class PrintText
     public static string DefaultMark => OperatingSystem.IsMacOS() ? "system default" : "Windows default";
 
     /// <summary>
-    /// One printer with its marks: the system's default, the <c>Print default printer</c> setting. A Mac's printer (2026-10-08)
+    /// One printer with its marks: the system's default, the <c>Print › Default printer</c> setting. A Mac's printer (2026-10-08)
     /// shows its description after the queue name, the name <c>printer=</c> wants: <c>Brother_HL_L2340D_series — Brother HL-L2340D series</c>.
     /// </summary>
     public static string PrinterLine(PrinterInfo printer, string? setting)
@@ -234,7 +234,7 @@ public static class PrintText
 
         if (!string.IsNullOrWhiteSpace(setting) && string.Equals(printer.Name, setting.Trim(), StringComparison.OrdinalIgnoreCase))
         {
-            marks.Add("Print default printer");
+            marks.Add("Print › Default printer");
         }
 
         string description = string.IsNullOrEmpty(printer.Description) ? "" : " — " + printer.Description;

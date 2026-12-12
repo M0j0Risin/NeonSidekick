@@ -95,7 +95,7 @@ public class LlmSessionEmbeddedTests
     [Fact]
     public async Task AnEmbeddedUrl_WithNoModel_AnAliasReSortingTheCatalog_ChangesNotWhichLoads()
     {
-        // 2026-12-11: an alias re-sorts the lists, never which model a blank LLM model loads (the catalog files' own order).
+        // 2026-12-11: an alias re-sorts the lists, never which model a blank Model › Model ID loads (the catalog files' own order).
         var alpha = EmbeddedModelCatalog.Find("gemma-4-12b")! with { Id = "alpha", Display = "Alpha" };
         var zeta = EmbeddedModelCatalog.Find("gemma-4-12b")! with { Id = "zeta", Display = "Zeta" };
         var aliased = zeta with { Display = "Aardvark", Catalogued = zeta };
@@ -203,7 +203,7 @@ public class LlmSessionEmbeddedTests
     [Fact]
     public async Task AnotherServer_WithOneLocalModelOff_KeepsTheEmbeddedOne_CtrlAltXUnloadsIt_TheSwitchOffStopsIt()
     {
-        // 2026-11-10 (the user's ask): LLM one local model off keeps the embedded model loaded beside the next server.
+        // 2026-11-10 (the user's ask): Model › One local model off keeps the embedded model loaded beside the next server.
         _embedded.Installed("gemma-4-e2b");
         _http.Map("http://127.0.0.1:1234/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("qwen"));
         using var session = Session();
@@ -350,7 +350,7 @@ public class LlmSessionEmbeddedTests
              "download  · 23.3 GB", "download  · 27.5 GB", "download  · 24.3 GB", "download  · 18.5 GB", "download  · 21.8 GB", "download  · 26.2 GB",
              "download  · 15.8 GB", "download  · 16.1 GB", "download  · 16.5 GB", "download  · 17.3 GB", "download  · 17.8 GB", "download  · 18.5 GB", "download  · 20.6 GB", "download  · 24.1 GB",
              "download  · 18.9 GB", "download  · 21.1 GB"],
-            EmbeddedModelCatalog.Models.Select(m => EmbeddedLlmText.ModelDetail(m, _embedded.State(m))));   // each with its MTP drafter since 2026-09-29, Muse Glimmer's DFlash one since 2026-09-30
+            _embedded.Catalog.Select(m => EmbeddedLlmText.ModelDetail(m, _embedded.State(m))));   // the fake's catalog: the built-ins and the uncensored fixtures (2026-12-12); each with its MTP drafter since 2026-09-29, Muse Glimmer's DFlash one since 2026-09-30
         Assert.DoesNotContain(_http.Requests, r => r.Uri.Host == EmbeddedEndpoint.Host);   // the sentinel as the extra URL is never asked
     }
 

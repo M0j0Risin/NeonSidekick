@@ -33,7 +33,7 @@ internal sealed partial class SettingsMenu
     {
         var values = SqliteModes.Names;
         var rows = values.Select(SqliteModeLabel).ToList();
-        var page = new MenuPage(Crumb(FieldName(SettingsField.SqliteMode)), rows, PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SqliteMode)), rows, PickKeys);
         int at = Math.Max(0, Array.FindIndex(values, v => string.Equals(v, saved.SqliteMode?.Trim(), StringComparison.OrdinalIgnoreCase)));
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= values.Length)
@@ -76,7 +76,7 @@ internal sealed partial class SettingsMenu
         while (true)
         {
             var on = SqliteStatementKinds.Resolve(_settings.Current.SqliteStatementsAllowed).ToHashSet();
-            var page = new MenuPage(Crumb(FieldName(SettingsField.SqliteStatementsAllowed)), kinds.Select(k => SqliteStatementRow(k, on.Contains(k))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.SqliteStatementsAllowed)), kinds.Select(k => SqliteStatementRow(k, on.Contains(k))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
             var picked = await PickChecklistAsync(page, Math.Min(cursor, kinds.Length - 1), cancellationToken, DefaultChecklistButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
@@ -166,7 +166,7 @@ internal sealed partial class SettingsMenu
     private string SqliteWizardPath(bool global) =>
         global ? SqliteConfigFile.GlobalPath(_settings.StorageDirectory) : SqliteConfigFile.ProfilePath(_settings.ProfileDirectory);
 
-    private string SqliteWizardTitle => Crumb(FieldName(SettingsField.SqliteDatabasesOffered));
+    private string SqliteWizardTitle => Crumb(QualifiedName(SettingsField.SqliteDatabasesOffered));
 
     private string SqliteWizardValue(SqliteWizardStep step, SqliteDraft draft) => step switch
     {

@@ -51,7 +51,7 @@ public sealed record WebCommandVerdict(WebCommandKind Kind, string? Reason = nul
 }
 
 /// <summary>
-/// The settings a verdict reads: <i>Web UI commands</i>, the switches <c>/tree</c> and <c>/vault</c> need, and whether the page has its Shopping
+/// The settings a verdict reads: <i>Web UI › Commands</i>, the switches <c>/tree</c> and <c>/vault</c> need, and whether the page has its Shopping
 /// tab (later on 2026-10-15: bare <c>/shopping</c> points at the tab, or at the setting while the tab is off) and (later on 2026-10-16) its
 /// Video tab, for <c>/youtube list</c> (and the bare <c>/youtube</c> since 2026-10-18). <see cref="CustomNames"/> (2026-10-30, the custom
 /// commands plan): the names of the custom commands that run, any case, without their <c>/</c>; null is none (no settings wired).

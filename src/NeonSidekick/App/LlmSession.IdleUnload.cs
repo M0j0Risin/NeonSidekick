@@ -12,7 +12,7 @@ namespace NeonSidekick.App;
 /// reflection or title and the screen not busy, sets a due flag and wakes the screen (<see cref="UseIdleUnload"/>'s <c>due</c>), whose
 /// drain asks <see cref="UnloadIfIdle"/>: the checks again, the setting and the idle time, then the stop. Never a stop from the timer's
 /// thread: <c>Stop</c> waits behind a load. A busy fire re-arms the full minutes from then. A model parked behind another server
-/// (<c>LLM one local model</c> off) is unloaded by the same rule, only stopped; extra servers stayed until 2026-12-05, when each got a clock of
+/// (<c>Model › One local model</c> off) is unloaded by the same rule, only stopped; extra servers stayed until 2026-12-05, when each got a clock of
 /// its own by the same rule (<c>LlmSession.ExtraIdle.cs</c>, feature idea #27). The main server's own crash
 /// (<see cref="IEmbeddedLlm.MainExited"/>) sets the flag's other value through the same hand-over, so the next message restarts it.
 /// Headless never calls <see cref="UseIdleUnload"/>.

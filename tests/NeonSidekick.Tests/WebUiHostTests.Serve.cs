@@ -193,7 +193,7 @@ public sealed partial class WebUiHostTests
 
         lock (lines)
         {
-            Assert.Contains("Web UI: refused a connection from 203.0.113.9 through Tailscale Funnel, from the internet (Web UI reach lan refuses the internet).", lines);
+            Assert.Contains("Web UI: refused a connection from 203.0.113.9 through Tailscale Funnel, from the internet (Web UI › Reach lan refuses the internet).", lines);
             Assert.Contains("Web UI: refused a connection from 8.8.8.8 through the proxy at caddy.lan (not a private address).", lines);
         }
     }

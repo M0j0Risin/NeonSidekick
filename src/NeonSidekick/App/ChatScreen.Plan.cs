@@ -53,7 +53,7 @@ internal sealed partial class ChatScreen
 
         /// <summary>
         /// <c>/plan gaps [model|advisor|any] [passes]</c> while planning (2026-10-13): the gap-closing loop; the words are the rest
-        /// (<see cref="PlanText.ParseGapsArgs"/>), a pass count capping this run instead of <c>Gap review max passes</c> (2026-10-17).
+        /// (<see cref="PlanText.ParseGapsArgs"/>), a pass count capping this run instead of <c>Plans › Gap review › Max passes</c> (2026-10-17).
         /// </summary>
         CloseGaps,
 
@@ -966,7 +966,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The full path a pruned picture is read again from: an absolute one as it is, a relative one under the working directory. Never one in the camera's or
     /// the screen capture's output folder that its keep-in-sessions setting leaves out (2026-10-19, the review: a stand-in restored from a session
-    /// has lost its mark, and the folder still tells), nor a Home Assistant still in <c>home-cameras</c>, which follows <c>Camera keep in sessions</c>
+    /// has lost its mark, and the folder still tells), nor a Home Assistant still in <c>home-cameras</c>, which follows <c>Camera › Keep in sessions</c>
     /// too (2026-10-27, the review).
     /// </summary>
     private string? PictureToReload(string path)
@@ -975,10 +975,10 @@ internal sealed partial class ChatScreen
         return full is null || IsCameraFolderPicture(full) || IsScreenFolderPicture(full) ? null : full;
     }
 
-    /// <summary>Whether <paramref name="full"/> is a camera picture <c>Camera keep in sessions</c> leaves out: one of <see cref="InCameraFolder"/>, with the setting off.</summary>
+    /// <summary>Whether <paramref name="full"/> is a camera picture <c>Camera › Keep in sessions</c> leaves out: one of <see cref="InCameraFolder"/>, with the setting off.</summary>
     private bool IsCameraFolderPicture(string full) => !_effective().CameraKeepInSessions && InCameraFolder(full);
 
-    /// <summary>Whether <paramref name="full"/> is a screenshot <c>Screen keep in sessions</c> leaves out: one of <see cref="InScreenFolder"/>, with the setting off.</summary>
+    /// <summary>Whether <paramref name="full"/> is a screenshot <c>Screen › Keep in sessions</c> leaves out: one of <see cref="InScreenFolder"/>, with the setting off.</summary>
     private bool IsScreenFolderPicture(string full) => !_effective().ScreenKeepInSessions && InScreenFolder(full);
 
     /// <summary>Whether <paramref name="full"/> lies in the camera's output folder or the Home Assistant stills' <c>home-cameras</c> (2026-10-27, the review).</summary>
@@ -1303,7 +1303,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A fresh loop for <paramref name="reviewer"/> over the presented plan, its first pass sent: <c>/plan gaps</c> and an idle-line verdict.
-    /// <paramref name="passes"/> is <c>/plan gaps</c>' count (2026-10-17), else <c>Gap review max passes</c>.
+    /// <paramref name="passes"/> is <c>/plan gaps</c>' count (2026-10-17), else <c>Plans › Gap review › Max passes</c>.
     /// </summary>
     private async Task<bool> StartGapsAsync(PlanReviewer reviewer, int? passes, CancellationToken cancellationToken)
     {

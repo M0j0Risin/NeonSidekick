@@ -72,7 +72,7 @@ public static class AllowText
 
     /// <summary>
     /// The start's notice (2026-11-20, the mcp-ask review's #110) for an entry whose calls never ask under this run's settings, so it lets
-    /// nothing through: <c>--allow print changes nothing: Print action policy isn't ask</c>.
+    /// nothing through: <c>--allow print changes nothing: Print › Policy isn't ask</c>.
     /// </summary>
     public static string ChangesNothing(string entry, string why) => Flag + " " + entry + " changes nothing: " + why;
 
@@ -80,17 +80,17 @@ public static class AllowText
     public const string DockerOff = "the Docker tools are off";
     public const string DockerWritesOff = "Docker writes are off";
     public const string PrintOff = "the print tools are off";
-    public const string PrintNotAsk = "Print action policy isn't ask";
+    public const string PrintNotAsk = "Print › Policy isn't ask";
     public const string HaOff = "the Home Assistant tools are off";
-    public const string HaNotAsk = "Home Assistant action policy isn't ask";
+    public const string HaNotAsk = "HomeAssistant › Action policy isn't ask";
     public const string AdvisorOff = "the advisors are off";
-    public const string AdvisorConfirmOff = "Advisor confirm is off";
+    public const string AdvisorConfirmOff = "Advisors › Confirm is off";
     public const string McpOff = "MCP servers are off";
     public const string CodePolicyOff = "Shell policy is off";
     public const string CodePolicyYolo = "Shell policy is yolo, so scripts already run";
 
-    /// <summary>The reason for a <c>code:&lt;language&gt;</c> whose language is off (2026-11-24): <c>python isn't on in Shell code languages</c>.</summary>
-    public static string LanguageOff(string language) => language + " isn't on in Shell code languages";
+    /// <summary>The reason for a <c>code:&lt;language&gt;</c> whose language is off (2026-11-24): <c>python isn't on in Shell › Code languages</c>.</summary>
+    public static string LanguageOff(string language) => language + " isn't on in Shell › Code languages";
 
     /// <summary>The reason for one server whose <c>"ask"</c> is <c>never</c>: <c>github's ask is never</c>.</summary>
     public static string AskNever(string server) => server + "'s ask is never";

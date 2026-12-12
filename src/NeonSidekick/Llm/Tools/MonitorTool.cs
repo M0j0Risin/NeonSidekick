@@ -75,7 +75,7 @@ public abstract class MonitorTool : AIFunction
     }
 }
 
-/// <summary><c>monitor_list()</c> (2026-10-23): the layout, then a line per monitor — the same lines <c>/monitor list</c> prints. Plan-mode read-only.</summary>
+/// <summary><c>monitor_list()</c> (2026-10-23): the layout, then a line per monitor — the same lines <c>/monitors list</c> prints. Plan-mode read-only.</summary>
 public sealed class MonitorListTool(MonitorToolHooks hooks) : MonitorTool(hooks)
 {
     public const string ToolName = "monitor_list";

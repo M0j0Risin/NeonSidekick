@@ -578,7 +578,7 @@ public static class FavoritesText
     public static string PinnedPictureLabel(string name, string? note) => note is null ? $"[{name}]" : $"[{name}: {note}]";
 
     public static string PinTooLarge(string? category, int pictures, string megabytes, int keep, int maxMegabytes) =>
-        $"{(category ?? AllFavorites)} is too large to pin: {Count(pictures)} pictures, {megabytes}, over half of LLM max images ({Count(keep)}) or LLM max images (MB) ({Count(maxMegabytes)})";
+        $"{(category ?? AllFavorites)} is too large to pin: {Count(pictures)} pictures, {megabytes}, over half of Model › Max images ({Count(keep)}) or Model › Max images (MB) ({Count(maxMegabytes)})";
 
     public static string Pinned(string? category, int put, int missing, string? replaced) =>
         $"📌 {(category ?? AllFavorites)} pinned: {Count(put)} {(put == 1 ? "picture goes" : "pictures go")} with every message of this conversation"
@@ -621,16 +621,16 @@ public static class FavoritesText
     /// limits it must be at most half of.
     /// </summary>
     public static string PinNotSentTooLarge(string? category, int keep, int megabytes) =>
-        $"📌 {(category ?? AllFavorites)} isn't sent: it's over half of LLM max images ({Limit(keep)}) or LLM max images (MB) ({Limit(megabytes)}) now";
+        $"📌 {(category ?? AllFavorites)} isn't sent: it's over half of Model › Max images ({Limit(keep)}) or Model › Max images (MB) ({Limit(megabytes)}) now";
 
-    /// <summary>A pin refused before every picture was loaded (review #6, 2026-11-29): more than half of LLM max images already.</summary>
+    /// <summary>A pin refused before every picture was loaded (review #6, 2026-11-29): more than half of Model › Max images already.</summary>
     public static string PinTooManyPictures(string? category, int keep) =>
-        $"{(category ?? AllFavorites)} is too large to pin: over half of LLM max images ({Count(keep)}) pictures";
+        $"{(category ?? AllFavorites)} is too large to pin: over half of Model › Max images ({Count(keep)}) pictures";
 
     public static string FoundMissing(int found, int still) =>
         $"{Count(found)} found and relinked; {Count(still)} still missing" + (still > 0 ? " (only favorites with a fingerprint can be found)" : "");
 
-    public const string NoComfyInput = "no ComfyUI workflow here takes a picture (or ComfyUI URL is empty)";
+    public const string NoComfyInput = "no ComfyUI workflow here takes a picture (or ComfyUI › URL is empty)";
 
     /// <summary>
     /// Use as ComfyUI input on a picture whose path holds <c>"</c> (2026-12-06, review #33): the draft's <c>--image "…"</c> can't hold it. Pinned.
@@ -747,7 +747,7 @@ public static class FavoritesText
     public static string FitNote(string? category, int pictures, string megabytes, int takenOut, int keep, int maxMegabytes, int pinned = 0)
     {
         string head = $"{(category ?? AllFavorites)}: {(pictures == 1 ? "1 picture" : Count(pictures) + " pictures")}, {megabytes} after fitting; ";
-        string limits = $"{App.SettingsMenu.FieldName(App.SettingsField.LlmPictureKeep)} {Limit(keep)}, {App.SettingsMenu.FieldName(App.SettingsField.LlmPictureMegabytes)} {Limit(maxMegabytes)}"
+        string limits = $"{App.SettingsMenu.QualifiedName(App.SettingsField.LlmPictureKeep)} {Limit(keep)}, {App.SettingsMenu.QualifiedName(App.SettingsField.LlmPictureMegabytes)} {Limit(maxMegabytes)}"
             + (pinned > 0 ? FitPinShare(pinned) : "");
         return takenOut == 0
             ? head + $"all fit the picture limits ({limits})"

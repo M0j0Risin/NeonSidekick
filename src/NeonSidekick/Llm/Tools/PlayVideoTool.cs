@@ -9,13 +9,13 @@ namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
 /// <c>play_video(path, start?, autoplay?)</c> (2026-11-12, the video-files plan): a video file on this computer (MP4, M4V, MOV, WebM, MKV;
-/// <see cref="VideoFile"/>) under the working directory, played for the user where <c>Video files play in</c> says: the video window, the
+/// <see cref="VideoFile"/>) under the working directory, played for the user where <c>Video › Video player</c> says: the video window, the
 /// Web UI's Video tab, or its default app. A Files-family tool beside <c>view_image</c>, under its own switch (<i>Video tools</i>, off by
 /// default). Shaped as <see cref="YouTubePlayTool"/>: the play goes through the route hook (<c>ChatScreen.RouteFile</c>), which answers at
 /// once for the default app; a play on one of the app's own players waits (<see cref="YouTubeWait.Play"/>) for the file's own report —
 /// its token, so a late report for the video before is never the answer — and answers with <see cref="VideoText.FileStatus"/>. The path
 /// resolves inside the sandbox, and a folder named <c>x.mp4</c> is refused as a missing file is. <c>autoplay</c> is its own (true unless
-/// given): <i>YouTube autoplay</i> names YouTube. With no player at all (a screen with no video window) the route hands every play to the
+/// given): <i>YouTube › Autoplay</i> names YouTube. With no player at all (a screen with no video window) the route hands every play to the
 /// default app. Never headless.
 ///
 /// <para>2026-11-13 (the review's fixes): a fallback note never hides an error (<see cref="VideoText.Lead"/> keeps <c>Error: </c> first); a
@@ -69,7 +69,7 @@ public sealed class PlayVideoTool : FileTool
 
     public override string Name => ToolName;
 
-    /// <summary>Follows <c>Video files play in</c>, read at each turn. Pinned.</summary>
+    /// <summary>Follows <c>Video › Video player</c>, read at each turn. Pinned.</summary>
     public override string Description => DescriptionFor(_target?.Invoke() ?? VideoFilesPlayInKind.VideoWindow);
 
     /// <summary>The description where a play goes to <paramref name="target"/>.</summary>

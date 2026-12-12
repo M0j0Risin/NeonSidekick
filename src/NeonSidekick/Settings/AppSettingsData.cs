@@ -359,7 +359,7 @@ public sealed class AppSettingsData
     public bool MidiInput { get; set; }
 
     /// <summary>
-    /// The transcript's thumbnails (the row <c>Transcript thumbnails</c>): <c>off</c> (none drawn; the pictures are attached, labelled
+    /// The transcript's thumbnails (the row <c>Chat › Show thumbnails</c>): <c>off</c> (none drawn; the pictures are attached, labelled
     /// and offered on the Web UI just the same) or how big each is drawn: <c>tiny</c> (32 columns × 8 rows), <c>small</c> (48 × 12), <c>medium</c> (64 × 16), <c>large</c> (80 × 20), <c>xlarge</c> (96 × 24) or <c>fullsize</c>
     /// (2026-09-24: each picture as large as the transcript window allows, more than one wrapping below). One of
     /// <see cref="UI.ThumbnailSize.Names"/>; anything else reads as <see cref="UI.ThumbnailSize.Default"/>. No variable.
@@ -436,12 +436,12 @@ public sealed class AppSettingsData
     /// <c>/tools shell allowed</c> (<c>/cmdlist</c> until 2026-10-09) that follows <see cref="ShellCommandPolicy"/>, and 👮 while <see cref="ShellPolice"/>
     /// is on, 🥷 while it is off (2026-10-02) — the lock since later that day, the disk and the officer since 2026-09-22), the working directory in force
     /// (<c>/cwd browse</c>) at its right. Null is <see cref="App.ToolbarItems.Defaults"/> — the neon profile's checklist since 2026-11-23 (the user's ask):
-    /// Settings, Profile, Themes, the Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Saved prompts, Queue, Shell allowed commands, Shell police,
+    /// Settings, Profile, Themes, the Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Saved prompts, Queue, Shell › Allowed commands, Shell police,
     /// the Shell, Files, Web and Advisors switches and the path; Settings, the Web UI, Tools, Skills, Commands, Usage, Memory, Saved prompts, Queue, Ask,
-    /// Shell allowed commands, Shell police, the Shell, Files, Image and Web switches and the path from 2026-11-07 (the user's ask: Commands,
+    /// Shell › Allowed commands, Shell police, the Shell, Files, Image and Web switches and the path from 2026-11-07 (the user's ask: Commands,
     /// Usage and Ask added; 🎭 <c>/sys</c> retired the same day); Settings, Tools, Skills, Memory, Shell
     /// allowed commands, Shell police, the Shell, Files, Image (2026-10-10) and Web switches and the path from 2026-10-05 (the user's pick; the last
-    /// seven alone from 2026-10-03; Shell allowed commands,
+    /// seven alone from 2026-10-03; Shell › Allowed commands,
     /// Shell police and the path from 2026-10-02; Settings, Tools, Skills, Sessions and the path from later on 2026-09-29,
     /// every item before); an empty list draws no row at all.
     /// Read on every pane draw and on its tick, so a change shows when the settings pane closes. No variable.
@@ -827,7 +827,7 @@ public sealed class AppSettingsData
     /// before): 0 is <c>auto</c> — no cap while <see cref="LlmAutoCompactPercent"/> can act (above 0, a known
     /// window), else <see cref="Llm.ConversationHistory.DefaultMaxTurns"/> — and 1 to
     /// <see cref="App.SettingsMenu.LlmMaxTurnsLimit"/> a fixed cap. Resolved before every message
-    /// (<see cref="App.ChatScreen.TurnCapFor"/>); the LLM tab, under <see cref="LlmAutoCompactPercent"/>. No variable.
+    /// (<see cref="App.ChatScreen.TurnCapFor"/>); the Model tab, under <see cref="LlmAutoCompactPercent"/>. No variable.
     /// </summary>
     public int LlmMaxTurns { get; set; }
 
@@ -838,14 +838,14 @@ public sealed class AppSettingsData
     /// The most pictures a request carries (2026-10-03, the user's report of a ComfyUI session whose ~50 pictures made a
     /// ~120 MB request the embedded llama-server dropped): over it, the oldest come out of the conversation until half
     /// are left, each a line naming its file (<see cref="Llm.PictureBudget"/>); the newest message's never. 0 = no cap.
-    /// <see cref="MinLlmPictureKeep"/> to <see cref="MaxLlmPictureKeep"/>. The LLM tab, after the compact rows; read at each request. No variable.
+    /// <see cref="MinLlmPictureKeep"/> to <see cref="MaxLlmPictureKeep"/>. The Model tab, after the compact rows; read at each request. No variable.
     /// </summary>
     public int LlmPictureKeep { get; set; } = Llm.PictureBudget.DefaultPictures;
 
     /// <summary>
     /// The most megabytes of pictures (as sent, base64) a request carries (2026-10-03, with <see cref="LlmPictureKeep"/>): over
     /// it, the oldest come out until half the figure is left. 0 = no cap. <see cref="MinLlmPictureMegabytes"/> to
-    /// <see cref="MaxLlmPictureMegabytes"/>. The LLM tab, under <c>LLM picture keep</c>. No variable.
+    /// <see cref="MaxLlmPictureMegabytes"/>. The Model tab, under <c>LLM picture keep</c>. No variable.
     /// </summary>
     public int LlmPictureMegabytes { get; set; } = Llm.PictureBudget.DefaultMegabytes;
 
@@ -861,8 +861,8 @@ public sealed class AppSettingsData
     /// After a compact the transcript shows what it did (2026-09-21, the user's call): in summary mode
     /// the summary's lines dim under the compact notice, in prune mode one line per pruned result
     /// (the tool's name and the size), and last (later that day) how many messages were protected at
-    /// the start (the opening call pairs) and at the end (the recent turns kept). Off = the one notice line, as before. The LLM tab's row right
-    /// under <c>LLM compact keep recent</c>; read at each compact, no reconnect. No variable.
+    /// the start (the opening call pairs) and at the end (the recent turns kept). Off = the one notice line, as before. The Model tab's row right
+    /// under <c>Model › Compact keep recent</c>; read at each compact, no reconnect. No variable.
     /// </summary>
     public bool LlmCompactShowSummary { get; set; }
 
@@ -886,7 +886,7 @@ public sealed class AppSettingsData
     /// the spinner): one of <see cref="App.MidTurnUsageMode.Names"/> — <c>estimate</c> (the context and tok/s
     /// tick with the stream, marked <c>~</c>, the streamed chunks counted as tokens until the server's report lands; the default again
     /// since 2026-11-30, the user's call) or <c>last-known</c> (the default from later on 2026-09-25 until then: the server's figures as
-    /// of the last completed request). Read on every draw. The LLM tab of
+    /// of the last completed request). Read on every draw. The Model tab of
     /// <c>/settings</c>, under <see cref="LlmContextLength"/>. No variable.
     /// </summary>
     public string LlmMidTurnUsage { get; set; } = App.MidTurnUsageMode.Default;
@@ -911,7 +911,7 @@ public sealed class AppSettingsData
     /// has no ESC. Read when a loop starts. The first row of <c>/settings</c> › Agents › Plans (Automation until 2026-12-05), heading its Gap review section (Plan mode until 2026-11-23; on Servers › Common,
     /// under <see cref="LlmMaxToolIterations"/>, until 2026-10-21, the user's ask). No variable.
     /// The most went 20 → 50 on 2026-10-18 (the user's ask: long reviews lean on 43e4cfae's compaction) and 50 → 100 on 2026-10-21 (the user's
-    /// ask; the row read <c>Plan gap max passes</c> since, "LLM plan gap max passes" until later that day, and <c>Gap review max passes</c> since 2026-12-05); <see cref="MaxCodeAuditPasses"/> follows. The default went 5 → 50 on 2026-10-21
+    /// ask; the row read <c>Plan gap max passes</c> since, "LLM plan gap max passes" until later that day, and <c>Plans › Gap review › Max passes</c> since 2026-12-05); <see cref="MaxCodeAuditPasses"/> follows. The default went 5 → 50 on 2026-10-21
     /// (the user's ask); a profile that saved 5 keeps it.
     /// </summary>
     public int PlanGapPasses { get; set; } = DefaultPlanGapPasses;
@@ -1067,7 +1067,7 @@ public sealed class AppSettingsData
     /// How many passes in a row must find nothing new before a code audit ends (2026-10-18): a confirming pass looks first where no pass has
     /// read, with a focus of its own. 1, the first clean pass ending it, is the default since 2026-11-19 (GapBench's audit benches: 34 of 42
     /// planted bugs against 32 with 2, about 13% fewer tokens, once a pass that recorded findings stopped counting clean; 2 from 2026-10-18).
-    /// With *Code audit low keeps streak* on as well it missed more (32, one audit ended part read), so that stays off by default.
+    /// With *Plans › Low keeps streak* on as well it missed more (32, one audit ended part read), so that stays off by default.
     /// <c>/code-audit confirm</c> raises it to at least 2. The plan gap clean passes' range
     /// (<see cref="MinCodeAuditCleanPasses"/> to <see cref="MaxCodeAuditCleanPasses"/>, the loop's clamp). Read when an audit starts. No variable.
     /// </summary>
@@ -1454,7 +1454,7 @@ public sealed class AppSettingsData
     /// which workflows the user wants them to use): names among every installed workflow, offered to the main chat or not, as
     /// the old pickers' were (the user's pick). The set's text → image workflows draw fresh pictures and its image → image ones
     /// rework the chat's pictures; a workflow of another kind is skipped. A chat has pictures while a name here is installed and
-    /// the ComfyUI tools can run (<c>ComfyUI tools</c> on, an http(s) <c>ComfyUI URL</c>) — a set with nothing to draw with says
+    /// the ComfyUI tools can run (<c>ComfyUI tools</c> on, an http(s) <c>ComfyUI › URL</c>) — a set with nothing to draw with says
     /// so once — and <see cref="BotChatImageMode"/> says who draws. Null or empty (the default) is none: no pictures, no
     /// <c>generate_image</c>. A name no longer installed is kept and skipped (the checklist drops it as it opens).
     /// <para>History: it folds in <c>BotChatImages</c> (<c>Botchat images enabled</c>, 2026-09-25) and replaces
@@ -1905,7 +1905,7 @@ public sealed class AppSettingsData
     /// Top-level blocks only (not one inside a list item or a quote). <see cref="MinCodeCollapseCount"/>
     /// to <see cref="MaxCodeCollapseCount"/>; 0 = never fold. Read when a reply opens, no reconnect;
     /// the Options tab of <c>/tools</c>, under <see cref="ToolCollapseCount"/>. Only on the screen's
-    /// pane with <c>Transcript markdown</c> on. No variable.
+    /// pane with <c>Chat › Show markdown</c> on. No variable.
     /// </summary>
     public int CodeCollapseCount { get; set; } = DefaultCodeCollapseCount;
 
@@ -2146,7 +2146,7 @@ public sealed class AppSettingsData
     /// What the <c>/cwd browse</c> folder tree lists (2026-09-21, the user's ask): <c>default</c>
     /// leaves out hidden and system folders and dot-folders, Explorer's and Finder's default;
     /// <c>show-hidden</c> lists them too. <c>/tree</c> follows it since 2026-09-23 (the user's call; the row
-    /// <c>File browser/tree mode</c> since): <c>default</c> leaves out hidden and system entries and every dot-file
+    /// <c>File › Hidden files</c> since): <c>default</c> leaves out hidden and system entries and every dot-file
     /// and dot-folder, <c>show-hidden</c> lists them all. One of <see cref="Files.FileBrowserMode.Names"/>; anything
     /// else reads as <see cref="Files.FileBrowserMode.Default"/>. No variable. <c>show-hidden</c> is the default since 2026-12-02
     /// (the user's call; <c>hide-hidden</c> before).
@@ -2252,7 +2252,7 @@ public sealed class AppSettingsData
     /// Which input of each monitor is this PC's (later on 2026-10-23, the user's ask: a choice rather than typing "This PC" as a name), as
     /// <see cref="MonitorInputNames"/> keys them, at most one entry a monitor (<c>ausaa34-uid4355/0f</c>). It decides whether a monitor "shows
     /// another input" (<see cref="Monitors.MonitorShowing"/>) and so when a change asks first; without one the cable's kind guesses. Set from a
-    /// monitor's <c>This PC's input…</c> on the 🖥️ pane or <c>/monitor &lt;n&gt; pc</c>, never by the model. Kept by a plain <c>/profile reset</c>.
+    /// monitor's <c>This PC's input…</c> on the 🖥️ pane or <c>/monitors &lt;n&gt; pc</c>, never by the model. Kept by a plain <c>/profile reset</c>.
     /// Null or empty is none. No settings row, no variable.
     /// </summary>
     public List<string>? MonitorPcInputs { get; set; }
@@ -2269,8 +2269,8 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// The saved monitor setups (2026-11-30, feature idea #55, the user's design): each a name, an optional layout and some monitors' inputs, applied
-    /// by <c>/monitor use &lt;setup&gt;</c>, the 🖥️ pane's Setups tab and <c>monitor_setup</c>; saved by <c>/monitor save</c> and the pane, edited on the
-    /// pane, renamed and deleted by <c>/monitor rename|delete</c>. Keys as <see cref="MonitorInputNames"/> keys them, codes in <c>x2</c> hex. This PC's
+    /// by <c>/monitors use &lt;setup&gt;</c>, the 🖥️ pane's Setups tab and <c>monitor_setup</c>; saved by <c>/monitors save</c> and the pane, edited on the
+    /// pane, renamed and deleted by <c>/monitors rename|delete</c>. Keys as <see cref="MonitorInputNames"/> keys them, codes in <c>x2</c> hex. This PC's
     /// cabling: kept by a plain <c>/profile reset</c>, dropped by <c>/settings import</c> (a setup says which input shows the old PC), carried by
     /// <c>/profile push|pull monitors</c>. Null or empty is none. No settings row, no variable.
     /// </summary>
@@ -2279,7 +2279,7 @@ public sealed class AppSettingsData
     /// <summary>
     /// The saved setup applied when this profile loads (2026-11-30, the user's design: none by default, so nothing changes the monitors unless asked):
     /// at start and on a switch to this profile, once the screen is idle, asking first only when it would leave no screen showing this PC. Set by
-    /// <c>/monitor profile &lt;setup&gt;|none</c>, the pane's <c>p</c> and <c>/tools</c> › Devices › Monitors › <c>Profile monitor setup</c>; a setup
+    /// <c>/monitors profile &lt;setup&gt;|none</c>, the pane's <c>p</c> and <c>/tools</c> › Devices › Monitors › <c>Profile monitor setup</c>; a setup
     /// renamed carries it, one deleted clears it. Works whatever <see cref="MonitorTools"/> says; never headless. Null (the default) is none.
     /// </summary>
     public string? MonitorProfileSetup { get; set; }
@@ -2377,7 +2377,7 @@ public sealed class AppSettingsData
     // Again on 2026-10-09 (the user's ask: Claude Code by its name): the tab became ClaudeCode, the rows "Claude Code …", the
     // eleven ClaudeCli* keys ClaudeCode* (ClaudeCliServer too), NEONSIDEKICK_CLAUDE_CLI_* → NEONSIDEKICK_CLAUDE_CODE_*,
     // claude_advisor_cli → claude_code_advisor and /server's claude-cli → claude-code (host claude-code.localhost). No migration
-    // again: the old keys take their defaults, a saved claude-cli LLM URL is an unknown one (discovery), and a saved
+    // again: the old keys take their defaults, a saved claude-cli Model › Server is an unknown one (discovery), and a saved
     // claude_advisor_cli in ToolsDisabled matches nothing. The <home>/claude-cli folder and the claude-cli:relay probe keep
     // their names (the folder holds Claude Code's own sessions).
     // Later on 2026-10-10 (the user's call, once an advisor profile could run on the Claude Code server) claude_code_advisor itself
@@ -2388,7 +2388,7 @@ public sealed class AppSettingsData
     // months too): no migration either, so a profile that had switched days_between off is offered date_difference again.
 
     /// <summary>
-    /// The most patch lines one <c>gitlib_diff</c> shows (2026-09-20; <c>Git native diff max lines</c> from 2026-09-21, <c>GitLib diff max lines</c> since 2026-09-30): <see cref="MinGitLibDiffMaxLines"/> to
+    /// The most patch lines one <c>gitlib_diff</c> shows (2026-09-20; <c>Git native diff max lines</c> from 2026-09-21, <c>Git › Diff max lines</c> since 2026-09-30): <see cref="MinGitLibDiffMaxLines"/> to
     /// <see cref="MaxGitLibDiffMaxLines"/>; the argument <c>max_lines</c> overrides it up to the same cap, a cut
     /// patch says so and names <c>path</c> to narrow it, and the tool clamps a hand-edited value. Read at
     /// each call, no reconnect. No variable.
@@ -2400,7 +2400,7 @@ public sealed class AppSettingsData
     public const int DefaultGitLibDiffMaxLines = 500;
 
     /// <summary>
-    /// How many commits a <c>gitlib_log</c> without <c>max_commits</c> lists (2026-09-20; <c>Git native log max commits</c> from 2026-09-21, <c>GitLib log max commits</c> since 2026-09-30):
+    /// How many commits a <c>gitlib_log</c> without <c>max_commits</c> lists (2026-09-20; <c>Git native log max commits</c> from 2026-09-21, <c>Git › Log max commits</c> since 2026-09-30):
     /// <see cref="MinGitLibLogMaxCommits"/> to <see cref="MaxGitLibLogMaxCommits"/>; the argument overrides it up to
     /// the same cap, and a hand-edited value is clamped. No variable.
     /// </summary>
@@ -3445,7 +3445,7 @@ public sealed class AppSettingsData
     public string WebMetasearchSafeSearch { get; set; } = Web.BuiltInMetaSearch.DefaultSafeSearch;
 
     /// <summary>
-    /// A Brave Search API key (<c>Web metasearch Brave API key</c>, 2026-11-07, the user's ask): while one is set, the metasearch's <c>brave</c> row asks the API
+    /// A Brave Search API key (<c>Web › Metasearch Brave API key</c>, 2026-11-07, the user's ask): while one is set, the metasearch's <c>brave</c> row asks the API
     /// (through <see cref="Web.BuiltInMetaSearch"/>) instead of reading Brave's results page, which can refuse a client; empty keeps the page.
     /// Kept encrypted with DPAPI as <see cref="YouTubeApiKey"/> is, sent only to api.search.brave.com, in the <c>X-Subscription-Token</c> header
     /// (never in a URL, and left behind by a redirect to another site). Copied by <c>/profile push|pull keys</c> and kept by a plain
@@ -3462,7 +3462,7 @@ public sealed class AppSettingsData
     public bool HuggingFaceTools { get; set; }
 
     /// <summary>
-    /// A Hugging Face access token (<c>Hugging Face API key</c>, 2026-12-05; read-only is enough, made at huggingface.co › Settings › Access Tokens):
+    /// A Hugging Face access token (<c>HuggingFace › Access token</c>, 2026-12-05; read-only is enough, made at huggingface.co › Settings › Access Tokens):
     /// raises the API's rate limit and opens gated and private repos to <c>/hf</c> and the <c>hf_*</c> tools.
     /// Kept encrypted as <see cref="YouTubeApiKey"/> is, sent only to huggingface.co itself (never to its CDN, never to a catalog download).
     /// Copied by <c>/profile push|pull keys</c> and kept by a plain <c>/profile reset</c>, the other keys' way. Never logged
@@ -3827,7 +3827,7 @@ public sealed class AppSettingsData
     /// <summary>
     /// The minutes the embedded model may sit idle before it is unloaded (2026-11-16, plan lucid-roaming-lantern #44, the user's ask):
     /// no request in flight, no load, reflection, title, turn, botchat, Ralph loop, code audit or gap review running. The next message or
-    /// command loads it again under 🦙 (Esc cancels). A model parked behind another server (<c>LLM one local model</c> off) is stopped by the
+    /// command loads it again under 🦙 (Esc cancels). A model parked behind another server (<c>Model › One local model</c> off) is stopped by the
     /// same rule; a botchat's or an advisor's extra servers too, each on its own clock (2026-12-05; they stayed until then). 0, the default, is off. <see cref="MinEmbeddedIdleUnloadMinutes"/> to
     /// <see cref="MaxEmbeddedIdleUnloadMinutes"/>; a value outside is warned and read as off (<see cref="EmbeddedLlm.EmbeddedIdleUnload.Resolve"/>).
     /// Not read by headless runs. No variable.
@@ -3987,7 +3987,7 @@ public sealed class AppSettingsData
     public bool WebUiChatControls { get; set; } = true;
 
     /// <summary>
-    /// Whether the Web UI's Chat tab offers voice (2026-11-13, the webui-voice plan; off by default; shown as <i>Web UI voice controls</i> since
+    /// Whether the Web UI's Chat tab offers voice (2026-11-13, the webui-voice plan; off by default; shown as <i>Web UI › Voice controls</i> since
     /// 2026-11-20): on, the page shows 🎤 (tap to talk into the
     /// app's Whisper, on the HTTPS address) and 🔊 (replies to that page's messages spoken there, from Kokoro). It loads Kokoro, Whisper and Silero
     /// for the page even with <see cref="TtsOutput"/> and <see cref="SttInput"/> off, which stay the PC's switches alone; the page never starts a

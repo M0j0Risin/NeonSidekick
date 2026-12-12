@@ -310,7 +310,7 @@ public static class ShoppingText
     public const string PicturesHint = "A page's picture (a floor map, a table) can be seen with shopping_reference (file, page, picture: true); a store guide's numbers are usually aisles.";
 
     /// <summary>A PDF with no browser to read it. Pinned.</summary>
-    public const string NoBrowserForPdf = "no Chromium browser (Edge, Chrome or Brave) to read PDFs; see Web browser path";
+    public const string NoBrowserForPdf = "no Chromium browser (Edge, Chrome or Brave) to read PDFs; see Web › Browser path";
 
     /// <summary>What a read of a store's folder did, for the model and <c>/shopping reindex</c>.</summary>
     public static string ReferenceRead(ShopStore store, ShopRefSummary summary)

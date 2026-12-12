@@ -7,7 +7,7 @@ namespace NeonSidekick.UI;
 /// A foreground command's output in the pane's live slot (2026-12-06, Item #9, the user's ask: a model's <c>run_command</c> and
 /// <c>execute_code</c> stream in the transcript, folded when they end, the way thinking does): a dim header handed over as data (the view's
 /// <c>ShellText.OutputLiveHeader</c>, read afresh at every draw so its time ticks), then the lines as <c>/cmd</c> draws them
-/// (<see cref="TranscriptRenderer.ShellOutputMarkup"/>), then a dim cut row past <c>Shell output max chars</c>. While it streams the pane
+/// (<see cref="TranscriptRenderer.ShellOutputMarkup"/>), then a dim cut row past <c>Shell › Output max chars</c>. While it streams the pane
 /// draws the header and the last <see cref="ThinkingBlock.LiveTailRows"/> rows; when it ends it commits as one folded group whose summary
 /// the view's function gives. <c>UI</c> keeps no dependency on <c>Shell</c>: the words come in as data.
 /// </summary>

@@ -11,7 +11,7 @@ public sealed record AdminGuard(bool Services, bool Tasks, bool Directory, bool 
 
 /// <summary>
 /// The shell police's admin rule (2026-10-15, the admin-tools plan, the user's call: <see cref="ServerDatabasePolice"/>'s shape): while a family's
-/// tools are on and <c>Shell police</c> is, a <c>run_command</c> line (and the script files it runs), an <c>execute_code</c> script or a
+/// tools are on and <c>Shell › Police</c> is, a <c>run_command</c> line (and the script files it runs), an <c>execute_code</c> script or a
 /// <c>process</c> write that changes a service, a scheduled task or the directory is refused before the gate is asked, whatever the policy —
 /// so changes go through the family's tools, whose order of checks and approval pane then hold. Reads pass (<c>sc query</c>, <c>Get-Service</c>,
 /// <c>schtasks /query</c>, <c>Get-AD*</c>, <c>net user x /domain</c>). Each family's words are a pinned list (<see cref="ShellText.AdminServiceWords"/>,

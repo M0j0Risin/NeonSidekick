@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// The wizard behind Edit in <c>Event log computers</c> (the <c>Event log add/edit computer</c> row until 2026-11-27; 2026-10-15, the event-log plan's phase 3, the UNC wizard's loop for <c>eventlog.json</c>): one page per
+/// The wizard behind Edit in <c>EventLog › Computers</c> (the <c>Event log add/edit computer</c> row until 2026-11-27; 2026-10-15, the event-log plan's phase 3, the UNC wizard's loop for <c>eventlog.json</c>): one page per
 /// choice — which file, the name, the host, the sign-in, the account, where its password is kept, the password (masked), the auth method,
 /// the logs allowed, the detail, the description — then a summary that tests the unsaved draft (the newest System event read under its
 /// account, nothing written there or here) and saves it (<see cref="EventLogConfigFile.AddComputer"/>, the password after it through
@@ -42,7 +42,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The store picks, <c>file</c> then <c>credman</c>. Pinned.</summary>
     public static readonly IReadOnlyList<string> EventLogWizardStoreRows = SqlText.StoreRows("eventlog.json");
 
-    public const string EventLogWizardSaveHiddenRow = "Save, hidden from the model until you offer it in Event log computers";
+    public const string EventLogWizardSaveHiddenRow = "Save, hidden from the model until you offer it in EventLog › Computers";
     public const string EventLogWizardTestRow = "Test the computer";
     public const string EventLogWizardHostRequired = "A host is required.";
     public const string EventLogWizardNoTest = "There are no event logs here to test against.";
@@ -112,7 +112,7 @@ internal sealed partial class SettingsMenu
     private string EventLogWizardPath(bool global) =>
         global ? EventLogConfigFile.GlobalPath(_settings.StorageDirectory) : EventLogConfigFile.ProfilePath(_settings.ProfileDirectory);
 
-    private string EventLogWizardTitle => Crumb(FieldName(SettingsField.EventLogComputersOffered));
+    private string EventLogWizardTitle => Crumb(QualifiedName(SettingsField.EventLogComputersOffered));
 
     /// <summary>Whether <paramref name="step"/> is asked: <c>local</c> only its file (when new), logs, detail and description; the account and password only under runas; the file never for an edit.</summary>
     private static bool EventLogWizardAsks(EventLogWizardStep step, EventLogDraft draft)

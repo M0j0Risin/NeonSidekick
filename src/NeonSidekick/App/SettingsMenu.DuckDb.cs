@@ -30,7 +30,7 @@ internal sealed partial class SettingsMenu
     {
         var values = DuckDbModes.Names;
         var rows = values.Select(DuckDbModeLabel).ToList();
-        var page = new MenuPage(Crumb(FieldName(SettingsField.DuckDbMode)), rows, PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.DuckDbMode)), rows, PickKeys);
         int at = Math.Max(0, Array.FindIndex(values, v => string.Equals(v, saved.DuckDbMode?.Trim(), StringComparison.OrdinalIgnoreCase)));
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= values.Length)
@@ -72,7 +72,7 @@ internal sealed partial class SettingsMenu
         while (true)
         {
             var on = DuckDbStatementKinds.Resolve(_settings.Current.DuckDbStatementsAllowed).ToHashSet();
-            var page = new MenuPage(Crumb(FieldName(SettingsField.DuckDbStatementsAllowed)), kinds.Select(k => DuckDbStatementRow(k, on.Contains(k))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
+            var page = new MenuPage(Crumb(QualifiedName(SettingsField.DuckDbStatementsAllowed)), kinds.Select(k => DuckDbStatementRow(k, on.Contains(k))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
             var picked = await PickChecklistAsync(page, Math.Min(cursor, kinds.Length - 1), cancellationToken, DefaultChecklistButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
@@ -162,7 +162,7 @@ internal sealed partial class SettingsMenu
     private string DuckDbWizardPath(bool global) =>
         global ? DuckDbConfigFile.GlobalPath(_settings.StorageDirectory) : DuckDbConfigFile.ProfilePath(_settings.ProfileDirectory);
 
-    private string DuckDbWizardTitle => Crumb(FieldName(SettingsField.DuckDbDatabasesOffered));
+    private string DuckDbWizardTitle => Crumb(QualifiedName(SettingsField.DuckDbDatabasesOffered));
 
     private string DuckDbWizardValue(DuckDbWizardStep step, DuckDbDraft draft) => step switch
     {

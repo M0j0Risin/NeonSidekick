@@ -634,10 +634,10 @@ public class ClaudeApiTests
         Assert.Equal(SettingsMenu.AnthropicTabTitle, SettingsMenu.TabTitles[(int)SettingsTab.Anthropic]);
         Assert.Equal((int)SettingsTab.Docker + 1, (int)SettingsTab.Anthropic);
         var claude = SettingsMenu.TabFields[(int)SettingsTab.Anthropic];
-        Assert.Equal([SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
-                      SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching], claude);
+        Assert.Equal([SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching,   // the API first since 2026-12-12 (the user's ask)
+                      SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort], claude);
         Assert.All(SettingsMenu.ToolsTabFields, t => Assert.DoesNotContain(SettingsField.AnthropicApi, t));
-        var apiRows = claude.Skip(5).ToList();
+        var apiRows = claude.Take(4).ToList();
 
         var data = new AppSettingsData();
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.AnthropicApi, data, "C:\\p"));

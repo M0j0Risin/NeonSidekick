@@ -18,7 +18,7 @@ public sealed record ServerDatabaseGuard(IReadOnlyList<ServerDatabaseGuard.Famil
 /// <summary>
 /// The shell police's server-database rule (2026-10-05, the user's call: SQLite's rule, <see cref="SqlitePolice"/>, mirrored for SQL
 /// Server, Oracle, MySQL and PostgreSQL — the clients, the drivers and the configured hosts): while a family's tools are on and
-/// <c>Shell police</c> is, a <c>run_command</c> line (and the script files it runs), an <c>execute_code</c> script or a <c>process</c>
+/// <c>Shell › Police</c> is, a <c>run_command</c> line (and the script files it runs), an <c>execute_code</c> script or a <c>process</c>
 /// write that reaches that family is refused before the gate is asked, whatever the policy, in either mode — so its databases are
 /// reached only through its tools, whose gates, mode, kinds, access and allow pane then hold. A word is found case-blind inside a
 /// longer name (<c>pymysql</c>, <c>Microsoft.Data.SqlClient</c>, <c>psycopg2</c>) unless it is short enough to be part of anything

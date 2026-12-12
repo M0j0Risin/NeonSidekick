@@ -40,7 +40,7 @@ public enum PoliceJurisdiction
 /// user's own line passes the same checks): the forbidden strings (<see cref="ForbiddenStrings"/>), the SQLite police
 /// (<see cref="SqlitePolice"/>, while the SQLite tools are on), the server-database police (<see cref="ServerDatabasePolice"/>,
 /// while a server family's tools are on) and a path outside the working directory (<see cref="PathPolice"/>) — all under the
-/// <c>Shell police</c> switch and whatever the policy. Each refusal logs its line; noting it for the gate's refusals is the caller's.
+/// <c>Shell › Police</c> switch and whatever the policy. Each refusal logs its line; noting it for the gate's refusals is the caller's.
 /// </summary>
 public static partial class ShellPoliceChecks
 {
@@ -118,7 +118,7 @@ public static partial class ShellPoliceChecks
             return null;
         }
 
-        // The forbidden strings first (Shell police forbidden, 2026-10-03): the model is told it was refused, never which string. Only while
+        // The forbidden strings first (Shell › Police forbidden, 2026-10-03): the model is told it was refused, never which string. Only while
         // they're in the police's jurisdiction (2026-12-04).
         if (Covers(effective, PoliceJurisdiction.Strings) && ForbiddenStrings.Find(command, effective.ShellPoliceForbiddenStrings) is { } forbidden)
         {

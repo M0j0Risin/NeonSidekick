@@ -20,7 +20,7 @@ internal sealed partial class ChatScreen
     public const int AttachChars = 100_000;
 
     /// <summary>
-    /// The most bytes one message's pictures and PDFs may come to as sent (gaps 18 and 51): <c>LLM max images (MB)</c>, the request's own cap,
+    /// The most bytes one message's pictures and PDFs may come to as sent (gaps 18 and 51): <c>Model › Max images (MB)</c>, the request's own cap,
     /// as base64 carries them; at 0 (no cap) the Anthropic API's request still caps a PDF, so 24 MB. Base64 is four bytes for three.
     /// </summary>
     public static long AttachWireCap(int megabytes) => (megabytes > 0 ? megabytes : PictureBudget.DefaultMegabytes) * 1_000_000L;

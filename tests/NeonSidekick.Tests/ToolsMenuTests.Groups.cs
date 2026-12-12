@@ -164,7 +164,7 @@ public partial class ToolsMenuTests
     {
         var (menu, pane, settings) = PaneMenu();
         Push(ToTab(ToolsText.CameraTabTitle));      // Media, Camera
-        Push(Keys.Down, Keys.Enter);                // Camera shutter: the picker
+        Push(Keys.Down, Keys.Enter);                // Camera › Shutter: the picker
         Push(Keys.Down, Keys.Enter);                // the second choice
         Push(Keys.Escape);
 
@@ -172,7 +172,7 @@ public partial class ToolsMenuTests
 
         Assert.NotEqual(new AppSettingsData().CameraShutter, _settings.Current.CameraShutter);
         Assert.Equal(ToolsText.Label + " › Devices", ToolsMenu.GroupCrumb(TabIndex(ToolsText.DevicesTabTitle)));
-        string picker = "\n" + Titled(ToolsText.Label + " › Devices › Camera shutter") + "\n";
+        string picker = "\n" + Titled(ToolsText.Label + " › Devices › Camera › Shutter") + "\n";
         Assert.Contains(picker, Output);
         string after = Output[Output.LastIndexOf(picker, StringComparison.Ordinal)..];
         Assert.Contains("\n" + SubStrip(ToolsText.DevicesTabTitle) + "\n", after);   // back on Camera's rows
@@ -187,7 +187,7 @@ public partial class ToolsMenuTests
         _settings.Update(d => d.YouTubeAutoplay = true);
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.YouTubeTabTitle));
-        Push(Enumerable.Repeat(Keys.Down, TabFields(ToolsText.YouTubeTabTitle).ToList().IndexOf(SettingsField.YouTubeAutoplay)).ToArray());   // YouTube autoplay (after the search rows since 2026-10-10)
+        Push(Enumerable.Repeat(Keys.Down, TabFields(ToolsText.YouTubeTabTitle).ToList().IndexOf(SettingsField.YouTubeAutoplay)).ToArray());   // YouTube › Autoplay (after the search rows since 2026-10-10)
         Push(Space);                                    // off
         Push(Keys.Escape);
 

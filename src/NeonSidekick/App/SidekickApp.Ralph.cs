@@ -113,7 +113,7 @@ public sealed partial class SidekickApp
         public async Task<RalphVerdict?> ReviewAsync(RalphLoop loop, PlanStep step, FinishReport? report, RalphDelta delta, string appCheck, CancellationToken cancellationToken)
         {
             var effective = app.EffectiveSettings;
-            // An advisor review Advisor confirm keeps from its advisors falls back to the model, said once a loop (2026-11-20, the mcp-ask
+            // An advisor review Advisors › Confirm keeps from its advisors falls back to the model, said once a loop (2026-11-20, the mcp-ask
             // review's #12), as the screen's does; a reviewer that picks the model anyway says nothing.
             bool wanted = RalphReviewers.ByAdvisor(loop.Snapshot.Reviewer, app.HeadlessAdvisorsOffered());
             bool byAdvisor = wanted && !app.HeadlessAdvisorsConfirmBlocked();

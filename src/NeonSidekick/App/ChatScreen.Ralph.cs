@@ -1224,7 +1224,7 @@ internal sealed partial class ChatScreen
     // ── The checkpoint ─────────────────────────────────────────────────────
 
     /// <summary>
-    /// The checkpoint after a step that stood (2026-10-18, <c>Ralph loop checkpoint</c> above 0): Keep, Redo with a note (the step unticked, the
+    /// The checkpoint after a step that stood (2026-10-18, <c>Plans › Checkpoint</c> above 0): Keep, Redo with a note (the step unticked, the
     /// note the next pass's), View the changes, or Stop — on the PC and the page at once, waiting until answered.
     /// </summary>
     private async Task<RalphStop?> RalphCheckpointAsync(RalphLoop loop, PlanStep step, RalphJudged judged, CancellationToken cancellationToken)
@@ -1320,7 +1320,7 @@ internal sealed partial class ChatScreen
     /// The by-hand question on <paramref name="step"/>, step <c>Index</c> of <paramref name="total"/>, a step only a person can check: does it work? On
     /// the PC and the page at once (<see cref="AskRalphAsync"/>, the <c>ralphhand</c> ask), with <see cref="RalphText.ByHandCaption"/> (the check first,
     /// <see cref="RalphText.ByHandCheck"/>'s, so a cut drops the model's summary, never the check) and <paramref name="detail"/> to view;
-    /// <paramref name="ring"/> rings <c>Ralph loop stop tone</c> as it opens (never at a resume: the user just typed the command). It waits until
+    /// <paramref name="ring"/> rings <c>Plans › Ralph loop › Stop tone</c> as it opens (never at a resume: the user just typed the command). It waits until
     /// answered, even under checkpoint 0 — a deliberate exception to the rule that an unattended loop never waits (2026-10-20,
     /// <see cref="ReviewRalphStepAsync"/>'s fallback): the step cannot stand without it. No default reads as "it works": an unknown or empty page choice,
     /// Esc and a cancelled pane are Stop. Null with nobody to ask (<see cref="RalphCanAsk"/>, said before anything rings: 2026-10-22, a review, the tone

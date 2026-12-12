@@ -9,7 +9,7 @@ namespace NeonSidekick.Llm.Tools;
 /// <summary>
 /// <c>youtube_play(video, start?)</c> (2026-10-05, the YouTube plan): a YouTube video in the app's video window — by its id or any
 /// YouTube link (<see cref="YouTubeIds"/>), from <c>start</c> or the link's own time — waiting for the player to start it, cue it
-/// (<c>YouTube autoplay</c> off) or refuse it (<see cref="YouTubeWait.Play"/>), and answering with what it reports
+/// (<c>YouTube › Autoplay</c> off) or refuse it (<see cref="YouTubeWait.Play"/>), and answering with what it reports
 /// (<see cref="YouTubeText.Status"/>). One window: a second play switches it. Needs no key. Never headless: there is no window.
 /// A saved video played with no time named resumes where it was left (2026-10-07, <see cref="YouTubeLibrary.ResumeAt"/>), and the
 /// answer says so (<see cref="YouTubeText.Resumed"/>); a <c>start</c> or a link's own time wins.
@@ -21,7 +21,7 @@ namespace NeonSidekick.Llm.Tools;
 /// named with no entry, time, video or link <c>index=</c> resumes at its entry and the place in that video
 /// (<see cref="YouTubeLibrary.ResumePlaylist"/>, <see cref="YouTubeText.ResumedEntry"/>).</para>
 ///
-/// <para>Where a play goes (2026-10-16, <c>YouTube open links in</c>): through the route hook, to the video window or the Web UI's YouTube
+/// <para>Where a play goes (2026-10-16, <c>YouTube › Open links in</c>): through the route hook, to the video window or the Web UI's YouTube
 /// tab (waited for) or a browser (answered at once, out of the app's control). Stopping the wait stops only the wait: a held video stays
 /// held and plays when a tab opens, as a window plays on today.</para>
 /// </summary>
@@ -55,7 +55,7 @@ public sealed class YouTubePlayTool : AIFunction
 
     /// <param name="library">The profile's saved videos, whose places a play with no time resumes; null for none.</param>
     /// <param name="route">
-    /// Where a play goes (2026-10-16, <c>YouTube open links in</c>; <c>ChatScreen.RouteVideo</c>): played and waited for, or sent to a
+    /// Where a play goes (2026-10-16, <c>YouTube › Open links in</c>; <c>ChatScreen.RouteVideo</c>): played and waited for, or sent to a
     /// browser with its answer; null plays on <paramref name="player"/>, as before. A window that can't open throws out of it as a play does.
     /// </param>
     /// <param name="target">Where a play would go now, for the description (<c>ChatScreen.PlayTarget</c>); null is the video window.</param>
@@ -72,7 +72,7 @@ public sealed class YouTubePlayTool : AIFunction
 
     public override string Name => ToolName;
 
-    /// <summary>Follows <c>YouTube open links in</c> (2026-10-16), read at each turn; the window's is the text before it, byte for byte. Pinned.</summary>
+    /// <summary>Follows <c>YouTube › Open links in</c> (2026-10-16), read at each turn; the window's is the text before it, byte for byte. Pinned.</summary>
     public override string Description => DescriptionFor(_target?.Invoke() ?? YouTubeOpenLinksInKind.YouTubeWindow);
 
     /// <summary>The description where a play goes to <paramref name="target"/>.</summary>
@@ -288,7 +288,7 @@ public sealed class YouTubePlayTool : AIFunction
 }
 
 /// <summary>
-/// Where a play went (2026-10-16, <c>YouTube open links in</c>): <see cref="Wait"/> for a player of the app's own, whose report answers;
+/// Where a play went (2026-10-16, <c>YouTube › Open links in</c>): <see cref="Wait"/> for a player of the app's own, whose report answers;
 /// else <see cref="Answer"/>, a browser's line. <see cref="Note"/> leads the answer (a fallback's reason).
 /// </summary>
 public sealed record VideoRouted(bool Wait, string? Answer = null, string? Note = null)

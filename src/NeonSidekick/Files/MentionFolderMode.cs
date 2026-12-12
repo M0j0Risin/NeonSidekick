@@ -3,7 +3,7 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Files;
 
-/// <summary>What applying a folder from the @-mention list does (<c>File @-mention folder mode</c>).</summary>
+/// <summary>What applying a folder from the @-mention list does (<c>File › @-mention folder mode</c>).</summary>
 public enum MentionFolderAction
 {
     /// <summary>The folder is a mention like a file: <c>@folder/</c> and a space go on the line, the list closes.</summary>

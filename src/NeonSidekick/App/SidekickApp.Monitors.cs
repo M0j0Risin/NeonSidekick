@@ -2,14 +2,14 @@ using NeonSidekick.Monitors;
 
 namespace NeonSidekick.App;
 
-// ── Headless /monitor (2026-10-23, the monitors plan) ─────────────────────
+// ── Headless /monitors (2026-10-23, the monitors plan) ─────────────────────
 
 public sealed partial class SidekickApp
 {
     /// <summary>
-    /// Headless's <c>/monitor</c>: <c>list</c> and every change (the user's own line), run over the bare system through <see cref="MonitorActions"/>
+    /// Headless's <c>/monitors</c>: <c>list</c> and every change (the user's own line), run over the bare system through <see cref="MonitorActions"/>
     /// (no board, no clock) and unasked — headless has no yes/no of its own, and its user is on a pipe or SSH, not looking at that screen. Bare
-    /// <c>/monitor</c> and <c>/monitor &lt;n&gt;</c> answer <see cref="MonitorText.NeedsScreen"/>; no monitor system, <see cref="MonitorText.NoneHere"/>.
+    /// <c>/monitors</c> and <c>/monitors &lt;n&gt;</c> answer <see cref="MonitorText.NeedsScreen"/>; no monitor system, <see cref="MonitorText.NoneHere"/>.
     /// <c>&lt;n&gt; pc …</c> (later on 2026-10-23) saves this PC's input through <paramref name="update"/>, the settings' own <c>Update</c>.
     /// </summary>
     internal static async Task<(IReadOnlyList<string> Lines, bool Failed)> MonitorLinesAsync(MonitorActions? actions, Settings.AppSettingsData effective, string args,

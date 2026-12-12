@@ -10,8 +10,8 @@ public sealed record AdvisorServerFacts(string Kind, string Model, string Reason
 
 /// <summary>
 /// An advisor's server and model as the lists name them (2026-10-10, the user's ask: <c>Advisor list</c>'s band, its editor and a bare
-/// <c>/advisor</c> say what each advisor runs on, one advisor a line): the kind read from the saved <c>LLM URL</c> the way the session
-/// tells its providers apart (the sentinels first, then the two hosted APIs), and the saved <c>LLM model</c>. A plain URL is
+/// <c>/advisor</c> say what each advisor runs on, one advisor a line): the kind read from the saved <c>Model › Server</c> the way the session
+/// tells its providers apart (the sentinels first, then the two hosted APIs), and the saved <c>Model › Model ID</c>. A plain URL is
 /// <see cref="Http"/>, not its host (the user's pick). Pure, but for <see cref="Read"/>.
 /// </summary>
 public static class AdvisorServer
@@ -43,7 +43,7 @@ public static class AdvisorServer
     /// <summary>A blank model on a server that picks its own (the first it lists). Pinned.</summary>
     public const string DefaultModel = "default model";
 
-    /// <summary>The kind of server <paramref name="url"/> (a saved <c>LLM URL</c>, possibly blank, an alias or malformed) names.</summary>
+    /// <summary>The kind of server <paramref name="url"/> (a saved <c>Model › Server</c>, possibly blank, an alias or malformed) names.</summary>
     public static string Kind(string? url) =>
         Claude.ClaudeCliEndpoint.IsClaudeCli(url) ? ClaudeCode
         : EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(url) ? Embedded
@@ -54,7 +54,7 @@ public static class AdvisorServer
         : string.IsNullOrWhiteSpace(url) ? Saved
         : Http;
 
-    /// <summary>The model <paramref name="saved"/> answers on: its <c>LLM model</c>; blank is <c>sonnet</c> on Claude Code (as the CLI is started), else <see cref="DefaultModel"/>.</summary>
+    /// <summary>The model <paramref name="saved"/> answers on: its <c>Model › Model ID</c>; blank is <c>sonnet</c> on Claude Code (as the CLI is started), else <see cref="DefaultModel"/>.</summary>
     public static string Model(AppSettingsData saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
@@ -80,7 +80,7 @@ public static class AdvisorServer
     }
 
     /// <summary>
-    /// The reasoning level <paramref name="saved"/> answers with (2026-11-23): its <c>LLM reasoning</c> as one of the levels, else
+    /// The reasoning level <paramref name="saved"/> answers with (2026-11-23): its <c>Model › Reasoning</c> as one of the levels, else
     /// <see cref="Llm.ReasoningLevel.Default"/> with <c>Known</c> false — what <see cref="Llm.ReasoningLevel.Resolve"/> gives the
     /// advisor's link. One home for the rows, the band and Change the reasoning's cursor. Pure.
     /// </summary>

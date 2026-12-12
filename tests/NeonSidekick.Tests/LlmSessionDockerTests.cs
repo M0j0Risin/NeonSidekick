@@ -107,7 +107,7 @@ public sealed class LlmSessionDockerTests
     [Fact]
     public void ModelSaved_IsPinned()
     {
-        Assert.Equal("LLM model set to Qwen/Qwen3-8B, the one model sglang_a serves.", DockerServerText.ModelSaved("sglang_a", "Qwen/Qwen3-8B"));
+        Assert.Equal("Model › Model ID set to Qwen/Qwen3-8B, the one model sglang_a serves.", DockerServerText.ModelSaved("sglang_a", "Qwen/Qwen3-8B"));
     }
 
     [WindowsFact]
@@ -184,7 +184,7 @@ public sealed class LlmSessionDockerTests
         using var session = Session(embedded);
         await session.ConnectAsync(Docker("sglang_a"), NoPhase, CancellationToken.None);
 
-        session.ProfileSwitched();   // kept through the switch, but LLM one local model's clear still reaches it (the VRAM rule)
+        session.ProfileSwitched();   // kept through the switch, but Model › One local model's clear still reaches it (the VRAM rule)
         var gemma = new AppSettingsData { LlmUrl = "embedded", LlmModel = "gemma-4-e2b", LlmContextLength = 8192, EmbeddedLlmServer = true };   // off by default since 2026-10-21
         Assert.True(await session.ConnectAsync(gemma, NoPhase, CancellationToken.None));
 
@@ -228,7 +228,7 @@ public sealed class LlmSessionDockerTests
         Assert.Equal(["switch sglang_a", "clear"], _docker.Calls);
         Assert.Equal(["sglang_a", "vllm_b"], _docker.ClearNames.Single());
         Assert.Null(session.DockerInUse);
-        // No longer offered, so logged as switched off (2026-11-21), though LLM one local model's clear stopped every chosen one.
+        // No longer offered, so logged as switched off (2026-11-21), though Model › One local model's clear stopped every chosen one.
         Assert.Contains(DockerServerText.SwitchedOffLeft(["sglang_a"]), infos);
         Assert.DoesNotContain(DockerServerText.Left(["sglang_a"]), infos);
     }
@@ -237,7 +237,7 @@ public sealed class LlmSessionDockerTests
     public async Task OneLocalModel_ASwitchOff_ToABlankUrl_LogsTheStopAsSwitchedOff()
     {
         // 2026-11-21, the user's call: a /profile reset --all of the loaded profile (no URL, Docker servers off) logged its container's stop
-        // as "another server was picked": under LLM one local model the clear stops every chosen one, and the switched-off ones say so.
+        // as "another server was picked": under Model › One local model the clear stops every chosen one, and the switched-off ones say so.
         using var session = Session();
         await session.ConnectAsync(Docker("sglang_a"), NoPhase, CancellationToken.None);
 
@@ -1023,7 +1023,7 @@ public sealed class LlmSessionDockerTests
         Assert.Empty(session.DockerRunning);
     }
 
-    /// <summary>P1's sglang_a running, both LLM one local model and Docker containers one at a time off.</summary>
+    /// <summary>P1's sglang_a running, both Model › One local model and Docker containers one at a time off.</summary>
     private async Task<LlmSession> BothOffRunningAsync(bool claudeCode = true)
     {
         var session = Session(claudeCode: claudeCode);
@@ -1211,7 +1211,7 @@ public sealed class LlmSessionDockerTests
     [WindowsFact]
     public async Task SideBySide_OneOffTheList_StopsAlone_LoggedAsSwitchedOff_TheOthersStay()
     {
-        // #2, #15, #53: with LLM one local model off, only the unticked one stops, and the log says why.
+        // #2, #15, #53: with Model › One local model off, only the unticked one stops, and the log says why.
         _http.Map("http://127.0.0.1:1234/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("lm"));
         using var session = await TwoRunningAsync();
         var lm = OneLocalOff(SideBySide(Local("http://127.0.0.1:1234/v1")));
@@ -1395,7 +1395,7 @@ public sealed class LlmSessionDockerTests
     [EmbeddedHereFact]
     public async Task AnUntickedRun_StoppedBeforeTheModelAlreadyLoaded_DoesNotSettle()
     {
-        // #39: with LLM one local model off the embedded model stayed loaded behind sglang_a; back to it, nothing loads.
+        // #39: with Model › One local model off the embedded model stayed loaded behind sglang_a; back to it, nothing loads.
         var embedded = StartLogged(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
         using var session = Session(embedded);
         await session.ConnectAsync(OneLocalOff(Embedded()), NoPhase, CancellationToken.None);

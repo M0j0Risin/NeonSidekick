@@ -4,7 +4,7 @@ namespace NeonSidekick.Render;
 
 /// <summary>
 /// The pictures drawn for the model (2026-11-16, plan sharded-hugging-puppy #9): <see cref="IHeadlessBrowser.RenderPictureAsync"/> through the
-/// browser <c>Web browser path</c> names, found again at every call as <c>Pdf/PdfReading</c> does, so a browser installed or a path typed in
+/// browser <c>Web › Browser path</c> names, found again at every call as <c>Pdf/PdfReading</c> does, so a browser installed or a path typed in
 /// <c>/settings</c> counts at once. No browser: a draw says so and how to set one.
 /// </summary>
 public sealed class PictureRendering(IHeadlessBrowser browser, Func<string> configuredPath)

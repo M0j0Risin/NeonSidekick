@@ -1,7 +1,7 @@
 namespace NeonSidekick.Llm;
 
 /// <summary>
-/// The request streaming now, counted as it streams (2026-09-25, for <c>LLM mid-turn usage</c>'s <c>estimate</c>): the server
+/// The request streaming now, counted as it streams (2026-09-25, for <c>Model › Mid-turn usage</c>'s <c>estimate</c>): the server
 /// reports usage only in a request's last chunk, so the busy row's live figures come from here — every chunk with content
 /// (text, reasoning, a tool call's delta: <see cref="StreamProgress.Shows"/>) counted as one token, which is what llama.cpp,
 /// LM Studio and vLLM stream, and the time since the first of them. <see cref="Assistant"/> writes it on the turn's task (<see cref="Begin"/>, <see cref="Chunk"/>,

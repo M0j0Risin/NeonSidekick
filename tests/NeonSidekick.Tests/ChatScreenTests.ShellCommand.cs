@@ -65,7 +65,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// Bare <c>/shell isolation</c> lands on <i>Shell isolation</i>'s row (2026-12-01) where this system has isolation; without a backend it says
+    /// Bare <c>/shell isolation</c> lands on <i>Shell › Isolation</i>'s row (2026-12-01) where this system has isolation; without a backend it says
     /// there is none (<see cref="ShellText.PurgeNoBackendNotice"/>) and opens nothing.
     /// </summary>
     [Fact]
@@ -78,7 +78,7 @@ public partial class ChatScreenTests
 
         if (ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
         {
-            Assert.Contains("\n▸ Shell isolation                 🦋 unisolated\n", output);
+            Assert.Contains("\n▸ Isolation                 🦋 unisolated\n", output);
         }
         else
         {
@@ -183,7 +183,7 @@ public partial class ChatScreenTests
 
         Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellPolice), ShellText.PolicePatrol), output);   // "on" taken as patrol (2026-12-02)
         Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellCommandPolicy), "ask"), output);
-        Assert.Equal("Shell police: already patrol", ShellText.AlreadyNotice("Shell police", "patrol"));   // "is already on." until 2026-12-02
+        Assert.Equal("Shell › Police: already patrol", ShellText.AlreadyNotice("Shell › Police", "patrol"));   // "is already on." until 2026-12-02
         Assert.DoesNotContain("  · " + SettingsMenu.SavedNotice(SettingsField.ShellPolice, new AppSettingsData { ShellPolice = true }, _settings.ProfileDirectory) + "\n", output);   // as a notice: the completion's note says the same words
         Assert.DoesNotContain(SettingsMenu.PoliceOffConfirmQuestion, output);
         Assert.Equal(0, saves);
@@ -204,7 +204,7 @@ public partial class ChatScreenTests
 
         Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellIsolation), ShellText.IsolationState(false)), output);
         Assert.DoesNotContain("already off", output, StringComparison.Ordinal);
-        Assert.Equal("Shell isolation: already unisolated", ShellText.AlreadyNotice("Shell isolation", ShellText.IsolationState(false)));
+        Assert.Equal("Shell › Isolation: already unisolated", ShellText.AlreadyNotice("Shell › Isolation", ShellText.IsolationState(false)));
     }
 
     /// <summary>
@@ -238,7 +238,7 @@ public partial class ChatScreenTests
         Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellIsolationNetwork, new AppSettingsData { ShellIsolationNetwork = "none" }, _settings.ProfileDirectory) + "\n", output);
         Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellIsolationNetwork, new AppSettingsData { ShellIsolationNetwork = "internet" }, _settings.ProfileDirectory) + "\n", output);
         Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellIsolationNetwork), "🌍 internet"), output);
-        Assert.Contains("▸ Shell isolation network", output);   // the bare form's landing
+        Assert.Contains("▸ Isolation network", output);   // the bare form's landing
         Assert.Empty(_chat.Requests);
     }
 
@@ -262,11 +262,11 @@ public partial class ChatScreenTests
         Assert.False(_settings.Current.ShellPoliceDatabases);
         Assert.False(_settings.Current.ShellPoliceAdmin);
         Assert.True(_settings.Current.ShellPoliceStrings);
-        Assert.Contains("  · Shell police jurisdiction: 4 of 5 (databases off)\n", output);
+        Assert.Contains("  · Police jurisdiction: 4 of 5 (databases off)\n", output);
         Assert.Contains("  · " + ShellText.AlreadyNotice(ShellText.JurisdictionSetting("databases"), "off"), output);
         Assert.Equal("Shell police databases: already off", ShellText.AlreadyNotice(ShellText.JurisdictionSetting("databases"), "off"));
         Assert.Contains(ShellText.PoliceAlwaysOn, output);
-        Assert.Contains("  · Shell police jurisdiction: 3 of 5 (databases, admin off)\n", output);
+        Assert.Contains("  · Police jurisdiction: 3 of 5 (databases, admin off)\n", output);
         Assert.Contains("  · " + ShellText.JurisdictionPoliceOffNotice, output);
         Assert.Equal(1, Occurrences(output, ShellText.JurisdictionPoliceOffNotice));   // only the save with the police off
         Assert.DoesNotContain(SettingsMenu.PoliceOffConfirmQuestion, output);
@@ -601,7 +601,7 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
-    /// <summary>Bare <c>/shell readfolders</c> lands on <i>Shell isolation read folders</i>' row where the list is used (Windows, with a backend).</summary>
+    /// <summary>Bare <c>/shell readfolders</c> lands on <i>Shell › Isolation read folders</i>' row where the list is used (Windows, with a backend).</summary>
     [WindowsFact]
     public async Task ShellReadFolders_Bare_LandsOnItsRow()
     {

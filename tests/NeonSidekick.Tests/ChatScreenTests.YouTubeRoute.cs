@@ -9,7 +9,7 @@ using NeonSidekick.YouTube;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// YouTube open links in on the screen (2026-10-16): <c>/youtube play</c>, a search's pick and a saved video under each setting, the status
+/// YouTube › Open links in on the screen (2026-10-16): <c>/youtube play</c>, a search's pick and a saved video under each setting, the status
 /// after a hand-off, the Web UI's tab holding a video for a page and handing it over, its fallback to the window, the window's links, a profile
 /// switch and the app's exit, Home's remote on the tab, no tab without a player, and the PC's flashes for a Play here and a Resume.
 /// </summary>
@@ -19,7 +19,7 @@ public partial class ChatScreenTests
 
     private static string PageOf(char c) => new(c, 22);
 
-    // youTubeTab: Web UI video controls (2026-10-16), on with the Web UI unless a test says otherwise.
+    // youTubeTab: Web UI › Video controls (2026-10-16), on with the Web UI unless a test says otherwise.
     private void YouTubeRouteFixture(string target, bool webUi = false, bool? youTubeTab = null)
     {
         YouTubeFixture(key: false);
@@ -136,7 +136,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// <i>Web UI video controls</i> off (2026-10-16, the user's ask): there is no tab, and <c>webui-window</c> plays in the video window,
+    /// <i>Web UI › Video controls</i> off (2026-10-16, the user's ask): there is no tab, and <c>webui-window</c> plays in the video window,
     /// saying why; the model's description names the window.
     /// </summary>
     [Fact]
@@ -157,7 +157,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The tab with <i>YouTube open links in</i> left at <c>youtube-window</c> (2026-10-16, the user's call): the tab is on, while a play from
+    /// The tab with <i>YouTube › Open links in</i> left at <c>youtube-window</c> (2026-10-16, the user's call): the tab is on, while a play from
     /// <c>/youtube</c> still goes to the video window.
     /// </summary>
     [Fact]
@@ -177,7 +177,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The tick forgets the tab's video once the controls go off (2026-10-16), and no longer when only <i>YouTube open links in</i> leaves
+    /// The tick forgets the tab's video once the controls go off (2026-10-16), and no longer when only <i>YouTube › Open links in</i> leaves
     /// <c>webui-window</c>: the tab plays its saved list under <c>youtube-window</c> too.
     /// </summary>
     [Fact]

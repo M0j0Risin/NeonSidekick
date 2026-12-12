@@ -49,7 +49,7 @@ public interface ISearchEngine
 }
 
 /// <summary>
-/// A SearXNG instance (the setting <c>Web SearXNG URL</c>): its JSON API, <c>/search?q=…&amp;format=json</c>,
+/// A SearXNG instance (the setting <c>Web › SearXNG URL</c>): its JSON API, <c>/search?q=…&amp;format=json</c>,
 /// which the instance must have enabled (<c>search.formats: [html, json]</c> in <c>settings.yml</c>;
 /// without it the instance answers 403). The app's own request — <see cref="LanPolicy.ExemptKey"/>
 /// set, so the instance may sit on this machine with <c>Browser allow LAN</c> off — and the plain

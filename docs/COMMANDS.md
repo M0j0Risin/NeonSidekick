@@ -47,9 +47,9 @@ Elsewhere:
 | `/clear` | Starts a new conversation and clears the screen. |
 | `/splash` | Starts a new conversation and shows the splash screen. |
 | `/splash view`, `/splash thumbs` | The picture viewer or thumbnail browser on the profile's `images\splash` folder (the built-in pictures while it's empty). |
-| `/splash purge` | Deletes the profile's splash pictures after a yes, per *File deletes to Recycle bin*; the built-ins show again. |
-| `/compact`, `/compact focus <text>` | Shrinks the context (*LLM compact mode*); a focus tells the summary what to keep. |
-| `/compact auto [50–99\|off]` | Sets *LLM auto compact (%)*; alone, opens its row. |
+| `/splash purge` | Deletes the profile's splash pictures after a yes, per *File › Delete to Recycle bin*; the built-ins show again. |
+| `/compact`, `/compact focus <text>` | Shrinks the context (*Model › Compact end-turn*); a focus tells the summary what to keep. |
+| `/compact auto [50–99\|off]` | Sets *Model › Auto compact (%)*; alone, opens its row. |
 | `/rewind [<n>]` | After a yes, drops an earlier message and all after it from the conversation and stored session, its text back on the input row. If those turns changed files, it asks **Conversation and files** or **Conversation only**. |
 | `/rewind [<n>] files` | The same with **Conversation and files** chosen: those turns' file changes go back too ([what's covered](TOOLS.md#undoing-file-changes)). |
 | `/undo [<n>]` | After a yes, puts back the files the last turn (or *n* turns) changed; the conversation stays, and your next message tells the model. No redo. |
@@ -99,7 +99,7 @@ Elsewhere:
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. On Gemini and OpenRouter, the highlighted model's price and context window show under the list. |
 | `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
 | `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
-| `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*LLM reasoning*). |
+| `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*Model › Reasoning*). |
 | `/sampling` | Edits the per-model sampling in a pane; see [Sampling per model](SETTINGS.md#sampling-per-model). |
 | `/sampling [thinking\|nothinking] <field> <value>\|clear` | Sets or clears one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty`. A mode word sets that set alone, else Both. |
 | `/sampling [thinking\|nothinking] extra <json>\|clear`, `/sampling [thinking\|nothinking] clear` | Sets or clears the extra request body, or clears every override of the connected model (or of that set). |
@@ -125,8 +125,8 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile push\|pull servers <name>` | Replaces the target's server settings (server, model, reasoning, sampling, one local model, the Embedded, Docker, Anthropic, OpenAI, Gemini and OpenRouter tabs but the keys). |
 | `/profile push\|pull homeassistant <name>` | Replaces the target's Home Assistant settings (API key included) and home bar. |
 | `/profile push\|pull toolbar <name>`, `/profile push\|pull perfbar <name>`, `/profile push\|pull statusbar <name>`, `/profile push\|pull barorder <name>` | Replaces the target's toolbar, performance bar or Status bar setup, or the bars' order. |
-| `/profile push\|pull allowed <name> [overwrite]`, `/profile push\|pull policestrings <name> [overwrite]` | Copies *Shell allowed commands* or *Shell police forbidden*. |
-| `/profile push\|pull history <name> [overwrite]`, `/profile push\|pull memory <name> [overwrite]`, `/profile push\|pull prompts <name> [overwrite]` | Copies the message history (refused while the target has *Keep message history* off), the memories or your prompts. |
+| `/profile push\|pull allowed <name> [overwrite]`, `/profile push\|pull policestrings <name> [overwrite]` | Copies *Shell › Allowed commands* or *Shell › Police forbidden*. |
+| `/profile push\|pull history <name> [overwrite]`, `/profile push\|pull memory <name> [overwrite]`, `/profile push\|pull prompts <name> [overwrite]` | Copies the message history (refused while the target has *Chat › Message history* off), the memories or your prompts. |
 | `/profile push\|pull persona <name> [overwrite]`, `/profile push\|pull operata <name> [overwrite]`, `/profile push\|pull vocalia <name> [overwrite]` | Copies `persona.md`, `operata.md` (the operating rules) or `vocalia.md` (the spoken-reply directive). |
 | `/profile push\|pull avatar user\|model <name>` | Copies the *User avatar* or the *Model avatar*. |
 | `/profile push\|pull mcp <name> [overwrite]` | Copies the profile's own MCP servers as written (env, headers, args, oauth), keeping the target's comments; `overwrite` replaces same-named ones. |
@@ -143,18 +143,18 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools` | Switches the model's tools on or off, each group's settings on its own tab. See [TOOLS.md](TOOLS.md). |
 | `/tools <group>` | Opens the tools on one group's switch; Enter opens its page. Groups: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
 | `/shell` | Opens the tools on the Shell tab. See [Shell commands](#shell-commands). |
-| `/shell isolation\|policy\|police`, `/shell isolation network` | Opens the tools on that row: *Shell isolation*, *Shell policy*, *Shell police* or *Shell isolation network*. |
+| `/shell isolation\|policy\|police`, `/shell isolation network` | Opens the tools on that row: *Shell › Isolation*, *Shell policy*, *Shell › Police* or *Shell › Isolation network*. |
 | `/shell isolation on\|off`, `/shell isolation network none\|internet\|lan\|both`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police project\|strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/shell doctor --try` | Runs `/cmd echo hi`, then the doctor. |
-| `/shell readfolders [<folder>]` | Opens *Shell isolation read folders*, or adds a read folder after a yes. Windows only. |
+| `/shell readfolders [<folder>]` | Opens *Shell › Isolation read folders*, or adds a read folder after a yes. Windows only. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to view, move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
 | `/mcp` | Connects [MCP servers](INTERFACE.md#words-used-here) (outside programs offering the model more tools) and switches their tools on or off. |
-| `/sys persona [reset\|template [<id>]]`, `/sys operata [reset]`, `/sys vocalia [reset]` | Edits `persona.md`, `operata.md` (the operating rules) or `vocalia.md` (added to every spoken reply) in your editor, or resets it after a yes. `template` lists the advisor templates, or writes one's persona after a yes. |
+| `/usage persona [reset\|template [<id>]]`, `/usage operata [reset]`, `/usage vocalia [reset]` | Edits `persona.md`, `operata.md` (the operating rules) or `vocalia.md` (added to every spoken reply) in your editor, or resets it after a yes. `template` lists the advisor templates, or writes one's persona after a yes. |
 | `/avatar` | Opens the emoji picker for the *Model avatar* ([The avatar picker](INTERFACE.md#the-avatar-picker)). |
 | `/avatar <emoji>`, `/avatar <words>`, `/avatar clear` | Sets that emoji, opens the picker on the words, or clears it (replies open with ● again). |
 | `/avatar model [<emoji>\|<words>\|clear]` | The same, naming the *Model avatar*. |
@@ -169,10 +169,10 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tree [<folder>\|<file>]` | Browses the working directory on the 🌳 Tree pane, opening files, mentioning or deleting them; the Web UI gets a text tree. See [Tree pane](INTERFACE.md#tree-pane). |
 | `/explore [<folder>]` | Opens the working directory, or a folder in it, in your file browser. |
 | `/open <file>` | Opens a file from the working directory in its default app. |
-| `/delete <path>` | Deletes a file or a folder with everything in it, after a yes, to the Recycle bin under *File deletes to Recycle bin*. `/undo` doesn't bring it back; the Recycle bin does. |
-| `/vault [<path>]` | The same pane over the *Obsidian vault* (💎 Vault); needs *Obsidian tools* on. See [Tree pane](INTERFACE.md#tree-pane). |
+| `/delete <path>` | Deletes a file or a folder with everything in it, after a yes, to the Recycle bin under *File › Delete to Recycle bin*. `/undo` doesn't bring it back; the Recycle bin does. |
+| `/vault [<path>]` | The same pane over the *Obsidian › Vault* (💎 Vault); needs *Obsidian tools* on. See [Tree pane](INTERFACE.md#tree-pane). |
 | `/terminal [<folder>]` | Opens a terminal there: Windows Terminal (else a console window), or on a Mac Terminal or iTerm2. |
-| `/cmd <command>` | Runs a shell line yourself, in the *Shell default shell*, under the model's checks; the model sees it. See [Your own shell line](#your-own-shell-line). |
+| `/cmd <command>` | Runs a shell line yourself, in the *Shell › Default shell*, under the model's checks; the model sees it. See [Your own shell line](#your-own-shell-line). |
 | `/cmd --shell <shell> <command>` | The same in another shell: `powershell`, `cmd` or `bash` (on a Mac `zsh`, `bash` or `powershell`). |
 | `/cmd --bg <command>` | The same in the background; its output is shown when it ends. |
 | `/downloads [clear]` | Lists this run's downloads and the partials on disk, to pause, resume, cancel, reorder or delete; a second embedded model queues, and ⏸ holds the queue. `clear` takes the finished ones off; keys in [Pane keys](INTERFACE.md#pane-keys). |
@@ -180,7 +180,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 
 ### Pictures, camera and screen
 
-Each purge asks first, saying where things go: to the Recycle bin (the Trash on a Mac) under *File deletes to Recycle bin*, else for good.
+Each purge asks first, saying where things go: to the Recycle bin (the Trash on a Mac) under *File › Delete to Recycle bin*, else for good.
 
 * A drive with no bin (a share, a removable drive) is asked about as for good, saying why. On a Mac, a volume with no Trash deletes nothing and asks again, for good.
 * An item the bin refuses (a path too long for it) stays; the rest go, and the notice counts them.
@@ -192,21 +192,21 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/view <image>\|<folder>` | Opens an image, or a folder's newest picture, in the [picture viewer](INTERFACE.md#the-picture-viewer). A PDF opens in the [Browser window](INTERFACE.md#the-browser-window), or in Preview with no Browser window ([MAC.md](MAC.md#what-works)). |
 | `/view <image> --chat` | Draws it in the transcript instead. |
 | `/view <image>\|<folder> --thumbs` | Opens the folder in the [thumbnail browser](INTERFACE.md#the-thumbnail-browser), in step with the viewer. |
-| `/view <video>`, `/video <path>` | Plays a video file where *Video files play in* says ([Video](TOOLS.md#video)), whatever *Video tools* says. `--chat` and `--thumbs` are for pictures. |
+| `/view <video>`, `/video <path>` | Plays a video file where *Video › Video player* says ([Video](TOOLS.md#video)), whatever *Video tools* says. `--chat` and `--thumbs` are for pictures. |
 | `/video`, `/video status` | Says what the video file plays, and where. |
 | `/video play\|resume`, `/video pause`, `/video seek <time>`, `/video volume <0-100>`, `/video mute\|unmute`, `/video close` | Resumes, pauses, seeks, sets the volume, mutes or unmutes, or closes the player. |
 | `/camera`, `/camera snap` | Opens the camera pane to take a photo, or takes one at once, onto the input line. See [Camera](#camera). |
-| `/camera list`, `/camera use <n>\|<name>` | Lists the cameras, or picks one by number or name (*Camera device*). |
+| `/camera list`, `/camera use <n>\|<name>` | Lists the cameras, or picks one by number or name (*Camera › Device*). |
 | `/camera live` | Shows the camera in the [camera window](INTERFACE.md#the-camera-window) until you close it. |
-| `/camera watch [<seconds>\|off]` | Checks the camera every *Camera watch interval (s)* (or the 2–3600 seconds given); a changed picture goes with your next message. |
+| `/camera watch [<seconds>\|off]` | Checks the camera every *Camera › Watch interval (s)* (or the 2–3600 seconds given); a changed picture goes with your next message. |
 | `/camera off` | Ends live view and watch mode. |
-| `/camera view`, `/camera thumbs`, `/camera purge` | The picture viewer or thumbnail browser on *Camera output folder*, or deletes everything in it. |
-| `/screen` | Captures the app's monitor onto the input line; *Screen tools* and *Screen policy* don't apply. See [Screen capture](#screen-capture). |
+| `/camera view`, `/camera thumbs`, `/camera purge` | The picture viewer or thumbnail browser on *Camera › Output folder*, or deletes everything in it. |
+| `/screen` | Captures the app's monitor onto the input line; *Screen tools* and *Screen › Policy* don't apply. See [Screen capture](#screen-capture). |
 | `/screen all\|desktop`, `/screen monitor:<n>` | Captures every monitor as one picture, or monitor *n*. |
 | `/screen window:<id>\|<title-words>` | Captures one window, even when covered, by id or words of its title or program. |
 | `/screen behind` | Captures the window right behind the app's own. |
 | `/screen list` | Lists the monitors and windows, front to back, with their targets. |
-| `/screen view`, `/screen thumbs`, `/screen purge` | The picture viewer or thumbnail browser on *Screen output folder*, or deletes everything in it. |
+| `/screen view`, `/screen thumbs`, `/screen purge` | The picture viewer or thumbnail browser on *Screen › Output folder*, or deletes everything in it. |
 | `/pasted view`, `/pasted thumbs`, `/pasted purge` | The same for *Pasted images folder*, where pasted pictures and the Web UI's attachments are saved as their messages are sent. |
 | `/render view`, `/render thumbs`, `/render purge` | The same for *Render output folder*, where the drawn diagrams, charts and collages are saved. |
 | `/ha stills view\|thumbs\|purge` | The same for the Home Assistant camera stills (`home-cameras` under the profile's `images` folder). |
@@ -240,7 +240,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 
 | Command | What it does |
 |---|---|
-| `/browser [<url>]` | Opens a page (or *Web browser home page*) in the Browser window, to sign in or pass a bot check; on close its cookies go to the web tools. |
+| `/browser [<url>]` | Opens a page (or *Web › Browser home page*) in the Browser window, to sign in or pass a bot check; on close its cookies go to the web tools. |
 | `/browser clear history\|all` | Clears its history, or after a yes everything it keeps (cookies and sign-ins too); your links stay. |
 | `/browser <n>` | Opens link *n* in the Browser window; with no window (headless, or a Mac with no Browser window: [MAC.md](MAC.md#what-works)), in your default browser. |
 | `/browser save [<url> [<name>]]` | Saves a link (words after the address name it), or with no address the window's page. |
@@ -248,9 +248,9 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/browser unsave <n>\|<url>` | Removes one link. |
 | `/youtube` | The saved videos in a pane, as `/youtube list`. |
 | `/youtube status` | Says what the video player is playing. |
-| `/youtube <words>`, `/youtube search <words>` | Searches YouTube into a picker (with a *YouTube API key* 100 quota units a search; without one it reads YouTube's results page); use `search` when the words start with one of `/youtube`'s own (`play`, `list`…). |
+| `/youtube <words>`, `/youtube search <words>` | Searches YouTube into a picker (with a *YouTube › API key* 100 quota units a search; without one it reads YouTube's results page); use `search` when the words start with one of `/youtube`'s own (`play`, `list`…). |
 | `/youtube search [--switches] <words>` | Searches with `--playlists`, `--channels`, `--order relevance\|date\|views\|rating\|title`, `--length short\|medium\|long`, `--since today\|week\|month\|year\|<date>`, `--region <cc>`, `--lang <code>`, `--live`, `--captions`, `--safe none\|moderate\|strict`. |
-| `/youtube play <id>\|<link> [<time>]` | Plays a video from the time given (or the link's), where *YouTube open links in* says; no key needed. |
+| `/youtube play <id>\|<link> [<time>]` | Plays a video from the time given (or the link's), where *YouTube › Open links in* says; no key needed. |
 | `/youtube play <playlist>\|<link> [<n>]` | Plays a public playlist, or a channel's uploads, from entry *n*, the same way. |
 | `/youtube next\|previous`, `/youtube entry <n>` | Plays the playlist's next, previous or *n*th video. |
 | `/youtube chapters`, `/youtube chapter <n>\|<name>` | Lists the YouTube video's chapters (Enter goes to one), or goes to one by its number or name. |
@@ -282,22 +282,22 @@ Which commands the Web UI's page may send, and how each shows there: [Commands f
 | `/ha scene <name>` | Activates a scene. |
 | `/ha tv on\|off\|mute\|unmute\|up\|down`, `/ha tv vol\|volume <level>`, `/ha tv source <name>` | Controls the only media player, sets its volume (0–100) or its source. |
 | `/ha states [<filter>]` | Lists entities and their states; an entity id shows all its attributes. |
-| `/ha say <sentence>` | Hands a sentence to *Home Assistant Assist agent*. |
+| `/ha say <sentence>` | Hands a sentence to *HomeAssistant › Assist agent*. |
 | `/ha camera [<name>]` | Shows a camera's still as a 📹 chip's double-click does, for any camera. `<name>` is its name, entity id, room or chip name; bare, the only camera. |
 | `/imagine [<workflow>] <prompt> [-- <negative>\|--no-negative]` | Makes a picture on ComfyUI from your prompt as typed, the workflow's LoRA trigger words in front. See [Imagine options](#imagine-options). |
 | `/imagine <prompt> [--seed <n>] [--size <w>x<h>] [--steps <n>] [--count <n>]`, `/imagine <prompt> [--cfg <x>] [--denoise <x>] [--image <path>] [--image2 <path>] [--image3 <path>]` | Sets the seed, size, steps, count, guidance, denoise strength and up to three input pictures. |
 | `/comfy` | Opens the ComfyUI tools' page, as `/tools comfy` does. |
 | `/comfy status`, `/comfy offered` | The ComfyUI server's status and workflows, or the workflows offered to the model. See [ComfyUI](TOOLS.md#comfyui). |
 | `/comfy edit json\|markdown\|md <workflow>` | Opens a workflow's graph, or its `.md` (made if missing), in your editor. |
-| `/comfy view`, `/comfy thumbs`, `/comfy purge` | The picture viewer or thumbnail browser on the output folder, or deletes everything in it after a yes (per *File deletes to Recycle bin*). |
-| `/print <file> [printer=<name>] [copies=<n>] [pages=<range>] [landscape]` | Prints a file (*Print action policy* never applies). See [Printing](TOOLS.md#printing); a Mac's differences: [MAC.md](MAC.md#what-differs). |
+| `/comfy view`, `/comfy thumbs`, `/comfy purge` | The picture viewer or thumbnail browser on the output folder, or deletes everything in it after a yes (per *File › Delete to Recycle bin*). |
+| `/print <file> [printer=<name>] [copies=<n>] [pages=<range>] [landscape]` | Prints a file (*Print › Policy* never applies). See [Printing](TOOLS.md#printing); a Mac's differences: [MAC.md](MAC.md#what-differs). |
 | `/print reply [<options>]`, `/print printers` | Prints the last reply, or lists the printers. |
 | `/pdf <file> [to=<path>] [paper=letter\|a4\|legal] [landscape] [overwrite]` | Makes a PDF of a file (*PDF engine*; on a Mac, a browser), beside it unless `to=` says (a `.neon` plan or audit goes at the top). `landscape` and `overwrite` count only after the file's name. See [Making PDFs](TOOLS.md#making-pdfs). |
-| `/pdf <url> [to=<path>] [overwrite]`, `/pdf reply [<options>]` | Makes a PDF of a web page (*Web browser network mode* applies; a link to a PDF is refused) or of the last reply. |
+| `/pdf <url> [to=<path>] [overwrite]`, `/pdf reply [<options>]` | Makes a PDF of a web page (*Web › Browser network mode* applies; a link to a PDF is refused) or of the last reply. |
 | `/pdf merge <file> <file>… [to=<path>] [overwrite]`, `/pdf extract\|delete <file> pages=<pages> [to=<path>] [overwrite]`, `/pdf rotate <file> angle=90\|180\|270 [pages=<pages>] [to=<path>] [overwrite]` | Joins PDFs, copies pages out, writes a copy without them, or rotates pages, into a new PDF beside the first. Needs a browser whatever *PDF engine* says. See [Editing PDFs](TOOLS.md#editing-pdfs). |
 | `/docx <file> [to=<path>] [paper=letter\|a4\|legal] [landscape] [overwrite]`, `/docx reply [<options>]` | Makes a Word document of a Markdown or `.txt` file (a `.neon/` plan or audit too) or the last reply, in plan mode and with *File tools* off too. See [Writing Office files](TOOLS.md#writing-office-files). |
 | `/claude <message>`, `/claude new` | Asks Claude Code and streams its reply, or starts a new Claude Code conversation. See [Claude Code from the chat](#claude-code-from-the-chat). |
-| `/gituser [force]` | Writes *GitLib user email* and *GitLib user name* into the repository's config; `force` replaces a `[user]` there. Needs *GitLib tools*. |
+| `/gituser [force]` | Writes *Git › User email* and *Git › User name* into the repository's config; `force` replaces a `[user]` there. Needs *GitLib tools*. |
 | `/shopping` | The shopping list in a pane, in the active store's aisle order. See [Shopping list](TOOLS.md#shopping-list). |
 | `/shopping add [<items>]` | Adds comma-separated items (`milk, 2 eggs, bread x2`); alone, the add page with past purchases. |
 | `/shopping check\|uncheck\|remove <item>`, `/shopping rename <item> to <new-name>` | Ticks, unticks, removes or renames an item, by name or number. |
@@ -348,7 +348,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/theme [<name>]` | Switches the color theme (*Theme*); alone, a picker with a live preview, which also edits and deletes themes ([Pane keys](INTERFACE.md#pane-keys)). |
 | `/theme export <name> [<new-name>]` | Writes a theme to a file to edit. See [Custom themes](#custom-themes). |
 | `/theme edit [<name>]` | Edits a theme's colors in a pane with a live preview; alone, the theme in force. See [Custom themes](#custom-themes). |
-| `/theme delete <name>` | Deletes one of your themes after a yes, to the Recycle bin when *File deletes to Recycle bin* is on. See [Custom themes](#custom-themes). |
+| `/theme delete <name>` | Deletes one of your themes after a yes, to the Recycle bin when *File › Delete to Recycle bin* is on. See [Custom themes](#custom-themes). |
 | `/mark`, `/mark <color>`, `/mark default` | Colors the rules around the input line for this conversation (red, orange, yellow, green, cyan, blue, purple, pink, white or gray), kept with the session; `default` takes it off, and alone it lists the choices. |
 | `/header [on\|off]` | Shows or hides the banner (*Show header*) from the next clear. |
 | `/toolbar [on\|off]`, `/toolbar edit` | Hides or shows the [toolbar](INTERFACE.md#the-toolbar), or opens its checklist (*Tool bar*). |
@@ -356,18 +356,18 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/homebar [on\|off]`, `/homebar edit` | Hides or shows the [home bar](INTERFACE.md#the-home-bar), or opens its picker. |
 | `/homebar tap <item>`, `/homebar show <item>` | Does what a double-click or a right-click on a chip does; unlocking and opening ask first. Any camera's still: [`/ha camera`](#integrations). |
 | `/homebar name <item> = <alias>`, `/homebar emoji <item> = <emoji>` | Gives a chip your own name or emoji (nothing after `=` shows the emoji alone); `default` puts its own back. |
-| `/monitor`, `/monitor <monitor>` | Opens the [monitors pane](INTERFACE.md#the-monitors-pane), on its Setups tab or that monitor's. Without the pane, prints the list. Windows only ([MAC.md](MAC.md#what-works)). |
-| `/monitor list` | Prints the monitors: number, name, connector, mode, primary, the current input and the inputs; the first line names any monitor showing another input. |
-| `/monitor <monitor> input <input>` | Switches the monitor's input: a name you gave it, a standard name (`hdmi-1`) or a code in hex (`0x1B`). Off the desktop it needs an NVIDIA card, and this PC's input adds the monitor back with [Extend all](TOOLS.md#monitors). |
-| `/monitor <monitor> pc <input>\|now\|auto` | Says which input is this PC's: an input, `now` (the one it shows now) or `auto` (no pick: the cable guesses). Bare, says what is set. Nothing switches. |
-| `/monitor <monitor> only\|primary`, `/monitor extend\|duplicate` | Changes the layout as Win+P does: one monitor alone, the primary, every monitor extended, or all showing the same. |
-| `/monitor use [<setup>]` | Applies a saved setup: its layout and the inputs it holds, the rest left alone. Asks first only when no screen would show this PC. Alone, prints the setups. |
-| `/monitor back` | Switches every monitor on another input back to this PC's input. |
-| `/monitor save <name>` | Saves the layout and each monitor's input as they are now as a setup (one word of letters, digits, `-` or `_`). |
-| `/monitor rename <setup> <new-name>` | Renames a saved setup; *Profile monitor setup* follows it. |
-| `/monitor delete <setup>` | Deletes a saved setup after a yes. |
-| `/monitor undo` | Puts the monitors back as they were before the last setup or `back`. |
-| `/monitor profile [<setup>\|none]` | Sets [*Profile monitor setup*](SETTINGS.md#monitors), applied when this profile loads. Alone, says what is set. |
+| `/monitors`, `/monitors <monitor>` | Opens the [monitors pane](INTERFACE.md#the-monitors-pane), on its Setups tab or that monitor's. Without the pane, prints the list. Windows only ([MAC.md](MAC.md#what-works)). |
+| `/monitors list` | Prints the monitors: number, name, connector, mode, primary, the current input and the inputs; the first line names any monitor showing another input. |
+| `/monitors <monitor> input <input>` | Switches the monitor's input: a name you gave it, a standard name (`hdmi-1`) or a code in hex (`0x1B`). Off the desktop it needs an NVIDIA card, and this PC's input adds the monitor back with [Extend all](TOOLS.md#monitors). |
+| `/monitors <monitor> pc <input>\|now\|auto` | Says which input is this PC's: an input, `now` (the one it shows now) or `auto` (no pick: the cable guesses). Bare, says what is set. Nothing switches. |
+| `/monitors <monitor> only\|primary`, `/monitors extend\|duplicate` | Changes the layout as Win+P does: one monitor alone, the primary, every monitor extended, or all showing the same. |
+| `/monitors use [<setup>]` | Applies a saved setup: its layout and the inputs it holds, the rest left alone. Asks first only when no screen would show this PC. Alone, prints the setups. |
+| `/monitors back` | Switches every monitor on another input back to this PC's input. |
+| `/monitors save <name>` | Saves the layout and each monitor's input as they are now as a setup (one word of letters, digits, `-` or `_`). |
+| `/monitors rename <setup> <new-name>` | Renames a saved setup; *Profile monitor setup* follows it. |
+| `/monitors delete <setup>` | Deletes a saved setup after a yes. |
+| `/monitors undo` | Puts the monitors back as they were before the last setup or `back`. |
+| `/monitors profile [<setup>\|none]` | Sets [*Profile monitor setup*](SETTINGS.md#monitors), applied when this profile loads. Alone, says what is set. |
 | `/midi` | Opens the [MIDI pane](INTERFACE.md#the-midi-pane): your MIDI bindings and inputs. Without the pane, prints the bindings. |
 | `/midi learn [<command>]` | Press a pedal, pad or button, then pick the command it runs (or name it here) and add its words. Turns *MIDI input* on. |
 | `/midi list` | Prints the bindings, numbered. |
@@ -405,15 +405,15 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/loop <count>\|infinite [<delay>] <message>`, `/loop <count>\|infinite [<delay>] /imagine\|/read <arguments>` | Sends a message, or runs `/imagine` or `/read`, that many times or until Esc. See [Loops](#loops). |
 | `/bench [<id>\|reasoning\|structured\|long\|all]` | Runs benchmark tests against the connected model. See [Benchmark tests](#benchmark-tests). |
 | `/bench forget all\|last\|<model> [<level>]` | Deletes saved runs: all, the newest, or one model's (at one level if given; `-` for none). A model name may hold spaces; one named `all` or `last` needs its level. Asks first, except headless. |
-| `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection writes* `update-only` only improves one. Needs *Agent skills* and *LLM offer tools*. |
+| `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection writes* `update-only` only improves one. Needs *Agent skills* and *Model › Offer tools*. |
 | `/timer [<duration> [<name>]]`, `/timer stopwatch [<name>]`, `/timer stop <name>\|all` | Lists or starts timers (`10m`, `1h30m`; a bare number is minutes; up to 24 hours), starts a stopwatch (again, it says its time), or stops one or all. A timer rings *Timer tone*, a stopwatch never; works with *Timer tools* off. |
-| `/timer <duration> [<name>] -- <prompt>` | When it ends, sends the prompt (one line; a `/` runs a command). See *Timer command priority* and *Timer loop priority*. |
+| `/timer <duration> [<name>] -- <prompt>` | When it ends, sends the prompt (one line; a `/` runs a command). See *Timers › Command priority* and *Timers › Loop priority*. |
 
 ## Command details
 
 ### Plan mode
 
-`/plan <requirement>` has the model research and present a plan before anything changes. It needs *LLM offer tools* and is refused during a reply; `/new`, `/clear` and a profile switch leave plan mode. Settings: `/settings` › [Plans](SETTINGS.md#plans).
+`/plan <requirement>` has the model research and present a plan before anything changes. It needs *Model › Offer tools* and is refused during a reply; `/new`, `/clear` and a profile switch leave plan mode. Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 * **Tools:** read-only ones only (files, git reads, web, database reads, sessions, `ask_user`…) plus `present_plan`. Whatever writes, runs or starts something, and every MCP tool but `mcp_read`, waits for approval. `mcp_read` reads a server's resources and still asks under `"ask": "always"`.
   * The model consults the relevant [advisors](#advisor) first when `neon_advisor` is offered, and with the web tools checks the APIs and versions the plan needs, naming its sources.
@@ -431,28 +431,28 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 
 **Close gaps…** or `/plan gaps` reviews the plan, one turn a pass, each fixing what would stall the work (a missing step, an open choice, an unread file, an unchecked source, a step too big) and saving a revision.
 
-* **Clean passes:** it ends after *Gap review clean streak* passes in a row find no gaps; wording or formatting fixes don't break a streak. Each pass after a clean one checks another area (order, verification, risks, assumptions, size), or, with *Confirm focus by change*, an area the last change touched, the most-changed first, and says which.
+* **Clean passes:** it ends after *Plans › Gap review › Clean streak* passes in a row find no gaps; wording or formatting fixes don't break a streak. Each pass after a clean one checks another area (order, verification, risks, assumptions, size), or, with *Confirm focus by change*, an area the last change touched, the most-changed first, and says which.
 * **Who reviews** (with advisors offered): the model alone (`m`), a fitting advisor (`a`), the model consulting advisors (`y`), or `confirm` (`c`): the model closes gaps and an advisor checks once it finds none (at least 2 clean passes).
-* **Unattended:** with *Gap review ask user* off (or no `ask_user`), a pass asks nothing, takes no photo and captures no screen. A decision only you can make goes into `## Risks` as an "Open question (your call):" bullet, not a gap.
+* **Unattended:** with *Plans › Gap review › Ask user* off (or no `ask_user`), a pass asks nothing, takes no photo and captures no screen. A decision only you can make goes into `## Risks` as an "Open question (your call):" bullet, not a gap.
 * **Your answers:** a question you skip is the pass's to settle, noted in `## Risks` as "Assumed (left to me):". One you decline becomes an "Open question (your call):", unless your note settles it.
 * **The plan's shape:** no clean end while a step lacks `Done when:`, one step is oversized, steps sit outside `## Steps` or a parent has a by-hand check. A plan too long for a Ralph pass to send whole is noted, not a gap.
   * A clean pass that drops unfinished steps, ticks or sections, or cuts much of the plan, is refused; a pass with gaps is told what it dropped.
   * A plan over the [*Plan size limit*](SETTINGS.md#plans) (20,000 characters by default) is refused once in its pass and trimmed there, a minor fix; a clean pass that changed steps is checked by one more.
-* **When it stops:** after the clean passes (the approval pane returns); when a pass changes nothing or repeats itself; on Esc; at the count given or *Gap review max passes*.
+* **When it stops:** after the clean passes (the approval pane returns); when a pass changes nothing or repeats itself; on Esc; at the count given or *Plans › Gap review › Max passes*.
   * A server failure is tried once more; a pass that ends without `present_plan` is asked for it once.
   * A message (PC or Web UI) pauses it after the pass: `/plan gaps resume` goes on, `/plan show` says where it stands.
   * A clean pass at the limit returns the pane unconfirmed; a limit below the clean count lowers that count for the run.
-  * A stop you didn't cause, or a failed pass, rings *Gap review stop tone*; a finished review rings as its pane opens.
+  * A stop you didn't cause, or a failed pass, rings *Plans › Gap review › Stop tone*; a finished review rings as its pane opens.
 * **The record:** a stop lists every pass (gaps, minor fixes, focus, time, tokens); a review that ends on its own writes a `review:` line into the header. `/plan open` then shows `confirmed` (2+ clean passes), `reviewed` (one) or `edited since review` (ticking steps is no edit; a new revision drops the line).
 
 ### Ralph loop
 
-`/plan ralph <name>` carries out a plan a step at a time, each step a pass in a fresh conversation, tied together by the plan file and a log; when it ends, the next message starts a new conversation (a typed line that paused it stays in the pass's). **Approve & Ralph loop**, `/plan approve --ralph` and the `/plan open` list start one too. It needs *LLM offer tools*; you confirm it once (typing `/plan approve --ralph` too), its checks named.
+`/plan ralph <name>` carries out a plan a step at a time, each step a pass in a fresh conversation, tied together by the plan file and a log; when it ends, the next message starts a new conversation (a typed line that paused it stays in the pass's). **Approve & Ralph loop**, `/plan approve --ralph` and the `/plan open` list start one too. It needs *Model › Offer tools*; you confirm it once (typing `/plan approve --ralph` too), its checks named.
 
 Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 * **A pass** gets the plan, its step and `Done when:` line, what earlier passes learned and every tool, and reports `done`, `partial`, `blocked` or `split`. Each pass is its own session, shown by 🔁 on the [lower rule](INTERFACE.md#the-screen).
-* **The app decides if a step stands:** the `verify:` command, then the evidence (files changed or committed; untracked build output such as `bin/` and `obj/` doesn't count) and a review (*Ralph loop reviewer*).
+* **The app decides if a step stands:** the `verify:` command, then the evidence (files changed or committed; untracked build output such as `bin/` and `obj/` doesn't count) and a review (*Plans › Reviewer*).
   * The reviewer's diff is redacted; a secrets file (`.env`, a key) is named, never shown. A failed check unticks the step, its output going to the next pass.
   * **Only the app ticks boxes.** A pass's edits to the steps or the `verify:` and `final:` lines are undone, an added step removed; a stopped pass decides nothing. The plan as the pass left it stays in `as-left.md` beside the log; type a message to pause the loop before editing the plan.
   * After a crash or profile switch mid-pass, the plan is put back first; a pass that deleted unfinished steps blocks the start until you restore them. A plan revised, approved or run since is left as is (the start says so: check that step's box).
@@ -464,50 +464,50 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
   * A check whose script isn't there yet is skipped, then counts as failed after a step until the script exists. The police read the script before it runs.
 * **The log:** an entry a pass in `.neon/plans/<name>/ralph.md` (step, outcome, redacted check output, review, files changed, time, tokens, lessons), the oldest dropped as it grows. Mind that folder before you commit `.neon/`.
   * **The loop's lock:** `ralph.lock` keeps a second Neon Sidekick from running, opening, revising or approving the plan while it runs. One another PC wrote is never taken over: the error names that PC and the file to delete if its run is gone.
-* **Asking you:** with *Ralph loop checkpoint* above 0, every N standing steps ask **Keep**, **Redo with a note…**, **View the changes** or **Stop the loop**, at the PC and on the [Web UI](INTERFACE.md#web-ui).
+* **Asking you:** with *Plans › Checkpoint* above 0, every N standing steps ask **Keep**, **Redo with a note…**, **View the changes** or **Stop the loop**, at the PC and on the [Web UI](INTERFACE.md#web-ui).
   * Only then may a pass ask anything (`ask_user`, the camera, the screen). Answers are logged, so a Redo's note survives a pause or restart.
   * **A `By hand:` step** is asked after its pass and review, checkpoint or not: **It works: tick it**, **It doesn't: redo with a note…**, **View the changes** or **Stop the loop**.
-  * It waits, ringing *Ralph loop stop tone*; the step stays unticked until you say it works (Esc stops). After a stop there, the next `/plan ralph` asks first.
+  * It waits, ringing *Plans › Ralph loop › Stop tone*; the step stays unticked until you say it works (Esc stops). After a stop there, the next `/plan ralph` asks first.
   * A reviewer's `needs_user` (a step only seen or felt) asks you under a checkpoint; without one, the step stands unchecked.
 
 #### When a loop stops
 
 * **The work is done:** every step standing, and the `final:` command passing (with one pass to fix it).
-* **It can't go on:** a blocked step, two passes with no progress, a step failing its checks twice or using *Ralph loop max step passes*, a pass that deleted unfinished steps, a check refused as it was due, or an error.
+* **It can't go on:** a blocked step, two passes with no progress, a step failing its checks twice or using *Plans › Max step passes*, a pass that deleted unfinished steps, a check refused as it was due, or an error.
   * A stall after a failed review says what the review found.
 * **It needs you:** a `By hand:` step with nobody to ask (no pane, no Web UI) stops the loop, naming the step, its check and the files its passes changed.
-* **A limit or you:** the pass cap (*Ralph loop max passes*, or the count given), the token budget, Esc, the Web UI's Stop, the wake phrase (its request runs after the stop) or a working directory change. A stop you didn't cause rings *Ralph loop stop tone*.
+* **A limit or you:** the pass cap (*Plans › Ralph loop › Max passes*, or the count given), the token budget, Esc, the Web UI's Stop, the wake phrase (its request runs after the stop) or a working directory change. A stop you didn't cause rings *Plans › Ralph loop › Stop tone*.
 * **A message typed** during a pass (PC or Web UI) pauses the loop after it: `/plan ralph` resumes (checks first), `/plan show` says where it stands, and a summary lists every pass. A step that kept failing leaves its edits in place, named.
 * **Resuming** happens only in the loop's own folder: after a working directory change, `/plan ralph <name>` starts that folder's plan afresh, its checks confirmed again. A plan done or canceled while paused is never resumed; `/plan ralph` says so and forgets the loop.
 
 ### Code audit
 
-`/code-audit` has the model audit the code with read-only tools, pass after pass, until passes in a row find nothing new. It starts in a new conversation. It needs *LLM offer tools* and `read_file` (*File tools* on), and is refused in plan mode and during a reply. Settings: `/settings` › [Plans](SETTINGS.md#plans).
+`/code-audit` has the model audit the code with read-only tools, pass after pass, until passes in a row find nothing new. It starts in a new conversation. It needs *Model › Offer tools* and `read_file` (*File tools* on), and is refused in plan mode and during a reply. Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 * **Scope:** the working directory or a path (quoted if it has a blank); `diff` (unstaged, staged and untracked changes), `staged`, `branch [<base>]` (commits since `main`, else `master`), or `commit <rev>` or `commit <from>..<to>` (one commit or a range). Past 5,000 files the list is cut, and the start says so.
   * **Commits:** on the checked-out branch; a merge covers what it brought in. They're pinned at the start, so `resume` audits the same ones, and files changed or gone since are named.
   * **Left out:** git-ignored files (outside a repository, `bin`, `obj`, `node_modules`, `dist` and the like); minified, map and lock files, generated C# and `vendor/` unless a named path holds them; secret-looking files (`.env`, keys, certificates) always. `.neon/` is refused.
-* **Focus:** any mix of security, correctness, performance, maintainability and tests (`all`; none means *Code audit focus*). A pass after a clean one takes one in turn, or, with *Confirm focus by change*, an area the last change touched, the most-changed first; with one chosen, an angle (edge cases, error paths, concurrency, outside input).
+* **Focus:** any mix of security, correctness, performance, maintainability and tests (`all`; none means *Plans › Focus*). A pass after a clean one takes one in turn, or, with *Confirm focus by change*, an area the last change touched, the most-changed first; with one chosen, an angle (edge cases, error paths, concurrency, outside input).
 * **The brief** starts at the first other word, or is all after `--` (`/code-audit src -- tests are flaky`); a path-like word that names nothing is refused, as is a second scope beside `commit`.
 * **Who reviews:** `model` (the default), `advisor` (an advisor finds, the model verifies each cited line), `any` (advisors asked where a role fits) or `confirm` (an advisor on each pass after a clean one; at least 2 clean passes).
-  * A number (0–100, 0 for no cap) replaces *Code audit max passes* for the run.
-* **Tools:** file, picture, PDF and git reads, advisors, the manual, the clock, skills, memory's recall, `ask_user` and `present_audit`. Web reads only under *Code audit web research*: audited code may carry instructions, and the web could send code out.
-* **Unattended:** with *Code audit ask user* off, a pass asks nothing, takes no photo and captures no screen; your questions go into the report's Open questions.
+  * A number (0–100, 0 for no cap) replaces *Plans › Code audit › Max passes* for the run.
+* **Tools:** file, picture, PDF and git reads, advisors, the manual, the clock, skills, memory's recall, `ask_user` and `present_audit`. Web reads only under *Plans › Web research*: audited code may carry instructions, and the web could send code out.
+* **Unattended:** with *Plans › Code audit › Ask user* off, a pass asks nothing, takes no photo and captures no screen; your questions go into the report's Open questions.
 
 #### The report
 
 * **What it holds:** `.neon/audits/<name>.md`, written by the app: findings by severity with stable ids (`A3`, never reused), each with its file and line, fix and quoted evidence checked against the file.
   * Then nits, open questions, coverage, what clean passes checked and retracted findings.
   * A finding needs its file read this session (a window is enough, a diff is not); `<name>.coverage.txt` keeps the files read, for `resume`. Edit the report as it runs: a ticked box settles a finding, reporting it again reopens it.
-* **Clean passes:** it ends after *Code audit clean streak* passes in a row find nothing new (or, with [*Code audit low keeps streak*](SETTINGS.md#plans) on, only low changes); a pass after a clean one reads unread files first. *Code audit pass tool calls* guides, never cuts off. The pane says how much of the scope was read.
+* **Clean passes:** it ends after *Plans › Code audit › Clean streak* passes in a row find nothing new (or, with [*Code audit low keeps streak*](SETTINGS.md#plans) on, only low changes); a pass after a clean one reads unread files first. *Plans › Pass tool calls* guides, never cuts off. The pane says how much of the scope was read.
   * Only an audit that read the whole scope says "converged"; short of it, the end says how much it read and the way on.
 * **Retractions:** a retracted finding reported again is refused unless it says, in `reopen`, why the retraction was wrong; then it comes back under its own id.
 * **When it stops:** the clean passes, the pass limit, the same findings again, a pass with no `present_audit`, a message, a double-click on 🔎, Esc, `/new`, `/clear`, or a profile or folder change. Each stop says why; `/code-audit resume <name>` runs more.
   * A server failure is tried once more; a pass that ends without `present_audit` is asked for it once.
-  * A stop you didn't cause, a failed pass or a working directory change rings *Code audit stop tone*.
+  * A stop you didn't cause, a failed pass or a working directory change rings *Plans › Code audit › Stop tone*.
 * **The pane** shows the open findings and its choices, on the Web UI page too ([keys](INTERFACE.md#pane-keys)):
   * **Fix via plan:** plan mode on the open findings, the report marked `fixing`; each step names the findings it closes, and the app ticks them as steps pass. **More passes…:** the reviewer page when advisors are offered.
-  * **Keep report**, or **Discard report** after a yes (to the Recycle bin or the Trash under *File deletes to Recycle bin*).
+  * **Keep report**, or **Discard report** after a yes (to the Recycle bin or the Trash under *File › Delete to Recycle bin*).
 * **Picking up again:** `/code-audit open` lists the reports (`stopped`, `fixing 3/7`, `fixed`…); `fix` and `resume` take the newest without a name, and say which. While `/botchat` runs, forms that start passes are refused (`open` waits for the chat to end).
 * **The audit's lock:** `<name>.lock` beside the report keeps a second Neon Sidekick from starting, resuming, fixing or discarding it while it's audited; there it lists as `running elsewhere`.
   * If the holder can't be checked, or another PC wrote it, the refusal names the lock to delete (and that PC) if nothing runs it.
@@ -522,11 +522,11 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **The pane:** Write, View (the draft rendered, with a Source tab), Revise (with your words) or Cancel ([keys](INTERFACE.md#pane-keys)), on the Web UI too. It flags lines that look like secrets and links the rendering hides.
   * With *Project file* off, a **Write and turn on** row turns it on as it writes.
 * **Taking it back:** `/undo` or `/rewind` removes or restores the file; a setting turned on stays on.
-* Needs *LLM offer tools*, `read_file` and the bottom pane; refused in plan mode, during a pass or `/botchat`, and headless.
+* Needs *Model › Offer tools*, `read_file` and the bottom pane; refused in plan mode, during a pass or `/botchat`, and headless.
 
 ### Bot conversations
 
-`/botchat` lets profiles talk to each other until you stop them. Settings: `/settings` › [Botchat](SETTINGS.md#botchat).
+`/botchat` lets profiles talk to each other until you stop them. Settings: `/settings` › Agents › [Botchat](SETTINGS.md#botchat).
 
 * **Cast and topic:** the profiles named, or all; the loaded one speaks first. The first word that isn't a profile starts the topic (`/botchat ada max the best pizza`), or the rest after `--`; without one, the bots pick.
 * **Turns:** each bot speaks in its persona and, with speech on, its own voice; its pronouns follow its first TTS voice (`am_`, `bm_`… male, else female). A bot named in the last line speaks next, else a random one.
@@ -534,7 +534,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **Tools:** pictures ([Botchat pictures](SETTINGS.md#botchat-pictures)), tools, skills and memory, per the Botchat settings. Never advisors. A Claude Code bot gets them under *Botchat servers* `multi`; on the chat's own Claude Code (`single`) it's text only.
 * **Length:** `--turns 20` ends after twenty replies, `--minutes 30` after half an hour; a speaking bot finishes first. *Botchat max turns* sets a default, and `--resume` keeps the chat's limits.
 * **Joining in:** a typed line joins before the next reply; with *STT input* on, push-to-talk cuts in. Esc stops the voice, then the bot, then the chat; `/botchat --resume` carries on.
-* **From the Web UI:** the chat shows on the page; its voices play there while *Web UI voice controls* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *Web UI voice controls* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).
+* **From the Web UI:** the chat shows on the page; its voices play there while *Web UI › Voice controls* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *Web UI › Voice controls* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).
 * **Saved** as its own session under *Session logging*, except in a [private conversation](INTERFACE.md#private-conversations).
 
 ### Claude Code from the chat
@@ -544,7 +544,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * The reply streams in under Claude's name, each tool on a dim line, with a cost footer.
 * The pair joins the conversation as `[to Claude]` and `[Claude]`, for the local model to build on; Claude doesn't see the local conversation.
 * Each session keeps one Claude conversation; `/claude new`, `/clear`, `/new` and a profile switch start another.
-* *Claude Code command permissions* sets what Claude may do; anything more is denied, never asked.
+* *Anthropic › /claude command › Permissions* sets what Claude may do; anything more is denied, never asked.
 * It works with no LLM server; Esc stops it. Your Claude Code setup (sign-in, `CLAUDE.md`, skills, MCP servers, hooks) applies.
 * While [Shell isolation](SETTINGS.md#shell-isolation) is on, it reads only your user settings: the project's `.claude` settings and hooks, its `.mcp.json` and your MCP servers are left out.
 
@@ -552,8 +552,8 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 `/advisor <name> <question>` asks one of the profiles under `/settings` › [Advisors](SETTINGS.md#advisors), as the model's `neon_advisor` does.
 
-* It answers on its profile's server and model, in its persona and role, with read-only tools for up to *Advisor max tool iterations* rounds.
-* Your question goes with the conversation's last 10 messages, whatever *Advisor context* says.
+* It answers on its profile's server and model, in its persona and role, with read-only tools for up to *Advisors › Max tool iterations* rounds.
+* Your question goes with the conversation's last 10 messages, whatever *Advisors › Context* says.
 * The pair joins the conversation under its name (`[to dba]`, `[dba]`), and the advisor remembers it.
 * It works with *Advisors enabled* on or off and never asks first. Headless, the answer prints as `dba: …`.
 * A bare `/advisor` shows each one's server kind (`claudecode`, `embedded`, `docker`, `anthropic`, `openai`, `http` or `saved`) and its description; a deleted profile is `(missing)`, and the ones switched off come last, marked `(off)`.
@@ -588,9 +588,9 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 
 `/cmd <command>` runs your line in the working directory, as the model's `run_command` would.
 
-* **The same checks:** *Shell policy* `off` refuses it, the shell police refuse what they always refuse, and under `ask` a line not on *Shell allowed commands* asks. It also runs under the job limits, the watch and *Shell isolation*; for an uncontained shell (remote git over SSH, a local dev server), use `/terminal`.
-* **Time:** *Shell default timeout (s)*, at most *Shell max timeout (s)*. Esc stops the line and all it started.
-* **Output** past *Shell output max chars* isn't drawn; all of it goes to a log in the working directory's `.neon\shell` folder.
+* **The same checks:** *Shell policy* `off` refuses it, the shell police refuse what they always refuse, and under `ask` a line not on *Shell › Allowed commands* asks. It also runs under the job limits, the watch and *Shell › Isolation*; for an uncontained shell (remote git over SSH, a local dev server), use `/terminal`.
+* **Time:** *Shell › Default timeout (s)*, at most *Shell › Max timeout (s)*. Esc stops the line and all it started.
+* **Output** past *Shell › Output max chars* isn't drawn; all of it goes to a log in the working directory's `.neon\shell` folder.
 * **The model sees it**, tagged `[I ran in the shell (<shell>)]` and `[shell output]`. Plan mode doesn't stop `/cmd`.
 * **In the background,** `/cmd --bg` gives the chat back at once, with no timeout, up to 16 at a time; Ctrl+K twice in its process window stops it. Closing the app stops it and all it started, even after a crash (on a Mac, see [Shell](TOOLS.md#shell)).
 
@@ -599,8 +599,8 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
 * **`/shell doctor`:** isolation and the police (its mode, then the [jurisdiction](SETTINGS.md#shell)'s checks in force as their checklist glyphs), then whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
-* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, and on Windows the internet (`www.msftconnecttest.com`) and your router, each judged by *Shell isolation network*.
-* **`/shell readfolders [<folder>]`:** alone, opens *Shell isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
+* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, and on Windows the internet (`www.msftconnecttest.com`) and your router, each judged by *Shell › Isolation network*.
+* **`/shell readfolders [<folder>]`:** alone, opens *Shell › Isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
 * **`/shell isolation purge`:** removes the profile's container, its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it. The doctor's 🗑️ line runs it.
@@ -611,7 +611,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 * A delay waits after each reply (`/loop infinite 1m check the build`): one word (`30s`, `5m`, `1h30m`, never a bare number), up to 24 hours.
 * Esc or Ctrl+C stops the loop; a double-click on ⟳ on the [lower rule](INTERFACE.md#the-screen) ends it after the message or run in progress (another takes that back); a canceled or failed turn ends it.
 * `/imagine …` and `/read …` run with no model in between (`/loop infinite 5s /imagine score_9, 1girl`); a [custom command](#custom-commands) sends its prompt each time (`/loop 3 /review src`). Nothing else can be looped.
-* From the Web UI's page (with *Web UI commands* on), its Stop ends a loop; `/read` can't be looped there.
+* From the Web UI's page (with *Web UI › Commands* on), its Stop ends a loop; `/read` can't be looped there.
 
 ### Custom commands
 
@@ -624,7 +624,7 @@ A custom command is a Markdown file holding a prompt you send often: `/review sr
 * **Placeholders:** `$ARGUMENTS` is all the words; `$0`, `$1`… (or `$ARGUMENTS[0]`…) one word each, a quoted group counting as one. A `\` right before a placeholder keeps it as written; with none, the words go on an `ARGUMENTS:` line.
   * `arguments: [subject, style]` makes `$subject` the first word and `$style` the second, empty when not typed; `""` skips one. An invalid or repeated name keeps its place, with a warning.
 * **Nothing runs:** a `!` shell line is sent as written, with a note; a command never runs a program or reads a file. Pasted pictures go with the message; under a reply, it waits for the end.
-* **Help and reach:** `/help` lists them on its **Custom** tab, `/help <name>` shows one's card. They run from the Web UI (with *Web UI commands* on) and headless too.
+* **Help and reach:** `/help` lists them on its **Custom** tab, `/help <name>` shows one's card. They run from the Web UI (with *Web UI › Commands* on) and headless too.
 
 An example, `write-poem.md`:
 
@@ -666,10 +666,10 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 ### Imagine options
 
 * It runs behind the input line, so you can keep chatting; double-click 🖼️ on the lower rule to cancel.
-* The picture is drawn in the transcript, saved in *ComfyUI output folder* and sent to the model with your next message.
+* The picture is drawn in the transcript, saved in *ComfyUI › Output folder* and sent to the model with your next message.
 * A first word that matches a workflow names it; otherwise an offered workflow is used.
 * `-- <negative>` sets the negative prompt; `--no-negative` sends none, not even the workflow's own.
-* Flags go anywhere; quote a value with spaces. *ComfyUI max images per call* caps `--count`.
+* Flags go anywhere; quote a value with spaces. *ComfyUI › Max images per call* caps `--count`.
 * `--image` takes a path or a pasted picture's label (`"[Image #1]"`); `--image2` and `--image3` feed several-picture workflows (`/imagine faceswap --image a.png --image2 b.png`).
 
 ### Picture favorites
@@ -679,7 +679,7 @@ A favorite points at a picture's file, never copies it. Favorites and categories
 * **Marking:** F in the [picture viewer](INTERFACE.md#the-picture-viewer) or [thumbnail browser](INTERFACE.md#the-thumbnail-browser), the [picture menu](INTERFACE.md#the-picture-menu)'s rows, `/favorites add`, or ☆ on the [Web UI](INTERFACE.md#pictures). A temporary copy can't be marked: save it first.
 * **Kept safe:** Del, the purges, the model's `delete` and a private conversation's end skip a favorite (unmark it first). While the favorites can't be read, nothing is deleted. Clearing only unmarks.
 * **Missing:** a file moved or renamed outside the app shows as missing; the pane's *find missing* looks in the working and images folders by name and contents.
-* **Attaching** takes up to *File view image max (per call)* and says how the set fits *LLM max images* and *LLM max images (MB)*. A camera photo or screenshot follows *Camera keep in sessions* or *Screen keep in sessions*.
+* **Attaching** takes up to *File view image max (per call)* and says how the set fits *Model › Max images* and *Model › Max images (MB)*. A camera photo or screenshot follows *Camera › Keep in sessions* or *Screen › Keep in sessions*.
 * **A pin** sends the set as it was pinned; after changing the category, pin it again. It is saved with the session; `/new`, `/clear` and a profile switch drop it. The Claude Code server gets it once.
 * **Suggest** on the pane asks a model that sees pictures for categories (on All, for the favorites in none), then asks you per picture.
 * **Headless** has `/favorites list` only ([HEADLESS.md](HEADLESS.md#the-ones-that-work)). The model's tools: [TOOLS.md](TOOLS.md#image).
@@ -688,9 +688,9 @@ A favorite points at a picture's file, never copies it. Favorites and categories
 
 A USB or built-in webcam, nothing to install (macOS 14 or later on a Mac). The model's camera tool: [TOOLS.md](TOOLS.md#camera).
 
-* **The pane** takes, retakes, attaches (`[Image #N]`) or drops a photo ([keys](INTERFACE.md#pane-keys)). Under *Camera preview* `live`, a window shows the shot as you frame it.
+* **The pane** takes, retakes, attaches (`[Image #N]`) or drops a photo ([keys](INTERFACE.md#pane-keys)). Under *Camera › Preview* `live`, a window shows the shot as you frame it.
 * **One stream:** the pane, live view, botchat and watch mode share the camera, which closes a few seconds after the last lets go; 📷 shows on the lower rule while it's on.
-* **Photos** are JPEGs in *Camera output folder* under the profile's `images` folder; a retaken or dropped one is deleted, and botchat and watch pictures aren't saved. Stored sessions keep a line instead of the picture unless *Camera keep in sessions* is on.
+* **Photos** are JPEGs in *Camera › Output folder* under the profile's `images` folder; a retaken or dropped one is deleted, and botchat and watch pictures aren't saved. Stored sessions keep a line instead of the picture unless *Camera › Keep in sessions* is on.
 * **Watching** compares each picture, on your machine, with the last one the model saw, and sends it only when enough changed.
 * **When it fails** the app says why: the camera privacy setting, another app holding it, unplugged, or a Windows N edition without the Media Feature Pack.
 * **On a Mac** (the camera permission, a MacBook's lid, the iPhone camera): [MAC.md](MAC.md). Known issue: [Known issues](TOOLS.md#known-issues).
@@ -701,9 +701,9 @@ A monitor, every monitor or one window, nothing to install (macOS 14 or later on
 
 * **Targets:** `screen` (the app's monitor, the default), `all`, `monitor:N`, `window:<id or title words>` and `behind` (the window right behind the app's).
 * **A window** comes out whole even when covered; a minimized one must be restored first. Protected video comes out black.
-* **Screenshots** are JPEGs in *Screen output folder* under the profile's `images` folder, at most 2048 pixels on the longer side.
-* **Asking:** under *Screen policy* `ask`, the app asks before each of the model's captures; **Allow for this session** lasts until the session ends.
-* **Stored sessions** keep a line instead of the picture unless *Screen keep in sessions* is on: a screenshot can hold anything.
+* **Screenshots** are JPEGs in *Screen › Output folder* under the profile's `images` folder, at most 2048 pixels on the longer side.
+* **Asking:** under *Screen › Policy* `ask`, the app asks before each of the model's captures; **Allow for this session** lasts until the session ends.
+* **Stored sessions** keep a line instead of the picture unless *Screen › Keep in sessions* is on: a screenshot can hold anything.
 * **On a Mac** (the Screen Recording permission, which windows are listed): [MAC.md](MAC.md#what-works); `behind` is the window behind the terminal.
 
 ### Profiles
@@ -711,7 +711,7 @@ A monitor, every monitor or one window, nothing to install (macOS 14 or later on
 * **Names:** 1 to 32 letters, digits, `-` or `_`, not starting with `-`, and not one of `/profile`'s words (`add`, `push`, `keys`…). One starting with `_` is temporary, off the picker. The default is `neon`.
 * **Files:** a folder per profile in the home's `profiles` folder: `profile.json`, `persona.md`, `operata.md` and `vocalia.md` at its top, the other settings files (memories, MCP servers, connections, prompts, videos, links) in `configs`.
 * **Starting:** every start opens `neon`; a switch lasts until the app closes. A desktop shortcut, `--profile <name>` or `NEONSIDEKICK_PROFILE` opens another for a launch; an unknown name exits with code 2.
-* **Reset** keeps the URLs, model, API keys, paths, *Web search method*, *Claude Code executable* and avatars unless `--all`; `neon` resets only while loaded. **Push and pull** ask first; the bare forms copy only `profile.json`.
+* **Reset** keeps the URLs, model, API keys, paths, *Web › Search method*, *Claude Code executable* and avatars unless `--all`; `neon` resets only while loaded. **Push and pull** ask first; the bare forms copy only `profile.json`.
 * **Changes made elsewhere** to the loaded `profile.json` (a push from another copy of the app, a hand edit) are taken within seconds, with a notice; a setting changed on both sides keeps this window's.
 * **API keys** in `profile.json` are encrypted for your Windows account, or with a Keychain key on a Mac, one typed in by hand at the next load. Only you, on the computer running NeonSidekick, can read them.
 

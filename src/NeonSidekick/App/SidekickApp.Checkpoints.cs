@@ -4,11 +4,11 @@ using NeonSidekick.Files;
 
 namespace NeonSidekick.App;
 
-// ── File checkpoints headless: /undo, /undo purge [all], /rewind … files (2026-10-28, the checkpoints plan) ──────────────
+// ── File › Checkpoints headless: /undo, /undo purge [all], /rewind … files (2026-10-28, the checkpoints plan) ──────────────
 
 public sealed partial class SidekickApp
 {
-    /// <summary>A restore with nothing asked: conflicts skipped and named, the bin as <c>File deletes to Recycle bin</c> says.</summary>
+    /// <summary>A restore with nothing asked: conflicts skipped and named, the bin as <c>File › Delete to Recycle bin</c> says.</summary>
     private RestoreReport HeadlessRestore(RestorePlan plan, WorkingDirectory files, WorkingDirectory images, CancellationToken cancellationToken)
     {
         var report = FileRestore.Run(plan, _checkpoints!, CheckpointTurns.DirectoryFor(files, images), restoreOver: false,

@@ -301,7 +301,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The message's pictures with the camera's own marked as such (one attached from the line was loaded from its file): one this run took, or
     /// (2026-10-27, the review) one in the camera's folder or <c>home-cameras</c>, so a photo attached after a restart, when this run never saw
-    /// it taken, still follows <c>Camera keep in sessions</c>.
+    /// it taken, still follows <c>Camera › Keep in sessions</c>.
     /// </summary>
     private IReadOnlyList<ImageAttachment> MarkCameraImages(IReadOnlyList<ImageAttachment> images)
     {
@@ -423,7 +423,7 @@ internal sealed partial class ChatScreen
     /// <summary><c>/camera</c>'s argument list (2026-10-27): the words, and after <c>use </c> the cameras the last list read found; never asks a device.</summary>
     private IReadOnlyList<CompletionItem> CameraChoices(string argText) => CameraCommand.Complete(argText, _camera.Last, _effective().CameraDevice);
 
-    /// <summary><c>/camera use &lt;n|name&gt;</c>: the camera by its number in the list or its name, saved as <c>Camera device</c>; the open stream follows at its next open.</summary>
+    /// <summary><c>/camera use &lt;n|name&gt;</c>: the camera by its number in the list or its name, saved as <c>Camera › Device</c>; the open stream follows at its next open.</summary>
     private async Task UseCameraAsync(string what, CancellationToken cancellationToken)
     {
         IReadOnlyList<CameraDevice> devices;
@@ -691,7 +691,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// One preview of the camera for a shutter pane, a model's shot or <c>/camera live</c> (2026-10-02, <c>Camera preview</c>):
+    /// One preview of the camera for a shutter pane, a model's shot or <c>/camera live</c> (2026-10-02, <c>Camera › Preview</c>):
     /// <c>live</c> puts the frames in the picture viewer, mirrored as a mirror is, at most <see cref="LiveViewState.Fps"/> a
     /// second and <see cref="LiveViewState.MaxSide"/> on the longer side, and holds a shot taken still (as it is sent, not
     /// mirrored) until the next is taken; <c>post</c> opens the viewer on each shot taken; <c>disabled</c> shows nothing. The

@@ -110,7 +110,7 @@ internal sealed partial class SettingsMenu
                 var sides = HomeBarItems.Sides(listed, saved.HomeBarLeft, saved.HomeBarRight);
                 var items = sides.All;
                 var built = HomePickerTabs(catalog, sides, filter, saved.HomeBarAliases, saved.HomeBarGlyphs, home, monitors, hidden);
-                var page = MenuPage.Tabbed(Crumb(FieldName(SettingsField.ShowHomeBar)), built.Select(b => b.Tab).ToList(), tab, built[Math.Clamp(tab, 0, built.Count - 1)].Tab.Hint ?? "")
+                var page = MenuPage.Tabbed(Crumb(QualifiedName(SettingsField.ShowHomeBar)), built.Select(b => b.Tab).ToList(), tab, built[Math.Clamp(tab, 0, built.Count - 1)].Tab.Hint ?? "")
                     // The show/hide button (2026-11-07, the user's ask) at the strip's end: click-only (the user's pick), since a key would beat the
                     // filtering tabs' first letter and the pane keeps a page's buttons across its tabs.
                     with { Buttons = [new(ShowBarButton(HomeBarItems.Resolve(saved.HomeBarItems).Count > 0), null)], TabButtons = true };
@@ -351,7 +351,7 @@ internal sealed partial class SettingsMenu
         List<(string Row, (int, HomeItemDo) Action)> remove = [(Markup.Escape(HomeBarText.RemoveItem), (0, HomeItemDo.Move))];
         List<(string Row, (int, HomeItemDo) Action)> rows = [.. moves, .. pins, .. names, .. remove];
         var ruled = RuledRows.Of([moves.Select(r => r.Row).ToList(), pins.Select(r => r.Row).ToList(), names.Select(r => r.Item1).ToList(), remove.Select(r => r.Row).ToList()]);
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ShowHomeBar)) + " › " + HomeBarItems.NameOf(reference, catalog), ruled.Rows, PickKeys) { Headings = ruled.Headings };
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShowHomeBar)) + " › " + HomeBarItems.NameOf(reference, catalog), ruled.Rows, PickKeys) { Headings = ruled.Headings };
         return await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is { } pick && ruled.ItemOf(pick.Row) is var item && item >= 0 && item < rows.Count ? rows[item].Action : null;
     }
 
@@ -363,7 +363,7 @@ internal sealed partial class SettingsMenu
         string current = HomeBarItems.GlyphOf(_settings.Current.HomeBarGlyphs, reference) ?? "";
         var context = new AvatarContext(EmojiCatalog.Shipped, EmojiPrefs.Load(_settings.ProfileDirectory), current, _settings.ProfileName,
             new Dictionary<string, List<string>>(StringComparer.Ordinal), [], HomeDefault: HomeChips.DefaultGlyph(reference, catalog));
-        string title = Crumb(FieldName(SettingsField.ShowHomeBar)) + " › " + name + " › " + HomeBarText.EmojiTitle;
+        string title = Crumb(QualifiedName(SettingsField.ShowHomeBar)) + " › " + name + " › " + HomeBarText.EmojiTitle;
         return await ChooseEmojiAsync(context, title, "", cancellationToken).ConfigureAwait(false) is { } chosen && SetHomeItemGlyph(reference, catalog, chosen);
     }
 
@@ -388,7 +388,7 @@ internal sealed partial class SettingsMenu
         string name = HomeBarItems.NameOf(reference, catalog);
         var aliases = _settings.Current.HomeBarAliases;
         string? alias = HomeBarItems.AliasOf(aliases, reference);
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ShowHomeBar)) + " › " + name + " › " + HomeBarText.RenameTitle, [], HomeBarText.RenameKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShowHomeBar)) + " › " + name + " › " + HomeBarText.RenameTitle, [], HomeBarText.RenameKeys);
         if (await _pane.EditAsync(page, 0, _input, alias ?? name, allowEmpty: true, cancellationToken).ConfigureAwait(false) is not InputResult.Submitted submitted)
         {
             return false;

@@ -8,7 +8,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// Timers that send a prompt when they end (2026-11-29, the user's ask: <c>/timer 20m pasta -- tell me how to drain it</c>): checked
-/// when set, sent at the idle line or after the reply, by <i>Timer command priority</i> and <i>Timer loop priority</i>; never under
+/// when set, sent at the idle line or after the reply, by <i>Timers › Command priority</i> and <i>Timers › Loop priority</i>; never under
 /// another profile or after the private conversation it was set in.
 /// </summary>
 public partial class ChatScreenTests

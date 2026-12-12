@@ -61,7 +61,7 @@ public static class RenderText
         (OperatingSystem.IsMacOS()
             ? "Error: drawing needs Edge, Chrome, Brave or Chromium in /Applications, and none was found"
             : "Error: drawing needs Edge, Chrome or Brave, and none was found")
-        + (browser.Length > 0 ? " at " + browser : "") + "; set Web browser path on the Web tab of /tools.";
+        + (browser.Length > 0 ? " at " + browser : "") + "; set Web › Browser path on the Web tab of /tools.";
 
     public static string BadNumber(string name, string raw, string range) => $"Error: {name} '{ArgumentText.Echo(raw)}' is not a number in {range}.";
 

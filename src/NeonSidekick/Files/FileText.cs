@@ -52,7 +52,7 @@ public static class FileText
     public static string CreatedListenerFailedLogLine(string kind) => "A created-file listener failed: " + kind;
 
     /// <summary>
-    /// The bin's name on this system (later on 2026-10-15, <c>File deletes to Recycle bin</c>): "Recycle bin", or "Trash" on a Mac — the one
+    /// The bin's name on this system (later on 2026-10-15, <c>File › Delete to Recycle bin</c>): "Recycle bin", or "Trash" on a Mac — the one
     /// place the word is chosen (the setting's own name, its help, the delete sentences). Pinned.
     /// </summary>
     public static string RecycleBinName => OperatingSystem.IsMacOS() ? "Trash" : "Recycle bin";
@@ -1521,7 +1521,7 @@ public static class FileText
     /// A delete's sentence: what is gone, a folder with everything in it (2026-09-20). It names no setting (2026-09-21, the user's
     /// ask: the model reasoned about a switch it cannot reach); <c>Trashed</c> until 2026-10-01, when File safe edits, its
     /// <c>.trash</c> and <c>restore</c> went (the user's call) and every delete became this one. Since later on 2026-10-15 it says
-    /// where it went: the Recycle bin (<c>File deletes to Recycle bin</c>), or deleted on a drive with no bin.
+    /// where it went: the Recycle bin (<c>File › Delete to Recycle bin</c>), or deleted on a drive with no bin.
     /// </summary>
     public static string Deleted(DeleteResult result)
     {
@@ -1688,6 +1688,6 @@ public static class FileText
             : "Added " + Count(diff.Added, "line", "lines") + ", removed " + Count(diff.Removed, "line", "lines");
     }
 
-    /// <summary>The last row of a diff cut at <c>Diff max lines</c>: <c>… 12 more lines</c>.</summary>
+    /// <summary>The last row of a diff cut at <c>Options › Edit diff max lines</c>: <c>… 12 more lines</c>.</summary>
     public static string DiffMore(int n) => "… " + Count(n, "more line", "more lines");
 }

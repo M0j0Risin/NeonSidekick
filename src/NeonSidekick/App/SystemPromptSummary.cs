@@ -25,7 +25,7 @@ namespace NeonSidekick.App;
 /// <param name="Memories">What is remembered, oldest first (empty when memory is off).</param>
 /// <param name="TtsOutput">The speech-output switch.</param>
 /// <param name="SpeechReady">Whether the TTS server answered: the directive goes in only when both are true.</param>
-/// <param name="ToolsEnabled">The setting <c>LLM offer tools</c>: off means no tool offered, no opening call, and the tool-free defaults.</param>
+/// <param name="ToolsEnabled">The setting <c>Model › Offer tools</c>: off means no tool offered, no opening call, and the tool-free defaults.</param>
 /// <param name="FilesEnabled">The setting <c>File tools</c>: off means no file tool offered, no opening working-directory call, and the default rules without <see cref="Assistant.FileRule"/>.</param>
 /// <param name="SkillsEnabled">The setting <c>Agent skills</c> (2026-09-16): off means no skills block and no skill tool; the project notes follow <c>Project file</c> alone since 2026-11-30.</param>
 /// <param name="Skills">The catalog as of the last scan (empty when off or none installed).</param>
@@ -38,13 +38,13 @@ namespace NeonSidekick.App;
 /// <param name="GitTools">How many git tools the next turn offers (the ones switched off on <c>/tools</c> left out); the rules carry <see cref="Assistant.GitRule"/> while any is.</param>
 /// <param name="ShellEnabled">Whether the setting <c>Shell policy</c> is not <c>off</c> (2026-09-21, the Shell tab of <c>/tools</c>): the group's switch.</param>
 /// <param name="ShellTools">How many shell tools the next turn offers (the ones switched off on <c>/tools</c> left out); the rules carry <see cref="Assistant.ShellRule"/> while any is.</param>
-/// <param name="ShellPolice">The setting <c>Shell police</c> (2026-09-22): off, the shell rule is <see cref="Assistant.ShellRuleUnpoliced"/>, which says a command starts in the working directory and no more.</param>
-/// <param name="ObsidianEnabled">Whether the vault tools may be offered (2026-09-22): the setting <c>Obsidian tools</c> on and <c>Obsidian vault</c> naming a folder with <c>.obsidian</c> — the group's switch (<see cref="ChatScreen.ObsidianOffered"/>).</param>
+/// <param name="ShellPolice">The setting <c>Shell › Police</c> (2026-09-22): off, the shell rule is <see cref="Assistant.ShellRuleUnpoliced"/>, which says a command starts in the working directory and no more.</param>
+/// <param name="ObsidianEnabled">Whether the vault tools may be offered (2026-09-22): the setting <c>Obsidian tools</c> on and <c>Obsidian › Vault</c> naming a folder with <c>.obsidian</c> — the group's switch (<see cref="ChatScreen.ObsidianOffered"/>).</param>
 /// <param name="ObsidianTools">How many vault tools the next turn offers (the ones switched off on <c>/tools</c> left out); the rules carry <see cref="Assistant.ObsidianRule"/> while any is.</param>
 /// <param name="ObsidianAllowDelete">The setting <c>Obsidian allow delete</c> (later on 2026-09-22; on by default since 2026-09-23, the parameter's false the bare facts' default): on, and <c>vault_delete</c> not switched off, the vault rule gains <see cref="Assistant.ObsidianDeleteRule"/>.</param>
 /// <param name="SqlEnabled">Whether the SQL tools may be offered (2026-09-23): the setting <c>SQL tools</c> on and a usable connection in <c>sql.json</c> — the group's switch (<see cref="ChatScreen.SqlOffered"/>).</param>
 /// <param name="SqlTools">How many SQL tools the next turn offers (the ones switched off on <c>/tools</c> left out); the rules carry <see cref="Assistant.SqlRule"/> while any is.</param>
-/// <param name="ShellNative">The setting <c>Shell prefer native tools</c> (2026-09-26): on, with a shell rule, the rules gain <see cref="Assistant.ShellNativeRule"/> after it.</param>
+/// <param name="ShellNative">The setting <c>Shell › Prefer native tools</c> (2026-09-26): on, with a shell rule, the rules gain <see cref="Assistant.ShellNativeRule"/> after it.</param>
 /// <param name="HomeAssistantEnabled">Whether the Home Assistant tools may be offered (2026-09-28): the setting <c>Home Assistant tools</c> on, a URL and a readable token — the group's switch (<see cref="ChatScreen.HomeAssistantOffered"/>).</param>
 /// <param name="HomeAssistantTools">How many Home Assistant tools the next turn offers (the ones switched off on <c>/tools</c> left out); the rules carry <see cref="Assistant.HomeAssistantRule"/> while any is.</param>
 /// <param name="OracleEnabled">Whether the Oracle tools may be offered (2026-09-30): the setting <c>Oracle tools</c> on and a usable connection in <c>oracle.json</c> — the group's switch (<see cref="ChatScreen.OracleOffered"/>).</param>
@@ -388,8 +388,8 @@ public static partial class SystemPromptSummary
     /// <summary>Why <c>save_memory</c> is not offered while <c>Memory mode</c> is read-only (2026-10-04). Pinned.</summary>
     public const string MemoryReadOnlySuffix = "memory mode is read-only";
 
-    /// <summary>The tail of every heading that the setting <c>LLM offer tools</c> turned off. Pinned.</summary>
-    public const string ToolsOffSuffix = "LLM offer tools is off";
+    /// <summary>The tail of every heading that the setting <c>Model › Offer tools</c> turned off. Pinned.</summary>
+    public const string ToolsOffSuffix = "Model › Offer tools is off";
 
     /// <summary>The tail of the Files group and the rules heading while the setting <c>File tools</c> is off (2026-09-15). Pinned.</summary>
     public const string FilesOffSuffix = "file tools is off";
@@ -505,8 +505,8 @@ public static partial class SystemPromptSummary
     /// <summary>The note on <c>youtube_playlist</c> while no key is set (on <c>youtube_search</c> from 2026-10-05 until 2026-12-07): searching and playing still work. Pinned.</summary>
     public const string NoYouTubeKeySuffix = "no YouTube API key is set";
 
-    /// <summary>The note on <c>execute_code</c> while none of the languages <c>Shell code languages</c> names is installed (2026-09-21). Pinned.</summary>
-    public const string NoInterpreterSuffix = "no interpreter found for the languages in Shell code languages";
+    /// <summary>The note on <c>execute_code</c> while none of the languages <c>Shell › Code languages</c> names is installed (2026-09-21). Pinned.</summary>
+    public const string NoInterpreterSuffix = "no interpreter found for the languages in Shell › Code languages";
 
     /// <summary>A render tool's row with no browser found to draw with (2026-11-17, #84).</summary>
     public const string NoBrowserSuffix = "no browser to draw with";
@@ -583,7 +583,7 @@ public static partial class SystemPromptSummary
         }
         else if (facts.Memory && facts.ToolsEnabled)
         {
-            // recall_memory switched off on /tools (2026-09-19): nothing can carry the list, so it rides the prompt as under LLM offer tools off.
+            // recall_memory switched off on /tools (2026-09-19): nothing can carry the list, so it rides the prompt as under Model › Offer tools off.
             sections.Add(new(MemoryLabel, $"{facts.MemoryModeName}, {remembered} (in the prompt: {ToolOff(RecallMemoryTool.ToolName)})", MemoryPrompt.Section(facts.Memories, tools: false)));
         }
         else if (facts.Memory)
@@ -622,7 +622,7 @@ public static partial class SystemPromptSummary
     }
 
     /// <summary>
-    /// The Skills section's status: <c>off (agent skills is off)</c>, <c>not included (LLM offer tools is off)</c>, or <c>on, 2 skills (1 external,
+    /// The Skills section's status: <c>off (agent skills is off)</c>, <c>not included (Model › Offer tools is off)</c>, or <c>on, 2 skills (1 external,
     /// global off)</c>. Out of <see cref="PromptSections"/> on 2026-11-07 so the Skills tab's heading says the same (the user's ask: skills got a tab).
     /// </summary>
     public static string SkillsStatus(SystemPromptFacts facts)
@@ -919,7 +919,7 @@ public static partial class SystemPromptSummary
     /// tell the order the turn offers them, the list's until then); the memory group is marked when memory is off,
     /// the web group when the web tools are, the files group when the file tools are, the questions
     /// group when the setting <c>Ask user</c> is (else when there is no pane), the sessions group when
-    /// the setting <c>Session tools</c> is, every group when the setting <c>LLM offer tools</c> is (the group's
+    /// the setting <c>Session tools</c> is, every group when the setting <c>Model › Offer tools</c> is (the group's
     /// own reason first). Since 2026-09-19 a tool switched off by name (<paramref name="disabled"/>,
     /// <c>/tools</c>) is noted on its row (<see cref="ToolGroup.ToolNotes"/>) and the group's name counts
     /// what is left — <c>Files (12 of 14)</c>; <paramref name="skillInstalled"/> false notes <c>load_skill</c>
@@ -1359,7 +1359,7 @@ public static partial class SystemPromptSummary
     /// <summary>The Tools tab's one line when the next turn offers no tool at all (2026-09-26): every group cut by <see cref="OfferedOnly"/>. Pinned.</summary>
     public const string NoToolsOffered = "No tools offered";
 
-    /// <summary>The empty tab's line: <see cref="NoToolsOffered"/>, with the reason while <c>LLM offer tools</c> is off. Pinned.</summary>
+    /// <summary>The empty tab's line: <see cref="NoToolsOffered"/>, with the reason while <c>Model › Offer tools</c> is off. Pinned.</summary>
     public static string NoToolsLine(bool toolsEnabled) => toolsEnabled ? NoToolsOffered : $"{NoToolsOffered} ({ToolsOffSuffix})";
 
     /// <summary>The group's name and count: <c>Files (14)</c> with every tool offered, <c>Files (12 of 14)</c> with some switched off by name (2026-09-19). Pinned.</summary>

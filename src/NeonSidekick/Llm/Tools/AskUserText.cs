@@ -109,7 +109,7 @@ public static class AskUserText
     /// <summary>The shape the sentence shows. Pinned.</summary>
     public const string Shape = "[{\"question\": \"…\", \"type\": \"single\", \"options\": [\"a\", \"b\"]}]";
 
-    /// <summary>The sentence for a <c>questions</c> that is no list of question objects, naming the shape and the cap (<c>Ask max questions</c>) and repeating what was sent (<see cref="RawCells"/>, one line).</summary>
+    /// <summary>The sentence for a <c>questions</c> that is no list of question objects, naming the shape and the cap (<c>Ask › Max questions</c>) and repeating what was sent (<see cref="RawCells"/>, one line).</summary>
     public static string NoQuestions(string raw, int maxQuestions)
     {
         ArgumentNullException.ThrowIfNull(raw);
@@ -146,7 +146,7 @@ public static class AskUserText
         return $"Error: {names} sent beside questions; a question's fields go inside its item of questions. Nothing was asked.";
     }
 
-    /// <summary>More questions than the cap (<c>Ask max questions</c>) allows.</summary>
+    /// <summary>More questions than the cap (<c>Ask › Max questions</c>) allows.</summary>
     public static string TooManyQuestions(int maxQuestions) => $"Error: at most {N(maxQuestions)} questions per call; ask the most important ones first.";
 
     public static string NoQuestionText(int number) => $"Error: question {N(number)} has no question text.";
@@ -154,7 +154,7 @@ public static class AskUserText
     public static string BadType(int number, string raw) => $"Error: question {N(number)}: type must be single, multi or text, not '{raw.Trim()}'.";
 
     /// <summary>
-    /// Options that are no list of options; the range is <see cref="AskUserTool.MinOptions"/> to the cap (<c>Ask max choices per question</c>), each a
+    /// Options that are no list of options; the range is <see cref="AskUserTool.MinOptions"/> to the cap (<c>Ask › Max choices per question</c>), each a
     /// string or an object with a label (2026-11-24: "short strings" misled a model that sent objects).
     /// </summary>
     public static string BadOptions(int number, int maxChoices) =>

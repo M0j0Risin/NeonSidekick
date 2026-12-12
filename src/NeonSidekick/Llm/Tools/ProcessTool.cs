@@ -16,10 +16,10 @@ namespace NeonSidekick.Llm.Tools;
 /// one drives it in tests) and answers as a poll would; <c>kill</c> ends the tree; <c>write</c> /
 /// <c>submit</c> send text to stdin (submit with a newline); <c>close</c> forgets a finished one.
 /// Every result is one text with a header line (<see cref="ShellText"/>), the output cut at
-/// <c>Shell output max chars</c> without a spill — the ring keeps the last lines, <c>log</c> reaches
+/// <c>Shell › Output max chars</c> without a spill — the ring keeps the last lines, <c>log</c> reaches
 /// them. Since 2026-10-12 <c>poll</c>, <c>wait</c> and a tail <c>log</c> end with a stream's unfinished line, a prompt waiting for input. Any unique prefix of an id will do. Offered with <c>run_command</c>; the gate is not
 /// consulted here — what runs was approved when it started. The police is (2026-09-22, the user's
-/// call): with <c>Shell police</c> on, the text <c>write</c> / <c>submit</c> send is read by
+/// call): with <c>Shell › Police</c> on, the text <c>write</c> / <c>submit</c> send is read by
 /// <see cref="PathPolice"/> before it goes — a background shell typed <c>cd C:\</c> would be the one
 /// hole left — and refused with <see cref="ShellText.OutsidePath"/>, nothing sent.
 /// </summary>
@@ -250,7 +250,7 @@ public sealed class ProcessTool : AIFunction
                     return ShellText.DataRequired;
                 }
 
-                // The forbidden strings first (Shell police forbidden, 2026-10-03), under the police's own switch: a shell's stdin is a command line too.
+                // The forbidden strings first (Shell › Police forbidden, 2026-10-03), under the police's own switch: a shell's stdin is a command line too.
                 // Only while they're in its jurisdiction (2026-12-04, the user's ask; so are the database and admin tripwires below).
                 var effective = _effective();
                 if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Strings) && ForbiddenStrings.Find(data, effective.ShellPoliceForbiddenStrings) is { } forbidden)

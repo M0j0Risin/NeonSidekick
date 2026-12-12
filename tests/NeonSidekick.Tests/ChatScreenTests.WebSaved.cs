@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The Video tab's saved list on the screen (later on 2026-10-16, the user's ask): the hooks over a real <c>youtube.json</c> — a play claims
-/// the tapping page and resumes 3 s back on the tab whatever <i>YouTube open links in</i> says, remove, clear, move and save change the file and
+/// the tapping page and resumes 3 s back on the tab whatever <i>YouTube › Open links in</i> says, remove, clear, move and save change the file and
 /// flash the PC with an audit line, a missing title starts a lookup — and the PC's open <c>/youtube list</c> pane drawn again after a removal
 /// made from the page.
 /// </summary>
@@ -82,7 +82,7 @@ public partial class ChatScreenTests
         Assert.Equal(WebUiText.YouTubePageNotConnected, notConnected.Message);
         Assert.Equal(WebOutcome.Ok, play.Outcome);
         Assert.Equal(YouTubeText.Resumed(27).Trim(), play.Message);   // 3 s back from where it was left
-        Assert.Equal(VideoSink.Web, active);   // on the tab, though YouTube open links in says the video window
+        Assert.Equal(VideoSink.Web, active);   // on the tab, though YouTube › Open links in says the video window
         Assert.Contains(events, e => e.StartsWith("load ", StringComparison.Ordinal) && e.Contains("\"start\":27", StringComparison.Ordinal));
         Assert.Empty(_videoPlayer!.Plays);
         Assert.Equal(WebOutcome.NotFound, gone.Outcome);

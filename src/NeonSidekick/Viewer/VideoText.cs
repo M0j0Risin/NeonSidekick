@@ -74,9 +74,9 @@ public static class VideoText
 
     /// <summary><c>/video</c>'s and the model's log line for where a file play goes (2026-11-13: born here, not inline).</summary>
     public static string FileRouteLogLine(string setting, string? name, string target, string? note) =>
-        $"Video files play in {setting}: {name} to {target}" + (note is null ? "." : " (" + note.Trim() + ")");
+        $"Video › Video player {setting}: {name} to {target}" + (note is null ? "." : " (" + note.Trim() + ")");
 
-    /// <summary>The menu hint for a <i>Video files play in</i> choice, with its fallback (2026-11-14, the review's #37: moved here from the setting).</summary>
+    /// <summary>The menu hint for a <i>Video › Video player</i> choice, with its fallback (2026-11-14, the review's #37: moved here from the setting).</summary>
     public static string PlayInHint(string name) => name switch
     {
         VideoFilesPlayIn.VideoWindow => "video files play in the app's video window, else in their default app",
@@ -163,7 +163,7 @@ public static class VideoText
     /// <summary>The note before a file play's answer when <c>webui-window</c> fell back to the window: the Web UI isn't serving. Pinned.</summary>
     public static readonly string WebUiOffFellBack = YouTubeText.FellBackToWindow(YouTubeText.WebUiNotServing, "video file");
 
-    /// <summary>The note when <c>webui-window</c> fell back to the window because <i>Web UI video controls</i> is off (no tab). Pinned.</summary>
+    /// <summary>The note when <c>webui-window</c> fell back to the window because <i>Web UI › Video controls</i> is off (no tab). Pinned.</summary>
     public static readonly string WebUiControlsOffFellBack = YouTubeText.FellBackToWindow(YouTubeText.WebUiControlsOff, "video file");
 
     /// <summary>

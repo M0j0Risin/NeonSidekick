@@ -13,7 +13,7 @@ public readonly record struct BrowserGo(Uri? Url, string? Refusal)
 /// The Browser window's address box (2026-10-13, the user's ask): what its text means. An address goes there — an http(s) URL, a bare
 /// <c>example.com/page</c> as https (<see cref="WebFetcher.ParseUrl"/>, the model's own rule), <c>localhost[:port]</c> as http, the
 /// blank page — a refused scheme (<c>file:</c>, <c>javascript:</c>, a Windows path, a registered protocol) is refused, and anything
-/// else is words, searched with the app's own <c>Web search method</c> (<see cref="SearchUrl"/>): DuckDuckGo's site, or the SearXNG
+/// else is words, searched with the app's own <c>Web › Search method</c> (<see cref="SearchUrl"/>): DuckDuckGo's site, or the SearXNG
 /// instance's results page when SearXNG is picked and its URL is set. The navigation filter (<see cref="BrowserPage.Allows"/>) still
 /// stands behind whatever this lets through. Pure; pinned.
 /// </summary>
@@ -58,7 +58,7 @@ public static class BrowserAddress
     }
 
     /// <summary>
-    /// The results page for <paramref name="words"/> under <paramref name="effective"/>'s <c>Web search method</c>: the SearXNG
+    /// The results page for <paramref name="words"/> under <paramref name="effective"/>'s <c>Web › Search method</c>: the SearXNG
     /// instance's (<see cref="SearxngSearch.PageUrl"/>) when <see cref="WebAccess.SearxngBase"/> names one, else DuckDuckGo's.
     /// </summary>
     public static Uri SearchUrl(AppSettingsData effective, string words)
@@ -76,7 +76,7 @@ public static class BrowserAddress
     }
 
     /// <summary>
-    /// The page the setting <c>Web browser home page</c> names (2026-10-13): a web address as the box reads one, else null — the blank
+    /// The page the setting <c>Web › Browser home page</c> names (2026-10-13): a web address as the box reads one, else null — the blank
     /// page, for an empty setting and for a hand-edited value that is no address (never searched: a home page is a place).
     /// </summary>
     public static Uri? Home(string? setting)

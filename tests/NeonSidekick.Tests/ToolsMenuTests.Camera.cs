@@ -19,7 +19,7 @@ public partial class ToolsMenuTests
         Assert.Equal(ToolsText.MenuIndex(ToolsText.PrintTabTitle) + 2, tab);   // the user's order since 2026-10-03 (after Ask from 2026-10-02); after Print on Media since 2026-10-09
         Assert.Equal(ToolsText.DevicesTabTitle, ToolsText.TabTitles[TabIndex(ToolsText.CameraTabTitle)]);
         Assert.Equal(
-            ["Camera tool", "Camera shutter", "Camera preview", "Camera device", "Camera resolution", "Camera output folder", "Camera keep in sessions", "Camera watch interval (s)", "Camera watch change (%)", "Camera watch unprompted", "Camera watch min gap (s)"],
+            ["Camera tool", "Shutter", "Preview", "Device", "Resolution", "Output folder", "Keep in sessions", "Watch interval (s)", "Watch change (%)", "Watch unprompted", "Watch min gap (s)"],
             SettingsMenu.ToolsTabFields[tab - 1].Select(SettingsMenu.FieldName));
         Assert.Equal([SettingsField.CameraTools, SettingsField.CameraKeepInSessions, SettingsField.CameraWatchUnprompted], SettingsMenu.ToolsTabFields[tab - 1].Where(SettingsMenu.IsToggle));
         Assert.DoesNotContain(SettingsMenu.ToolsTabFields[tab - 1], SettingsMenu.RefusedMidTurn);
@@ -38,9 +38,9 @@ public partial class ToolsMenuTests
         var (menu, pane, _) = PaneMenu();
         OpenCameraRow(0);                          // Camera tool: the on/off page, off under the cursor
         Push(Keys.Up, Keys.Enter);                 // on
-        Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Camera shutter: user → model
-        Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Camera preview: live → post
-        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Up, Keys.Enter);   // Camera resolution: 1280x720 → 640x480
+        Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Camera › Shutter: user → model
+        Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Camera › Preview: live → post
+        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Up, Keys.Enter);   // Camera › Resolution: 1280x720 → 640x480
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
@@ -126,9 +126,9 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal("", _settings.Current.CameraOutputFolder);
-        Assert.Contains("Camera output folder " + SettingsMenu.CameraOutputFolderError + "; keeping camera.", Output);
-        Assert.Contains("Camera output folder " + SettingsMenu.PictureFolderShared("ComfyUI output folder") + "; keeping ", Output);
-        Assert.Contains("  · Camera output folder: photos", Output);
+        Assert.Contains("Output folder " + SettingsMenu.CameraOutputFolderError + "; keeping camera.", Output);
+        Assert.Contains("Output folder " + SettingsMenu.PictureFolderShared("ComfyUI › Output folder") + "; keeping ", Output);   // its own row short, the other tab's by path (2026-12-12)
+        Assert.Contains("  · Output folder: photos", Output);
         pane.Dispose();
     }
 
@@ -154,8 +154,8 @@ public partial class ToolsMenuTests
         Assert.Equal(30, _settings.Current.CameraWatchSeconds);
         Assert.Equal(25, _settings.Current.CameraWatchThreshold);
         Assert.Equal(600, _settings.Current.CameraWatchMinGapSeconds);
-        Assert.Contains("Camera watch interval (s) " + SettingsMenu.CameraWatchSecondsRangeError + "; keeping 10.", Output);
-        Assert.Contains("Camera watch min gap (s) " + SettingsMenu.CameraWatchMinGapRangeError + "; keeping 120.", Output);
+        Assert.Contains("Watch interval (s) " + SettingsMenu.CameraWatchSecondsRangeError + "; keeping 10.", Output);
+        Assert.Contains("Watch min gap (s) " + SettingsMenu.CameraWatchMinGapRangeError + "; keeping 120.", Output);
         pane.Dispose();
     }
 

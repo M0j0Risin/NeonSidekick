@@ -38,16 +38,16 @@ public static class PdfText
         $"Error: the pictures come to over {mb.ToString(CultureInfo.InvariantCulture)} MB, too much for one PDF";
 
     public static string NeedsBrowser(string what) =>
-        $"Error: {what} needs Edge, Chrome or Brave to make a PDF of, and none was found; set Web browser path, or give Markdown, text or a picture instead";
+        $"Error: {what} needs Edge, Chrome or Brave to make a PDF of, and none was found; set Web › Browser path, or give Markdown, text or a picture instead";
 
     public static string NeedsBrowserByEngine(string what) =>
         $"Error: {what} needs the browser to make a PDF of, and PDF engine is printer; set PDF engine to auto or browser";
 
-    public const string NoBrowser = "Error: PDF engine is browser, and no Edge, Chrome or Brave was found; set Web browser path, or set PDF engine to auto";
+    public const string NoBrowser = "Error: PDF engine is browser, and no Edge, Chrome or Brave was found; set Web › Browser path, or set PDF engine to auto";
 
     public static string NoRoute(string printer) => OperatingSystem.IsMacOS()   // macOS, 2026-10-06: no printer route to offer there
-        ? "Error: no Edge, Chrome, Brave or Chromium was found in /Applications, so nothing can make the PDF; set Web browser path"
-        : $"Error: no browser was found and {printer} is not installed, so nothing can make the PDF; set Web browser path, or add {printer} in Windows' optional features";
+        ? "Error: no Edge, Chrome, Brave or Chromium was found in /Applications, so nothing can make the PDF; set Web › Browser path"
+        : $"Error: no browser was found and {printer} is not installed, so nothing can make the PDF; set Web › Browser path, or add {printer} in Windows' optional features";
 
     public static string NoPrinter(string printer) => OperatingSystem.IsMacOS()
         ? $"Error: PDF engine is printer, and {printer} needs Windows; set PDF engine to auto or browser"
@@ -141,8 +141,8 @@ public static class PdfText
 
     /// <summary>No browser to read with. Pinned.</summary>
     public static string NoBrowserToRead => OperatingSystem.IsMacOS()
-        ? "Error: reading a PDF needs Edge, Chrome, Brave or Chromium in /Applications, and none was found; set Web browser path"
-        : "Error: reading a PDF needs Edge, Chrome or Brave, and none was found; set Web browser path";
+        ? "Error: reading a PDF needs Edge, Chrome, Brave or Chromium in /Applications, and none was found; set Web › Browser path"
+        : "Error: reading a PDF needs Edge, Chrome or Brave, and none was found; set Web › Browser path";
 
     public static string NotAPdf(string path) => $"Error: '{path}' is not a PDF";
 
@@ -529,7 +529,7 @@ public static class PdfText
 
     /// <summary>A PDF over what one request may carry (gaps 18, 51), refused when it is pasted. Pinned.</summary>
     public static string TooBigToAttach(string name, long bytes, long cap) =>
-        $"{name} is {Web.WebText.Size(bytes)}; the line's pictures and PDFs may come to {Web.WebText.Size(cap)} (LLM max images (MB)), so it was left as its path";
+        $"{name} is {Web.WebText.Size(bytes)}; the line's pictures and PDFs may come to {Web.WebText.Size(cap)} (Model › Max images (MB)), so it was left as its path";
 
     /// <summary>A PDF over what the reader takes, pasted for a server sent its text alone (2026-10-20, review). Pinned.</summary>
     public static string TooBigToAttachAsText(string name, long bytes) =>
@@ -597,8 +597,8 @@ public static class PdfText
 
     /// <summary>No browser to edit with: pdf-lib runs in one whatever <c>PDF engine</c> says. Pinned.</summary>
     public static string NoBrowserToEdit => OperatingSystem.IsMacOS()
-        ? "Error: editing a PDF needs Edge, Chrome, Brave or Chromium in /Applications, and none was found; set Web browser path"
-        : "Error: editing a PDF needs Edge, Chrome or Brave, and none was found; set Web browser path";
+        ? "Error: editing a PDF needs Edge, Chrome, Brave or Chromium in /Applications, and none was found; set Web › Browser path"
+        : "Error: editing a PDF needs Edge, Chrome or Brave, and none was found; set Web › Browser path";
 
     public static string TooBigToEdit(string path) =>
         $"Error: '{path}' is over {(Web.BrowserPdfReader.MaxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture)} MB, too large to edit";

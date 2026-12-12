@@ -11,7 +11,7 @@ public sealed record ImageAttachment(string Path, byte[] Bytes, string MediaType
 {
     /// <summary>
     /// A picture off the camera (2026-10-02): the history marks its part so a stored session keeps a placeholder instead
-    /// unless <c>Camera keep in sessions</c> is on (<c>SessionHistory</c>).
+    /// unless <c>Camera › Keep in sessions</c> is on (<c>SessionHistory</c>).
     /// </summary>
     public bool Camera { get; init; }
 

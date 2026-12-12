@@ -9,7 +9,7 @@ public enum MonitorLayout
     Primary,
 }
 
-/// <summary>The layout in force, as the Layout tab marks it with ● and <c>/monitor list</c> heads with: extended, duplicated (a source shared), or one monitor alone.</summary>
+/// <summary>The layout in force, as the Layout tab marks it with ● and <c>/monitors list</c> heads with: extended, duplicated (a source shared), or one monitor alone.</summary>
 public enum MonitorArrangement
 {
     Extended,
@@ -65,7 +65,7 @@ public sealed record MonitorCaps(IReadOnlyList<byte> Inputs, bool Reported, stri
 /// <summary>
 /// The monitors connected to this PC (2026-10-23, the monitors plan): the layout through the CCD API and each monitor's input over DDC/CI.
 /// <see cref="WindowsMonitorSystem"/> on Windows; <c>FakeMonitorSystem</c> in the tests; none elsewhere (<c>Program</c> passes null: no 🖥️,
-/// no <c>/monitor</c>, no tools). Every call is synchronous and may block (a DDC/CI round trip; a capabilities read took 4.5 s on the
+/// no <c>/monitors</c>, no tools). Every call is synchronous and may block (a DDC/CI round trip; a capabilities read took 4.5 s on the
 /// XG27UQDMS), so callers go through <see cref="MonitorCalls"/>, never the screen's thread. Every call may throw <see cref="MonitorException"/>,
 /// whose message is the user's sentence. <paramref name="target"/> is <see cref="MonitorInfo.Target"/>.
 /// </summary>

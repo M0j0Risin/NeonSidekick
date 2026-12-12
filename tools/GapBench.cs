@@ -750,7 +750,7 @@ static partial class Patterns
         line.Length >= 23 && DateTime.TryParseExact(line[..23], "yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : null;
 
     /// <summary>
-    /// A clean audit pass's low changes (2026-11-17, Code audit low keeps streak): the pass line's count captured, its words the app's own in
+    /// A clean audit pass's low changes (2026-11-17, Plans › Low keeps streak): the pass line's count captured, its words the app's own in
     /// both numbers, so "1 change to the findings" never reads as one.
     /// </summary>
     public static readonly Regex AuditLight = CountedTail(
@@ -855,7 +855,7 @@ static partial class Patterns
             new("converged", PlanGapStop.Converged, Template.Build(AuditText.ConvergedNotice(Template.S1, Template.N1, Template.N2, Template.N3, Template.N3, pane: false))),
             new("converged, part read", PlanGapStop.Converged, Template.Build(AuditText.ConvergedNotice(Template.S1, Template.N1, Template.N2, Template.N3, Template.N4, pane: false))),
             new("converged, part read", PlanGapStop.Converged, Template.Build(AuditText.ConvergedNotice(Template.S1, Template.N1, Template.N2, Template.N3, Template.N4, pane: false, unread: Template.N5))),
-            // A streak low changes kept (2026-11-17, Code audit low keeps streak): its own words, never "nothing new" alone.
+            // A streak low changes kept (2026-11-17, Plans › Low keeps streak): its own words, never "nothing new" alone.
             new("converged", PlanGapStop.Converged, Template.Build(AuditText.ConvergedNotice(Template.S1, Template.N1, Template.N2, Template.N3, Template.N3, pane: false, light: true))),
             new("converged, part read", PlanGapStop.Converged, Template.Build(AuditText.ConvergedNotice(Template.S1, Template.N1, Template.N2, Template.N3, Template.N4, pane: false, light: true))),
             new("converged, part read", PlanGapStop.Converged, Template.Build(AuditText.ConvergedNotice(Template.S1, Template.N1, Template.N2, Template.N3, Template.N4, pane: false, unread: Template.N5, light: true))),
@@ -1053,7 +1053,7 @@ sealed class LogFacts
     public int? ShadowWouldConvergeAt { get; private set; }
     public string? LastShadowLine { get; private set; }
 
-    /// <summary>The audit's low changes that kept the streak (2026-11-17, Code audit low keeps streak), over every pass, and the passes that had some.</summary>
+    /// <summary>The audit's low changes that kept the streak (2026-11-17, Plans › Low keeps streak), over every pass, and the passes that had some.</summary>
     public int AuditLight { get; private set; }
     public int AuditLightPasses { get; private set; }
 

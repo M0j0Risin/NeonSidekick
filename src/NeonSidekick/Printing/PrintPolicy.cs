@@ -11,13 +11,13 @@ public enum PrintVerdict
     /// <summary>It prints only after the user's yes on the pane; nothing to ask (headless) is a no.</summary>
     Ask,
 
-    /// <summary>It does not print: <c>Print action policy</c> is <c>off</c>.</summary>
+    /// <summary>It does not print: <c>Print › Policy</c> is <c>off</c>.</summary>
     Refuse,
 }
 
 /// <summary>
 /// Whether the model may print (2026-09-28, the user's call: paper is spent, so "ask" by default): the setting
-/// <c>Print action policy</c> — <see cref="Off"/> (the model may list the printers, never print), <see cref="Ask"/> (the
+/// <c>Print › Policy</c> — <see cref="Off"/> (the model may list the printers, never print), <see cref="Ask"/> (the
 /// default: every <c>print_file</c> waits for the user's yes on the pane, which names the file, the printer, the pages and the
 /// copies) or <see cref="Allow"/> (it prints without asking) — <c>HaPolicy</c> in shape. <c>/print</c> is the user's own hand
 /// and is never judged. Pure.

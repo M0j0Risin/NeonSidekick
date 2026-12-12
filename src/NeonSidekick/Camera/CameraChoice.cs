@@ -1,7 +1,7 @@
 namespace NeonSidekick.Camera;
 
 /// <summary>
-/// How <c>Camera device</c> names a camera (2026-10-27, the review: of two cameras with one name, <c>/camera use 2</c> saved the name and the
+/// How <c>Camera › Device</c> names a camera (2026-10-27, the review: of two cameras with one name, <c>/camera use 2</c> saved the name and the
 /// next open took the first). A camera is saved by its name, which holds when the USB port changes; one of two with one name is saved as
 /// <c>name · id:…</c>, its id picking it out. An id that no longer lists (another port) falls back to the name, then to the first camera.
 /// </summary>
@@ -18,7 +18,7 @@ public static class CameraChoice
         return devices.Count(d => string.Equals(d.Name, device.Name, StringComparison.OrdinalIgnoreCase)) > 1;
     }
 
-    /// <summary>The value <c>Camera device</c> saves for <paramref name="device"/>: its name, or of twins its name and id.</summary>
+    /// <summary>The value <c>Camera › Device</c> saves for <paramref name="device"/>: its name, or of twins its name and id.</summary>
     public static string Saved(IReadOnlyList<CameraDevice> devices, CameraDevice device) =>
         HasTwin(devices, device) ? device.Name + IdMark + device.Id : device.Name;
 

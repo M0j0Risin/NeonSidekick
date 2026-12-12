@@ -209,6 +209,7 @@ public partial class SettingsMenuTests
     [Fact]
     public async Task Server_OnThePane_OnlyUncensoredModels_KeepsTheEmbeddedSection()
     {
+        using var yours = FixtureCatalog.AsYours();   // the uncensored builds are your catalog's since 2026-12-12
         _console.Profile.Width = 240;
         _console.Profile.Height = 40;
         var (menu, pane) = PaneMenu();

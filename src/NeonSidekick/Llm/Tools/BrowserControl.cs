@@ -819,7 +819,7 @@ public sealed class BrowserControl
         var events = await _hooks.Driver.TakeEventsAsync(cancellationToken).ConfigureAwait(false);
         foreach (string refused in events.Refused)
         {
-            sb.Append('\n').Append(BrowserControlText.Refused(UntrustedText.Fenced(refused), "Web browser network mode"));
+            sb.Append('\n').Append(BrowserControlText.Refused(UntrustedText.Fenced(refused), "Web › Browser network mode"));
         }
 
         if (events.DownloadsCancelled > 0)

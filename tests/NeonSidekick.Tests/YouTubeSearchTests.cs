@@ -305,7 +305,7 @@ public class YouTubeSearchTests
         Assert.Equal("https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=90s", YouTubeIds.WatchUrl("aqz-KE-bpKQ", 90.7));
     }
 
-    /// <summary>A playlist's page for a browser (2026-10-16, YouTube open links in): a video in it with its t=, from its start, at an entry (1-based in the link).</summary>
+    /// <summary>A playlist's page for a browser (2026-10-16, YouTube › Open links in): a video in it with its t=, from its start, at an entry (1-based in the link).</summary>
     [Fact]
     public void PlaylistWatchUrl_HasItsThreeForms()
     {

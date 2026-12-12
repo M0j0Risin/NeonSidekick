@@ -62,7 +62,7 @@ public enum PictureCommand
     ComfyInput,
 }
 
-/// <summary>The settings a menu edit reads (2026-10-04): <c>Image edit quality</c>, <c>Image edit metadata</c> and <c>Image edit mode</c>.</summary>
+/// <summary>The settings a menu edit reads (2026-10-04): <c>Image › Edit quality</c>, <c>Image › Keep metadata</c> and <c>Image › Edit mode</c>.</summary>
 public sealed record PictureEditSettings(int Quality, ImageMetadataPolicy Metadata, ImageEditMode Mode)
 {
     /// <summary>The defaults: quality 90, no metadata, beside the original.</summary>
@@ -93,7 +93,7 @@ public sealed record PictureEditOutcome(string? Written, string? Removed, bool R
 /// The edits behind the picture windows' right-click menu (2026-10-04, the user's ask: rotate and flip, the colour presets,
 /// resizes, conversions and a file-size cap on a thumbnail or the viewer's picture), each one fixed request through
 /// <see cref="ImageEditor"/> — the engine <c>image_edit</c> runs, so the two never disagree — on a full path the window already
-/// holds (a folder the chat resolved in the sandbox). Where the result goes is <c>Image edit mode</c>'s (the user's call, shared with
+/// holds (a folder the chat resolved in the sandbox). Where the result goes is <c>Image › Edit mode</c>'s (the user's call, shared with
 /// <c>image_edit</c>): <c>beside-original</c> writes <c>photo-edited.png</c> beside the source (<c>photo.jpg</c> for a conversion),
 /// <c>-2</c>, <c>-3</c> on a clash, never over a file; <c>overwrite-original</c> replaces the source in place, or for a conversion
 /// writes <c>photo.jpg</c> and deletes <c>photo.png</c>. No confirmation (the user's call). Every new file is written whole beside
@@ -164,7 +164,7 @@ public static class PictureActions
 
     /// <summary>
     /// <paramref name="command"/> run on the picture at <paramref name="full"/> under <paramref name="settings"/>: read, edited, written
-    /// as <c>Image edit mode</c> says. Never throws for a bad picture or a refused write: the outcome carries the error line.
+    /// as <c>Image › Edit mode</c> says. Never throws for a bad picture or a refused write: the outcome carries the error line.
     /// </summary>
     public static PictureEditOutcome Edit(string full, PictureCommand command, PictureEditSettings settings, CancellationToken cancellationToken = default)
     {
@@ -274,8 +274,8 @@ public static class PictureActions
         }
     }
 
-    // Strip metadata (2026-10-05): the lossless strip, whatever Image edit metadata says (taking it all out is the row's point),
-    // written as Image edit mode says — in place, or photo-edited.jpg beside it with the source's own extension.
+    // Strip metadata (2026-10-05): the lossless strip, whatever Image › Keep metadata says (taking it all out is the row's point),
+    // written as Image › Edit mode says — in place, or photo-edited.jpg beside it with the source's own extension.
     private static PictureEditOutcome Strip(string full, byte[] bytes, ImageInfo info, ImageEditMode mode)
     {
         string name = Path.GetFileName(full);

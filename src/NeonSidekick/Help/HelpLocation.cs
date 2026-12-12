@@ -13,7 +13,7 @@ public sealed record HelpPane(string Command, string Summary, IReadOnlyList<stri
 /// </summary>
 public sealed record HelpRow(SettingsField Field, string Pane, string Tab, string Label, string? Menu = null)
 {
-    /// <summary><c>/tools › Devices › Camera › Camera watch interval (s)</c> (<c>/tools › Camera › …</c> until 2026-10-09; Media for Devices until later on 2026-10-10). Pinned.</summary>
+    /// <summary><c>/tools › Devices › Camera › Watch interval (s)</c> (<c>/tools › Camera › …</c> until 2026-10-09; Media for Devices until later on 2026-10-10). Pinned.</summary>
     public string Path => Pane + HelpText.PathSeparator + Place + HelpText.PathSeparator + Label;
 
     /// <summary>The tab, and the menu on it when there is one: <c>Devices › Camera</c>.</summary>
@@ -103,7 +103,7 @@ internal static class HelpLocation
         for (int s = 0; s < SettingsMenu.StripTitles.Count; s++)
         {
             // A group's tabs (2026-10-10: Client, Servers and Voice; Client, Local, Frontier and Agents since 2026-12-06) name their tab as the menu on it, /tools' groups' shape;
-            // a plain tab (Botchat since 2026-12-07) names none: /settings › Botchat › Botchat camera.
+            // a plain tab would name none (Botchat from 2026-12-07 until 2026-12-12, under Agents since: /settings › Agents › Botchat › Botchat camera).
             var held = SettingsMenu.StripTabs[s];
             foreach (var tab in held)
             {

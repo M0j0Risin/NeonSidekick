@@ -187,7 +187,7 @@ internal sealed partial class ChatScreen
         }
 
         _settings.Update(mutate);
-        string setting = SettingsMenu.FieldName(field);
+        string setting = SettingsMenu.QualifiedName(field);
         _webUi.Notice(SettingsMenu.SavedNotice(field, _settings.Current, _settings.ProfileDirectory));
         DiagnosticLog.Info(WebUiCategory, WebUiText.QueueModeLogLine(setting, word, remote));
         _webUi.FlashPc(WebUiText.QueueModeFlash(setting, word));

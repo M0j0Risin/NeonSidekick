@@ -30,7 +30,7 @@ public enum NoticeTone
 /// The append-only transcript: what the user said, the assistant's streamed reply, and the
 /// notices, tool activity and diagnostics that land between them. Everything renders to the
 /// injected <see cref="IAnsiConsole"/>; nothing is ever repainted — except the reply in progress
-/// when it is <em>styled</em>: with the pane on the screen and <c>Transcript markdown</c> on, the
+/// when it is <em>styled</em>: with the pane on the screen and <c>Chat › Show markdown</c> on, the
 /// reply accumulates in the pane's live slot as a <see cref="ReplyBlock"/> (the whole text every
 /// time, the pane lays it out on its tick) and becomes transcript when it ends or a line-shaped
 /// write needs the flow (<see cref="ScreenPane.CommitLive"/>). The plain path streams tokens as
@@ -644,7 +644,7 @@ public sealed class TranscriptRenderer : INoticeSink
     private void FeedSummary() => Feed?.ToolSummary(ToolGroupText.Bare(_tally, _failed), _failed > 0);
 
     /// <summary>
-    /// A tool note's detail line (later still on 2026-09-24, <c>ComfyUI show prompts</c>): the same dim line behind the tools'
+    /// A tool note's detail line (later still on 2026-09-24, <c>ComfyUI › Show prompts</c>): the same dim line behind the tools'
     /// glyph, but whole — wrapped by the window, never cut at <see cref="ToolTextLimit"/> — since a prompt is read in full.
     /// </summary>
     public void ToolDetail(string text)
@@ -790,7 +790,7 @@ public sealed class TranscriptRenderer : INoticeSink
     }
 
     /// <summary>
-    /// Pictures for the Web UI's page alone (later on 2026-10-14): what the PC does not draw — <c>Transcript thumbnails</c> <c>off</c>, a picture the
+    /// Pictures for the Web UI's page alone (later on 2026-10-14): what the PC does not draw — <c>Chat › Show thumbnails</c> <c>off</c>, a picture the
     /// terminal's codecs refused — the page still offers. Nothing at the PC; the entry's seq, or null with no feed or no id.
     /// </summary>
     public long? WebOnlyPictures(IReadOnlyList<int> ids)

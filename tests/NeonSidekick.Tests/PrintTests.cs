@@ -534,7 +534,7 @@ public sealed class PrintTests : IDisposable
 
         string text = (string)(await new ListPrintersTool(_print).InvokeAsync(new AIFunctionArguments()))!;
 
-        Assert.Equal("3 printers\n- Office Laser (" + PrintText.DefaultMark + ")\n- Office Color (Print default printer)\n- Microsoft Print to PDF", text);
+        Assert.Equal("3 printers\n- Office Laser (" + PrintText.DefaultMark + ")\n- Office Color (Print › Default printer)\n- Microsoft Print to PDF", text);
         Assert.Equal("3 printers", PrintText.Note(text));
         Assert.Equal(OperatingSystem.IsMacOS() ? PrintText.MacNoPrinters : PrintText.NoPrinters, PrintText.PrinterList([], null));
     }

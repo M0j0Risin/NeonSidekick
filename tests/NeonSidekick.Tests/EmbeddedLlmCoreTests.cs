@@ -2,6 +2,8 @@ using NeonSidekick.Llm;
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.Speech;
 
+using NeonSidekick.Tests.Fakes;
+
 namespace NeonSidekick.Tests;
 
 /// <summary>
@@ -59,24 +61,23 @@ public class EmbeddedLlmCoreTests
     // ── The catalog ─────────────────────────────────────────────────────────
 
     [Fact]
-    public void TheCatalog_IsTheUsersFifty_InOrder_PinnedToACommit()
+    public void TheCatalog_IsTheUsersThirtyEight_InOrder_PinnedToACommit()
     {
         // Alphabetical by name, so each model's builds sit together (2026-09-29, the user's call); one name's builds by size.
         // The eleven of the morning, then the 26B A4B and 31B builds and the Qwens of later that day (the user's picks), then
         // esatapedico's NVFP4 tiers, in their size order (which is their tiers' order); Unsloth's Muse Glimmer 30B pair on 2026-09-30;
-        // the E2B's and E4B's Q5/Q6/Q8/BF16 builds on 2026-10-05; TrevorJS's Muse Glimmer on 2026-11-06.
+        // the E2B's and E4B's Q5/Q6/Q8/BF16 builds on 2026-10-05. The uncensored builds (HauhauCS's, TrevorJS's Muse Glimmer) left on 2026-12-12
+        // (the user's ask: /hf installs them); the fifty until then.
         Assert.Equal(
-            ["gemma-4-12b", "gemma-4-12b-q5", "gemma-4-12b-q6", "gemma-4-12b-bf16", "gemma-4-12b-qat", "gemma-4-12b-qat-uncensored",
-             "gemma-4-26b-a4b", "gemma-4-26b-a4b-q5", "gemma-4-26b-a4b-q6", "gemma-4-26b-a4b-qat", "gemma-4-26b-a4b-qat-uncensored",
-             "gemma-4-26b-a4b-uncensored", "gemma-4-26b-a4b-uncensored-q5", "gemma-4-26b-a4b-uncensored-q6",
-             "gemma-4-31b", "gemma-4-31b-q5", "gemma-4-31b-qat", "gemma-4-31b-qat-uncensored",
-             "gemma-4-e2b", "gemma-4-e2b-q5", "gemma-4-e2b-q6", "gemma-4-e2b-q8", "gemma-4-e2b-bf16", "gemma-4-e2b-uncensored",
-             "gemma-4-e4b", "gemma-4-e4b-q5", "gemma-4-e4b-q6", "gemma-4-e4b-q8", "gemma-4-e4b-bf16", "gemma-4-e4b-qat", "gemma-4-e4b-uncensored",
-             "muse-glimmer-30b", "muse-glimmer-30b-q5", "muse-glimmer-30b-uncensored",
-             "qwen3.6-35b-a3b", "qwen3.6-35b-a3b-q5", "qwen3.6-35b-a3b-uncensored",
+            ["gemma-4-12b", "gemma-4-12b-q5", "gemma-4-12b-q6", "gemma-4-12b-bf16", "gemma-4-12b-qat",
+             "gemma-4-26b-a4b", "gemma-4-26b-a4b-q5", "gemma-4-26b-a4b-q6", "gemma-4-26b-a4b-qat",
+             "gemma-4-31b", "gemma-4-31b-q5", "gemma-4-31b-qat",
+             "gemma-4-e2b", "gemma-4-e2b-q5", "gemma-4-e2b-q6", "gemma-4-e2b-q8", "gemma-4-e2b-bf16",
+             "gemma-4-e4b", "gemma-4-e4b-q5", "gemma-4-e4b-q6", "gemma-4-e4b-q8", "gemma-4-e4b-bf16", "gemma-4-e4b-qat",
+             "muse-glimmer-30b", "muse-glimmer-30b-q5",
+             "qwen3.6-35b-a3b", "qwen3.6-35b-a3b-q5",
              "qwen3.8-27b", "qwen3.8-27b-q5", "qwen3.8-27b-q6",
-             "qwen3.8-27b-nvfp4-very-low", "qwen3.8-27b-nvfp4-compact-low", "qwen3.8-27b-nvfp4-low", "qwen3.8-27b-nvfp4-medium", "qwen3.8-27b-nvfp4-mid-high", "qwen3.8-27b-nvfp4-high", "qwen3.8-27b-nvfp4-very-high", "qwen3.8-27b-nvfp4-highest",
-             "qwen3.8-27b-uncensored", "qwen3.8-27b-uncensored-q5"],
+             "qwen3.8-27b-nvfp4-very-low", "qwen3.8-27b-nvfp4-compact-low", "qwen3.8-27b-nvfp4-low", "qwen3.8-27b-nvfp4-medium", "qwen3.8-27b-nvfp4-mid-high", "qwen3.8-27b-nvfp4-high", "qwen3.8-27b-nvfp4-very-high", "qwen3.8-27b-nvfp4-highest"],
             EmbeddedModelCatalog.Models.Select(m => m.Id));
         foreach (var name in EmbeddedModelCatalog.Models.GroupBy(m => m.Display))
         {
@@ -100,17 +101,15 @@ public class EmbeddedLlmCoreTests
 
         string[] qatBalanced = ["gemma-4-12b-qat-uncensored", "gemma-4-26b-a4b-qat-uncensored", "gemma-4-31b-qat-uncensored"];
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Id.StartsWith("gemma-4-", StringComparison.Ordinal) && !qatBalanced.Contains(m.Id)), m => Assert.Equal(new EmbeddedSampling(1.0, 0.95, 64), m.Sampling));
-        Assert.All(qatBalanced, id => Assert.Equal(new EmbeddedSampling(0.6, 0.9, 64), EmbeddedModelCatalog.Find(id)!.Sampling));   // HauhauCS QAT Balanced's cards
+        Assert.All(qatBalanced, id => Assert.Null(EmbeddedModelCatalog.Find(id)));   // HauhauCS's QAT Balanced builds and their card left on 2026-12-12 (the user's ask); 0.6/0.9/64 until then
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Id.StartsWith("qwen", StringComparison.Ordinal)), m => Assert.Equal(new EmbeddedSampling(1.0, 0.95, 20), m.Sampling));   // Qwen's "thinking, general"
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Id.StartsWith("muse-", StringComparison.Ordinal)), m => Assert.Equal(new EmbeddedSampling(1.0, 0.95, 64), m.Sampling));   // Meta's card
         Assert.Null(EmbeddedModelCatalog.Find("qwen3.8-9b"));   // left the catalog (2026-09-29, the user's call); the 27B came back later that day
 
         // MTP (2026-09-29, "using the drafters where available"): a drafter per Gemma 4 repository that ships one, the
-        // Qwen3.8 builds' head in their weights, nothing for the Aggressive E2B/E4B, the 26B A4B Balanced or Qwen3.6.
-        Assert.Equal(
-            ["gemma-4-26b-a4b-uncensored", "gemma-4-26b-a4b-uncensored-q5", "gemma-4-26b-a4b-uncensored-q6", "gemma-4-e2b-uncensored", "gemma-4-e4b-uncensored", "muse-glimmer-30b-uncensored", "qwen3.6-35b-a3b", "qwen3.6-35b-a3b-q5", "qwen3.6-35b-a3b-uncensored"],
-            EmbeddedModelCatalog.Models.Where(m => !m.HasMtp).Select(m => m.Id));
-        Assert.Equal(["qwen3.8-27b", "qwen3.8-27b-q5", "qwen3.8-27b-q6", "qwen3.8-27b-nvfp4-very-low", "qwen3.8-27b-nvfp4-compact-low", "qwen3.8-27b-nvfp4-low", "qwen3.8-27b-nvfp4-medium", "qwen3.8-27b-nvfp4-mid-high", "qwen3.8-27b-nvfp4-high", "qwen3.8-27b-nvfp4-very-high", "qwen3.8-27b-nvfp4-highest", "qwen3.8-27b-uncensored", "qwen3.8-27b-uncensored-q5"], EmbeddedModelCatalog.Models.Where(m => m.MtpHead).Select(m => m.Id));
+        // Qwen3.8 builds' head in their weights, nothing for Qwen3.6 (nor, until they left on 2026-12-12, the uncensored ones without).
+        Assert.Equal(["qwen3.6-35b-a3b", "qwen3.6-35b-a3b-q5"], EmbeddedModelCatalog.Models.Where(m => !m.HasMtp).Select(m => m.Id));
+        Assert.Equal(["qwen3.8-27b", "qwen3.8-27b-q5", "qwen3.8-27b-q6", "qwen3.8-27b-nvfp4-very-low", "qwen3.8-27b-nvfp4-compact-low", "qwen3.8-27b-nvfp4-low", "qwen3.8-27b-nvfp4-medium", "qwen3.8-27b-nvfp4-mid-high", "qwen3.8-27b-nvfp4-high", "qwen3.8-27b-nvfp4-very-high", "qwen3.8-27b-nvfp4-highest"], EmbeddedModelCatalog.Models.Where(m => m.MtpHead).Select(m => m.Id));
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.MtpHead), m => Assert.Null(m.Drafter));   // one or the other
         foreach (var model in EmbeddedModelCatalog.Models.Where(m => m.Drafter is not null && m.Draft == DraftKind.Mtp))
         {
@@ -143,18 +142,18 @@ public class EmbeddedLlmCoreTests
         Assert.Equal(4_215_695_776L + 990_372_672L + 59_678_016L, EmbeddedModelCatalog.TotalBytes(e4b));   // the drafter counts (2026-09-29)
         Assert.Equal("5.3 GB", ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(e4b)));
 
-        var uncensored = EmbeddedModelCatalog.Find("gemma-4-e4b-uncensored")!;
+        var uncensored = FixtureCatalog.Model("gemma-4-e4b-uncensored");   // a fixture since 2026-12-12, as an /hf install would be
         Assert.Equal("https://huggingface.co/HauhauCS/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive/resolve/45b6a334b4bcd1d7f37179df58b3b1d66a184e5d/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf", EmbeddedModelCatalog.Url(uncensored, uncensored.Model).AbsoluteUri);
         Assert.Equal("Q4_K_P", uncensored.Quant);
         Assert.Equal("6.4 GB", ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(uncensored)));
 
         // The ones of later on 2026-09-29, the 12B's three more builds last, each with its drafter.
         Assert.Equal(["6.2 GB", "8 GB", "7.1 GB", "7.8 GB", "9.2 GB", "11.3 GB", "24.5 GB"],
-            new[] { "gemma-4-e4b", "gemma-4-12b", "gemma-4-12b-qat", "gemma-4-12b-qat-uncensored", "gemma-4-12b-q5", "gemma-4-12b-q6", "gemma-4-12b-bf16" }.Select(id => ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(EmbeddedModelCatalog.Find(id)!))));
+            new[] { "gemma-4-e4b", "gemma-4-12b", "gemma-4-12b-qat", "gemma-4-12b-qat-uncensored", "gemma-4-12b-q5", "gemma-4-12b-q6", "gemma-4-12b-bf16" }.Select(id => ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(EmbeddedModelCatalog.Find(id, FixtureCatalog.WithBuiltIns)!))));
         // The big ones of later still: the 26B A4B and 31B with drafters, the 26B A4B Balanced and the Qwens without a file.
         Assert.Equal(["18.7 GB", "15.7 GB", "18.2 GB", "18.1 GB", "20.5 GB", "20.2 GB", "23.3 GB", "24.3 GB", "18.5 GB", "18.9 GB"],
-            new[] { "gemma-4-26b-a4b", "gemma-4-26b-a4b-qat", "gemma-4-26b-a4b-qat-uncensored", "gemma-4-26b-a4b-uncensored", "gemma-4-31b", "gemma-4-31b-qat-uncensored", "qwen3.6-35b-a3b", "qwen3.6-35b-a3b-uncensored", "qwen3.8-27b", "qwen3.8-27b-uncensored" }.Select(id => ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(EmbeddedModelCatalog.Find(id)!))));
-        var qwen = EmbeddedModelCatalog.Find("qwen3.8-27b-uncensored")!;
+            new[] { "gemma-4-26b-a4b", "gemma-4-26b-a4b-qat", "gemma-4-26b-a4b-qat-uncensored", "gemma-4-26b-a4b-uncensored", "gemma-4-31b", "gemma-4-31b-qat-uncensored", "qwen3.6-35b-a3b", "qwen3.6-35b-a3b-uncensored", "qwen3.8-27b", "qwen3.8-27b-uncensored" }.Select(id => ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(EmbeddedModelCatalog.Find(id, FixtureCatalog.WithBuiltIns)!))));
+        var qwen = FixtureCatalog.Model("qwen3.8-27b-uncensored");
         Assert.Equal("https://huggingface.co/HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF/resolve/993a5971fda8f30dd1b7eb2654792ba4415c7460/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf", EmbeddedModelCatalog.Url(qwen, qwen.Model).AbsoluteUri);
         // esatapedico's NVFP4 tiers (later still): the repository's tier word as the quant, one shared BF16 projector.
         Assert.Equal(["15.8 GB", "17.3 GB", "24.1 GB"],
@@ -164,10 +163,10 @@ public class EmbeddedLlmCoreTests
         Assert.Equal("https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/resolve/eabbe50f64837c4056ecd62f6348e0a0a2c572bb/Qwen3.8-27B-NVFP4-MTP-COMPACT-LOW.gguf", EmbeddedModelCatalog.Url(nvfp4, nvfp4.Model).AbsoluteUri);
         Assert.Equal("https://huggingface.co/esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/resolve/eabbe50f64837c4056ecd62f6348e0a0a2c572bb/mmproj-BF16.gguf", EmbeddedModelCatalog.Url(nvfp4, nvfp4.Mmproj!).AbsoluteUri);
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Repository == nvfp4.Repository), m => Assert.Equal(nvfp4.Mmproj, m.Mmproj));
-        var gemma31 = EmbeddedModelCatalog.Find("gemma-4-31b-qat-uncensored")!;
+        var gemma31 = FixtureCatalog.Model("gemma-4-31b-qat-uncensored");
         Assert.Equal("https://huggingface.co/HauhauCS/Gemma4-31B-QAT-Uncensored-HauhauCS-Balanced-MTP/resolve/9654466e82d83f5ebfe1518a369bc5900873abb1/mtp-gemma-4-31B-it.gguf", EmbeddedModelCatalog.Url(gemma31, gemma31.Drafter!).AbsoluteUri);
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Repository == "unsloth/gemma-4-26B-A4B-it-GGUF"), m => Assert.Equal(EmbeddedModelCatalog.Find("gemma-4-26b-a4b")!.Drafter, m.Drafter));   // one repository, one drafter
-        var balanced = EmbeddedModelCatalog.Find("gemma-4-12b-qat-uncensored")!;
+        var balanced = FixtureCatalog.Model("gemma-4-12b-qat-uncensored");
         Assert.Equal("https://huggingface.co/HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced/resolve/ae8045ac2bd216293ca49a3065da2c942dde4b68/mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf", EmbeddedModelCatalog.Url(balanced, balanced.Mmproj!).AbsoluteUri);
         var bf16 = EmbeddedModelCatalog.Find("gemma-4-12b-bf16")!;
         Assert.Equal("https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/resolve/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-BF16.gguf", EmbeddedModelCatalog.Url(bf16, bf16.Model).AbsoluteUri);
@@ -187,7 +186,7 @@ public class EmbeddedLlmCoreTests
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.Repository == muse.Repository), m => Assert.Equal((muse.Mmproj, muse.Drafter), (m.Mmproj, m.Drafter)));   // one repository, one projector and drafter
 
         // TrevorJS's uncensored Muse Glimmer (2026-11-06): its own repository's weights and F16 projector, no drafter.
-        var museUncensored = EmbeddedModelCatalog.Find("muse-glimmer-30b-uncensored")!;
+        var museUncensored = FixtureCatalog.Model("muse-glimmer-30b-uncensored");
         const string trevorBase = "https://huggingface.co/TrevorJS/Muse-Glimmer-30B-uncensored-GGUF/resolve/ce4ff13f8b7794f558f5655a17fdefae19fa0200/";
         Assert.Equal(trevorBase + "Muse-Glimmer-30B-abliterated-s1.0-Q4_K_M.gguf", EmbeddedModelCatalog.Url(museUncensored, museUncensored.Model).AbsoluteUri);
         Assert.Equal(trevorBase + "mmproj-Muse-Glimmer-30B-abliterated-s1.0-F16.gguf", EmbeddedModelCatalog.Url(museUncensored, museUncensored.Mmproj!).AbsoluteUri);
@@ -222,13 +221,13 @@ public class EmbeddedLlmCoreTests
     {
         string dir = Path.Combine("C:", "home", "models", "llm");
         var weightsPaths = EmbeddedModelCatalog.Models.Select(m => EmbeddedModelCatalog.WeightsSpec(dir, m).Path).ToList();
-        Assert.Equal(50, weightsPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(38, weightsPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());   // 50 until the uncensored builds left (2026-12-12)
         var shared = EmbeddedModelCatalog.Models
             .SelectMany(m => new[] { (m.Mmproj!, EmbeddedModelCatalog.MmprojSpec(dir, m)!.Path), (m.Drafter, EmbeddedModelCatalog.DrafterSpec(dir, m)?.Path) })
             .Where(f => f.Item1 is not null)
             .Select(f => (Sha: f.Item1!.Sha256, Path: f.Item2!))
             .ToList();
-        Assert.Equal(50 + 28, shared.Count);   // the projectors and the 28 drafters (Muse Glimmer's two DFlash ones since 2026-09-30, the E2B's and E4B's eight more builds' since 2026-10-05)
+        Assert.Equal(38 + 25, shared.Count);   // the projectors and the 25 drafters (50 + 28 until the uncensored builds left, 2026-12-12) (Muse Glimmer's two DFlash ones since 2026-09-30, the E2B's and E4B's eight more builds' since 2026-10-05)
         Assert.All(shared, f => Assert.StartsWith(EmbeddedModelCatalog.SharedFolder(dir) + Path.DirectorySeparatorChar, f.Path, StringComparison.Ordinal));
         int files = shared.Select(f => f.Sha).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         Assert.Equal(files, shared.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());   // a path per file, and a file per path
@@ -1114,7 +1113,7 @@ public class EmbeddedLlmCoreTests
     {
         var spill = new VramSpill(0, 41, 288);
         const string Head = "it spilled about 288 MiB of shared GPU memory into system RAM, and Embedded VRAM only is on; ";
-        const string Tail = "close what else uses the GPU (with LLM one local model off, the app's own models count), or pick a smaller model";
+        const string Tail = "close what else uses the GPU (with Model › One local model off, the app's own models count), or pick a smaller model";
         Assert.Equal(Head + "lower Embedded VRAM budget (%) to 94 (it's 95), " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 95, 95, 94)));
         Assert.Equal(Head + "set Embedded VRAM budget (%) to 95, " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 0, 0, 95)));
         Assert.Equal(Head + "lower Embedded context length or set it to 0 (fit), " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(false, 95, 95, null)));
@@ -1198,7 +1197,7 @@ public class EmbeddedLlmCoreTests
         Assert.Equal("🦙 loading Gemma 4 E2B", EmbeddedLlmText.LoadingLabel(e2b));
 
         // Embedded VRAM only's refusals (2026-10-01): what spilled, then what to lower.
-        const string Advice = "set Embedded context length to 0 (fit) or lower it, lower Embedded VRAM budget (%), close what else uses the GPU (with LLM one local model off, the app's own models count), or pick a smaller model";
+        const string Advice = "set Embedded context length to 0 (fit) or lower it, lower Embedded VRAM budget (%), close what else uses the GPU (with Model › One local model off, the app's own models count), or pick a smaller model";
         Assert.Equal("it spilled about 527 MiB of shared GPU memory into system RAM, and Embedded VRAM only is on; " + Advice, EmbeddedLlmText.VramSpilled(new VramSpill(0, 66, 527)));
         Assert.Equal("it spilled 15 of 66 layers and about 40 MiB of shared GPU memory into system RAM, and Embedded VRAM only is on; " + Advice, EmbeddedLlmText.VramSpilled(new VramSpill(15, 66, 40)));
         Assert.Equal("it does not fit in VRAM with every layer on the GPU, and Embedded VRAM only is on; " + Advice, EmbeddedLlmText.VramDidNotFit);

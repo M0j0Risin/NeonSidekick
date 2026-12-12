@@ -9,7 +9,7 @@ namespace NeonSidekick.Shell;
 /// keys, read by the app itself from your global git files (<c>Git.GitGlobalConfig</c>, outside the container) and written as a small config in the container's own folder, so aliases,
 /// credential helpers, <c>url.…insteadOf</c> rewrites (which may hold a token) and includes never reach an isolated command. The list:
 /// <see cref="Keys"/> and <c>core.excludesFile</c>, whose file is copied in (without it, <c>git status</c> shows what you ignore and a
-/// <c>git add -A</c> commits it). A name or email set nowhere falls back to <i>GitLib user name</i> and <i>GitLib user email</i>.
+/// <c>git add -A</c> commits it). A name or email set nowhere falls back to <i>Git › User name</i> and <i>Git › User email</i>.
 /// The command gets <c>GIT_CONFIG_GLOBAL</c> at the small config (a global one: a repository's own <c>user.email</c> still wins, which the
 /// <c>GIT_AUTHOR_*</c> variables wouldn't allow) and <c>XDG_CONFIG_HOME</c> at an empty folder, so git doesn't warn about
 /// <c>~/.config/git</c>. Nothing in your user folder changes; a <c>git config --global</c> inside writes the small config, which the next

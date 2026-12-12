@@ -4,7 +4,7 @@ namespace NeonSidekick.Llm.Anthropic;
 
 /// <summary>
 /// How one Claude model takes thinking (2026-09-27). The families differ in ways that 400 a request, so the five
-/// <c>LLM reasoning</c> levels are shaped per model id rather than sent as one field:
+/// <c>Model › Reasoning</c> levels are shaped per model id rather than sent as one field:
 /// <list type="bullet">
 /// <item><see cref="ThinkingFamily.Adaptive"/> (Opus 4.6 on, Sonnet 4.6 on, Fable, Mythos): <c>thinking: adaptive</c>
 /// and <c>output_config.effort</c>. <c>budget_tokens</c> is refused on most of them.</item>

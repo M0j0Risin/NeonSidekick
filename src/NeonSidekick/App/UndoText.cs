@@ -34,7 +34,7 @@ public static class UndoText
     public const string NothingToUndo = "(" + NoticeGlyphs.Rewind + "nothing to undo: no turn of this conversation changed files)";
 
     /// <summary><see cref="NothingToUndo"/>, naming the setting while it is off.</summary>
-    public static string NothingNotice(bool off) => off ? NothingToUndo[..^1] + "; File checkpoints is off in /tools › Files › File)" : NothingToUndo;
+    public static string NothingNotice(bool off) => off ? NothingToUndo[..^1] + "; File › Checkpoints is off in /tools › Files)" : NothingToUndo;
 
     /// <summary>Stamped turns whose file checkpoints are all gone.</summary>
     public const string NoLongerKept = "(" + NoticeGlyphs.Rewind + "the files of those turns are no longer kept: cleared by age or size, or purged)";

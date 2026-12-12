@@ -598,7 +598,7 @@ public class PlanGapLoopTests : IDisposable
     [Fact]
     public void LightChanges_KeepTheStreak_AndAreCountedInThePassRecord()
     {
-        // 2026-11-17, phase 3 (Code audit low keeps streak): a clean report's light changes are never gaps, so the streak, the stall check and the
+        // 2026-11-17, phase 3 (Plans › Low keeps streak): a clean report's light changes are never gaps, so the streak, the stall check and the
         // confirmations read them as clean; the pass's record counts them, and the next pass reads them as LastLight.
         var loop = new PlanGapLoop(PlanReviewer.Model, 5, 3);
         loop.BeginPass("a");

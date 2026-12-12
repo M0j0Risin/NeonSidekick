@@ -9,7 +9,7 @@ namespace NeonSidekick.App;
 /// Timers that send a prompt when they end (2026-11-29, the user's ask: <c>/timer 20m pasta -- tell me how to drain it</c>, any slash
 /// command allowed as the prompt; <c>/timer</c> only, never the model's <c>start_timer</c>). The prompt is checked when it's set (empty, a
 /// stopwatch, an unknown command, a command the page may not run); when the timer ends its alert says what is sent and the line goes by
-/// <c>Timer command priority</c> (the idle line, or the queue as a typed line) and, during a run, <c>Timer loop priority</c> (held until the
+/// <c>Timers › Command priority</c> (the idle line, or the queue as a typed line) and, during a run, <c>Timers › Loop priority</c> (held until the
 /// run ends, or delivered at once). A prompt set under another profile, or in a private conversation that has ended, is never sent.
 /// </summary>
 internal sealed partial class ChatScreen

@@ -389,6 +389,29 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("Delete ", output, StringComparison.Ordinal);   // no delete question
     }
 
+    /// <summary>
+    /// The Prompt tab's edit buttons (2026-12-12, the user's ask: /sys folded into /usage): ✏️ persona, ✏️ rules and ✏️ voice on its strip, the hint naming
+    /// their keys; Alt+P opens persona.md in the editor (its created line through the visit's sink) and the pane comes back on Automata › Prompt.
+    /// </summary>
+    [Fact]
+    public async Task PromptTab_EditButtons_OpenTheFile_AndThePaneComesBack()
+    {
+        BenchPane();
+        StepsWhenIdle(Line("/usage prompt"), Key(Keys.Alt(UsageText.PromptPersonaKey)), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.PromptPersonaButton, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.PromptRulesButton, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.PromptVoiceButton, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.PromptEditKeys, output, StringComparison.Ordinal);
+        Assert.Contains(Path.Combine(_settings.ProfileDirectory, NeonSidekick.Llm.PersonaFile.FileName), _openedFiles);
+        Assert.Contains(ChatScreen.PersonaCreatedNotice, output, StringComparison.Ordinal);
+        int created = output.IndexOf(ChatScreen.PersonaCreatedNotice, StringComparison.Ordinal);
+        Assert.Contains(UsageText.PromptPersonaButton, output[created..], StringComparison.Ordinal);   // the pane again after the edit
+        Assert.Empty(_chat.Requests);
+    }
+
     /// <summary>Esc on the run picker is back on the Bench tab, nothing run.</summary>
     [Fact]
     public async Task BenchTab_RunPicker_Esc_IsBackOnBench_NothingRuns()

@@ -23,7 +23,7 @@ public enum CameraVerb
 
     /// <summary>
     /// <c>/camera purge</c> (2026-10-18, the user's ask: <c>/comfy purge</c>'s twin): everything in the Camera output folder, after a yes, to the
-    /// Recycle bin under <c>File deletes to Recycle bin</c>, else for good. Waits for the idle line under a reply.
+    /// Recycle bin under <c>File › Delete to Recycle bin</c>, else for good. Waits for the idle line under a reply.
     /// </summary>
     Purge,
 
@@ -151,7 +151,7 @@ public static class CameraCommand
     /// <summary>
     /// <see cref="Complete(string)"/> with the cameras after <c>use </c> (2026-10-27, the completion survey) from the last device list read
     /// (<see cref="CameraSession.Last"/>; null, nothing): <c>use &lt;name&gt;</c> noted by its number, and <c>chosen</c> for the one in use
-    /// (<paramref name="chosen"/>, <c>Camera device</c>, as <see cref="CameraSession.Choose"/> reads it). Two of one name go by number, since
+    /// (<paramref name="chosen"/>, <c>Camera › Device</c>, as <see cref="CameraSession.Choose"/> reads it). Two of one name go by number, since
     /// <see cref="Find"/> would take the first by name. Pure.
     /// </summary>
     public static IReadOnlyList<CompletionItem> Complete(string argText, IReadOnlyList<CameraDevice>? devices, string? chosen)

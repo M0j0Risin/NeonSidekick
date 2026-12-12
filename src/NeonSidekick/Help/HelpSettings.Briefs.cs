@@ -39,7 +39,7 @@ public static partial class HelpSettings
         SettingsField.PastePreviewLines => "Lines of a long paste shown dimmed under its [Pasted text #n] placeholder (0–200; 0 = the placeholder alone).",
         SettingsField.TranscriptMarkdown => "Renders replies as Markdown, with syntax-highlighted code blocks. Off shows replies as plain text.",
         SettingsField.TranscriptCommandOutput => "Streams a running command's last lines, folded when it ends; /process shows them too.",
-        SettingsField.LlmShowThinking => "Streams a reasoning model's thinking as a dim block that folds away when the answer starts. Needs Transcript markdown.",
+        SettingsField.LlmShowThinking => "Streams a reasoning model's thinking as a dim block that folds away when the answer starts. Needs Show markdown.",
         SettingsField.TranscriptThumbnails => "Thumbnails in the transcript of pictures you send, fetch, make or draw, from tiny (32×8 cells) to fullsize; off shows none. /view and the 📹 camera chip show theirs either way.",
         SettingsField.ReplyFooter => "Adds a dim line under each reply with its time, tokens, speed, tool calls and model.",
         SettingsField.WebFooter => "Adds a dim 📚 line under a reply listing the pages and files it read and its searches.",
@@ -58,7 +58,7 @@ public static partial class HelpSettings
         SettingsField.SessionShowName => "Which session titles show above the input row: all, model-written (only names the model wrote or you typed) or none.",
         SettingsField.SessionTabTitle => "The terminal tab's title: the profile, the profile and the session's name, or the session's name.",
 
-        // /settings › Botchat (a root tab since 2026-12-07)
+        // /settings › Agents › Botchat (a root tab from 2026-12-07 until 2026-12-12)
         SettingsField.BotChatLlmMode => "Whose server, model and reasoning the bots use. single: this profile's, for every bot. multi: each bot's own profile's.",
         SettingsField.BotChatMultiEmbedded => "With Servers on multi, a bot whose profile names another embedded model: parent-server uses the running model; multi-server starts an extra server for it (more memory).",
         SettingsField.BotChatMultiEmbeddedKill => "Stops the extra embedded servers when the botchat ends. Off keeps them running for later botchats until /botchat --kill, the idle unload, or you quit.",
@@ -77,7 +77,7 @@ public static partial class HelpSettings
         SettingsField.BotChatRecentContext => "Gives every bot the last 10 messages of this chat from when /botchat began, so the topic can build on them. Off, the bots know the topic alone.",
 
         // /settings › Client › Web UI
-        SettingsField.WebUi => "Hosts the Web UI: a browser on your phone or another computer shows the chat live, sends messages and answers the app's questions. /webui shows the sign-in link.",
+        SettingsField.WebUi => "Hosts the Web UI: a browser on your phone or another computer shows the chat live, sends messages and answers the app's questions. Only you control it, never the model. /webui shows the sign-in link.",
         SettingsField.WebUiPort => "The TCP port the Web UI listens on (1024–65535). Changing it signs browsers out; run tailscale serve again if you use it.",
         SettingsField.WebUiReach => "Who can reach the Web UI: local (this computer, and a proxy on it such as Tailscale Serve) or lan (your home network and tailnet). Browsers still need the sign-in link.",
         SettingsField.WebUiHttpsAddress => "The https address /webui offers first: auto finds Tailscale Serve's, off hides it, or type your own proxy's. Its link holds the sign-in token, so type only an address that reaches this computer.",
@@ -103,9 +103,9 @@ public static partial class HelpSettings
         SettingsField.ShowHomeBar => "A bar of chips for Home Assistant rooms and devices (and the shopping list) that shows their state and switches them. Enter opens the picker.",
         SettingsField.BarOrder => "The top-to-bottom order of the bars under the input line: Hints, Status, Tool, Performance and Home. Each bar's own row shows or hides it.",
 
-        // /settings › Client › LLM
+        // /settings › Client › Model
         SettingsField.LlmUrl => "The LLM server: an OpenAI-compatible base URL, embedded for the built-in model, or docker:<container>. Enter opens the server picker. Empty asks your saved servers and lets you pick one at startup.",
-        SettingsField.LlmModel => "The model id. Empty takes the first model the server lists. /model picks one.",
+        SettingsField.LlmModel => "The model the server runs. Enter picks from the server's list; (first listed) takes its first. /model <id> sets one by name.",
         SettingsField.LlmOneLocalModel => "Stops the chosen Docker containers before an embedded load or a local server's connect; another pick unloads the embedded model. Off, both keep running and the VRAM is yours.",
         SettingsField.LlmReasoning => "The model's thinking effort, sent with every request: none (thinking off), low, medium, high or xhigh.",
         SettingsField.LlmOfferTools => "Gives the model its tools. Turn it off for chat templates with no tool role. Changing it starts a new conversation.",
@@ -115,7 +115,7 @@ public static partial class HelpSettings
         SettingsField.LlmContextLength => "The model's context window in tokens, used for the usage percentage. 0 takes the server's own figure.",
         SettingsField.LlmMidTurnUsage => "The token usage on the status bar during a reply: estimate updates it live; last-known shows the last finished request's figures.",
         SettingsField.LlmMaxTurns => "The user turns the model sees before the oldest drop off (1–500). auto keeps them all while auto compact can run, and 24 otherwise.",
-        SettingsField.LlmAutoCompactPercent => "Compacts the conversation before your next message once the context window is this full (50–99 %, or off; /compact auto sets it). LLM tool compact mode acts at the same share mid-reply.",
+        SettingsField.LlmAutoCompactPercent => "Compacts the conversation before your next message once the context window is this full (50–99 %, or off; /compact auto sets it). Compact mid-turn acts at the same share mid-reply.",
         SettingsField.LlmCompactType => "/compact's method: summary folds the older turns into one summary the model writes; prune replaces bulky tool results with short stubs and keeps every turn.",
         SettingsField.LlmCompactKeepRecent => "The most recent user turns a compact keeps word for word (0–24).",
         SettingsField.LlmCompactShowSummary => "After a compact, shows what it did: the summary, or a line per pruned tool result.",
@@ -214,7 +214,7 @@ public static partial class HelpSettings
 
         // /settings › Client › TTS
         SettingsField.TtsOutput => "Reads replies aloud. Code blocks and tables are never read.",
-        SettingsField.TtsSource => "in-process runs the Kokoro voice inside the app (downloaded on first use); http uses a Kokoro-FastAPI server at TTS HTTP URL.",
+        SettingsField.TtsSource => "in-process runs the Kokoro voice inside the app (downloaded on first use); http uses a Kokoro-FastAPI server at TTS URL.",
         SettingsField.TtsHttpUrl => "The Kokoro-FastAPI server's base URL, used while TTS source is http.",
         SettingsField.TtsVoicePreview => "The voice pickers speak the highlighted voice as you move through them.",
         SettingsField.TtsVoicePreset => "Sets the voice, second voice, mix and speed in one go. Built-in presets, plus your own JSON files in the home folder's voices folder.",
@@ -244,12 +244,12 @@ public static partial class HelpSettings
         SettingsField.BrowserPrivacy => "keep-history keeps the Browser window's visited pages in its history; clear-history clears them when it closes. Cookies and sign-ins stay either way.",
         SettingsField.WebOpenLinksIn => "Where links the model opens with open_url go: your default browser, or the app's Browser window, where browser-control lets the model use the page.",
         SettingsField.WebBrowserNetworkMode => "Where fetches may reach: internet (public addresses only), lan (this machine and the local network only) or both.",
-        SettingsField.WebSearchMethod => "metasearch asks several engines at once, with no setup; searxng uses the SearXNG instance in Web SearXNG URL.",
+        SettingsField.WebSearchMethod => "metasearch asks several engines at once, with no setup; searxng uses the SearXNG instance in SearXNG URL.",
         SettingsField.WebSearchMaxResults => "The most hits a search returns (1–20).",
         SettingsField.WebMetasearchEngines => "The engines metasearch asks: Bing, Brave, DuckDuckGo, Startpage and Wikipedia. With none on, a search asks nobody.",
         SettingsField.WebMetasearchSafeSearch => "The safe search filter metasearch asks for: off, moderate or strict. Bing, Brave and Startpage use it.",
         SettingsField.WebMetasearchBraveApiKey => "Your Brave Search API key, saved encrypted. While set, metasearch asks Brave through its API instead of its results page; searches count against your Brave plan.",
-        SettingsField.WebSearxngUrl => "A SearXNG instance's base URL, used while Web search method is searxng. Without a usable address, searches use metasearch.",
+        SettingsField.WebSearxngUrl => "A SearXNG instance's base URL, used while Search method is searxng. Without a usable address, searches use metasearch.",
         SettingsField.WebDownloadMaxMegabytes => "The largest file download_file saves (1–102,400 MB).",
 
         // /tools › Core › Shell
@@ -257,7 +257,7 @@ public static partial class HelpSettings
         SettingsField.ShellCommandAllowed => "Command prefixes that run without asking (git status, dotnet build…). The top row adds one; Enter on one removes it; c clears all.",
         SettingsField.ShellPolice => "patrol refuses shell commands that reach outside the working directory or into .git or the app's home; detective also watches the programs a command starts (Windows). off asks first.",
         SettingsField.ShellPoliceJurisdiction => "What the shell police checks: outside and trusted paths, required for police; forbidden strings, the project file, database commands and admin commands each on or off.",
-        SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while its jurisdiction is on. A tripwire: for a real sandbox, see Shell isolation.",
+        SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while its jurisdiction is on. A tripwire: for a real sandbox, see Isolation.",
         SettingsField.ShellIsolation => "Runs the app's shell tools isolated: writes only in the working directory, no local servers or Docker. Each result says isolated; the toolbar's 🫧 shows it's on.",
         SettingsField.ShellIsolationNetwork => "What an isolated command may reach: 🧱 none, 🌍 internet, 🏡 lan or 🌉 both. Loopback and Docker stay closed; Windows Firewall blocks incoming connections.",   // 2026-12-04: not "lan and both also accept local connections", which the 2026-12-01 hand run disproved
         SettingsField.ShellIsolationReadFolders => "Folders an isolated command may read and run programs from, such as a toolchain under your user folder. Credential folders are refused.",
@@ -286,7 +286,7 @@ public static partial class HelpSettings
         // /tools › Core › Options
         SettingsField.ToolsDollarMention => "Typing $ and part of a name on the input line lists the tools the next turn offers; a pick writes $name.",
         SettingsField.ToolCollapseCount => "A run of more tool calls than this folds under one summary line (0–100; 0 = never fold).",
-        SettingsField.CodeCollapseCount => "A code block longer than this many lines folds to its label once complete (0–100; 0 = never fold). Needs Transcript markdown.",
+        SettingsField.CodeCollapseCount => "A code block longer than this many lines folds to its label once complete (0–100; 0 = never fold). Needs Chat › Show markdown.",
         SettingsField.ShowFileDiffs => "Shows a colored diff under each file edit. The model's result is the same either way.",
         SettingsField.DiffMaxLines => "The most rows of an edit's diff shown (0–500; 0 = the summary line alone).",
         SettingsField.DiffCollapseCount => "An edit's diff of more rows than this folds once its tool run ends (0–500; 0 = never fold).",
@@ -317,7 +317,7 @@ public static partial class HelpSettings
         SettingsField.ImageEditor => "Where a picture you double-click, or the model opens, is shown. Empty: the built-in viewer. system: your system's app for the file type. Anything else: a command. Works with Image tools off.",
 
         // /tools › Files › Video
-        SettingsField.VideoTools => "Gives the model two tools that play a video file from the working folder for you, and pause, seek or close it. Never YouTube.",
+        SettingsField.VideoTools => "Gives the model two tools that play a video file from the working folder for you, and pause, seek or close it.",
         SettingsField.VideoFilesPlayIn => "Where video files play: the app's video window, the Web UI's Video tab, or the file's default app.",
 
         // /tools › Files › UNC
@@ -327,7 +327,7 @@ public static partial class HelpSettings
         SettingsField.UncStarMention => "Typing an asterisk and part of a name on the input line lists the offered shares; a pick writes the share as a mention.",
 
         // /tools › Files › Git
-        SettingsField.GitLibTools => "Gives the model the git tools (status, log, diff, blame, commit, stash…) for the repository in the working directory. They run inside the app, with no git program.",
+        SettingsField.GitLibTools => "Gives the model the git tools (status, log, diff, blame, commit, stash…) for the working directory's repository, run inside the app with no git program. Leave off to allow the shell to manage git.",
         SettingsField.GitLibDiffMaxLines => "Where a gitlib_diff patch is cut (20–5000 lines).",
         SettingsField.GitLibLogMaxCommits => "The commits gitlib_log returns unless the call asks otherwise (1–200).",
         SettingsField.GitLibEmail => "The user.email /gituser writes into the repository's config.",
@@ -339,7 +339,7 @@ public static partial class HelpSettings
         SettingsField.DockerEnginePipe => "The Docker engine's named pipe. Empty uses Docker Desktop's.",
 
         // /tools › Apps › ComfyUI
-        SettingsField.ComfyTools => "Gives the model generate_image, once ComfyUI URL is set and a workflow is installed.",
+        SettingsField.ComfyTools => "Gives the model generate_image, once the URL is set and a workflow is installed.",
         SettingsField.ComfyUrl => "The ComfyUI server's address, often another machine on your network (http://gpu-box:8188).",
         SettingsField.ComfyWorkflowsOffered => "Your installed workflows: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.ComfyTest => "Checks the saved URL by asking the server for its version.",
@@ -352,7 +352,7 @@ public static partial class HelpSettings
         SettingsField.ComfyOutputFolder => "The folder under the profile's images folder where the pictures are saved. Empty uses the images folder itself.",
 
         // /tools › Apps › YouTube
-        SettingsField.YouTubeTools => "Gives the model the YouTube tools: search, play videos and playlists, and keep saved videos and playlists. Listing a playlist needs a YouTube API key.",
+        SettingsField.YouTubeTools => "Gives the model the YouTube tools: search, play videos and playlists, and keep saved videos and playlists. Listing a playlist needs a API key.",
         SettingsField.YouTubeApiKey => "Your YouTube Data API v3 key: dependable searches (about 100 free a day) and playlist listings. Saved encrypted.",
         SettingsField.HuggingFaceTools => "Gives the model the Hugging Face tools: search models, list a repo's quants with what fits this PC, read a model card. Nothing is downloaded.",
         SettingsField.HuggingFaceApiKey => "A Hugging Face access token, saved encrypted: raises the rate limit and opens gated repos. Sent only to huggingface.co.",
@@ -366,36 +366,36 @@ public static partial class HelpSettings
         SettingsField.YouTubeVoice => "A playing video (a video file too) while the app speaks or listens: pause stops it until after, duck turns it down to 15 %, none lets it play on.",
 
         // /tools › Apps › Obsidian
-        SettingsField.ObsidianTools => "Gives the model the vault tools (search, read, links, daily notes, write, move) over the vault in Obsidian vault.",
-        SettingsField.ObsidianVault => "The Obsidian vault's folder (the one holding .obsidian), separate from the working directory. Enter opens a folder picker.",
+        SettingsField.ObsidianTools => "Gives the model the vault tools (search, read, links, daily notes, write, move) over the vault set below.",
+        SettingsField.ObsidianVault => "The Vault's folder (the one holding .obsidian), separate from the working directory. Enter opens a folder picker.",
         SettingsField.ObsidianAllowDelete => "Gives the model vault_delete, which moves a note to the system's bin or the vault's .trash, as Obsidian's own setting says. Never deleted for good.",
 
         // /tools › Admin › Network
         SettingsField.NetworkTools => "Gives the model read-only network checks, one host at a time: DNS, ping, traceroute, open ports, TLS certificates and whether a web address answers.",
-        SettingsField.NetworkToolsReach => "Where the network tools may reach: same-as-web follows Web browser network mode; internet, lan or both set it for these tools alone.",
+        SettingsField.NetworkToolsReach => "Where the network tools may reach: same-as-web follows Web › Browser network mode; internet, lan or both set it for these tools alone.",
         SettingsField.NetworkMaxHostsPerTurn => "The most different hosts the network tools may check in one turn (1–64). Past it, calls are refused.",
         SettingsField.NetworkMaxPortsPerTurn => "The most different host:port pairs the network tools may check in one turn (1–256). Past it, calls are refused.",
         SettingsField.NetworkAllowedHosts => "The hosts the network tools may check: names, wildcard names or address blocks (10.20.0.0/16). Empty allows anything the reach admits.",
         SettingsField.NetworkDeniedHosts => "Hosts the network tools never check, in the same forms as the allowed list. A match always wins.",
 
         // /tools › Admin › EventLog
-        SettingsField.EventLogTools => "Gives the model read-only event log tools over the computers offered in Event log computers and the .evtx files in the working directory.",
+        SettingsField.EventLogTools => "Gives the model read-only event log tools over the computers offered below and the .evtx files in the working directory.",
         SettingsField.EventLogComputersOffered => "The computers the event log tools may read: local (this PC) first, then both eventlog.json files. Enter edits, tests or deletes one (local only when your file has its own).",
         SettingsField.EventLogMaxEvents => "The events eventlog_search lists when the model names no limit, and a page of /eventlog's list (1–100).",
         SettingsField.EventLogScanLimit => "The most events one search or summary reads before it stops and says how far back it got (1,000–30,000).",
 
         // /tools › Admin › Services
-        SettingsField.ServiceTools => "Gives the model service tools (list, details) over the computers offered in Service computers. They only read unless Service writes is on.",
+        SettingsField.ServiceTools => "Gives the model service tools (list, details) over the computers offered below. They only read unless Service writes is on.",
         SettingsField.ServiceWrites => "Lets the model start, stop, restart or change the start type of allowed services, each call asking you first. Only where services.json allows it.",
         SettingsField.ServiceComputersOffered => "The computers the service tools may reach: local (this PC) first, then both services.json files. Enter edits, tests or deletes one (local only when your file has its own).",
 
         // /tools › Admin › Tasks
-        SettingsField.TaskTools => "Gives the model scheduled task tools (list, details) over the computers offered in Task computers. They only read unless Task writes is on.",
+        SettingsField.TaskTools => "Gives the model scheduled task tools (list, details) over the computers offered below. They only read unless Task writes is on.",
         SettingsField.TaskWrites => "Lets the model run, end, enable or disable allowed scheduled tasks, each call asking you first. Only where tasks.json allows it.",
         SettingsField.TaskComputersOffered => "The computers the task tools may reach: local (this PC) first, then both tasks.json files. Enter edits, tests or deletes one (local only when your file has its own).",
 
         // /tools › Admin › Directory
-        SettingsField.DirectoryTools => "Gives the model read-only Active Directory tools (users, groups, computers, OUs, the domain) over the domains offered in Directory domains.",
+        SettingsField.DirectoryTools => "Gives the model read-only Active Directory tools (users, groups, computers, OUs, the domain) over the domains offered below.",
         SettingsField.DirectoryDomainsOffered => "The domains the directory tools may read: current (this PC's own, when joined) first, then both ad.json files. Enter edits, tests or deletes one (current is offered and tested only).",
 
         // /tools › Databases › SQL

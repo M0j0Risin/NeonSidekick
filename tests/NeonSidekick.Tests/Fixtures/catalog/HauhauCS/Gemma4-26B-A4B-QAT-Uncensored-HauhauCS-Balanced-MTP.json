@@ -2,7 +2,7 @@
   "repository": "HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP",
   "revision": "f9093662a2e7ae0503f637088bc96f77a1a70c83",
   "display": "Gemma 4 26B A4B QAT Uncensored",
-  "card": "HauhauCS Balanced",
+  "card": "Gemma 4",
   "mmproj": {
     "name": "mmproj-Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf",
     "bytes": 1194827776,

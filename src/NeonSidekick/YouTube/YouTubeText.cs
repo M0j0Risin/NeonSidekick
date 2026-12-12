@@ -19,7 +19,7 @@ public static class YouTubeText
     /// No key set: the listing was not asked. Since 2026-12-07 (the keyless search) only a playlist's listing needs the key, so the
     /// sentence says so; searching and playing need none.
     /// </summary>
-    public const string NoKey = "Error: listing a playlist's videos needs a YouTube Data API key, and none is set. The user can add one as YouTube API key on /tools › Apps › YouTube (or NEONSIDEKICK_YOUTUBE_API_KEY): " + KeySteps + ". Searching, and playing a video or playlist by its id or link, need no key.";
+    public const string NoKey = "Error: listing a playlist's videos needs a YouTube Data API key, and none is set. The user can add one as YouTube › API key on /tools › Apps › YouTube (or NEONSIDEKICK_YOUTUBE_API_KEY): " + KeySteps + ". Searching, and playing a video or playlist by its id or link, need no key.";
 
     /// <summary>
     /// The note leading a search's answer when the key was refused and the page was read (2026-12-07): never a broken key hidden. Pinned.
@@ -76,7 +76,7 @@ public static class YouTubeText
     {
         YouTubeFailure.NoKey => NoKey,
         YouTubeFailure.Quota => "Error: the YouTube API key's daily quota is used up (" + QuotaNote + "); it resets at midnight Pacific time.",
-        YouTubeFailure.KeyInvalid => "Error: YouTube refused the API key as not valid or expired (" + detail + "). The user can set a new one as YouTube API key on /tools › Apps › YouTube.",
+        YouTubeFailure.KeyInvalid => "Error: YouTube refused the API key as not valid or expired (" + detail + "). The user can set a new one as YouTube › API key on /tools › Apps › YouTube.",
         YouTubeFailure.NotEnabled => "Error: YouTube Data API v3 is not enabled on the API key's Google Cloud project (" + detail + "). The user can enable it under APIs & Services › Library in the Google Cloud Console.",
         YouTubeFailure.KeyRestricted => "Error: the API key's restrictions refuse this app (" + detail + "). In the Google Cloud Console its application restrictions should be None, and its API restrictions YouTube Data API v3.",
         YouTubeFailure.Refused => detail.Length > 0 ? detail : "Error: the network mode keeps the internet, and YouTube with it, off limits.",
@@ -382,7 +382,7 @@ public static class YouTubeText
     public const string ReadingPlaylist = "Reading the playlist from YouTube…";
 
     /// <summary><c>/youtube playlist</c> with no key (2026-10-08): the user's own sentence.</summary>
-    public const string NoKeyForPlaylist = "Listing a playlist's videos needs a YouTube Data API key: add one as YouTube API key on /tools › Apps › YouTube. Playing it needs none: /youtube play <playlist link>.";
+    public const string NoKeyForPlaylist = "Listing a playlist's videos needs a YouTube Data API key: add one as YouTube › API key on /tools › Apps › YouTube. Playing it needs none: /youtube play <playlist link>.";
 
     /// <summary>A video named no way youtube_play reads.</summary>
     public static string NotAVideo(string? text) => $"Error: \"{text}\" names no YouTube video: give its 11-character id or a youtube.com or youtu.be link.";
@@ -574,8 +574,8 @@ public static class YouTubeText
     /// <summary>Why the Web UI can't take a play: it isn't serving (2026-11-13, a whole clause both families' notes share).</summary>
     public const string WebUiNotServing = "the Web UI isn't serving";
 
-    /// <summary>Why the Web UI can't take a play: <i>Web UI video controls</i> is off, so there is no tab.</summary>
-    public const string WebUiControlsOff = "Web UI video controls is off";
+    /// <summary>Why the Web UI can't take a play: <i>Web UI › Video controls</i> is off, so there is no tab.</summary>
+    public const string WebUiControlsOff = "Web UI › Video controls is off";
 
     /// <summary>A play's note when <c>webui-window</c> fell back to the window (2026-11-13: one sentence for both families, its noun theirs).</summary>
     public static string FellBackToWindow(string reason, string noun) => $"{Capitalized(reason)}, so the {noun} plays in the video window instead. ";
@@ -583,7 +583,7 @@ public static class YouTubeText
     /// <summary>The note before a play's answer when <c>webui-window</c> fell back to the window (2026-10-16): the Web UI isn't serving.</summary>
     public static readonly string WebUiOffFellBack = FellBackToWindow(WebUiNotServing, "video");
 
-    /// <summary>The note when <c>webui-window</c> fell back to the window because <i>Web UI video controls</i> is off (2026-10-16): there is no tab.</summary>
+    /// <summary>The note when <c>webui-window</c> fell back to the window because <i>Web UI › Video controls</i> is off (2026-10-16): there is no tab.</summary>
     public static readonly string WebUiControlsOffFellBack = FellBackToWindow(WebUiControlsOff, "video");
 
     /// <summary>The note when <c>browser-window</c> went to the default browser (2026-10-16): the Browser window's reason.</summary>

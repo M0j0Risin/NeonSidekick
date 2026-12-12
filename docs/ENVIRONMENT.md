@@ -38,13 +38,13 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 
 | Variable | Overrides | Accepts |
 |---|---|---|
-| `NEONSIDEKICK_LLM_URL` | *LLM URL* (`--url` wins) | A base URL (`http://127.0.0.1:1234/v1`), or `embedded`, `claude-code` or `docker:<container>` (Windows only). `embedded` also turns *Embedded servers enabled* on for the run. |
-| `NEONSIDEKICK_LLM_MODEL` | *LLM model* (`--model` wins) | A model id, or an embedded model's id (`gemma-4-e2b`). |
-| `NEONSIDEKICK_LLM_API_KEY` | *LLM servers* | The key of the server in use (with *LLM URL* blank, the saved or local server that asks for a key), in place of its saved one; no key is asked for while it's set. Never sent to another server; never logged. |
-| `NEONSIDEKICK_LLM_REASONING` | *LLM reasoning* | `none`, `low`, `medium`, `high`, `xhigh`. |
-| `NEONSIDEKICK_LLM_REQUEST_TIMEOUT` | *LLM request timeout (s)* | Seconds, above 0 and up to 3600. |
-| `NEONSIDEKICK_LLM_TURN_TIMEOUT` | *LLM turn timeout (s)* | Seconds, above 0 and up to 21600. |
-| `NEONSIDEKICK_LLM_CONTEXT` | *LLM context length* | Tokens, a whole number above 0; used in place of the server's own figure. |
+| `NEONSIDEKICK_LLM_URL` | *Model › Server* (`--url` wins) | A base URL (`http://127.0.0.1:1234/v1`), or `embedded`, `claude-code` or `docker:<container>` (Windows only). `embedded` also turns *Embedded servers enabled* on for the run. |
+| `NEONSIDEKICK_LLM_MODEL` | *Model › Model ID* (`--model` wins) | A model id, or an embedded model's id (`gemma-4-e2b`). |
+| `NEONSIDEKICK_LLM_API_KEY` | *LLM servers* | The key of the server in use (with *Model › Server* blank, the saved or local server that asks for a key), in place of its saved one; no key is asked for while it's set. Never sent to another server; never logged. |
+| `NEONSIDEKICK_LLM_REASONING` | *Model › Reasoning* | `none`, `low`, `medium`, `high`, `xhigh`. |
+| `NEONSIDEKICK_LLM_REQUEST_TIMEOUT` | *Model › Request timeout (s)* | Seconds, above 0 and up to 3600. |
+| `NEONSIDEKICK_LLM_TURN_TIMEOUT` | *Model › Turn timeout (s)* | Seconds, above 0 and up to 21600. |
+| `NEONSIDEKICK_LLM_CONTEXT` | *Model › Context length* | Tokens, a whole number above 0; used in place of the server's own figure. |
 | `NEONSIDEKICK_LLM_SAMPLING` | *LLM sampling*, for every model | A JSON object (`{"temperature":0.6,"top_k":20}`); known fields must be in range, others pass through, saved values fill in the rest. `when_thinking` and `when_not_thinking` objects set those sets; it turns an off tab back on. |
 
 ## Embedded LLM
@@ -59,17 +59,17 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 | Variable | Overrides | Accepts |
 |---|---|---|
 | `NEONSIDEKICK_COMMAND_POLICY` | *Shell policy* (`--yolo` wins) | `off`, `ask`, `yolo`. Headless under `ask`, only allow-listed commands run. |
-| `NEONSIDEKICK_SHELL_POLICE` | *Shell police* (`--no-police` wins) | on/off |
-| `NEONSIDEKICK_SHELL_NATIVE` | *Shell prefer native tools* | on/off |
-| `NEONSIDEKICK_SHELL_ISOLATION` | *Shell isolation* | on/off |
-| `NEONSIDEKICK_SHELL_WATCH` | The watch of *Shell police* (`on` makes it `detective`; `--no-police` turns it off). Windows only ([Mac](MAC.md#shell-isolation)). | on/off |
+| `NEONSIDEKICK_SHELL_POLICE` | *Shell › Police* (`--no-police` wins) | on/off |
+| `NEONSIDEKICK_SHELL_NATIVE` | *Shell › Prefer native tools* | on/off |
+| `NEONSIDEKICK_SHELL_ISOLATION` | *Shell › Isolation* | on/off |
+| `NEONSIDEKICK_SHELL_WATCH` | The watch of *Shell › Police* (`on` makes it `detective`; `--no-police` turns it off). Windows only ([Mac](MAC.md#shell-isolation)). | on/off |
 
 ## Claude
 
 | Variable | Overrides | Accepts |
 |---|---|---|
 | `NEONSIDEKICK_CLAUDE_CODE_EXE` | *Claude Code executable* | The Claude Code CLI's full path. |
-| `NEONSIDEKICK_CLAUDE_CODE_PERMISSIONS` | *Claude Code command permissions* | `read-only`, `read-write`. |
+| `NEONSIDEKICK_CLAUDE_CODE_PERMISSIONS` | *Anthropic › /claude command › Permissions* | `read-only`, `read-write`. |
 | `NEONSIDEKICK_ADVISORS` | *Advisors enabled* (the model's `neon_advisor`) | on/off |
 | `NEONSIDEKICK_ANTHROPIC_API` | *Anthropic API enabled* | on/off |
 | `NEONSIDEKICK_ANTHROPIC_API_KEY` | *Anthropic API key* | The key as issued. Never logged. Requests are billed to its account. |
@@ -100,7 +100,7 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 
 | Variable | Overrides | Accepts |
 |---|---|---|
-| `NEONSIDEKICK_TTS_URL` | *TTS HTTP URL* | A Kokoro HTTP server's URL. |
+| `NEONSIDEKICK_TTS_URL` | *TTS URL* | A Kokoro HTTP server's URL. |
 | `NEONSIDEKICK_TTS_VOICE` | *TTS voice* | A voice name (`af_heart`). |
 | `NEONSIDEKICK_TTS_VOICE2` | *TTS voice 2* | A voice name. It can't clear a saved second voice; `NEONSIDEKICK_TTS_MIX=100` plays the first alone. |
 | `NEONSIDEKICK_TTS_MIX` | *TTS voice mix (%)* | 0–100. |
@@ -113,14 +113,14 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 
 | Variable | Overrides | Accepts |
 |---|---|---|
-| `NEONSIDEKICK_SEARXNG_URL` | *Web SearXNG URL* | The instance's URL; *Web search method* still picks the engine. |
-| `NEONSIDEKICK_OBSIDIAN_VAULT` | *Obsidian vault* | The folder holding `.obsidian`. |
-| `NEONSIDEKICK_COMFY_URL` | *ComfyUI URL* | The server's URL (`http://gpu-box:8188`). |
-| `NEONSIDEKICK_HA_URL` | *Home Assistant URL* | The server's URL (`http://localhost:8123`). |
-| `NEONSIDEKICK_HA_TOKEN` | *Home Assistant API key* | A long-lived token as issued. Never logged. |
-| `NEONSIDEKICK_BRAVE_API_KEY` | *Web metasearch Brave API key* | A Brave Search API key as issued. Never logged. |
-| `NEONSIDEKICK_YOUTUBE_API_KEY` | *YouTube API key* | A YouTube Data API v3 key as issued. Never logged. Each search costs 100 of its daily quota units. |
-| `NEONSIDEKICK_HF_TOKEN` | *Hugging Face API key* | A Hugging Face access token, read-only is enough. Never logged. |
+| `NEONSIDEKICK_SEARXNG_URL` | *Web › SearXNG URL* | The instance's URL; *Web › Search method* still picks the engine. |
+| `NEONSIDEKICK_OBSIDIAN_VAULT` | *Obsidian › Vault* | The folder holding `.obsidian`. |
+| `NEONSIDEKICK_COMFY_URL` | *ComfyUI › URL* | The server's URL (`http://gpu-box:8188`). |
+| `NEONSIDEKICK_HA_URL` | *HomeAssistant › URL* | The server's URL (`http://localhost:8123`). |
+| `NEONSIDEKICK_HA_TOKEN` | *HomeAssistant › API key* | A long-lived token as issued. Never logged. |
+| `NEONSIDEKICK_BRAVE_API_KEY` | *Web › Metasearch Brave API key* | A Brave Search API key as issued. Never logged. |
+| `NEONSIDEKICK_YOUTUBE_API_KEY` | *YouTube › API key* | A YouTube Data API v3 key as issued. Never logged. Each search costs 100 of its daily quota units. |
+| `NEONSIDEKICK_HF_TOKEN` | *HuggingFace › Access token* | A Hugging Face access token, read-only is enough. Never logged. |
 | `NEONSIDEKICK_DOCKER_PIPE` | *Docker engine pipe* (*Docker engine socket* on a Mac) | A pipe name, `\\.\pipe\name` or `npipe:////./pipe/name`; on a Mac a socket's path or `unix:///path` (see below). |
 
 On a Mac, with neither `NEONSIDEKICK_DOCKER_PIPE` nor the setting, the app finds the socket as the `docker` command does: from `DOCKER_HOST` (never a `tcp://` or `ssh://` one) or the CLI's current context (`DOCKER_CONTEXT`, `DOCKER_CONFIG`); see [the order](TOOLS.md#docker-on-a-mac).

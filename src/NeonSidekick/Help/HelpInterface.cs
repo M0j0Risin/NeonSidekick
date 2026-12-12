@@ -38,7 +38,7 @@ internal static class HelpInterface
     public const string HomeCameraLine = "A camera's 📹 chip fetches its still on a double-click, opens it in the picture window and keeps it in home-cameras under the profile's images folder; /ha camera <name> does the same for any camera.";
 
     /// <summary>The Home bar's monitors chip, Windows only. Pinned.</summary>
-    public const string HomeMonitorsLine = "The 🖥️ chip stands for this PC's monitors; a right-click opens the monitors pane (`/monitor`).";
+    public const string HomeMonitorsLine = "The 🖥️ chip stands for this PC's monitors; a right-click opens the monitors pane (`/monitors`).";
 
     /// <summary>How an item opens and names itself. Pinned.</summary>
     public const string ClickLine = "A double-click or a right-click opens it; one click names it on the Hints bar.";
@@ -59,10 +59,10 @@ internal static class HelpInterface
     // The state icons the row draws besides the checklist's (2026-10-25); dark under the policy off since 2026-11-23 (the user's ask); 🚫 for the
     // policy off and 🕵️ for the watch since 2026-12-01 (the toolbar item's landing). Pinned.
     public const string LockLine = "Its icon: 🔒 while Shell policy is ask, 🚀 while it is yolo (commands run unasked), 🚫 while it is off.";
-    public const string PoliceLine = "Its icon: 👮 while Shell police is on patrol, 🥷 while it is off; dark while Shell policy is off.";
+    public const string PoliceLine = "Its icon: 👮 while Shell › Police is on patrol, 🥷 while it is off; dark while Shell policy is off.";
     public const string PoliceDetectiveLine = "🕵️ while it is detective.";
-    public const string IsolationLine = "Its icon: 🫧 while Shell isolation is on, 🦋 while it is off; dark while Shell policy is off.";   // 2026-12-02
-    public const string IsolationNetworkLine = "Its icon: 🧱 none, 🌍 internet, 🏡 lan, 🌉 both; dark while Shell policy or Shell isolation is off.";   // 2026-12-09 (Item #13)
+    public const string IsolationLine = "Its icon: 🫧 while Shell › Isolation is on, 🦋 while it is off; dark while Shell policy is off.";   // 2026-12-02
+    public const string IsolationNetworkLine = "Its icon: 🧱 none, 🌍 internet, 🏡 lan, 🌉 both; dark while Shell policy or Shell › Isolation is off.";   // 2026-12-09 (Item #13)
 
     /// <summary>The settings row that shows or hides each bar (the rows carry the bars' names).</summary>
     private static SettingsField RowOf(string id) => id switch
@@ -174,7 +174,7 @@ internal static class HelpInterface
         ToolbarItems.Queue => DarkQueue,
         ToolbarItems.EventLog => DarkEventLogs,
         ToolbarItems.Directory => DarkDirectory,
-        _ => ToolsText.ToolbarSwitchField(id) is { } field ? "while " + SettingsMenu.FieldName(field) + " is off" : null,
+        _ => ToolsText.ToolbarSwitchField(id) is { } field ? "while " + SettingsMenu.QualifiedName(field) + " is off" : null,
     };
 
     /// <summary>Every bar and every item of this system, a line each (<c>kind: interface</c>, no query).</summary>

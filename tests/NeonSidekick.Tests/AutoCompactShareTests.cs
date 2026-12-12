@@ -3,7 +3,7 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Tests;
 
-/// <summary><i>LLM auto compact (%)</i>'s range (2026-12-09, Item #22): 50 to 99 or off, a saved value outside clamped when read.</summary>
+/// <summary><i>Model › Auto compact (%)</i>'s range (2026-12-09, Item #22): 50 to 99 or off, a saved value outside clamped when read.</summary>
 public sealed class AutoCompactShareTests
 {
     [Theory]
@@ -46,9 +46,9 @@ public sealed class AutoCompactShareTests
         Assert.Equal("50 %", SettingsMenu.FieldValue(SettingsField.LlmAutoCompactPercent, new AppSettingsData { LlmAutoCompactPercent = 30 }, ""));
         Assert.Equal("99 %", SettingsMenu.FieldValue(SettingsField.LlmAutoCompactPercent, new AppSettingsData { LlmAutoCompactPercent = 100 }, ""));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.LlmAutoCompactPercent, new AppSettingsData { LlmAutoCompactPercent = 0 }, ""));
-        Assert.Equal("LLM auto compact (%) must be off or 50 to 99 percent; keeping 90.", SettingsMenu.AutoCompactRangeError(new AppSettingsData()));
-        Assert.Equal("LLM auto compact (%) must be off or 50 to 99 percent; keeping off.", SettingsMenu.AutoCompactRangeError(new AppSettingsData { LlmAutoCompactPercent = 0 }));
-        var guard = ChatScreen.ContextGuardFor(new AppSettingsData { LlmAutoCompactPercent = 100 }, new Llm.ContextLength(1000, "LLM context length"));
+        Assert.Equal("Auto compact (%) must be off or 50 to 99 percent; keeping 90.", SettingsMenu.AutoCompactRangeError(new AppSettingsData()));
+        Assert.Equal("Auto compact (%) must be off or 50 to 99 percent; keeping off.", SettingsMenu.AutoCompactRangeError(new AppSettingsData { LlmAutoCompactPercent = 0 }));
+        var guard = ChatScreen.ContextGuardFor(new AppSettingsData { LlmAutoCompactPercent = 100 }, new Llm.ContextLength(1000, "Model › Context length"));
         Assert.Equal(99, guard!.Percent);
     }
 }

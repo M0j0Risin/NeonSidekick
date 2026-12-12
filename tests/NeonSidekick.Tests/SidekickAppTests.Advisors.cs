@@ -49,7 +49,7 @@ public partial class SidekickAppTests
         Assert.Contains("[notice] " + AllowText.RefusedSummary(AllowKind.Advisor, 1), output);
     }
 
-    /// <summary><c>--allow advisor</c> (2026-11-19, feature idea #45): the call under Advisor confirm runs, logged, and nothing is counted.</summary>
+    /// <summary><c>--allow advisor</c> (2026-11-19, feature idea #45): the call under Advisors › Confirm runs, logged, and nothing is counted.</summary>
     [Fact]
     public async Task Headless_Advisors_UnderConfirm_RunWithAllowAdvisor()
     {

@@ -222,7 +222,7 @@ public class LlmSessionIdleUnloadTests
     }
 
     /// <summary>
-    /// A configured LLM context length never reads as the embedded server's real one (2026-12-07, review #65): /hf and /server take the probed
+    /// A configured Model › Context length never reads as the embedded server's real one (2026-12-07, review #65): /hf and /server take the probed
     /// n_ctx, while the session's own window (/usage, compaction) keeps the setting.
     /// </summary>
     [Fact]

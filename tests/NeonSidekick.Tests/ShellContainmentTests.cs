@@ -415,7 +415,7 @@ public sealed class ShellContainmentTests : IDisposable
             Assert.Equal((police, watch), (data.ShellPolice, data.ShellPoliceWatch));
         }
 
-        Assert.Equal(ShellHost.Here.Backends.HasFlag(ShellBackends.Watch) ? "Shell police: detective" : "Shell police: patrol", ToolsMenu.PoliceLine(new AppSettingsData { ShellPoliceWatch = true }));
+        Assert.Equal(ShellHost.Here.Backends.HasFlag(ShellBackends.Watch) ? "Police: detective" : "Police: patrol", ToolsMenu.PoliceLine(new AppSettingsData { ShellPoliceWatch = true }));
         Assert.Equal("🥷 off       [#9A8BB8]shell police disabled[/]", SettingsMenu.ShellPoliceLabel("off"));   // the toolbar's glyph first (2026-12-02)
     }
 

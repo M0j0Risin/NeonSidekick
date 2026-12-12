@@ -120,7 +120,7 @@ It's one app for research, IT and admin work (Active Directory, event logs, data
 ### Smart home
 * **Home Assistant:** lights, scenes, the TV, to-do lists, sensors and cameras ("dim the den to 30%"); `/ha` drives the house directly.
 * **Shopping list:** one per profile, in your store's aisle order, learning where things are; on your phone too (`/shopping`).
-* **Monitors (Windows only):** switch a monitor's input over DDC/CI, or extend, duplicate or pick one screen (the home bar's 🖥️ or `/monitor`).
+* **Monitors (Windows only):** switch a monitor's input over DDC/CI, or extend, duplicate or pick one screen (the home bar's 🖥️ or `/monitors`).
 
 ### Creative
 * **ComfyUI:** pictures from your own workflows (text-to-image, image-to-image, face swaps), or `/imagine` with your prompt.

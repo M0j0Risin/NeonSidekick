@@ -123,7 +123,7 @@ public sealed class FileJournal
     /// <param name="id">The checkpoint id, shared by every root's checkpoint of the turn.</param>
     /// <param name="roots">The roots whose writers are journaled (the working folder's and the images folder's).</param>
     /// <param name="open">Opens a root's store writer at its first entry; null on a store failure.</param>
-    /// <param name="largestFileBytes">The <c>File checkpoints per file (MB)</c> setting in bytes.</param>
+    /// <param name="largestFileBytes">The <c>File › Checkpoints per file (MB)</c> setting in bytes.</param>
     /// <param name="freeSpace">The free bytes on a folder's drive (<see cref="DriveInfo.AvailableFreeSpace"/>; the tests' fake).</param>
     public FileJournal(string id, IEnumerable<string> roots, Func<string, ICheckpointWriter?> open, long largestFileBytes, Func<string, long>? freeSpace = null)
         : this(id, roots, open, largestFileBytes, freeSpace, MaxEntries)

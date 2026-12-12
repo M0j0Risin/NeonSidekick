@@ -30,7 +30,7 @@ public interface IVideoPlayer
     bool Close();
 
     /// <summary>
-    /// Where this player plays (2026-10-16, <c>YouTube open links in</c>): the video window, or the Web UI's Video tab. A router says its
+    /// Where this player plays (2026-10-16, <c>YouTube › Open links in</c>): the video window, or the Web UI's Video tab. A router says its
     /// active one's, so a sentence with no snapshot to read can still name the place.
     /// </summary>
     VideoPlace Place => VideoPlace.Window;

@@ -45,28 +45,28 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 | `/terminal` | Works | A new Terminal window, or an iTerm2 tab. |
 | `/shortcut` | Works | A `.command` file on the Desktop, opening in iTerm2 or Terminal. |
 | Printing | Works (CUPS) | System Settings › Printers & Scanners' printers; no Office files ([below](#files--printing)). |
-| PDFs: `convert_to_pdf`, `/pdf`, `read_pdf`, `pdf_edit`, `compare_documents` (a PDF side), attaching | Works, browser only | Edge, Chrome, Brave or Chromium in `/Applications`, or *Web browser path*'s; no `printer` engine. |
+| PDFs: `convert_to_pdf`, `/pdf`, `read_pdf`, `pdf_edit`, `compare_documents` (a PDF side), attaching | Works, browser only | Edge, Chrome, Brave or Chromium in `/Applications`, or *Web › Browser path*'s; no `printer` engine. |
 | Rendered pictures: `render_picture`, `render_chart`, `render_collage` | Works | The same browsers as the PDF tools. |
 | Docker tools and `/docker` | Works | Docker Desktop, OrbStack, Colima or Rancher Desktop; CPU and memory are the Linux VM's ([Docker on a Mac](TOOLS.md#docker-on-a-mac)). |
 | Event logs: the event-log tools and `/eventlog` | Works on an administrator account | The unified log, crash reports, install.log and `.logarchive` folders; no remote computers or `.evtx` ([Event logs on a Mac](TOOLS.md#event-logs-on-a-mac)). |
 | Services and scheduled tasks: their tools, `/services`, `/tasks` | Not available | A Mac has neither; `/tools`, the toolbar and help leave them out, the commands say there's nothing to read. |
-| Monitors: their tools, `/monitor`, the home bar's 🖥️, `--monitor-check` | Not available | Windows only; `/tools` and help leave them out, and a profile's saved 🖥️ isn't drawn. |
+| Monitors: their tools, `/monitors`, the home bar's 🖥️, `--monitor-check` | Not available | Windows only; `/tools` and help leave them out, and a profile's saved 🖥️ isn't drawn. |
 | Active Directory: its tools, `/ad`, `--ad-check` | Works | Read-only, Kerberos only; `runas` takes `name@REALM`; no built-in `current` domain ([Active Directory on a Mac](TOOLS.md#active-directory-on-a-mac)). |
 | Network tools and `/net` | Works | Ping and trace: IPv4 only; `net_dns` without `server` asks the Mac's own resolver for every type, a VPN's DNS for its domains included. |
 | Docker servers | Not available | Mac containers get no GPU; the embedded model is the local server instead. |
 | UNC shares and outside folders | Works | `\\server\share`, `//server/share` or `smb://`, mounted under `/Volumes` while the app runs ([UNC shares on a Mac](TOOLS.md#unc-shares-on-a-mac)). |
 | `/keycheck` | Works | Finds macOS's shortcuts, apps' exclusive hotkeys and the Option key; most shared hotkeys don't show. |
 | Web UI (`/webui`) | Works | Token in the Keychain; macOS asks once to allow incoming connections under `lan`. Pictures are scaled originals (no thumbnails); Home's *Now playing* needs macOS 14+, its PC card shows the Mac's meters. |
-| Tailscale Serve (`/webui`'s HTTPS tab) | Works, address typed | Type its address into *Web UI HTTPS address* (it isn't found). |
+| Tailscale Serve (`/webui`'s HTTPS tab) | Works, address typed | Type its address into *Web UI › HTTPS address* (it isn't found). |
 
 ## What differs
 
 ### Setup
 
 * **Secrets go in the Keychain.** API keys, passwords, `mcp.json` tokens and MCP sign-ins are encrypted with a key in your login Keychain (the *NeonSidekick* item). A `passwordStore: credman` password is a Keychain item: `security add-generic-password -s <target> -a <user> -w`.
-* **Shell and scripts.** `run_command` runs in zsh unless *Shell default shell* says `bash` or `powershell` (pwsh, when installed). Scripts run with `python3`, `node` or `pwsh`.
-* **Editors.** `/sys persona` and the like open the file in its default app. For `/draft`, set *Draft editor* to a command that waits (`code --wait`, `open -W -t`); vim can't share the terminal.
-* **The embedded model** installs as on Windows ([SETTINGS](SETTINGS.md)), with llama.cpp's Mac build. Its server stops when the app ends, even on a crash. *LLM one local model* covers it alone: there are no Docker servers.
+* **Shell and scripts.** `run_command` runs in zsh unless *Shell › Default shell* says `bash` or `powershell` (pwsh, when installed). Scripts run with `python3`, `node` or `pwsh`.
+* **Editors.** `/usage persona` and the like open the file in its default app. For `/draft`, set *Draft editor* to a command that waits (`code --wait`, `open -W -t`); vim can't share the terminal.
+* **The embedded model** installs as on Windows ([SETTINGS](SETTINGS.md)), with llama.cpp's Mac build. Its server stops when the app ends, even on a crash. *Model › One local model* covers it alone: there are no Docker servers.
 * **Headless with no input.** Skip stdin with `< /dev/null`, where Windows takes `< NUL` ([HEADLESS.md](HEADLESS.md#one-question-one-answer)).
 * **GPU memory.** The GPU may use about two thirds of the Mac's memory (10.7 GB of 16 GB), so a 16 GB Mac suits Gemma 4 E2B and E4B best.
 
@@ -92,13 +92,13 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 * **Tab** returns the focus to the terminal (not in the Browser window, whose pages keep Tab), as does closing the last window.
 * **Shared keys.** ⌘W closes, ⌃⌘F is full screen (F11 too, once macOS's Show Desktop shortcut is off), ⌫ stands in for Del. Each window's keys: [The app's windows](INTERFACE.md#the-apps-windows).
 * **The [picture menu](INTERFACE.md#the-picture-menu)** opens with a Control-click too, and has *Show in Finder*.
-* **The [video window](INTERFACE.md#the-video-window)** sends a link clicked in the player where *YouTube open links in* says (anything but a video or playlist to your default browser). Delete `~/Library/WebKit/NeonSidekick/WebsiteDataStore/` to clear its cookies and cache.
+* **The [video window](INTERFACE.md#the-video-window)** sends a link clicked in the player where *YouTube › Open links in* says (anything but a video or playlist to your default browser). Delete `~/Library/WebKit/NeonSidekick/WebsiteDataStore/` to clear its cookies and cache.
 
 ### Files & printing
 
 * **Paths.** `/cwd` completes a path starting with `/` but lists no network volumes, so typing never waits on a server. `/cwd ~` goes to the profile's `files/` folder, not your home folder.
 * **Dot-files** show in listings and searches; only `chflags hidden` items and `.git` folders are skipped.
-* **Deletes go to the Trash.** *File deletes to Recycle bin* reads *File deletes to Trash*. On a volume with no Trash (a network or FAT volume) a delete is for good and says so; a purge asks again first.
+* **Deletes go to the Trash.** *File › Delete to Recycle bin* reads *File › Delete to Trash*. On a volume with no Trash (a network or FAT volume) a delete is for good and says so; a purge asks again first.
 * **Ralph loops and code audits on exFAT** (or a share with neither hard links nor exclusive renames): `/plan ralph` refuses, and `/code-audit` warns that a second Neon Sidekick could write the same report.
 * **Printing** goes through CUPS onto the printer's default paper, in Helvetica Neue and Menlo (lines may wrap a little differently). A PDF goes as it is (no landscape).
 * **Office files don't print:** Word, Excel and the like are refused; print them from their own program.
@@ -126,15 +126,15 @@ The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windo
 
 ## Shell isolation
 
-*Shell isolation* runs the shell under a macOS sandbox profile instead of Windows' container. It needs `/usr/bin/sandbox-exec`, which macOS ships.
+*Shell › Isolation* runs the shell under a macOS sandbox profile instead of Windows' container. It needs `/usr/bin/sandbox-exec`, which macOS ships.
 
 * **Blocked:** writes outside the working directory and its private temp folder, the app's home, the credential folders and files (`~/.ssh`, `~/.aws`, `~/.kube`, the Keychains, `.git-credentials`, `.netrc`, `.npmrc`…), the SSH and gpg agents, local servers, every usual Docker socket, `open` and AppleScript.
 * **The project's trusted files:** a command can't write the working directory's `.claude`, `.neon`, `.git/hooks`, `.git/config`, `.mcp.json`, `NEON.md`, `AGENTS.md` or `CLAUDE.md`.
 * **A private temp:** isolated commands get their own temp folder, and .NET, NuGet, npm and pip caches there, one set per working directory.
-* **Still readable:** your other files (git reads your own git settings, with no fallback to *GitLib user name* and *email*), which a command can send out unless *Shell isolation network* is `none`. Remote git over SSH needs isolation off.
+* **Still readable:** your other files (git reads your own git settings, with no fallback to *Git › User name* and *email*), which a command can send out unless *Shell › Isolation network* is `none`. Remote git over SSH needs isolation off.
 * **The network:** `none` closes it; `internet`, `lan` and `both` all allow everything off this Mac, since the sandbox can't tell them apart. A server on this Mac that listens on every address stays reachable at its network address.
 * **A denylist:** it blocks what it names, so a determined program may find another way out.
-* **Not on a Mac:** the job limits, the watch, the admin drop and *Shell isolation read folders*. A command's process group is still stopped whole.
+* **Not on a Mac:** the job limits, the watch, the admin drop and *Shell › Isolation read folders*. A command's process group is still stopped whole.
 * **`/shell`:** no container, so no `/shell isolation purge`; `/shell doctor` runs its probes and starts each tool whether isolation is on or off; `/shell env` shows the private temp's variables.
 
 ## SQL Server sign-in
@@ -190,7 +190,7 @@ kgetcred MSSQLSvc/sqlhost.test.example.edu:1451@TEST.EXAMPLE.EDU             # a
 Not yet tried on a Mac:
 * **`/update` from a real release:** the install, a second copy waiting, and whether the Web UI's firewall question comes back.
 * **A bot check with the screen locked** (covered or minimized works, [above](#the-browser-window-on-a-mac)).
-* **The model driving the Browser window** (*Web browser open* `browser-control`): its reads, clicks, typing and keys, whether typing reaches a window that isn't in front, and the network mode's hold on a page's frames.
+* **The model driving the Browser window** (*Web › Browser open* `browser-control`): its reads, clicks, typing and keys, whether typing reaches a window that isn't in front, and the network mode's hold on a page's frames.
 * **Event logs under a standard account, or from a terminal without Full Disk Access.**
 * **A private conversation's copies** skipped by a clipboard manager (they're marked concealed and transient).
 * **Whether the unified log would follow links inside a `.logarchive`** (the app refuses one), and skipping install.log's lines from a reset clock on a real log.
@@ -198,7 +198,7 @@ Not yet tried on a Mac:
 * **Deleting on a volume with no Trash** (a network or FAT volume).
 * **A trace's hops** (the routers' Time Exceeded replies).
 * **The SearXNG and Home Assistant setup guides.**
-* **The built-in metasearch** (`metasearch` under *Web search method*).
+* **The built-in metasearch** (`metasearch` under *Web › Search method*).
 * **The rendered pictures** (`render_picture`, `render_chart`, `render_collage`).
 * **Switching the audio output mid-reply** (to AirPods, say); the next reply plays on the new default output.
 * **Screen capture on macOS 14.0–15.1, and on a 1× screen beside a Retina one.**
@@ -208,7 +208,7 @@ Not yet tried on a Mac:
 * **Moving settings between a PC and a Mac** (`/settings export` and `import`): keys left blank, the shell and forbidden commands made the Mac's, and a script's execute bit kept.
 * **An MCP sign-in** (the browser, the return to this computer and the Keychain), **an MCP tool's pictures**, and **`--prompt` with a pipe under zsh.**
 * **Undo and redo on the line** (Ctrl+Z, Ctrl+Y), and Ctrl+Option+E, H and L; Option+H on `/usage`'s Sessions tab.
-* **Shell isolation** with real toolchains, `open` and AppleScript refused, and the Docker socket refused under `internet`.
+* **Shell › Isolation** with real toolchains, `open` and AppleScript refused, and the Docker socket refused under `internet`.
 
 Known limits:
 * **YouTube may ask for consent each run:** WebKit blocks the player's third-party cookies, so a consent isn't kept.

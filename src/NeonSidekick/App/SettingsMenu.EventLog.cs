@@ -20,7 +20,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public Func<EventLogComputer, CancellationToken, Task<(bool Ok, string Text)>>? TestEventLogComputer { get; set; }
 
-    /// <summary>The value of <c>Event log computers</c>: how many of the loaded computers are ticked, <c>local</c> counted, <c>none of N</c> for none. Pinned.</summary>
+    /// <summary>The value of <c>EventLog › Computers</c>: how many of the loaded computers are ticked, <c>local</c> counted, <c>none of N</c> for none. Pinned.</summary>
     public static string EventLogOfferedValue(IReadOnlyList<string>? offered, EventLogCatalog loaded)
     {
         ArgumentNullException.ThrowIfNull(loaded);

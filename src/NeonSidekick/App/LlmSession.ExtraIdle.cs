@@ -6,7 +6,7 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// The extra embedded servers' idle unload (2026-12-05, feature idea #27, the user's picks: both kinds of extra, the same setting). An advisor's
-/// extra (<c>Advisor embedded mode</c> <c>multi-server</c>) and a bot's (<c>Botchat embedded mode</c> <c>multi-server</c>, kept past the chat with
+/// extra (<c>Advisors › Embedded mode</c> <c>multi-server</c>) and a bot's (<c>Botchat embedded mode</c> <c>multi-server</c>, kept past the chat with
 /// <c>Botchat stop extra servers</c> off) each get an entry here: a <see cref="UseCount"/> every link to that server counts its requests on, and
 /// a timer of its own for <c>Embedded idle unload (min)</c>, so the main model's use never keeps an extra, nor the reverse. As the main model's:
 /// the fire only marks the model due and wakes the screen, whose drain (<see cref="UnloadIdleExtras"/>) checks again and stops that one extra.

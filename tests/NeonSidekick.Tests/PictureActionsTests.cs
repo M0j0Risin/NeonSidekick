@@ -109,7 +109,7 @@ public sealed class PictureActionsTests : IDisposable
         Assert.Equal(source, outcome.Removed);
         Assert.False(File.Exists(source));
         Assert.Equal([1, 2, 3], File.ReadAllBytes(Path.Combine(_dir, "cat.png")));
-        Assert.EndsWith("; deleted cat.bmp (Image edit mode: overwrite-original)", outcome.Line, StringComparison.Ordinal);
+        Assert.EndsWith("; deleted cat.bmp (Image › Edit mode: overwrite-original)", outcome.Line, StringComparison.Ordinal);
     }
 
     [Fact]

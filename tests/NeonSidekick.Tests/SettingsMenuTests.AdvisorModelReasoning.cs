@@ -240,7 +240,7 @@ public partial class SettingsMenuTests
         string flat = OneSpaced(Output);   // the notice is longer than a pane line: the status line wraps it
         Assert.Contains(OneSpaced(SettingsMenu.AdvisorServerNotice(new AdvisorEntry("dba", "architect"), new AdvisorServerFacts(AdvisorServer.Embedded, "gemma-running")) + note), flat);
         Assert.Contains(OneSpaced(SettingsMenu.AdvisorServerNotice(new AdvisorEntry("qa", "tester"), new AdvisorServerFacts(AdvisorServer.Embedded, "gemma-running")) + note), flat);
-        Assert.Equal(" (it answers on gemma-running while that runs: Advisor embedded mode parent-server)", note);
+        Assert.Equal(" (it answers on gemma-running while that runs: Embedded mode parent-server)", note);
         Assert.Equal(("gemma-b", "gemma-b"), (AdvisorFile("dba").LlmModel, AdvisorFile("qa").LlmModel));
         pane.Dispose();
     }

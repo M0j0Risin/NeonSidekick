@@ -23,7 +23,7 @@ public static class ProjectInitText
     // ── Refusals ──
 
     public const string PlanningError = "/project-init doesn't run in plan mode; /plan cancel first.";
-    public const string NeedsToolsError = "/project-init needs tools offered to the model (LLM offer tools in /settings).";
+    public const string NeedsToolsError = "/project-init needs tools offered to the model (Model › Offer tools in /settings).";
     public const string NeedsReadFileError = "/project-init needs read_file: turn File tools on, and read_file on in /tools.";
     public const string PassRunningError = "/project-init waits for the running gap review, audit or Ralph loop to end.";
     public const string BotChatError = "/project-init doesn't run during /botchat.";

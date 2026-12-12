@@ -3,7 +3,7 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Files;
 
-/// <summary>What the folder browsers and <c>/tree</c> list (<c>File browser/tree mode</c>; <c>File browser mode</c>, the browsers alone, until 2026-09-23).</summary>
+/// <summary>What the folder browsers and <c>/tree</c> list (<c>File › Hidden files</c>; <c>File browser mode</c>, the browsers alone, until 2026-09-23).</summary>
 public enum FileBrowserVisibility
 {
     /// <summary>

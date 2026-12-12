@@ -161,7 +161,7 @@ public static class CameraText
     /// <summary>The hint row's word for the camera when the toolbar is hidden.</summary>
     public const string OnHint = "📷 camera on";
 
-    /// <summary>The stored session's stand-in for a camera picture (<c>Camera keep in sessions</c> off). Pinned.</summary>
+    /// <summary>The stored session's stand-in for a camera picture (<c>Camera › Keep in sessions</c> off). Pinned.</summary>
     public static string NotKept(string path) => $"[camera photo not kept in the session: {path}]";
 
     /// <summary>The notice when a turn was refused a picture by an embedded model without vision.</summary>
@@ -191,7 +191,7 @@ public static class CameraText
     public static string ChosenNote(string number) => number + " · chosen";
 
     /// <summary>
-    /// How <c>Camera device</c> shows one of two cameras with one name, saved with its id (2026-10-27, the review). The id stays out: it is a
+    /// How <c>Camera › Device</c> shows one of two cameras with one name, saved with its id (2026-10-27, the review). The id stays out: it is a
     /// device path no one reads.
     /// </summary>
     public static string TwinLabel(string name) => $"{name} (the one chosen of two)";

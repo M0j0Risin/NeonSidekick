@@ -21,7 +21,7 @@ internal sealed partial class ChatScreen
     private RalphLoop? _ralphConfirmFallbackSaid;
 
     /// <summary>
-    /// An independent look at a step whose checks stood (<c>Ralph loop reviewer</c>, <see cref="RalphReviewers"/>): the model or the first
+    /// An independent look at a step whose checks stood (<c>Plans › Reviewer</c>, <see cref="RalphReviewers"/>): the model or the first
     /// advisor, under the watch with a spinner; Esc stops the loop (null).
     /// </summary>
     private async Task<RalphVerdict?> ReviewRalphStepAsync(RalphLoop loop, PlanStep step, FinishReport? report, RalphDelta delta, string appCheck, CancellationToken cancellationToken)
@@ -44,7 +44,7 @@ internal sealed partial class ChatScreen
         else if (byAdvisor && effective.AdvisorConfirm && _neonAdvisor.Advisors.FirstOrDefault() is { } advisor
             && !await RalphConfirmAsync(AdvisorText.ConfirmQuestion(advisor, RalphText.ReviewConfirmQuestion(step.Text)), cancellationToken).ConfigureAwait(false))
         {
-            // Advisor confirm holds for the loop's review too (2026-10-20, a review: it called the advisor directly, past the yes the setting asks
+            // Advisors › Confirm holds for the loop's review too (2026-10-20, a review: it called the advisor directly, past the yes the setting asks
             // for, and every step's diff went out unasked): a no has the model review instead, as headless always does under the setting.
             if (cancellationToken.IsCancellationRequested)
             {

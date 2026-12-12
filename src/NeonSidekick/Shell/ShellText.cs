@@ -442,7 +442,7 @@ public static partial class ShellText
 
     public const string CodeRequired = "Error: code is required";
     public static string LanguageNotInstalled(CodeLanguage language) => $"Error: {CodeLanguages.Name(language)} is not installed (no {CodeLanguages.FileName(language)} found)";
-    public static string LanguageNotEnabled(string language) => $"Error: {language} is not enabled; the user can tick it in Shell code languages on the Shell tab of /tools";
+    public static string LanguageNotEnabled(string language) => $"Error: {language} is not enabled; the user can tick it in Shell › Code languages on the Shell tab of /tools";
     public static string CouldNotWriteScript(string detail) => $"Error: could not write the script ({detail})";
 
     /// <summary><c>execute_code: python "import os" → exit 0 in 2.3 s (2,340 chars)</c>.</summary>
@@ -525,7 +525,7 @@ public static partial class ShellText
     public const string ForbiddenHead = "Error: forbidden by the shell police";
 
     /// <summary>
-    /// What the model is told when a <c>Shell police forbidden</c> entry tripped (2026-10-03): refused, by the user, and
+    /// What the model is told when a <c>Shell › Police forbidden</c> entry tripped (2026-10-03): refused, by the user, and
     /// not to be worked around — never the string (the user's call: a named string is one to spell around), never the setting.
     /// The user reads the string on the 👮 line (<see cref="ForbiddenShown"/>). Pinned.
     /// </summary>
@@ -1082,7 +1082,7 @@ public static partial class ShellText
         "  " + (expanded ? "▾" : "▸") + " " + OutputGlyph + " " + (lines == 1 ? "1 line" : lines.ToString("N0", CultureInfo.InvariantCulture) + " lines") + " of output (" + kind + ")";
 
     /// <summary>
-    /// The one notice where the live output stops being drawn (over <c>Shell output max chars</c>): the line runs on, and the
+    /// The one notice where the live output stops being drawn (over <c>Shell › Output max chars</c>): the line runs on, and the
     /// whole output goes to the spill file at its end. A run that can move to the background (<paramref name="movable"/>, 2026-12-07,
     /// review #45) is told where its output goes then: a moved run spills nothing, <c>/process</c> keeps it. Pinned.
     /// </summary>
@@ -1120,7 +1120,7 @@ public static partial class ShellText
         $"stopped by you after {Elapsed(elapsed)} ({kind}, killed): {label}";
 
     /// <summary>
-    /// Before a <c>/cmd --bg</c> report's output when only its end fits <c>Shell output max chars</c> (2026-10-11, the review: the report
+    /// Before a <c>/cmd --bg</c> report's output when only its end fits <c>Shell › Output max chars</c> (2026-10-11, the review: the report
     /// drew the start and cut the ending, the errors and the summary): <c>(the first 14,880 lines are not shown here; the whole output is
     /// in .neon\shell\proc_3f2a1b.log)</c>, <c>the output kept</c> when the buffer had dropped lines, no file when none could be written. Pinned.
     /// </summary>

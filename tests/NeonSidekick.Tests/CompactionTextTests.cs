@@ -112,7 +112,7 @@ public class CompactionTextTests
         string notice = CompactionText.ServerLimitNotice(32_768);
         Assert.StartsWith("(" + NoticeGlyphs.Llm, notice, StringComparison.Ordinal);
         Assert.Contains("32,768 tokens", notice, StringComparison.Ordinal);
-        Assert.Contains("LLM context length", notice, StringComparison.Ordinal);
+        Assert.Contains("Model › Context length", notice, StringComparison.Ordinal);
         Assert.EndsWith(")", notice, StringComparison.Ordinal);
     }
 }

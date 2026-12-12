@@ -284,7 +284,7 @@ public sealed class SettingsImportFixupsTests
         Assert.Empty(none);
     }
 
-    /// <summary>Shell isolation's read folders are this PC's paths (2026-11-30): a folder that isn't here goes, reported; across systems the list goes.</summary>
+    /// <summary>Shell › Isolation's read folders are this PC's paths (2026-11-30): a folder that isn't here goes, reported; across systems the list goes.</summary>
     [Fact]
     public void TheIsolationReadFolders_KeepOnlyFoldersHere_AndGoAcrossSystems()
     {

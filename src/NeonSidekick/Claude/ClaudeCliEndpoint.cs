@@ -27,7 +27,7 @@ public static class ClaudeCliEndpoint
     /// <summary>The server picker's name for the row (fits <c>SettingsMenu.ServerNameWidth</c>). Pinned.</summary>
     public const string ServerName = "Claude Code";   // "Claude CLI" until 2026-10-09 (the user's ask), the alias and host with it
 
-    /// <summary>The model the row lists first and a blank <c>LLM model</c> means: the CLI's own pick would do too, but a named one shows on the hint row.</summary>
+    /// <summary>The model the row lists first and a blank <c>Model › Model ID</c> means: the CLI's own pick would do too, but a named one shows on the hint row.</summary>
     public const string DefaultModel = "sonnet";
 
     /// <summary>

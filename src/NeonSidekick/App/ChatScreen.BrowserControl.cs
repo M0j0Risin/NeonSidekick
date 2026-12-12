@@ -65,7 +65,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Whether the <c>browser_*</c> tools are offered now (Item #3): <c>Web browser open</c> is <c>browser-control</c>, <c>Web tools</c> is on, the
+    /// Whether the <c>browser_*</c> tools are offered now (Item #3): <c>Web › Browser open</c> is <c>browser-control</c>, <c>Web tools</c> is on, the
     /// window can be driven, and the pane is there to ask on.
     /// </summary>
     private bool BrowserControlOffered(AppSettingsData effective) =>

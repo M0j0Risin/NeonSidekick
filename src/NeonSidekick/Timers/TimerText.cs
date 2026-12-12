@@ -328,7 +328,7 @@ public static class TimerText
     public static string PromptsDroppedLine(int count) =>
         count == 1 ? "1 timer's prompt dropped with the private conversation" : $"{count.ToString(CultureInfo.InvariantCulture)} timers' prompts dropped with the private conversation";
 
-    /// <summary><c>(⟳ the loop ends after this pass for the pasta timer's prompt)</c>, under <c>Timer loop priority</c> <c>loop-pause</c>. Pinned.</summary>
+    /// <summary><c>(⟳ the loop ends after this pass for the pasta timer's prompt)</c>, under <c>Timers › Loop priority</c> <c>loop-pause</c>. Pinned.</summary>
     public static string LoopEndedForTimer(string name) => $"({StatusGlyph} the loop ends after this pass, for the {name} timer's prompt)";
 
     /// <summary>Every <see cref="Line"/> joined with <c>; </c>, or <see cref="NoTimers"/>.</summary>

@@ -988,7 +988,7 @@ internal sealed partial class HfMenu
                 var rows = SettingsMenu.KvCacheChoices();
                 bool Is((string Word, int? Target) row, AppSettingsData data) =>
                     row.Word == EmbeddedKvCache.Effective(data.EmbeddedKvCache) && (row.Target is null || row.Target == EmbeddedFitContext.Effective(data.EmbeddedFitContext));
-                var page = new MenuPage(HfText.Title + " › " + SettingsMenu.FieldName(SettingsField.EmbeddedKvCache),
+                var page = new MenuPage(HfText.Title + " › " + SettingsMenu.QualifiedName(SettingsField.EmbeddedKvCache),
                     [.. rows.Select(r => SettingsMenu.EmbeddedKvCacheLabel(r.Word, r.Target, marked: Is(r, saved)))], SettingsMenu.PickKeys);
                 if (await _pane.PickAsync(page, Math.Max(0, rows.FindIndex(r => Is(r, now))), cancellationToken).ConfigureAwait(false) is { Button: < 0 } pick
                     && pick.Row >= 0 && pick.Row < rows.Count)
@@ -1005,7 +1005,7 @@ internal sealed partial class HfMenu
                 return;
             }
 
-            string field = SettingsMenu.FieldName(SettingsField.EmbeddedVramBudget);
+            string field = SettingsMenu.QualifiedName(SettingsField.EmbeddedVramBudget);
             string initial = EmbeddedVramBudget.Word(now.EmbeddedVramBudget);   // fit, off or the number (2026-12-11)
             var slot = new MenuPage(HfText.Title + " › " + field, [Markup.Escape(field)], SettingsMenu.EditKeys);
             var result = await _pane.EditAsync(slot, 0, input, initial, allowEmpty: false, cancellationToken).ConfigureAwait(false);

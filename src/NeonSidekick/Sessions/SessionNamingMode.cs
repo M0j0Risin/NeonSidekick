@@ -3,7 +3,7 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Sessions;
 
-/// <summary>Where a new session's title comes from (<c>Session naming mode</c>).</summary>
+/// <summary>Where a new session's title comes from (<c>Sessions › Naming mode</c>).</summary>
 public enum SessionNaming
 {
     /// <summary>The first sent line, cut to <see cref="SessionText.MaxTitleChars"/>. No model request.</summary>

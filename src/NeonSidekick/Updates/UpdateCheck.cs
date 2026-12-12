@@ -142,7 +142,7 @@ public sealed class UpdateSource
 
 /// <summary>
 /// Asks GitHub for the latest release (2026-11-04, self-update). It has its own 10 s limit and its own User-Agent, because the shared model client has an infinite timeout and no User-Agent, and GitHub's API refuses a
-/// request without one. The generic User-Agent names the app and nothing about the user. The unauthenticated limit is 60 requests an hour per address, so one per launch is fine. <c>Web browser network mode</c> doesn't
+/// request without one. The generic User-Agent names the app and nothing about the user. The unauthenticated limit is 60 requests an hour per address, so one per launch is fine. <c>Web › Browser network mode</c> doesn't
 /// apply: that governs the model's <c>web_fetch</c>, and this is the app's own request. Also fetches the two small signed files, which the model client's lack of a limit would leave able to hang forever.
 /// </summary>
 public sealed class UpdateCheck

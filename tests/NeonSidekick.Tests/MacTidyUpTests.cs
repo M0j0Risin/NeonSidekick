@@ -212,7 +212,7 @@ public sealed class MacTidyUpTests : IDisposable
 
         Assert.Equal(ConvertToPdfTool.MacDescriptionText, ConvertToPdfTool.DescriptionHere);
         Assert.DoesNotContain("Microsoft Print to PDF", ConvertToPdfTool.MacDescriptionText);
-        Assert.Equal("Error: no Edge, Chrome, Brave or Chromium was found in /Applications, so nothing can make the PDF; set Web browser path", Pdf.PdfText.NoRoute("Microsoft Print to PDF"));
+        Assert.Equal("Error: no Edge, Chrome, Brave or Chromium was found in /Applications, so nothing can make the PDF; set Web › Browser path", Pdf.PdfText.NoRoute("Microsoft Print to PDF"));
         Assert.Equal("Error: PDF engine is printer, and Microsoft Print to PDF needs Windows; set PDF engine to auto or browser", Pdf.PdfText.NoPrinter("Microsoft Print to PDF"));
         Assert.Equal("the browser when one is found", Pdf.PdfEngine.Describe(Pdf.PdfEngine.Auto));
         Assert.Equal("Microsoft Print to PDF: needs Windows", Pdf.PdfEngine.Describe(Pdf.PdfEngine.Printer));

@@ -34,21 +34,21 @@ public class NeonHelpTests
     // ── The catalog ──────────────────────────────────────────────────────────
 
     /// <summary>
-    /// <i>File checkpoints</i>' help names the setting that decides where an undo's deletes go (2026-10-28, review P2-12: it said the
-    /// Recycle bin whatever <i>File deletes to Recycle bin</i> said), on both systems, and that skills aren't undone either. The Windows text
+    /// <i>File › Checkpoints</i>' help names the setting that decides where an undo's deletes go (2026-10-28, review P2-12: it said the
+    /// Recycle bin whatever <i>File › Delete to Recycle bin</i> said), on both systems, and that skills aren't undone either. The Windows text
     /// read as written (2026-10-29, the Mac pass: <see cref="HelpSettings.Describe"/> is the Mac's own text on a Mac).
     /// </summary>
     [Fact]
     public void FileCheckpointsHelp_NamesTheBinSetting()
     {
-        Assert.Contains("*File deletes to Recycle bin*", HelpSettings.DescribeAsWritten(SettingsField.FileCheckpoints), StringComparison.Ordinal);
-        Assert.Contains("*File deletes to Trash*", NeonSidekick.Help.HelpMac.Settings[SettingsField.FileCheckpoints], StringComparison.Ordinal);
+        Assert.Contains("*Delete to Recycle bin*", HelpSettings.DescribeAsWritten(SettingsField.FileCheckpoints), StringComparison.Ordinal);   // the short label: the File tab's own row (2026-12-12)
+        Assert.Contains("*Delete to Trash*", NeonSidekick.Help.HelpMac.Settings[SettingsField.FileCheckpoints], StringComparison.Ordinal);
         Assert.All(new[] { HelpSettings.DescribeAsWritten(SettingsField.FileCheckpoints), NeonSidekick.Help.HelpMac.Settings[SettingsField.FileCheckpoints] },
             text => Assert.Contains("deleted for good", text, StringComparison.Ordinal));
     }
 
     /// <summary>
-    /// A Mac's purge forms name its row, <i>File deletes to Trash</i>, and say a volume with no Trash asks again before a for-good delete
+    /// A Mac's purge forms name its row, <i>File › Delete to Trash</i>, and say a volume with no Trash asks again before a for-good delete
     /// (2026-11-03, the docs pass: they named the Recycle bin's row and said such a volume deleted for good, but a purge stops there and asks).
     /// </summary>
     [Fact]
@@ -59,7 +59,7 @@ public class NeonHelpTests
         Assert.Equal(7, purges.Count);   // /render purge since 2026-11-28 (#126)
         Assert.All(purges, f =>
         {
-            Assert.Contains("*File deletes to Trash*", f.Value, StringComparison.Ordinal);
+            Assert.Contains("*File › Delete to Trash*", f.Value, StringComparison.Ordinal);
             Assert.Contains("asks again", f.Value, StringComparison.Ordinal);
             Assert.DoesNotContain("Recycle bin", f.Value, StringComparison.Ordinal);
         });
@@ -75,10 +75,10 @@ public class NeonHelpTests
         foreach (string form in new[] { "/commands", "/skills" })
         {
             string windows = NeonSidekick.Help.HelpCommands.AsWritten.SelectMany(c => c.Forms).Single(f => f.Syntax == form).Meaning;
-            Assert.Contains("*File deletes to Recycle bin*", windows, StringComparison.Ordinal);
+            Assert.Contains("*File › Delete to Recycle bin*", windows, StringComparison.Ordinal);
             Assert.Contains("else for good", windows, StringComparison.Ordinal);
             string mac = NeonSidekick.Help.HelpMac.Forms[form];
-            Assert.Contains("*File deletes to Trash*", mac, StringComparison.Ordinal);
+            Assert.Contains("*File › Delete to Trash*", mac, StringComparison.Ordinal);
             Assert.Contains("asks again", mac, StringComparison.Ordinal);
             Assert.DoesNotContain("Recycle bin", mac, StringComparison.Ordinal);
         }
@@ -205,18 +205,18 @@ public class NeonHelpTests
     [Fact]
     public void Location_IsWorkedOutFromTheMenus()
     {
-        Assert.Equal("/tools › Devices › Camera › Camera watch interval (s)", HelpLocation.Of(SettingsField.CameraWatchSeconds).Path);   // a menu on Media since 2026-10-09
+        Assert.Equal("/tools › Devices › Camera › Watch interval (s)", HelpLocation.Of(SettingsField.CameraWatchSeconds).Path);   // a menu on Media since 2026-10-09
         Assert.Equal("/tools › Databases › PostgreSQL › PostgreSQL mode", HelpLocation.Of(SettingsField.PostgresMode).Path);
         Assert.Equal("/settings › Client › Layout › Hints bar", HelpLocation.Of(SettingsField.HintsBar).Path);   // under Client since 2026-12-05 (a root tab Layout earlier that day); a root tab since 2026-11-29; Client › Toolbars from 2026-11-21; Client › Chat until then
         Assert.Equal("/settings › Client › Layout › Toolbar order", HelpLocation.Of(SettingsField.BarOrder).Path);
         Assert.Equal("/settings › Client › Layout › Show header", HelpLocation.Of(SettingsField.ShowHeader).Path);   // Client › Chat until 2026-12-05
         Assert.Equal("/tools › Core › Sessions › Session tools", HelpLocation.Of(SettingsField.SessionTool).Path);   // /settings › Client › Sessions › Session tool until 2026-11-21
         Assert.Equal("/tools › Core › Sessions › Session search max results", HelpLocation.Of(SettingsField.SessionSearchMaxResults).Path);
-        Assert.Equal("/tools › Core › Shell › Shell police", HelpLocation.Of(SettingsField.ShellPolice).Path);   // a menu on Standard since 2026-10-10 (a plain tab until then)
+        Assert.Equal("/tools › Core › Shell › Police", HelpLocation.Of(SettingsField.ShellPolice).Path);   // a menu on Standard since 2026-10-10 (a plain tab until then)
         Assert.Equal("Shell", HelpLocation.Of(SettingsField.ShellPolice).Menu);
         Assert.Equal("/tools › Core › Options › Tool collapse count", HelpLocation.Of(SettingsField.ToolCollapseCount).Path);   // Options last on Standard
         Assert.Equal("/settings › Client › Chat › Profile", HelpLocation.Of(SettingsField.Profile).Path);   // General's until later on 2026-10-10
-        Assert.Equal("/settings › Botchat › Botchat camera", HelpLocation.Of(SettingsField.BotChatCamera).Path);   // a root tab since 2026-12-07 (› Client › Botchat until then)
+        Assert.Equal("/settings › Agents › Botchat › Botchat camera", HelpLocation.Of(SettingsField.BotChatCamera).Path);   // under Agents since 2026-12-12; a root tab from 2026-12-07 (› Client › Botchat until then)
         Assert.Equal("/settings › Agents › Advisors › Advisor list", HelpLocation.Of(SettingsField.AdvisorList).Path);   // under the Agents group since 2026-12-06 (a plain tab, naming no menu, until then)
         Assert.Equal("/skills › Reflection › Reflection auto-run", HelpLocation.Of(SettingsField.ReflectionAutoLearn).Path);   // /tools › Core › Skills from 2026-11-30 to 2026-12-02 (the user's ask: back)
         Assert.Equal("/tools › Core › Skills › Skill editor", HelpLocation.Of(SettingsField.SkillEditor).Path);
@@ -282,12 +282,13 @@ public class NeonHelpTests
     }
 
     [Theory]
-    [InlineData("Camera watch interval (s)")]
+    [InlineData("Camera watch interval (s)")]   // the row's name until 2026-12-12: the tab's title and the label still find it
     [InlineData("camera watch interval")]
+    [InlineData("Watch interval (s)")]
     public void ASettingByName_IsWhereItIs_ItsDefault_AndWhatItDoes(string query)
     {
         Assert.Equal(
-            "Setting Camera watch interval (s)\n  Where: /tools › Devices › Camera › Camera watch interval (s) (open /tools, go to the Devices tab, then Camera on the second row of tabs, Enter on the row edits it)\n  Default: 10\n  What it does: " + HelpSettings.Describe(SettingsField.CameraWatchSeconds),
+            "Setting Watch interval (s)\n  Where: /tools › Devices › Camera › Watch interval (s) (open /tools, go to the Devices tab, then Camera on the second row of tabs, Enter on the row edits it)\n  Default: 10\n  What it does: " + HelpSettings.Describe(SettingsField.CameraWatchSeconds),
             Invoke(query));
     }
 
@@ -296,7 +297,7 @@ public class NeonHelpTests
     {
         string text = Invoke("watch min gap", "setting");
 
-        Assert.StartsWith("Setting Camera watch min gap (s)\n", text, StringComparison.Ordinal);
+        Assert.StartsWith("Setting Watch min gap (s)\n", text, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -377,7 +378,7 @@ public class NeonHelpTests
     public void TheImageMenu_IsFound_AndItsRowsNameIt()
     {
         Assert.StartsWith("Tab /tools › Files › Image:", Invoke("/tools image"), StringComparison.Ordinal);
-        Assert.Contains("\n  Where: /tools › Files › Image › Image edit mode (open /tools, go to the Files tab, then Image on the second row of tabs, Enter on the row edits it)\n", Invoke("Image edit mode", "setting"));
+        Assert.Contains("\n  Where: /tools › Files › Image › Edit mode (open /tools, go to the Files tab, then Image on the second row of tabs, Enter on the row edits it)\n", Invoke("Edit mode", "setting"));
         Assert.Contains("\n  Where: /tools › Files › Image › Pasted images folder ", Invoke("Pasted images folder", "setting"));
     }
 
@@ -392,7 +393,7 @@ public class NeonHelpTests
         Assert.EndsWith("\nAsk for one menu (/tools sql) for its rows' defaults and what each does.", text, StringComparison.Ordinal);
         Assert.Equal("the menus Print, Camera (a second row of tabs under the tab; ←/→ step through them)", HelpText.MenusTab(["Print", "Camera"]));
         Assert.Equal([(ToolsText.CoreTabTitle, "Web"), (ToolsText.CoreTabTitle, "Shell"), (ToolsText.CoreTabTitle, ToolsText.ClockMenuTitle), (ToolsText.CoreTabTitle, ToolsText.TimersMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SkillsMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SessionsMenuTitle), (ToolsText.CoreTabTitle, "Ask"), (ToolsText.CoreTabTitle, ToolsText.HelpMenuTitle), (ToolsText.CoreTabTitle, "Options"), (ToolsText.FilesTabTitle, "File")], HelpLocation.Menus("/tools").Take(10));   // Skills after Timers since 2026-11-30 (the user's pick); Sessions between Timers and Ask since 2026-11-21; Clock and Help since 2026-10-18   // the user's order since 2026-10-16 (Network to Admin)   // Network after Web later still on 2026-10-15 (the admin-tools plan)   // Timers before Options since later on 2026-10-15   // the Standard group first since later on 2026-10-10, then Files; Shopping before Options on 2026-10-11 until it went to Home later that day
-        Assert.Equal([(SettingsMenu.ClientTabTitle, "Chat"), (SettingsMenu.ClientTabTitle, SettingsMenu.LlmTabTitle), (SettingsMenu.ClientTabTitle, "Sessions"), (SettingsMenu.ClientTabTitle, SettingsMenu.WebUiTabTitle), (SettingsMenu.ClientTabTitle, "TTS"), (SettingsMenu.ClientTabTitle, "STT")], HelpLocation.Menus("/settings").Take(6));   // Botchat off Client, a root tab, since 2026-12-07   // LLM second under Client since 2026-12-06   // TTS and STT under Client since 2026-12-05   // Self-hosted after Common (Embedded there for part of 2026-12-04)   // Web UI before Botchat, Toolbars a root tab, 2026-11-29   // the Servers and Voice groups since 2026-10-10; Common and Http (the LLM tab) later that day; the Client group first later still; Web UI under Client since 2026-10-14; Toolbars after it since 2026-11-21
+        Assert.Equal([(SettingsMenu.ClientTabTitle, "Chat"), (SettingsMenu.ClientTabTitle, SettingsMenu.LlmTabTitle), (SettingsMenu.ClientTabTitle, "Sessions"), (SettingsMenu.ClientTabTitle, SettingsMenu.WebUiTabTitle), (SettingsMenu.ClientTabTitle, "TTS"), (SettingsMenu.ClientTabTitle, "STT")], HelpLocation.Menus("/settings").Take(6));   // Botchat off Client, a root tab, since 2026-12-07   // LLM second under Client since 2026-12-06   // TTS and STT under Client since 2026-12-05   // Self-hosted after Common (Embedded there for part of 2026-12-04)   // Web UI before Botchat, Toolbars a root tab, 2026-11-29   // the Servers and Voice groups since 2026-10-10; Common and Http (the Model tab) later that day; the Client group first later still; Web UI under Client since 2026-10-14; Toolbars after it since 2026-11-21
     }
 
     [Fact]
@@ -464,6 +465,19 @@ public class NeonHelpTests
         }
     }
 
+    /// <summary>The Model tab (LLM until 2026-12-12) answers to its old name, and its rows to theirs (<c>llm context length</c>).</summary>
+    [Fact]
+    public void TheModelTab_AnswersToItsOldName()
+    {
+        string expected = "Tab /settings › " + SettingsMenu.ClientTabTitle + " › " + SettingsMenu.LlmTabTitle + ":";
+        foreach (string asked in new[] { "/settings model", "/settings llm" })
+        {
+            Assert.StartsWith(expected, Invoke(asked), StringComparison.Ordinal);
+        }
+
+        Assert.StartsWith("Setting Context length\n", Invoke("llm context length"), StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// A command answers to its own name and forms, and a command that is also a setting's plain name ("/theme") stays the command.
     /// (A setting named as a command, "/copy user prompt", answered to its whole name from 2026-12-04 until it retired on 2026-12-05.)
@@ -474,7 +488,7 @@ public class NeonHelpTests
         Assert.StartsWith("Command /copy:", Invoke("/copy"), StringComparison.Ordinal);
         Assert.StartsWith("Command /copy:", Invoke("/copy --thinking"), StringComparison.Ordinal);
         Assert.StartsWith("Command /theme:", Invoke("/theme"), StringComparison.Ordinal);
-        Assert.StartsWith("Setting Transcript thinking\n", Invoke("Transcript thinking"), StringComparison.Ordinal);
+        Assert.StartsWith("Setting Show thinking\n", Invoke("Show thinking"), StringComparison.Ordinal);
     }
 
     [Fact]

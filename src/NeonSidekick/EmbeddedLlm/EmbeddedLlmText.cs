@@ -10,7 +10,7 @@ namespace NeonSidekick.EmbeddedLlm;
 /// </summary>
 public static class EmbeddedLlmText
 {
-    /// <summary>How the <c>LLM URL</c> row shows the sentinel (<see cref="EmbeddedEndpoint.BaseUrl"/>).</summary>
+    /// <summary>How the <c>Model › Server</c> row shows the sentinel (<see cref="EmbeddedEndpoint.BaseUrl"/>).</summary>
     public const string UrlDisplay = "embedded (llama.cpp)";
 
     /// <summary>The one row of a model list whose filters pass nothing (later on 2026-09-29). Pinned.</summary>
@@ -36,7 +36,7 @@ public static class EmbeddedLlmText
     /// <summary>The refusal when the embedded model is asked for while <c>Embedded servers enabled</c> is off (2026-09-29).</summary>
     public const string SwitchedOffError = "the embedded LLM is off; set Embedded servers enabled to on in /settings › Local › Embedded to use it";
 
-    /// <summary>The log line when the saved LLM URL names the embedded model but its switch is off: the URL is read as blank.</summary>
+    /// <summary>The log line when the saved Model › Server names the embedded model but its switch is off: the URL is read as blank.</summary>
     public const string SwitchedOffWarning = "The LLM URL names the embedded model, which is switched off (Embedded servers enabled); looking for a server instead.";
 
     /// <summary>The refusal when an image is sent to an embedded model running without its vision projector.</summary>
@@ -519,6 +519,10 @@ public static class EmbeddedLlmText
     public static string CpuLayersValue(LayerSplit? running) =>
         running is { Total: > 0 } split ? LayersOf(split.OnCpu, split.Total) : "";
 
+    /// <summary>The Debug line when the start's read-ahead of the models' headers is done (2026-12-12): how many files, and how long it took.</summary>
+    public static string LayoutsReadAhead(int files, TimeSpan took) =>
+        string.Create(CultureInfo.InvariantCulture, $"Read {files} model headers ahead in {took.TotalSeconds:0.0} s");
+
     /// <summary>The Debug note when a start's last load line did not come within its grace; the layer split stands as it is (2026-12-04).</summary>
     public static string LayerLineLate(TimeSpan waited) =>
         string.Create(CultureInfo.InvariantCulture, $"No \"model loaded\" line within {waited.TotalSeconds:0} s; the layer split stands as read.");
@@ -909,7 +913,7 @@ public static class EmbeddedLlmText
     }
 
     /// <summary>The advice's end, every form's. Pinned.</summary>
-    private const string VramAdviceTail = "close what else uses the GPU (with LLM one local model off, the app's own models count), or pick a smaller model";
+    private const string VramAdviceTail = "close what else uses the GPU (with Model › One local model off, the app's own models count), or pick a smaller model";
 
     /// <summary>
     /// Embedded VRAM budget <c>fit</c>'s notice after a spill it started again from (2026-12-11, plan Item #3), printed once under the 🖥️ glyph. Pinned.

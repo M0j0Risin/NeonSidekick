@@ -29,7 +29,7 @@ public sealed record EmbeddedFile(string Name, long Bytes, string Sha256)
 public sealed record EmbeddedSampling(double Temperature, double TopP, int TopK);
 
 /// <summary>
-/// One model the app can download and run itself: its catalog <paramref name="Id"/> (what <c>LLM model</c> saves and
+/// One model the app can download and run itself: its catalog <paramref name="Id"/> (what <c>Model › Model ID</c> saves and
 /// <c>llama-server</c> is told to call itself), a <paramref name="Display"/> name, the quantisation, the Hugging Face
 /// repository pinned to a commit, the weights, the vision projector (<c>mmproj</c>: every model has one — a text-only
 /// model was allowed for a few hours on 2026-09-29, until empero-ai's Qwen3.8 9B distill left the catalog) and the
@@ -92,8 +92,8 @@ public sealed record EmbeddedModel(
     /// <summary>
     /// The model card's sampling (2026-12-07, the user's asks): both sets, the thinking and the non-thinking, sent by the mode in force
     /// unless you set your own (<see cref="LlmSampling.Resolve(Settings.AppSettingsData, string?, bool)"/>); set by the catalog, never by the name rules
-    /// (<see cref="SamplingCards.For"/>), since Gemma 4 and HauhauCS Balanced share <c>gemma-4-…</c> ids and Gemma 4 and Muse Glimmer
-    /// share a triple. Null only for a model built outside the catalog (a test's).
+    /// (<see cref="SamplingCards.For"/>), since Gemma 4 and Muse Glimmer share a triple (HauhauCS Balanced shared Gemma 4's <c>gemma-4-…</c> ids until
+    /// 2026-12-12, when the uncensored builds left the built-in catalog). Null only for a model built outside the catalog (a test's).
     /// </summary>
     public SamplingCard? Card { get; init; }
 
@@ -130,7 +130,8 @@ public sealed record EmbeddedModel(
     /// user's ask: one rule everywhere, as <c>/hf</c>'s) one of <see cref="EmbeddedModelCatalog.UncensoredStems"/>, any case, in
     /// <see cref="Display"/>, <see cref="Id"/> or <see cref="Repository"/>, or <see cref="UncensoredFlag"/>; the name's "Uncensored" alone before.
     /// The catalog's name, never an alias (2026-12-11, <see cref="CatalogDisplay"/>): an alias without the word keeps the mark.
-    /// Every HauhauCS build and TrevorJS's Muse Glimmer match, and no other built-in. Computed, never cached: tests copy models
+    /// No built-in is one since 2026-12-12 (the user's ask: the uncensored builds left the catalog; <c>/hf</c> installs one, marked by the flag or the
+    /// stems). Computed, never cached: tests copy models
     /// <c>with { Id, Repository }</c>. A handful of short <c>Contains</c> per model as a list draws.
     /// </summary>
     public bool Uncensored => UncensoredFlag || EmbeddedModelCatalog.SaysUncensored(CatalogDisplay) || EmbeddedModelCatalog.SaysUncensored(Id)
@@ -142,7 +143,7 @@ public sealed record EmbeddedModel(
 /// <c>assets/models/llm/&lt;owner&gt;/&lt;repo&gt;.json</c>, one per Hugging Face repository (2026-12-09, Item #16, the user's ask: out of C# into files
 /// we can manage; <see cref="EmbeddedCatalogFile"/>, its format and rules in that folder's README; each model's history in its file's
 /// <c>notes</c>). The order is the names' (ordinal: "Gemma 4 12B" before "Gemma 4 E2B"), builds of one name by size, smallest first, so a
-/// model's builds sit together in <c>/server</c> and the catalog; "the first installed" follows it when <c>LLM model</c> is blank. Each
+/// model's builds sit together in <c>/server</c> and the catalog; "the first installed" follows it when <c>Model › Model ID</c> is blank. Each
 /// build is pinned to a Hugging Face commit, not <c>main</c>, with the exact size and SHA-256 the API published for it at that commit, so an
 /// upstream re-upload can never turn an install into a checksum failure, nor slip a different file past one.
 ///

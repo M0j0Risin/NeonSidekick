@@ -11,7 +11,7 @@ namespace NeonSidekick.App;
 
 internal sealed partial class ChatScreen
 {
-    /// <summary>This PC's monitors (the CCD API and dxva2 in the app on Windows, a fake in tests); null elsewhere: no 🖥️, no <c>/monitor</c>, no tools.</summary>
+    /// <summary>This PC's monitors (the CCD API and dxva2 in the app on Windows, a fake in tests); null elsewhere: no 🖥️, no <c>/monitors</c>, no tools.</summary>
     private readonly MonitorBoard? _monitors;
 
     /// <summary><c>monitor_list</c>, <c>monitor_input</c> and <c>monitor_layout</c>, built once; empty without a monitor system.</summary>
@@ -42,7 +42,7 @@ internal sealed partial class ChatScreen
     private sealed record ProfileSetupReading(MonitorSetup Setup, MonitorState State, MonitorWords Words, MonitorSetupPlan? Plan, string? Error, int Generation);
 
     /// <summary>
-    /// Bumped by a profile load's note and every <c>/monitor</c> edit (2026-12-03, the review's #18/#60): a reading begun before it is dropped,
+    /// Bumped by a profile load's note and every <c>/monitors</c> edit (2026-12-03, the review's #18/#60): a reading begun before it is dropped,
     /// as its setup may have been renamed, deleted or changed meanwhile.
     /// </summary>
     private int _profileSetupGeneration;
@@ -113,7 +113,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary><c>/monitor list</c>: the topology and every input read, then the lines.</summary>
+    /// <summary><c>/monitors list</c>: the topology and every input read, then the lines.</summary>
     private async Task PrintMonitorListAsync(INoticeSink sink, CancellationToken cancellationToken)
     {
         if (_monitors is not { } board)
@@ -315,7 +315,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The reads' result at the loop's top (2026-12-02): their error, nothing to do, the question when it would leave no screen, then the switches
-    /// behind the line. A reading from before a profile load or a <c>/monitor</c> edit is dropped, and so is one whose setup the profile no longer
+    /// behind the line. A reading from before a profile load or a <c>/monitors</c> edit is dropped, and so is one whose setup the profile no longer
     /// names (2026-12-03, the review's #18/#60: the settings pane, the monitors pane and a profile copy change it too); the setup is found again by
     /// name (a save rebuilds the records) and planned over the board's state now.
     /// </summary>
@@ -393,7 +393,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/monitor …</c> (2026-10-23): bare the pane, <c>&lt;n&gt;</c> on that monitor's tab, <c>list</c> the lines, the changes with their outcome
+    /// <c>/monitors …</c> (2026-10-23): bare the pane, <c>&lt;n&gt;</c> on that monitor's tab, <c>list</c> the lines, the changes with their outcome
     /// as a notice line (an error line when refused); the last screen's question and the away rows' asked first (the pane, else a typed
     /// <c>y</c>). <c>&lt;n&gt; pc …</c> (later that day) sets this PC's input, asking nothing (<see cref="MonitorPc"/>). The user's own hand: the
     /// tools' switch is not asked.
@@ -520,7 +520,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary><c>/monitor</c>'s completion (2026-10-23, <see cref="MonitorCommand.Complete"/>): from the board's snapshot only.</summary>
+    /// <summary><c>/monitors</c>'s completion (2026-10-23, <see cref="MonitorCommand.Complete"/>): from the board's snapshot only.</summary>
     private IReadOnlyList<CompletionItem> MonitorChoices(string argText) =>
         _monitors is { } board ? MonitorCommand.Complete(argText, board.State, MonitorWordsFor(board.State.Topology), _effective().MonitorSetups) : [];
 }

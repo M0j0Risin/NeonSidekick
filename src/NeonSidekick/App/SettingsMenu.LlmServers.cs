@@ -21,10 +21,16 @@ internal sealed partial class SettingsMenu
     public Func<Uri, string?, CancellationToken, Task<ProbeResult>>? LlmServerProbe { get; set; }
 
     /// <summary>
-    /// <c>LLM URL</c>'s Enter (2026-12-09, the user's call): <c>/server</c>'s picker, the pane coming back to the row after. Set by <c>ChatScreen</c>;
+    /// <c>Model › Server</c>'s Enter (2026-12-09, the user's call): <c>/server</c>'s picker, the pane coming back to the row after. Set by <c>ChatScreen</c>;
     /// with none (tests, a console without menus) Enter keeps the free-text edit.
     /// </summary>
     public Func<CancellationToken, Task<bool>>? ServerPickerRun { get; set; }
+
+    /// <summary>
+    /// <c>Model › Model ID</c>'s Enter (2026-12-12, the user's ask): <c>/model</c>'s picker with a (first listed) row first. Set by <c>ChatScreen</c>; with none
+    /// (tests, a console without menus) Enter keeps the free-text edit.
+    /// </summary>
+    public Func<CancellationToken, Task<bool>>? ModelPickerRun { get; set; }
 
     /// <summary>
     /// The list's scan rows (2026-12-11, the user's ask: scanning is something you do here, never on its own): the usual ports under a scope, every
@@ -61,7 +67,7 @@ internal sealed partial class SettingsMenu
         : SelfHostedServers.DisplayName(entry, SelfHostedServers.TryNormalize(entry.Url) is { } url ? LlmServer.NameFor(url, null) : entry.Url);
 
     /// <summary>
-    /// <c>LLM URL</c>'s value for a self-hosted server (2026-12-09, the user's ask): <c>self-hosted (http://…/v1)</c>, with a saved name
+    /// <c>Model › Server</c>'s value for a self-hosted server (2026-12-09, the user's ask): <c>self-hosted (http://…/v1)</c>, with a saved name
     /// <c>self-hosted: gaming PC (http://…/v1)</c>; the URL in the list's form (a URL typed before may lack <c>/v1</c>). Null for any other URL.
     /// </summary>
     public static string? SelfHostedUrlValue(AppSettingsData data)
@@ -79,7 +85,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The server in use as a connect reads it: LLM URL and the key it gets (2026-12-10, review #18). Read before and after the list, a difference
+    /// The server in use as a connect reads it: Model › Server and the key it gets (2026-12-10, review #18). Read before and after the list, a difference
     /// means a reconnect; adding or naming another server changes neither, so nothing reconnects (an embedded model in use least of all).
     /// </summary>
     internal (string Url, string Key) ServerInUse()
@@ -90,7 +96,7 @@ internal sealed partial class SettingsMenu
         return (url, key);
     }
 
-    /// <summary>Whether <paramref name="entry"/> is the server <c>LLM URL</c> names.</summary>
+    /// <summary>Whether <paramref name="entry"/> is the server <c>Model › Server</c> names.</summary>
     private static bool InUse(AppSettingsData data, SelfHostedServer entry) =>
         SelfHostedServers.Find([entry], data.LlmUrl) is not null;
 
@@ -114,7 +120,7 @@ internal sealed partial class SettingsMenu
     {
         bool changed = false;
         int cursor = 0;
-        string title = crumb ?? Crumb(FieldName(SettingsField.LlmServers));
+        string title = crumb ?? Crumb(QualifiedName(SettingsField.LlmServers));
         while (true)
         {
             var data = _settings.Current;
@@ -232,7 +238,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// <c>u</c> and <c>Use this server</c>: <c>LLM URL</c> saved as <c>/server</c>'s pick saves it (a Docker entry is chosen in <c>/server</c>, never
+    /// <c>u</c> and <c>Use this server</c>: <c>Model › Server</c> saved as <c>/server</c>'s pick saves it (a Docker entry is chosen in <c>/server</c>, never
     /// here). False for the server already in use (2026-12-10, review #51): nothing changed, so nothing reconnects.
     /// </summary>
     private bool UseLlmServer(SelfHostedServer entry)
@@ -281,7 +287,7 @@ internal sealed partial class SettingsMenu
             return true;
         }
 
-        // The server in use goes with LLM URL and LLM model, the model being that server's (2026-12-10, review #24, the user's call): the next connect
+        // The server in use goes with Model › Server and Model › Model ID, the model being that server's (2026-12-10, review #24, the user's call): the next connect
         // scans, so it can't come back keyless by the join rule. A container's key-only entry drops only its key.
         bool clear = inUse && !docker;
         _settings.Update(d =>
@@ -624,7 +630,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The draft saved over <paramref name="original"/> (its place kept), the name checked again; true when it was. The server in use whose URL
-    /// changed moves LLM URL with it, the model kept (2026-12-10, review #16).
+    /// changed moves Model › Server with it, the model kept (2026-12-10, review #16).
     /// </summary>
     /// <para>
     /// Since 2026-12-11 (review #24) the entry is found by <paramref name="original"/>'s URL, not matched whole: a key another writer saved meanwhile

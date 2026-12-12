@@ -26,7 +26,7 @@ public sealed class RecycleBinFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// <c>File deletes to Recycle bin</c> (later on 2026-10-15): the checks before Windows' shell (from its documentation), the answers read whole,
+/// <c>File › Delete to Recycle bin</c> (later on 2026-10-15): the checks before Windows' shell (from its documentation), the answers read whole,
 /// a Mac's codes, the time cap, the one delete over a fake bin (to the bin, no bin on that drive, a refusal deleting nothing, none),
 /// <c>delete</c>'s sentence and description, a share's working directory staying direct, the pictures', and the smoke's probe.
 /// </summary>
@@ -180,7 +180,7 @@ public sealed class RecycleBinTests : IDisposable
     [Fact]
     public void TheSettingsName_IsTheSystemsBin()
     {
-        Assert.Equal("File deletes to " + (OperatingSystem.IsMacOS() ? "Trash" : "Recycle bin"), SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin));
+        Assert.Equal("Delete to " + (OperatingSystem.IsMacOS() ? "Trash" : "Recycle bin"), SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin));   // "File deletes to …" until 2026-12-12
         Assert.True(new AppSettingsData().FileDeletesToRecycleBin);
         Assert.Equal(SettingsField.FileDeletesToRecycleBin, SettingsMenu.ToolsTabFields[ToolsText.MenuIndex(ToolsText.FileMenuTitle)][1]);   // the File menu's second row
     }

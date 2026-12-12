@@ -16,11 +16,11 @@ internal sealed partial class ChatScreen
     /// <c>/cmd [--shell &lt;shell&gt;] &lt;command&gt;</c> (2026-10-09, the user's ask): a shell line typed by the user, run in the
     /// working directory, its output drawn live in the transcript. It passes what <c>run_command</c>'s line passes (the user's
     /// call): <c>Shell policy</c> off refuses, the police (<see cref="ShellPoliceChecks"/>) refuse whatever the policy, and
-    /// under <c>ask</c> the gate puts a line not on the allow list to the approval pane — <c>Shell prefer native tools</c> alone is
+    /// under <c>ask</c> the gate puts a line not on the allow list to the approval pane — <c>Shell › Prefer native tools</c> alone is
     /// left out, being the model's guidance. The wait is <c>run_command</c>'s default (<c>Shell timeout (s)</c> within the
     /// foreground cap); ESC kills the line and everything it started. Then the pair goes into the history, tagged
     /// (<see cref="ShellText.CmdHistoryUser"/>, <see cref="ShellText.CmdHistoryReply"/>: the user's pick, the <c>/claude</c> shape),
-    /// the reply the text <c>run_command</c> would have handed the model, cut at <c>Shell output max chars</c> with the whole in
+    /// the reply the text <c>run_command</c> would have handed the model, cut at <c>Shell › Output max chars</c> with the whole in
     /// <c>.neon\shell\cmd_….log</c>. Plan mode does not stop it: the user's own hand. Interactive only; headless sends the line to the model.
     /// <c>--bg</c> (2026-10-11, the user's ask) passes the same checks, then starts the line in the background
     /// (<see cref="StartCmdInBackground"/>) and its end is reported, the pair kept, at the next idle loop top (<see cref="ReportCmdRuns"/>).
@@ -262,7 +262,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The line run and drawn as it prints: the work task (never a pump thread) writes what came since the last draw at each
-    /// new line or <see cref="ProcessSession.DrawInterval"/>, until the body passes <c>Shell output max chars</c>, where one notice says so and
+    /// new line or <see cref="ProcessSession.DrawInterval"/>, until the body passes <c>Shell › Output max chars</c>, where one notice says so and
     /// the drawing stops — the line runs on. ESC kills it; so does the timeout. Null when it could not start (said on the transcript).
     /// </summary>
     private async Task<CmdRun?> RunCmdAsync(CommandRequest request, ShellKind kind, string executable, string workdir, AppSettingsData effective, ShellContainment containment, CancellationToken cancellationToken)

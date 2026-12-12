@@ -162,7 +162,7 @@ internal sealed partial class SettingsMenu
         return PostgresWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + PostgresWizardValue((PostgresWizardStep)i, draft))).ToList();
     }
 
-    private string PostgresWizardTitle => Crumb(FieldName(SettingsField.PostgresConnectionsOffered));
+    private string PostgresWizardTitle => Crumb(QualifiedName(SettingsField.PostgresConnectionsOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, its stored password read.</summary>
     private PostgresDraft PostgresWizardDraftFrom(PostgresNamedConnection named, bool global)

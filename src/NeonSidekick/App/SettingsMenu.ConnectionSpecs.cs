@@ -302,7 +302,7 @@ internal sealed partial class SettingsMenu
         Write = (d, next) => d.DirectoryDomainsOffered = next,
         On = (saved, listed) => OfferedOf(DirectoryCatalog.OfferedNames(saved, IsJoined(JoinedDomain())), listed),
         Wizard = (entry, global, ct) => RunDirectoryWizardAsync(entry is null ? new DirectoryDraft() : DirectoryWizardDraftFrom((DirectoryDomain)entry.Entry, global),
-            Crumb(FieldName(SettingsField.DirectoryDomainsOffered)), ct),
+            Crumb(QualifiedName(SettingsField.DirectoryDomainsOffered)), ct),
         Test = DirectoryManagerTestAsync,
         NameProblem = name => WizardNameProblem(name, colon: true, DirectoryText.CurrentName, DirectoryText.CurrentReserved),
     };

@@ -65,7 +65,7 @@ public static class ProfileText
     /// <summary>
     /// The question before a <c>homeassistant</c> copy, in the rows' own words: <c>Copy this profile's Home Assistant settings and home bar
     /// into "work"? Its Home Assistant tools switch, URL, API key, … are replaced.</c>; pulled, the mirror. When the source has no URL or no
-    /// key, what the mirror does, as <c>ChatScreen.ProfileKeysPrompt</c> says it: <c> "work"'s Home Assistant URL and API key are cleared: none
+    /// key, what the mirror does, as <c>ChatScreen.ProfileKeysPrompt</c> says it: <c> "work"'s HomeAssistant › URL and API key are cleared: none
     /// here.</c>, pulled <c> This profile's … cleared: none in "work".</c>, so a mirror that wipes is never a surprise.
     /// </summary>
     public static string HomeAssistantPrompt(string profile, bool urlSet, bool keySet, bool pull)
@@ -76,8 +76,8 @@ public static class ProfileText
             : $"Copy this profile's Home Assistant settings and home bar into \"{profile}\"? Its {Replaced}";
         string? cleared = (urlSet, keySet) switch
         {
-            (false, false) => "Home Assistant URL and API key are",
-            (false, true) => "Home Assistant URL is",
+            (false, false) => "HomeAssistant › URL and API key are",
+            (false, true) => "HomeAssistant › URL is",
             (true, false) => ChatScreen.HomeAssistantKeyName + " is",
             _ => null,
         };
@@ -92,12 +92,12 @@ public static class ProfileText
     }
 
     /// <summary>
-    /// A <c>homeassistant</c> copy done: <c>(copied the Home Assistant settings into "work": Home Assistant URL http://…, 6 home bar items)</c>,
+    /// A <c>homeassistant</c> copy done: <c>(copied the Home Assistant settings into "work": HomeAssistant › URL http://…, 6 home bar items)</c>,
     /// the URL as the settings pane shows it (<c>(not set)</c> when empty) and without a user name or password (<see cref="WithoutUserInfo"/>,
     /// the review's R22), the chips counted without their dividers; never the key. A pull says from.
     /// </summary>
     public static string HomeAssistantCopiedNotice(string profile, string url, int items, bool pull) =>
-        $"(copied the Home Assistant settings {(pull ? "from" : "into")} \"{profile}\": Home Assistant URL {WithoutUserInfo(url)}, {Counted(items, "home bar item", "home bar items")})";
+        $"(copied the Home Assistant settings {(pull ? "from" : "into")} \"{profile}\": HomeAssistant › URL {WithoutUserInfo(url)}, {Counted(items, "home bar item", "home bar items")})";
 
     /// <summary>
     /// <paramref name="url"/> with any user name and password taken out (<c>http://me:secret@ha:8123/</c> reads <c>http://ha:8123/</c>), as

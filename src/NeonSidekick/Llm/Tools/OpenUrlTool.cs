@@ -14,21 +14,21 @@ namespace NeonSidekick.Llm.Tools;
 /// <c>Opened … in your browser</c>; several a header and a line each, a bad one its <c>Error:</c>
 /// line in place. Offered under the setting <c>Web tools</c> with the other two.
 ///
-/// <para><b>The Browser window</b> (later still on 2026-10-13, the user's ask: <c>Web browser open</c>, <see cref="OpenLinksIn"/>): under
+/// <para><b>The Browser window</b> (later still on 2026-10-13, the user's ask: <c>Web › Browser open</c>, <see cref="OpenLinksIn"/>): under
 /// <c>browser-window</c>, with a window hook given (the screen on Windows), a link opens in the app's Browser window instead, through the
 /// one open every caller uses (<c>ChatScreen.OpenInBrowser</c>: one close notice per visit, the cookies handed over on close). The window
 /// shows one page at a time, so only the first link opens and the rest are named as not opened (the user's pick), and the schema offers
 /// <c>url</c> alone. When the window cannot take it now — no runtime, a bot check waiting in it — the link goes to the default browser
 /// with the reason. Headless and macOS give no hook: the default browser, as before.</para>
 ///
-/// <para><b>YouTube links</b> (2026-10-16, <c>YouTube open links in</c>): with a YouTube hook given (the screen with a video player), each
+/// <para><b>YouTube links</b> (2026-10-16, <c>YouTube › Open links in</c>): with a YouTube hook given (the screen with a video player), each
 /// link goes to it first, before either path above. A link it plays has its answer as its line (a player of the app's own, or the Browser
 /// window: one at a time, so the next playable links are named as not opened; the default browser: each one); a link it passes on goes on
-/// through <c>Web browser open</c>, its note (if any) before that line. The hook passes on whatever is not a video or <c>list=</c> link,
+/// through <c>Web › Browser open</c>, its note (if any) before that line. The hook passes on whatever is not a video or <c>list=</c> link,
 /// whatever YouTube refused in the player, and everything while YouTube tools are off. Headless gives no hook.</para>
 ///
 /// <para><b>The model's own page</b> (2026-12-09, the twinkling-stream plan's Item #3): under <c>browser-control</c>, with a drive given
-/// (<see cref="BrowserControl"/>), the link goes through <c>Web browser network mode</c> first (a local page asks under <c>internet</c>,
+/// (<see cref="BrowserControl"/>), the link goes through <c>Web › Browser network mode</c> first (a local page asks under <c>internet</c>,
 /// Item #2), and a refusal or a no opens nothing anywhere; else the window opens it without taking the keyboard, driven, and the answer lists
 /// the page's elements for the <c>browser_*</c> tools. Without a drive it is <c>browser-window</c>'s open.</para>
 /// </summary>
@@ -83,10 +83,10 @@ public sealed class OpenUrlTool : AIFunction, IAcceptsArguments
     private readonly Func<bool>? _controlOffered;
 
     /// <param name="web">The default browser's opener (<see cref="WebAccess.OpenUrl"/>).</param>
-    /// <param name="effective">The settings in force, read at each call for <c>Web browser open</c>; null keeps the default browser.</param>
+    /// <param name="effective">The settings in force, read at each call for <c>Web › Browser open</c>; null keeps the default browser.</param>
     /// <param name="openInWindow">Opens a link in the Browser window and returns null, or returns why it cannot now (<c>IBrowserWindow.Unavailable</c>)
     /// without opening; null (headless, macOS) keeps the default browser.</param>
-    /// <param name="openYouTube">A YouTube link played where <c>YouTube open links in</c> says (2026-10-16; <c>ChatScreen.OpenYouTubeForToolAsync</c>),
+    /// <param name="openYouTube">A YouTube link played where <c>YouTube › Open links in</c> says (2026-10-16; <c>ChatScreen.OpenYouTubeForToolAsync</c>),
     /// or passed on; null (headless) passes every link on.</param>
     /// <param name="control">The Browser window's drive under <c>browser-control</c> (2026-12-09); null keeps <c>browser-window</c>'s open.</param>
     public OpenUrlTool(WebAccess web, Func<AppSettingsData>? effective = null, Func<Uri, string?>? openInWindow = null, Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? openYouTube = null, BrowserControl? control = null,
@@ -119,7 +119,7 @@ public sealed class OpenUrlTool : AIFunction, IAcceptsArguments
 
     private static readonly string[] WindowExtras = [UrlsArgument];
 
-    /// <summary>Whether links go to the Browser window now: <c>Web browser open</c> is <c>browser-window</c> or <c>browser-control</c> and there is a window to ask.</summary>
+    /// <summary>Whether links go to the Browser window now: <c>Web › Browser open</c> is <c>browser-window</c> or <c>browser-control</c> and there is a window to ask.</summary>
     private bool InWindow => _openInWindow is not null && _effective is not null && OpenLinksIn.UsesWindow(OpenLinksIn.Resolve(_effective()));
 
     /// <summary>Whether the model's link opens driven (2026-12-09, Item #3): <c>browser-control</c>, a window, and a drive given.</summary>
@@ -348,7 +348,7 @@ public sealed class OpenUrlTool : AIFunction, IAcceptsArguments
 /// <summary>
 /// What open_url's YouTube hook did with a link (2026-10-16): <see cref="Answer"/> its whole line when it played or handed it off (and
 /// <see cref="OnePlayer"/> when the place shows one at a time: the video window, the Web UI's tab, the Browser window), or null to pass the
-/// link on through <c>Web browser open</c>, <see cref="Note"/> (if any) before that line.
+/// link on through <c>Web › Browser open</c>, <see cref="Note"/> (if any) before that line.
 /// </summary>
 public sealed record YouTubeLinkOutcome(string? Answer, string? Note = null, bool OnePlayer = false)
 {

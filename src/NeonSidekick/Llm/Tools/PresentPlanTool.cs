@@ -102,7 +102,7 @@ public sealed class PresentPlanTool : AIFunction, IRefusesPrunedStubs
     /// over-limit refusal and each gap pass's count; null for <see cref="PlanText.PlanSizeLimit"/>.
     /// </param>
     /// <param name="converged">
-    /// Called once as a gap review converges, before its approval pane opens (2026-10-21, the screen's <c>Gap review stop tone</c>: the pane waits
+    /// Called once as a gap review converges, before its approval pane opens (2026-10-21, the screen's <c>Plans › Gap review › Stop tone</c>: the pane waits
     /// inside the turn, and the review's end is said only once it is answered), with the loop, whose <see cref="PlanGapLoop.TakeRing"/> says the ring
     /// is taken (2026-10-22); null for none (headless, the tests).
     /// </param>

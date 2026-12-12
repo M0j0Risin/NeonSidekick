@@ -156,7 +156,7 @@ internal sealed partial class SettingsMenu
         return OracleWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + OracleWizardValue((OracleWizardStep)i, draft))).ToList();
     }
 
-    private string OracleWizardTitle => Crumb(FieldName(SettingsField.OracleConnectionsOffered));
+    private string OracleWizardTitle => Crumb(QualifiedName(SettingsField.OracleConnectionsOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, its stored password read.</summary>
     private OracleDraft OracleWizardDraftFrom(OracleNamedConnection named, bool global)

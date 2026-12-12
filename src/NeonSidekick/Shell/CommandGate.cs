@@ -15,7 +15,7 @@ public enum CommandChoice
     /// <summary>The command's prefixes for the rest of the process (<see cref="CommandAllowList.AllowSession"/>).</summary>
     Session,
 
-    /// <summary>The prefixes for good: saved into the profile's <c>Shell allowed commands</c> (<see cref="CommandAllowList.AllowPermanently"/>).</summary>
+    /// <summary>The prefixes for good: saved into the profile's <c>Shell › Allowed commands</c> (<see cref="CommandAllowList.AllowPermanently"/>).</summary>
     Permanent,
 }
 

@@ -120,7 +120,7 @@ public class AssistantTests
     [Fact]
     public void SystemPrompt_MemoryOn_WithoutTools_CarriesTheListItself()
     {
-        // No pair can carry it (LLM offer tools off), so the prompt does, under the tool-free directive.
+        // No pair can carry it (Model › Offer tools off), so the prompt does, under the tool-free directive.
         string prompt = Assistant.SystemPrompt(false, new[] { "Their name is Chris.", "They live in Leeds." }, tools: false);
 
         Assert.Equal(
@@ -209,7 +209,7 @@ public class AssistantTests
         Assert.Equal("Be terse.\n\n" + Assistant.OperatingRules + " " + Assistant.WebRule + " " + Assistant.DownloadRule, Assistant.SystemPrompt(false, null, persona: "Be terse.", web: true));
         // A custom operata.md stands verbatim: it names the tools itself or not at all.
         Assert.Equal(Assistant.DefaultPersona + "\n\nAnswer in haiku.", Assistant.SystemPrompt(false, null, operatingRules: "Answer in haiku.", web: true));
-        // LLM offer tools off: no web sentence either, whatever the switch says.
+        // Model › Offer tools off: no web sentence either, whatever the switch says.
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.PlainTextRule, Assistant.SystemPrompt(false, null, tools: false, web: true));
     }
 
@@ -226,7 +226,7 @@ public class AssistantTests
     [Fact]
     public void SystemPrompt_RecallFalse_PutsTheListInThePrompt_TheRulesUntouched()
     {
-        // recall_memory switched off on /tools while memory is on (2026-09-19): no opening call carries the list, so the section holds it as under LLM offer tools off.
+        // recall_memory switched off on /tools while memory is on (2026-09-19): no opening call carries the list, so the section holds it as under Model › Offer tools off.
         Assert.Equal(Assistant.DefaultSystemPrompt + "\n\n" + MemoryPrompt.Section(["Their name is Chris."], tools: false), Assistant.SystemPrompt(false, ["Their name is Chris."], recall: false));
         Assert.Equal(Assistant.DefaultSystemPrompt + "\n\n" + MemoryPrompt.Section(["Their name is Chris."], tools: true), Assistant.SystemPrompt(false, ["Their name is Chris."]));
         Assert.Equal(Assistant.DefaultSystemPrompt, Assistant.SystemPrompt(false, null, recall: false));   // memory off: nothing either way
@@ -245,7 +245,7 @@ public class AssistantTests
         Assert.Equal(DefaultWebSystemPrompt, Assistant.SystemPrompt(false, null, web: true));
         // After the ask sentence, ahead of the memory section and the directive.
         Assert.Equal(DefaultWebSystemPrompt + " " + Assistant.AskRule(AskLimits.Default) + " " + Assistant.SessionRule + "\n\n" + MemoryPrompt.Directive + "\n\n" + Pirate, Assistant.SystemPrompt(true, [], voiceDirective: Pirate, web: true, ask: AskLimits.Default, sessions: true));
-        // A custom operata.md stands verbatim; LLM offer tools off drops it whatever the switch says.
+        // A custom operata.md stands verbatim; Model › Offer tools off drops it whatever the switch says.
         Assert.Equal(Assistant.DefaultPersona + "\n\nAnswer in haiku.", Assistant.SystemPrompt(false, null, operatingRules: "Answer in haiku.", sessions: true));
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.PlainTextRule, Assistant.SystemPrompt(false, null, tools: false, sessions: true));
         Assert.Equal(Assistant.DefaultRules(false, true) + " " + Assistant.SessionRule, Assistant.DefaultRules(false, true, sessions: true));
@@ -364,7 +364,7 @@ public class AssistantTests
         Assert.Equal(Assistant.DefaultSystemPrompt, Assistant.SystemPrompt(false, null, police: false));   // the police rides the shell rule alone
     }
 
-    /// <summary>Shell prefer native tools (2026-09-26): one sentence after the shell rule, naming only the groups offered, with the shell words each replaces.</summary>
+    /// <summary>Shell › Prefer native tools (2026-09-26): one sentence after the shell rule, naming only the groups offered, with the shell words each replaces.</summary>
     [Fact]
     public void ShellNativeRule_NamesTheOfferedGroups_AfterTheShellRule()
     {
@@ -423,7 +423,7 @@ public class AssistantTests
         // The sentence rides the rules block, ahead of the memory section and the directive.
         Assert.Equal(DefaultWebSystemPrompt + " " + rule + "\n\n" + MemoryPrompt.Directive + "\n\n" + Pirate, Assistant.SystemPrompt(true, [], voiceDirective: Pirate, web: true, ask: limits));
         Assert.Equal("Be terse.\n\n" + Assistant.OperatingRules + " " + rule, Assistant.SystemPrompt(false, null, persona: "Be terse.", ask: limits));
-        // A custom operata.md stands verbatim; LLM offer tools off wins over everything.
+        // A custom operata.md stands verbatim; Model › Offer tools off wins over everything.
         Assert.Equal(Assistant.DefaultPersona + "\n\nAnswer in haiku.", Assistant.SystemPrompt(false, null, operatingRules: "Answer in haiku.", ask: limits));
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.PlainTextRule, Assistant.SystemPrompt(false, null, tools: false, web: true, ask: limits));
     }
@@ -524,7 +524,7 @@ public class AssistantTests
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.OperatingRulesWithoutFiles + " " + Assistant.WebRule, Assistant.SystemPrompt(false, null, web: true, files: false));
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.OperatingRulesWithoutFiles + "\n\n" + MemoryPrompt.Directive + "\n\n" + Pirate, Assistant.SystemPrompt(true, [], voiceDirective: Pirate, files: false));
         Assert.Equal("Be terse.\n\n" + Assistant.OperatingRulesWithoutFiles, Assistant.SystemPrompt(false, null, persona: "Be terse.", files: false));
-        // A custom operata.md stands verbatim; LLM offer tools off wins over everything.
+        // A custom operata.md stands verbatim; Model › Offer tools off wins over everything.
         Assert.Equal(Assistant.DefaultPersona + "\n\nAnswer in haiku.", Assistant.SystemPrompt(false, null, operatingRules: "Answer in haiku.", files: false));
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.PlainTextRule, Assistant.SystemPrompt(false, null, tools: false, web: true, files: false));
     }
@@ -535,7 +535,7 @@ public class AssistantTests
         Assert.True(Assistant.LooksLikeToolRoleRejection("ClientResultException: HTTP 400 (Bad Request): Only user, system and assistant roles are supported!"));
         Assert.True(Assistant.LooksLikeToolRoleRejection("Only user and assistant roles are supported!"));
         Assert.False(Assistant.LooksLikeToolRoleRejection("HttpRequestException: boom -> IOException: socket closed"));
-        Assert.Equal(" — this model's chat template accepts no tool messages; turn the setting LLM offer tools off (/settings › Client › LLM) to talk to it without tools", Assistant.ToolRoleHint);
+        Assert.Equal(" — this model's chat template accepts no tool messages; turn the setting Model › Offer tools off (/settings › Client › Model) to talk to it without tools", Assistant.ToolRoleHint);
     }
 
     [Fact]
@@ -1725,7 +1725,7 @@ public class AssistantTests
             Assistant.DefaultSystemPrompt + "\n\n" + Assistant.ProjectNotesSection(notes) + "\n\n" + MemoryPrompt.Directive + "\n\n" + SkillsPrompt.Section([Haiku]) + "\n\n" + Pirate,
             Assistant.SystemPrompt(true, [], voiceDirective: Pirate, project: notes, skills: [Haiku]));
         Assert.Equal("Be terse.\n\nAnswer in haiku.\n\n" + Assistant.ProjectNotesSection(notes), Assistant.SystemPrompt(false, null, persona: "Be terse.", operatingRules: "Answer in haiku.", project: notes));
-        // LLM offer tools off keeps the notes: they are context, not a tool.
+        // Model › Offer tools off keeps the notes: they are context, not a tool.
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.PlainTextRule + "\n\n" + Assistant.ProjectNotesSection(notes), Assistant.SystemPrompt(false, null, tools: false, project: notes));
         Assert.Equal(Assistant.DefaultSystemPrompt, Assistant.SystemPrompt(false, null, project: null));
     }
@@ -1738,7 +1738,7 @@ public class AssistantTests
         Assert.Equal(Assistant.DefaultSystemPrompt, Assistant.SystemPrompt(false, null, skills: null));
         Assert.Equal(Assistant.DefaultSystemPrompt + "\n\n" + MemoryPrompt.Directive + "\n\n" + SkillsPrompt.Section([Haiku]), Assistant.SystemPrompt(false, [], skills: [Haiku]));
         Assert.Equal(Assistant.DefaultSystemPrompt + "\n\n" + SkillsPrompt.Section([Haiku]) + "\n\n" + Pirate, Assistant.SystemPrompt(true, null, voiceDirective: Pirate, skills: [Haiku]));
-        // LLM offer tools off: nothing could load one, so the block is dropped whatever was passed.
+        // Model › Offer tools off: nothing could load one, so the block is dropped whatever was passed.
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.PlainTextRule, Assistant.SystemPrompt(false, null, tools: false, skills: [Haiku]));
         // A custom operata.md leaves the block in place: it is not a rule sentence.
         Assert.Equal(Assistant.DefaultPersona + "\n\nAnswer in haiku.\n\n" + SkillsPrompt.Section([Haiku]), Assistant.SystemPrompt(false, null, operatingRules: "Answer in haiku.", skills: [Haiku]));
@@ -2175,7 +2175,7 @@ public class AssistantTests
     {
         Assert.Equal("The server dropped the request as it was sent (118 MB, 54 pictures); the 27 oldest pictures are now their file names. Trying again.", Assistant.DroppedRequestNotice(118_000_000, 54, 27));
         Assert.Equal("The server dropped the request as it was sent (3 MB, 2 pictures); the oldest picture is now its file name. Trying again.", Assistant.DroppedRequestNotice(3_000_000, 2, 1));
-        Assert.Equal(" — the request was 118 MB with 54 pictures; /compact takes older pictures out, and LLM max images (/settings › Client › LLM) caps them", Assistant.OversizedRequestHint(118_000_000, 54));
+        Assert.Equal(" — the request was 118 MB with 54 pictures; /compact takes older pictures out, and Model › Max images (/settings › Client › Model) caps them", Assistant.OversizedRequestHint(118_000_000, 54));
     }
 
     [Fact]
@@ -2444,7 +2444,7 @@ public class AssistantTests
         Assert.Empty(Deltas(events));
         var notice = Assert.IsType<TurnEvent.Notice>(events[^1]);
         Assert.True(notice.IsError);
-        Assert.Equal("🛑 Stopped at 100% of the context window (LLM tool compact mode is stop); /compact or /clear before continuing.", notice.Text);
+        Assert.Equal("🛑 Stopped at 100% of the context window (Model › Compact mid-turn is stop); /compact or /clear before continuing.", notice.Text);
         Assert.Equal(2, client.Requests.Count);
         // No call left unanswered: the history ends with the second iteration's result, verbatim.
         Assert.Equal(new[] { ChatRole.User, ChatRole.Assistant, ChatRole.Tool, ChatRole.Assistant, ChatRole.Tool }, history.Messages.Select(m => m.Role));
@@ -2521,7 +2521,7 @@ public class AssistantTests
         Assert.False(new Assistant.TurnContextGuard(1000, 90, ToolCompactMode.Nothing).PastCeiling(990));
         Assert.Equal("(✂️ context at 85%: pruned 23 tool results from this turn)", TurnText.TurnPrunedNotice(85, 23));
         Assert.Equal("(✂️ context at 85%: pruned 1 tool result from this turn)", TurnText.TurnPrunedNotice(85, 1));
-        Assert.Equal("🛑 Stopped at 85% of the context window (LLM tool compact mode is stop); /compact or /clear before continuing.", TurnText.TurnStoppedNotice(85));
+        Assert.Equal("🛑 Stopped at 85% of the context window (Model › Compact mid-turn is stop); /compact or /clear before continuing.", TurnText.TurnStoppedNotice(85));
     }
 
     // ── A call cut off by the length limit (2026-10-18) ──────────────────────
@@ -2941,7 +2941,7 @@ public class AssistantTests
 
         var events = await Run(assistant, "go");
 
-        Assert.Equal("🛑 Stopped at 136% of the context window (LLM tool compact mode is stop); /compact or /clear before continuing.", Assert.IsType<TurnEvent.Notice>(events[^1]).Text);
+        Assert.Equal("🛑 Stopped at 136% of the context window (Model › Compact mid-turn is stop); /compact or /clear before continuing.", Assert.IsType<TurnEvent.Notice>(events[^1]).Text);
         Assert.Single(client.Requests);
     }
 
@@ -3197,9 +3197,9 @@ public class AssistantTests
         Assert.False(Assistant.LooksLikeRequestTimeout(new HttpRequestException(SdkTimeoutMessage)));   // the marker on the wrong type is not the SDK's timeout
         Assert.Equal("exceeded the configured timeout", Assistant.NetworkTimeoutMarker);
 
-        Assert.Equal("The server sent nothing for 75s (LLM request timeout (s), /settings › Client › LLM)", Assistant.RequestTimeoutExplanation(TimeSpan.FromSeconds(75), null));
+        Assert.Equal("The server sent nothing for 75s (Model › Request timeout (s), /settings › Client › Model)", Assistant.RequestTimeoutExplanation(TimeSpan.FromSeconds(75), null));
         Assert.Equal(
-            "The server sent nothing for 75s (LLM request timeout (s), /settings › Client › LLM) — the context was at 85% of the window; a model near its limit can run away (/compact, /clear)",
+            "The server sent nothing for 75s (Model › Request timeout (s), /settings › Client › Model) — the context was at 85% of the window; a model near its limit can run away (/compact, /clear)",
             Assistant.RequestTimeoutExplanation(TimeSpan.FromSeconds(75), 85));
     }
 
@@ -3217,7 +3217,7 @@ public class AssistantTests
 
         var notice = Assert.IsType<TurnEvent.Notice>(events[^1]);
         Assert.True(notice.IsError);
-        Assert.Equal("Model error: The server sent nothing for 5s (LLM request timeout (s), /settings › Client › LLM) — the context was at 65% of the window; a model near its limit can run away (/compact, /clear)", notice.Text);
+        Assert.Equal("Model error: The server sent nothing for 5s (Model › Request timeout (s), /settings › Client › Model) — the context was at 65% of the window; a model near its limit can run away (/compact, /clear)", notice.Text);
         // The round trip that succeeded stays: the work is there for the next message.
         Assert.Equal(new[] { ChatRole.User, ChatRole.Assistant, ChatRole.Tool }, history.Messages.Select(m => m.Role));
     }
@@ -3230,16 +3230,16 @@ public class AssistantTests
         client.EnqueueText("never");
         client.ThrowAt = 0;
         client.Failure = new TaskCanceledException(SdkTimeoutMessage);
-        Assert.Equal("Model error: The server sent nothing for 5s (LLM request timeout (s), /settings › Client › LLM)", Assert.IsType<TurnEvent.Notice>((await Run(assistant, "a"))[^1]).Text);
+        Assert.Equal("Model error: The server sent nothing for 5s (Model › Request timeout (s), /settings › Client › Model)", Assert.IsType<TurnEvent.Notice>((await Run(assistant, "a"))[^1]).Text);
 
         client.EnqueueText("never");
         client.Failure = new HttpRequestException("refused");
         Assert.Equal("Model error: HttpRequestException: refused", Assert.IsType<TurnEvent.Notice>((await Run(assistant, "b"))[^1]).Text);
 
         Assert.Equal("HttpRequestException: refused", assistant.ExplainFailure(new HttpRequestException("refused")));
-        Assert.Equal("The server sent nothing for 5s (LLM request timeout (s), /settings › Client › LLM)", assistant.ExplainFailure(new TaskCanceledException(SdkTimeoutMessage)));
+        Assert.Equal("The server sent nothing for 5s (Model › Request timeout (s), /settings › Client › Model)", assistant.ExplainFailure(new TaskCanceledException(SdkTimeoutMessage)));
         Assert.Equal(
-            "The server sent nothing for 5s (LLM request timeout (s), /settings › Client › LLM) — the context was at 65% of the window; a model near its limit can run away (/compact, /clear)",
+            "The server sent nothing for 5s (Model › Request timeout (s), /settings › Client › Model) — the context was at 65% of the window; a model near its limit can run away (/compact, /clear)",
             assistant.ExplainFailure(new TaskCanceledException(SdkTimeoutMessage), new TokenUsage(600, 50, 650, 1, TimeSpan.Zero, TimeSpan.Zero)));
     }
 

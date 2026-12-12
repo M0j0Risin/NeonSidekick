@@ -218,7 +218,7 @@ public sealed class AuditTextTests
     [Fact]
     public void ALowOnlyPass_IsNeverSaidAsNothingNew()
     {
-        // 2026-11-17, phase 3 (Code audit low keeps streak): a pass whose changes were low only keeps the streak, and every line says them.
+        // 2026-11-17, phase 3 (Plans › Low keeps streak): a pass whose changes were low only keeps the streak, and every line says them.
         Assert.Equal("🔎 Pass 2: 1 low change only (1 of 2 clean passes)", AuditText.CleanNotice(2, 1, 2, [], light: 1));
         Assert.Equal("🔎 Pass 2: nothing new (1 of 2 clean passes)", AuditText.CleanNotice(2, 1, 2, []));
         Assert.Equal("🔎 Code audit pass 2 of 5: 2 low changes only (1 of 2 clean passes); checking again.", AuditText.CleanPassNotice(2, 5, 1, 2, light: 2));

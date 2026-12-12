@@ -27,7 +27,7 @@ internal sealed partial class LlmSession : IDisposable
     /// same thing twice, and named an environment variable a TUI user never sets). Headless has its own (<see cref="HeadlessNoServerLine"/>).
     /// Pinned by tests.
     /// </summary>
-    public const string NoServerLine = "LLM: no server set. Set LLM URL in /settings (or /server <url>), or add or scan for one in LLM servers.";
+    public const string NoServerLine = "LLM: no server set. Set Model › Server in /settings (or /server <url>), or add or scan for one in LLM servers.";
 
     /// <summary>
     /// <see cref="NoServerLine"/> for a headless run (2026-09-30): the same shape, the ways out a scripted run has — <c>--url</c>
@@ -41,14 +41,14 @@ internal sealed partial class LlmSession : IDisposable
     /// neither the cause nor the models on offer, and a hint under it said the same again). One line, no hint. Pinned.
     /// </summary>
     public const string NoServerPickedLine =
-        "LLM: no server picked; /server lists the installed embedded models again, or set LLM URL in /settings or add one in LLM servers.";
+        "LLM: no server picked; /server lists the installed embedded models again, or set Model › Server in /settings or add one in LLM servers.";
 
     /// <summary>
     /// <see cref="NoServerLine"/> when the embedded models are offered and none is downloaded (2026-09-30): the embedded catalog is the third way
     /// out. The screen's alone; headless keeps its own line. One line, no hint (later that day, the user's call). Pinned.
     /// </summary>
     public const string NoEmbeddedLine =
-        "LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set LLM URL, or add one in LLM servers.";
+        "LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set Model › Server, or add one in LLM servers.";
 
     private readonly LlmEndpointProbe _probe;
     private readonly ContextLengthProbe _contextProbe;
@@ -62,7 +62,7 @@ internal sealed partial class LlmSession : IDisposable
     private readonly IDockerServers? _docker;
 
     // The chosen Docker container this session last switched to (2026-10-02): set before the switch, since a failed one may still
-    // have started it; cleared when a clear stops or leaves it (another server picked under LLM one local model, a switch-off, the exit).
+    // have started it; cleared when a clear stops or leaves it (another server picked under Model › One local model, a switch-off, the exit).
     // Null says nothing about the engine (2026-10-26, the user's report): a chosen container left running by an earlier run, or started by
     // hand, was never this run's; ClearGpuAsync asks the engine for every active one. Its run is the one in _dockerRuns of that name.
     private string? _dockerInUse;
@@ -78,7 +78,7 @@ internal sealed partial class LlmSession : IDisposable
         /// <summary>
         /// Started under a profile switched away from (<see cref="ProfileSwitched"/>): no switch-off stops it (<see cref="SwitchedOffRuns"/>),
         /// whatever the new profile offers, and with Docker containers one at a time off no container switch does either. A connect whose list
-        /// offers it again makes it this profile's own (<see cref="Remember"/>). The exit's stop still reaches it, and LLM one local model's
+        /// offers it again makes it this profile's own (<see cref="Remember"/>). The exit's stop still reaches it, and Model › One local model's
         /// clears too (the VRAM rule).
         /// </summary>
         public bool Kept { get; init; }
@@ -92,7 +92,7 @@ internal sealed partial class LlmSession : IDisposable
 
     // The last clear for a server on this computer that the engine answered (2026-10-26, the review of 12729c54: R11, R36, R44): the names
     // it went by and the server's URL. A /model or /reasoning reconnect to the same server asks the engine nothing again; a connect to
-    // anything else, a Docker switch or another list asks again. An embedded load's clear (with LLM one local model on) always asks: a
+    // anything else, a Docker switch or another list asks again. An embedded load's clear (with Model › One local model on) always asks: a
     // container started by hand since must go. Dropped by any connect that isn't local or runs with the setting off.
     private (string Names, string Url)? _cleared;
 
@@ -128,7 +128,7 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// A window the server named (2026-11-10, D4): the endpoint's base URL and model id it was learned on, its figure, and the configured
-    /// <c>LLM context length</c> and the detected window it was learned under, so a change of either drops it.
+    /// <c>Model › Context length</c> and the detected window it was learned under, so a change of either drops it.
     /// </summary>
     private sealed record ServerLimitRecord(Uri Url, string Model, int Tokens, int Configured, int? Detected);
     private CancellationTokenSource? _learningCts;
@@ -210,7 +210,7 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// The loaded profile's settings as they stand now (2026-11-10, the user's ask; a delegate of the screen's own since 2026-11-11, the
-    /// review), for a bot's or an advisor's embedded load: its <c>LLM one local model</c> decides whether the load clears the GPU, and the bot
+    /// review), for a bot's or an advisor's embedded load: its <c>Model › One local model</c> decides whether the load clears the GPU, and the bot
     /// profile's list names what is cleared. The setting reconnects nothing, so the copy a connect remembered may be stale; null (headless,
     /// whose settings don't change mid-run, and tests) reads that copy. Asked only when a clear could stop something.
     /// </summary>
@@ -286,7 +286,7 @@ internal sealed partial class LlmSession : IDisposable
     /// list published (<see cref="LlmEndpoint.PublishedContextLength"/>) or the last connect's
     /// <see cref="ContextLengthProbe"/> found; null while unknown or disconnected. Since 2026-11-09 a smaller window the server named in a
     /// too-long error (<see cref="NoteServerLimit"/>) goes over any of them, with <see cref="ContextLengthProbe.ServerLimitSource"/>: since
-    /// 2026-11-10 (D4) for that server and model — while the current endpoint's URL and model id are its own, and <c>LLM context length</c> and
+    /// 2026-11-10 (D4) for that server and model — while the current endpoint's URL and model id are its own, and <c>Model › Context length</c> and
     /// the detected window are what they were when it was learned. A reconnect to the same pair (<c>/reasoning</c>, a settings reconnect)
     /// keeps it, another pair ignores it (and switching back restores it), and a changed setting or a server restarted with another window
     /// drops it, so the fix <see cref="Llm.ModelErrorText.TooLong"/> advises takes effect.
@@ -303,7 +303,7 @@ internal sealed partial class LlmSession : IDisposable
     }
 
     /// <summary>
-    /// The window the server itself reported, whatever <c>LLM context length</c> says (2026-12-07, review #65: the embedded server starts with
+    /// The window the server itself reported, whatever <c>Model › Context length</c> says (2026-12-07, review #65: the embedded server starts with
     /// <c>Embedded context size</c>, so a configured figure shown as its real one misled <c>/hf</c> and <c>/server</c>); null while unknown.
     /// </summary>
     public ContextLength? DetectedContextLength => _detectedContextLength;
@@ -380,7 +380,7 @@ internal sealed partial class LlmSession : IDisposable
     /// missing, then the model loaded — and <paramref name="phase"/> is told each step. Any other URL stops an embedded
     /// server this session had running, so its memory is free for whatever runs next. An embedded model about to load, or a
     /// server on this computer, stops the running chosen containers first, this run's or not (2026-10-26, <see cref="ClearGpuAsync"/>;
-    /// <see cref="TakeLeftoverStopped"/> says which this run never started). With <c>LLM one local model</c> off (2026-11-10, the user's
+    /// <see cref="TakeLeftoverStopped"/> says which this run never started). With <c>Model › One local model</c> off (2026-11-10, the user's
     /// ask) neither of those stops happens: the models run side by side and the VRAM is the user's to manage. The switch-offs still stop
     /// what they name either way: a container no longer offered (<see cref="SwitchedOffRuns"/>; never one an earlier profile started, kept
     /// through a profile switch since 2026-11-14), and the embedded model with <c>Embedded servers enabled</c> off.
@@ -411,7 +411,7 @@ internal sealed partial class LlmSession : IDisposable
         // Since 2026-10-10 (the user's call) only a server that would compete for this machine's GPU: the Claude Code server, the hosted
         // APIs and another machine's server leave the container running (KeepsDocker), a bot or an advisor still sharing it.
         // Since 2026-10-26 (the review's R3, R33) one clear of every chosen container, the profile's and the one before's, sparing none.
-        // Since 2026-11-10 (the user's ask) only with LLM one local model on; since 2026-11-11 (the review) StopsBefore decides: else, and
+        // Since 2026-11-10 (the user's ask) only with Model › One local model on; since 2026-11-11 (the review) StopsBefore decides: else, and
         // behind a kept server too, only this run's containers no longer offered stop, that stop the switch's (the DockerServers doc).
         // The wait before an embedded load only when it really loads (a reconnect to the model running loads nothing). A server on this
         // computer typed as the URL is left to ConnectCoreAsync's clear under the setting (2026-11-11, the review): every chosen container
@@ -441,7 +441,7 @@ internal sealed partial class LlmSession : IDisposable
         if (embedded)
         {
             // Its load clears the GPU first (2026-10-26, the user's report: a container left running by an earlier run sat beside it), only
-            // when llama-server really loads and LLM one local model is on: a reconnect to the model running with the same launch asks nothing.
+            // when llama-server really loads and Model › One local model is on: a reconnect to the model running with the same launch asks nothing.
             Endpoint = await ResolveEmbeddedAsync(effective, phase, cancellationToken).ConfigureAwait(false);
             return Endpoint is { LiveUrl: not null } && await ConnectCoreAsync(effective, Endpoint, phase, cancellationToken).ConfigureAwait(false);
         }
@@ -455,7 +455,7 @@ internal sealed partial class LlmSession : IDisposable
 
         if (docker)
         {
-            // A chosen container (2026-10-02): started and its API waited for, after the embedded server let go (with LLM one local model on,
+            // A chosen container (2026-10-02): started and its API waited for, after the embedded server let go (with Model › One local model on,
             // 2026-11-11, the review: off, it stays loaded behind); with Docker server one
             // at a time on the other chosen ones stop first. Whatever this connect freed is the switch's to settle (2026-11-11).
             Endpoint = await ResolveDockerAsync(effective, freed, phase, cancellationToken).ConfigureAwait(false);
@@ -524,7 +524,7 @@ internal sealed partial class LlmSession : IDisposable
     }
 
     /// <summary>
-    /// The embedded model's endpoint (2026-09-29): the catalog model <c>LLM model</c> names, else the first installed one,
+    /// The embedded model's endpoint (2026-09-29): the catalog model <c>Model › Model ID</c> names, else the first installed one,
     /// started on the embedded server. The endpoint's base is the sentinel (<see cref="EmbeddedEndpoint.BaseUrl"/>, what the
     /// user sees), its <see cref="LlmEndpoint.LiveUrl"/> the loopback port it listens on and its key the start's own.
     /// A start that fails is logged as an error and leaves an endpoint with no live URL — the screen then knows which
@@ -561,7 +561,7 @@ internal sealed partial class LlmSession : IDisposable
         try
         {
             // The main session's load: every chosen container stops, the GPU's memory settles, then the spinner says the model again.
-            // With LLM one local model off (2026-11-10) nothing is cleared: the containers run beside it.
+            // With Model › One local model off (2026-11-10) nothing is cleared: the containers run beside it.
             Func<CancellationToken, Task>? beforeLoad = !effective.LlmOneLocalModel ? null : token => _clearedAll ? Task.CompletedTask
                 : ClearGpuAsync(effective, embedded: true, server: null, spareNames: [], settle: true, phase, EmbeddedLlmText.StartingLabel(model), token);
             var info = await _embedded.StartAsync(model, effective, phase, cancellationToken, beforeLoad).ConfigureAwait(false);
@@ -582,7 +582,7 @@ internal sealed partial class LlmSession : IDisposable
     /// one started and waited for (<see cref="IDockerServers.SwitchToAsync"/>, told <paramref name="freed"/>: this connect freed the GPU).
     /// Its run is kept before the switch and its live endpoint only after one that succeeded (2026-11-11, the review); the runs the switch
     /// stopped are dropped. The base is the sentinel, its <see cref="LlmEndpoint.LiveUrl"/> the
-    /// published port that answered; the model is <c>LLM model</c> when the container lists it (or lists nothing), else the
+    /// published port that answered; the model is <c>Model › Model ID</c> when the container lists it (or lists nothing), else the
     /// first it lists — a vLLM or SGLang container serves one — and the window is what the list published. A switch that
     /// fails is logged as an error and leaves an endpoint with no live URL, so no client is built.
     /// </summary>
@@ -660,7 +660,7 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// Whether a connect under <paramref name="effective"/> to another server keeps the embedded model loaded (2026-11-10, the user's ask):
-    /// <c>LLM one local model</c> off and <c>Embedded servers enabled</c> on. The switch off still stops a running model (its row: "a
+    /// <c>Model › One local model</c> off and <c>Embedded servers enabled</c> on. The switch off still stops a running model (its row: "a
     /// running one stops"): that stop is the switch's, not the GPU's.
     /// </summary>
     private static bool KeepsEmbedded(AppSettingsData effective) => !effective.LlmOneLocalModel && effective.EmbeddedLlmServer;
@@ -687,7 +687,7 @@ internal sealed partial class LlmSession : IDisposable
     private bool RunsModel(EmbeddedModel? model) =>
         model is not null && _embedded?.Running?.ModelId is { } running && string.Equals(running, model.Id, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary><see cref="RunsModel(EmbeddedModel)"/> for the model <paramref name="effective"/>'s <c>LLM model</c> names.</summary>
+    /// <summary><see cref="RunsModel(EmbeddedModel)"/> for the model <paramref name="effective"/>'s <c>Model › Model ID</c> names.</summary>
     private bool RunsModel(AppSettingsData effective) => RunsModel(EmbeddedModelFor(effective.LlmModel));
 
     /// <summary>This run's containers as they stand (<see cref="_dockerRuns"/>).</summary>
@@ -748,7 +748,7 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// This run's containers <paramref name="effective"/> no longer offers (2026-11-10; every run, not only the one in use, since 2026-11-11):
-    /// Docker servers switched off (or no switcher), or the container unticked. Their stop runs whatever <c>LLM one local model</c> says (the
+    /// Docker servers switched off (or no switcher), or the container unticked. Their stop runs whatever <c>Model › One local model</c> says (the
     /// <c>DockerServers</c> doc: "Off while one is in use, the reconnect stops it"). On a Mac no run ever exists: nothing offers a container there.
     /// A run kept through a profile switch is none of these (2026-11-14, the user's call on the review's #30): the new profile's list, or its
     /// Docker servers off, never stops the old profile's containers.
@@ -771,7 +771,7 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// What a connect stops before it (2026-11-11, the review of the one-local-model change: one policy for its three sites): null for every
-    /// chosen container (<c>LLM one local model</c> on, and the server not one <paramref name="keepsDocker"/> keeps them behind), else only
+    /// chosen container (<c>Model › One local model</c> on, and the server not one <paramref name="keepsDocker"/> keeps them behind), else only
     /// <see cref="SwitchedOffRuns"/>, possibly none.
     /// </summary>
     private IReadOnlyList<string>? StopsBefore(AppSettingsData effective, bool keepsDocker) =>
@@ -790,14 +790,14 @@ internal sealed partial class LlmSession : IDisposable
     /// <summary>
     /// The one clear of the GPU (2026-10-26, the review of 12729c54, the user's call: it replaces the owned leave, which knew only the
     /// container this run switched to, and the leftover sweep, which listed the engine apart). Its callers decide what it stops
-    /// (<see cref="StopsBefore"/>, the profile switch's spare, a bot's load under <c>LLM one local model</c>). Every active chosen container
+    /// (<see cref="StopsBefore"/>, the profile switch's spare, a bot's load under <c>Model › One local model</c>). Every active chosen container
     /// stops, from one list of the engine's (<see cref="IDockerServers.ClearAsync"/>): the names of the profile now (while Docker servers are
     /// offered) and of the settings each of this run's containers was switched to under (a profile switch's new list may not name it,
     /// 2026-10-02), so "only chosen containers are ever touched" still holds; with <paramref name="only"/> (2026-11-11, the review) only those
     /// names, none spared, and never "all". Spared: <paramref name="spareNames"/>, and for <paramref name="server"/>, a server on this
     /// computer, the container that may <i>be</i> it (publishing its port, or on the <c>host</c> network). <paramref name="settle"/> waits
     /// the post-stop delay when a model loads next. One of this run's containers, stopped, is logged as left (one <paramref name="switchedOff"/>
-    /// names: because the settings no longer offer it, 2026-11-21, by name, so a <c>/profile reset --all</c> under <c>LLM one local model</c>,
+    /// names: because the settings no longer offer it, 2026-11-21, by name, so a <c>/profile reset --all</c> under <c>Model › One local model</c>,
     /// whose clear stops every chosen one, no longer says another server was picked); any other is kept for <see cref="TakeLeftoverStopped"/> as it stops, so an
     /// Esc keeps what happened. An engine that answers nothing (Docker Desktop not running: nothing on the GPU) is a debug line and goes unasked
     /// for <see cref="EngineDownWait"/>; a container that won't stop is a warning, and what called goes on. After it the spinner says
@@ -957,13 +957,13 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// Whether the embedded model is loaded behind another server (2026-11-11, the review: one fact for the kill switch): running, while the
-    /// session's endpoint isn't it. Only with <c>LLM one local model</c> off.
+    /// session's endpoint isn't it. Only with <c>Model › One local model</c> off.
     /// </summary>
     public bool EmbeddedParked => EmbeddedServer is null && _embedded?.Running is not null && !EmbeddedEndpoint.IsEmbedded(Endpoint?.BaseUrl);
 
     /// <summary>
     /// The one model the chosen container listed at the last connect (2026-10-03, the user's ask): the screen saves it as
-    /// <c>LLM model</c>, so the setting names what the container serves rather than reading <c>(first listed)</c>. Null at
+    /// <c>Model › Model ID</c>, so the setting names what the container serves rather than reading <c>(first listed)</c>. Null at
     /// the start of every connect, and after one to anything but a container that started and listed exactly one model (a
     /// failed switch, an empty list, several); the endpoint's own pick is unchanged by it.
     /// </summary>
@@ -1040,7 +1040,7 @@ internal sealed partial class LlmSession : IDisposable
     /// (<see cref="IEmbeddedLlm.Kill"/>), from whatever task read the key — the session's own state is left for
     /// <see cref="EmbeddedUnloaded"/> on the screen's task. The ids of the models unloaded; empty when there were none (no
     /// embedded model here, or another server in use with none left loaded), and the screen then does nothing. With
-    /// <c>LLM one local model</c> off (2026-11-10) the main model left loaded behind another server is among them.
+    /// <c>Model › One local model</c> off (2026-11-10) the main model left loaded behind another server is among them.
     /// </summary>
     public IReadOnlyList<string> KillEmbedded()
     {
@@ -1053,7 +1053,7 @@ internal sealed partial class LlmSession : IDisposable
     /// After <see cref="KillEmbedded"/>, on the screen's task: with the endpoint the embedded model's, the session lets it go
     /// — no endpoint (the hint row's model name goes), no assistant — so the next message says to pick a server, and
     /// <c>/server</c> loads a model again. The saved URL stays. Another endpoint (a botchat's extras were the ones killed, or,
-    /// with <c>LLM one local model</c> off, the main model left loaded behind it, 2026-11-10) is left as it is.
+    /// with <c>Model › One local model</c> off, the main model left loaded behind it, 2026-11-10) is left as it is.
     /// </summary>
     public void EmbeddedUnloaded()
     {
@@ -1083,7 +1083,7 @@ internal sealed partial class LlmSession : IDisposable
             return EmbeddedModelCatalog.Find(id, _embedded.Catalog) is { } named && _embedded.State(named).IsInstalled ? named : null;
         }
 
-        // The catalog files' own order (2026-12-11): an alias re-sorts the lists, never which model a blank LLM model loads.
+        // The catalog files' own order (2026-12-11): an alias re-sorts the lists, never which model a blank Model › Model ID loads.
         return _embedded.Catalog.Where(m => _embedded.State(m).IsInstalled)
             .OrderBy(m => m.CatalogDisplay, StringComparer.Ordinal).ThenBy(m => m.Model.Bytes).FirstOrDefault();
     }
@@ -1149,7 +1149,7 @@ internal sealed partial class LlmSession : IDisposable
     /// <see cref="Connect"/> over an endpoint already resolved, then — when neither the settings
     /// nor the server's model list named the window — the context probe's native tiers. What the
     /// screen's server pick and the session's own <see cref="ConnectAsync(AppSettingsData, CancellationToken)"/> both end in. With
-    /// <c>LLM one local model</c> on, a server on this computer stops the running chosen containers first, the one that may be that server
+    /// <c>Model › One local model</c> on, a server on this computer stops the running chosen containers first, the one that may be that server
     /// spared (2026-10-26, <see cref="ClearGpuAsync"/>; <see cref="TakeLeftoverStopped"/> says which this run never started); off
     /// (2026-11-10), only this run's containers no longer offered stop.
     /// </summary>
@@ -1175,7 +1175,7 @@ internal sealed partial class LlmSession : IDisposable
         bool local = OnThisComputer(endpoint.BaseUrl);
         if (local && !_clearedAll)
         {
-            // With LLM one local model off (2026-11-10), only this run's containers no longer offered stop first (2026-11-11, the review: the
+            // With Model › One local model off (2026-11-10), only this run's containers no longer offered stop first (2026-11-11, the review: the
             // /server pick's path too). Their servers run already: no settle. Not for a server that leaves the GPU alone (2026-10-10):
             // Claude Code, the hosted APIs, another machine's.
             if (!effective.LlmOneLocalModel && SwitchedOffRuns(effective) is { Count: > 0 } first)
@@ -1238,7 +1238,7 @@ internal sealed partial class LlmSession : IDisposable
     /// The discovery half of a connect for a blank URL, for a screen that lets the user choose:
     /// drops the current client and returns every server that answered under the settings' scan
     /// mode, in list order (<see cref="LlmEndpointProbe.DiscoverAllAsync"/>). <see cref="Endpoint"/>
-    /// is null until <see cref="Connect"/> lands one. With <c>LLM one local model</c> on, the chosen containers stop before the scan
+    /// is null until <see cref="Connect"/> lands one. With <c>Model › One local model</c> on, the chosen containers stop before the scan
     /// (2026-10-02, the user's ask): a blank URL is another server, and after a profile switch the new list would not hide the old
     /// container's port — the scan would offer it, and the pick's own leave then stop the server just picked. Off (2026-11-10), only this
     /// run's containers no longer offered stop (<see cref="StopsBefore"/>).
@@ -1253,7 +1253,7 @@ internal sealed partial class LlmSession : IDisposable
         if (HasRuns && StopsBefore(effective, keepsDocker: false) is var stops && stops is not { Count: 0 })
         {
             // Its clear spares nothing: the pick's connect then asks the engine nothing more (_clearedAll, taken by that connect).
-            // With LLM one local model off (2026-11-10) only this run's containers switched off or unticked stop here.
+            // With Model › One local model off (2026-11-10) only this run's containers switched off or unticked stop here.
             _clearedAll = (await ClearGpuAsync(effective, embedded: false, server: null, spareNames: [], settle: false, phase: null, resume: null, cancellationToken, only: stops, switchedOff: stops ?? SwitchedOffRuns(effective)).ConfigureAwait(false)).All;
         }
         return await WithExtraRowsAsync(effective, _probe.DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, ScanScope.Disabled, cancellationToken, effective.LlmServers), cancellationToken).ConfigureAwait(false);
@@ -1401,7 +1401,7 @@ internal sealed partial class LlmSession : IDisposable
                 : null);
         if (!EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl))
         {
-            // Another server picked (2026-09-29): the embedded one's memory is free again. With LLM one local model off (2026-11-10)
+            // Another server picked (2026-09-29): the embedded one's memory is free again. With Model › One local model off (2026-11-10)
             // it stays loaded beside the new one; Ctrl+Alt+X unloads it. No switch follows here, so whether it stopped matters to no one.
             EmbeddedServer = null;
             StopEmbeddedUnlessKept(effective);
@@ -1742,7 +1742,7 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// The key a request to <paramref name="url"/> carries under the settings of the last connect: that server's own (2026-12-09, Item #6). The
-    /// connected server is the chosen one (2026-12-11, review #14, #15): with LLM URL blank it carries the variable to its side requests too
+    /// connected server is the chosen one (2026-12-11, review #14, #15): with Model › Server blank it carries the variable to its side requests too
     /// (<c>/props</c>, the model list), never another server.
     /// </summary>
     private string KeyAt(Uri url) =>
@@ -1935,7 +1935,7 @@ internal sealed partial class LlmSession : IDisposable
 
             if (_embedded.Running is { } running)
             {
-                // Under Advisor embedded mode parent-server (the default) the link shares the running model whatever is saved.
+                // Under Advisors › Embedded mode parent-server (the default) the link shares the running model whatever is saved.
                 BotChatMultiEmbedded.TryParse((SettingsNow?.Invoke() ?? _effective).AdvisorEmbedded, out var mode);
                 return model is null || mode == BotEmbeddedMode.ParentServer ? running.ModelId : model;
             }

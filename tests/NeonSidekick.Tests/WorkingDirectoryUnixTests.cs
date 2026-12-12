@@ -445,7 +445,7 @@ public sealed class WorkingDirectoryUnixTests : IDisposable
     [UnixFact]
     public void FileTree_ShowHidden_ListsHiddenAndDotEntries_Unix()
     {
-        // /tree under File browser/tree mode show-hidden (2026-09-23, the user's call): the Hidden .git and a hidden folder too; the
+        // /tree under File › Hidden files show-hidden (2026-09-23, the user's call): the Hidden .git and a hidden folder too; the
         // default (hideDotEntries, the walk's own Hidden skip) leaves out both and the plain dot-file.
         Put(@".git/HEAD", "");
         Put(".config", "");

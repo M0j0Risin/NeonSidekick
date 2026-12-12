@@ -12,7 +12,7 @@ public enum PictureFolderVerb
     /// <summary><c>thumbs</c>: the thumbnail browser on the folder, made when missing.</summary>
     Thumbs,
 
-    /// <summary><c>purge</c>: everything in the folder, after a yes (the Recycle bin under <c>File deletes to Recycle bin</c>).</summary>
+    /// <summary><c>purge</c>: everything in the folder, after a yes (the Recycle bin under <c>File › Delete to Recycle bin</c>).</summary>
     Purge,
 
     /// <summary>Any other words: the usage error, nothing done.</summary>

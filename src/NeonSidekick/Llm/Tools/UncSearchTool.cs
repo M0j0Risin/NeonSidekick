@@ -9,7 +9,7 @@ namespace NeonSidekick.Llm.Tools;
 /// <c>unc_search(share?, text?, path?, files?, regex?, context?, output?, order?, limit?, depth?)</c> (2026-09-30):
 /// <c>search_files</c> on a share — the same arguments, the same shapes (<see cref="SearchFilesTool.Run"/>) — as the share's
 /// account, with a share's budgets: four readers, 256 MB read, 100,000 entries looked at (<see cref="Files.WorkingDirectoryOptions.Share"/>),
-/// a note when one stopped it. ESC ends it. <c>limit</c> goes up to the <c>File search max results</c> setting, as
+/// a note when one stopped it. ESC ends it. <c>limit</c> goes up to the <c>File › Max search results</c> setting, as
 /// <c>search_files</c>' does (2026-10-01, <see cref="SearchFilesTool.LimitOf"/>); the share's budgets stay fixed (the user's call).
 /// </summary>
 public sealed class UncSearchTool : UncTool

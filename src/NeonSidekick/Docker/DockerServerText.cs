@@ -66,8 +66,8 @@ public static class DockerServerText
     /// <summary>The log line when a container answers.</summary>
     public static string Ready(string name, Uri url, string detail) => $"{name} answers on {url} ({detail}).";
 
-    /// <summary>The log line when the one model a container serves is saved as <c>LLM model</c> (2026-10-03). Pinned.</summary>
-    public static string ModelSaved(string name, string model) => $"LLM model set to {model}, the one model {name} serves.";
+    /// <summary>The log line when the one model a container serves is saved as <c>Model › Model ID</c> (2026-10-03). Pinned.</summary>
+    public static string ModelSaved(string name, string model) => $"Model › Model ID set to {model}, the one model {name} serves.";
 
     /// <summary>The log line when the others are stopped on leaving the containers.</summary>
     public static string Left(IReadOnlyList<string> stopped) => "Stopped the Docker server" + (stopped.Count == 1 ? " " : "s ") + string.Join(", ", stopped) + ": another server was picked.";
@@ -139,10 +139,10 @@ public static class DockerServerText
         + (sideBySide ? " " + char.ToUpperInvariant(SideBySideHint[0]) + SideBySideHint[1..] + "." : "");
 
     /// <summary>
-    /// What a failed load says with <c>LLM one local model</c> or <c>Docker containers one at a time</c> off (2026-11-11, the review): the models
+    /// What a failed load says with <c>Model › One local model</c> or <c>Docker containers one at a time</c> off (2026-11-11, the review): the models
     /// this app keeps running beside it may be what left too little memory, and the ways to free it.
     /// </summary>
-    public const string SideBySideHint = "other models this app keeps running may hold the GPU's memory: LLM one local model, Docker containers one at a time, Ctrl+Alt+X";
+    public const string SideBySideHint = "other models this app keeps running may hold the GPU's memory: Model › One local model, Docker containers one at a time, Ctrl+Alt+X";
 
     /// <summary>
     /// A side-by-side start refused before the engine's raw bind error (2026-11-11, the review: with <c>Docker containers one at a time</c> off,

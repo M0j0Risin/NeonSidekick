@@ -71,7 +71,7 @@ public sealed record McpRendered(string Text, IReadOnlyList<ImageAttachment> Pic
 /// <see cref="ImageFile.TryLoad(byte[], string, out ImageAttachment?, out ImageLoadFailure, bool, int)"/> (its caps, the metadata strip, no throw
 /// on bad bytes), labelled <c>&lt;label&gt; #n</c> in <see cref="ImageAttachment.McpSource"/>, with no <see cref="ImageAttachment.Path"/>:
 /// <c>TryLoad</c> makes its name the path, and a label there would read as a file to the transcript's links and the picture lookup. Up to
-/// <see cref="McpText.PicturesPerCall"/>; the conversation-wide <c>LLM max images</c> and its megabytes apply afterwards, as for any
+/// <see cref="McpText.PicturesPerCall"/>; the conversation-wide <c>Model › Max images</c> and its megabytes apply afterwards, as for any
 /// tool's pictures. Not thread-safe: one result's render.
 /// </summary>
 public sealed class McpPictures

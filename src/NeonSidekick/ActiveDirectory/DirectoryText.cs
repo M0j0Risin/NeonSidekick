@@ -65,7 +65,7 @@ public static class DirectoryText
     }
 
     /// <summary>The row a domain's password is set in, its Password row (2026-10-23, the wizard's unticked save, H9; the edit row since the set-password row went, 2026-11-26).</summary>
-    public const string EditRow = "Edit in Directory domains";
+    public const string EditRow = "Edit in Directory › Domains";
 
     public const string Working = "Reading the directory…";
 
@@ -316,11 +316,11 @@ public static class DirectoryText
     public static string BadBaseDn(string text) => $"\"baseDn\" is '{text}'; it must be a distinguished name such as DC=corp,DC=example";
 
     public static string UnknownDomain(string name, string offered) =>
-        $"Error: no domain named '{Llm.Tools.ArgumentText.Echo(name)}' is offered in Directory domains" + (offered.Length > 0 ? $"; the offered ones are: {offered}." : "; none is offered.");
+        $"Error: no domain named '{Llm.Tools.ArgumentText.Echo(name)}' is offered in Directory › Domains" + (offered.Length > 0 ? $"; the offered ones are: {offered}." : "; none is offered.");
 
     public static string DomainNeeded(string offered) => $"Error: several domains are offered ({offered}); name one with domain.";
 
-    public const string NoDomainTicked = "Error: no domain is offered in Directory domains (" + MenuPath + ").";
+    public const string NoDomainTicked = "Error: no domain is offered in Directory › Domains (" + MenuPath + ").";
 
     public static string NoPassword(string name) => $"no password for '{name}'; set it with {EditRow} (its Password row) on {MenuPath}";
 

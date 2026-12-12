@@ -11,7 +11,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The section headings of the long tabs (2026-10-04, the UI review: General, LLM and Botchat were long flat lists whose runs the
     /// <see cref="TabFields"/> comment named but the pane never showed): each heading over the field it names, drawn as a
-    /// <see cref="SectionRule"/> the cursor never rests on. The LLM tab's split (2026-10-10) kept its runs on Common, Connection
+    /// <see cref="SectionRule"/> the cursor never rests on. The Model tab's split (2026-10-10) kept its runs on Common, Connection
     /// over the URL now, and gave Http (Self-hosted since 2026-12-04) three of its own. Every other tab got its own later that day (the user's ask: the Anthropic
     /// tab ran the Claude Code server, <c>/claude</c> and the Anthropic API together with nothing saying whose row was whose, and
     /// the rest wanted the same look): Anthropic's Claude Code (the executable both read), Claude Code server, <c>/claude</c>
@@ -29,7 +29,7 @@ internal sealed partial class SettingsMenu
         new Dictionary<SettingsTab, IReadOnlyList<(SettingsField First, string Title)>>
         {
             // Chat's ten (2026-12-04, the user's picks): Who and where, Input line, Transcript and Screen split, Outside apps gone to /tools.
-            // Eight since 2026-12-05 (the user's calls): Thumbnails folded into Replies (Transcript thumbnails), Layout gone to the Layout tab.
+            // Eight since 2026-12-05 (the user's calls): Thumbnails folded into Replies (Chat › Show thumbnails), Layout gone to the Layout tab.
             // Six later that day (the user's calls): a message's way, Input, Queue, Transcript, every heading a noun; Workspace was Profile;
             // the avatars end Theme; Prompts and Replies one Transcript.
             [SettingsTab.Chat] =
@@ -43,7 +43,7 @@ internal sealed partial class SettingsMenu
             ],
             [SettingsTab.Llm] =
             [
-                (SettingsField.LlmUrl, "Connection"),   // the reasoning under the model since 2026-12-04; "How it answers" went
+                (SettingsField.LlmOneLocalModel, "Connection"),   // the reasoning under the model since 2026-12-04; "How it answers" went; One local model first since 2026-12-12 (the user's ask)
                 (SettingsField.LlmOfferTools, "Tools and limits"),
                 (SettingsField.LlmContextLength, "Context"),
                 (SettingsField.LlmPictureKeep, "Pictures and verbs"),
@@ -69,15 +69,13 @@ internal sealed partial class SettingsMenu
             ],
             [SettingsTab.Anthropic] =
             [
-                (SettingsField.ClaudeCodeExecutable, "Claude Code"),
-                (SettingsField.ClaudeCodeServer, "Claude Code server"),
+                (SettingsField.AnthropicApi, "Anthropic API"),   // first since 2026-12-12 (the user's ask)
+                (SettingsField.ClaudeCodeExecutable, "Claude Code"),   // the executable and the server one section since 2026-12-12 (the user's ask; "Claude Code server" its own until then)
                 (SettingsField.ClaudeCodePermissions, "/claude command"),
-                (SettingsField.AnthropicApi, "Anthropic API"),
             ],
             [SettingsTab.OpenAI] =
             [
-                (SettingsField.OpenAIApi, "Connection"),
-                (SettingsField.OpenAIApiMaxTokens, "Requests"),
+                (SettingsField.OpenAIApi, "Connection"),   // one section since 2026-12-12 (the user's ask; Requests over the max tokens until then)
             ],
             [SettingsTab.Gemini] = [(SettingsField.GeminiApi, "Connection")],   // 2026-12-11, the hosted-providers plan
             [SettingsTab.OpenRouter] = [(SettingsField.OpenRouterApi, "Connection")],
@@ -85,8 +83,8 @@ internal sealed partial class SettingsMenu
             [
                 (SettingsField.PlanSizeLimit, "Plan"),   // 2026-12-08, the user's ask and screenshot: the plan's own limit first, under a heading of its own
                 (SettingsField.PlanGapPasses, "Gap review"),   // "Plan mode" until 2026-11-23 (the user's ask: its rows are all Plan gap …, Confirm focus by change gone to its own heading); 2026-10-17, the user's ask: the gap review's two rows under a heading of their own (three since 2026-10-18, Plan gap ask user; four since 2026-10-21, Plan gap stop tone; "LLM plan gap …" until 2026-10-21); on Common until 2026-10-21
-                (SettingsField.CodeAuditPasses, "Code audit"),   // 2026-10-18, /code-audit's six rows after Plan mode (seven since 2026-10-21, Code audit stop tone; "LLM code audit …" until 2026-10-21); after Gap review since 2026-12-05, the user's order (after the Ralph loop until then)
-                (SettingsField.ConfirmFocusByChange, "Gap reviews and audits"),   // 2026-11-23, the user's ask: the one row both read, out of Plan mode, under a heading that says so
+                (SettingsField.CodeAuditPasses, "Code audit"),   // 2026-10-18, /code-audit's six rows after Plan mode (seven since 2026-10-21, Plans › Code audit › Stop tone; "LLM code audit …" until 2026-10-21); after Gap review since 2026-12-05, the user's order (after the Ralph loop until then)
+                (SettingsField.ConfirmFocusByChange, "Gap reviews and code audits"),   // "Gap reviews and audits" until 2026-12-12 (the user's ask)   // 2026-11-23, the user's ask: the one row both read, out of Plan mode, under a heading that says so
                 (SettingsField.RalphLoopReviewer, "Ralph loop"),   // later on 2026-10-18: the loop's seven rows, a section of their own (they would swamp Plan mode's three, four since 2026-10-21); last since 2026-12-05, the user's order (second until then)
             ],
             [SettingsTab.Tts] =
@@ -120,7 +118,7 @@ internal sealed partial class SettingsMenu
             [
                 (SettingsField.WebUi, "Server"),
                 (SettingsField.WebUiCommands, "Guardrails"),
-                (SettingsField.WebUiProfileTheme, "Tabs"),
+                (SettingsField.WebUiProfileTheme, "Page"),   // "Tabs" until 2026-12-12 (the user's pick: the page's look and which of its tabs show)
             ],
             [SettingsTab.Layout] =
             [
@@ -131,8 +129,8 @@ internal sealed partial class SettingsMenu
             ],
             [SettingsTab.Advisors] =
             [
-                (SettingsField.Advisors, "The panel"),
-                (SettingsField.AdvisorContext, "Each call"),
+                (SettingsField.Advisors, "Advisors"),   // "The panel" until 2026-12-12 (the user's pick)
+                (SettingsField.AdvisorContext, "Asking"),   // "Each call" until 2026-12-12 (the user's pick)
                 (SettingsField.AdvisorThreadPairs, "Threads and servers"),
             ],
         };
@@ -149,8 +147,8 @@ internal sealed partial class SettingsMenu
         [(SettingsField.AskUser, "Questions"), (SettingsField.AskMaxQuestions, "Limits")],
         [(SettingsField.WebTools, "Web"), (SettingsField.WebBrowserMode, "Browser"), (SettingsField.WebSearchMethod, "Search"), (SettingsField.WebMetasearchEngines, "Metasearch"), (SettingsField.WebSearxngUrl, "SearXNG (external)"), (SettingsField.WebDownloadMaxMegabytes, "Downloads")],
         [(SettingsField.ShellCommandPolicy, "Policy"), (SettingsField.ShellPolice, "Police"), (SettingsField.ShellIsolation, "Isolation"), (SettingsField.ShellPreferNative, "Commands"), (SettingsField.ShellCodeLanguages, "Scripts")],
-        [(SettingsField.FileTools, "Files"), (SettingsField.FileCheckpoints, "Checkpoints"), (SettingsField.FileTreeMaxLength, "/tree"), (SettingsField.FileMentionFolderMode, "Browsing"), (SettingsField.FileViewImageMaxPerCall, "Limits"), (SettingsField.DraftEditor, "Outside apps")],
-        [(SettingsField.ImageTools, "Editing"), (SettingsField.ImageEditOutputFolder, "Folders"), (SettingsField.ImageEditor, "Outside apps")],   // Outside apps off Chat since 2026-12-04 (the user's ask)
+        [(SettingsField.FileTools, "Files"), (SettingsField.FileCheckpoints, "Checkpoints"), (SettingsField.FileBrowserMode, "Browsing"), (SettingsField.FileViewImageMaxPerCall, "Limits"), (SettingsField.DraftEditor, "Outside apps")],
+        [(SettingsField.ImageTools, "Editing"), (SettingsField.PastedImagesFolder, "Folders"), (SettingsField.ImageEditor, "Outside apps")],   // Outside apps off Chat since 2026-12-04 (the user's ask)
         [(SettingsField.UncTools, "Access"), (SettingsField.UncSharesOffered, "Shares")],
         [(SettingsField.PrintTools, "Printing"), (SettingsField.PrintDefaultPrinter, "Output")],
         [(SettingsField.CameraTools, "Shutter"), (SettingsField.CameraDevice, "Device"), (SettingsField.CameraOutputFolder, "Photos"), (SettingsField.CameraWatchSeconds, "Watch")],
@@ -167,13 +165,13 @@ internal sealed partial class SettingsMenu
         [(SettingsField.YouTubeTools, "Connection"), (SettingsField.YouTubeSearchMaxResults, "Search"), (SettingsField.YouTubeOpenLinksIn, "Playing")],
         [(SettingsField.GitLibTools, "Tools"), (SettingsField.GitLibEmail, "Git identity · /gituser, isolated git")],
         [(SettingsField.ToolsDollarMention, "Mentions"), (SettingsField.ToolCollapseCount, "Folding"), (SettingsField.ShowFileDiffs, "Diffs")],
-        [(SettingsField.ShoppingTools, "The list")],
-        [(SettingsField.EventLogTools, "Access"), (SettingsField.EventLogComputersOffered, "Computers"), (SettingsField.EventLogMaxEvents, "Searches")],
+        [(SettingsField.ShoppingTools, "Shopping")],   // "The list" until 2026-12-12 (the user's ask)
+        [(SettingsField.EventLogTools, "Access"), (SettingsField.EventLogMaxEvents, "Searches")],   // Access and Computers one section since 2026-12-12 (the user's ask)
         [(SettingsField.TimerTools, "Timers"), (SettingsField.TimerCommandPriority, "Timed prompts")],
         [(SettingsField.NetworkTools, "Access"), (SettingsField.NetworkMaxHostsPerTurn, "Budget"), (SettingsField.NetworkAllowedHosts, "Hosts")],
-        [(SettingsField.ServiceTools, "Access"), (SettingsField.ServiceComputersOffered, "Computers")],
-        [(SettingsField.TaskTools, "Access"), (SettingsField.TaskComputersOffered, "Computers")],
-        [(SettingsField.DirectoryTools, "Access"), (SettingsField.DirectoryDomainsOffered, "Domains")],
+        [(SettingsField.ServiceTools, "Access")],   // with its computers since 2026-12-12 (the user's ask)
+        [(SettingsField.TaskTools, "Access")],
+        [(SettingsField.DirectoryTools, "Access")],
         [(SettingsField.ClockTools, "Clock")],
         [(SettingsField.HelpTools, "Help")],
         [(SettingsField.MonitorTools, "Model"), (SettingsField.MonitorProfileSetup, "Setups")],
@@ -329,12 +327,155 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The <c>/settings</c> tabs whose rows keep their whole names though every one carries the tab's title (2026-10-10, the user's
-    /// call: the OpenAI tab read "API", "API key", "API max tokens"…, a bare "API" saying nothing of whose). Pure.
+    /// The rows whose labels lost their tab's word on 2026-12-12 (the user's asks, one tab at a time: <c>Web browser mode</c> is <c>Browser mode</c>,
+    /// <c>Shell police</c> <c>Police</c>, <c>LLM URL</c> <c>Server</c>, <c>Event log computers</c> <c>Computers</c>…). On their tab the short label
+    /// says enough; anywhere else <see cref="QualifiedName"/> puts the tab in front, so a bare <c>Computers</c> never stands alone. Pure data.
     /// </summary>
-    public static bool KeepsWholeNames(string tabTitle) =>
-        string.Equals(tabTitle, OpenAITabTitle, StringComparison.Ordinal) || string.Equals(tabTitle, LlmTabTitle, StringComparison.Ordinal)
-        || string.Equals(tabTitle, GeminiTabTitle, StringComparison.Ordinal) || string.Equals(tabTitle, OpenRouterTabTitle, StringComparison.Ordinal);   // 2026-12-11: "API key" alone said nothing of whose, as on OpenAI   // LLM's rows all start "LLM " (2026-12-05, the user's call: keep the prefix)
+    internal static readonly HashSet<SettingsField> Shortened =
+    [
+        // /tools › Core › Web, Shell, Timers, Ask, Options
+        SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy,
+        SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines,
+        SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes,
+        SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation,
+        SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds,
+        SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds,
+        SettingsField.TimerCommandPriority, SettingsField.TimerLoopPriority, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices, SettingsField.DiffMaxLines,
+        // /tools › Files › File, Image, Video, Git
+        SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileCheckpoints,
+        SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileDeletesToRecycleBin,
+        SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults,
+        SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.VideoFilesPlayIn,
+        SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits, SettingsField.GitLibEmail, SettingsField.GitLibName,
+        // /tools › Apps
+        SettingsField.ComfyUrl, SettingsField.ComfyTest, SettingsField.ComfyWorkflowsOffered, SettingsField.ComfyCaretMention, SettingsField.ComfyTimeoutSeconds,
+        SettingsField.ComfyMaxPicturesPerCall, SettingsField.ComfyReinforceNegatives, SettingsField.ComfyShowPrompts, SettingsField.ComfyPictureStrip, SettingsField.ComfyOutputFolder,
+        SettingsField.YouTubeApiKey, SettingsField.YouTubeSearchMaxResults, SettingsField.YouTubeSearchOrder, SettingsField.YouTubeSafeSearch, SettingsField.YouTubeRegion,
+        SettingsField.YouTubeLanguage, SettingsField.YouTubeOpenLinksIn, SettingsField.YouTubeAutoplay, SettingsField.YouTubeVoice,
+        SettingsField.ObsidianVault, SettingsField.ObsidianAllowDelete, SettingsField.HuggingFaceApiKey,
+        // /tools › Admin
+        SettingsField.NetworkMaxHostsPerTurn, SettingsField.NetworkMaxPortsPerTurn, SettingsField.NetworkAllowedHosts, SettingsField.NetworkDeniedHosts,
+        SettingsField.EventLogComputersOffered, SettingsField.EventLogMaxEvents, SettingsField.EventLogScanLimit,
+        SettingsField.ServiceComputersOffered, SettingsField.TaskComputersOffered, SettingsField.DirectoryDomainsOffered,
+        // /tools › Devices, Home
+        SettingsField.CameraShutter, SettingsField.CameraPreview, SettingsField.CameraDevice, SettingsField.CameraResolution, SettingsField.CameraOutputFolder,
+        SettingsField.CameraKeepInSessions, SettingsField.CameraWatchSeconds, SettingsField.CameraWatchThreshold, SettingsField.CameraWatchUnprompted, SettingsField.CameraWatchMinGapSeconds,
+        SettingsField.ScreenAsk, SettingsField.ScreenPreview, SettingsField.ScreenOutputFolder, SettingsField.ScreenKeepInSessions,
+        SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize,
+        SettingsField.HomeAssistantUrl, SettingsField.HomeAssistantToken, SettingsField.HomeAssistantTest, SettingsField.HomeAssistantActionPolicy, SettingsField.HomeAssistantAssistAgent,
+        SettingsField.HomeAssistantTimeoutSeconds,
+        // /settings › Client › Chat, Model, Sessions, Web UI
+        SettingsField.KeepMessageHistory, SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails,
+        SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmReasoning, SettingsField.LlmOneLocalModel, SettingsField.LlmOfferTools, SettingsField.LlmMaxToolIterations,
+        SettingsField.LlmRequestTimeoutSeconds, SettingsField.LlmTurnTimeoutSeconds, SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns,
+        SettingsField.LlmAutoCompactPercent, SettingsField.LlmCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmCompactShowSummary, SettingsField.LlmToolCompactType,
+        SettingsField.LlmPictureKeep, SettingsField.LlmPictureMegabytes, SettingsField.LlmUseFunVerbs,
+        SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays, SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle,
+        SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails,
+        SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls,
+        SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls,
+        // /settings › Frontier › Anthropic, Agents › Advisors, Plans
+        SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
+        SettingsField.AdvisorContext, SettingsField.AdvisorCallsPerTurn, SettingsField.AdvisorMaxToolIterations, SettingsField.AdvisorConfirm, SettingsField.AdvisorThreadPairs,
+        SettingsField.AdvisorEmbedded,
+        SettingsField.PlanGapPasses, SettingsField.PlanGapCleanPasses, SettingsField.PlanGapAskUser, SettingsField.PlanGapStopTone,
+        SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus,
+        SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone,
+        SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds,
+        SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone,
+    ];
+
+    /// <summary>
+    /// The shortened rows that name their section off the tab even when the label is unique there (2026-12-12, the user's ask): <c>/claude</c>
+    /// command's three, as <c>Anthropic › Model</c> would read as the Anthropic API's model. A label another row of the tab repeats names its
+    /// section by itself (<see cref="QualifiedName"/>). Pure data.
+    /// </summary>
+    internal static readonly HashSet<SettingsField> SectionNamed = [SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort];
+
+    private static readonly Lazy<IReadOnlyDictionary<SettingsField, (string Tab, IReadOnlyList<SettingsField> Fields, IReadOnlyList<(SettingsField First, string Title)>? Sections)>> s_homes = new(() =>
+    {
+        var homes = new Dictionary<SettingsField, (string, IReadOnlyList<SettingsField>, IReadOnlyList<(SettingsField First, string Title)>?)>();
+        for (int tab = 0; tab < TabFields.Count; tab++)
+        {
+            foreach (var field in TabFields[tab])
+            {
+                homes[field] = (TabTitles[tab], TabFields[tab], TabSections.GetValueOrDefault((SettingsTab)tab));
+            }
+        }
+
+        for (int menu = 0; menu < ToolsTabFields.Count; menu++)
+        {
+            foreach (var field in ToolsTabFields[menu])
+            {
+                homes[field] = (ToolsText.MenuTitles[menu], ToolsTabFields[menu], menu < ToolsMenuSections.Count ? ToolsMenuSections[menu] : null);
+            }
+        }
+
+        return homes;
+    });
+
+    /// <summary>
+    /// <paramref name="field"/>'s name anywhere but its own tab (2026-12-12, the user's ask, with <see cref="Shortened"/>): <c>Web › Search method</c>,
+    /// <c>EventLog › Computers</c>, <c>Model › Server</c>; a label another row of the tab repeats, or one of <see cref="SectionNamed"/>, with its
+    /// section too (<c>Plans › Code audit › Max passes</c>, <c>Anthropic › /claude command › Model</c>). Every other field is
+    /// <see cref="FieldName"/> as it was. The crumbs over a row's pages and the text built from a name outside the menu read it. Pure.
+    /// </summary>
+    public static string QualifiedName(SettingsField field)
+    {
+        string name = FieldName(field);
+        if (!Shortened.Contains(field) || !s_homes.Value.TryGetValue(field, out var home))
+        {
+            return name;
+        }
+
+        bool repeated = home.Fields.Any(f => f != field && string.Equals(FieldName(f), name, StringComparison.Ordinal));
+        if ((repeated || SectionNamed.Contains(field)) && SectionOf(field, home.Fields, home.Sections) is { } section)
+        {
+            return home.Tab + " › " + section + " › " + name;
+        }
+
+        return home.Tab + " › " + name;
+    }
+
+    /// <summary>The heading <paramref name="field"/> sits under in <paramref name="fields"/>; null with no sections. Pure.</summary>
+    private static string? SectionOf(SettingsField field, IReadOnlyList<SettingsField> fields, IReadOnlyList<(SettingsField First, string Title)>? sections)
+    {
+        if (sections is null)
+        {
+            return null;
+        }
+
+        string? title = null;
+        foreach (var f in fields)
+        {
+            if (sections.FirstOrDefault(s => s.First == f).Title is { } heading)
+            {
+                title = heading;
+            }
+
+            if (f == field)
+            {
+                return title;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The <c>/settings</c> tabs whose rows keep their whole names though every one carries the tab's title (2026-10-10, the user's
+    /// call: the OpenAI tab read "API", "API key", "API max tokens"…, a bare "API" saying nothing of whose). The hosted providers' tabs trimmed
+    /// since 2026-12-12 (the user's call: the tab's title says whose key it is), so only the Model tab is left, whose <c>Model ID</c> must never
+    /// read "ID". Pure.
+    /// </summary>
+    public static bool KeepsWholeNames(string tabTitle) => string.Equals(tabTitle, LlmTabTitle, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The <c>/settings</c> tabs that trim their title off each row that carries it, though not every row does (2026-12-12, the user's ask):
+    /// Anthropic's API rows read <c>API enabled</c>, <c>API key</c>… as the OpenAI tab's do, its Claude Code rows whole. Never a <c>/tools</c>
+    /// tab, where <c>Ask user</c> would read <c>User</c>. Pure.
+    /// </summary>
+    public static bool TrimsEachRow(string tabTitle) => string.Equals(tabTitle, AnthropicTabTitle, StringComparison.Ordinal);
 
     /// <summary>
     /// What the pane says under the list about <paramref name="field"/> (2026-10-04, the UI review: no row said what it does, while

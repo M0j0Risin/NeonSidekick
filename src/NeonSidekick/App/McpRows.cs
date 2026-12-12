@@ -8,7 +8,7 @@ namespace NeonSidekick.App;
 /// <param name="Servers">Every configured server as the session last saw it.</param>
 /// <param name="Problems">What the last read of the two files could not use.</param>
 /// <param name="Enabled">The setting <c>MCP servers</c> (the master switch).</param>
-/// <param name="ToolsEnabled">The setting <c>LLM offer tools</c>.</param>
+/// <param name="ToolsEnabled">The setting <c>Model › Offer tools</c>.</param>
 /// <param name="Disabled">The tools switched off by name (<c>ToolsDisabled</c>, the prefixed names among them).</param>
 /// <param name="ProfilePath">The profile's <c>mcp.json</c>.</param>
 /// <param name="GlobalPath">The home's <c>mcp.json</c>.</param>
@@ -97,7 +97,7 @@ public static class McpRows
     }
 
     /// <summary>
-    /// The Servers tab: the <c>LLM offer tools</c> line dim first while that is off, <see cref="McpText.OffLine"/>
+    /// The Servers tab: the <c>Model › Offer tools</c> line dim first while that is off, <see cref="McpText.OffLine"/>
     /// dim while the master switch is off, one row per server (the name in the label colour, <c>on</c> / <c>off</c>,
     /// the status dim; a shadowed row dim whole), <see cref="McpText.NoServersLine"/> with none, then the two edit
     /// rows and — while the master switch is on — the reload row (off, nothing would start and a switch on re-reads

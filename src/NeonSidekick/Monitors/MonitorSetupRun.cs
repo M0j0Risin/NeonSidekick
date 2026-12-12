@@ -9,7 +9,7 @@ namespace NeonSidekick.Monitors;
 public sealed record MonitorSetupEdit(string Line, bool Failed, Action<AppSettingsData>? Apply = null, string? Question = null);
 
 /// <summary>
-/// The setup verbs as every front end runs them (2026-11-30, saved setups): the screen's <c>/monitor</c>, headless's, the pane and <c>monitor_setup</c>
+/// The setup verbs as every front end runs them (2026-11-30, saved setups): the screen's <c>/monitors</c>, headless's, the pane and <c>monitor_setup</c>
 /// share these, so a setup applies, saves and asks the same way everywhere. The edits are pure over the settings; <see cref="RunAsync"/> applies a plan.
 /// </summary>
 public static class MonitorSetupRun
@@ -17,7 +17,7 @@ public static class MonitorSetupRun
     /// <summary>The Setups block's width headless and the tool draw it at.</summary>
     public const int PlainWidth = 120;
 
-    /// <summary><c>/monitor save &lt;name&gt;</c>: the monitors as they are (<paramref name="state"/> read with its inputs) saved under a new name.</summary>
+    /// <summary><c>/monitors save &lt;name&gt;</c>: the monitors as they are (<paramref name="state"/> read with its inputs) saved under a new name.</summary>
     public static MonitorSetupEdit Save(string name, AppSettingsData effective, MonitorState state, MonitorWords words)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -32,7 +32,7 @@ public static class MonitorSetupRun
             d => d.MonitorSetups = MonitorSetups.Save(d.MonitorSetups, setup));
     }
 
-    /// <summary><c>/monitor rename &lt;setup&gt; &lt;new-name&gt;</c>: the profile setup moves with it.</summary>
+    /// <summary><c>/monitors rename &lt;setup&gt; &lt;new-name&gt;</c>: the profile setup moves with it.</summary>
     public static MonitorSetupEdit Rename(string from, string to, AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -56,7 +56,7 @@ public static class MonitorSetupRun
         });
     }
 
-    /// <summary><c>/monitor delete &lt;setup&gt;</c>: asks first (naming it as this profile's setup when it is), and clears the profile setup with it.</summary>
+    /// <summary><c>/monitors delete &lt;setup&gt;</c>: asks first (naming it as this profile's setup when it is), and clears the profile setup with it.</summary>
     public static MonitorSetupEdit Delete(string name, AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -74,7 +74,7 @@ public static class MonitorSetupRun
         }, MonitorText.DeleteQuestion(setup.Name, profile));
     }
 
-    /// <summary><c>/monitor profile [&lt;setup&gt;|none]</c>: bare, what is set; else it sets the setting and changes no monitor.</summary>
+    /// <summary><c>/monitors profile [&lt;setup&gt;|none]</c>: bare, what is set; else it sets the setting and changes no monitor.</summary>
     public static MonitorSetupEdit Profile(string? name, AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);

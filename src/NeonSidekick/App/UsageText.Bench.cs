@@ -146,6 +146,30 @@ public static partial class UsageText
     /// <summary>The run button's key in the hints: the stops' and, with none in view, the tab's own part.</summary>
     public const string BenchRunKeys = "Alt + r run";   // Alt since 2026-12-09 (Item #11): the pane finds
 
+    /// <summary>
+    /// The Prompt tab's edit buttons (2026-12-12, the user's ask: <c>/sys</c> folded into <c>/usage</c>): each opens one of the three files the
+    /// prompt is made from in your editor, then the tab comes back built from them. Always drawn. Pinned.
+    /// </summary>
+    public const string PromptPersonaButton = "✏️ persona";
+
+    /// <summary>The operating rules' button (<c>operata.md</c>). Pinned.</summary>
+    public const string PromptRulesButton = "✏️ rules";
+
+    /// <summary>The spoken-reply directive's button (<c>vocalia.md</c>). Pinned.</summary>
+    public const string PromptVoiceButton = "✏️ voice";
+
+    /// <summary>The three buttons' keys, bare while no find is typed (Alt+letter then), as the Bench tab's run.</summary>
+    public const char PromptPersonaKey = 'p';
+
+    /// <inheritdoc cref="PromptPersonaKey"/>
+    public const char PromptRulesKey = 'r';
+
+    /// <inheritdoc cref="PromptPersonaKey"/>
+    public const char PromptVoiceKey = 'v';
+
+    /// <summary>The Prompt tab's part of the hint: the three buttons' keys (the source toggle's <c>s</c> names itself). Pinned by the hint's fit test.</summary>
+    public const string PromptEditKeys = "Alt + p r v edit";
+
     /// <summary>The run picker's title, under the pane's crumb.</summary>
     public const string BenchRunTitle = Label + " › " + BenchTabTitle + " › Run";
 

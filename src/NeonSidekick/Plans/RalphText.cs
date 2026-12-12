@@ -485,7 +485,7 @@ public static class RalphText
     public static string NoStepsStrayError(int count) =>
         $"The plan has no steps to run one at a time: {(count == 1 ? "its 1 step is" : $"its {Count(count)} steps are")} under another heading. " +
         "A Ralph loop needs - [ ] checkboxes under ## Steps";
-    public const string NeedsToolsError = "A Ralph loop needs the model's tools: switch LLM offer tools on (/settings) and try again";
+    public const string NeedsToolsError = "A Ralph loop needs the model's tools: switch Model › Offer tools on (/settings) and try again";
     public const string UnderAuditError = "A code audit is running: a Ralph loop waits until it ends";
     public const string UnderBotChatError = "A /botchat is running: a Ralph loop waits until it ends";
     public const string WhilePlanningError = "While planning, the plan being planned goes through its pane's Ralph row or /plan approve --ralph";
@@ -523,7 +523,7 @@ public static class RalphText
     private static string FitPart(IReadOnlyList<string>? problems) => problems is { Count: > 0 } p ? ". " + FitSentence(p) : "";
 
     /// <summary>
-    /// <c>Ralph loop checkpoint</c> above 0 with no pane and no Web UI to ask it on (2026-10-20, a review): the run has no checkpoint, and its passes
+    /// <c>Plans › Checkpoint</c> above 0 with no pane and no Web UI to ask it on (2026-10-20, a review): the run has no checkpoint, and its passes
     /// ask nothing. Pinned.
     /// </summary>
     public const string CheckpointNowhereNotice = Glyph + " No pane or Web UI to ask at a checkpoint: this run has none, and its passes ask nothing.";
@@ -555,7 +555,7 @@ public static class RalphText
 
     /// <summary>
     /// The reviewer said <c>needs_user</c> on a step not marked <c>By hand:</c> with nobody to wait for (2026-10-22, the user's call after a review: under
-    /// <c>Ralph loop checkpoint</c> 0, or with no pane or page open, an unattended loop is never stopped by a model's judgment): the step stands
+    /// <c>Plans › Checkpoint</c> 0, or with no pane or page open, an unattended loop is never stopped by a model's judgment): the step stands
     /// unchecked, as an unclear review leaves it, and the loop goes on. Pinned.
     /// </summary>
     public static string ReviewNeedsUserUncheckedNotice(string reason) =>
@@ -964,20 +964,20 @@ public static class RalphText
         "whether its Done when holds), and one sentence why.";
 
     /// <summary>
-    /// Advisor confirm on in a loop with no checkpoint (2026-10-20, a review: each review waited on a yes nobody was there to give): the model reviews
+    /// Advisors › Confirm on in a loop with no checkpoint (2026-10-20, a review: each review waited on a yes nobody was there to give): the model reviews
     /// instead, said once a run. Pinned.
     /// </summary>
     public const string ReviewConfirmFallbackNotice =
-        Glyph + " Advisor confirm is on and the loop has no checkpoint, so nobody is there to say yes: the model reviews each step instead.";
+        Glyph + " Advisors › Confirm is on and the loop has no checkpoint, so nobody is there to say yes: the model reviews each step instead.";
 
     /// <summary>
-    /// Headless's twin (2026-11-20, the mcp-ask review's #12): Advisor confirm on and no <c>--allow advisor</c>, so an advisor review falls
+    /// Headless's twin (2026-11-20, the mcp-ask review's #12): Advisors › Confirm on and no <c>--allow advisor</c>, so an advisor review falls
     /// back to the model, said once a loop. Pinned.
     /// </summary>
     public const string HeadlessReviewConfirmFallbackNotice =
-        Glyph + " Advisor confirm is on and headless cannot ask, so the model reviews each step instead; --allow advisor lets the advisors review.";
+        Glyph + " Advisors › Confirm is on and headless cannot ask, so the model reviews each step instead; --allow advisor lets the advisors review.";
 
-    /// <summary>What Advisor confirm's question says the advisor is asked for: the step's review. Pinned.</summary>
+    /// <summary>What Advisors › Confirm's question says the advisor is asked for: the step's review. Pinned.</summary>
     public static string ReviewConfirmQuestion(string stepText) => "review the Ralph loop's step \"" + Flatten(stepText) + "\"";
 
     /// <summary>

@@ -8,7 +8,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// What <c>/tools</c>' Offered tab shows, read when it opens and again after every flip: the groups
 /// as <c>/usage</c> lists them (<see cref="SystemPromptSummary.ToolGroups"/>, over the whole web
-/// list and with <c>load_skill</c> noted when no skill is installed), the setting <c>LLM offer tools</c>,
+/// list and with <c>load_skill</c> noted when no skill is installed), the setting <c>Model › Offer tools</c>,
 /// and the names switched off on the tab (<c>ToolsDisabled</c>, as a set).
 /// </summary>
 /// <param name="Withheld">The tools a private conversation withholds (2026-11-26): noted on their rows, and a flip of one refused in words.</param>
@@ -147,7 +147,7 @@ public static class ToolsText
     public static string SwitchLine(string word) => SlashCommands.ToolsWord + " " + word;
 
     /// <summary><c>/tools</c>' completion hint beside a group word: the setting it opens. Pinned.</summary>
-    public static string DescribeSwitch(string word) => SwitchField(word) is { } field ? SettingsMenu.FieldName(field) : "";
+    public static string DescribeSwitch(string word) => SwitchField(word) is { } field ? SettingsMenu.QualifiedName(field) : "";
 
     /// <summary>What <c>/tools &lt;group&gt;</c> prints without the pane: the setting and its value, <c>Web tools: on</c>. Pinned.</summary>
     public static string SwitchStateLine(SettingsField field, AppSettingsData saved)
@@ -173,7 +173,7 @@ public static class ToolsText
 
     /// <summary>
     /// The picture rows' menu on the Files tab, after File, before UNC (2026-10-10, the user's ask): <c>image_edit</c>'s quality, metadata
-    /// and output folder, <c>Image edit mode</c> (the picture menu's too) and the pasted pictures' folder, the File menu's last five until then. Pinned.
+    /// and output folder, <c>Image › Edit mode</c> (the picture menu's too) and the pasted pictures' folder, the File menu's last five until then. Pinned.
     /// </summary>
     public const string ImageMenuTitle = "Image";
 
@@ -392,7 +392,7 @@ public static class ToolsText
 
     /// <summary>
     /// The rows menu <paramref name="menu"/> shows on a system (2026-11-30, the shell sandboxing plan: <see cref="ShownMenus(int, bool)"/>' twin one
-    /// level down): <see cref="SettingsMenu.ToolsTabFields"/>' less the shell rows with no backend there — the isolation rows without an isolation backend, and <c>Shell isolation read folders</c> off Windows (Seatbelt leaves
+    /// level down): <see cref="SettingsMenu.ToolsTabFields"/>' less the shell rows with no backend there — the isolation rows without an isolation backend, and <c>Shell › Isolation read folders</c> off Windows (Seatbelt leaves
     /// reads open). The tab lists stay complete; every reader that shows, counts or numbers a menu's rows reads this. Pure.
     /// </summary>
     public static IReadOnlyList<SettingsField> ShownFields(int menu, bool windows, Shell.ShellBackends backends)
@@ -421,7 +421,7 @@ public static class ToolsText
     /// each): its first row (<see cref="SettingsMenu.ToolsTabFields"/>) when that is a switch, read as the row draws it; Shell's
     /// <c>Shell policy</c> on unless <c>off</c> (<see cref="Shell.CommandPolicy.TryParse"/>, not <c>Resolve</c>, so drawing logs no
     /// warning; an unknown word reads off, as <c>Resolve</c> falls back to it); null for Options (<see cref="SettingsField.ToolsDollarMention"/>
-    /// is a mention's switch, not a group's) and any menu without one. Only the menu's own switch counts: not <c>LLM offer tools</c>, not a
+    /// is a mention's switch, not a group's) and any menu without one. Only the menu's own switch counts: not <c>Model › Offer tools</c>, not a
     /// tool turned off on Offered, not "needs Windows". Pure.
     /// </summary>
     public static bool? MenuSwitchOn(int menu, AppSettingsData saved)
@@ -563,14 +563,14 @@ public static class ToolsText
     /// <summary>Where <paramref name="field"/> lives on this machine's <c>/tools</c>, counted as the pane draws it (<see cref="Shell.ShellBackends.Here"/>).</summary>
     public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field) => TabAndSubOf(field, OperatingSystem.IsWindows(), Shell.ShellBackends.Here);
 
-    /// <summary>The first row of the Offered tab while the setting <c>LLM offer tools</c> is off; every row under it dim. Pinned.</summary>
-    public const string OffLine = "LLM offer tools is off (/settings › Client › LLM): nothing is offered; switches here are saved and apply once it is on again.";
+    /// <summary>The first row of the Offered tab while the setting <c>Model › Offer tools</c> is off; every row under it dim. Pinned.</summary>
+    public const string OffLine = "Model › Offer tools is off (/settings › Client › Model): nothing is offered; switches here are saved and apply once it is on again.";
 
     /// <summary>After the Questions heading while the bottom pane is off (<c>ask_user</c> has nowhere to draw). Pinned.</summary>
     public const string NoPaneSuffix = "(off: no pane)";
 
     /// <summary>After the Obsidian heading while the group is not offered: the switch is off or no vault is set (2026-09-22). Pinned.</summary>
-    public const string ObsidianOffSuffix = "(off: Obsidian tools is off or no Obsidian vault is set)";
+    public const string ObsidianOffSuffix = "(off: Obsidian tools is off or no Obsidian › Vault is set)";
 
     /// <summary>After the SQL heading while the group is not offered: the switch is off or no connection of <c>sql.json</c> is offered (2026-09-23; "offered" since 2026-10-01, when nothing is until ticked). Pinned.</summary>
     public const string SqlOffSuffix = "(off: SQL tools is off or no connection in sql.json is offered)";
@@ -640,7 +640,7 @@ public static class ToolsText
     public static string GroupOffState(bool on) => on ? "(on)" : "off";
 
     /// <summary>A group's switch off: <c>Camera tool is off</c> (2026-10-04, <see cref="ToolGroup.OffReason"/>). Pinned.</summary>
-    public static string SwitchOffReason(SettingsField field) => SettingsMenu.FieldName(field) + " is off";
+    public static string SwitchOffReason(SettingsField field) => SettingsMenu.QualifiedName(field) + " is off";
 
     /// <summary>The other single reasons an off group gives on its heading (2026-10-04, <see cref="ToolGroup.OffReason"/>). Pinned.</summary>
     public const string NoCameraReason = "there is no camera support";
@@ -652,8 +652,8 @@ public static class ToolsText
     public const string BlindReason = "the model reads no pictures";
     public const string NoVaultReason = "no Obsidian vault is set";
 
-    /// <summary>Why the shell group is off with its policy on (2026-11-30, the shell sandboxing plan): <c>Shell isolation</c> on with no backend here. Pinned.</summary>
-    public const string ShellIsolationUnavailableReason = "Shell isolation is on and isn't available on this system";
+    /// <summary>Why the shell group is off with its policy on (2026-11-30, the shell sandboxing plan): <c>Shell › Isolation</c> on with no backend here. Pinned.</summary>
+    public const string ShellIsolationUnavailableReason = "Shell › Isolation is on and isn't available on this system";
     public const string NoComfyUrlReason = "no ComfyUI URL is set";
     public const string NoWorkflowReason = "no workflow is offered";
     public const string NoHomeAssistantReason = "no Home Assistant URL or API key is set";
@@ -778,7 +778,7 @@ public static class ToolsText
     }
 
     /// <summary>
-    /// Whether the Offered tab offers no tool at all (2026-10-16, the user's ask: the toolbar's 🛠️ on the off slab): <c>LLM offer tools</c>
+    /// Whether the Offered tab offers no tool at all (2026-10-16, the user's ask: the toolbar's 🛠️ on the off slab): <c>Model › Offer tools</c>
     /// off, or no tool in any group both offered by it (<see cref="ToolGroup.Offers"/>) and on (<see cref="IsOn"/>) — <see cref="OfferedRows"/>'
     /// own test of a lit, ticked row, so the slab and the tab never disagree. The MCP servers' tools live on <c>/mcp</c> and don't count. Pure.
     /// </summary>
@@ -890,11 +890,11 @@ public static class ToolsText
             return MemoryOffSuffix;
         }
 
-        return group.Switch is { } field ? GroupOffSuffix(SettingsMenu.FieldName(field)) : "";
+        return group.Switch is { } field ? GroupOffSuffix(SettingsMenu.QualifiedName(field)) : "";
     }
 
     /// <summary>
-    /// The Offered tab as menu rows: <see cref="OffLine"/> dim first while <c>LLM offer tools</c> is off;
+    /// The Offered tab as menu rows: <see cref="OffLine"/> dim first while <c>Model › Offer tools</c> is off;
     /// then per group an empty row (a gap, the first group none — 2026-10-03, the user's call) and its heading — a
     /// <see cref="SectionRule"/> of its label, its count (<c>15</c>, <c>13 of 15</c>) and <see cref="HeadingSuffix"/>
     /// without its brackets (<see cref="Bare"/>), the label never dimmed whether the group is offered or not (later on

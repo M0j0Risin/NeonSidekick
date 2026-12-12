@@ -7,7 +7,7 @@ namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
 /// The seven tools that drive the Browser window (2026-12-09, the twinkling-stream plan's Item #1), one class each over <see cref="BrowserControl"/>:
-/// offered only under <c>Web browser open</c> <c>browser-control</c> with <c>Web tools</c> on, a window that can be driven and the pane to ask on
+/// offered only under <c>Web › Browser open</c> <c>browser-control</c> with <c>Web tools</c> on, a window that can be driven and the pane to ask on
 /// (<c>ChatScreen.BrowserControlOffered</c>). <c>open_url</c> opens the page; these read and use it.
 /// </summary>
 public abstract class BrowserTool(BrowserControl control) : AIFunction

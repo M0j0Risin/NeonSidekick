@@ -12,7 +12,7 @@ namespace NeonSidekick.Llm.Tools;
 /// an archive, a data file, a page's source — saved under the working directory as it came, through
 /// <see cref="WebFetcher.OpenDownloadAsync"/> (the HTTP leg alone, the LAN rule at every hop) and
 /// <see cref="WebFetcher.SaveAsync"/> into <see cref="WorkingDirectory.BeginWrite"/>'s temporary sibling (the sandbox,
-/// <c>overwrite</c>), streamed since 2026-10-01 (the user's ask: the size is the <c>Web download max (MB)</c> setting,
+/// <c>overwrite</c>), streamed since 2026-10-01 (the user's ask: the size is the <c>Web › Download max (MB)</c> setting,
 /// <see cref="MaxBytesOf"/>, a constant 50 MB held in memory until then) and given its name only when whole. <c>path</c> is the
 /// file to write; a folder (an existing one, or a path ending in a separator) takes the file's own
 /// name inside it — from the server's <c>Content-Disposition</c>, else the URL's last segment
@@ -21,7 +21,7 @@ namespace NeonSidekick.Llm.Tools;
 /// Nothing is read or opened; <c>view_image</c> and <c>read_file</c> look at the result.
 /// <para>
 /// Since 2026-10-13 a refusal that may be a bot check (<see cref="BotCheck.Offers(OpenedDownload)"/>) can be shown to the user in the
-/// Browser window (<see cref="BotCheckSolver"/>, per <c>Web browser botcheck window</c>): once they are through it, the window's cookies
+/// Browser window (<see cref="BotCheckSolver"/>, per <c>Web › Browser botcheck window</c>): once they are through it, the window's cookies
 /// go to the HTTP client and the download is asked for once more. A site that ties its clearance to the browser's own connection
 /// refuses that too, which the result says.
 /// </para>
@@ -68,7 +68,7 @@ public sealed class DownloadFileTool : AIFunction
 
     public override string Description => DescriptionFor(MaxBytesOf(_effective()));
 
-    /// <summary>The largest file one call saves: <c>Web download max (MB)</c> in bytes (megabytes of 1,000,000), clamped (2026-10-01). Pure.</summary>
+    /// <summary>The largest file one call saves: <c>Web › Download max (MB)</c> in bytes (megabytes of 1,000,000), clamped (2026-10-01). Pure.</summary>
     public static long MaxBytesOf(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);

@@ -125,6 +125,6 @@ public enum TurnFailure
     /// <summary>The server failed in a way that may pass (<see cref="ModelErrorText.IsTransient"/>): refused, reset, 429, 5xx, a cut stream.</summary>
     Transient,
 
-    /// <summary>The turn hit <c>LLM max tool iterations</c> without a final answer.</summary>
+    /// <summary>The turn hit <c>Model › Max tool iterations</c> without a final answer.</summary>
     ToolCap,
 }

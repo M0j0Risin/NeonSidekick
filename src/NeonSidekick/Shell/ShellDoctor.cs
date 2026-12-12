@@ -57,7 +57,7 @@ public sealed record ShellDoctorColumns(Func<int, int> CellsAt, int AccessCells,
 
 /// <summary>
 /// One network probe of <c>/shell doctor</c> (2026-12-02, the user's ask): its label, the host and port the container connects to (null with
-/// <paramref name="Skip"/> set), how its line names the target, whether <i>Shell isolation network</i> allows it, or why it is skipped.
+/// <paramref name="Skip"/> set), how its line names the target, whether <i>Shell › Isolation network</i> allows it, or why it is skipped.
 /// </summary>
 public sealed record ShellNetTarget(string Label, string? Host, int Port, string Shown, bool Allowed, string? Skip = null);
 
@@ -93,7 +93,7 @@ public sealed record ShellDoctorFacts(
 
 /// <summary>
 /// <c>/shell doctor</c> (2026-12-01, the user's ask after the hand runs found each isolated tool's trouble one failure at a time): the isolation
-/// status first (the paneless home of the <i>Shell isolation</i> page's footer), then the working folder and each tool judged as a start judges
+/// status first (the paneless home of the <i>Shell › Isolation</i> page's footer), then the working folder and each tool judged as a start judges
 /// its program (<see cref="ShellContainment.ProgramRefusal"/>, the Store fallback first), then three short probes in the container. The tools a
 /// shell starts (git, dotnet, npm) are judged by the same reachability rule, which no start checks for them. The report is pure; the probes
 /// (<see cref="ProbeAsync"/>) start real commands.
@@ -174,7 +174,7 @@ public static class ShellDoctor
     /// with isolation off, <see cref="ShellText.NoContainerYet"/> with it on, and under that <see cref="ShellText.ContainerTryHint"/> while
     /// <paramref name="commandsRun"/> (2026-12-04, the user's asks: <i>Shell policy</i> isn't off), a click running
     /// <see cref="ShellText.ContainerTryCommand"/> with <paramref name="copyGlyphs"/>. On a
-    /// Mac (<paramref name="status"/> null) Seatbelt's one line. Shared with the <i>Shell isolation</i> page's footer. Pure.
+    /// Mac (<paramref name="status"/> null) Seatbelt's one line. Shared with the <i>Shell › Isolation</i> page's footer. Pure.
     /// Since 2026-12-01 (plan purrfect-sleeping-plum item #5) the container, its folder and each grant copy their full value
     /// (<see cref="ShellReportLine.Copy"/>), and their markup lays the paths out per width, the dim ⧉ with each when
     /// <paramref name="copyGlyphs"/> (the screen's pane, where a click can land); the plain form keeps its <see cref="PathCells"/> cut, which the

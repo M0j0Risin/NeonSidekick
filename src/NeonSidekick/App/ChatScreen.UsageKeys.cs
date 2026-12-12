@@ -233,6 +233,7 @@ internal sealed partial class ChatScreen
         _usageReturnKey = null;
         _usageReturnIndex = -1;
         _usageBenchRun = false;
+        _usagePromptEdit = null;
         _benchOpen.Clear();
         _usageStartOff = ToolsText.DisabledSet(_effective().ToolsDisabled);
         // One held visit (2026-11-29, the user's ask): History's yes/no, Thinking's page and Bench's delete questions open at the Usage
@@ -262,6 +263,15 @@ internal sealed partial class ChatScreen
                     }
 
                     tab = UsageText.BenchTabIndex;
+                    continue;
+                }
+
+                // The Prompt tab's edit buttons (2026-12-12): the file in the editor, then back on Automata › Prompt (its sub-tab kept), built afresh.
+                if (_usagePromptEdit is { } edit)
+                {
+                    _usagePromptEdit = null;
+                    await HandlePromptFilesAsync(edit, cancellationToken).ConfigureAwait(false);
+                    tab = UsageText.PromptTabIndex;
                     continue;
                 }
 
@@ -316,6 +326,7 @@ internal sealed partial class ChatScreen
             _usageReturnKey = null;
             _usageReturnIndex = -1;
             _usageBenchRun = false;
+            _usagePromptEdit = null;
             _benchOpen.Clear();
             _usageSwitchedOff.Clear();
             _usageSkillsOff.Clear();
@@ -945,7 +956,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The prune from History's Tool calls, Tool results or a tool's row (2026-11-29, Item #31, the user's picks): refused while a turn holds
     /// the pane (not deferred: the list may change), a notice when nothing would be stubbed, else the yes/no with its figure and a
-    /// <c>/compact</c> as prune whatever *LLM compact mode* says. Since 2026-11-30 (the user's ask) held to the row's <paramref name="scope"/>,
+    /// <c>/compact</c> as prune whatever *Model › Compact end-turn* says. Since 2026-11-30 (the user's ask) held to the row's <paramref name="scope"/>,
     /// and a scope whose only candidates are protected skills says so.
     /// </summary>
     private async Task UsagePruneAsync(ReplyRun reply, PruneScope scope, CancellationToken cancellationToken)

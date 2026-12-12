@@ -985,11 +985,11 @@ internal sealed partial class ChatScreen
         await PickEmbeddedDownloadAsync(embedded, model, installed: null, installOnly: true, _lifetime, releasesHold: true).ConfigureAwait(false);   // ▶ (review #33)
     }
 
-    // The test DeletePartial goes by: the bin when File deletes to Recycle bin is on and there is one (the prompts say so, review #72).
+    // The test DeletePartial goes by: the bin when File › Delete to Recycle bin is on and there is one (the prompts say so, review #72).
     private bool DeletesToBin() => _effective().FileDeletesToRecycleBin && _recycleBin is not null;
 
     /// <summary>
-    /// 🗑️: a partial's files to the Recycle Bin (the Trash), as every app delete under <c>File deletes to Recycle bin</c>; null when they went.
+    /// 🗑️: a partial's files to the Recycle Bin (the Trash), as every app delete under <c>File › Delete to Recycle bin</c>; null when they went.
     /// Refused whole while any of them is being written (2026-12-08, review #68: those were skipped and the rest said "deleted").
     /// </summary>
     private string? DeletePartial(PartialFile partial)

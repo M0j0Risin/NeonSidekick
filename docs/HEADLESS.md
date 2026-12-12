@@ -36,15 +36,15 @@ Get-Content error.log | NeonSidekick.exe --prompt "Why did this fail?"   # the l
 - **A fresh profile does little headless.** The model gets only the clock (*Clock tools*), help (*Help tools*), memory reading (*Memory mode* `read-only`), past-session and skill tools, and no server is looked for but your saved ones (*LLM servers*).
   - Set up a server (or `--url`) and the tool groups the job needs first, in the TUI (`/settings`, `/tools`) or `profile.json`.
 - **Project skills use saved trust only.** A repo's `.agents/skills` and `.claude/skills` are offered once trusted in the TUI ([Project skills and trust](SETTINGS.md#project-skills-and-trust)); a folder not trusted, or changed since, gets a `[notice]` at the start.
-- **Offer entries in each family's list first.** The SQL, Oracle, MySQL, PostgreSQL, SQLite, DuckDB, UNC and ComfyUI tools offer nothing until entries are offered on `/tools`: *SQL connections* … *UNC shares*, *ComfyUI workflows*.
+- **Offer entries in each family's list first.** The SQL, Oracle, MySQL, PostgreSQL, SQLite, DuckDB, UNC and ComfyUI tools offer nothing until entries are offered on `/tools`: *SQL connections* … *UNC shares*, *ComfyUI › Workflows*.
   - SQLite and DuckDB files, and DuckDB's data files, in the working directory need not be offered.
 - **In `profile.json`** the lists are `SqlConnectionsOffered`, `OracleConnectionsOffered`, `MySqlConnectionsOffered`, `PostgresConnectionsOffered`, `SqliteDatabasesOffered`, `DuckDbDatabasesOffered`, `UncSharesOffered` and `ComfyWorkflowsOffered`.
-- **`delete` follows *File deletes to Recycle bin*** (on by default), moving files to the Recycle bin (the Trash on a Mac) as in the TUI.
-- **The profile's monitor setup isn't applied** at the start of a headless run; `/monitor use` applies one.
+- **`delete` follows *File › Delete to Recycle bin*** (on by default), moving files to the Recycle bin (the Trash on a Mac) as in the TUI.
+- **The profile's monitor setup isn't applied** at the start of a headless run; `/monitors use` applies one.
 - **Tools that need the screen are never offered:** the database write tools (`sqlite_execute`, `duckdb_execute`, `sql_execute`, `oracle_execute`, `mysql_execute`, `postgres_execute`), `camera_capture`, `screen_capture`, `screen_list`, `ask_user`, the timer tools, the YouTube playing tools, the video tools, the monitor tools and the `browser_*` tools (`open_url` opens your default browser).
 - **Calls that would ask you first are refused** unless `--allow` names them ([below](#flags-in-headless-runs); service and task changes aren't offered):
-  - the model's Docker changes, `print_file` under *Print action policy* `ask`, `neon_advisor` under *Advisor confirm*;
-  - Home Assistant calls outside the safe services under *Home Assistant action policy* `ask`;
+  - the model's Docker changes, `print_file` under *Print › Policy* `ask`, `neon_advisor` under *Advisors › Confirm*;
+  - Home Assistant calls outside the safe services under *HomeAssistant › Action policy* `ask`;
   - MCP tools that would ask, by their server's `"ask"` ([TOOLS.md](TOOLS.md#mcp-servers));
   - `execute_code` scripts under *Shell policy* `ask`;
   - `favorite_copy`, which asks every call;
@@ -124,19 +124,19 @@ They need no server unless the row says so.
 | `/rewind [n] [files]` | Goes back n messages (1 by default) at once, printing the dropped message to send again; `files` puts back the files those turns changed too. |
 | `/undo [n]`, `/undo purge [all]` | Puts back the files the last n turns changed, or deletes the file checkpoints, nothing asked; files changed since are skipped and named. |
 | `/compact`, `/compact focus <text>` | Shrinks the conversation now. Needs a server. `/compact auto` needs the interactive screen. |
-| `/plan …` | [Plan mode](COMMANDS.md#plan-mode), approved by typing (below). Needs a server and *LLM offer tools*. |
-| `/code-audit …` | [Code audit](COMMANDS.md#code-audit), every pass run without waiting (below). Needs a server, *LLM offer tools* and `read_file`. |
-| `/claude <message>` | Asks [Claude Code](COMMANDS.md#claude-code-from-the-chat): `Claude: ` and the reply, then the cost. Nothing is asked; what *Claude Code command permissions* doesn't allow is denied. |
+| `/plan …` | [Plan mode](COMMANDS.md#plan-mode), approved by typing (below). Needs a server and *Model › Offer tools*. |
+| `/code-audit …` | [Code audit](COMMANDS.md#code-audit), every pass run without waiting (below). Needs a server, *Model › Offer tools* and `read_file`. |
+| `/claude <message>` | Asks [Claude Code](COMMANDS.md#claude-code-from-the-chat): `Claude: ` and the reply, then the cost. Nothing is asked; what *Anthropic › /claude command › Permissions* doesn't allow is denied. |
 | `/advisor [<name> <question>]`, `/advisor templates`, `/advisor new <template> [<name>]` | Lists the advisors, or prints one advisor's answer and adds it to the conversation; lists the advisor templates; makes an advisor from one (a one-word name). `/advisor list` is an `[error]`: it opens a pane. |
-| `/ha …`, `/docker …` | Drive Home Assistant and Docker directly; *Home Assistant action policy* and *Docker writes* don't apply. `/ha camera [<name>]` saves the still in `home-cameras` and prints its path. |
+| `/ha …`, `/docker …` | Drive Home Assistant and Docker directly; *HomeAssistant › Action policy* and *Docker writes* don't apply. `/ha camera [<name>]` saves the still in `home-cameras` and prints its path. |
 | `/eventlog …` | Prints a log's events, newest first, in full text, with the [event-log tools](TOOLS.md#event-logs)' filter words; offered computers only. A Mac's logs: [`/eventlog`](COMMANDS.md#admin). |
 | `/net …` | Prints a [network](TOOLS.md#network) check; ignores *Network tools reach*, the host lists and the per-turn budget, with a line when the model's own call would be refused. |
 | `/services …`, `/tasks …` | Print an offered computer's [services](TOOLS.md#services) or [scheduled tasks](TOOLS.md#scheduled-tasks); no changes (they need an on-screen yes). Windows only. |
-| `/monitor list`, `/monitor <monitor> input\|pc\|only\|primary …`, `/monitor extend\|duplicate`, `/monitor use\|back\|save\|rename\|delete\|undo\|profile …` | Prints the [monitors](TOOLS.md#monitors) and their saved setups, sets this PC's input, or changes an input, the layout or a setup without asking. Bare `/monitor` needs the screen. Windows only. |
+| `/monitors list`, `/monitors <monitor> input\|pc\|only\|primary …`, `/monitors extend\|duplicate`, `/monitors use\|back\|save\|rename\|delete\|undo\|profile …` | Prints the [monitors](TOOLS.md#monitors) and their saved setups, sets this PC's input, or changes an input, the layout or a setup without asking. Bare `/monitors` needs the screen. Windows only. |
 | `/ad …` | Prints a card, an OU, a find, an account's groups or the domain from [Active Directory](TOOLS.md#active-directory), in columns; offered domains only. `to:<file.csv or folder>` saves a list as a CSV in the working directory. |
 | `/downloads [clear]` | Prints this run's downloads, or takes the finished ones off. |
 | `/shopping …` | The [shopping list](TOOLS.md#shopping-list); bare, it prints it. `clear all` and `store remove` act without asking. |
-| `/print …`, `/pdf …` | [Print](TOOLS.md#printing) or [make a PDF](TOOLS.md#making-pdfs) of a file, a web page (`/pdf`) or the last reply; `/pdf merge\|extract\|delete\|rotate` [edit PDFs](TOOLS.md#editing-pdfs). *Print action policy* doesn't apply. On a Mac, `/pdf` has only the `browser` engine. |
+| `/print …`, `/pdf …` | [Print](TOOLS.md#printing) or [make a PDF](TOOLS.md#making-pdfs) of a file, a web page (`/pdf`) or the last reply; `/pdf merge\|extract\|delete\|rotate` [edit PDFs](TOOLS.md#editing-pdfs). *Print › Policy* doesn't apply. On a Mac, `/pdf` has only the `browser` engine. |
 | `/settings export [<path>]`, `/settings import [<zip>]` | [Moves settings](COMMANDS.md#moving-settings-to-another-computer) through a zip in Downloads; bare `import` lists the zips there. |
 | `/docx …` | [Makes a Word document](TOOLS.md#writing-office-files) of a Markdown or `.txt` file, or (with a server) of the last reply. |
 | `/bench …` | Runs the [benchmark tests](COMMANDS.md#benchmark-tests), a `[notice]` per test. A run needs a server; the listing doesn't. `/bench forget` deletes without asking. |
@@ -144,7 +144,7 @@ They need no server unless the row says so.
 | `/commands`, `/commands new\|save <name> [--global]` | Prints your [custom commands](COMMANDS.md#custom-commands), or writes one and prints its path (no editor). `save` takes the last message you typed, never a custom command's. |
 | `/<name> [<words>]` | Sends a custom command's prompt after a `[notice]` naming its folder. The prompt is a message: a body starting `/plan` isn't run as `/plan`. |
 | `/prompts …`, `/browser save\|links\|unsave …` | Lists, prints, adds (`/browser save` needs the address) or removes prompts and links; `list --clear` or `links --clear` empties a list without asking. Other `/browser` forms are errors. |
-| `/youtube …` | Searches (YouTube's results page without a *YouTube API key*), lists playlists (needs the key) and saved videos (bare, the saved ones); `save <id\|link>` saves a video or playlist; `list --clear` empties the list without asking. Playing is an error. |
+| `/youtube …` | Searches (YouTube's results page without a *YouTube › API key*), lists playlists (needs the key) and saved videos (bare, the saved ones); `save <id\|link>` saves a video or playlist; `list --clear` empties the list without asking. Playing is an error. |
 | `/video …` | An error: video files play only on the screen. |
 | `/camera list`, `/screen list` | List the cameras, or the monitors and windows (macOS 14+ on a Mac); other forms are errors. |
 | `/avatar …` | Prints or sets the *Model avatar* (`/avatar user …` your *User avatar*); a description picks the closest emoji. |
@@ -162,13 +162,13 @@ They need no server unless the row says so.
 
 - Case doesn't matter. `/exit`, `/new`, `/clear` and `/splash` must be alone on the line: `/new please` goes to the model as text.
 - With no server, messages and the commands that need one get `Neon: [error] No LLM server. Set NEONSIDEKICK_LLM_URL and restart.`
-- Automatic compaction (*LLM auto compact (%)*) and the mid-reply guard (*LLM tool compact mode*) run headless too, as `[notice]` lines; a smaller window the server names is a `[notice]` too, held for the run ([LLM](SETTINGS.md#llm)).
+- Automatic compaction (*Model › Auto compact (%)*) and the mid-reply guard (*Model › Compact mid-turn*) run headless too, as `[notice]` lines; a smaller window the server names is a `[notice]` too, held for the run ([LLM](SETTINGS.md#llm)).
 
 ### Plans, gap reviews, audits and Ralph loops
 
 - **Plan mode:** a presented plan is saved as `.neon/plans/<name>.md`, named in a `[notice]`. Then type `/plan approve [--fresh | --ralph [<passes>]]`, `cancel`, `show`, `save [<name>]`, `open [<name>] [--chat]` (alone, it lists the plans), `gaps [model|advisor|any|confirm]`, `chat` or `ready`. `/plan template` writes the example plan; `/plan edit` needs the screen.
 - **`/plan chat`** sends nothing; your next line opens the talk, and the model writes the plan when you ask. `/plan ready` asks for it or, once one is presented, prints where it stands.
-- **`/plan gaps` and `/code-audit`** run every pass without waiting, each echoed as a `You:` line. A count (`/plan gaps 3`) caps the run; 0 (no limit) means 100, as there's no Esc. Under *Advisor confirm* the model works alone, and a Ralph loop's advisor review falls back to the model, unless the run has `--allow advisor`.
+- **`/plan gaps` and `/code-audit`** run every pass without waiting, each echoed as a `You:` line. A count (`/plan gaps 3`) caps the run; 0 (no limit) means 100, as there's no Esc. Under *Advisors › Confirm* the model works alone, and a Ralph loop's advisor review falls back to the model, unless the run has `--allow advisor`.
   - A server failure is tried once more, and a pass that reports nothing is asked once, as on the screen.
 - **A gap review** stops as on the screen but never pauses: no line is read during passes, so `/plan gaps resume` has nothing to resume. A clean pass cut short at the limit names `/plan approve`. Your calls go into `## Risks` as open questions.
 - **An audit** starts a new session (`/code-audit` and `resume`) and prints each `present_audit` call as any tool's, and at its end the way on: `/code-audit fix <name>` (plan mode on the open findings) and `/code-audit open <name>`. `open`, `fix` and `resume` work as on the screen.
@@ -195,8 +195,8 @@ Any other `/…` line is sent to the model as a message, so `/model gemma` switc
 | `/sessions <id>` | `--session <id>\|last` ([Carrying on a session](#carrying-on-a-session)). |
 | `/memory`, `/sessions`, `/imagine`, `/process`, `/tree`, `/vault` | Ask the model: it has the memory, session, ComfyUI, `process`, file and Obsidian tools when they're on ([which](#before-you-start)). `/sessions export` (or `/usage sessions export`) is an `[error]`: it works on the screen only. |
 | `/loop` | Repeat the line, or loop in the script. |
-| `/usage` | `--log` records the run. |
-| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/sys`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/terminal`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash view\|thumbs\|purge`, `/pasted`, `/render`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
+| `/usage` | `--log` records the run. Its `persona`, `operata` and `vocalia` forms need an editor: not available. |
+| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/terminal`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash view\|thumbs\|purge`, `/pasted`, `/render`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
 
 ## Flags in headless runs
 
@@ -237,12 +237,12 @@ Special servers for `--url`:
 The run's shell policy comes from `--yolo`, then `NEONSIDEKICK_COMMAND_POLICY` (`off`, `ask` or `yolo`), then the profile's *Shell policy*. Neither the flag nor the variable is saved.
 
 - `off` (the default): no shell tools.
-- `ask`: with no screen to ask on, only commands on the profile's *Shell allowed commands* run. Scripts are never saved there: one runs only with `--allow code` or `code:<language>`.
+- `ask`: with no screen to ask on, only commands on the profile's *Shell › Allowed commands* run. Scripts are never saved there: one runs only with `--allow code` or `code:<language>`.
 - `yolo`: every `run_command` command and `execute_code` script runs without asking. Use it only when you trust the job and the folder.
-- **`yolo` does not turn off the shell police.** With *Shell police* on (the default), these are still refused and count toward exit code 3:
+- **`yolo` does not turn off the shell police.** With *Shell › Police* on (the default), these are still refused and count toward exit code 3:
   - a path outside the working directory;
   - `.git`, `.neon`, `.claude`, `.agents/skills`, a `.mcp.json`, the project file, the app's home or a release package's install folder, moving or copying a folder onto `.agents`, and deleting or moving a folder holding the install or the home ([TOOLS.md](TOOLS.md));
-  - the *Shell police forbidden* (disk wipes, shutdown, `push --force`, `reset --hard`…; see [Shell guards](SETTINGS.md#shell-guards));
+  - the *Shell › Police forbidden* (disk wipes, shutdown, `push --force`, `reset --hard`…; see [Shell guards](SETTINGS.md#shell-guards));
   - reaching a database some other way while its tools are on.
 
 ```powershell
@@ -262,9 +262,9 @@ The run's shell policy comes from `--yolo`, then `NEONSIDEKICK_COMMAND_POLICY` (
 
 - The path police refuses any command, script or `process` write naming a path outside the working directory (`C:\…`, `/…`, `..`, `~`, `$HOME`…).
 - `--no-police` or `NEONSIDEKICK_SHELL_POLICE=off` turns it off for a run, with the forbidden strings, the database checks and the watch; `on` brings it back over a saved `off`. The flag outranks the variable; neither is saved.
-- For a profile that always runs without it, save *Shell police* off there (`/shell police off`).
+- For a profile that always runs without it, save *Shell › Police* off there (`/shell police off`).
 
-> **Warning:** `--yolo --no-police` together leave no guard at all: the model can run any command against any path, with your account's rights. Use it only for jobs and machines you would trust with that. *Shell isolation*, when on, still holds (it isn't a police setting), and so do the job limits.
+> **Warning:** `--yolo --no-police` together leave no guard at all: the model can run any command against any path, with your account's rights. Use it only for jobs and machines you would trust with that. *Shell › Isolation*, when on, still holds (it isn't a police setting), and so do the job limits.
 
 **To check it took effect**, run with `--log`: the startup line lists the flag (or `Overrides in force: … NEONSIDEKICK_COMMAND_POLICY=yolo`), and each command is logged as `approval: yolo`.
 

@@ -17,7 +17,7 @@ public sealed record WebUiAddress(string Host, bool Tailscale);
 
 /// <summary>
 /// A sign-in link (the token in it, never logged) and its kind: the home network's, Tailscale's (later on 2026-10-14), or the HTTPS address's
-/// (2026-10-31: Tailscale Serve's, or the one <i>Web UI HTTPS address</i> names; one kind, not two flags, since 2026-11-01, the review's P2-12).
+/// (2026-10-31: Tailscale Serve's, or the one <i>Web UI › HTTPS address</i> names; one kind, not two flags, since 2026-11-01, the review's P2-12).
 /// </summary>
 public sealed record WebUiLink(string Url, WebUiLinkKind Kind = WebUiLinkKind.Home);
 

@@ -538,16 +538,16 @@ internal sealed partial class ChatScreen
     /// copied deep and null staying null, as <see cref="AppSettings.Copy"/> does. <c>homeassistant</c> carries the <c>Home Assistant API
     /// key</c> too, as stored (a home bar without it shows nothing; it stays in <c>keys</c>): a <c>dpapi:</c> value reads the same in any
     /// profile of this Windows user, a Mac's <c>keychain:</c> one likewise (one app key, nothing per profile), <see cref="CopyKeys"/>'
-    /// reasoning. Not <c>Web UI home controls</c>, not the ha_ tools' Offered switches (the user's call). Each prefix
+    /// reasoning. Not <c>Web UI › Home controls</c>, not the ha_ tools' Offered switches (the user's call). Each prefix
     /// (<c>HomeAssistant</c>/<c>HomeBar</c>, <c>Toolbar</c>, <c>PerformanceBar</c>, <c>StatusBar</c> and <c>HintsBar</c>, <c>BarOrder</c>)
     /// names exactly these properties, which a test holds, so a new one can't be missed. <c>servers</c> (2026-10-07, the user's list, and the
     /// three groups they added: the Claude Code server, the embedded tuning, the Docker server timings) spans several prefixes in part, so its
     /// test pins its names instead: <c>Embedded models</c> stores nothing per profile (the models are shared under the home, the one in use is
-    /// in <c>LLM URL</c> and <c>LLM model</c>), and the keys are <c>keys</c>'. 2026-10-10 (the user's list): how the model answers — LLM
+    /// in <c>Model › Server</c> and <c>Model › Model ID</c>), and the keys are <c>keys</c>'. 2026-10-10 (the user's list): how the model answers — LLM
     /// reasoning, its estimate, the sampling overrides (every model's, a deep copy) and the cards' switch (the Hugging Face switch until 2026-12-11) — and the Anthropic and OpenAI
     /// APIs' own rows beyond their switches; later that day (the user's pick) <c>/claude</c>'s four rows. Each name is its settings row's too
     /// (<c>SettingsField</c>), so the done line reads the pane's words. The order each joined in, pinned, as nothing reads it by position.
-    /// 2026-11-10 (the user's ask): <c>LLM one local model</c> and <c>Docker containers one at a time</c>, what a connect stops. 2026-11-16 (plan
+    /// 2026-11-10 (the user's ask): <c>Model › One local model</c> and <c>Docker containers one at a time</c>, what a connect stops. 2026-11-16 (plan
     /// lucid-roaming-lantern #44): <c>Embedded idle unload (min)</c>, with the embedded tuning.
     /// </summary>
     /// <summary>

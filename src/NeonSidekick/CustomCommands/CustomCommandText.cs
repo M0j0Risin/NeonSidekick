@@ -354,7 +354,7 @@ public static class CustomCommandText
     public const string RenameDoes = "give it a new name (a-z, 0-9, _ and -)";
     public const string EditDoes = "open its .md file in your editor";
 
-    /// <summary>The delete's line: <paramref name="bin"/> false while deletes go for good (<c>File deletes to Recycle bin</c> off). A Mac reads "Trash".</summary>
+    /// <summary>The delete's line: <paramref name="bin"/> false while deletes go for good (<c>File › Delete to Recycle bin</c> off). A Mac reads "Trash".</summary>
     public static string DeleteDoes(bool bin) => bin ? "send its file to the " + Files.FileText.RecycleBinName : "delete its file for good";
 
     /// <summary>The view's info-pane label (2026-12-08, the user's ask): <c>🪄 Commands › /write-poem › view</c>.</summary>

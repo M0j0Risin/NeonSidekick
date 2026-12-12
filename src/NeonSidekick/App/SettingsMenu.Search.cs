@@ -306,7 +306,7 @@ internal sealed partial class SettingsMenu
 
                 if (field == SettingsField.Profile)
                 {
-                    if (await PickProfileAsync(Crumb(FieldName(SettingsField.Profile)), SwitchKeys, close: false, cancellationToken).ConfigureAwait(false))
+                    if (await PickProfileAsync(Crumb(QualifiedName(SettingsField.Profile)), SwitchKeys, close: false, cancellationToken).ConfigureAwait(false))
                     {
                         return changes | SettingsChanges.Profile;   // another profile: its settings, so the search ends
                     }

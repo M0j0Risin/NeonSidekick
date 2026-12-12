@@ -7,7 +7,7 @@ namespace NeonSidekick.Skills;
 /// The <c>Reflection max requests</c> setting: how many model requests one reflection may make
 /// before it is given up as <see cref="SkillLearnOutcome.Exhausted"/> — a load or two, then the
 /// write, out of the box (2026-09-17, the user's call; a constant until then). The reflection's
-/// own cap, nothing to do with <c>LLM max tool iterations</c> (the conversation turn's).
+/// own cap, nothing to do with <c>Model › Max tool iterations</c> (the conversation turn's).
 /// <see cref="Resolve"/> is the one place the saved number is read: out of range warns and uses
 /// the default, never clamps.
 /// </summary>

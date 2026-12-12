@@ -3,7 +3,7 @@
 // hidden, the self-reload after an upgrade (once per tag), the Chat badge on the other tabs and the theme's re-link. Loaded first, before the
 // page's own script; nothing here runs on its own but the theme's and the badge's wiring the page asks for. Later on 2026-10-15: the tabs on
 // (a tab exists only while its controls are on at the PC), so the nav hides the others and a page whose tab went off goes to /. 2026-10-16: the
-// Video tab (on only while the PC says so: Web UI video controls since later that day), and the jump to it while a video waits (watch).
+// Video tab (on only while the PC says so: Web UI › Video controls since later that day), and the jump to it while a video waits (watch).
 // Later on 2026-10-16: post's keepalive (a page leaving still says so) and the two-tap buttons (armTwice), shared by Chat's sheet and the
 // Video tab's saved list. 2026-10-27: the picture read (picture), for the Home tab's camera stills.
 'use strict';

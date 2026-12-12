@@ -211,7 +211,7 @@ public class SessionHistoryTests
         Assert.Equal("kept", Assert.Single(back).Text);
     }
 
-    /// <summary>A reply's thinking (2026-09-28): saved only when asked (<c>Session save thinking</c>), read back whenever it is there.</summary>
+    /// <summary>A reply's thinking (2026-09-28): saved only when asked (<c>Sessions › Save thinking</c>), read back whenever it is there.</summary>
     [Fact]
     public void Thinking_IsSavedOnlyWhenAsked_AndReadBackAsThinking()
     {

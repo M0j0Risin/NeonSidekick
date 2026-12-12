@@ -35,7 +35,7 @@ public static class ImageText
     public const string OverwriteSource = "Error: that would write over the source picture; pass \"overwrite\": true to replace it, or give another \"to\"";
 
     /// <summary>
-    /// <c>image_edit</c>'s description's last sentence while <c>Image edit mode</c> is <c>overwrite-original</c> (later on 2026-10-04,
+    /// <c>image_edit</c>'s description's last sentence while <c>Image › Edit mode</c> is <c>overwrite-original</c> (later on 2026-10-04,
     /// the user's call). Pinned.
     /// </summary>
     public const string OverwriteModeSentence =
@@ -62,11 +62,11 @@ public static class ImageText
     public static string AlreadyUnder(int kb, long bytes) =>
         "Error: the file is " + FileText.Size(bytes) + ", already under " + N(kb) + " KB; nothing was written";
 
-    /// <summary><see cref="Written"/>'s verb for a picture that replaced its source (Image edit mode overwrite-original). Pinned.</summary>
+    /// <summary><see cref="Written"/>'s verb for a picture that replaced its source (Image › Edit mode overwrite-original). Pinned.</summary>
     public const string ReplacedVerb = "replaced";
 
     /// <summary>What a converted picture's line adds once its source is deleted (overwrite-original). Pinned.</summary>
-    public static string SourceDeleted(string relative) => "; deleted " + relative + " (Image edit mode: overwrite-original)";
+    public static string SourceDeleted(string relative) => "; deleted " + relative + " (Image › Edit mode: overwrite-original)";
 
     /// <summary>What a converted picture's line adds when its source could not be deleted: both are left. Pinned.</summary>
     public static string SourceKept(string relative, string error) => "; " + relative + " was kept: " + error;

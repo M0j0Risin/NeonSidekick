@@ -263,7 +263,7 @@ internal sealed partial class SettingsMenu
             ItemOrder.Sided Back(ItemOrder.Sided edited) => here is null ? edited : ItemOrder.Reinsert(whole, edited, here);
             var all = sides.All;
             var (rows, headings) = SidedRows(sides, id => hidden ? Theme.DimMarkup(Markup.Remove(list.Label(id, on.Contains(id)))) : list.Label(id, on.Contains(id)));
-            var page = new MenuPage(Crumb(FieldName(list.Field)), rows, list.Hint) { SpaceToggles = true, Headings = headings };
+            var page = new MenuPage(Crumb(QualifiedName(list.Field)), rows, list.Hint) { SpaceToggles = true, Headings = headings };
             IReadOnlyList<MenuButton> buttons = list.Dividers ? DividerChecklistButtons
                 : list.Look ? [.. DefaultChecklistButtons, new(PerfBarMode.LookButton(PerfBarMode.Parse(saved.PerformanceBarLook)), PerfBarMode.LookKey)]
                 : DefaultChecklistButtons;

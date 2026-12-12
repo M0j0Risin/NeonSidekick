@@ -154,7 +154,7 @@ public sealed record DirectoryDomain(string Name, DirectoryDomainConfig Config, 
 public sealed record DirectoryCatalog(IReadOnlyList<DirectoryDomain> Domains, IReadOnlyList<SqlConfigProblem> Problems, int Hidden = 0)
 {
     /// <summary>
-    /// The names <c>Directory domains</c> ticks: null (never set) is <c>current</c> when this PC is joined, else none; an empty list none.
+    /// The names <c>Directory › Domains</c> ticks: null (never set) is <c>current</c> when this PC is joined, else none; an empty list none.
     /// </summary>
     public static IReadOnlyList<string> OfferedNames(IReadOnlyList<string>? offered, bool joined) => offered ?? (joined ? [DirectoryText.CurrentName] : []);
 
@@ -222,14 +222,14 @@ public sealed class DirectoryConfigFile
         "{\n" +
         "  // One entry per domain. Its name is what the model passes as \"domain\", and what /ad domain:<name> reads.\n" +
         "  // A Mac has no built-in \"current\" domain: name each one here. A domain is read only once it is offered in\n" +
-        "  // Directory domains (" + DirectoryText.MenuPath + "). Remove the leading // from an example to use it, and put it\n" +
+        "  // Directory › Domains (" + DirectoryText.MenuPath + "). Remove the leading // from an example to use it, and put it\n" +
         "  // inside \"domains\" below. Everything is read-only, signed and sealed on 389 (Kerberos).\n" +
         "  //\n" +
         "  // A domain read as you, with the Kerberos ticket kinit gives (kinit you@CORP.EXAMPLE); its DCs are found in DNS:\n" +
         "  // \"corp\": { \"domain\": \"corp.example\", \"description\": \"the office\" },\n" +
         "  //\n" +
         "  // As another account, name@REALM, the password in " + SqlText.CredentialStore + " as NeonSidekick/ad/<name> (set it in\n" +
-        "  // Edit in Directory domains (its Password row) on " + DirectoryText.MenuPath + "):\n" +
+        "  // Edit in Directory › Domains (its Password row) on " + DirectoryText.MenuPath + "):\n" +
         "  // \"lab\": { \"domain\": \"lab.example\", \"server\": \"dc1.lab.example\", \"auth\": \"runas\", \"user\": \"reader@LAB.EXAMPLE\", \"passwordStore\": \"credman\" },\n" +
         "  //\n" +
         "  // server: a DC (the domain's DCs from DNS when absent). baseDn: where to search (the domain when absent). tls: true for LDAPS on\n" +
@@ -243,14 +243,14 @@ public sealed class DirectoryConfigFile
         "{\n" +
         "  // One entry per domain. Its name is what the model passes as \"domain\", and what /ad domain:<name> reads.\n" +
         "  // \"current\" is this PC's own domain when it is joined, built in (signing in as you, Kerberos).\n" +
-        "  // A domain is read only once it is offered in Directory domains (" + DirectoryText.MenuPath + ").\n" +
+        "  // A domain is read only once it is offered in Directory › Domains (" + DirectoryText.MenuPath + ").\n" +
         "  // Remove the leading // from an example to use it, and put it inside \"domains\" below. Everything is read-only.\n" +
         "  //\n" +
         "  // A domain read as you, through one DC:\n" +
         "  // \"corp\": { \"domain\": \"corp.example\", \"server\": \"dc01.corp.example\", \"description\": \"the office\" },\n" +
         "  //\n" +
         "  // As another account (from a PC outside the domain this is NTLM inside Negotiate), the password in " + SqlText.CredentialStore + "\n" +
-        "  // as NeonSidekick/ad/<name> — set it with Edit in Directory domains (its Password row) on " + DirectoryText.MenuPath + ", or:\n" +
+        "  // as NeonSidekick/ad/<name> — set it with Edit in Directory › Domains (its Password row) on " + DirectoryText.MenuPath + ", or:\n" +
         "  // " + SqlText.CredentialCommand("NeonSidekick/ad/lab", "LAB\\reader") + "\n" +
         "  // \"lab\": { \"domain\": \"lab.example\", \"server\": \"localhost\", \"auth\": \"runas\", \"user\": \"LAB\\\\reader\", \"passwordStore\": \"credman\" },\n" +
         "  //\n" +

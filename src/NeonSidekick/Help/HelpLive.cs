@@ -51,7 +51,7 @@ public sealed record HelpMcpLookup(string Server, McpState State)
 /// copy is the redacted twin, <see cref="Llm.Tools.NeonHelpTool.AsRedacted"/>). The funcs run only when an answer needs them.
 /// </summary>
 /// <param name="Offered">Every tool name the next turn would offer, MCP tools among them.</param>
-/// <param name="ToolsEnabled"><c>LLM offer tools</c>.</param>
+/// <param name="ToolsEnabled"><c>Model › Offer tools</c>.</param>
 /// <param name="Headless">Whether this is a headless run (no pane, no window).</param>
 /// <param name="Planning">Whether plan mode is on.</param>
 /// <param name="DisabledByName">The names switched off on <c>/tools</c> › Offered (and <c>/mcp</c> › Tools) alone.</param>
@@ -173,7 +173,7 @@ public sealed record HelpLive(
 
     /// <summary>
     /// The pass's reason for <paramref name="name"/> (2026-10-25), shared by the screen and headless: a code-audit pass offers only its read
-    /// tools (the web's under <c>Code audit web research</c>); a Ralph pass with nobody to ask (the checkpoint at 0, or headless) leaves out the
+    /// tools (the web's under <c>Plans › Web research</c>); a Ralph pass with nobody to ask (the checkpoint at 0, or headless) leaves out the
     /// tools that ask and confirm; a gap or audit pass under its ask switch off leaves out the asking tools. Null for none.
     /// </summary>
     internal static string? PassReasonFor(string name, AppSettingsData effective, bool auditPass, bool ralphBarred, bool ralphHeadless, bool gapReviewing, bool projectInitPass = false)

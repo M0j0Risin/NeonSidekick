@@ -7,7 +7,7 @@ using NeonSidekick.YouTube;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>YouTube while speaking</c> (2026-10-05, the YouTube plan's Phase 6): a playing video paused (or turned down) while the app
+/// <c>YouTube › While speaking</c> (2026-10-05, the YouTube plan's Phase 6): a playing video paused (or turned down) while the app
 /// speaks or listens, set back after — only what this did, and never over another hand.
 /// </summary>
 public class VideoVoicePauseTests
@@ -169,6 +169,6 @@ public class VideoVoicePauseTests
         Assert.Equal(["pause", "duck", "none"], YouTubeVoiceMode.Names);
         Assert.Contains("15%", YouTubeVoiceMode.Describe("duck"));
         Assert.Equal("pause ", SettingsMenu.YouTubeVoiceLabel("pause")[..6]);
-        Assert.Equal("YouTube while speaking", SettingsMenu.FieldName(SettingsField.YouTubeVoice));
+        Assert.Equal("While speaking", SettingsMenu.FieldName(SettingsField.YouTubeVoice));
     }
 }

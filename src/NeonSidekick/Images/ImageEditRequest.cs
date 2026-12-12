@@ -57,7 +57,7 @@ public enum ImageMetadataPolicy
 }
 
 /// <summary>
-/// Where an edited picture goes when nothing names a place (later on 2026-10-04, <c>Image edit mode</c>): beside the source as a new
+/// Where an edited picture goes when nothing names a place (later on 2026-10-04, <c>Image › Edit mode</c>): beside the source as a new
 /// file, or over the source.
 /// </summary>
 public enum ImageEditMode
@@ -153,7 +153,7 @@ public static class ImageWords
     /// <summary>The metadata policies by name, in the picker's order. Pinned.</summary>
     public static readonly string[] MetadataNames = ["none", "basic", "all"];
 
-    /// <summary>The edit modes by name, in the picker's order (later on 2026-10-04, <c>Image edit mode</c>). Pinned.</summary>
+    /// <summary>The edit modes by name, in the picker's order (later on 2026-10-04, <c>Image › Edit mode</c>). Pinned.</summary>
     public static readonly string[] EditModeNames = ["beside-original", "overwrite-original"];
 
     public static bool TryParseFit(string text, out ImageFit fit) => TryParse(text, out fit, ("contain", ImageFit.Contain), ("cover", ImageFit.Cover), ("fill", ImageFit.Cover), ("crop", ImageFit.Cover), ("pad", ImageFit.Pad), ("stretch", ImageFit.Stretch), ("shrink", ImageFit.Shrink), ("max", ImageFit.Shrink));

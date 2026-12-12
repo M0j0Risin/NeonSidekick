@@ -92,7 +92,7 @@ public static class SkillsText
     /// <summary>
     /// The dim note after <c>Skill editor</c>'s value on <c>/tools</c> › Core › Skills and <c>Reflection auto-run</c>'s on <c>/skills</c> › Reflection
     /// (2026-11-30, the user's pick; both on <c>/tools</c> until 2026-12-02, when the auto-run went back, its note with it):
-    /// who writes skills now, read from <paramref name="effective"/>: off with Agent skills or LLM offer tools; held back while private without
+    /// who writes skills now, read from <paramref name="effective"/>: off with Agent skills or Model › Offer tools; held back while private without
     /// Private learning (<paramref name="heldBack"/>); else what the switch means. Null for any other field. Pure.
     /// </summary>
     public static string? WhoWritesNote(SettingsField field, Settings.AppSettingsData effective, bool heldBack)
@@ -110,7 +110,7 @@ public static class SkillsText
 
         if (field == SettingsField.SkillEditor && !effective.LlmOfferTools)
         {
-            return "off with LLM offer tools";
+            return "off with Model › Offer tools";
         }
 
         if (heldBack)

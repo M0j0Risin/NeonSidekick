@@ -172,7 +172,7 @@ internal sealed partial class SettingsMenu
         {
             var saved = _settings.Current.DockerServerContainers;
             var on = (saved ?? []).Select(n => n.Trim()).ToHashSet(StringComparer.Ordinal);
-            var page = new MenuPage(title ?? Crumb(FieldName(SettingsField.DockerServerContainers)), containers.Select(c => DockerServerRow(c, on.Contains(c.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
+            var page = new MenuPage(title ?? Crumb(QualifiedName(SettingsField.DockerServerContainers)), containers.Select(c => DockerServerRow(c, on.Contains(c.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
             var picked = await PickChecklistAsync(page, Math.Min(cursor, containers.Count - 1), cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
@@ -215,7 +215,7 @@ internal sealed partial class SettingsMenu
     {
         bool changed = false;
         int cursor = 0;
-        string title = FieldName(SettingsField.DockerServerMatchWords);
+        string title = QualifiedName(SettingsField.DockerServerMatchWords);
         while (true)
         {
             var words = DockerServerWords.Sorted(_settings.Current.DockerServerMatchWords);

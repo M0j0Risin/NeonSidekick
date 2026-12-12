@@ -75,7 +75,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task PlanReferences_APictureInACameraOrScreenFolder_IsNeverReadAgain_AndIsMarked_WhileItsSettingIsOff()
     {
-        // 2026-10-27, the review: a Home Assistant still in home-cameras follows Camera keep in sessions as the camera's photos do, and a
+        // 2026-10-27, the review: a Home Assistant still in home-cameras follows Camera › Keep in sessions as the camera's photos do, and a
         // picture attached after a restart (this run never saw it taken) is marked by its folder.
         string images = _settings.ProfileImagesDirectory;
         string still = Path.Combine(images, NeonSidekick.HomeAssistant.HaCamera.FolderName, "porch-20261027-120000.jpg");

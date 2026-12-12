@@ -8,8 +8,8 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// Vision-suggested categories (2026-11-29, the picture favorites plan's improvement, gap review #6 Y1): the pane's Suggest button sends the
-/// tab's favorites (on All, those in no category) to the connected model in batches of <i>File view image max (per call)</i> or <i>LLM max images</i>,
-/// whichever is smaller, a batch also stopping at <i>LLM max images (MB)</i> (review #99, 2026-11-29), each a one-off
+/// tab's favorites (on All, those in no category) to the connected model in batches of <i>File view image max (per call)</i> or <i>Model › Max images</i>,
+/// whichever is smaller, a batch also stopping at <i>Model › Max images (MB)</i> (review #99, 2026-11-29), each a one-off
 /// request beside the conversation (the Ralph review's shape: its own history, one answer tool, its tokens billed as a side request). The pane
 /// then asks per picture which suggestions to take. Under the idle line's watch, so Esc stops it.
 /// </summary>

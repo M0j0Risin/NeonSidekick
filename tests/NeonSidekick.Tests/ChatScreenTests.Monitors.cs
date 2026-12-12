@@ -10,7 +10,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The monitors on the screen (2026-10-23, the monitors plan): <c>/monitor</c> with and without the pane, the monitors pane's tabs, rows,
+/// The monitors on the screen (2026-10-23, the monitors plan): <c>/monitors</c> with and without the pane, the monitors pane's tabs, rows,
 /// captions and footers, a switch and a layout picked there, the last screen's question, the 🖥️ chip on the home bar, and the model's tools —
 /// all over <see cref="FakeMonitorSystem"/> (this PC's LG ULTRAWIDE and XG27UQDMS), the board quick (no settle).
 /// </summary>
@@ -64,12 +64,12 @@ public partial class ChatScreenTests
     public async Task Monitor_WithoutThePane_BarePrintsTheList_AChangeIsTyped_AndTheListShowsTheMark()
     {
         var fake = MonitorsFixture(pane: false);
-        PushLine("/monitor");
-        PushLine("/monitor 2 input hdmi-1");
-        PushLine("/monitor list");
-        PushLine("/monitor 3");
-        PushLine("/monitor sideways now");
-        PushLine("/monitor 2 input");
+        PushLine("/monitors");
+        PushLine("/monitors 2 input hdmi-1");
+        PushLine("/monitors list");
+        PushLine("/monitors 3");
+        PushLine("/monitors sideways now");
+        PushLine("/monitors 2 input");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -92,12 +92,12 @@ public partial class ChatScreenTests
         // The user's report (later on 2026-10-23): the XG27 on HDMI-1 by its own buttons read "extended" and nothing more.
         var fake = MonitorsFixture(pane: false);
         fake.Of(FakeMonitorSystem.Xg).Input = 0x11;
-        PushLine("/monitor list");
-        PushLine("/monitor 2 pc displayport-1");
-        PushLine("/monitor list");
-        PushLine("/monitor 2 pc");
-        PushLine("/monitor 2 pc now");
-        PushLine("/monitor 2 pc auto");
+        PushLine("/monitors list");
+        PushLine("/monitors 2 pc displayport-1");
+        PushLine("/monitors list");
+        PushLine("/monitors 2 pc");
+        PushLine("/monitors 2 pc now");
+        PushLine("/monitors 2 pc auto");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -119,7 +119,7 @@ public partial class ChatScreenTests
     {
         var fake = MonitorsFixture(pane: true);
         GatedSteps(
-            Now(Line("/monitor 2")),
+            Now(Line("/monitors 2")),
             Shown("  HDMI-2", input => input.Push(Keys.End, Keys.Up, Keys.Up, Keys.Enter)),   // This PC's input… (above Enter a code…, Input names…)
             Shown(MonitorText.PcTitle("2 XG27UQDMS"), input =>
             {
@@ -144,10 +144,10 @@ public partial class ChatScreenTests
     public async Task Monitor_TheLastScreen_AsksFirst_NoLeavesIt_YesSwitches()
     {
         var fake = MonitorsFixture(pane: false);
-        PushLine("/monitor 1 input hdmi-1");      // the other monitor still shows this PC: unasked
-        PushLine("/monitor 2 input hdmi-2");      // the last one: asked, No
+        PushLine("/monitors 1 input hdmi-1");      // the other monitor still shows this PC: unasked
+        PushLine("/monitors 2 input hdmi-2");      // the last one: asked, No
         _console.Input.PushKey(Keys.Enter);
-        PushLine("/monitor 2 input hdmi-2");      // again, Yes
+        PushLine("/monitors 2 input hdmi-2");      // again, Yes
         PickYes();
         PushLine("/exit");
 
@@ -165,12 +165,12 @@ public partial class ChatScreenTests
     public async Task Monitor_Layouts_Typed_AndAMonitorOffTheDesktopIsRefusedAnInput()
     {
         var fake = MonitorsFixture(pane: false);
-        PushLine("/monitor extend");
-        PushLine("/monitor xg only");
-        PushLine("/monitor \"LG ULTRAWIDE\" input hdmi-1");
-        PushLine("/monitor extend");
-        PushLine("/monitor 2 primary");
-        PushLine("/monitor duplicate");
+        PushLine("/monitors extend");
+        PushLine("/monitors xg only");
+        PushLine("/monitors \"LG ULTRAWIDE\" input hdmi-1");
+        PushLine("/monitors extend");
+        PushLine("/monitors 2 primary");
+        PushLine("/monitors duplicate");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -184,7 +184,7 @@ public partial class ChatScreenTests
         Assert.Equal(["layout Only A:4355", "layout Extend", "layout Primary A:4355", "layout Duplicate"], fake.Changes);
     }
 
-    /// <summary><c>/monitor list</c> typed during a reply prints at once, the reply running on (a Quick command).</summary>
+    /// <summary><c>/monitors list</c> typed during a reply prints at once, the reply running on (a Quick command).</summary>
     [Fact]
     public async Task MidTurn_MonitorList_PrintsAtOnce_TheReplyRunsOn()
     {
@@ -193,7 +193,7 @@ public partial class ChatScreenTests
         {
             if (i == 0)
             {
-                PushLine("/monitor list");
+                PushLine("/monitors list");
             }
         });
 
@@ -209,7 +209,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task Monitor_NoMonitorSystem_SaysSo()
     {
-        PushLine("/monitor list");
+        PushLine("/monitors list");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -222,7 +222,7 @@ public partial class ChatScreenTests
     {
         var fake = MonitorsFixture(pane: true);
         GatedSteps(
-            Now(Line("/monitor 2")),
+            Now(Line("/monitors 2")),
             Shown("  HDMI-2", input => input.Push(Keys.Down, Keys.Enter)),   // ● DisplayPort-1, then HDMI-1
             Now(input =>
             {
@@ -257,7 +257,7 @@ public partial class ChatScreenTests
         fake.CapsBlock = new ManualResetEventSlim(false);
         bool held = false;
         GatedSteps(
-            Now(Line("/monitor 2")),
+            Now(Line("/monitors 2")),
             Shown("  HDMI-2", input =>
             {
                 held = fake.Count("caps ") == 1 && !fake.Calls.Contains("caps " + FakeMonitorSystem.Xg);   // the LG's list still held
@@ -281,7 +281,7 @@ public partial class ChatScreenTests
     {
         var fake = MonitorsFixture(pane: true);
         GatedSteps(
-            Now(Line("/monitor")),
+            Now(Line("/monitors")),
             Shown(MonitorText.SaveSetupRow, input => input.Push(Keys.Right)),   // the pane opens on Setups since 2026-11-30
             Shown(MonitorText.LayoutNow(MonitorArrangement.Extended), input => input.Push(Keys.Down, Keys.Down, Keys.Enter)),   // Duplicate, Only 1, Only 2
             Now(input =>
@@ -308,13 +308,13 @@ public partial class ChatScreenTests
         fake.Of(FakeMonitorSystem.Xg).Caps = "(prot(monitor)vcp(02 04))";   // no 60(…): the common four
         fake.Screens.Add(new FakeMonitorSystem.Display { Target = "A:4357", Name = "DELL P2419H", Active = false, DevicePath = @"\\?\DISPLAY#DELA0B1#5&1&UID4357#{x}", Mode = new MonitorMode(1920, 1080, 60, 0, 0) });
         GatedSteps(
-            Now(Line("/monitor 2")),
+            Now(Line("/monitors 2")),
             Shown("  DisplayPort-2", input => input.Push(Keys.End, Keys.Up, Keys.Enter)),   // Enter a code…
             Shown(MonitorText.EnterCodePrompt("2 XG27UQDMS"), input => PushLine(input, "1b")),
             Now(input =>
             {
                 Until(() => fake.Changes.Count > 0);
-                PushLine(input, "/monitor 3");
+                PushLine(input, "/monitors 3");
             }),
             Shown(MonitorText.OffDesktop, input => input.Push(Keys.Escape)),
             Line("/exit").ToGate());
@@ -338,7 +338,7 @@ public partial class ChatScreenTests
         xg.ReachedOffDesktop = true;
         xg.Input = 0x11;
         GatedSteps(
-            Now(Line("/monitor 2")),
+            Now(Line("/monitors 2")),
             Shown(MonitorText.OffDesktopReached, input => input.Push(Keys.Home)),
             Shown(MonitorText.PcInputOffDesktopFooter, input => input.Push(Keys.Enter)),
             Now(input =>
@@ -361,7 +361,7 @@ public partial class ChatScreenTests
         fake.Screens.RemoveAt(1);
         fake.Of(FakeMonitorSystem.Lg).DdcFail = MonitorText.NoDdc;
         GatedSteps(
-            Now(Line("/monitor")),
+            Now(Line("/monitors")),
             Shown(MonitorText.NothingToDo, input => input.Push(Keys.Escape)),
             Now(Line("/exit")));
 
@@ -377,7 +377,7 @@ public partial class ChatScreenTests
     {
         var fake = MonitorsFixture(pane: true);
         GatedSteps(
-            Now(Line("/monitor 2")),
+            Now(Line("/monitors 2")),
             Shown("  HDMI-2", input => input.Push(Keys.End, Keys.Enter)),   // Input names…
             Shown(MonitorText.NamesTitle("2 XG27UQDMS"), input => input.Push(Keys.Enter)),   // rename DisplayPort-1
             Shown(MonitorText.EditKeys, input => PushLine(input, "This PC")),
@@ -405,7 +405,7 @@ public partial class ChatScreenTests
         var fake = MonitorsFixture(pane: true);
         _settings.Update(d => d.MonitorInputNames = new() { ["ausaa34-uid4355/0f"] = "thing-1" });
         GatedSteps(
-            Now(Line("/monitor 2")),
+            Now(Line("/monitors 2")),
             Shown("  HDMI-2", input => input.Push(Keys.End, Keys.Enter)),   // Input names…
             Shown(MonitorText.NamesTitle("2 XG27UQDMS"), input => input.Push(Keys.Enter)),   // edit DisplayPort-1's name
             Shown(MonitorText.EditKeys, input =>

@@ -48,8 +48,8 @@ public sealed record ComfyGeneration(string Text, IReadOnlyList<ImageAttachment>
 
 /// <summary>
 /// The image tools' engine (2026-09-24): picks the workflow, uploads the input picture, fills the template, runs it on
-/// the ComfyUI server named by <c>ComfyUI URL</c> (<see cref="ComfyClient"/>) and saves what comes back under the
-/// working directory's <c>ComfyUI output folder</c> — <c>comfy\pony-txt2img-1234.png</c>, a number added when the
+/// the ComfyUI server named by <c>ComfyUI › URL</c> (<see cref="ComfyClient"/>) and saves what comes back under the
+/// working directory's <c>ComfyUI › Output folder</c> — <c>comfy\pony-txt2img-1234.png</c>, a number added when the
 /// name is taken, never an overwrite. One engine for the tool and <c>/imagine</c>, so a picture is made, named and
 /// reported the same way whoever asked. The client is kept while the URL stays the same.
 /// </summary>
@@ -95,7 +95,7 @@ public sealed class ComfyStudio : IDisposable
     /// <param name="pasted">The session's pasted pictures at full size by number (<c>UI.PasteBlocks.Original</c> in the app, later still on 2026-09-24): what an <c>image</c> of <c>[Image #N]</c> reads; null = no paste is ever an input (headless, tests that pass none).</param>
     /// <param name="time">The clock a clipboard paste's upload name is stamped from when it has no file (<see cref="PastedStem"/>); null = the system's.</param>
     /// <param name="images">
-    /// The profile's images folder (2026-10-09, the user's ask): the <c>ComfyUI output folder</c> is under it, and an input picture named by
+    /// The profile's images folder (2026-10-09, the user's ask): the <c>ComfyUI › Output folder</c> is under it, and an input picture named by
     /// its full path there is read from it. Null = the working directory holds both, as before (the tests that pass none).
     /// </param>
     /// <param name="pastedSource">
@@ -124,7 +124,7 @@ public sealed class ComfyStudio : IDisposable
     /// </summary>
     public Func<string, bool>? IsFavorite { get; init; }
 
-    /// <summary>Whether <c>ComfyUI reinforce negatives</c> is on, as the settings stand now.</summary>
+    /// <summary>Whether <c>ComfyUI › Reinforce negatives</c> is on, as the settings stand now.</summary>
     public bool ReinforceNegatives => _effective().ComfyReinforceNegatives;
 
     /// <summary>
@@ -184,7 +184,7 @@ public sealed class ComfyStudio : IDisposable
     /// <summary>The installed workflows the model is offered: <c>ComfyUI workflows offered</c> as the settings stand (later on 2026-09-24).</summary>
     public IReadOnlyList<ComfyWorkflow> OfferedWorkflows() => ComfyWorkflowCatalog.Offered(_catalog.Workflows, _effective().ComfyWorkflowsOffered);
 
-    /// <summary>The server as the settings stand, or null when <c>ComfyUI URL</c> is empty or no http(s) URL.</summary>
+    /// <summary>The server as the settings stand, or null when <c>ComfyUI › URL</c> is empty or no http(s) URL.</summary>
     public static Uri? ServerOf(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);

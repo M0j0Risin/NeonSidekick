@@ -413,6 +413,13 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public int? ButtonsAt { get; init; }
 
     /// <summary>
+    /// The list's first rows that hold still (2026-12-12, the user's ask: Settings › Embedded models' KV and filter rows scrolled off with the models): drawn at
+    /// the top on every scroll position, the scrolled window the rows under them, the more line counting those alone. They are notes, never a stop; a
+    /// click on <see cref="ButtonsAt"/>' row among them still presses. A one-list page only; a room too short for them and three rows draws as with none. 0 for none.
+    /// </summary>
+    public int PinnedRows { get; init; }
+
+    /// <summary>
     /// The rows the side column asks for under the title, the footer band included (2026-11-24, the <c>/theme edit</c> pane: the preview fills the
     /// pane); 0 for <see cref="MenuPane.SideMinRows"/>. A short list is padded beside it, within the cap, so <c>Menus max height</c> still holds.
     /// </summary>
@@ -851,6 +858,13 @@ public sealed class MenuPane : INoticeSink
     private MenuPage? _page;
     private int _cursor;
     private int _first;
+
+    // The page's pinned rows as this draw kept them (2026-12-12, MenuPage.PinnedRows): 0 for none or a room too short; then a view row i is row i while
+    // i < _pinned, else row _first + i - _pinned (RowAt), and _first is never above _pinned.
+    private int _pinned;
+
+    /// <summary>The page row drawn on view row <paramref name="i"/>: the pinned rows first, then the scrolled window (<see cref="_pinned"/>).</summary>
+    private int RowAt(int i) => i < _pinned ? i : _first + i - _pinned;
 
     // The viewport of a page another one took over (2026-11-20, #26): its title, tab, sub-tab and first row, until it comes back or the pane closes.
     private (string Title, int Tab, int Sub, int First)? _stash;
@@ -1636,14 +1650,14 @@ public sealed class MenuPane : INoticeSink
                     {
                         // The more row (2026-10-14, the user's ask): its ▲ a page up, its ▼ (or the count after it) a page down, as the keys.
                         _clicks.Reset();
-                        var (moreFirst, moreShown, moreCount) = page.Grid is not null ? MenuGrid.CellSpan(_lines, _first, _shown) : (_first, _shown, count);
+                        var (moreFirst, moreShown, moreCount) = page.Grid is not null ? MenuGrid.CellSpan(_lines, _first, _shown) : (_first - _pinned, _shown - _pinned, count - _pinned);
                         if (MoreStep(click.X, NoPointer, moreFirst, moreShown, moreCount) is int dir)
                         {
                             MoveTo(PagedFrom(page, _cursor, dir));
                         }
                     }
                     else if (page.Grid is null && page.ButtonsAt is int buttonsRow && page.Buttons is { Count: > 0 } rowButtons
-                        && at - Header is int viewRow && viewRow >= 0 && viewRow < _shown && _first + viewRow - buttonsRow is int buttonLine
+                        && at - Header is int viewRow && viewRow >= 0 && viewRow < _shown && RowAt(viewRow) - buttonsRow is int buttonLine
                         && buttonLine >= 0 && buttonLine < ButtonRows(rowButtons).Count)
                     {
                         // The buttons' own row (2026-12-06, MenuPage.ButtonsAt): one click presses the button under it, as the title's did; a
@@ -1686,7 +1700,7 @@ public sealed class MenuPane : INoticeSink
                             _clicks.Reset();
                         }
                     }
-                    else if (at - Header is int i && i >= 0 && i < _shown && page.IsStop(_first + i))
+                    else if (at - Header is int i && i >= 0 && i < _shown && page.IsStop(RowAt(i)))
                     {
                         // A heading or a gap (2026-10-03) is no row to land on: the else below, as a miss.
                         if (_pane.DropsStaleClick(click, at, _clicks))   // aimed at the rows before a change: dropped, and the pair with it
@@ -1694,7 +1708,7 @@ public sealed class MenuPane : INoticeSink
                             continue;
                         }
 
-                        int hitRow = _first + i;
+                        int hitRow = RowAt(i);
                         MoveTo(hitRow, clicked: true);
                         if (count > 0 && _clicks.Second(hitRow, click.At))
                         {
@@ -2557,6 +2571,7 @@ public sealed class MenuPane : INoticeSink
         if (page.Grid is { } grid)
         {
             // A grid (2026-10-10): the viewport counts lines; the cursor's line at the top of a section brings its heading too.
+            _pinned = 0;   // a grid pins nothing
             _lines = MenuGrid.Lay(page.Rows.Count, page.Headings, r => page.Rows[r].Length == 0, grid.Columns(_listWidth));
             int line = MenuGrid.LineOf(_lines, _cursor);
             int leadLine = line;
@@ -2576,20 +2591,27 @@ public sealed class MenuPane : INoticeSink
         else
         {
             _lines = [];
-            if (_cursor != _clickedRow && page.LeadRow(_cursor) is int lead && lead < _first && _cursor - lead < capacity - 1)
+            // Pinned rows (2026-12-12): the window is the rows under them, its room the less by them; a room too short for them and three rows pins none.
+            _pinned = page.PinnedRows > 0 && page.PinnedRows < page.Rows.Count && capacity >= page.PinnedRows + 3 ? page.PinnedRows : 0;
+            int room = capacity - _pinned;
+            int first = Math.Max(0, _first - _pinned);
+            int cursorAt = Math.Max(0, _cursor - _pinned);
+            if (_cursor != _clickedRow && Math.Max(_pinned, page.LeadRow(_cursor)) - _pinned is int lead && lead < first && cursorAt - lead < room - 1)
             {
-                // The cursor at the top of a section (2026-10-03): its heading and gap come into view with it.
-                _first = lead;
+                // The cursor at the top of a section (2026-10-03): its heading and gap come into view with it (never the pinned rows a second time).
+                first = lead;
             }
-            else if (_cursor != _clickedRow && page.TailRow(_cursor) is int tail && tail > _cursor && tail - _cursor < capacity - 2
-                && tail >= _first + capacity - 1)
+            else if (_cursor != _clickedRow && page.TailRow(_cursor) - _pinned is int tail && tail > cursorAt && tail - cursorAt < room - 2
+                && tail >= first + room - 1)
             {
                 // The cursor on the last stop (2026-12-10): the notes under it, the catalog's legend, come into view with it.
-                _first = tail - (capacity - 1) + 1;
+                first = tail - (room - 1) + 1;
             }
 
-            (_first, _shown) = Viewport(page.Rows.Count, _cursor, capacity, _first);
-            more = _shown < page.Rows.Count;
+            (first, _shown) = Viewport(page.Rows.Count - _pinned, cursorAt, room, first);
+            more = _shown < page.Rows.Count - _pinned;
+            _first = first + _pinned;
+            _shown += _pinned;
         }
         _moreShown = more;
         // The second strip (2026-10-10) is drawn in the header but counts in the tab's body height: the padding is the less by it.
@@ -2620,7 +2642,7 @@ public sealed class MenuPane : INoticeSink
 
         for (int i = 0; i < _shown; i++)
         {
-            int r = _first + i;
+            int r = page.Grid is null ? RowAt(i) : _first + i;
             if (page.Grid is { } cells)
             {
                 // A grid's line (2026-10-10): a heading's rule, a gap, or a run of cells, the cursor's highlighted.
@@ -2650,7 +2672,7 @@ public sealed class MenuPane : INoticeSink
         }
         else if (more)
         {
-            lines.Add(new Markup(Theme.DimMarkup(NoPointer + MoreHint(_first, _shown, page.Rows.Count))));
+            lines.Add(new Markup(Theme.DimMarkup(NoPointer + MoreHint(_first - _pinned, _shown - _pinned, page.Rows.Count - _pinned))));   // the scrolled rows alone (2026-12-12)
         }
 
         if (footer > 0)
@@ -2712,7 +2734,7 @@ public sealed class MenuPane : INoticeSink
         var targets = new List<OverlayTarget>(_shown);
         for (int i = 0; i < _shown; i++)
         {
-            int r = _first + i;
+            int r = page.Grid is null ? RowAt(i) : _first + i;
             if (page.Grid is { } grid)
             {
                 var line = _lines[r];

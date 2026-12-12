@@ -9,23 +9,24 @@ namespace NeonSidekick.App;
 /// The saved LLM servers on the screen (2026-12-09, the twinkling-stream plan's Item #6): <c>/server</c>'s Self-hosted action row
 /// (<see cref="LlmServerText.ManageRow"/>; <c>+ Type a URL…</c> went 2026-12-10, the user's ask: the manager's Add reads one), the 401 question (a key asked, tried, and saved on the server's
 /// entry only once accepted), a server joining the list once used, an older profile's pending key reaching the first one that joins, and
-/// <c>LLM URL</c>'s Enter opening the picker from the settings pane.
+/// <c>Model › Server</c>'s Enter opening the picker from the settings pane.
 /// </summary>
 internal sealed partial class ChatScreen
 {
     /// <summary>The crumb of the list opened from <c>/server</c>. Pinned.</summary>
     public const string ServerListCrumb = SettingsMenu.ServerTitle + " › " + LlmServerText.ListName;
 
-    /// <summary>The settings pane's hooks for the saved servers: the editor's probe and <c>LLM URL</c>'s Enter.</summary>
+    /// <summary>The settings pane's hooks for the saved servers: the editor's probe and <c>Model › Server</c>'s Enter.</summary>
     private void WireLlmServers()
     {
         _menu.LlmServerProbe = (url, key, token) => _session.ProbeWithKeyAsync(url, key ?? ApiKeys.For(_effective(), url), token);
         _menu.LlmServerScan = (scope, token) => _session.ScanServersAsync(_effective(), scope, token);   // the list's scan rows (2026-12-11)
         _menu.ServerPickerRun = ServerFromSettingsAsync;
+        _menu.ModelPickerRun = token => _menu.PickModelAsync(_session, "", token, firstListedRow: true);   // Model › Model ID's Enter (2026-12-12)
     }
 
     /// <summary>
-    /// <c>LLM URL</c>'s Enter (2026-12-09, the user's call): <c>/server</c>'s rows over the settings pane, which comes back after. A pick is saved as
+    /// <c>Model › Server</c>'s Enter (2026-12-09, the user's call): <c>/server</c>'s rows over the settings pane, which comes back after. A pick is saved as
     /// <c>/server</c> saves it (the model and reasoning asked for a URL), and the pane's close reconnects. True when anything was saved.
     /// </summary>
     private async Task<bool> ServerFromSettingsAsync(CancellationToken cancellationToken)
@@ -101,7 +102,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Whether a pick keeps the server in use as it is (2026-12-10, review #53, one rule for <c>/server</c> and LLM URL's picker): the row the cursor
+    /// Whether a pick keeps the server in use as it is (2026-12-10, review #53, one rule for <c>/server</c> and Model › Server's picker): the row the cursor
     /// opened on for a saved loopback address on a running container's port (2026-11-24, the last-7 review's #54); Enter there keeps the address and
     /// the model, as an Esc would, said with the unchanged notice. <c>/server docker</c> and <c>/server docker:&lt;name&gt;</c> still move it on.
     /// </summary>

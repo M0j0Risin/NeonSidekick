@@ -238,7 +238,7 @@ public class ToolsTextTests : IDisposable
 
     /// <summary>
     /// <see cref="ToolsText.NoneOffered"/> (2026-10-16, the toolbar's 🛠️ on the off slab): false while any lit row is ticked, true with every
-    /// group off and the standing tools unticked, or with <c>LLM offer tools</c> off.
+    /// group off and the standing tools unticked, or with <c>Model › Offer tools</c> off.
     /// </summary>
     [Fact]
     public void NoneOffered_OnlyWhenTheOfferedTabOffersNoTool()

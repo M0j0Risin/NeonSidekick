@@ -35,7 +35,7 @@ public static class MonitorSetups
     /// <summary>The cell of a part a setup leaves alone.</summary>
     public const string Leaves = "–";
 
-    /// <summary>The names no setup takes: <c>back</c> and <c>none</c> are words of <c>/monitor use</c> and <c>/monitor profile</c>.</summary>
+    /// <summary>The names no setup takes: <c>back</c> and <c>none</c> are words of <c>/monitors use</c> and <c>/monitors profile</c>.</summary>
     public static readonly IReadOnlyList<string> Reserved = [MonitorCommand.BackWord, MonitorCommand.NoneWord];
 
     /// <summary>Why <paramref name="name"/> can't name a setup among <paramref name="existing"/> (any case; <paramref name="except"/> the one being renamed), or null.</summary>
@@ -215,7 +215,7 @@ public static class MonitorSetups
     }
 
     /// <summary>
-    /// <c>/monitor back</c>: each monitor on another input switched to this PC's (the pick, the cable's guess, or the input the app switched it away
+    /// <c>/monitors back</c>: each monitor on another input switched to this PC's (the pick, the cable's guess, or the input the app switched it away
     /// from), and each one off the desktop whose read input isn't this PC's (the switch adds it back). It never asks: it only switches toward this PC.
     /// <see cref="MonitorSetupPlan.Missing"/> names those whose PC input isn't known.
     /// </summary>

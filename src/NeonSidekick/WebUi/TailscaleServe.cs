@@ -8,11 +8,11 @@ using NeonSidekick.Diagnostics;
 namespace NeonSidekick.WebUi;
 
 /// <summary>
-/// What Tailscale Serve does for one Web UI port (2026-10-31, the user's ask: <c>/webui</c> shows the HTTPS address Serve puts in front of
+/// What Tailscale Serve does for one Web UI › Port (2026-10-31, the user's ask: <c>/webui</c> shows the HTTPS address Serve puts in front of
 /// it): <paramref name="Address"/> the https address that forwards to the port (<c>https://host</c>, or <c>https://host:N</c> off 443), null when
 /// none does; <paramref name="Public"/> whether Funnel opens a rule to this port to the internet (2026-11-01, the review's P1-1: any of them, not
 /// just the one shown); <paramref name="OtherPorts"/> the local ports Serve's https rules forward to instead, ascending, when none forwards to
-/// this one (a changed <i>Web UI port</i>), else empty. Since 2026-11-01 (the review's P2-1, P6-1, P7-4, P3-2): <paramref name="Failure"/> why
+/// this one (a changed <i>Web UI › Port</i>), else empty. Since 2026-11-01 (the review's P2-1, P6-1, P7-4, P3-2): <paramref name="Failure"/> why
 /// Serve couldn't be asked (the client never returns null), <paramref name="SubPath"/> the path of a rule that forwards to this port below
 /// the root only (the page lives at <c>/</c>), and <paramref name="FreeServePort"/> the first of 443, 8443 and 10000 neither Serve nor the
 /// Web UI uses, for the hint's command (null: none is free, so no command).
@@ -291,7 +291,7 @@ public sealed class TailscaleServeClient : IDisposable
 /// The seam <c>Program</c> hands the screen (2026-10-31): asks <paramref name="ask"/> (the client) only while Tailscale is up
 /// (<see cref="TailscaleServe.TailscaleUp"/> over <paramref name="adapters"/>, read at each ask, so a Tailscale started after the app is found),
 /// and writes why there is or isn't an HTTPS address to the log, once per change of answer: the address alone, never a link or the token.
-/// Since 2026-11-01 (the review's P1-16, P2-5, P2-9, P4-4, P5-2, P9-3) it alone keeps the answer and the log: one slot (one Web UI port is
+/// Since 2026-11-01 (the review's P1-16, P2-5, P2-9, P4-4, P5-2, P9-3) it alone keeps the answer and the log: one slot (one Web UI › Port is
 /// served at a time; another port's ask replaces it), an answer reused <see cref="KeepFor"/> by the clock's timestamps (never backward), a
 /// failure never kept, one ask in flight shared by every caller — run under no caller's token, so one caller's cancel leaves the others'
 /// answer — and only a fresh answer logged.

@@ -12,7 +12,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// A bot check answered and driven from the Web UI (2026-10-17, the user's ask: one met from the phone waited at the PC until they were home):
 /// the allow ask and the wait as cards on the page beside the PC's panes, the live card's picture and input reaching the window only while the
-/// wait runs, and <i>Web UI bot check control</i>.
+/// wait runs, and <i>Web UI › Bot check control</i>.
 /// </summary>
 public partial class ChatScreenTests
 {

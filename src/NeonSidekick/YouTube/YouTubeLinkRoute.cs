@@ -14,7 +14,7 @@ public enum YouTubeLinkAction
 }
 
 /// <summary>
-/// The links the video window opens (2026-10-16, <c>YouTube open links in</c>; the YouTube logo, "Watch on YouTube", an end screen): a video or
+/// The links the video window opens (2026-10-16, <c>YouTube › Open links in</c>; the YouTube logo, "Watch on YouTube", an end screen): a video or
 /// <c>list=</c> link plays where the setting says, and anything else — a channel, a search, another site, the video already playing — opens in
 /// the default browser as before. <c>default-browser</c> keeps every link there. A link from the window never hands off to a browser as a
 /// play would, so the window stays open: <c>browser-window</c> opens the page beside it. Pure.

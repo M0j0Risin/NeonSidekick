@@ -3,7 +3,7 @@ using System.Globalization;
 namespace NeonSidekick.Monitors;
 
 /// <summary>
-/// The monitors' words (2026-10-23, the monitors plan): the system's refusals, the outcomes, the pane's notes and rows, <c>/monitor</c>'s
+/// The monitors' words (2026-10-23, the monitors plan): the system's refusals, the outcomes, the pane's notes and rows, <c>/monitors</c>'s
 /// usage and the tools' results. American spelling; hints in the house's <c>key = what</c> form and within a 120-column window's Hints bar.
 /// </summary>
 public static partial class MonitorText
@@ -47,9 +47,9 @@ public static partial class MonitorText
     public static string OffDesktopNoAnswer(string monitor) =>
         monitor + " is off the desktop and didn't answer through NVIDIA's driver: add it with Only this monitor or Extend all to switch its input.";
 
-    /// <summary><c>/monitor &lt;n&gt; pc now</c> on a monitor off the desktop: what it shows isn't this PC's.</summary>
+    /// <summary><c>/monitors &lt;n&gt; pc now</c> on a monitor off the desktop: what it shows isn't this PC's.</summary>
     public static string PcNowOffDesktop(string monitor, string spelled, string example) =>
-        monitor + " is off the desktop, so the input it shows isn't this PC's: name the input, as /monitor " + spelled + " pc " + example + ".";
+        monitor + " is off the desktop, so the input it shows isn't this PC's: name the input, as /monitors " + spelled + " pc " + example + ".";
 
     public const string NotReported = "Not reported by the monitor; it may ignore some.";
 
@@ -142,10 +142,10 @@ public static partial class MonitorText
 
     public const string InputNamesRow = "Input names…";
 
-    // ----- /monitor -----
+    // ----- /monitors -----
 
     // The setup verbs since 2026-11-30: each form named bare (its arguments are in /help), so the line still fits a transcript row.
-    public const string Usage = "/monitor takes nothing (the pane), list, extend, duplicate, use, back, save, rename, delete, undo, profile, or a monitor's number or name, then input, pc, only or primary.";
+    public const string Usage = "/monitors takes nothing (the pane), list, extend, duplicate, use, back, save, rename, delete, undo, profile, or a monitor's number or name, then input, pc, only or primary.";
 
     public static string NoSuchMonitor(string typed, IReadOnlyList<int> numbers) =>
         "There is no monitor " + typed + (numbers.Count == 0 ? "." : "; the numbers are " + string.Join(", ", numbers.Select(n => n.ToString(CultureInfo.InvariantCulture))) + ".");
@@ -156,12 +156,12 @@ public static partial class MonitorText
     public static string Ambiguous(string typed, IReadOnlyList<string> monitors) => "'" + typed + "' names " + string.Join(" and ", monitors) + ": give its number.";
 
     public static string InputUsage(string monitor, IReadOnlyList<string> inputs) =>
-        "/monitor " + monitor + " input takes an input: " + string.Join(", ", inputs) + ", or a code in hex such as 0x1B.";
+        "/monitors " + monitor + " input takes an input: " + string.Join(", ", inputs) + ", or a code in hex such as 0x1B.";
 
     public static string UnknownInput(string monitor, string typed, IReadOnlyList<string> inputs) =>
         monitor + " has no input '" + typed + "': " + string.Join(", ", inputs) + ", or a code in hex such as 0x1B.";
 
-    /// <summary>A <c>/monitor</c> word's completion hint.</summary>
+    /// <summary>A <c>/monitors</c> word's completion hint.</summary>
     public static string VerbHint(string verb) => verb switch
     {
         MonitorCommand.ListWord => "print the monitors and their inputs",
@@ -184,10 +184,10 @@ public static partial class MonitorText
         _ => "",
     };
 
-    // ----- /monitor <n> pc (later on 2026-10-23: which input is this PC's) -----
+    // ----- /monitors <n> pc (later on 2026-10-23: which input is this PC's) -----
 
     public static string PcUsage(string monitor, IReadOnlyList<string> inputs) =>
-        "/monitor " + monitor + " pc takes an input (" + string.Join(", ", inputs) + "), now (the input it shows now) or auto (guess from the cable).";
+        "/monitors " + monitor + " pc takes an input (" + string.Join(", ", inputs) + "), now (the input it shows now) or auto (guess from the cable).";
 
     /// <summary>Bare <c>pc</c>: the pick, else the cable's guess or none.</summary>
     public static string PcNow(string monitor, string? picked, string? guessed, string connector) =>
@@ -208,12 +208,12 @@ public static partial class MonitorText
     public static string PcNoKey(string monitor) => monitor + " has no id to save a pick under (an indirect or virtual display).";
 
     /// <summary>Headless: the pane is the screen's.</summary>
-    public const string NeedsScreen = "The monitors pane is part of the interactive screen; /monitor list prints them, and the changes run here too.";
+    public const string NeedsScreen = "The monitors pane is part of the interactive screen; /monitors list prints them, and the changes run here too.";
 
-    // ----- /monitor list and monitor_list -----
+    // ----- /monitors list and monitor_list -----
 
     /// <summary>
-    /// The lines <c>/monitor list</c> prints and <c>monitor_list</c> answers, from one place: the layout (and, later on 2026-10-23, each monitor
+    /// The lines <c>/monitors list</c> prints and <c>monitor_list</c> answers, from one place: the layout (and, later on 2026-10-23, each monitor
     /// on another input, <see cref="MonitorShowing"/>), then a line a monitor.
     /// </summary>
     public static IReadOnlyList<string> ListLines(MonitorState state, MonitorWords words)

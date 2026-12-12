@@ -22,7 +22,7 @@ public sealed class PdfEditing
     private readonly Func<string?> _executable;
     private readonly TimeProvider _time;
 
-    /// <param name="executable">The browser to run, found at each call (<c>Web browser path</c>, else the installed ones); null = none.</param>
+    /// <param name="executable">The browser to run, found at each call (<c>Web › Browser path</c>, else the installed ones); null = none.</param>
     public PdfEditing(IHeadlessBrowser browser, WorkingDirectory files, Func<string?> executable, TimeProvider? time = null)
     {
         _browser = browser ?? throw new ArgumentNullException(nameof(browser));

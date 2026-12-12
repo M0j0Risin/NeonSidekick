@@ -5,7 +5,7 @@ using NeonSidekick.YouTube;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// YouTube open links in (2026-10-16, the user's ask and words): the four words and the default pinned, a case-insensitive parse, and a
+/// YouTube › Open links in (2026-10-16, the user's ask and words): the four words and the default pinned, a case-insensitive parse, and a
 /// hand-edited value read as the default with one warning per value.
 /// </summary>
 public class YouTubeOpenLinksInTests

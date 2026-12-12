@@ -4,7 +4,7 @@ namespace NeonSidekick.Llm.Anthropic;
 public static class ClaudeApiText
 {
     /// <summary>
-    /// The saved LLM URL is the Anthropic API but it is not offered (the switch off, or no key that reads): the connect
+    /// The saved Model › Server is the Anthropic API but it is not offered (the switch off, or no key that reads): the connect
     /// looks for a server as a blank URL would. Pinned.
     /// </summary>
     public const string NotOfferedWarning =

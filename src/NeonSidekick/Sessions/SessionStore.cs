@@ -5,7 +5,7 @@ using NeonSidekick.Diagnostics;
 
 namespace NeonSidekick.Sessions;
 
-/// <summary>Who wrote a session's title: the first sent line, the model (<c>Session naming mode</c> = <c>model-written</c>) or the user (<c>/sessions title</c>, the pane's rename).</summary>
+/// <summary>Who wrote a session's title: the first sent line, the model (<c>Sessions › Naming mode</c> = <c>model-written</c>) or the user (<c>/sessions title</c>, the pane's rename).</summary>
 public enum TitleSource
 {
     FirstLine,
@@ -116,7 +116,7 @@ public sealed partial class SessionStore : IDisposable
     /// <c>reflections</c> table records every reflection. The 1 → 2 → 3 migrations went on
     /// 2026-09-24 (the user's call): every real file had long been at 3, and a schema that lived a
     /// day was not worth the code, the fixtures and a smoke leg. The <c>command_history</c> table (2026-09-25,
-    /// <c>Keep message history</c>) left it at 3: an added table is <c>IF NOT EXISTS</c> on every open, so a file
+    /// <c>Chat › Message history</c>) left it at 3: an added table is <c>IF NOT EXISTS</c> on every open, so a file
     /// from before gains it and an older build reads past it; no row it knew changed shape.
     /// <c>turn_sources</c> (2026-11-15, the web-tools plan's §2: each turn's pages, downloads and searches) followed the same way.
     /// The added columns (2026-11-21, feature ideas #4 and #7: <c>sessions.cwd</c>, <c>turns.model</c>, <c>turns.output_ms</c>,
@@ -1308,7 +1308,7 @@ public sealed partial class SessionStore : IDisposable
     public const int CommandHistoryCap = 100;
 
     /// <summary>
-    /// The input line's Up/Down history as stored (2026-09-25, the user's ask: <c>Keep message history</c>): the lines
+    /// The input line's Up/Down history as stored (2026-09-25, the user's ask: <c>Chat › Message history</c>): the lines
     /// oldest first, empty while the store is unavailable — or while there is no file yet, which a read never creates
     /// (every profile is read at each load; a profile that never stored a line keeps no <c>sessions.db</c> for it).
     /// </summary>
@@ -1420,7 +1420,7 @@ public sealed partial class SessionStore : IDisposable
         }
     }
 
-    /// <summary>Every stored line removed (<c>/msgclear</c>, and a load with <c>Keep message history</c> off); how many went.</summary>
+    /// <summary>Every stored line removed (<c>/msgclear</c>, and a load with <c>Chat › Message history</c> off); how many went.</summary>
     public int ClearCommandHistory()
     {
         lock (_gate)

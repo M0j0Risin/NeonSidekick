@@ -17,7 +17,7 @@ public static class AdvisorText
     /// <summary>The spinner's label while an advisor answers. Pinned.</summary>
     public const string AskingLabel = "advisor";
 
-    /// <summary>How many of the conversation's last messages <c>Advisor context: recent</c> sends (the Claude Code advisor tool's until 2026-10-10). Pinned.</summary>
+    /// <summary>How many of the conversation's last messages <c>Advisors › Context: recent</c> sends (the Claude Code advisor tool's until 2026-10-10). Pinned.</summary>
     public const int RecentMessages = 10;
 
     /// <summary>A tool result among those messages is cut to this many characters: the gist, not a whole file again.</summary>
@@ -92,7 +92,7 @@ public static class AdvisorText
     }
 
     /// <summary>
-    /// <c>Advisor embedded mode</c> <c>parent-server</c>'s warning (2026-10-10, the user's call): the advisor's profile named another
+    /// <c>Advisors › Embedded mode</c> <c>parent-server</c>'s warning (2026-10-10, the user's call): the advisor's profile named another
     /// embedded model, and it answered on the one running. Pinned.
     /// </summary>
     public static string SharedEmbeddedWarning(string wanted, string running) => $"wanted {wanted}, answered on the running {running}";
@@ -184,7 +184,7 @@ public static class AdvisorText
         return width >= cells ? text : text + new string(' ', cells - width);
     }
 
-    /// <summary>The confirm pane's title (<c>Advisor confirm</c> on). Pinned.</summary>
+    /// <summary>The confirm pane's title (<c>Advisors › Confirm</c> on). Pinned.</summary>
     public static string ConfirmQuestion(AdvisorEntry advisor, string question) =>
         "Let the model ask " + AdvisorRoster.Label(advisor) + ": " + Clip(Flat(question), 80) + "?";
 
@@ -221,7 +221,7 @@ public static class AdvisorText
     public static string DeclinedError(string profile) => $"Error: the user declined to let you ask {profile}. Carry on without it, and do not ask it again this turn.";
 
     /// <summary>Confirmation is on and nothing can ask (headless, no pane). Pinned.</summary>
-    public const string NotAskedError = "Error: neon_advisor needs the user's yes (Advisor confirm is on) and there is no one to ask here. Carry on without it.";
+    public const string NotAskedError = "Error: neon_advisor needs the user's yes (Advisors › Confirm is on) and there is no one to ask here. Carry on without it.";
 
     /// <summary>The advisor's server could not be reached or its turn failed. Pinned.</summary>
     public static string FailedError(string profile, string reason) => $"Error: the advisor {profile} could not answer: {Flat(reason)}";
@@ -380,7 +380,7 @@ public static class AdvisorText
     /// <summary>
     /// One template on a line (2026-11-22): the avatar and a space, or three blanks for none so the ids stand in a column (as a profile
     /// picker's rows lead), then <c>dba — database administrator</c> (the id alone with no role), then <see cref="YoursMark"/> for yours.
-    /// Plain text: <c>/advisor templates</c>, <c>/sys persona template</c> and (escaped, the mark dimmed) the pane's rows. Pinned.
+    /// Plain text: <c>/advisor templates</c>, <c>/usage persona template</c> and (escaped, the mark dimmed) the pane's rows. Pinned.
     /// </summary>
     public static string TemplateLine(AdvisorTemplate template)
     {

@@ -73,7 +73,7 @@ public partial class SidekickAppTests
     }
 
     /// <summary>
-    /// An advisor review under Advisor confirm and no <c>--allow advisor</c> (2026-11-20, the mcp-ask review's #12): the model reviews
+    /// An advisor review under Advisors › Confirm and no <c>--allow advisor</c> (2026-11-20, the mcp-ask review's #12): the model reviews
     /// instead, said once a loop, naming the flag.
     /// </summary>
     [Fact]
@@ -91,7 +91,7 @@ public partial class SidekickAppTests
         string output = await Headless("/plan ralph add-guide\n");
 
         Assert.Equal(
-            "🔁 Advisor confirm is on and headless cannot ask, so the model reviews each step instead; --allow advisor lets the advisors review.",
+            "🔁 Advisors › Confirm is on and headless cannot ask, so the model reviews each step instead; --allow advisor lets the advisors review.",
             RalphText.HeadlessReviewConfirmFallbackNotice.Replace(RalphText.Glyph, "🔁", StringComparison.Ordinal));
         int said = output.Split(RalphText.HeadlessReviewConfirmFallbackNotice).Length - 1;
         Assert.Equal(1, said);

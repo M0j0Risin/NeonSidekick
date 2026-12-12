@@ -58,7 +58,7 @@ public sealed partial class SamplingCardsJsonContext : JsonSerializerContext;
 /// The built-in card table (2026-12-07, the user's pick: "a built-in table of known families, both sets each"), read from
 /// <c>assets/models/sampling-cards.json</c> since 2026-12-09 (Item #17, the user's ask: a family added by a file edit): every family the
 /// embedded catalog holds, and the Qwen generations matched by id alone, each card's source noted in the file. The rules run in the file's
-/// order, first match wins: the HauhauCS QAT Balanced builds before Gemma 4, every Qwen generation before Qwen3, Qwen3's thinking-only and
+/// order, first match wins: every Qwen generation before Qwen3, Qwen3's thinking-only and
 /// instruct builds before its hybrid card. A card that breaks a rule (a name taken, a pattern that won't compile, a value out of range) is left
 /// out with a warning, never fatal. gpt-oss was planned and left out: its card names no sampling values, only the reasoning level.
 /// </summary>
@@ -78,9 +78,6 @@ public static class SamplingCards
 
     /// <summary>Google's Gemma 4 card. Pinned.</summary>
     public static SamplingCard Gemma4 => ByName("Gemma 4")!;
-
-    /// <summary>HauhauCS's Gemma 4 QAT Balanced builds. Pinned.</summary>
-    public static SamplingCard HauhauBalanced => ByName("HauhauCS Balanced")!;
 
     /// <summary>Meta's Muse Glimmer card. Pinned.</summary>
     public static SamplingCard Muse => ByName("Muse Glimmer")!;

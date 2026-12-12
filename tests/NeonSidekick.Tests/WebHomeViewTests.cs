@@ -386,7 +386,7 @@ public sealed class WebHomeViewTests
     }
 
     /// <summary>
-    /// The card under YouTube open links in (2026-10-16): a held video reads <c>waiting</c>, never <c>opening</c>; one with no title yet sends its
+    /// The card under YouTube › Open links in (2026-10-16): a held video reads <c>waiting</c>, never <c>opening</c>; one with no title yet sends its
     /// id or its playlist; where it plays from the snapshot's place.
     /// </summary>
     [Fact]

@@ -1,6 +1,6 @@
 # SearXNG.Net
 
-The built-in metasearch behind *Web search method*'s `metasearch`. It's a .NET 10, Native AOT compatible port of the search core of [SearXNG](https://github.com/searxng/searxng): it asks several search engines at once, merges duplicates and ranks the results, all in-process. It knows nothing about the app around it; only `Web/BuiltInMetaSearch.cs` uses it, and `SearXNGBoundaryTests` keeps it that way.
+The built-in metasearch behind *Web › Search method*'s `metasearch`. It's a .NET 10, Native AOT compatible port of the search core of [SearXNG](https://github.com/searxng/searxng): it asks several search engines at once, merges duplicates and ranks the results, all in-process. It knows nothing about the app around it; only `Web/BuiltInMetaSearch.cs` uses it, and `SearXNGBoundaryTests` keeps it that way.
 
 ## Source and changes
 

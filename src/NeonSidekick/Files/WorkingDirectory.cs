@@ -625,7 +625,7 @@ public sealed record DeleteResult(FileOutcome Outcome, string Relative, bool IsD
 /// <summary>What <see cref="WorkingDirectory.PurgeFolder"/> removed: the files, the folders and their bytes (<c>PurgeResult</c> until 2026-10-01).</summary>
 public sealed record PurgeResult(FileOutcome Outcome, int Files, int Folders, long Bytes, string Detail = "")
 {
-    /// <summary>A purge through the Recycle bin (2026-10-18, <c>File deletes to Recycle bin</c>): its entries went one by one, the folder kept.</summary>
+    /// <summary>A purge through the Recycle bin (2026-10-18, <c>File › Delete to Recycle bin</c>): its entries went one by one, the folder kept.</summary>
     public bool ToBin { get; init; }
 
     /// <summary>The folder's own entries (files and subfolders at its top) the purge's listing held.</summary>
@@ -867,7 +867,7 @@ public sealed class WorkingDirectory
     /// <summary>
     /// The most rows any shape of <c>search_files</c> returns whatever its <c>limit</c> asks — hits, files with counts, the
     /// listing, the find and the recent list (2026-10-01, the user's ask: <c>MaxListLimit</c> and <c>MaxSearchLimit</c>, 200
-    /// each, until then). The tools clamp a call to the <c>File search max results</c> setting first
+    /// each, until then). The tools clamp a call to the <c>File › Max search results</c> setting first
     /// (<see cref="Settings.AppSettingsData.FileSearchMaxResults"/>), whose ceiling this is.
     /// </summary>
     public const int MaxResultLimit = 5000;
@@ -1062,7 +1062,7 @@ public sealed class WorkingDirectory
     private Func<bool>? _shoppingListGuard;
 
     /// <summary>
-    /// The bin a <see cref="Delete"/> moves to (later on 2026-10-15, <c>File deletes to Recycle bin</c>), read at each delete: the screen's and
+    /// The bin a <see cref="Delete"/> moves to (later on 2026-10-15, <c>File › Delete to Recycle bin</c>), read at each delete: the screen's and
     /// headless's working directory hand the system's bin while the setting is on, else null. Null (unset, a share's, a test's) deletes directly.
     /// </summary>
     public Func<IRecycleBin?>? RecycleDeletes
@@ -1647,7 +1647,7 @@ public sealed class WorkingDirectory
     /// is every level. <paramref name="hideDotEntries"/> (2026-09-22, <c>/vault</c>) leaves out every file and
     /// folder whose name starts with a dot, at any depth — <c>.obsidian</c>, <c>.trash</c>, <c>.git</c>, the
     /// entries the vault tools leave to Obsidian. <paramref name="showHidden"/> (2026-09-23, <c>/tree</c> under
-    /// <c>File browser/tree mode</c> <c>show-hidden</c>) lists the entries with the Hidden or System attribute too
+    /// <c>File › Hidden files</c> <c>show-hidden</c>) lists the entries with the Hidden or System attribute too
     /// (<c>.git</c> on Windows), which every walk leaves out otherwise; reparse points stay out either way.
     /// <paramref name="hideGitFolders"/> (2026-09-30, <c>/tree</c>, the user's ask) leaves
     /// out every folder named <c>.git</c>, at any depth — a nested repository's or a submodule's too — whatever
@@ -4526,7 +4526,7 @@ public sealed class WorkingDirectory
 
     /// <summary>
     /// The purge of a <see cref="ListPurge"/> listing, the way its question said (2026-10-20, the code review): with <paramref name="bin"/>
-    /// (2026-10-18, the user's pick: the purges follow <c>File deletes to Recycle bin</c>) each of the folder's own entries goes to the bin
+    /// (2026-10-18, the user's pick: the purges follow <c>File › Delete to Recycle bin</c>) each of the folder's own entries goes to the bin
     /// through <see cref="IRecycleBin.Move"/>, so each restores to its place, and the folder stays: the picture viewer and the thumbnail browser
     /// watch it, and a folder moved to the bin and made again would leave them watching the copy there. Without one each is deleted for good,
     /// read-only cleared where a delete is refused. The caller decided which before it asked (<see cref="IRecycleBin.Probe"/>), and the purge

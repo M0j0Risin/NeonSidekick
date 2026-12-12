@@ -479,7 +479,7 @@ public sealed class BotCheckTests : IDisposable
         _answer = r => FakeBrowserWindow.Cleared(r, Article) with { FinalUrl = "http://nas.home/" };
         var lan = await _web.Fetcher.PastBotCheckAsync(url, refused, options, Solve, BotCheckUse.Fetch, CancellationToken.None);
         Assert.False(lan.Ok);
-        Assert.EndsWith("the Browser window ended on http://nas.home/, which Web browser network mode keeps off limits)", lan.Error, StringComparison.Ordinal);
+        Assert.EndsWith("the Browser window ended on http://nas.home/, which Web › Browser network mode keeps off limits)", lan.Error, StringComparison.Ordinal);
     }
 
     /// <summary>

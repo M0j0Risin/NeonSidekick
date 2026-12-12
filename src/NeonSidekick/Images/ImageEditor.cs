@@ -41,7 +41,7 @@ public static class ImageEditor
     /// <summary>The longest side an output may have.</summary>
     public const int MaxSide = 32_768;
 
-    /// <summary>The quality a lossy format is written at when neither the call nor <c>Image edit quality</c> says.</summary>
+    /// <summary>The quality a lossy format is written at when neither the call nor <c>Image › Edit quality</c> says.</summary>
     public const int DefaultQuality = 90;
 
     /// <summary>The tint strength when <c>tint</c> is given without <c>tint_amount</c>.</summary>
@@ -289,7 +289,7 @@ public static class ImageEditor
     /// <summary>
     /// The edit: <paramref name="source"/> through every step of <paramref name="request"/> into <paramref name="format"/>, or the
     /// refusal. With <see cref="ImageEditRequest.MaxKb"/> the encode repeats (lower quality, then smaller) until it fits, at most
-    /// <see cref="MaxFitEncodes"/> times, and only the winner is returned. <paramref name="defaultQuality"/> is <c>Image edit quality</c>, used
+    /// <see cref="MaxFitEncodes"/> times, and only the winner is returned. <paramref name="defaultQuality"/> is <c>Image › Edit quality</c>, used
     /// when the request names none. <paramref name="cancellationToken"/> is checked between encodes.
     /// </summary>
     public static (ImageEditResult? Result, string? Error) Apply(byte[] source, ImageEditRequest request, ImageFormat format, int defaultQuality = DefaultQuality, CancellationToken cancellationToken = default)

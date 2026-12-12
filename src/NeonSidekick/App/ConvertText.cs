@@ -109,10 +109,10 @@ public static class ConvertText
 
     /// <summary>
     /// The convert question's caption when the original goes for good: <paramref name="why"/> when the bin can't take it (2026-11-29, #34 and
-    /// #36: the probe's reason), else <c>File deletes to Recycle bin</c> off.
+    /// #36: the probe's reason), else <c>File › Delete to Recycle bin</c> off.
     /// </summary>
     private static string ForGoodNote(string noun, string? why) =>
-        $"The {noun} is deleted for good ({why ?? SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin) + " is off"}).";
+        $"The {noun} is deleted for good ({why ?? SettingsMenu.QualifiedName(SettingsField.FileDeletesToRecycleBin) + " is off"}).";
 
     public static string SkillForGoodNote(string? why = null) => ForGoodNote("skill", why);
 

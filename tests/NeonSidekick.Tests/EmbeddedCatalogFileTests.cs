@@ -27,9 +27,9 @@ public sealed class EmbeddedCatalogFileTests
 
         Assert.Empty(problems);
         Assert.Equal(EmbeddedModelCatalog.Models.Select(m => m.Id), models.Select(m => m.Id));
-        Assert.Equal(50, models.Count);
+        Assert.Equal(38, models.Count);   // 50 until the uncensored builds left (2026-12-12)
         Assert.Equal("gemma-4-12b", models[0].Id);
-        Assert.Equal("qwen3.8-27b-uncensored-q5", models[^1].Id);
+        Assert.Equal("qwen3.8-27b-nvfp4-highest", models[^1].Id);   // the uncensored Qwen3.8 Q5 until 2026-12-12
         Assert.Equal(models.Count, models.Select(m => m.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(models, m => Assert.NotNull(m.Card));
         // Each name's builds together, smallest first.
@@ -40,7 +40,7 @@ public sealed class EmbeddedCatalogFileTests
         }
 
         Assert.Equal(8, models.Count(m => m.Nvfp4));
-        Assert.Equal(42, models.Count(m => !m.Nvfp4));   // a Mac's list
+        Assert.Equal(30, models.Count(m => !m.Nvfp4));   // a Mac's list (42 until the uncensored builds left, 2026-12-12)
     }
 
     [Fact]
@@ -55,7 +55,8 @@ public sealed class EmbeddedCatalogFileTests
         Assert.Equal(SamplingCards.Gemma4, gemma.Card);
         Assert.Equal(DraftKind.Mtp, gemma.Draft);
 
-        Assert.Equal(SamplingCards.HauhauBalanced, EmbeddedModelCatalog.Find("gemma-4-12b-qat-uncensored")!.Card);
+        Assert.Null(EmbeddedModelCatalog.Find("gemma-4-12b-qat-uncensored"));   // the uncensored builds left the built-in catalog on 2026-12-12 (the user's ask)
+        Assert.DoesNotContain(EmbeddedModelCatalog.Models, m => m.Uncensored);
         var muse = EmbeddedModelCatalog.Find("muse-glimmer-30b")!;
         Assert.Equal((DraftKind.DFlash, "dflash-kquant.gguf"), (muse.Draft, muse.Drafter!.Name));
         Assert.Equal(SamplingCards.Muse, muse.Card);
@@ -195,9 +196,9 @@ public sealed class EmbeddedCatalogFileTests
     // ── The sampling cards file (Item #17) ──
 
     [Fact]
-    public void TheShippedCards_LoadClean_NineInTheRulesOrder()
+    public void TheShippedCards_LoadClean_EightInTheRulesOrder()
     {
-        Assert.Equal(["HauhauCS Balanced", "Gemma 4", "Muse Glimmer", "Qwen3.5", "Qwen3.6", "Qwen3.8", "Qwen3 Thinking", "Qwen3 Instruct", "Qwen3"],
+        Assert.Equal(["Gemma 4", "Muse Glimmer", "Qwen3.5", "Qwen3.6", "Qwen3.8", "Qwen3 Thinking", "Qwen3 Instruct", "Qwen3"],
             SamplingCards.All.Select(c => c.Name));
         Assert.Same(SamplingCards.Qwen38, SamplingCards.ByName("qwen3.8"));
         Assert.Null(SamplingCards.ByName("Nobody"));

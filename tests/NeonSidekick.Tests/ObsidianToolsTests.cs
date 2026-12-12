@@ -67,7 +67,7 @@ public sealed class ObsidianToolsTests : IDisposable
     {
         Assert.Equal(ObsidianToolNames.All, _tools.Select(t => t.Name));
         Assert.Equal(["vault_search", "vault_list", "vault_read", "vault_links", "vault_daily", "vault_write", "vault_properties", "vault_move", "vault_delete"], ObsidianToolNames.All);   // vault_delete the ninth, later on 2026-09-22
-        Assert.All(_tools, t => Assert.Contains("Obsidian vault", t.Description, StringComparison.Ordinal));
+        Assert.All(_tools, t => Assert.Contains("Obsidian vault", t.Description, StringComparison.Ordinal));   // the vault itself, never the row
         Assert.All(_tools, t => Assert.Equal("object", t.JsonSchema.GetProperty("type").GetString()));
         Assert.True(ObsidianToolNames.All.All(App.ChatScreen.ObsidianToolNames.Contains));
 

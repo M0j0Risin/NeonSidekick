@@ -699,7 +699,7 @@ public sealed partial class PresentAuditTool : AIFunction, IRefusesPrunedStubs, 
         }
 
         // The shadow rule's verdict on the call (2026-11-17, step 8 of the gap-audit-reliability plan, logged): a medium-or-above finding added or
-        // reopened, or the serious changes above. With Code audit low keeps streak on (phase 3), a call that changed things, none serious, is light:
+        // reopened, or the serious changes above. With Plans › Low keeps streak on (phase 3), a call that changed things, none serious, is light:
         // it counts as clean, its changes kept as the pass's light ones, never the stall check's gaps.
         var shadowFindings = made.Concat(reopened).Select(f => f.Severity).ToList();
         bool seriousCall = serious || shadowFindings.Any(s => s <= Audits.AuditSeverity.Medium);

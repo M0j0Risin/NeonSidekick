@@ -6,7 +6,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The gap review's clean passes and <c>/plan chat</c> headless (2026-10-17): the limit before the confirmation names <c>/plan approve</c>,
-/// a short limit's notice, <c>confirm</c> under <i>Advisor confirm</i>, <c>/plan chat</c> and <c>/plan ready</c>, and the heart's space on
+/// a short limit's notice, <c>confirm</c> under <i>Advisors › Confirm</i>, <c>/plan chat</c> and <c>/plan ready</c>, and the heart's space on
 /// Terminal.app's main screen.
 /// </summary>
 public partial class SidekickAppTests

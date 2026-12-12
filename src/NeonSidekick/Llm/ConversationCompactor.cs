@@ -8,7 +8,7 @@ namespace NeonSidekick.Llm;
 /// <c>/compact</c>: shrinks what the model re-reads on every request without forgetting it the way
 /// <c>/clear</c> does. Two modes (<see cref="CompactMode"/>): the older turns become one summary
 /// message written by the model itself, or their bulky tool results and long call arguments (2026-10-17) become one-line stubs. Either
-/// way the most recent turns (the setting <c>LLM compact keep recent</c>) stay word for word.
+/// way the most recent turns (the setting <c>Model › Compact keep recent</c>) stay word for word.
 ///
 /// <para>Pure statics over the message list plus one orchestration (<see cref="RunAsync"/>) that
 /// calls the summariser and swaps the history; nothing here touches the console, and the history
@@ -129,7 +129,7 @@ public static partial class ConversationCompactor
     /// recent turns' under the automatic compact), the summariser's usage when the server reported
     /// one, and whether the older turns became a summary at all (false for a prune, and for the
     /// automatic compact that found nothing older and stubbed the recent turns alone). Since
-    /// 2026-09-21 (<c>LLM compact show summary</c>) it also carries what the transcript may show:
+    /// 2026-09-21 (<c>Model › Compact show summary</c>) it also carries what the transcript may show:
     /// the summary's text, one <see cref="PrunedEntry"/> per stubbed result and (later that day,
     /// the detail's closing lines) how many messages were protected at either end.
     /// </summary>

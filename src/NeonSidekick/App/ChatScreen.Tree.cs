@@ -85,7 +85,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary><c>File /tree max entries</c>, clamped: the text tree's cap and ⊞ expand all's.</summary>
+    /// <summary><c>File › Tree max entries</c>, clamped: the text tree's cap and ⊞ expand all's.</summary>
     private static int TreeCap(AppSettingsData effective) =>
         Math.Clamp(effective.FileTreeMaxLength, WorkingDirectory.MinTreeLength, WorkingDirectory.MaxTreeLength);
 
@@ -190,7 +190,7 @@ internal sealed partial class ChatScreen
     /// <c>/delete &lt;path&gt;</c> (2026-12-05, the user's ask: as <c>/open</c> opens a file): the model's <c>delete</c> by the user's
     /// hand, always after a yes. <see cref="WorkingDirectory.DeleteCheck"/>'s refusals first (the root, <c>.git</c>, a folder holding a database
     /// or the app's folders), asked nothing; then the question (the page and the PC from the Web UI, the menu's yes/no on the screen, a typed
-    /// <c>y</c> with no menus), then the delete to the bin under <c>File deletes to Recycle bin</c>. Never in a checkpoint: <c>/undo</c> can't
+    /// <c>y</c> with no menus), then the delete to the bin under <c>File › Delete to Recycle bin</c>. Never in a checkpoint: <c>/undo</c> can't
     /// bring it back, only the bin. Under a reply it asks on the pane over the reply, its lines through <paramref name="sink"/>.
     /// </summary>
     private async Task HandleDeleteAsync(string args, INoticeSink sink, CancellationToken cancellationToken)
@@ -305,7 +305,7 @@ internal sealed partial class ChatScreen
     /// 💎's Del (2026-12-05, the user's ask): the vault's own delete (<see cref="ObsidianVault.DeleteCheck"/>, then
     /// <see cref="ObsidianVault.Delete(VaultDeletePlan, bool)"/>, never for good), so a note goes where the vault sends deleted files and its
     /// links stay; the question names the notes still linking to it. A folder row is refused unasked. Not gated by
-    /// <c>Obsidian allow delete (.trash)</c>: that switch is the model's; this is the user's own hand.
+    /// <c>Obsidian › Allow delete (.trash)</c>: that switch is the model's; this is the user's own hand.
     /// </summary>
     private async Task<(string Line, bool Error, bool Removed)> DeleteFromVaultAsync(string root, string full, CancellationToken cancellationToken)
     {

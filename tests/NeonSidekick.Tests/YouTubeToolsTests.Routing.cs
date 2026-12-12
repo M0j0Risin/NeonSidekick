@@ -8,7 +8,7 @@ using NeonSidekick.YouTube;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// YouTube open links in at the tools (2026-10-16): the route hook's three outcomes (a player of the app's own waited for, a browser answered at
+/// YouTube › Open links in at the tools (2026-10-16): the route hook's three outcomes (a player of the app's own waited for, a browser answered at
 /// once, a fallback's note first), a held video's answers, the hand-off's status and control, the tap hints and the place in each sentence, and
 /// the descriptions under each setting (the window's byte for byte as before).
 /// </summary>

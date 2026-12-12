@@ -1062,6 +1062,35 @@ public class MenuPaneTests : IDisposable
     }
 
     /// <summary>
+    /// Pinned rows (2026-12-12, the user's ask: Settings › Embedded models' KV and filter rows scrolled off with the models): the first rows hold still at
+    /// the top, the window scrolls under them, the cursor never lands on them, their button keeps its key, and the more line counts the scrolled rows
+    /// alone; a room too short for them and three rows draws the page as with none.
+    /// </summary>
+    [Fact]
+    public async Task PinnedRows_HoldStill_TheModelsScrollUnderThem()
+    {
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        string[] rows = ["", "pinned note", .. Enumerable.Range(1, 10).Select(i => "m" + i)];
+        var page = Page(rows) with { Buttons = [new MenuButton("clear", 'c')], Notes = new HashSet<int> { 0, 1 }, ButtonsAt = 0, PinnedRows = 2 };
+        Push(Keys.Up, Keys.Enter);   // from m1 up: wraps to the last model, never onto the pinned rows
+
+        Assert.Equal(new MenuPick(0, 11), await menu.PickAsync(page, 2, CancellationToken.None));
+        Assert.Contains("  pinned note\n▸ m1\n  m2\n  m3\n  " + MenuPane.MoreHint(0, 3, 10) + "\n", Output);   // opened: the pinned rows over the first models
+        Assert.Contains("  pinned note\n  m8\n  m9\n▸ m10\n  " + MenuPane.MoreHint(7, 3, 10) + "\n", Output);   // scrolled: still on top
+        Assert.Contains("clear", Output);
+
+        Push(Keys.Char('c'));   // the pinned row's button, by its key
+        Assert.Equal(new MenuPick(0, 11, Button: 0), await menu.PickAsync(page, 11, CancellationToken.None));
+
+        Push(Keys.Enter);   // four pinned rows and three more don't fit the room: the page as with none, the more line counting every row
+        Assert.Equal(new MenuPick(0, 11), await menu.PickAsync(page with { PinnedRows = 4 }, 11, CancellationToken.None));
+        Assert.Contains("▸ m10\n  " + MenuPane.MoreHint(7, 5, 12) + "\n", Output);
+        menu.Close();
+    }
+
+    /// <summary>
     /// The buttons on a list row (2026-12-06, <see cref="MenuPage.ButtonsAt"/>, <c>/server</c>'s filters under its Embedded heading): the title keeps the
     /// title alone, the row draws them from the pointer's column (" clear " columns 2–8, the dot 9, " edit " 10–15 on the screen), one click
     /// presses one, a click between them or on the title is nothing, the key still presses it, and the cursor passes the row.

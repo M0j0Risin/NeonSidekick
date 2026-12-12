@@ -9,7 +9,7 @@ using NeonSidekick.Web;
 
 namespace NeonSidekick.Tests;
 
-/// <summary>A web tool's bot check on the screen (2026-10-13): the ask pane under each <c>Web browser botcheck window</c>, the waiting pane, and <c>/browser</c>.</summary>
+/// <summary>A web tool's bot check on the screen (2026-10-13): the ask pane under each <c>Web › Browser botcheck window</c>, the waiting pane, and <c>/browser</c>.</summary>
 public partial class ChatScreenTests
 {
     /// <summary>The fake Browser window the chat screen gets; null (the default) is a screen with none.</summary>
@@ -147,7 +147,7 @@ public partial class ChatScreenTests
         Assert.Contains("'not a url' is not an http or https address.", output);
     }
 
-    /// <summary>A bare <c>/browser</c> opens <c>Web browser home page</c> (later on 2026-10-13, the navigation bar).</summary>
+    /// <summary>A bare <c>/browser</c> opens <c>Web › Browser home page</c> (later on 2026-10-13, the navigation bar).</summary>
     [Fact]
     public async Task BrowserCommand_Bare_OpensTheHomePage()
     {

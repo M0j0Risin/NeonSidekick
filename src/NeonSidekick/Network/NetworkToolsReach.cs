@@ -6,7 +6,7 @@ namespace NeonSidekick.Network;
 
 /// <summary>
 /// The setting <c>Network tools reach</c> (2026-10-15, the admin-tools plan, the user's call: the network tools get their own, so a ping
-/// across the LAN need not open <c>web_fetch</c> to it): <c>same-as-web</c> (the default) follows <c>Web browser network mode</c>
+/// across the LAN need not open <c>web_fetch</c> to it): <c>same-as-web</c> (the default) follows <c>Web › Browser network mode</c>
 /// (<see cref="NetworkMode.Resolve"/>); <c>internet</c>, <c>lan</c> and <c>both</c> are that setting's words for these tools alone.
 /// <see cref="Resolve"/> is the one place the saved word becomes a <see cref="NetworkReach"/>; an unknown word warns and reads as the default.
 /// </summary>
@@ -23,7 +23,7 @@ public static class NetworkToolsReach
     /// <summary>The menu hint beside a word. Pinned.</summary>
     public static string Describe(string name) => name switch
     {
-        SameAsWeb => "as Web browser network mode says",
+        SameAsWeb => "as Web › Browser network mode says",
         _ => NetworkMode.Describe(name),
     };
 

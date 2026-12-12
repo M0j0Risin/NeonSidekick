@@ -85,7 +85,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <see cref="EventLogOffered(AppSettingsData, EventLogAccess)"/>, or on a Mac with a unified-log reader (2026-10-18, the Mac event-log
-    /// plan): the switch on and a reader for either. As on Windows, unticking <c>local</c> in <c>Event log computers</c> leaves the
+    /// plan): the switch on and a reader for either. As on Windows, unticking <c>local</c> in <c>EventLog › Computers</c> leaves the
     /// group offered (2026-10-20, the code review): its tools then read the working directory's <c>.logarchive</c> folders alone, as Windows'
     /// read its <c>.evtx</c> files, the Mac's own logs refused (<see cref="MacLogAccess.LocalTicked"/>).
     /// </summary>
@@ -240,11 +240,11 @@ internal sealed partial class ChatScreen
         await ShowLinesAsync(TreeText.PaneLabel(EventLogCommand.Word, args), result.Lines, sink, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary><c>Event log max events</c> clamped to its range (2026-10-20: headless reads it too, where a -1 threw and a 0 stopped at once).</summary>
+    /// <summary><c>EventLog › Max events</c> clamped to its range (2026-10-20: headless reads it too, where a -1 threw and a 0 stopped at once).</summary>
     public static int EventLogLimit(AppSettingsData effective) =>
         Math.Clamp(effective.EventLogMaxEvents, AppSettingsData.MinEventLogMaxEvents, AppSettingsData.MaxEventLogMaxEvents);
 
-    /// <summary><c>Event log scan limit</c> clamped to its range (2026-10-20).</summary>
+    /// <summary><c>EventLog › Scan limit</c> clamped to its range (2026-10-20).</summary>
     public static int EventLogScanLimit(AppSettingsData effective) =>
         Math.Clamp(effective.EventLogScanLimit, AppSettingsData.MinEventLogScanLimit, AppSettingsData.MaxEventLogScanLimit);
 

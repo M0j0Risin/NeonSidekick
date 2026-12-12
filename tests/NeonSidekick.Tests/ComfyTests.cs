@@ -901,7 +901,7 @@ public sealed class ComfyTests : IDisposable
         Assert.DoesNotContain("Pony Diffusion XL", text);
     }
 
-    /// <summary>ComfyUI show prompts (later still on 2026-09-24): the picture's line, then what was sent, one entry a line.</summary>
+    /// <summary>ComfyUI › Show prompts (later still on 2026-09-24): the picture's line, then what was sent, one entry a line.</summary>
     [Fact]
     public void SplitGenerated_HeadThenThePromptLines()
     {
@@ -919,7 +919,7 @@ public sealed class ComfyTests : IDisposable
         Assert.Empty(ComfyText.SplitGenerated("Error: no server").Details);
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.ComfyShowPrompts, new AppSettingsData(), ""));   // on by default (later still on 2026-09-24)
         Assert.True(SettingsMenu.IsToggle(SettingsField.ComfyShowPrompts));
-        Assert.Equal("ComfyUI show prompts", SettingsMenu.FieldName(SettingsField.ComfyShowPrompts));
+        Assert.Equal("Show prompts", SettingsMenu.FieldName(SettingsField.ComfyShowPrompts));
     }
 
     /// <summary>The picture strip's toggle (later still on 2026-09-24): on by default, on the ComfyUI tab under show prompts, and its hint words.</summary>
@@ -929,7 +929,7 @@ public sealed class ComfyTests : IDisposable
         Assert.True(new AppSettingsData().ComfyPictureStrip);
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.ComfyPictureStrip, new AppSettingsData(), ""));
         Assert.True(SettingsMenu.IsToggle(SettingsField.ComfyPictureStrip));
-        Assert.Equal("ComfyUI picture strip", SettingsMenu.FieldName(SettingsField.ComfyPictureStrip));
+        Assert.Equal("Picture strip", SettingsMenu.FieldName(SettingsField.ComfyPictureStrip));
         var tab = SettingsMenu.ToolsTabFields.Single(fields => fields.Contains(SettingsField.ComfyTools)).ToList();
         Assert.Equal(tab.IndexOf(SettingsField.ComfyShowPrompts) + 1, tab.IndexOf(SettingsField.ComfyPictureStrip));
         Assert.Equal("← → picture 2/7 · Enter opens", ComfyText.StripSelectedHint(2, 7));

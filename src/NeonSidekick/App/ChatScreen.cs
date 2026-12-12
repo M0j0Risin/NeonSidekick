@@ -106,7 +106,7 @@ public enum ProfileSection
     /// <summary><c>servers</c>: <c>ChatScreen.ProfileSettingGroups</c>, mirrored. <c>/srvcopy</c> until 2026-10-09.</summary>
     Servers,
 
-    /// <summary><c>commands [overwrite]</c>: <c>Shell allowed commands</c>, added or replaced. <c>/cmdcopy</c> until 2026-10-09.</summary>
+    /// <summary><c>commands [overwrite]</c>: <c>Shell › Allowed commands</c>, added or replaced. <c>/cmdcopy</c> until 2026-10-09.</summary>
     Commands,
 
     /// <summary><c>history [overwrite]</c>: the message history in <c>sessions.db</c>, appended or replaced. <c>/cmdcopy --history</c> until 2026-10-09.</summary>
@@ -124,7 +124,7 @@ public enum ProfileSection
     /// </summary>
     SavedPrompts,
 
-    /// <summary><c>policestrings [overwrite]</c> (2026-10-09, the user's ask): <c>Shell police forbidden</c>, added or replaced.</summary>
+    /// <summary><c>policestrings [overwrite]</c> (2026-10-09, the user's ask): <c>Shell › Police forbidden</c>, added or replaced.</summary>
     PoliceStrings,
 
     /// <summary>
@@ -133,13 +133,13 @@ public enum ProfileSection
     /// </summary>
     CustomCommands,
 
-    /// <summary><c>persona [overwrite]</c> (2026-10-10, the user's ask): <c>persona.md</c>, byte for byte; a file already in the target only replaced with overwrite. <c>/sys persona copy &lt;profile&gt; [force]</c> until then.</summary>
+    /// <summary><c>persona [overwrite]</c> (2026-10-10, the user's ask): <c>persona.md</c>, byte for byte; a file already in the target only replaced with overwrite. <c>/usage persona copy &lt;profile&gt; [force]</c> until then.</summary>
     Persona,
 
-    /// <summary><c>operata [overwrite]</c> (2026-10-10): <c>operata.md</c>, as <see cref="Persona"/>. <c>/sys operata copy</c> until then.</summary>
+    /// <summary><c>operata [overwrite]</c> (2026-10-10): <c>operata.md</c>, as <see cref="Persona"/>. <c>/usage operata copy</c> until then.</summary>
     Operata,
 
-    /// <summary><c>vocalia [overwrite]</c> (2026-10-10): <c>vocalia.md</c>, as <see cref="Persona"/>. <c>/sys vocalia copy</c> until then.</summary>
+    /// <summary><c>vocalia [overwrite]</c> (2026-10-10): <c>vocalia.md</c>, as <see cref="Persona"/>. <c>/usage vocalia copy</c> until then.</summary>
     Vocalia,
 
     /// <summary><c>avatar user</c> (2026-10-12, the user's ask): the <c>User avatar</c>, the emoji that opens the user's sent lines.</summary>
@@ -684,11 +684,11 @@ internal sealed partial class ChatScreen
         return ScreenPane.Fit(face.Length > 0 ? face + " " + profileName : profileName, WindowTitleCells);
     }
 
-    /// <summary>The most cells a window title naming the session takes (2026-12-07, <c>Session tab title</c>), the ellipsis included.</summary>
+    /// <summary>The most cells a window title naming the session takes (2026-12-07, <c>Sessions › Tab title</c>), the ellipsis included.</summary>
     public const int SessionWindowTitleCells = 40;
 
     /// <summary>
-    /// The terminal tab's title under <c>Session tab title</c> (2026-12-07, the user's ask): <see cref="TabTitleMode.Profile"/> or no
+    /// The terminal tab's title under <c>Sessions › Tab title</c> (2026-12-07, the user's ask): <see cref="TabTitleMode.Profile"/> or no
     /// <paramref name="session"/> name is <see cref="WindowTitle(string, string?)"/>; <see cref="TabTitleMode.ProfileSession"/> the profile, then
     /// <c> · </c> and the name, the name cut first so the profile always shows; <see cref="TabTitleMode.Session"/> the avatar and the name.
     /// Both cut to <see cref="SessionWindowTitleCells"/>. Pinned.
@@ -720,7 +720,7 @@ internal sealed partial class ChatScreen
     public static readonly TimeSpan InterruptSettle = TimeSpan.FromMilliseconds(300);
 
     /// <summary>The reply to a message when there is no assistant; in the no-server lines' shape since 2026-09-30 (the user's call). Pinned.</summary>
-    public const string NoAssistantError = "No LLM server. Pick one with /server, or set LLM URL in /settings.";
+    public const string NoAssistantError = "No LLM server. Pick one with /server, or set Model › Server in /settings.";
 
     private readonly ScreenPane _pane;
     private readonly AppSettings _settings;
@@ -1101,12 +1101,12 @@ internal sealed partial class ChatScreen
         _files.ForgetSeen();
     }
 
-    /// <summary>The saved <c>Session show name</c> word last resolved and what it meant: the pane reads the setting on every draw and tick, and <see cref="SessionShowName.Resolve"/> warns on a hand-edited value — once per value this way, not once per tick.</summary>
+    /// <summary>The saved <c>Sessions › Show name</c> word last resolved and what it meant: the pane reads the setting on every draw and tick, and <see cref="SessionShowName.Resolve"/> warns on a hand-edited value — once per value this way, not once per tick.</summary>
     private sealed record ShowNameCache(string Text, SessionNameDisplay Display);
 
     private volatile ShowNameCache? _showName;
 
-    /// <summary>The saved <c>Session tab title</c> word last resolved and what it meant (2026-12-07): the pane's tick reads it, and <see cref="SessionTabTitle.Resolve"/> warns once per value this way.</summary>
+    /// <summary>The saved <c>Sessions › Tab title</c> word last resolved and what it meant (2026-12-07): the pane's tick reads it, and <see cref="SessionTabTitle.Resolve"/> warns once per value this way.</summary>
     private sealed record TabTitleCache(string Text, TabTitleMode Mode);
 
     private volatile TabTitleCache? _tabTitle;
@@ -1141,7 +1141,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// What the upper rule shows for <paramref name="session"/> under <paramref name="display"/>
-    /// (<c>Session show name</c>, 2026-09-18): nothing without a session or under <c>none</c>; every
+    /// (<c>Sessions › Show name</c>, 2026-09-18): nothing without a session or under <c>none</c>; every
     /// title under <c>all</c>; under <c>model-written</c> a model-written or typed title, never
     /// the automatic first line. Pinned.
     /// </summary>
@@ -1392,7 +1392,7 @@ internal sealed partial class ChatScreen
 
     /// <param name="effective">The settings in force (flags over variables over the file), read fresh on every connect and turn.</param>
     /// <param name="overriddenBy">For the menus: the variable or flag that outranks a saved field, or null.</param>
-    /// <param name="openFile">Opens a file in an external editor without waiting for it; <c>/sys persona</c>, <c>/sys operata</c> and <c>/sys vocalia</c> call it with the file's path. The app passes <see cref="PersonaFile.OpenInEditor"/>; tests record the call. A throw is reported as an error line.</param>
+    /// <param name="openFile">Opens a file in an external editor without waiting for it; <c>/usage persona</c>, <c>/usage operata</c> and <c>/usage vocalia</c> call it with the file's path. The app passes <see cref="PersonaFile.OpenInEditor"/>; tests record the call. A throw is reported as an error line.</param>
     /// <param name="renderScreen">Wipes the terminal and draws the start-of-app view (the banner) on the console it is given; <c>/clear</c> calls it with the pane, so the rows are counted. The screen never draws the banner itself.</param>
     /// <param name="time">The clock the clock tools, the timers and the pane's tick read; tests pass a manual one.</param>
     /// <param name="geometry">Where the console's cursor is, for the bottom pane; null (tests, a redirected console) draws the input line where the transcript ends.</param>
@@ -1401,7 +1401,7 @@ internal sealed partial class ChatScreen
     /// <param name="copyToClipboard">What <c>/copy</c> writes the markdown with, true on success (<see cref="WindowsClipboard.TrySetText"/> in the app; tests record the text); null = every copy fails.</param>
     /// <param name="random">What picks the thinking spinner's verb under <see cref="AppSettingsData.LlmUseFunVerbs"/>; null = <see cref="Random.Shared"/> (tests seed one).</param>
     /// <param name="clipboardImage">The picture the same paste takes ahead of the text, as an image file's bytes (<see cref="WindowsClipboard.TryReadImage"/> in the app; tests a lambda); null = never.</param>
-    /// <param name="web">What the web tools run over (the client, the headless browser, the page cache); null = the app's own over the live <c>Web browser network mode</c> setting. Tests pass one over a stub client.</param>
+    /// <param name="web">What the web tools run over (the client, the headless browser, the page cache); null = the app's own over the live <c>Web › Browser network mode</c> setting. Tests pass one over a stub client.</param>
     /// <param name="setTitle">What sets the terminal window's title to <see cref="WindowTitle"/> at launch and after every profile switch (<see cref="ConsoleTitle.TrySet"/> in the app; tests record the titles); null = never.</param>
     /// <param name="externalSkills">The cross-client skills folder (<see cref="SkillRoots.DefaultExternalDirectory"/> in the app; tests a temp folder); null = the app's.</param>
     /// <param name="splash">The welcome splash pictures (<see cref="SplashImages.Source"/> in the app: the embedded names and their loader — one picked at random with <paramref name="random"/> at startup, the others walked by Left / Right; tests a name list over generated pictures); null = no splash whatever <see cref="AppSettingsData.WelcomeSplashMode"/> says.</param>
@@ -1502,7 +1502,7 @@ internal sealed partial class ChatScreen
         _recycleBin = recycleBin;
         // The file checkpoints' store (2026-10-28, the checkpoints plan): the app's CheckpointStore, a fake in tests, none by default (no journal, no /undo).
         _checkpoints = checkpoints;
-        // Tailscale Serve's rules for the Web UI's port (2026-10-31): /webui's HTTPS tab under Web UI HTTPS address auto.
+        // Tailscale Serve's rules for the Web UI's port (2026-10-31): /webui's HTTPS tab under Web UI › HTTPS address auto.
         _tailscaleServe = tailscaleServe;
         // The Browser window (2026-10-13): a web tool's bot check shown to the user, and /browser; none in headless or off Windows.
         _browserWindow = browserWindow;
@@ -1540,7 +1540,7 @@ internal sealed partial class ChatScreen
         _session.UseIdleUnload(() => EmbeddedLlm.EmbeddedIdleUnload.Resolve(_effective()), IdleBusy, SignalAlert);
         // A model write to the project file asks on the pane (2026-10-22, review P1, the fix plan's D2).
         _session.ProjectFileAsk = AllowProjectFileAsync;
-        // A bot's or an advisor's embedded load reads LLM one local model as it stands now (2026-11-10): the setting reconnects nothing.
+        // A bot's or an advisor's embedded load reads Model › One local model as it stands now (2026-11-10): the setting reconnects nothing.
         // The screen's own delegate (2026-11-11, the review), not a lambda over the screen.
         _session.SettingsNow = _effective;
         _speech = speech ?? throw new ArgumentNullException(nameof(speech));
@@ -1589,7 +1589,7 @@ internal sealed partial class ChatScreen
         _settings.Changed += _ => ReconcileIsolation();
         // The shopping list's tripwire (2026-10-17): the write tools refuse a list's name while the shopping tools are offered.
         _files.ShoppingListGuard = () => ShoppingListGuarded(_effective());
-        // delete's bin while File deletes to Recycle bin is on (later on 2026-10-15).
+        // delete's bin while File › Delete to Recycle bin is on (later on 2026-10-15).
         _files.RecycleDeletes = () => _effective().FileDeletesToRecycleBin ? _recycleBin : null;
         _images = new WorkingDirectory(() => _settings.ProfileImagesDirectory, time, WorkingDirectoryOptions.Images);
         // Every picture the app writes into the images folder (2026-11-25), for a private conversation's end: the splash folder never.
@@ -1627,14 +1627,14 @@ internal sealed partial class ChatScreen
         _tones = new TimerTonePlayer(tonePlayback, time);
         _jobs = new BackgroundJobs(SignalAlert, time);
         _timerTools = TimerTools(_timers);
-        _browserControl = MakeBrowserControl();   // the drive under Web browser open browser-control (2026-12-09, the twinkling-stream plan's Item #1)
+        _browserControl = MakeBrowserControl();   // the drive under Web › Browser open browser-control (2026-12-09, the twinkling-stream plan's Item #1)
         _webTools = WebTools(_web, _files, _effective, SolveBotCheckAsync, WebLinkHooksFor(), _browserWindow is null ? null : url => OpenForTool(url), OpenYouTubeForToolAsync, _browserControl,
             () => BrowserControlOffered(_effective()));   // a lambda: the pane is made after the tools (review #60)
         // The git tools (2026-09-20) sit on the same sandbox: the repository is looked for from a sandbox path, never above the root.
         _git = new GitAccess(_files, time);
         _auditCommits = new AuditCommitList(() => _git.ResolveCommit("", GitAccess.Head).Sha, count => _git.Log("", GitAccess.Head, count));
         _gitTools = GitTools(_git, _effective);
-        // The vault tools (2026-09-22): their own root, the setting Obsidian vault read at every call.
+        // The vault tools (2026-09-22): their own root, the setting Obsidian › Vault read at every call.
         // The system's bin for a vault whose trashOption is system (2026-10-22, review U6): the screen's, null in a test without one.
         _vault = new ObsidianVault(() => _effective().ObsidianVault, time) { ShoppingListGuard = () => ShoppingListGuarded(_effective()), SystemTrash = () => _recycleBin };
         _vaultTools = ObsidianTools(_vault, _effective, PrivateDeletesHooks(), _favoriteHooks);   // favorites kept from vault_delete too (2026-12-08, review fix #109)
@@ -1709,7 +1709,7 @@ internal sealed partial class ChatScreen
         _screenCapture = screenSystem is null ? null : new Screen.ScreenCapture(screenSystem, () => _images, () => _effective().ScreenOutputFolder, _time);
         _screenTools = ScreenTools(CaptureForModelAsync, screenSystem);
         // The YouTube tools (2026-10-05): the Data API over the web tools' client, the video window when there is one. Since 2026-10-16
-        // (YouTube open links in) every path reads the router over the window and the Web UI's player, never the window itself; the tools
+        // (YouTube › Open links in) every path reads the router over the window and the Web UI's player, never the window itself; the tools
         // route each play where the setting says, and /youtube's own tool instances do too (PlayToolFor, ControlToolFor).
         // The Web UI's Video tab as a player (2026-10-16), only beside a video window: its nudge and flash read the session, made later.
         // YouTube's own pages (2026-12-07): the search without a key, and the chapters' book (feature idea #52), built ahead of the Web UI's
@@ -1726,12 +1726,12 @@ internal sealed partial class ChatScreen
         // Hugging Face (2026-12-05): one hub over the same client, shared by /hf and the hf_* tools; the key read at each request.
         _hfHub = new HuggingFace.HfHub(_web.Http, () => HuggingFace.HfHub.Key(_effective()));
         _huggingFaceTools = HuggingFaceTools(_hfHub, HfFitNow);
-        // The video file tools (2026-11-12): the router when there is one, every play routed by Video files play in (the default app with none).
+        // The video file tools (2026-11-12): the router when there is one, every play routed by Video › Video player (the default app with none).
         _videoTools = VideoTools(_routedVideo, _files, _time, r => RouteFile(r, forUser: false), () => FilePlayTarget().Kind, FileHandoffName, YouTubePointer, (r, n) => OpenFileInDefaultApp(r, n, forUser: false));
         // The shopping list (2026-10-11): the loaded profile's store, opened again after a profile switch; a whole-list clear asks on the pane.
         _shoppingStore = new Shopping.ShoppingStoreHolder(() => _settings.ProfileDirectory, _time);
         _shopping = new Shopping.ShoppingList(_shoppingStore.Current);
-        // The stores' reference documents (phase 3): PDFs read by the web tools' own headless browser, Web browser path's or the one found.
+        // The stores' reference documents (phase 3): PDFs read by the web tools' own headless browser, Web › Browser path's or the one found.
         _shoppingReference = new Shopping.ShoppingReference(_shopping, _web.Browser, () => _web.Browser.Locate(_effective().WebBrowserPath));
         _shoppingTools = ShoppingTools(_shopping, ConfirmShoppingAsync, _shoppingReference);
         // The saved videos' places (2026-10-07): kept from the window's reports, whoever played the video; the resume lives on as
@@ -1741,7 +1741,7 @@ internal sealed partial class ChatScreen
         {
             _ = new YouTube.YouTubeResume(_videoPlayer, YouTubeLibraryNow, _time);
         }
-        // A playing video pauses (YouTube while speaking) from a speaker's first audio to its last, and around a request's listen.
+        // A playing video pauses (YouTube › While speaking) from a speaker's first audio to its last, and around a request's listen.
         _videoPause = _videoPlayer is null ? null : new YouTube.VideoVoicePause(_videoPlayer, () => _effective().YouTubeVoice);
         if (_videoPause is { } videoPause)
         {
@@ -1825,10 +1825,10 @@ internal sealed partial class ChatScreen
             // The model at the row's right edge, from the live connection: empty until one lands;
             // the reasoning glyph after it in its own colour, none with the model.
             // The session's name at the right edge of the rule above the input row (2026-09-18, the user's
-            // ask), as Session show name allows; read per draw and on the tick, so the model's title lands
+            // ask), as Sessions › Show name allows; read per draw and on the tick, so the model's title lands
             // from the pool and a flipped setting shows at once. A /botchat shows its cast there instead (2026-09-30).
             RuleTitle = () => UpperRuleTitle(_botChatCast, _sessionTitle, ShowNameDisplay(EffectiveView())),
-            // The terminal tab follows the rule's name under Session tab title (2026-12-07, the user's ask): set again on the tick when it moved.
+            // The terminal tab follows the rule's name under Sessions › Tab title (2026-12-07, the user's ask): set again on the tick when it moved.
             TitleSync = SyncWindowTitleOnTick,
             // The lower rule's jobs group (2026-11-23, the user's ask): 📦 the update, 🔁/🔎/⟳ the loop, 📥 the download, 🔌 🎙️ 🔈 the setups,
             // 🧠 the reflection, 🧟 the extras, 📷 the camera (those since 2026-11-25), ⚡ n the running processes (since 2026-10-12; ▶ n
@@ -1844,7 +1844,7 @@ internal sealed partial class ChatScreen
             // The tally as HintText carries it (2026-09-21): the pane finds it in the drawn row and
             // records where, so a double-click on it (or on the spinner under a turn) opens /usage.
             Usage = () => HintOn(StatusBarItems.Usage) ? StatusUsage(UsageText.HintParts(_session.Usage, _session.ContextLength)) : "",   // less what the perf bar shows (2026-12-05)
-            // The tally on the busy row too (2026-09-25, the user's ask), as LLM mid-turn usage says: re-read on every
+            // The tally on the busy row too (2026-09-25, the user's ask), as Model › Mid-turn usage says: re-read on every
             // tick, so the estimate moves with the stream and a flipped setting shows at once. TryParse, not Resolve: the
             // draw must not warn on a hand-edited word, the turn's start does. None under a /botchat turn — not tallied.
             BusyUsage = () => _botTurnRunning || !HintOn(StatusBarItems.Usage) ? "" : StatusUsage(UsageText.BusyHintParts(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(EffectiveView().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read())),
@@ -1885,7 +1885,7 @@ internal sealed partial class ChatScreen
             // The menus' height cap (2026-10-01, the user's ask): read at every menu, info and folder pane draw, so a change
             // of Menus max height applies to the next pane shown.
             MenuHeight = () => EffectiveView().MenuMaxHeight,
-            // The picture strip over the upper rule (later still on 2026-09-24): while ComfyUI picture strip is on;
+            // The picture strip over the upper rule (later still on 2026-09-24): while ComfyUI › Picture strip is on;
             // read per draw and on the tick, so a flip shows at once. Not while its × has put it away (2026-09-28), until the
             // 🎞️ on the upper rule or a new chat (later pictures no longer open it, 2026-10-10).
             PictureStrip = () => EffectiveView().ComfyPictureStrip && !_pictureStrip.Closed ? _pictureStrip : null,
@@ -2019,7 +2019,7 @@ internal sealed partial class ChatScreen
             HomeCatalog = _homeLive.CatalogAsync,
             // The Tool bar checklist lists the items this system shows (2026-10-22): the screen's, read at each call, since tests set it after the build.
             ToolbarItemHere = id => this.ToolbarItemHere(id),
-            // The /theme list's Del (2026-11-20): the screen's bin under File deletes to Recycle bin, read at each call as tests set it after the build.
+            // The /theme list's Del (2026-11-20): the screen's bin under File › Delete to Recycle bin, read at each call as tests set it after the build.
             ThemeBin = () => _effective().FileDeletesToRecycleBin ? _recycleBin : null,
             // The Tool bar page's bar: reads what the row would draw (2026-11-08, the review): a lone model name before any model is known draws nothing.
             ToolbarDrawn = d => ToolbarParts(d) is not null,
@@ -2037,7 +2037,7 @@ internal sealed partial class ChatScreen
         _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode));
         // Built once: the roots ride the facts, so a profile switch needs no rebind; the Options rows through the settings menu (2026-09-19).
         // The custom commands (2026-10-30): the roots read at each scan, so a profile switch needs no rebuild; the pane's lines through the flow
-        // sink, its deletes to the bin while File deletes to Recycle bin is on.
+        // sink, its deletes to the bin while File › Delete to Recycle bin is on.
         _customCommands = new CustomCommandCatalog(() => CustomCommandRoots.For(_settings), _time);
         // The Options tab (2026-11-29, the Global commands switch) through the settings menu, as /skills' and /mcp's are.
         _commandsMenu = new CustomCommandsMenu(_customCommands.Scan, () => CustomCommandRoots.For(_settings), settings, _flow, _menuPane, _input, _openFile,
@@ -2054,7 +2054,7 @@ internal sealed partial class ChatScreen
             session: _session.History,   // the loaded sub-tab (2026-10-12): the one history the session keeps, watched while the pane is open
             // The repo's skills (2026-11-23): the trust question reads through the catalog, saves to the profile's store, and views in the info pane.
             catalog: _catalog, trust: _projectTrust, view: (label, tabs, ct) => _info.ShowAsync(label, tabs, 0, ct),
-            // A project skill's delete (2026-11-23, the user's ask): the screen's bin under File deletes to Recycle bin, read at each delete.
+            // A project skill's delete (2026-11-23, the user's ask): the screen's bin under File › Delete to Recycle bin, read at each delete.
             bin: () => _effective().FileDeletesToRecycleBin ? _recycleBin : null,
             // Convert and clone as a command (2026-11-28, Item #14): the commands' folders, and the catalog read again after a write.
             commandRoots: () => CustomCommandRoots.For(_settings), commandsChanged: CommandsChanged,
@@ -2078,7 +2078,7 @@ internal sealed partial class ChatScreen
         _menu.DockerContainers = _docker.ContainersAsync;
         // An advisor's Change the server (2026-11-22): /server's look-around under the advisor profile's own saved settings.
         _menu.AdvisorServerProbe = _session.ProbeServersAsync;
-        // The saved LLM servers (2026-12-09, Item #6): the editor's port search and LLM URL's Enter.
+        // The saved LLM servers (2026-12-09, Item #6): the editor's port search and Model › Server's Enter.
         WireLlmServers();
         // An advisor's Change the model and the real model on its line (2026-11-22, the user's asks): its link's own list and model.
         _menu.AdvisorModelLister = _session.ListModelsForAsync;
@@ -2219,10 +2219,10 @@ internal sealed partial class ChatScreen
     /// 2026-09-21, the user's ask): the closed lock under <c>ask</c>, the open one under <c>yolo</c>,
     /// nothing under <c>off</c> — the row reads the policy at each draw (<see cref="ToolbarStripFor"/>),
     /// so a change on the Tools pane swaps the lock as the pane closes. Either lock's double-click is
-    /// <c>/cmdlist</c> (<c>/tools shell allowed</c> since 2026-10-09): the <c>Shell allowed commands</c> list opened straight, the typed line too.
+    /// <c>/cmdlist</c> (<c>/tools shell allowed</c> since 2026-10-09): the <c>Shell › Allowed commands</c> list opened straight, the typed line too.
     /// Two more come and go the same way (2026-09-22, the user's ask): the disk between the balloon
     /// and the lock while <c>Memory</c> is on — its pane's title already wore it — whose double-click
-    /// is <c>/memory</c>, the list Enter prunes; and the officer last of all while <c>Shell police</c> is on, the glyph the transcript's refusal line wears, whose double-click is
+    /// is <c>/memory</c>, the list Enter prunes; and the officer last of all while <c>Shell › Police</c> is on, the glyph the transcript's refusal line wears, whose double-click is
     /// <c>/police</c> (later on 2026-09-22, the user's ask: no click of its own until then; <c>/tools shell police</c> since 2026-10-09), that row's
     /// on/off page opened straight. Both follow their switch at each draw, so a flip on its pane shows
     /// as the pane closes; the columns after the balloon move with the disk, which the hit-test walk
@@ -2271,13 +2271,13 @@ internal sealed partial class ChatScreen
     public const string PoliceToolGlyph = "👮";
 
     /// <summary>
-    /// The police item while <c>Shell police</c> is off (2026-10-02, the user's ask: the item always shown, as the
+    /// The police item while <c>Shell › Police</c> is off (2026-10-02, the user's ask: the item always shown, as the
     /// lock is, the officer while on and the ninja while off). Its double-click is the officer's (<c>/shell police</c>, its row). Pinned.
     /// </summary>
     public const string NinjaToolGlyph = "🥷";
 
     /// <summary>
-    /// The police item while <c>Shell police</c> and <c>Shell police watch</c> are both on (2026-12-01, the user's pick: the slot's third state, Windows
+    /// The police item while <c>Shell › Police</c> and <c>Shell police watch</c> are both on (2026-12-01, the user's pick: the slot's third state, Windows
     /// only, since the watch has no backend elsewhere). A text-default astral glyph and U+FE0F, as 🖼️ is. Pinned.
     /// </summary>
     public const string WatchToolGlyph = "🕵️";
@@ -2463,7 +2463,7 @@ internal sealed partial class ChatScreen
     /// and the officer (or the ninja, 2026-10-02) where their switches allow them; empty when none is. Pinned.
     /// </summary>
     /// <remarks><paramref name="watch"/> (2026-12-01): <c>Shell police watch</c> on where it has a backend, the officer then 🕵️.</remarks>
-    /// <remarks><paramref name="isolation"/> (2026-12-02): <c>Shell isolation</c> on, the isolation slot then 🫧, else 🦋.</remarks>
+    /// <remarks><paramref name="isolation"/> (2026-12-02): <c>Shell › Isolation</c> on, the isolation slot then 🫧, else 🦋.</remarks>
     public static string ToolbarStripFor(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police, bool watch = false, bool isolation = false) =>
         ToolbarGlyphs(items, policy, police, static _ => false, watch: watch, isolation: isolation).Strip;
 
@@ -2641,7 +2641,7 @@ internal sealed partial class ChatScreen
         return ToolbarItems.Note(glyph, id, state);
     }
 
-    /// <summary>The saved <i>Shell isolation network</i>, an unknown word read as none (2026-12-09, Item #13).</summary>
+    /// <summary>The saved <i>Shell › Isolation network</i>, an unknown word read as none (2026-12-09, Item #13).</summary>
     private static Shell.IsolationNetwork ResolvedNetwork(AppSettingsData shown)
     {
         Shell.IsolationNetworks.TryParse(shown.ShellIsolationNetwork, out var mode);
@@ -3872,6 +3872,14 @@ internal sealed partial class ChatScreen
                 {
                     Toggle = new UI.InfoToggle(UsageText.SourceToggleTitle, UsageText.SourceToggleKey, UsageText.SourceToggleWord,
                         () => SystemPromptSummary.PromptTab(SystemPromptFacts(), source: true)),
+                    // The three files the prompt is made from (2026-12-12, the user's ask: /sys folded in): each opens in your editor, then the tab comes back.
+                    Buttons =
+                    [
+                        UsagePromptEditButton(UsageText.PromptPersonaButton, UsageText.PromptPersonaKey, SysPersonaWord),
+                        UsagePromptEditButton(UsageText.PromptRulesButton, UsageText.PromptRulesKey, SysOperataWord),
+                        UsagePromptEditButton(UsageText.PromptVoiceButton, UsageText.PromptVoiceKey, SysVocaliaWord),
+                    ],
+                    HintPart = UsageText.PromptEditKeys,
                 },
                 new(SystemPromptSummary.ToolsTabTitle, () => SystemPromptSummary.ToolsTab(ToolGroups(), _effective().LlmOfferTools)),
                 new(SystemPromptSummary.SkillsTabTitle, () => SystemPromptSummary.SkillsTab(SystemPromptFacts())),
@@ -4067,8 +4075,8 @@ internal sealed partial class ChatScreen
     /// <summary>The refusal for <c>/learn</c> while the setting <c>Agent skills</c> is off (<c>/skill &lt;name&gt;</c>'s too, until later on 2026-09-18). Pinned.</summary>
     public const string SkillsOffError = "Agent skills is off (/tools › Core › Skills).";   // its place since 2026-11-30
 
-    /// <summary>The refusal for <c>/learn</c> while the setting <c>LLM offer tools</c> is off: nothing could carry the skill. Pinned.</summary>
-    public const string SkillsNeedToolsError = "LLM offer tools is off (/settings › Client › LLM): a skill rides a tool result, so none can be loaded.";
+    /// <summary>The refusal for <c>/learn</c> while the setting <c>Model › Offer tools</c> is off: nothing could carry the skill. Pinned.</summary>
+    public const string SkillsNeedToolsError = "Model › Offer tools is off (/settings › Client › Model): a skill rides a tool result, so none can be loaded.";
 
     /// <summary>
     /// The line a withdrawn turn hands back (<see cref="TurnOutcome.Withdrawn"/>): put on the chat line's row at once,
@@ -4906,7 +4914,7 @@ internal sealed partial class ChatScreen
     /// The one decider of a skill-learning reflection (<see cref="SkillLearner"/>), on the turn task
     /// after a turn (<paramref name="forced"/> false: the switch and the trigger decide) or on
     /// <c>/learn</c> (<paramref name="forced"/> true: the trigger is skipped, the switch has no say).
-    /// Needs <c>Agent skills</c>, <c>LLM offer tools</c> and a last turn. The snapshot (the last turn's
+    /// Needs <c>Agent skills</c>, <c>Model › Offer tools</c> and a last turn. The snapshot (the last turn's
     /// messages, the roots, the level) is taken here, before the next turn can append; with a
     /// reflection already running it goes into <see cref="_pendingLearn"/> (<see cref="LearnQueuedNotice"/>),
     /// else <see cref="StartLearn"/> runs it now.
@@ -5780,7 +5788,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The input line's tool list (the <c>$</c>-mention's source, 2026-09-19): every tool the next turn
-    /// would offer, as <see cref="PrepareTurn"/> decides it — <c>LLM offer tools</c> on, the group's switch
+    /// would offer, as <see cref="PrepareTurn"/> decides it — <c>Model › Offer tools</c> on, the group's switch
     /// on, not switched off on <c>/tools</c>, <c>download_file</c> only with a file tool left, <c>load_skill</c>
     /// only with a skill installed, <c>ask_user</c> only on the pane (<see cref="ToolGroup.Offers"/> folds
     /// every one of those in) — in the turn's order, name + description. Neither <see cref="ToolGroups"/>
@@ -5897,7 +5905,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The input line's <c>^</c>-mention list (later still on 2026-09-24): the offered ComfyUI workflows (<see cref="ComfyChoices"/>)
-    /// while the setting <c>ComfyUI ^-mention enabled</c> is on and the image tools are offered (<see cref="ComfyOffered"/>), else
+    /// while the setting <c>ComfyUI › ^-mention enabled</c> is on and the image tools are offered (<see cref="ComfyOffered"/>), else
     /// nothing — <c>^</c> is ordinary text then. A hidden workflow is left out: the model could not run it.
     /// </summary>
     private IReadOnlyList<CompletionItem> CaretChoices()
@@ -6194,7 +6202,7 @@ internal sealed partial class ChatScreen
     /// <summary>The note on <c>overwrite</c> after <c>mcp</c>'s name (2026-10-25): the target's other servers stay. Pinned.</summary>
     public const string ProfileMcpOverwriteNote = "replace same-named servers with the source's";
 
-    /// <summary>The note on <c>overwrite</c> after a prompt file's name (2026-10-10; <c>/sys persona copy &lt;profile&gt; force</c>'s note until then). Pinned.</summary>
+    /// <summary>The note on <c>overwrite</c> after a prompt file's name (2026-10-10; <c>/usage persona copy &lt;profile&gt; force</c>'s note until then). Pinned.</summary>
     public const string ProfilePromptFileOverwriteNote = "replace the target's file if it has one";
 
     /// <summary>
@@ -6333,6 +6341,37 @@ internal sealed partial class ChatScreen
     /// <summary>The note on <c>reset</c> after a prompt-file command. Pinned.</summary>
     public static string PromptFileResetNote(string fileName) => $"remove {fileName} and go back to the default";
 
+
+
+    /// <summary>
+    /// <c>/usage</c>'s prompt-file words' argument lists (2026-12-12, <c>/sys</c>'s from 2026-10-09 until then): after a file's word and a space, its
+    /// reset (and the persona's template word, then the templates), each item the line after <c>/usage </c>; null when the text starts with no file's word.
+    /// </summary>
+    private static List<CompletionItem>? PromptFileArguments(string argText, ArgumentSources sources)
+    {
+        // The three files (2026-10-09), then each one's reset as /persona and its siblings offered it (and copy, until 2026-10-10).
+        foreach (var (word, file) in SysFileWords)
+        {
+            string head = word + " ";
+            if (argText.StartsWith(head, StringComparison.OrdinalIgnoreCase))
+            {
+                // The persona's template word and, after it, the templates (2026-11-22); the other two files keep reset alone.
+                bool persona = word == SysPersonaWord;
+                string rest = argText[head.Length..];
+                string templateHead = PersonaTemplateWord + " ";
+                if (persona && rest.StartsWith(templateHead, StringComparison.OrdinalIgnoreCase))
+                {
+                    string idText = rest[templateHead.Length..];
+                    return idText.Contains(' ', StringComparison.Ordinal) ? []
+                        : MentionCompleter.Matches(sources.AdvisorTemplates?.Invoke() ?? [], idText).Select(item => item with { Text = head + templateHead + item.Text }).ToList();
+                }
+
+                return PromptFileChoices(file, rest, persona).Select(item => item with { Text = head + item.Text }).ToList();
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// The input line's argument list (<see cref="MentionCompleter.TryFindArgument"/>): what
@@ -6556,6 +6595,11 @@ internal sealed partial class ChatScreen
                     return [.. ArgumentItems(SlashCommands.SessionsWord, argText[head.Length..], sources).Select(item => item with { Text = head + item.Text })];
                 }
 
+                if (PromptFileArguments(argText, sources) is { } fileArguments)
+                {
+                    return fileArguments;   // persona, operata and vocalia (2026-12-12, /sys's until then)
+                }
+
                 if (argText.StartsWith(UsageText.SyspromptWord + " ", StringComparison.OrdinalIgnoreCase))
                 {
                     string sysprompt = UsageText.SyspromptWord + " ";
@@ -6598,6 +6642,9 @@ internal sealed partial class ChatScreen
                     new CompletionItem(UsageText.MemoryWord, UsageText.MemoryWordNote),   // 2026-11-28, Item #9
                     new CompletionItem(UsageText.ProjectWord, UsageText.ProjectWordNote),   // 2026-11-28, Item #18
                     new CompletionItem(UsageText.SyspromptWord, UsageText.SyspromptWordNote),   // 2026-11-23
+                    new CompletionItem(SysPersonaWord, SysFileNote(PersonaFile.FileName)),   // 2026-12-12, the three files /sys edited until then
+                    new CompletionItem(SysOperataWord, SysFileNote(OperataFile.FileName)),
+                    new CompletionItem(SysVocaliaWord, SysFileNote(VocaliaFile.FileName)),
                 ], argText);
 
             case SlashCommand.Header:
@@ -6838,32 +6885,6 @@ internal sealed partial class ChatScreen
                 // After "remember " the text is free: nothing matches it. "remember --here" (2026-11-21) is one two-word item, as /sys builds head + word
                 // items, so "remember --h" completes it; the text after it stays free too.
                 return MentionCompleter.Matches([new(MemoryMode.ReadWrite, MemoryReadWriteNote), new(MemoryMode.ReadOnly, MemoryReadOnlyNote), new(MemoryMode.Off, MemoryDisabledNote), new(MemoryRememberWord, MemoryRememberNote), new(MemoryRememberWord + " " + MemoryText.HereFlag, MemoryRememberHereNote), new(MemoryForgetWord, MemoryForgetNote), new(MemoryEditWord, MemoryEditNote)], argText);
-            }
-
-            case SlashCommand.Sys:
-            {
-                // The three files (2026-10-09), then each one's reset as /persona and its siblings offered it (and copy, until 2026-10-10).
-                foreach (var (word, file) in SysFileWords)
-                {
-                    string head = word + " ";
-                    if (argText.StartsWith(head, StringComparison.OrdinalIgnoreCase))
-                    {
-                        // The persona's template word and, after it, the templates (2026-11-22); the other two files keep reset alone.
-                        bool persona = word == SysPersonaWord;
-                        string rest = argText[head.Length..];
-                        string templateHead = PersonaTemplateWord + " ";
-                        if (persona && rest.StartsWith(templateHead, StringComparison.OrdinalIgnoreCase))
-                        {
-                            string idText = rest[templateHead.Length..];
-                            return idText.Contains(' ', StringComparison.Ordinal) ? []
-                                : MentionCompleter.Matches(sources.AdvisorTemplates?.Invoke() ?? [], idText).Select(item => item with { Text = head + templateHead + item.Text }).ToList();
-                        }
-
-                        return PromptFileChoices(file, rest, persona).Select(item => item with { Text = head + item.Text }).ToList();
-                    }
-                }
-
-                return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(SysFileWords.Select(f => new CompletionItem(f.Word, SysFileNote(f.File))).ToList(), argText);
             }
 
             case SlashCommand.Learn:
@@ -7216,7 +7237,7 @@ internal sealed partial class ChatScreen
     /// the rest a name prefix, folders first and the files the command can take alone — the text
     /// files (<see cref="ArgumentSources.TextFiles"/>) or the image files
     /// (<see cref="ArgumentSources.ImageFiles"/>), so a pick always reads; a folder pick follows
-    /// <c>File @-mention folder mode</c>. Null for every other command.
+    /// <c>File › @-mention folder mode</c>. Null for every other command.
     /// An argument ending in whitespace lists nothing — the argument is done: a folder applied
     /// under <c>Apply</c> (<c>docs/ </c>), a name followed by a space — and the next letter reopens
     /// it (a name with a space inside completes on); a path typed in full (one match, equal to
@@ -7679,7 +7700,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether the shell group is offered (2026-09-21): the setting <c>Shell policy</c> is not <c>off</c>, and (2026-11-30, the shell
-    /// sandboxing plan's fourth gap review) <c>Shell isolation</c>, when on, has a backend here: tools that refuse every call are withheld instead.
+    /// sandboxing plan's fourth gap review) <c>Shell › Isolation</c>, when on, has a backend here: tools that refuse every call are withheld instead.
     /// </summary>
     public static bool ShellOffered(AppSettingsData effective) => CommandPolicy.Resolve(effective) != CommandPolicyMode.Off && Shell.ShellContainment.Available(effective);
 
@@ -7922,7 +7943,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The profile's message history onto the input line (2026-09-25, <c>Keep message history</c>), at startup and after
+    /// The profile's message history onto the input line (2026-09-25, <c>Chat › Message history</c>), at startup and after
     /// every switch — the user's call: Up recalls the loaded profile's lines, never the last one's. Off, the stored lines
     /// go (the setting's promise: deleted at the next load) and the line starts empty.
     /// </summary>
@@ -7944,7 +7965,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A line the input line's history gained, stored while <c>Keep message history</c> is on (2026-09-25) — unless it holds
+    /// A line the input line's history gained, stored while <c>Chat › Message history</c> is on (2026-09-25) — unless it holds
     /// a collapsed paste or a picture, whose block is this session's alone. <see cref="_sessions"/> is read at each line, so
     /// the store follows a profile switch.
     /// </summary>
@@ -7964,9 +7985,9 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The Debug line when a load with <c>Keep message history</c> off drops the stored lines. Pinned.</summary>
+    /// <summary>The Debug line when a load with <c>Chat › Message history</c> off drops the stored lines. Pinned.</summary>
     public static string MessageHistoryDroppedLogLine(int count) =>
-        $"Keep message history is off: dropped {HistoryMessages(count)} from {SessionStore.FileName}.";
+        $"Chat › Message history is off: dropped {HistoryMessages(count)} from {SessionStore.FileName}.";
 
     /// <summary>The session tool (<c>session_manager</c>, 2026-09-18), offered while the setting <c>Session tools</c> is on; the conversation on screen (<paramref name="current"/>) is left out of its answers. Shared with headless.</summary>
     public static IReadOnlyList<AIFunction> SessionTools(SessionStore store, Func<AppSettingsData> effective, Func<long?> current, TimeProvider time) => new AIFunction[]
@@ -7978,7 +7999,7 @@ internal sealed partial class ChatScreen
     public static string SessionRestoredLogLine(long id, int turns) =>
         string.Create(CultureInfo.InvariantCulture, $"Session {id} restored: {turns} turn{(turns == 1 ? "" : "s")}");
 
-    /// <summary>The retention purge (<c>Session retention (days)</c>): sessions last updated longer ago go without a word — a log line alone. Nothing at 0.</summary>
+    /// <summary>The retention purge (<c>Sessions › Retention (days)</c>): sessions last updated longer ago go without a word — a log line alone. Nothing at 0.</summary>
     private void PurgeExpiredSessions()
     {
         int days = _effective().SessionRetentionDays;
@@ -7995,8 +8016,8 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The terminal's tab title as the profile, its avatar and <c>Session tab title</c> say now (<see cref="WindowTitle(string, string?, string?, TabTitleMode)"/>;
-    /// the session's name the upper rule's, <see cref="UpperRuleTitle"/>, so <c>Session show name</c>, a private conversation and a botchat's cast hold).
+    /// The terminal's tab title as the profile, its avatar and <c>Sessions › Tab title</c> say now (<see cref="WindowTitle(string, string?, string?, TabTitleMode)"/>;
+    /// the session's name the upper rule's, <see cref="UpperRuleTitle"/>, so <c>Sessions › Show name</c>, a private conversation and a botchat's cast hold).
     /// One idempotent sync (2026-12-07, in place of ApplyWindowTitle): set only when the text moved, unless <paramref name="force"/> (launch, a profile
     /// switch, an avatar change: set as ever, the tests' title lists pinned on it). Unforced, nothing before launch set the first. Called from the
     /// pane's tick and the screen's task, so under its own lock.
@@ -8072,7 +8093,7 @@ internal sealed partial class ChatScreen
     /// <c>/log</c> (2026-10-02, the user's ask): the log window — the run's diagnostic lines in memory, following the newest
     /// (<see cref="Viewer.LogWindow"/>) — opened, or brought forward when it is open; in any run, <c>--log</c> or not.
     /// <c>/log file</c> is what <c>/log</c> was from 2026-09-22: the <c>--log</c> file in the editor Windows associates with
-    /// it, through the same opener as <c>/sys persona</c> — no wait, the file keeps growing while it is read (the sink shares it
+    /// it, through the same opener as <c>/usage persona</c> — no wait, the file keeps growing while it is read (the sink shares it
     /// for reading and flushes per line) — and without <c>--log</c> there is no file to open. Quick under a reply, as
     /// <c>/explore</c> is: the window has its own thread. <c>/log path</c> (2026-10-11, the user's ask) puts the
     /// <c>--log</c> file's path on the clipboard with <c>/copy</c>'s writer, missing file or not: a path is harmless to copy.
@@ -8325,7 +8346,7 @@ internal sealed partial class ChatScreen
     /// The picture tools (2026-10-10, the user's ask: a group of their own under <c>Image tools</c>; <see cref="FileTools"/>' until then):
     /// <c>view_image</c>, <c>image_info</c> and <c>image_edit</c> over the working directory, offered on every turn while the switch is on
     /// (headless too), whatever <c>File tools</c> says (the user's call). <paramref name="effective"/> is where they read <c>File view image
-    /// max (per call)</c> and <c>Image edit quality</c>, <c>metadata</c>, <c>mode</c> and <c>output folder</c> at every call. None where there
+    /// max (per call)</c> and <c>Image › Edit quality</c>, <c>metadata</c>, <c>mode</c> and <c>output folder</c> at every call. None where there
     /// are no picture codecs (2026-10-06, the macOS build: <see cref="ImageCodecs"/>).
     /// Since 2026-10-12 (the user's call) <c>set_splash_image</c> is the group's fourth, given <paramref name="splashDirectory"/>: it copies a
     /// picture from anywhere the picture tools reach — a camera shot, a screen capture, an edit, a paste — and sat in the ComfyUI group,
@@ -8378,7 +8399,7 @@ internal sealed partial class ChatScreen
     /// <c>/settings</c> applies at the next call. <paramref name="botCheck"/> (2026-10-13) shows a bot check the tools cannot get past
     /// to the user in the Browser window; null in headless, where nobody can be asked. With <paramref name="links"/> (later still on 2026-10-13)
     /// the saved-link tools, <c>web_links</c> and <c>web_save_link</c>, come after <c>open_url</c> (<c>download_file</c> stays last for
-    /// <see cref="WebToolsFor"/>); <paramref name="openInWindow"/> is where <c>open_url</c> puts a link under <c>Web browser open</c>
+    /// <see cref="WebToolsFor"/>); <paramref name="openInWindow"/> is where <c>open_url</c> puts a link under <c>Web › Browser open</c>
     /// <c>browser-window</c> (the screen on Windows; null keeps the default browser).
     /// </summary>
     public static IReadOnlyList<AIFunction> WebTools(WebAccess web, WorkingDirectory files, Func<AppSettingsData> effective, BotCheckSolver? botCheck = null, WebLinkHooks? links = null, Func<Uri, string?>? openInWindow = null, Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? openYouTube = null, BrowserControl? browserControl = null,
@@ -8388,7 +8409,7 @@ internal sealed partial class ChatScreen
         {
             new WebSearchTool(web, effective),
             new WebFetchTool(web, effective, botCheck),
-            new OpenUrlTool(web, effective, openInWindow, openYouTube, browserControl, browserControlOffered),   // YouTube's links first where YouTube open links in says (2026-10-16)
+            new OpenUrlTool(web, effective, openInWindow, openYouTube, browserControl, browserControlOffered),   // YouTube's links first where YouTube › Open links in says (2026-10-16)
         };
         if (links is not null)
         {
@@ -8411,7 +8432,7 @@ internal sealed partial class ChatScreen
     /// <c>File tools</c> off means none. The same list itself when nothing is dropped. Pure.
     /// </summary>
     /// <summary>
-    /// The web tools as offered now: the <c>browser_*</c> tools only under <c>Web browser open</c> <c>browser-control</c> with a window to drive
+    /// The web tools as offered now: the <c>browser_*</c> tools only under <c>Web › Browser open</c> <c>browser-control</c> with a window to drive
     /// and the pane (2026-12-09, Item #3: <see cref="BrowserControlOffered"/>).
     /// </summary>
     private IReadOnlyList<AIFunction> WebToolsNow(AppSettingsData effective) =>
@@ -8506,7 +8527,7 @@ internal sealed partial class ChatScreen
         VaultDeleteTool.ToolName,
     };
 
-    /// <summary>Whether the vault group is offered (2026-09-22): the setting <c>Obsidian tools</c> on and <c>Obsidian vault</c> naming a folder with <c>.obsidian</c> — a vault gone since it was set reads as none.</summary>
+    /// <summary>Whether the vault group is offered (2026-09-22): the setting <c>Obsidian tools</c> on and <c>Obsidian › Vault</c> naming a folder with <c>.obsidian</c> — a vault gone since it was set reads as none.</summary>
     public static bool ObsidianOffered(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -8992,7 +9013,7 @@ internal sealed partial class ChatScreen
         new GenerateImageTool(studio, track: track),   // the screen's lower-rule timer (2026-11-27); null headless
     };
 
-    /// <summary>Whether the image group is offered (2026-09-24): the setting <c>ComfyUI tools</c> on, <c>ComfyUI URL</c> an http(s) URL and at least one workflow in a <c>comfy</c> folder.</summary>
+    /// <summary>Whether the image group is offered (2026-09-24): the setting <c>ComfyUI tools</c> on, <c>ComfyUI › URL</c> an http(s) URL and at least one workflow in a <c>comfy</c> folder.</summary>
     public static bool ComfyOffered(AppSettingsData effective, ComfyStudio studio)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -9006,7 +9027,7 @@ internal sealed partial class ChatScreen
     /// the allow list alone decides); <c>execute_code</c> only while a language it may run is installed
     /// (<see cref="ShellToolsFor"/>). Each reads the settings in force at the call.
     /// </summary>
-    /// <param name="container">Shell isolation's Windows side (2026-11-30), which prepares an isolated start's container; null where there is none.</param>
+    /// <param name="container">Shell › Isolation's Windows side (2026-11-30), which prepares an isolated start's container; null where there is none.</param>
     /// <param name="preparing">The status held while a prepare has real work: the screen's lower rule, headless's grants notice; null for none.</param>
     /// <param name="watching">The view a foreground run streams into (2026-12-06, Item #9): the screen's transcript block; null (headless) for none.</param>
     /// <param name="waiting">The view a background run streams into while <c>process wait</c> holds the turn on it (2026-12-07), given its start cursor; null (headless) for none.</param>
@@ -9018,7 +9039,7 @@ internal sealed partial class ChatScreen
     };
 
     /// <summary>
-    /// The transcript's view of a model's foreground run (2026-12-06, Item #9, the user's ask): while <c>Transcript command output</c> is on and the
+    /// The transcript's view of a model's foreground run (2026-12-06, Item #9, the user's ask): while <c>Chat › Show command output</c> is on and the
     /// styled path draws a reply, the run's header and last lines stream under it, folded to its line count when it ends; null otherwise (the
     /// tool waits as before). Read at each run, so the setting needs no reconnect.
     /// </summary>
@@ -9035,7 +9056,7 @@ internal sealed partial class ChatScreen
         ShellViewFor(session, start, ShellText.CmdOutputCutWaited);
 
     /// <summary>
-    /// The view both share: null while <c>Transcript command output</c> is off or the styled path doesn't draw, else the block begun under the
+    /// The view both share: null while <c>Chat › Show command output</c> is off or the styled path doesn't draw, else the block begun under the
     /// reply with <paramref name="cut"/>'s note at the cap.
     /// </summary>
     private NeonShellRunView? ShellViewFor(ProcessSession session, long start, Func<int, string> cut)
@@ -9130,7 +9151,7 @@ internal sealed partial class ChatScreen
     /// and the bottom pane is on: nothing else can draw the questions, and headless never has it.
     /// <paramref name="ask"/> shows them and waits — the screen's <see cref="AskUserAsync"/>, which
     /// hands the pane phase to the turn's key watcher; <paramref name="effective"/> the settings the
-    /// caps (<c>Ask max questions</c>, <c>Ask max choices per question</c>) are read from at every use.
+    /// caps (<c>Ask › Max questions</c>, <c>Ask › Max choices per question</c>) are read from at every use.
     /// </summary>
     public static IReadOnlyList<AIFunction> AskTools(Func<IReadOnlyList<AskQuestion>, CancellationToken, Task<AskReply?>> ask, Func<AppSettingsData> effective) => new AIFunction[]
     {
@@ -9241,8 +9262,8 @@ internal sealed partial class ChatScreen
     /// directive as <c>persona.md</c>, <c>operata.md</c> and <c>vocalia.md</c> stand right now (<see cref="PromptFile.Read"/>); and the clock and the working directory,
     /// each when it is offered, as the calls every conversation opens with
     /// (<see cref="Assistant.OpeningCalls"/>); and the round-trip cap (<see cref="Assistant.MaxToolIterations"/>)
-    /// from the setting <c>LLM max tool iterations</c>. With <paramref name="toolsEnabled"/> false (the
-    /// setting <c>LLM offer tools</c> off) the turn offers no tool, seeds no opening call and reads the
+    /// from the setting <c>Model › Max tool iterations</c>. With <paramref name="toolsEnabled"/> false (the
+    /// setting <c>Model › Offer tools</c> off) the turn offers no tool, seeds no opening call and reads the
     /// tool-free defaults (<see cref="Assistant.PlainTextRule"/>) — nothing stands in for
     /// the clock or the path. The web tools (<paramref name="webTools"/>) go the way of the memory
     /// tool: offered, and <see cref="Assistant.WebRule"/> appended to the default rules, while
@@ -9262,7 +9283,7 @@ internal sealed partial class ChatScreen
     /// into the prompt tools or not, and — tools on — <c>skill_editor</c> offered after the memory
     /// tool with <c>load_skill</c> ahead of it while any skill is installed, the catalog in the prompt
     /// (<see cref="Skills.SkillsPrompt"/>); off, none of it. With <paramref name="markdown"/> (2026-09-16:
-    /// the setting <c>Transcript markdown</c> on, the pane on, the turn not spoken — the screen's
+    /// the setting <c>Chat › Show markdown</c> on, the pane on, the turn not spoken — the screen's
     /// decision, the same one that styles the reply) the default rules ask for light Markdown
     /// (<see cref="Assistant.MarkdownRule"/>) instead of plain text; headless never passes it, its
     /// stdout being plain. The screen's own styling is decided apart (<see cref="StyledReply"/>). Since 2026-09-19
@@ -9278,7 +9299,7 @@ internal sealed partial class ChatScreen
     /// (<see cref="Assistant.TimerRule"/>, 2026-09-20) rides only while a timer tool is among <paramref name="standingTools"/>:
     /// headless passes the clock alone (nothing could ring the alert), and the pane loses the three on <c>/tools</c>. With the shell offered,
     /// <c>run_command</c> is told the turn's tool names (<see cref="RunCommandTool.BeginTurn"/>, 2026-09-26) and, with <paramref name="shellNative"/>
-    /// (the setting <c>Shell prefer native tools</c>), the rules gain <see cref="Assistant.ShellNativeRule"/> after the shell sentence. <paramref name="sampling"/>
+    /// (the setting <c>Shell › Prefer native tools</c>), the rules gain <see cref="Assistant.ShellNativeRule"/> after the shell sentence. <paramref name="sampling"/>
     /// (2026-09-28, the setting <c>LLM sampling</c>, resolved for the connected model) replaces the assistant's when given. Shared with headless.
     /// </summary>
     public static void PrepareTurn(Assistant assistant, MemoryStore memory, IReadOnlyList<AIFunction> memoryTools, IReadOnlyList<AIFunction> standingTools, PersonaFile persona, OperataFile operata, VocaliaFile vocalia, bool memoryEnabled, bool speechOutput, int maxToolIterations = Assistant.DefaultMaxToolIterations, bool toolsEnabled = true, IReadOnlyList<AIFunction>? webTools = null, bool webEnabled = false, Assistant.TurnContextGuard? contextGuard = null, IReadOnlyList<AIFunction>? fileTools = null, bool filesEnabled = false, IReadOnlyList<AIFunction>? askTools = null, SkillsForTurn? skills = null, bool markdown = false, IReadOnlyList<AIFunction>? sessionTools = null, bool sessionsEnabled = false, IReadOnlySet<string>? disabledTools = null, IReadOnlyList<AIFunction>? mcpTools = null, bool mcpEnabled = false, IReadOnlyList<AIFunction>? gitTools = null, bool gitEnabled = false, IReadOnlyList<AIFunction>? shellTools = null, bool shellEnabled = false, ProcessRegistry? processes = null, bool shellPolice = true, IReadOnlyList<AIFunction>? obsidianTools = null, bool obsidianEnabled = false, IReadOnlyList<AIFunction>? sqlTools = null, bool sqlEnabled = false, IReadOnlyList<AIFunction>? comfyTools = null, bool comfyEnabled = false, bool shellNative = false, PlanTurn? plan = null, bool preserveThinking = false, LlmSampling? sampling = null, IReadOnlyList<AIFunction>? homeTools = null, bool homeEnabled = false, IReadOnlyList<AIFunction>? printTools = null, bool printEnabled = false, IReadOnlyList<AIFunction>? oracleTools = null, bool oracleEnabled = false, IReadOnlyList<AIFunction>? mysqlTools = null, bool mysqlEnabled = false, IReadOnlyList<AIFunction>? uncTools = null, bool uncEnabled = false, IReadOnlyList<AIFunction>? dockerTools = null, bool dockerEnabled = false, IReadOnlyList<AIFunction>? cameraTools = null, bool cameraEnabled = false, IReadOnlyList<AIFunction>? screenTools = null, bool screenEnabled = false, IReadOnlyList<AIFunction>? sqliteTools = null, bool sqliteEnabled = false, IReadOnlyList<AIFunction>? postgresTools = null, bool postgresEnabled = false, bool memorySave = true, IReadOnlyList<AIFunction>? youTubeTools = null, bool youTubeEnabled = false, IReadOnlyList<AIFunction>? imageTools = null, bool imagesEnabled = false, IReadOnlyList<AIFunction>? neonAdvisorTools = null, bool neonAdvisorEnabled = false, Action<TurnToolInputs>? composed = null, IReadOnlyList<AIFunction>? shoppingTools = null, bool shoppingEnabled = false, IReadOnlyList<AIFunction>? eventLogTools = null, bool eventLogEnabled = false, IReadOnlyList<AIFunction>? networkTools = null, bool networkEnabled = false, IReadOnlyList<AIFunction>? serviceTools = null, bool serviceEnabled = false, IReadOnlyList<AIFunction>? taskTools = null, bool taskEnabled = false, IReadOnlyList<AIFunction>? directoryTools = null, bool directoryEnabled = false, IReadOnlySet<string>? onlyTools = null, PlanTurn? pass = null, bool eventLogRemote = false, IReadOnlyList<AIFunction>? duckDbTools = null, bool duckDbEnabled = false, bool shellPoliceDatabases = true)
@@ -9433,7 +9454,7 @@ internal sealed partial class ChatScreen
         assistant.Tools = set.Tools;
         // The profile advisors' per-turn cap starts over (2026-10-10; the Claude Code advisor tool's did too, 2026-09-27, until it was retired).
         set.Advisors?.BeginTurn();
-        // run_command learns the turn's offer (Shell prefer native tools, 2026-09-26): what it may send a line back to, and the once-a-turn rule starts over.
+        // run_command learns the turn's offer (Shell › Prefer native tools, 2026-09-26): what it may send a line back to, and the once-a-turn rule starts over.
         set.Shell?.BeginTurn(assistant.Tools.Select(t => t.Name));
 
         // An assistant built without the clock or the sandbox (tests over other tools, or the
@@ -9571,7 +9592,7 @@ internal sealed partial class ChatScreen
         Disabled = WithheldForAsking(PrivateWithheld(disabled, effective), effective),
         Plan = _plan.Turn(_presentPlan, GapMayAsk(effective, disabled), PlanReferenceNames(effective)) ?? AuditTurn(effective, disabled) ?? ProjectInitTurn(effective, disabled),
         Pass = RalphPassTurn(),
-        // A code audit's pass (2026-10-18): its read-only tools alone, the web's only under Code audit web research; an advisor asked in it the same.
+        // A code audit's pass (2026-10-18): its read-only tools alone, the web's only under Plans › Web research; an advisor asked in it the same.
         // A /project-init pass (2026-11-23) the same, its own reads alone.
         OnlyTools = _audit.InPass ? AuditTools.Allowed(effective) : _projectInit.InPass ? ProjectInitTools.Allowed : null,
         ProjectNotesPass = _projectInit.InPass,
@@ -9598,7 +9619,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether a turn's reply is <em>asked for</em> as light Markdown (<see cref="Assistant.MarkdownRule"/>):
-    /// the setting <c>Transcript markdown</c>, the pane on the screen, and no speaker — a spoken turn
+    /// the setting <c>Chat › Show markdown</c>, the pane on the screen, and no speaker — a spoken turn
     /// keeps the plain-text rule, since the reply is read aloud. The screen is a separate question (<see cref="StyledReply"/>): what a model
     /// writes anyway is styled whatever the prompt asked for. Pure; pinned by tests.
     /// </summary>
@@ -9648,8 +9669,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The tool loop's guard for a turn (<see cref="Assistant.ContextGuard"/>): the window
-    /// (<see cref="LlmSession.ContextLength"/> — the LLM tab's figure else the server's), the share
-    /// <c>LLM auto compact (%)</c> and the mode <c>LLM tool compact type</c> (<c>compact</c>, the default since 2026-09-28,
+    /// (<see cref="LlmSession.ContextLength"/> — the Model tab's figure else the server's), the share
+    /// <c>Model › Auto compact (%)</c> and the mode <c>LLM tool compact type</c> (<c>compact</c>, the default since 2026-09-28,
     /// <c>prune</c>, <c>stop</c> or <c>nothing</c>); null while the window is unknown. <paramref name="replyFloor"/> (2026-10-18,
     /// <see cref="PlanReplyFloor"/>) is the least room it leaves for the next reply, passed by the main chat's turns alone.
     /// </summary>
@@ -9661,7 +9682,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The history's turn cap for the next message (<see cref="ConversationHistory.MaxTurns"/>, 2026-09-27):
-    /// <c>LLM max turns</c> when it is fixed; on <c>auto</c> none while the auto compact can act (a
+    /// <c>Model › Turns kept</c> when it is fixed; on <c>auto</c> none while the auto compact can act (a
     /// share above 0 of a known <paramref name="window"/>, the test <see cref="ConversationCompactor.ShouldAutoCompact"/>
     /// makes), else <see cref="ConversationHistory.DefaultMaxTurns"/>, the backstop against an overflow nothing else would catch.
     /// </summary>
@@ -9678,40 +9699,40 @@ internal sealed partial class ChatScreen
 
     public static string RememberedNotice(string text) => $"({NoticeGlyphs.Memory}remembered: {text})";
 
-    /// <summary>After <c>/settings</c> flipped <c>LLM offer tools</c>: the conversation went with it. Pinned.</summary>
-    public static string ToolsChangedNotice(bool on) => on ? "(LLM offer tools on; conversation cleared)" : "(LLM offer tools off; conversation cleared)";
+    /// <summary>After <c>/settings</c> flipped <c>Model › Offer tools</c>: the conversation went with it. Pinned.</summary>
+    public static string ToolsChangedNotice(bool on) => on ? "(Model › Offer tools on; conversation cleared)" : "(Model › Offer tools off; conversation cleared)";
 
     /// <summary>Under the rule <c>/new</c> draws: the conversation is forgotten, the transcript stays. Pinned; headless prints it too.</summary>
     public const string NewConversationNotice = "(new conversation)";
 
-    /// <summary>After <c>/sys persona</c> (<c>/persona</c> until 2026-10-09) opened an existing file. Pinned.</summary>
+    /// <summary>After <c>/usage persona</c> (<c>/persona</c> until 2026-10-09) opened an existing file. Pinned.</summary>
     public const string PersonaOpenedNotice = "(" + NoticeGlyphs.Profile + "opened persona.md in your editor; save it and the next reply uses it)";
 
-    /// <summary>After <c>/sys persona</c> created the file with the default persona and opened it. Pinned.</summary>
-    public const string PersonaCreatedNotice = "(" + NoticeGlyphs.Profile + "created persona.md with the default persona and opened it in your editor; edit it, save, and the next reply uses it; /sys persona reset goes back to the default)";
+    /// <summary>After <c>/usage persona</c> created the file with the default persona and opened it. Pinned.</summary>
+    public const string PersonaCreatedNotice = "(" + NoticeGlyphs.Profile + "created persona.md with the default persona and opened it in your editor; edit it, save, and the next reply uses it; /usage persona reset goes back to the default)";
 
     public static string PersonaOpenFailedError(string detail) => $"Could not open persona.md: {detail}";
 
-    /// <summary>After <c>/sys operata</c> (<c>/operata</c> until 2026-10-09) opened an existing file. Pinned.</summary>
+    /// <summary>After <c>/usage operata</c> (<c>/operata</c> until 2026-10-09) opened an existing file. Pinned.</summary>
     public const string OperataOpenedNotice = "(" + NoticeGlyphs.Operata + "opened operata.md in your editor; save it and the next reply uses it)";
 
     /// <summary>
-    /// After <c>/sys operata</c> created the file with the operating rules in use now (<see cref="CurrentOperatingRules"/>, 2026-10-04) and
+    /// After <c>/usage operata</c> created the file with the operating rules in use now (<see cref="CurrentOperatingRules"/>, 2026-10-04) and
     /// opened it; it says the file stands as written from here, since a tool switched later no longer changes its sentences. Pinned.
     /// </summary>
-    public const string OperataCreatedNotice = "(" + NoticeGlyphs.Operata + "created operata.md with the rules in use now, tool sentences included, and opened it in your editor. From now on it is used as written: edit and save it, and the next reply uses it; /sys operata reset goes back to the default)";
+    public const string OperataCreatedNotice = "(" + NoticeGlyphs.Operata + "created operata.md with the rules in use now, tool sentences included, and opened it in your editor. From now on it is used as written: edit and save it, and the next reply uses it; /usage operata reset goes back to the default)";
 
     public static string OperataOpenFailedError(string detail) => $"Could not open operata.md: {detail}";
 
-    /// <summary>After <c>/sys vocalia</c> (<c>/vocalia</c> until 2026-10-09) opened an existing file. Pinned.</summary>
+    /// <summary>After <c>/usage vocalia</c> (<c>/vocalia</c> until 2026-10-09) opened an existing file. Pinned.</summary>
     public const string VocaliaOpenedNotice = "(" + NoticeGlyphs.Vocalia + "opened vocalia.md in your editor; save it and the next spoken reply uses it)";
 
-    /// <summary>After <c>/sys vocalia</c> created the file, empty since 2026-10-03 (there is no default voice directive), and opened it. Pinned.</summary>
-    public const string VocaliaCreatedNotice = "(" + NoticeGlyphs.Vocalia + "created an empty vocalia.md and opened it in your editor; write the voice directive, save, and the next spoken reply uses it; /sys vocalia reset removes it)";
+    /// <summary>After <c>/usage vocalia</c> created the file, empty since 2026-10-03 (there is no default voice directive), and opened it. Pinned.</summary>
+    public const string VocaliaCreatedNotice = "(" + NoticeGlyphs.Vocalia + "created an empty vocalia.md and opened it in your editor; write the voice directive, save, and the next spoken reply uses it; /usage vocalia reset removes it)";
 
     public static string VocaliaOpenFailedError(string detail) => $"Could not open vocalia.md: {detail}";
 
-    /// <summary>The word after <c>/sys persona</c>, <c>/sys operata</c> or <c>/sys vocalia</c> (the bare words until 2026-10-09) that removes the file (2026-09-16).</summary>
+    /// <summary>The word after <c>/usage persona</c>, <c>/usage operata</c> or <c>/usage vocalia</c> (the bare words until 2026-10-09) that removes the file (2026-09-16).</summary>
     public const string ResetWord = "reset";
 
     /// <summary>The usage line for a prompt-file command with words other than <see cref="ResetWord"/> (<c>copy &lt;profile&gt; [force]</c> until 2026-10-10). Pinned.</summary>
@@ -9753,7 +9774,7 @@ internal sealed partial class ChatScreen
 
     public static string PromptFileCopyFailedError(string fileName, string detail) => $"Could not copy {fileName}: {detail}";
 
-    /// <summary>The question before a <c>/sys persona reset</c> (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open); <c>y</c> or <c>yes</c> removes, anything else keeps. <paramref name="inUse"/> here and in the notices around it is <see cref="PromptFile.DefaultInUse"/> (<c>the default persona</c>, <c>no voice directive</c> since 2026-10-03). Pinned.</summary>
+    /// <summary>The question before a <c>/usage persona reset</c> (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open); <c>y</c> or <c>yes</c> removes, anything else keeps. <paramref name="inUse"/> here and in the notices around it is <see cref="PromptFile.DefaultInUse"/> (<c>the default persona</c>, <c>no voice directive</c> since 2026-10-03). Pinned.</summary>
     public static string PromptFileResetPrompt(string fileName, string inUse) => $"{NoticeGlyphs.PromptFile(fileName)}Remove {fileName} and go back to {inUse}?";
 
     /// <summary>The notice after the file went; <paramref name="spoken"/> for the voice directive, which only a spoken reply carries. Pinned.</summary>
@@ -9765,12 +9786,12 @@ internal sealed partial class ChatScreen
     public static string PromptFileResetFailedError(string fileName, string detail) => $"Could not remove {fileName}: {detail}";
 
     /// <summary>
-    /// <c>/sys persona</c>, <c>/sys operata</c> and <c>/sys vocalia</c> (the bare words until 2026-10-09) with their argument: nothing opens the
+    /// <c>/usage persona</c>, <c>/usage operata</c> and <c>/usage vocalia</c> (the bare words until 2026-10-09) with their argument: nothing opens the
     /// file (<see cref="OpenPromptFile"/>); <see cref="ResetWord"/> removes it after a confirmation
     /// (the user's call, 2026-09-16: the file may hold a hand-written text and the profile folder
     /// has no trash) so the default is back at the next turn; any other words are the usage line (<c>copy &lt;profile&gt; [force]</c>,
     /// 2026-09-21 until 2026-10-10, is <c>/profile push|pull persona</c> and its siblings now: <see cref="CopyPromptFileSectionAsync"/>). <paramref name="seed"/>
-    /// gives a missing file its text in place of the default (<c>/sys operata</c>'s <see cref="CurrentOperatingRules"/>, 2026-10-04).
+    /// gives a missing file its text in place of the default (<c>/usage operata</c>'s <see cref="CurrentOperatingRules"/>, 2026-10-04).
     /// </summary>
     private async Task HandlePromptFileAsync(PromptFile file, string command, string args, string createdNotice, string openedNotice, Func<string, string> openFailedError, bool spoken, CancellationToken cancellationToken, Func<string>? seed = null)
     {
@@ -9812,7 +9833,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/profile push|pull persona|operata|vocalia &lt;name&gt; [overwrite]</c> (2026-10-10, the user's ask; <c>/sys persona copy &lt;profile&gt; [force]</c>
+    /// <c>/profile push|pull persona|operata|vocalia &lt;name&gt; [overwrite]</c> (2026-10-10, the user's ask; <c>/usage persona copy &lt;profile&gt; [force]</c>
     /// and its siblings from 2026-09-21 until then, push alone): the file byte for byte, the loaded profile's into <paramref name="other"/>'s
     /// folder (<see cref="PromptFile.CopyTo"/>) or <paramref name="other"/>'s over the loaded one's (<see cref="PromptFile.CopyFrom"/>, read
     /// again at the next turn). <see cref="CopyProfileSectionAsync"/> has already resolved the name and refused the loaded one. No file in
@@ -9873,7 +9894,7 @@ internal sealed partial class ChatScreen
     };
 
     /// <summary>
-    /// <c>/sys persona</c>, <c>/sys operata</c> and <c>/sys vocalia</c>: make sure the file exists (seeded with its default, if it has one), then
+    /// <c>/usage persona</c>, <c>/usage operata</c> and <c>/usage vocalia</c>: make sure the file exists (seeded with its default, if it has one), then
     /// hand it to the editor. Nothing waits; the next turn reads whatever was saved. <paramref name="seed"/> is read only when the file is missing.
     /// </summary>
     private void OpenPromptFile(PromptFile file, string createdNotice, string openedNotice, Func<string, string> openFailedError, Func<string>? seed = null)
@@ -10289,7 +10310,7 @@ internal sealed partial class ChatScreen
     /// notice — the user's row, one <c>🛠️ N tool calls</c> line when the model called any, the reply
     /// through the live slot as <c>/read</c> prints a file (styled as a live reply would be). The
     /// pictures come back too (2026-10-10, the user's ask; until then they were not redrawn): the ComfyUI ones into the strip
-    /// and, with <c>Transcript thumbnails</c> not <c>off</c>, every kept one into its turn (<see cref="RestoredPictures"/>,
+    /// and, with <c>Chat › Show thumbnails</c> not <c>off</c>, every kept one into its turn (<see cref="RestoredPictures"/>,
     /// <see cref="ReplayPictures"/>). New turns append to the restored row. The one on screen
     /// already is <see cref="SessionsMenu.CurrentNotice"/>. True when the conversation was replaced (2026-10-13, the code review: the
     /// hand-over skips the turn's tail only then); false for the one already on screen, a missing or unreadable session.
@@ -10671,10 +10692,10 @@ internal sealed partial class ChatScreen
     /// <summary><c>history</c> with nothing to copy: <c>(nothing to copy: this profile has no message history)</c>, or <c>"work"</c> on a pull.</summary>
     public static string ProfileHistoryNothingNotice(string profile, bool pull = false) => $"(nothing to copy: {SourceName(profile, pull)} has no message history)";
 
-    /// <summary><c>history</c> into a profile whose <c>Keep message history</c> is off: its next load would drop the lines.</summary>
+    /// <summary><c>history</c> into a profile whose <c>Chat › Message history</c> is off: its next load would drop the lines.</summary>
     public static string ProfileHistoryOffError(string profile, bool pull = false) => pull
-        ? "This profile has Keep message history off, so its next load would drop the messages; switch it on first."
-        : $"\"{profile}\" has Keep message history off, so its next load would drop the messages; switch it on there first.";
+        ? "This profile has Chat › Message history off, so its next load would drop the messages; switch it on first."
+        : $"\"{profile}\" has Chat › Message history off, so its next load would drop the messages; switch it on there first.";
 
     /// <summary>The question before a <c>history</c> copy (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open).</summary>
     public static string ProfileHistoryPrompt(int count, string profile, bool overwrite, bool pull = false) => (pull, overwrite) switch
@@ -10715,10 +10736,10 @@ internal sealed partial class ChatScreen
     private const string LlmKeyName = "LLM server keys";   // "LLM API key" until 2026-12-09 (Item #6: each saved server keeps its own)
     private const string AnthropicKeyName = "Anthropic API key";
     private const string OpenAIKeyName = "OpenAI API key";
-    internal const string HomeAssistantKeyName = "Home Assistant API key";
-    private const string YouTubeKeyName = "YouTube API key";   // 2026-10-05, the user's ask
+    internal const string HomeAssistantKeyName = "HomeAssistant › API key";
+    private const string YouTubeKeyName = "YouTube › API key";   // 2026-10-05, the user's ask
     private const string BraveKeyName = "metasearch Brave API key";   // 2026-11-07: the row's words after "Web" (renamed later that day, the user's ask)
-    private const string HuggingFaceKeyName = "Hugging Face API key";   // 2026-12-05
+    private const string HuggingFaceKeyName = "HuggingFace › Access token";   // 2026-12-05
 
     /// <summary><c>a</c>, <c>a and b</c>, <c>a, b and c</c>.</summary>
     private static string KeySeries(IReadOnlyList<string> items) =>
@@ -10895,10 +10916,10 @@ internal sealed partial class ChatScreen
     /// <summary>The question before a <c>servers</c> copy (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open).</summary>
     public static string ProfileServersPrompt(string profile, bool pull = false) => pull
         ? $"Copy \"{profile}\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced."
-        : $"Copy this profile's server settings into \"{profile}\"? Its LLM URL, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.";
+        : $"Copy this profile's server settings into \"{profile}\"? Its Model › Server, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.";
 
     /// <summary>
-    /// A <c>servers</c> copy done: <c>(copied the server settings into "work": LLM URL http://…, LLM model qwen3)</c> — what the target now
+    /// A <c>servers</c> copy done: <c>(copied the server settings into "work": Model › Server http://…, Model › Model ID qwen3)</c> — what the target now
     /// connects to, in the settings pane's words (<c>(scan the local network)</c>, <c>(first listed)</c> when they are empty); a pull says from.
     /// </summary>
     /// <summary>An avatar section with none to copy (2026-10-12): <c>(nothing to copy: "amanda" has no user avatar)</c>. Pinned.</summary>
@@ -10914,7 +10935,7 @@ internal sealed partial class ChatScreen
         $"(copied the {subject} {avatar} {(pull ? "from" : "into")} \"{profile}\")";
 
     public static string ProfileServersCopiedNotice(string profile, string url, string model, bool pull = false) =>
-        $"(copied the server settings {(pull ? "from" : "into")} \"{profile}\": LLM URL {url}, LLM model {model})";
+        $"(copied the server settings {(pull ? "from" : "into")} \"{profile}\": Model › Server {url}, Model › Model ID {model})";
 
     /// <summary>
     /// One section's copy, worked out before the question (2026-10-09): <see cref="Nothing"/> when the source has nothing to copy (no
@@ -11210,7 +11231,7 @@ internal sealed partial class ChatScreen
     /// <c>history [overwrite]</c> (<c>/cmdcopy --history</c> 2026-09-25, a section since 2026-10-09): the source's stored message history
     /// into the target's <c>sessions.db</c> — appended, a line equal to the one before it skipped, or in place of it — after a
     /// confirmation. The stored lines, not the line's list: what the setting keeps is what is copied. Refused when the target has
-    /// <c>Keep message history</c> off (its next load would drop them). The other profile's store is opened for the copy alone; a pull
+    /// <c>Chat › Message history</c> off (its next load would drop them). The other profile's store is opened for the copy alone; a pull
     /// puts the loaded one's lines back on the input line, as a load does.
     /// </summary>
     private async Task CopyCommandHistoryAsync(string home, string other, bool overwrite, bool pull, CancellationToken cancellationToken)
@@ -11297,7 +11318,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/msgclear</c> (<c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10): one confirmation, then the stored message history and the input line's
-    /// list both emptied (the user's call: Up recalls nothing after it), whatever <c>Keep message history</c> says. The count
+    /// list both emptied (the user's call: Up recalls nothing after it), whatever <c>Chat › Message history</c> says. The count
     /// asked about is the larger of the two, so a session with the setting off still has something to clear.
     /// </summary>
     private async Task MsgClearAsync(CancellationToken cancellationToken)
@@ -11839,7 +11860,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The folder picker behind the <c>Obsidian vault</c> row (later on 2026-09-22, the user's report: it opened on the
+    /// The folder picker behind the <c>Obsidian › Vault</c> row (later on 2026-09-22, the user's report: it opened on the
     /// working directory, never on the vault just chosen): opened on <paramref name="openOn"/> — the vault in force, or the
     /// working directory while none is set — and returning the full path picked, or null for nothing chosen.
     /// </summary>
@@ -11882,7 +11903,7 @@ internal sealed partial class ChatScreen
     /// <c>/tree [path]</c>'s text tree, where there is no pane or the line came from the Web UI (2026-12-05; all of <c>/tree</c> until then):
     /// the folders and files under the working directory (or the folder named, a file's folder since 2026-12-05) as notice lines,
     /// <see cref="TreeText"/>'s picture; the walk stops at <c>File /tree max length</c> entries and a file's size rides along under
-    /// <c>File /tree show sizes</c>. What it lists follows <c>File browser/tree mode</c>, as the folder browsers do (2026-09-23, the user's call):
+    /// <c>File › Tree show sizes</c>. What it lists follows <c>File › Hidden files</c>, as the folder browsers do (2026-09-23, the user's call):
     /// <c>default</c> leaves out hidden and system entries and every dot-file and dot-folder, <c>show-hidden</c> lists them all. A <c>.git</c>
     /// folder at any depth is left out either way since 2026-09-30, unless it is the folder asked for. A path outside the root or missing is the
     /// usual file error.
@@ -11916,8 +11937,8 @@ internal sealed partial class ChatScreen
     /// <summary><c>/vault</c> while the setting <c>Obsidian tools</c> is off. Pinned.</summary>
     public const string VaultToolsOffError = "Obsidian tools is off; /vault shows nothing until it is on (the Obsidian tab of /tools).";
 
-    /// <summary><c>/vault</c> with the setting <c>Obsidian vault</c> empty. Pinned.</summary>
-    public const string VaultNotSetError = "No Obsidian vault is set; set Obsidian vault on the Obsidian tab of /tools.";
+    /// <summary><c>/vault</c> with the setting <c>Obsidian › Vault</c> empty. Pinned.</summary>
+    public const string VaultNotSetError = "No Obsidian vault is set; set Obsidian › Vault in /tools › Apps › Obsidian.";
 
     /// <summary><c>/vault</c> when the vault's folder is not there — a drive unplugged, a share offline, a path mistyped. Pinned.</summary>
     public static string VaultUnreachableError(string root) => $"The Obsidian vault {root} cannot be reached.";
@@ -11930,7 +11951,7 @@ internal sealed partial class ChatScreen
     /// notice lines, <see cref="TreeText"/>'s picture over a <see cref="WorkingDirectory"/> rooted at the vault,
     /// every dot-entry left out (<c>.obsidian</c>, <c>.trash</c>, <c>.git</c> — Obsidian's own, which the vault
     /// tools never list either). The walk is <c>/tree</c>'s, capped by <c>File /tree max length</c>, sizes under
-    /// <c>File /tree show sizes</c>. <c>Obsidian tools</c> off, no <c>Obsidian vault</c>, a folder that cannot be
+    /// <c>File › Tree show sizes</c>. <c>Obsidian tools</c> off, no <c>Obsidian › Vault</c>, a folder that cannot be
     /// reached or holds no <c>.obsidian</c> is an error, checked in that order; the folder is never created.
     /// Since 2026-09-23 (the user's ask: "work like /tree") <c>/vault &lt;path&gt;</c> walks a folder under the
     /// vault, resolved as <c>/tree</c> resolves one under the sandbox — outside the vault, missing or a file is
@@ -11965,7 +11986,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The vault <c>/vault</c> walks and its argument list offers, trimmed; null with the error line when
-    /// <c>Obsidian tools</c> is off, no <c>Obsidian vault</c> is set, the folder cannot be reached or holds no
+    /// <c>Obsidian tools</c> is off, no <c>Obsidian › Vault</c> is set, the folder cannot be reached or holds no
     /// <c>.obsidian</c> — checked in that order, the folder never created.
     /// </summary>
     private static string? VaultRoot(AppSettingsData effective, out string? error)
@@ -12050,7 +12071,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>Which of the two settings is empty: <c>GitLib email and GitLib name are not set; set them on the Git tab of /tools.</c>, or the one. Pinned.</summary>
     public static string GitIdentityUnsetError(bool email, bool name) =>
-        (email && name ? "GitLib user email and GitLib user name are" : email ? "GitLib user email is" : "GitLib user name is") + " not set; set " + (email && name ? "them" : "it") + " on the Git tab of /tools.";
+        (email && name ? "Git › User email and Git › User name are" : email ? "Git › User email is" : "Git › User name is") + " not set; set " + (email && name ? "them" : "it") + " on the Git tab of /tools.";
 
     /// <summary>The setting <c>GitLib tools</c> is off (later on 2026-09-21, the user's call; <c>Git native tools</c> until 2026-09-30): <c>/gituser</c> writes nothing and says why. Pinned.</summary>
     public const string GitLibToolsOffError = "GitLib tools is off; /gituser does nothing until it is on (the Git tab of /tools).";
@@ -12123,7 +12144,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/explore [path]</c>: the working directory (or a folder under it, resolved through the
-    /// sandbox) handed to the same shell-execute opener <c>/sys persona</c>, <c>/sys operata</c>, <c>/sys vocalia</c> and the <c>open</c> tool use —
+    /// sandbox) handed to the same shell-execute opener <c>/usage persona</c>, <c>/usage operata</c>, <c>/usage vocalia</c> and the <c>open</c> tool use —
     /// Explorer on Windows, <c>open</c> / <c>xdg-open</c> elsewhere. A file is refused with the
     /// <c>is a file, not a folder</c> line: this command browses. A path outside the root or missing,
     /// and an opener that throws, are the usual file errors.
@@ -12805,7 +12826,7 @@ internal sealed partial class ChatScreen
     /// small picture stays small — centred in the window, the picture alone, nothing above or below it (the user's picks).
     /// The file goes through <see cref="WorkingDirectory.ReadImage"/> as <c>view_image</c>'s do (the
     /// sandbox rule, the bytes deciding, the model's downscale), and a bad path is the same
-    /// <c>Error:</c> line. The model never sees it, and <c>Transcript thumbnails</c> is not
+    /// <c>Error:</c> line. The model never sees it, and <c>Chat › Show thumbnails</c> is not
     /// consulted: the command is the ask. Refused mid-turn.
     /// </summary>
     private void DrawView(string path)
@@ -12876,7 +12897,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/comfy edit json|markdown &lt;workflow&gt;</c> (later still on 2026-09-24, the user's ask): the workflow's <c>.json</c>
     /// (its ComfyUI graph) or <c>.md</c> (its settings and tips) — whichever <c>comfy</c> folder holds it — in the editor Windows
-    /// associates with it, as <c>/sys persona</c> opens <c>persona.md</c>. A workflow with no <c>.md</c> is given one first, its family
+    /// associates with it, as <c>/usage persona</c> opens <c>persona.md</c>. A workflow with no <c>.md</c> is given one first, its family
     /// written in, so there is somewhere to put the settings and tips. <c>md</c> is taken for <c>markdown</c>. Any installed
     /// workflow, offered to the model or not; nothing waits, the next turn reads what was saved.
     /// </summary>
@@ -13000,9 +13021,9 @@ internal sealed partial class ChatScreen
     public static string PurgeDeletingLabel(int entries) => $"Deleting {Plural(entries, "item")}";
 
     /// <summary>The folder labels the purges name (2026-10-18): the settings' own names, and the splash's fixed folder. Pinned.</summary>
-    public const string ComfyFolderLabel = "ComfyUI output folder";
-    public const string CameraFolderLabel = "Camera output folder";
-    public const string ScreenFolderLabel = "Screen output folder";
+    public const string ComfyFolderLabel = "ComfyUI › Output folder";
+    public const string CameraFolderLabel = "Camera › Output folder";
+    public const string ScreenFolderLabel = "Screen › Output folder";
     public const string PastedFolderLabel = "Pasted images folder";
     public const string RenderFolderLabel = "Render output folder";
     public const string SplashFolderLabel = "splash pictures folder";
@@ -13017,7 +13038,7 @@ internal sealed partial class ChatScreen
     /// directory itself is refused rather than asked about. A paste saved before is written again at its next use.
     /// Made generic on 2026-10-18 (the user's ask: <c>/camera purge</c>, <c>/screen purge</c>, <c>/splash purge</c>, <c>/pasted purge</c>): any
     /// folder under the profile's images folder by its setting, <paramref name="folderLabel"/> naming it in the refusal; and the purges follow
-    /// <c>File deletes to Recycle bin</c> (the user's pick, <c>/comfy purge</c> too).
+    /// <c>File › Delete to Recycle bin</c> (the user's pick, <c>/comfy purge</c> too).
     /// Since 2026-10-20 (the code review) the way is decided before the question and never read again: the setting, and whether the folder's
     /// drive has a bin (<see cref="IRecycleBin.Probe"/>; a drive with none gets the for-good question, its reason said); the folder is listed once
     /// (<see cref="WorkingDirectory.ListPurge"/>) for the question, the spinner and the work; either way runs on a pool thread under the spinner
@@ -13541,7 +13562,7 @@ internal sealed partial class ChatScreen
         ("perfbar", ProfileSection.PerfBar, "the performance bar's meters, order, sides and look"),
         ("statusbar", ProfileSection.StatusBar, "the Status bar's sections, order and sides, and the Hints bar"),
         ("barorder", ProfileSection.BarOrder, "the order of the bars (Toolbar order)"),
-        ("allowed", ProfileSection.Commands, "Shell allowed commands, added (or replaced with overwrite)"),
+        ("allowed", ProfileSection.Commands, "Shell › Allowed commands, added (or replaced with overwrite)"),
         ("history", ProfileSection.History, "the message history, added (or replaced with overwrite)"),
         ("memory", ProfileSection.Memory, "the memories, added (or replaced with overwrite)"),   // 2026-10-13, /memory copy's
         ("prompts", ProfileSection.SavedPrompts, "your prompts (/prompts), added (or replaced with overwrite)"),   // 2026-10-13, /prompts' list
@@ -13553,7 +13574,7 @@ internal sealed partial class ChatScreen
         ("monitors", ProfileSection.Monitors, "the monitor input names, hidden inputs, PC inputs and setups, added (or replaced with overwrite)"),
         ("skills", ProfileSection.Skills, "the profile's skills, copied (one the target has is skipped)"),
         ("commands", ProfileSection.CustomCommands, "the profile's custom commands, copied (same-named files replaced with overwrite)"),   // 2026-10-30
-        ("policestrings", ProfileSection.PoliceStrings, "Shell police forbidden, added (or replaced with overwrite)"),
+        ("policestrings", ProfileSection.PoliceStrings, "Shell › Police forbidden, added (or replaced with overwrite)"),
         ("persona", ProfileSection.Persona, "persona.md, the persona (overwrite replaces the target's)"),
         ("operata", ProfileSection.Operata, "operata.md, the operating rules (overwrite replaces the target's)"),
         ("vocalia", ProfileSection.Vocalia, "vocalia.md, the voice directive (overwrite replaces the target's)"),
@@ -13612,7 +13633,7 @@ internal sealed partial class ChatScreen
     /// What a reload's changes ask the screen to rebuild (2026-09-21): each <see cref="SettingsDiff.Changes"/>
     /// line names the property before its colon, and the properties are named as their
     /// <see cref="SettingsField"/> is, so the menu's own groupings say which session a change belongs
-    /// to — the LLM, TTS and voice fields, the MCP switch, and <c>LLM offer tools</c> for the
+    /// to — the LLM, TTS and voice fields, the MCP switch, and <c>Model › Offer tools</c> for the
     /// conversation. A property with no field (a list, a limit read at each call) asks nothing. Pure.
     /// </summary>
     public static SettingsChanges ReloadChanges(IReadOnlyList<string> changes)
@@ -13936,6 +13957,9 @@ internal sealed partial class ChatScreen
             await AskKeyAfterConnectAsync(cancellationToken).ConfigureAwait(false);   // a saved server's 401 (2026-12-10, review #50)
             await ConnectVoiceAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
             await ConnectMcpAsync(cancellationToken, grace: SetupGrace).ConfigureAwait(false);
+            // The installed models' headers read behind the line (2026-12-12, the user's report: the first /server paused while the fit marks
+            // read them on this thread); after the connects, so an embedded chat model's load isn't slowed by it.
+            _ = _session.Embedded?.ReadLayoutsAheadAsync(cancellationToken);
             // The splash drawn first fitted again over what the connects wrote under it (2026-10-11; drawn here until then, so a
             // failed probe's line sat under the banner and the picture filled what was left: RefitSplash keeps that look). Speech,
             // voice and MCP run behind the line since 2026-09-29; the lines of those still running follow the picture as each finishes.
@@ -14889,7 +14913,7 @@ internal sealed partial class ChatScreen
     /// message). A cancelled or failed compact leaves the history as it was.
     /// </summary>
     /// <param name="mode">The way to compact (2026-11-29, Item #31: <c>/usage</c>' prune rows pass <see cref="CompactMode.Prune"/>); null
-    /// reads *LLM compact mode*.</param>
+    /// reads *Model › Compact end-turn*.</param>
     private async Task CompactAsync(string? focus, int? autoPercent, CancellationToken cancellationToken, CompactMode? mode = null, PruneScope? scope = null)
     {
         if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false) || _session.Assistant is not { } assistant)
@@ -14964,7 +14988,7 @@ internal sealed partial class ChatScreen
             _transcript.Notice(notice);
             if (effective.LlmCompactShowSummary)
             {
-                // LLM compact show summary (2026-09-21): what the compact did, dim under its notice —
+                // Model › Compact show summary (2026-09-21): what the compact did, dim under its notice —
                 // the summary's lines, or one line per pruned result. The log keeps the notice alone.
                 foreach (string line in CompactionText.DetailLines(result))
                 {
@@ -15127,7 +15151,7 @@ internal sealed partial class ChatScreen
     /// shape (<see cref="ThumbnailSize.Fit"/> with the flow's rows, <see cref="ScreenPane.FlowRow"/>, reserved too), so the aspect is
     /// kept and the banner stays. Behind <see cref="AppSettingsData.WelcomeSplashMode"/> and the pane;
     /// nothing without a picture source (headless, tests that pass none) or a picture the codecs
-    /// refuse (logged at Trace by the loader). <c>Transcript thumbnails</c> is not consulted.
+    /// refuse (logged at Trace by the loader). <c>Chat › Show thumbnails</c> is not consulted.
     /// <paramref name="force"/> is <c>/splash</c>'s (later on 2026-09-19, the user's ask): the
     /// picture whatever <c>Welcome splash</c> says, and the arrows walk it whatever it says too
     /// (<see cref="CycleSplash"/> reads <c>_splashForced</c>). Since 2026-09-24 <c>Welcome splash</c> is
@@ -15810,7 +15834,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// After a chosen container's connect (2026-10-03, the user's ask): the one model it serves
-    /// (<see cref="LlmSession.DockerServedModel"/>) saved as <c>LLM model</c>, so the setting names it rather than reading
+    /// (<see cref="LlmSession.DockerServedModel"/>) saved as <c>Model › Model ID</c>, so the setting names it rather than reading
     /// <c>(first listed)</c>. Rewritten at every connect, so a container made again with another image puts its own in. Not
     /// when the saved URL is not a container's, nor under a flag or variable for the URL or the model (what they name wins
     /// and is never saved over), nor when the saved id already is it. Silent but for the log line: the report names the
@@ -16230,7 +16254,7 @@ internal sealed partial class ChatScreen
     /// <c>/server</c>: the local ports (and the endpoint in use, when it sits elsewhere) probed
     /// under a spinner, a pick from the ones that answered — or <c>/server &lt;url&gt;</c>, one URL
     /// probed and taken even when it does not answer, the configured-URL contract — saved as the
-    /// LLM URL (the model id cleared when the server changed), then the model picker over the
+    /// Model › Server (the model id cleared when the server changed), then the model picker over the
     /// list the probe already holds, then the reasoning picker (2026-09-21, the user's call: a
     /// server switch sets URL, model and effort in one pass; ESC keeps the level, and it is offered
     /// whether or not the model step picked, like the model menu itself), then ONE reconnect that
@@ -16877,7 +16901,7 @@ internal sealed partial class ChatScreen
             ReconcileWebUi();
         }
 
-        // The avatar changed (2026-10-10), or Session tab title or Session show name (2026-12-07): the title wears it at once; unchanged, nothing set.
+        // The avatar changed (2026-10-10), or Sessions › Tab title or Sessions › Show name (2026-12-07): the title wears it at once; unchanged, nothing set.
         // Off the pane's lock this would write mid-frame on a Mac (2026-12-08, review fix #8): with the pane on its tick picks the change up.
         SyncWindowTitleWithoutPane();
 
@@ -16899,7 +16923,7 @@ internal sealed partial class ChatScreen
 
         if (changes.HasFlag(SettingsChanges.Theme))
         {
-            // After the conversation switch (2026-11-16): the repaint keeps the conversation, so a pane that flipped LLM offer tools too
+            // After the conversation switch (2026-11-16): the repaint keeps the conversation, so a pane that flipped Model › Offer tools too
             // clears the history first, then the screen is drawn once in the new colours. During a run only the theme is put in force; during an
             // automation loop it is said too, and never repainted (InAutomationLoop).
             if (InAutomationLoop)
@@ -17232,12 +17256,6 @@ internal sealed partial class ChatScreen
                 await HandleSessionAsync(RenameAsSessionArgs(args), cancellationToken).ConfigureAwait(false);
                 return false;
 
-            case SlashCommand.Sys:
-                // /sys persona|operata|vocalia [reset] (2026-10-09, the user's ask: /persona, /operata and /vocalia folded in; copy <profile> [force] until 2026-10-10, /profile push|pull persona since).
-                // A bare /sys is its usage error since 2026-11-07 (the user's ask): its pane's tabs are /usage's now.
-                await HandleSysFileAsync(args, cancellationToken).ConfigureAwait(false);
-                return false;
-
             case SlashCommand.Profile:
                 await HandleProfileAsync(args, cancellationToken).ConfigureAwait(false);
                 return false;
@@ -17489,6 +17507,12 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Window:
                 _transcript.Notice(WindowNotice(_pane.Profile.Width, _pane.Profile.Height));
+                return false;
+
+            case SlashCommand.Usage when UsageText.IsPromptFileWord(args):
+                // /usage persona|operata|vocalia [reset] (2026-12-12, the user's ask: /sys folded into /usage, no alias; /sys's since 2026-10-09, when
+                // /persona, /operata and /vocalia folded in; copy <profile> [force] until 2026-10-10, /profile push|pull persona since).
+                await HandlePromptFilesAsync(args, cancellationToken).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Usage when UsageText.IsSysprompt(args):
@@ -18298,6 +18322,7 @@ internal sealed partial class ChatScreen
         await AskKeyAfterConnectAsync(cancellationToken).ConfigureAwait(false);   // as at the start (review #50)
         await ConnectVoiceAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
         await ConnectMcpAsync(cancellationToken, grace: SetupGrace).ConfigureAwait(false);
+        _ = _session.Embedded?.ReadLayoutsAheadAsync(cancellationToken);   // as at the start (2026-12-12): the new profile's setup may list other models
         // The Web UI as the new profile says (2026-10-14): its port, its reach, its token — a phone signed in to the old one signs in again.
         ReconcileWebUi();
         ReportTimers();
@@ -19116,7 +19141,7 @@ internal sealed partial class ChatScreen
                 int next = last is null ? 0 : BotChat.NextSpeaker(cast.Count, last, _random, BotChat.Addressed(lines, castNames), away);
                 var bot = cast[next];
                 var others = castNames.Where((name, i) => !away.Contains(i) && !Profiles.NameEquals(name, bot.Name)).ToList();
-                // Read per turn: a /tts or Transcript markdown switch mid-chat holds from the next reply.
+                // Read per turn: a /tts or Chat › Show markdown switch mid-chat holds from the next reply.
                 effective = _effective();
                 // Where this bot speaks (2026-11-13, Design 2b): a page-started chat on its page while that page's 🔊 is on, else the PC's rule.
                 var botVoice = BotVoiceTarget(effective);
@@ -19587,7 +19612,7 @@ internal sealed partial class ChatScreen
     /// <see cref="BotLimitedToolNames"/> holds (the eight groups since 2026-10-22, the user's ask; <c>Botchat tools enabled</c>, every
     /// tool a main-chat turn would offer, went the same day), each only while the main chat would offer it (<see cref="TurnInputs"/>
     /// through <see cref="ComposeTurnTools"/>: the switches, the <c>/tools</c> list, the panes). While the main chat plans, plan
-    /// mode's read-only narrowing without <c>present_plan</c>. Null with none ticked, <c>LLM offer tools</c> off, or nothing left.
+    /// mode's read-only narrowing without <c>present_plan</c>. Null with none ticked, <c>Model › Offer tools</c> off, or nothing left.
     /// </summary>
     private TurnToolSet? BotGeneralTools(AppSettingsData effective)
     {
@@ -19664,7 +19689,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// Whether <c>/botchat</c> may have pictures at all (later on 2026-09-27, the user's call: its workflows are any installed
     /// ones, so <see cref="ComfyOffered"/>'s offered-workflow test no longer applies): <c>ComfyUI tools</c> on and an http(s)
-    /// <c>ComfyUI URL</c>. Whether a picture can be made is <see cref="BotWorkflows"/>'s to say.
+    /// <c>ComfyUI › URL</c>. Whether a picture can be made is <see cref="BotWorkflows"/>'s to say.
     /// </summary>
     private static bool BotComfyReady(AppSettingsData effective) => effective.ComfyTools && ComfyStudio.ServerOf(effective) is not null;
 
@@ -20065,7 +20090,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// One app picture in the transcript (2026-09-25), <see cref="HandleImagineAsync"/>'s tail: a failure as an error, else the
     /// result lines, the strip, the picture. <paramref name="late"/> (drawn after later lines, <c>Botchat image async</c>) heads it
-    /// with <see cref="BotChat.PictureNotice"/>, whose reply it pictures. Drawn at <c>Transcript thumbnails</c> (none under <c>off</c>) (later on
+    /// with <see cref="BotChat.PictureNotice"/>, whose reply it pictures. Drawn at <c>Chat › Show thumbnails</c> (none under <c>off</c>) (later on
     /// 2026-09-25, the user's report: <see cref="ShowPictures"/>, <c>/imagine</c>'s drawer, filled the window whatever the
     /// setting said), as a bot's own <c>generate_image</c> result is; <c>fullsize</c> is the window's box. With <c>Show image
     /// thumbnails</c> off (2026-09-28, the user's report: botchat drew its pictures whatever the toggle said) the transcript gets
@@ -20091,7 +20116,7 @@ internal sealed partial class ChatScreen
         AddToPictureStrip(generation.Images);
         if (ThumbnailSize.Resolve(_effective(), WindowBox()) is not { } box)
         {
-            WebOnlyPictures(generation.Images, sandbox: true);   // Transcript thumbnails off
+            WebOnlyPictures(generation.Images, sandbox: true);   // Chat › Show thumbnails off
             return;
         }
 
@@ -20766,7 +20791,7 @@ internal sealed partial class ChatScreen
         using var discard = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var finish = new CancellationTokenSource();
         using var stop = new CancellationTokenSource();
-        using var videoHeld = _videoPause?.Hold();   // YouTube while speaking (2026-10-05): the microphone does not hear the video
+        using var videoHeld = _videoPause?.Hold();   // YouTube › While speaking (2026-10-05): the microphone does not hear the video
         if (requestSpoken)
         {
             finish.Cancel();
@@ -21049,7 +21074,7 @@ internal sealed partial class ChatScreen
         _tailInterrupt = armed;
 
         // The pictures under the user's line, before the spinner (nothing writes while it runs);
-        // with Transcript thumbnails off nothing is even decoded. Read once: a picture a
+        // with Chat › Show thumbnails off nothing is even decoded. Read once: a picture a
         // tool fetches mid-turn is drawn (or not, under off) at the same size.
         ThumbnailBox? thumbnails = ThumbnailSize.Resolve(effective, WindowBox());
         // Not a /botchat turn's (2026-09-27, Botchat vision enabled): its pictures were drawn when they were made.
@@ -21420,7 +21445,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The turn into the store: the session row begun at the first completed turn (the first line
     /// its title, the connected model), the turn appended, the history saved whole. Under
-    /// <c>Session naming mode</c> = <c>model-written</c> the first turn also starts the title request
+    /// <c>Sessions › Naming mode</c> = <c>model-written</c> the first turn also starts the title request
     /// (<see cref="StartTitling"/>). Nothing while <c>Session logging</c> is off — a session begun
     /// earlier is left as it was.
     /// </summary>
@@ -21580,7 +21605,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Pictures the PC does not draw offered to the Web UI's page alone (later on 2026-10-14, the user's call: always offered, even with
-    /// <c>Transcript thumbnails</c> <c>off</c>): each registered web-only, the feed's entry written, nothing at the PC. An attached PDF is skipped.
+    /// <c>Chat › Show thumbnails</c> <c>off</c>): each registered web-only, the feed's entry written, nothing at the PC. An attached PDF is skipped.
     /// </summary>
     private void WebOnlyPictures(IReadOnlyList<ImageAttachment>? images, bool sandbox)
     {
@@ -21598,8 +21623,8 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The pictures ComfyUI made (a <c>generate_image</c> result, an <c>/imagine</c>) into the strip over the input line,
     /// in the order they came, so the last one lands leftmost; each registered for a double-click as the transcript's are.
-    /// Kept whatever <c>ComfyUI picture strip</c> says — the setting hides the strip, it does not stop the gathering, so a
-    /// flip back on shows the session's pictures. <c>Transcript thumbnails</c> is not consulted. Any thread.
+    /// Kept whatever <c>ComfyUI › Picture strip</c> says — the setting hides the strip, it does not stop the gathering, so a
+    /// flip back on shows the session's pictures. <c>Chat › Show thumbnails</c> is not consulted. Any thread.
     /// Each goes in by its file's creation time (2026-10-04, the user's report: a <c>Botchat image async</c> picture drawn
     /// late landed left of later ones, out of the viewer's order); a file not found or not read has no time and goes by when it
     /// came, just newer than the picture added before it (<see cref="PictureFileStamp"/>, <see cref="PictureStrip.Add"/>).
@@ -21648,7 +21673,7 @@ internal sealed partial class ChatScreen
     /// A click on the × at the right of the strip's rule (2026-09-28, the user's ask): the strip put away until the upper
     /// rule's 🎞️ or a new chat (<see cref="PictureStrip.Close"/>; later pictures are gathered into it
     /// unseen since 2026-10-10) and the pane at once.
-    /// <c>ComfyUI picture strip</c> is not touched — it is the way to keep the strip closed for good. Any thread.
+    /// <c>ComfyUI › Picture strip</c> is not touched — it is the way to keep the strip closed for good. Any thread.
     /// </summary>
     private void ClosePictureStrip()
     {
@@ -21724,7 +21749,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The strip's highlighted picture shown in an open viewer (2026-09-28), after the strip's arrows or a click on a tile:
     /// only a picture with a file of its own; nothing with the highlight let go or without a viewer. The viewer takes it
-    /// only on its own folder and never comes forward. Always, since later that day: the <c>ComfyUI picture strip sync</c>
+    /// only on its own folder and never comes forward. Always, since later that day: the <c>ComfyUI › Picture strip sync</c>
     /// setting that chose between this, the viewer's keys alone and neither went (the user's call: "use the both-ways
     /// functionality always").
     /// </summary>
@@ -22032,7 +22057,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <param name="thumbnails">The thumbnail box, read once at the turn's start (null with <c>Transcript thumbnails</c> <c>off</c>): the pictures a tool fetched are drawn under its 🛠️ line the way sent ones are drawn under the user's.</param>
+    /// <param name="thumbnails">The thumbnail box, read once at the turn's start (null with <c>Chat › Show thumbnails</c> <c>off</c>): the pictures a tool fetched are drawn under its 🛠️ line the way sent ones are drawn under the user's.</param>
     private void Render(TurnEvent evt, SpeechOutput? speaker, StringBuilder reply, ChatLog.ThoughtTrail thoughts, ThumbnailBox? thumbnails)
     {
         if (evt is TurnEvent.ToolCall counted)
@@ -22185,7 +22210,7 @@ internal sealed partial class ChatScreen
 
                 break;
             case TurnEvent.ToolResult result when string.Equals(result.Name, GenerateImageTool.ToolName, StringComparison.Ordinal):
-                // The picture's line, then — with ComfyUI show prompts on (later still on 2026-09-24) — what was sent, in full.
+                // The picture's line, then — with ComfyUI › Show prompts on (later still on 2026-09-24) — what was sent, in full.
                 // The time on the picture's line alone (2026-11-02): one of the slowest tools.
                 string? head = time;
                 ComfyLines(result.Text, line =>
@@ -22309,7 +22334,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The mid-turn guard summarised (2026-09-28, <c>LLM tool compact type: compact</c>): billed and shown the way the
     /// automatic compact is (<see cref="CompactAsync"/>) — the summariser's request on the tally, the notice, the detail
-    /// under it with <c>LLM compact show summary</c>, the store following the rewritten history — while the turn runs on.
+    /// under it with <c>Model › Compact show summary</c>, the store following the rewritten history — while the turn runs on.
     /// Since 2026-11-09 also the guard's prune of the older turns (after a too-long answer, and past the ceiling since 2026-11-10): no usage
     /// to bill, and the tally left alone (2026-11-10, review P8-3: a request always follows, whose usage sets the context figure afresh, and
     /// when none does the figure from before stays, so the next message's auto compact fires), the automatic prune's line.
@@ -22342,7 +22367,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The pictures a tool fetched or made, drawn under its line (null <paramref name="thumbnails"/> with <c>Transcript thumbnails</c> <c>off</c>).</summary>
+    /// <summary>The pictures a tool fetched or made, drawn under its line (null <paramref name="thumbnails"/> with <c>Chat › Show thumbnails</c> <c>off</c>).</summary>
     private void ToolThumbnails(TurnEvent.ToolResult result, ThumbnailBox? thumbnails)
     {
         if (thumbnails is { } box && result.Images is { Count: > 0 } fetched)
@@ -22359,7 +22384,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A generation's result on the transcript (later still on 2026-09-24): the picture's line through <paramref name="head"/>,
-    /// then, with <c>ComfyUI show prompts</c> on, the <c>prompt:</c> and <c>negative:</c> lines whole (<see cref="TranscriptRenderer.ToolDetail"/>).
+    /// then, with <c>ComfyUI › Show prompts</c> on, the <c>prompt:</c> and <c>negative:</c> lines whole (<see cref="TranscriptRenderer.ToolDetail"/>).
     /// </summary>
     private void ComfyLines(string result, Action<string> head)
     {

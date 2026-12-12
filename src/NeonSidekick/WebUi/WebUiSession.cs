@@ -181,7 +181,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary>The strip's key now, cheap and with no file read (the setting, the strip's version, whether it is empty); null: no strip at all.</summary>
     public Func<string>? StripKey { get; set; }
 
-    /// <summary>The strip as the page's drawer shows it, or null while <i>ComfyUI picture strip</i> is off or it is empty.</summary>
+    /// <summary>The strip as the page's drawer shows it, or null while <i>ComfyUI › Picture strip</i> is off or it is empty.</summary>
     public Func<WebStrip?>? StripView { get; set; }
 
     /// <summary>Whether the strip holds picture <paramref name="id"/> (thread-safe).</summary>
@@ -441,7 +441,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     public WebEntry? Entry(long seq) => Feed.EntryOf(seq, (Func<string, string, string>)WebUiMarkdown.ToHtml);
 
-    /// <summary>Whether the pages wear the profile's theme (2026-10-15, <i>Web UI profile theme</i>, read per request); null: they do.</summary>
+    /// <summary>Whether the pages wear the profile's theme (2026-10-15, <i>Web UI › Profile theme</i>, read per request); null: they do.</summary>
     public Func<bool>? ProfileTheme { get; set; }
 
     public string ThemeCss() => WebTheme.Css(UI.Theme.Current, ProfileTheme?.Invoke() ?? true);
@@ -1412,7 +1412,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
             ExpireHeld();   // 2026-11-16, #39: the phone's unsent uploads let go after their time
             PublishState();
             PublishStatus();
-            // A flip of ComfyUI picture strip changes nothing in the strip itself: the tick reads its key (free when nothing changed).
+            // A flip of ComfyUI › Picture strip changes nothing in the strip itself: the tick reads its key (free when nothing changed).
             PublishStrip();
         }
         catch (Exception e) when (e is not OutOfMemoryException)

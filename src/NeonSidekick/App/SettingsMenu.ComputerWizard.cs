@@ -35,7 +35,7 @@ internal sealed record ComputerWizardSpec<TConfig>(
     where TConfig : ComputerConfig, new();
 
 /// <summary>
-/// The wizard behind Edit in <c>Service computers</c> and <c>Task computers</c> (2026-10-15, the admin-tools plan: the event-log wizard made one wizard
+/// The wizard behind Edit in <c>Services › Computers</c> and <c>Tasks › Computers</c> (2026-10-15, the admin-tools plan: the event-log wizard made one wizard
 /// over a <see cref="ComputerWizardSpec{TConfig}"/>): one page per choice — which file, the name, the host, the sign-in, the account, its
 /// store, the password, the access, the visible list, and under <c>readwrite</c> the control list, the allowed actions and the family's guard —
 /// then the detail and the description; a summary that tests the unsaved draft and saves it. <c>local</c> (this PC) is listed whether a file
@@ -543,7 +543,7 @@ internal sealed partial class SettingsMenu
 
     private Task<int?> ComputerWizardPickAsync<TConfig>(ComputerWizardSpec<TConfig> spec, string question, IReadOnlyList<string> choices, int cursor, CancellationToken cancellationToken) where TConfig : ComputerConfig, new()
     {
-        var page = new MenuPage(Crumb(FieldName(spec.OfferedField)), choices.Select(Markup.Escape).ToList(), PickKeys) { Caption = question };
+        var page = new MenuPage(Crumb(QualifiedName(spec.OfferedField)), choices.Select(Markup.Escape).ToList(), PickKeys) { Caption = question };
         if (!_pane.Enabled)
         {
             Flow.Notice(question);
@@ -560,7 +560,7 @@ internal sealed partial class SettingsMenu
             InputResult result;
             if (_pane.Enabled)
             {
-                var page = new MenuPage(Crumb(FieldName(spec.OfferedField)), ComputerWizardRows(spec, draft), EditKeys) { Caption = question };
+                var page = new MenuPage(Crumb(QualifiedName(spec.OfferedField)), ComputerWizardRows(spec, draft), EditKeys) { Caption = question };
                 result = await _pane.EditAsync(page, (int)step, _input, initial, allowEmpty, cancellationToken, mask).ConfigureAwait(false);
             }
             else
@@ -602,7 +602,7 @@ internal sealed partial class SettingsMenu
             }
 
             var rows = ruled.Rows;
-            var page = new MenuPage(Crumb(FieldName(spec.OfferedField)), rows, PickKeys) { Headings = ruled.Headings, Caption = ComputerWizardSummaryCaption };
+            var page = new MenuPage(Crumb(QualifiedName(spec.OfferedField)), rows, PickKeys) { Headings = ruled.Headings, Caption = ComputerWizardSummaryCaption };
             if (!_pane.Enabled)
             {
                 Flow.Notice(ComputerWizardSummaryCaption);

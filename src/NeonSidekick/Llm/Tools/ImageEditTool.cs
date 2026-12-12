@@ -14,10 +14,10 @@ namespace NeonSidekick.Llm.Tools;
 /// step in one pass through <see cref="ImageEditor"/> — crop, resize, rotate in quarter turns, flip, a colour filter and
 /// adjustments, blur, sharpen, a border — then one encode into PNG, JPEG, GIF, BMP, TIFF, or JPEG XL/HEIF where Windows has
 /// them. The arguments are flat (a small local model handles that better than nested objects). The picture lands beside the
-/// source (or in <c>Image edit output folder</c>) as <c>photo-edited.png</c>, or <c>photo.png</c> for a bare conversion, a
+/// source (or in <c>Image › Edit output</c>) as <c>photo-edited.png</c>, or <c>photo.png</c> for a bare conversion, a
 /// <c>-2</c> on a clash; never over a file without <c>overwrite</c>. A file tool: <c>File tools</c> rules it, no confirm (a
 /// sandbox write, as <c>write_file</c>'s), not in plan mode. <c>view: true</c> attaches the result as <c>view_image</c> would.
-/// Under <c>Image edit mode</c> <c>overwrite-original</c> (later on 2026-10-04, the user's call: the setting rules the picture
+/// Under <c>Image › Edit mode</c> <c>overwrite-original</c> (later on 2026-10-04, the user's call: the setting rules the picture
 /// windows' menu and this tool alike) a call with no <c>to</c> replaces the source instead, a format change writing
 /// <c>photo.jpg</c> beside it and deleting <c>photo.png</c>; the description says so while the mode is on. A call that asks for
 /// nothing but <c>metadata: none</c> on a JPEG, PNG, WebP or GIF (2026-10-05, the user's ask) is a lossless strip through
@@ -118,7 +118,7 @@ public sealed class ImageEditTool : FileTool
 
     /// <param name="images">
     /// The profile's images folder (2026-10-09): a picture there is read by its full path, and its edit written beside it (or wherever
-    /// <c>to</c> says, or into <c>Image edit output folder</c>, a folder under this one since 2026-10-10); null = the working directory alone,
+    /// <c>to</c> says, or into <c>Image › Edit output</c>, a folder under this one since 2026-10-10); null = the working directory alone,
     /// the output folder then under it as before.
     /// </param>
     /// <param name="favorites">The loaded profile's picture favorites (2026-11-29): a conversion that replaces its source moves the source's mark
@@ -135,7 +135,7 @@ public sealed class ImageEditTool : FileTool
 
     public override string Description => DescriptionFor(_effective());
 
-    /// <summary><see cref="DescriptionText"/>, and <see cref="ImageText.OverwriteModeSentence"/> after it while <c>Image edit mode</c> is <c>overwrite-original</c> (later on 2026-10-04). Pure.</summary>
+    /// <summary><see cref="DescriptionText"/>, and <see cref="ImageText.OverwriteModeSentence"/> after it while <c>Image › Edit mode</c> is <c>overwrite-original</c> (later on 2026-10-04). Pure.</summary>
     public static string DescriptionFor(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -155,7 +155,7 @@ public sealed class ImageEditTool : FileTool
     public override JsonElement JsonSchema => Schema;
 
     /// <summary>
-    /// Where an edit with no <c>to</c> goes when <c>Image edit output folder</c> names a folder (2026-10-10, the user's ask): under the profile's
+    /// Where an edit with no <c>to</c> goes when <c>Image › Edit output</c> names a folder (2026-10-10, the user's ask): under the profile's
     /// images folder, <paramref name="imagesRoot"/>, as a full path the tools reach there (the camera's, the screen's and the pasted pictures'
     /// shape); under the working directory, relative, without one (the folder until then). Null for an empty setting: beside the source. Pure.
     /// </summary>
@@ -170,7 +170,7 @@ public sealed class ImageEditTool : FileTool
         return imagesRoot is null ? folder : Path.Combine(imagesRoot, folder.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
     }
 
-    /// <summary>The quality <paramref name="effective"/> holds (<c>Image edit quality</c>), clamped. Pure.</summary>
+    /// <summary>The quality <paramref name="effective"/> holds (<c>Image › Edit quality</c>), clamped. Pure.</summary>
     public static int QualityOf(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -179,7 +179,7 @@ public sealed class ImageEditTool : FileTool
 
     /// <summary>
     /// The call's arguments as a request, or the sentence for the first that does not read. <paramref name="metadataDefault"/> is
-    /// <c>Image edit metadata</c>, used when the call gives none. <paramref name="reencodes"/> says whether an output-only argument
+    /// <c>Image › Keep metadata</c>, used when the call gives none. <paramref name="reencodes"/> says whether an output-only argument
     /// (quality, max_kb, a palette, dpi, chroma, interlace, metadata) was given, so a call with nothing else is still something to do. Pure.
     /// </summary>
     public static (ImageEditRequest? Request, bool Reencodes, string? Error) Read(AIFunctionArguments arguments, ImageMetadataPolicy metadataDefault = ImageMetadataPolicy.None)
@@ -463,8 +463,8 @@ public sealed class ImageEditTool : FileTool
             return ImageText.NothingToDo;
         }
 
-        // Image edit mode overwrite-original (later on 2026-10-04): no to, so the result takes the source's place — the same name, or
-        // a format change's name beside it with the source deleted after. Image edit output folder is not asked then.
+        // Image › Edit mode overwrite-original (later on 2026-10-04): no to, so the result takes the source's place — the same name, or
+        // a format change's name beside it with the source deleted after. Image › Edit output is not asked then.
         bool replace = to.Length == 0 && ImageWords.EditModeOf(effective.ImageEditMode) == ImageEditMode.OverwriteOriginal;
         var (target, nameError) = replace && sameFormat
             ? (read.Relative, null)

@@ -10,7 +10,7 @@ public class QueueCancelModeTests
     public void Names_ArePinned_InMenuOrder()
     {
         Assert.Equal(new[] { "hold", "drain", "empty" }, QueueCancelMode.Names);
-        Assert.Equal("empty", QueueCancelMode.Default);   // hold until 2026-09-20, the user's call
+        Assert.Equal("hold", QueueCancelMode.Default);   // hold until 2026-09-20, empty until 2026-12-12, the user's calls
         Assert.Equal(QueueCancelMode.Default, new AppSettingsData().QueueCancelMode);
     }
 
@@ -57,7 +57,7 @@ public class QueueCancelModeTests
     {
         Assert.Equal(QueueCancel.Empty, QueueCancelMode.Resolve(new AppSettingsData { QueueCancelMode = "empty" }));
         Assert.Equal(QueueCancel.Drain, QueueCancelMode.Resolve(new AppSettingsData { QueueCancelMode = "Drain" }));
-        Assert.Equal(QueueCancel.Empty, QueueCancelMode.Resolve(new AppSettingsData()));   // the default: empty since 2026-09-20
+        Assert.Equal(QueueCancel.Hold, QueueCancelMode.Resolve(new AppSettingsData()));   // the default: hold since 2026-12-12 (empty from 2026-09-20)
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class QueueCancelModeTests
         DiagnosticLog.Emitted += capture;
         try
         {
-            Assert.Equal(QueueCancel.Empty, QueueCancelMode.Resolve(new AppSettingsData { QueueCancelMode = "keep" }));
+            Assert.Equal(QueueCancel.Hold, QueueCancelMode.Resolve(new AppSettingsData { QueueCancelMode = "keep" }));
         }
         finally
         {
@@ -76,6 +76,6 @@ public class QueueCancelModeTests
         }
 
         var warning = Assert.Single(warnings);
-        Assert.Contains("QueueCancelMode='keep' is not one of hold, drain, empty. Using empty.", warning.Message);
+        Assert.Contains("QueueCancelMode='keep' is not one of hold, drain, empty. Using hold.", warning.Message);
     }
 }

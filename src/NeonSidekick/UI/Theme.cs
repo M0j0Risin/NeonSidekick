@@ -239,7 +239,7 @@ public static class Theme
     /// <summary>The ghost text on the empty input row (<c>Type a message, or /help · /settings · /tools · /usage</c>): a step dimmer than the hint row (the user's call, 2026-09-14), never the user's colour.</summary>
     public static Style Placeholder => s_current[ThemeStyleSlot.Placeholder];
 
-    // ── The styled transcript (UI/Markdown, `Transcript markdown`) ──────────
+    // ── The styled transcript (UI/Markdown, `Chat › Show markdown`) ──────────
     /// <summary>Bold text in a reply (<c>**bold**</c>): the body colour, bold — emphasis, not a colour change.</summary>
     public static Style MarkdownBold => s_current[ThemeStyleSlot.MarkdownBold];
     /// <summary>Italic text in a reply (<c>*italic*</c>).</summary>

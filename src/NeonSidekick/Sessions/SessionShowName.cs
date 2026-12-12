@@ -3,7 +3,7 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Sessions;
 
-/// <summary>Which session names the rule above the input row shows (<c>Session show name</c>, 2026-09-18).</summary>
+/// <summary>Which session names the rule above the input row shows (<c>Sessions › Show name</c>, 2026-09-18).</summary>
 public enum SessionNameDisplay
 {
     /// <summary>Whatever title the store holds: the first line, then the model's slug in its place.</summary>

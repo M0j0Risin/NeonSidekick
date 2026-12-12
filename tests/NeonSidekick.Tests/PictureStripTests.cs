@@ -104,7 +104,7 @@ public partial class PictureStripTests : IDisposable
         Assert.Equal([0, 1, 2, 2, 1, 0, -1, 0], seen);
     }
 
-    /// <summary>The viewer's keys (2026-09-28, ComfyUI picture strip sync): the newest tile with a matching id highlighted; a miss changes nothing.</summary>
+    /// <summary>The viewer's keys (2026-09-28, ComfyUI › Picture strip sync): the newest tile with a matching id highlighted; a miss changes nothing.</summary>
     [Fact]
     public void Highlight_TakesTheNewestMatch_AndAMissKeepsTheHighlight()
     {

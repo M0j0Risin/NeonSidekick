@@ -62,16 +62,16 @@ public partial class ToolsMenuTests
         Assert.Equal(" offered", SettingsMenu.OfferedSuffix);
 
         // Each family's "set it with …" names the manager's Edit, under the row's own label.
-        Assert.Equal(SqlText.EditRow, "Edit in " + SettingsMenu.FieldName(SettingsField.SqlConnectionsOffered));
-        Assert.Equal(NeonSidekick.Oracle.OracleText.EditRow, "Edit in " + SettingsMenu.FieldName(SettingsField.OracleConnectionsOffered));
-        Assert.Equal(NeonSidekick.MySql.MySqlText.EditRow, "Edit in " + SettingsMenu.FieldName(SettingsField.MySqlConnectionsOffered));
-        Assert.Equal(NeonSidekick.Postgres.PostgresText.EditRow, "Edit in " + SettingsMenu.FieldName(SettingsField.PostgresConnectionsOffered));
-        Assert.Equal(NeonSidekick.Unc.UncText.EditRow, "Edit in " + SettingsMenu.FieldName(SettingsField.UncSharesOffered));
-        Assert.Equal(EventLogText.EditRow, "Edit in " + SettingsMenu.FieldName(SettingsField.EventLogComputersOffered));
-        Assert.Equal(NeonSidekick.ActiveDirectory.DirectoryText.EditRow, "Edit in " + SettingsMenu.FieldName(SettingsField.DirectoryDomainsOffered));
-        Assert.Equal(NeonSidekick.Services.ServiceConfigFile.Family.Info.EditRow, "Edit in " + SettingsMenu.FieldName(SettingsField.ServiceComputersOffered));
-        Assert.Equal(NeonSidekick.Tasks.TaskConfigFile.Family.Info.EditRow, "Edit in " + SettingsMenu.FieldName(SettingsField.TaskComputersOffered));
-        Assert.Equal(SettingsMenu.FieldName(SettingsField.ServiceComputersOffered), NeonSidekick.Services.ServiceConfigFile.Family.Info.OfferedSetting);
+        Assert.Equal(SqlText.EditRow, "Edit in " + SettingsMenu.QualifiedName(SettingsField.SqlConnectionsOffered));
+        Assert.Equal(NeonSidekick.Oracle.OracleText.EditRow, "Edit in " + SettingsMenu.QualifiedName(SettingsField.OracleConnectionsOffered));
+        Assert.Equal(NeonSidekick.MySql.MySqlText.EditRow, "Edit in " + SettingsMenu.QualifiedName(SettingsField.MySqlConnectionsOffered));
+        Assert.Equal(NeonSidekick.Postgres.PostgresText.EditRow, "Edit in " + SettingsMenu.QualifiedName(SettingsField.PostgresConnectionsOffered));
+        Assert.Equal(NeonSidekick.Unc.UncText.EditRow, "Edit in " + SettingsMenu.QualifiedName(SettingsField.UncSharesOffered));
+        Assert.Equal(EventLogText.EditRow, "Edit in " + SettingsMenu.QualifiedName(SettingsField.EventLogComputersOffered));
+        Assert.Equal(NeonSidekick.ActiveDirectory.DirectoryText.EditRow, "Edit in " + SettingsMenu.QualifiedName(SettingsField.DirectoryDomainsOffered));
+        Assert.Equal(NeonSidekick.Services.ServiceConfigFile.Family.Info.EditRow, "Edit in " + SettingsMenu.QualifiedName(SettingsField.ServiceComputersOffered));
+        Assert.Equal(NeonSidekick.Tasks.TaskConfigFile.Family.Info.EditRow, "Edit in " + SettingsMenu.QualifiedName(SettingsField.TaskComputersOffered));
+        Assert.Equal(SettingsMenu.QualifiedName(SettingsField.ServiceComputersOffered), NeonSidekick.Services.ServiceConfigFile.Family.Info.OfferedSetting);
     }
 
     /// <summary>The list: + New, the entries of both files A to Z with their scope, then the refused ones under Skipped with their reason.</summary>

@@ -24,7 +24,7 @@ public enum TimerLoop
 }
 
 /// <summary>
-/// The setting <c>Timer command priority</c> (2026-11-29, the user's ask and pick: a timer's prompt may bypass the queue or join it), the
+/// The setting <c>Timers › Command priority</c> (2026-11-29, the user's ask and pick: a timer's prompt may bypass the queue or join it), the
 /// <see cref="App.QueueCancelMode"/> shape: the words, their enum, and <see cref="Resolve"/>, the one place the saved string becomes the enum.
 /// </summary>
 public static class TimerCommandPriority
@@ -81,7 +81,7 @@ public static class TimerCommandPriority
 }
 
 /// <summary>
-/// The setting <c>Timer loop priority</c> (2026-11-29, the user's pick: a timer's prompt during a run waits for the run or pauses it, a
+/// The setting <c>Timers › Loop priority</c> (2026-11-29, the user's pick: a timer's prompt during a run waits for the run or pauses it, a
 /// <c>/loop</c> included), shaped as <see cref="TimerCommandPriority"/>.
 /// </summary>
 public static class TimerLoopPriority

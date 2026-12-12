@@ -1,7 +1,7 @@
 namespace NeonSidekick.EventLog;
 
 /// <summary>
-/// How far one read may go (2026-10-15): the detail it is read under, the most events it looks at (<c>Event log scan limit</c>, a quarter
+/// How far one read may go (2026-10-15): the detail it is read under, the most events it looks at (<c>EventLog › Scan limit</c>, a quarter
 /// of it for a remote computer), the wall-clock budget, and the clock both are measured by.
 /// </summary>
 public sealed record EventScan(bool Redacted, int ScanLimit, TimeSpan Budget, TimeProvider Time)

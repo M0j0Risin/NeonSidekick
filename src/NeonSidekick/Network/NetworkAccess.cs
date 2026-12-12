@@ -56,7 +56,7 @@ public sealed class NetworkAccess
     /// <c>net_http</c>'s handler for one judged hop (2026-11-16, #15): <see cref="HttpProbe.Handler"/> when null, a stub in the tests.
     /// </param>
     /// <param name="identity">
-    /// The browser <c>net_http</c>'s <c>browser: true</c> speaks as (2026-11-16, #15: <c>web_fetch</c>'s, found from <i>Web browser path</i>);
+    /// The browser <c>net_http</c>'s <c>browser: true</c> speaks as (2026-11-16, #15: <c>web_fetch</c>'s, found from <i>Web › Browser path</i>);
     /// <see cref="Web.BrowserIdentity.Fallback"/> when null.
     /// </param>
     public NetworkAccess(Func<AppSettingsData> effective, IPinger? pinger, TimeProvider time, Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null,

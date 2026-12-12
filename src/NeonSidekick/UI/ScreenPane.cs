@@ -1095,7 +1095,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>
-    /// The token tally the busy row draws after the spinner's label (2026-09-25, <c>LLM mid-turn usage</c>): the pane draws
+    /// The token tally the busy row draws after the spinner's label (2026-09-25, <c>Model › Mid-turn usage</c>): the pane draws
     /// this one itself (<see cref="BusyRow(string, TimeSpan, string, string, string)"/>), re-read on every tick so a live
     /// estimate moves with the spinner; nothing under an overlay's hint or the scroll's, as the standing row's tally. Its
     /// cells join the spinner's in <see cref="HintZone.Usage"/>. Empty = the row as before.
@@ -9646,7 +9646,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     public Action? OverlayResized { get; set; }
 
     /// <summary>
-    /// Run on each tick while the pane is drawn and not batched or modal (2026-12-07, <c>Session tab title</c>): the screen sets the terminal
+    /// Run on each tick while the pane is drawn and not batched or modal (2026-12-07, <c>Sessions › Tab title</c>): the screen sets the terminal
     /// tab's title again when its text moved (a rename, the model's title, a botchat's cast). Under the pane's lock; must not block.
     /// </summary>
     public Action? TitleSync { get; set; }
@@ -9675,7 +9675,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             // The address under the pointer (2026-11-01): worked out before the branches, so whichever draws the bars draws it.
             LinkHintLocked();
 
-            // The terminal tab's title follows the session's name (2026-12-07, Session tab title): asked here, inside the pane's lock, so a
+            // The terminal tab's title follows the session's name (2026-12-07, Sessions › Tab title): asked here, inside the pane's lock, so a
             // title written as an escape never lands between two writes of a frame.
             TitleSync?.Invoke();
 

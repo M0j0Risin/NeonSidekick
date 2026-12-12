@@ -279,7 +279,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickAdvisorContextAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = AdvisorContextMode.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.AdvisorContext)), names.Select(AdvisorContextLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.AdvisorContext)), names.Select(AdvisorContextLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.AdvisorContext.Trim().ToLowerInvariant())), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -295,7 +295,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickAdvisorEmbeddedAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = App.BotChatMultiEmbedded.Names;
-        var page = new MenuPage(Crumb(FieldName(SettingsField.AdvisorEmbedded)), names.Select(BotChatMultiEmbeddedLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.AdvisorEmbedded)), names.Select(BotChatMultiEmbeddedLabel).ToList(), PickKeys);
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.AdvisorEmbedded, StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -317,7 +317,7 @@ internal sealed partial class SettingsMenu
     {
         bool changed = false;
         int cursor = 0;
-        string title = FieldName(SettingsField.AdvisorList);
+        string title = QualifiedName(SettingsField.AdvisorList);
         while (true)
         {
             // The ones in service, then the ones switched off under an Off rule (2026-11-27, the user's ask), each A to Z; one list, so both
@@ -468,7 +468,7 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        string crumb = FieldName(SettingsField.AdvisorList);
+        string crumb = QualifiedName(SettingsField.AdvisorList);
         var page = new MenuPage(Crumb(crumb + " › " + AdvisorProfileTitle), ProfilePickerRows(names), PickKeys) { JumpNames = names };   // avatars led (2026-10-10)
         if (await PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is not { } picked)
         {

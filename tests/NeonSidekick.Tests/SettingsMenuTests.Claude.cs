@@ -13,10 +13,11 @@ namespace NeonSidekick.Tests;
 public partial class SettingsMenuTests
 {
     /// <summary>The Anthropic tab, then the row (0 the executable, 1 the server, 2 the permissions, 3 the model, 4 the effort; the headings never count) and Enter: its picker.</summary>
+    /// <summary>Opens the Claude Code rows' <paramref name="row"/> (the executable 0), under the Anthropic API's four since 2026-12-12 (the user's ask).</summary>
     private void OpenClaudeRow(int row)
     {
         GoTo(SettingsTab.Anthropic);
-        Down(row);
+        Down(row + 4);
         Push(Keys.Enter);
     }
 
@@ -24,16 +25,18 @@ public partial class SettingsMenuTests
     public void TheAnthropicTab_ClaudeCodeFirst_ThenClaudesFour_ThenTheApi()
     {
         Assert.Equal(
-            [SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
-             SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching],
+            [SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching,
+             SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort],   // the API first since 2026-12-12 (the user's ask)
             SettingsMenu.TabFields[(int)SettingsTab.Anthropic]);
         Assert.All([SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort],
             field => Assert.False(SettingsMenu.IsLlmField(field)));   // read at each /claude: no reconnect
         Assert.True(SettingsMenu.IsLlmField(SettingsField.ClaudeCodeServer));
         // The runs (later on 2026-10-10, the user's ask): what both read, the server's, /claude's, the API's.
-        Assert.Equal(["Claude Code", "Claude Code server", "/claude command", "Anthropic API"], SettingsMenu.TabSections[SettingsTab.Anthropic].Select(s => s.Title));
-        Assert.Equal([null, SettingsField.ClaudeCodeExecutable, null, null, SettingsField.ClaudeCodeServer, null, null, SettingsField.ClaudeCodePermissions],
-            SettingsMenu.TabRows((int)SettingsTab.Anthropic).Take(8));   // a gap before each heading but the first (2026-12-02)
+        // Since 2026-12-12 (the user's asks): the API first, the executable and the server one Claude Code section.
+        Assert.Equal(["Anthropic API", "Claude Code", "/claude command"], SettingsMenu.TabSections[SettingsTab.Anthropic].Select(s => s.Title));
+        Assert.Equal([null, SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching, null, null,
+                SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, null, null, SettingsField.ClaudeCodePermissions],
+            SettingsMenu.TabRows((int)SettingsTab.Anthropic).Take(12));   // a gap before each heading but the first (2026-12-02)
     }
 
     [Fact]

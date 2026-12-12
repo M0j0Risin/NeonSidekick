@@ -5,7 +5,7 @@ namespace NeonSidekick.Llm;
 
 /// <summary>
 /// The reasoning efforts a llama.cpp chat template takes (2026-12-10, the user's Qwen4 35B A3B on b13146: "reasoning_effort "medium" is not
-/// supported by the chat template, supported levels: low, high, xhigh", a 400 on every turn under <i>LLM reasoning</i> <c>medium</c>).
+/// supported by the chat template, supported levels: low, high, xhigh", a 400 on every turn under <i>Model › Reasoning</i> <c>medium</c>).
 /// llama.cpp's <c>GET /props</c> lists them under <c>chat_template_caps</c>: <c>reasoning_effort_levels</c>, lowest to highest, and
 /// <c>reasoning_effort_rejected</c>, the ones the template raises on. A rejected effort goes out as the nearest the template takes
 /// (<see cref="Snap"/>); a template that rejects nothing, or a server that doesn't say, gets the effort as asked.

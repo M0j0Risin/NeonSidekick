@@ -63,7 +63,7 @@ public sealed record MonitorState(MonitorSnapshot Topology, IReadOnlyDictionary<
 
     /// <summary>
     /// The switch of <paramref name="monitor"/> to <paramref name="code"/>, the one builder every input change takes (the pane's rows and its
-    /// Enter a code…, <c>/monitor</c> on the screen and headless, <c>monitor_input</c>): <see cref="MonitorChange.Unlisted"/> for a code it
+    /// Enter a code…, <c>/monitors</c> on the screen and headless, <c>monitor_input</c>): <see cref="MonitorChange.Unlisted"/> for a code it
     /// neither lists nor is common, and <see cref="MonitorChange.Return"/> when it is off the desktop and the code is this PC's
     /// (<see cref="PcInputOf"/>), so the switch also adds it back; <see cref="MonitorChange.ExtendsAll"/> when that Extend all also brings
     /// back another monitor off the desktop or ends a Duplicate (2026-10-27, the review).
@@ -84,7 +84,7 @@ public sealed record MonitorState(MonitorSnapshot Topology, IReadOnlyDictionary<
 /// This PC's monitors as the screen knows them (2026-10-23, the monitors plan): one per screen, every call through one
 /// <see cref="MonitorCalls"/> (one at a time, a pool thread, never the screen's), and nothing read until a front end asks — the 🖥️ chip shows
 /// nothing that changes. <see cref="State"/> is an immutable record swapped by reference, read with no lock, its <see cref="MonitorState.Version"/>
-/// the pane's watcher follows (<see cref="Changed"/>). The topology (cheap) is read when the pane opens, by <c>/monitor</c> and the tools, after a
+/// the pane's watcher follows (<see cref="Changed"/>). The topology (cheap) is read when the pane opens, by <c>/monitors</c> and the tools, after a
 /// change, and every <see cref="TopologyEvery"/> only while a <see cref="Watch"/> lease is held — refcounted, so a pane closed and opened again
 /// at once (the chip's double-click after a right-click) never has its clock stopped by the old one's late dispose; a monitor newly on the
 /// desktop then has its inputs read too. Inputs (DDC/CI, slow) are read on <see cref="ReadInputsAsync"/>: each active monitor's current input,

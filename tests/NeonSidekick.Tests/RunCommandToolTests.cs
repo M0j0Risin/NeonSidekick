@@ -143,7 +143,7 @@ public sealed class RunCommandToolTests : IDisposable
     [Fact]
     public async Task ForbiddenStrings_AreRefusedBeforeTheGate_EvenUnderYolo_TheModelNeverToldWhich()
     {
-        // Shell police forbidden (2026-10-03): case and spacing ignored, refused before the gate (yolo here, so nothing would ask anyway).
+        // Shell › Police forbidden (2026-10-03): case and spacing ignored, refused before the gate (yolo here, so nothing would ask anyway).
         _settings.ShellPoliceForbiddenStrings = ["rd /s", "format"];
         var answer = await _tool.InvokeAsync(Args(("command", "RD   /S /Q build")));
         var shown = Assert.IsType<ToolShownResult>(answer);
@@ -226,7 +226,7 @@ public sealed class RunCommandToolTests : IDisposable
     [WindowsFact]
     public async Task PreferNative_SendsALineBackToItsTool_OnceATurn_BeforeTheGate()
     {
-        // Shell prefer native tools (2026-09-26): under ask, a line a tool the turn offers covers comes back not run, and the asker is never called.
+        // Shell › Prefer native tools (2026-09-26): under ask, a line a tool the turn offers covers comes back not run, and the asker is never called.
         _settings.ShellCommandPolicy = "ask";
         _tool.BeginTurn([ReadFileTool.ToolName, SearchFilesTool.ToolName, GitStatusTool.ToolName, RunCommandTool.ToolName]);
         string back = "Not run: 'type' has a tool of its own — call read_file instead. If read_file cannot do this, say why and call run_command again with the same command; the user will be asked.";

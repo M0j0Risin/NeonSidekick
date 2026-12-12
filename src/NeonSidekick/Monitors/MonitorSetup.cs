@@ -3,7 +3,7 @@ namespace NeonSidekick.Monitors;
 /// <summary>
 /// A saved monitor setup (2026-11-30, feature idea #55, the user's design): a <see cref="Name"/>, an optional <see cref="Layout"/> and some monitors'
 /// <see cref="Inputs"/>. Applying one changes only what it holds: a setup without a layout leaves the layout be, and a monitor it doesn't hold
-/// keeps its input. An entry of <see cref="Settings.AppSettingsData.MonitorSetups"/>; <c>/monitor use</c>, the 🖥️ pane's Setups tab,
+/// keeps its input. An entry of <see cref="Settings.AppSettingsData.MonitorSetups"/>; <c>/monitors use</c>, the 🖥️ pane's Setups tab,
 /// <c>monitor_setup</c> and <see cref="Settings.AppSettingsData.MonitorProfileSetup"/> apply it through <see cref="MonitorSetups.Steps"/>.
 /// </summary>
 public sealed record MonitorSetup(string Name, MonitorSetupLayout? Layout, IReadOnlyList<MonitorSetupInput> Inputs);

@@ -11,10 +11,10 @@ namespace NeonSidekick.Tests.Fakes;
 /// (the user's calls): <c>Embedded servers enabled</c> off (the embedded scripts were written with it on) and <c>Plan gap max
 /// passes</c> 50 (the gap scripts' messages say "of 5" and run to that limit), and later that day <c>Welcome splash</c> <c>off</c>
 /// (the splash scripts were written with the picture at startup), and on 2026-11-07 (the user's call) <c>Timer tools</c> off (the scripts were
-/// written with the timers among the standing tools), and on 2026-11-30 (the user's call) <c>LLM mid-turn usage</c> <c>last-known</c> (the
-/// scripts were written with the busy row's last-known figures), and on 2026-12-05 (the user's calls) <c>Session retention (days)</c> 0
-/// (forever: the scripts' sessions were never purged), <c>Session show name</c> <c>all</c> (the scripts expect the first line on the rule)
-/// and <c>Code audit max passes</c> 5 (the audit scripts' messages say "of 5"). The fresh-profile picture is pinned by
+/// written with the timers among the standing tools), and on 2026-11-30 (the user's call) <c>Model › Mid-turn usage</c> <c>last-known</c> (the
+/// scripts were written with the busy row's last-known figures), and on 2026-12-05 (the user's calls) <c>Sessions › Retention (days)</c> 0
+/// (forever: the scripts' sessions were never purged), <c>Sessions › Show name</c> <c>all</c> (the scripts expect the first line on the rule)
+/// and <c>Plans › Code audit › Max passes</c> 5 (the audit scripts' messages say "of 5"). The fresh-profile picture is pinned by
 /// <c>AppSettingsTests.Defaults</c> and the tests that start from <c>new AppSettingsData()</c> on purpose.
 /// </summary>
 internal static class PreFlipDefaults

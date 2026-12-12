@@ -132,7 +132,7 @@ public sealed record AskReply(IReadOnlyList<AskAnswer>? Answers, string? Decline
 
 /// <summary>
 /// The caps one <c>ask_user</c> call works under (2026-09-15): the most questions per call
-/// (<c>Ask max questions</c>) and the most options per question (<c>Ask max choices per question</c>).
+/// (<c>Ask › Max questions</c>) and the most options per question (<c>Ask › Max choices per question</c>).
 /// The floor on options is the tool's own (<see cref="AskUserTool.MinOptions"/>). The schema, the
 /// description, the rule and the error sentences all quote the same pair.
 /// </summary>

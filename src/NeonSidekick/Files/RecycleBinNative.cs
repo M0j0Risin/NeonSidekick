@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 namespace NeonSidekick.Files;
 
 /// <summary>
-/// Windows' Recycle bin (later on 2026-10-15, <c>File deletes to Recycle bin</c>), on a short STA thread under <see cref="RecycleBin.Cap"/>
+/// Windows' Recycle bin (later on 2026-10-15, <c>File › Delete to Recycle bin</c>), on a short STA thread under <see cref="RecycleBin.Cap"/>
 /// (<see cref="RecycleBin.RunCapped"/>). Before the call: <see cref="RecycleBin.CheckWindows"/> (a full path, no <c>\\?\</c>, <c>MAX_PATH</c>; a UNC
 /// path has no bin) and the drive, which must be fixed (a network or removable drive has no bin). The call is <c>IFileOperation</c> with a
 /// progress sink since 2026-10-22 (review J1, <see cref="RecycleBinOperation"/>): <c>SHFileOperationW</c> deleted an item too big for the bin

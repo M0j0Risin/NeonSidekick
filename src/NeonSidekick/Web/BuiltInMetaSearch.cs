@@ -12,7 +12,7 @@ namespace NeonSidekick.Web;
 /// lives on <see cref="WebAccess"/>, unlike <see cref="SearxngSearch"/>'s one per call, because the library remembers which engines are
 /// resting after a refusal; <see cref="For"/> carries a search's settings over it. Every request goes through the app's client (<see cref="HopClientHandler"/>), so
 /// <see cref="LanPolicy"/> judges every connection, but stays out of its cookie jar (<see cref="WebHttp.NoCookiesKey"/>).
-/// A search reaches several outside services instead of one. With a <c>Web metasearch Brave API key</c> (2026-11-07, the user's ask), the
+/// A search reaches several outside services instead of one. With a <c>Web › Metasearch Brave API key</c> (2026-11-07, the user's ask), the
 /// <c>brave</c> row asks the Brave Search API (<see cref="BraveApiEngine"/>) instead of reading Brave's results page.
 /// </summary>
 public sealed class BuiltInMetaSearch
@@ -111,7 +111,7 @@ public sealed class BuiltInMetaSearch
     }
 
     /// <summary>
-    /// A search under <paramref name="effective"/>'s <c>Web metasearch engines</c> and <c>Web metasearch safe search</c> (2026-11-06). Made per
+    /// A search under <paramref name="effective"/>'s <c>Web › Metasearch engines</c> and <c>Web › Metasearch safe search</c> (2026-11-06). Made per
     /// search, as the settings can change between two, over this one instance, so the pacing and the rests carry over.
     /// </summary>
     public ISearchEngine For(AppSettingsData effective)

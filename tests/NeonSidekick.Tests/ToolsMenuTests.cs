@@ -258,7 +258,7 @@ public partial class ToolsMenuTests : IDisposable
     {
         // The three tabs that left /settings (2026-09-19): their rows unchanged, every field on exactly one tab of the three panes (Skills left for /skills later that day);
         // the Options tab ahead of them (later on 2026-09-19): the pane's own $-mention switch.
-        Assert.Equal(17, SettingsMenu.TabFields.Count);   // Gemini and OpenRouter since 2026-12-11; Toolbars since 2026-11-21; Plans (Automation until 2026-12-05) since 2026-10-21; Web UI since 2026-10-14; the LLM tab two (Common and Http) and Advisors since 2026-10-10; /settings' Claude and OpenAI tabs since 2026-10-03; Docker tab since 2026-10-02; the Claude (API) tab went to /tools' Claude tab on 2026-09-29; Embedded model since 2026-09-29; Claude (API) since later on 2026-09-27; Claude on 2026-09-27 until later that day (to /tools); Botchat since 2026-09-25
+        Assert.Equal(17, SettingsMenu.TabFields.Count);   // Gemini and OpenRouter since 2026-12-11; Toolbars since 2026-11-21; Plans (Automation until 2026-12-05) since 2026-10-21; Web UI since 2026-10-14; the Model tab two (Common and Http) and Advisors since 2026-10-10; /settings' Claude and OpenAI tabs since 2026-10-03; Docker tab since 2026-10-02; the Claude (API) tab went to /tools' Claude tab on 2026-09-29; Embedded model since 2026-09-29; Claude (API) since later on 2026-09-27; Claude on 2026-09-27 until later that day (to /tools); Botchat since 2026-09-25
         Assert.Equal(36, SettingsMenu.ToolsTabFields.Count);   // HuggingFace 2026-12-05 (the Hugging Face plan); Skills 2026-11-30 (the user's pick); Sessions 2026-11-21 (the user's ask); Video 2026-11-12 (the video-files plan); DuckDB 2026-10-25 (the DuckDB plan); Monitors 2026-10-23 (the monitors plan); Clock and Help 2026-10-18; Network, Services, Tasks and Directory later still on 2026-10-15 (the admin-tools plan); Timers later on 2026-10-15; EventLog 2026-10-15; Shopping 2026-10-11; ClaudeCode gone later on 2026-10-10 (its /claude rows to /settings' Anthropic tab); Image 2026-10-10; YouTube 2026-10-05; Screen, SQLite and Postgres 2026-10-04; Camera and Docker 2026-10-02; UNC later still on 2026-09-30; MySQL and Oracle since 2026-09-30; Print since later on 2026-09-28; Home Assistant since 2026-09-28; Claude since 2026-09-27; Images since 2026-09-24; SQL since 2026-09-23   // Obsidian since 2026-09-22   // Git since 2026-09-20, Shell since 2026-09-21; the user's order (Web, Files, Shell, Ask, Git (native)) since later on 2026-09-21, alphabetical before
         Assert.Equal(["Offered", "Core", "Files", "Apps", "Admin", "Databases", "Devices", "Home"], ToolsText.TabTitles);   // Admin later still on 2026-10-15 (the admin-tools plan); Home last and Integrations renamed Apps on 2026-10-11 (the user's asks); Core and Devices (Standard and Media until then) later still on 2026-10-10 (the user's calls); Standard (Ask, Web, Shell and Options) and Databases since later on 2026-10-10 (the user's asks); Files and Integrations since 2026-10-10 (the user's pick);   // the user's order later on 2026-10-09; Media and Database since 2026-10-09; the user's order since 2026-10-03 (ClaudeCLI "Claude" until 2026-10-04)
         Assert.Equal(["Ask", "Web", "Shell", "File", "Image", "UNC", "Print", "Camera", "Screen", "Obsidian", "SQL", "MySQL", "SQLite", "PostgreSQL", "Oracle", "Docker", "HomeAssistant", "ComfyUI", "YouTube", "Git", "Options", "Shopping", "EventLog", "Timers", "Network", "Services", "Tasks", "Directory", "Clock", "Help", "Monitors", "DuckDB", "Video", "Sessions", "Skills", "HuggingFace"], ToolsText.MenuTitles);   // one per ToolsTabFields list, every one a tab until 2026-10-09
@@ -276,7 +276,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal([SettingsField.HomeAssistantTools, SettingsField.HomeAssistantUrl, SettingsField.HomeAssistantToken, SettingsField.HomeAssistantTest, SettingsField.HomeAssistantActionPolicy, SettingsField.HomeAssistantAssistAgent, SettingsField.HomeAssistantTimeoutSeconds], TabFields(ToolsText.HomeAssistantTabTitle));   // the switch, the server and its token, the test, the policy, Assist's agent, the timeout (2026-09-28)   // the fold's count under the switch (2026-09-22, the user's place), the code fold's under it
         Assert.Equal([SettingsField.PrintTools, SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize, SettingsField.PdfEngine], TabFields(ToolsText.PrintTabTitle));   // the switch, the policy, the printer, the size (later on 2026-09-28); the PDF engine (2026-10-03)
         Assert.Equal([SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes], TabFields(ToolsText.WebTabTitle));   // the download cap last (2026-10-01); the botcheck window under the path (2026-10-13), the home page under it (later that day)
-        Assert.Equal([SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileBrowserMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor], TabFields(ToolsText.FileMenuTitle));   // Draft editor last, Outside apps, off /settings › Chat since 2026-12-04 (the user's ask)   // the five picture rows on the Image menu since 2026-10-10; the pasted pictures' folder last (2026-10-09); image_edit's three before it (2026-10-04); the search cap (2026-10-01), the view_image cap before it (2026-09-19); the browser mode under the folder mode, 2026-09-21
+        Assert.Equal([SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor], TabFields(ToolsText.FileMenuTitle));   // Draft editor last, Outside apps, off /settings › Chat since 2026-12-04 (the user's ask)   // the five picture rows on the Image menu since 2026-10-10; the pasted pictures' folder last (2026-10-09); image_edit's three before it (2026-10-04); the search cap (2026-10-01), the view_image cap before it (2026-09-19); the browser mode under the folder mode, 2026-09-21
         Assert.Equal([SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds], TabFields(ToolsText.ShellTabTitle));   // the policy (the switch) first, then the list, the shell, the caps, then execute_code's two (2026-09-21; four from later that day, with the bridge switch and its cap, until 2026-10-23; the police toggle third, 2026-09-22; prefer native under it, 2026-09-26; the forbidden strings under the police, 2026-10-03; the watch and the Isolation section's three under them, 2026-11-30: the complete list, the pane hiding what this system lacks)
         Assert.Equal([SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices], TabFields(ToolsText.AskTabTitle));   // Ask repeat guard since 2026-11-24
         Assert.Equal([SettingsField.GitLibTools, SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits, SettingsField.GitLibEmail, SettingsField.GitLibName], TabFields(ToolsText.GitTabTitle));   // the switch first, then the limits, then the identity pair (2026-09-21); the GitLib labels later that day
@@ -289,18 +289,18 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(OperatingSystem.IsMacOS() ? 22 : 20, SettingsMenu.LabelWidthOf(TabFields(ToolsText.DockerTabTitle)));   // "Docker engine pipe"; a Mac's "Docker engine socket" (2026-10-11)
         Assert.Equal(Enum.GetValues<SettingsField>().Order(), SettingsMenu.TabFields.Concat(SettingsMenu.SkillsTabFields).Concat(SettingsMenu.ToolsTabFields).Concat(SettingsMenu.McpTabFields).Concat(SettingsMenu.CommandsTabFields).SelectMany(t => t).Order());
         Assert.Equal(21, SettingsMenu.LabelWidthOf(TabFields(ToolsText.OptionsTabTitle)));   // "Tool collapse count" (2026-09-22; "$-mention enabled", 19, before)
-        Assert.Equal(30, SettingsMenu.LabelWidthOf(TabFields(ToolsText.WebTabTitle)));   // "Web metasearch Brave API key" (2026-11-07, the user's name); "Web browser botcheck window", 29 (2026-10-13; "Web browser network mode", 26, from later still on 2026-09-19, the Web-prefixed labels; "Web search max results", 24, before)
+        Assert.Equal(26, SettingsMenu.LabelWidthOf(TabFields(ToolsText.WebTabTitle)));   // "Metasearch Brave API key" since 2026-12-12 (the rows lost "Web "); "Web › Metasearch Brave API key" (2026-11-07, the user's name); "Web › Browser botcheck window", 29 (2026-10-13; "Web › Browser network mode", 26, from later still on 2026-09-19, the Web-prefixed labels; "Web › Search max results", 24, before)
         Assert.Equal([SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder, SettingsField.RenderOutputFolder, SettingsField.ImageEditor], TabFields(ToolsText.ImageMenuTitle));   // Image viewer last, Outside apps, since 2026-12-04   // the switch first (2026-10-10, the picture tools' own group)   // the File menu's last five until 2026-10-10 (the user's ask), after File
-        Assert.Equal(26, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ImageMenuTitle)));   // "Image edit output folder"
-        Assert.Equal(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2, SettingsMenu.LabelWidthOf(TabFields(ToolsText.FileMenuTitle)));   // "File checkpoints per file (MB)" since 2026-10-28 (32); "File deletes to Recycle bin" since later on 2026-10-15 (29; "Trash" on a Mac, 23, leaves it 28); "File view image max images" (later still on 2026-09-19; "Stale line number guard", 25, that morning; "Always return line numbers", 28, before)
-        Assert.Equal(32, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ShellTabTitle)));   // "Shell police forbidden" (2026-10-03; "Shell tool bridge max calls", 29, before) (the Shell tab, 2026-09-21; the row was "Shell code max tool calls", 27, until later that day)
-        Assert.Equal(30, SettingsMenu.LabelWidthOf(TabFields(ToolsText.AskTabTitle)));   // "Ask max choices per question"
-        Assert.Equal(24, SettingsMenu.LabelWidthOf(TabFields(ToolsText.GitTabTitle)));   // "GitLib log max commits" (2026-09-30; "Git native log max commits", 28, from later on 2026-09-21; "Git log max commits", 21, from 2026-09-20)
+        Assert.Equal(22, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ImageMenuTitle)));   // "Pasted images folder" since 2026-12-12 (the Editing rows lost "Image "); "Image › Edit output"
+        Assert.Equal(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2, SettingsMenu.LabelWidthOf(TabFields(ToolsText.FileMenuTitle)));   // "Checkpoints per file (MB)" since 2026-10-28 (32); "Delete to Recycle bin" since later on 2026-10-15 (29; "Trash" on a Mac, 23, leaves it 28); "Max view image" (later still on 2026-09-19; "Stale line number guard", 25, that morning; "Always return line numbers", 28, before)
+        Assert.Equal(26, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ShellTabTitle)));   // "Code default timeout (s)" since 2026-12-12; "Shell › Police forbidden" (2026-10-03; "Shell tool bridge max calls", 29, before) (the Shell tab, 2026-09-21; the row was "Shell code max tool calls", 27, until later that day)
+        Assert.Equal(26, SettingsMenu.LabelWidthOf(TabFields(ToolsText.AskTabTitle)));   // "Max choices per question" since 2026-12-12; "Ask › Max choices per question"
+        Assert.Equal(17, SettingsMenu.LabelWidthOf(TabFields(ToolsText.GitTabTitle)));   // "Log max commits" since 2026-12-12; "Git › Log max commits" (2026-09-30; "Git native log max commits", 28, from later on 2026-09-21; "Git log max commits", 21, from 2026-09-20)
         Assert.Equal(28, SettingsMenu.LabelWidthOf(TabFields(ToolsText.SqlTabTitle)));   // "SQL query result max chars" (later on 2026-10-03; "SQL connections (profile)", 27, from 2026-09-23)
         Assert.Equal(27, SettingsMenu.LabelWidthOf(TabFields(ToolsText.OracleTabTitle)));   // "Oracle statements allowed" (2026-11-27; "Oracle connections (profile)", 30, from 2026-09-30)
         Assert.Equal(26, SettingsMenu.LabelWidthOf(TabFields(ToolsText.MySqlTabTitle)));   // "MySQL statements allowed" (2026-11-27; "MySQL connections (profile)", 29, from later on 2026-09-30)
         Assert.Equal(23, SettingsMenu.LabelWidthOf(TabFields(ToolsText.UncTabTitle)));   // "UNC %-mention enabled" (later still on 2026-09-30)
-        Assert.Equal(32, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ObsidianTabTitle)));   // "Obsidian allow delete (.trash)" (2026-09-23; "Obsidian allow delete" from later on 2026-09-22, "Obsidian tools" that morning)
+        Assert.Equal(23, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ObsidianTabTitle)));   // "Allow delete (.trash)" since 2026-12-12 (the rows lost "Obsidian "); "Obsidian › Allow delete (.trash)" (2026-09-23; "Obsidian allow delete" from later on 2026-09-22, "Obsidian tools" that morning)
         // None refused under a reply since 2026-10-03, when the Anthropic API's four reconnect rows (on the Claude tab since 2026-09-29) and the Claude Code server's (2026-09-30) went to /settings' Claude tab.
         // Then the three isolation rows (2026-11-30, the shell sandboxing plan): a foreground isolated command isn't cut off under a reply.
         Assert.Equal([SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders], SettingsMenu.ToolsTabFields.SelectMany(t => t).Where(SettingsMenu.RefusedMidTurn));
@@ -517,7 +517,7 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.False(_settings.Current.ToolsDollarMention);
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.OptionsTabTitle, "▸ $-mention enabled    on\n  Tool collapse count  2 lines\n  Code collapse count  20 lines\n  Show file diffs      on\n  Diff max lines       10 lines\n  Diff collapse count  10 lines\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.OptionsTabTitle, "▸ $-mention enabled    on\n  Tool collapse count  2 lines\n  Code collapse count  20 lines\n  Show file diffs      on\n  Edit diff max lines  10 lines\n  Diff collapse count  10 lines\n"), 100);
         Assert.Contains(CoreCrumb + " › $-mention enabled", Output);
         Assert.Contains("$ is ordinary text", Output);
         Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · $-mention enabled: off\n" + Heading("── Mentions") + "\n▸ $-mention enabled    off\n", Output);
@@ -537,7 +537,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.TimerTools);
         Assert.Contains("timer tools disabled", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Timer tools: off\n" + Heading("── Timers") + "\n▸ Timer tools             off\n", Output);   // padded to Timer command priority (2026-11-29)
+        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Timer tools: off\n" + Heading("── Timers") + "\n▸ Timer tools       off\n", Output);   // padded to Timers › Command priority (2026-11-29)
         Assert.Contains("↳ Web · Shell · Clock · Timers · Skills · Sessions · Ask · Help · Options", SubStrip(ToolsText.CoreTabTitle));   // Skills since 2026-11-30; Sessions since 2026-11-21; Clock and Help since 2026-10-18; the user's order since 2026-10-16 (Network on Admin)
         pane.Dispose();
     }
@@ -609,8 +609,8 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(TimerTones.Chime, _settings.Current.TimerTone);
         Assert.Equal(TimerTones.Chime, previewed[^1]);                 // the row the cursor stopped on (a burst of arrows moves once)
         Assert.DoesNotContain(TimerTones.Silent, previewed);            // never the opening row
-        Assert.Contains("\n▸ Timer tools             on\n  Timer tone              silent\n", Output);   // padded to Timer command priority (2026-11-29)
-        Assert.Contains("\n  Timer tone              chime\n", Output.Replace("▸ Timer tone ", "  Timer tone ", StringComparison.Ordinal));
+        Assert.Contains("\n▸ Timer tools       on\n  Timer tone        silent\n", Output);   // padded to Command priority (2026-12-12; "Timer command priority" from 2026-11-29)
+        Assert.Contains("\n  Timer tone        chime\n", Output.Replace("▸ Timer tone ", "  Timer tone ", StringComparison.Ordinal));
         foreach (string name in TimerTones.Names)
         {
             Assert.Contains(name.PadRight(9) + TimerTones.Describe(name), Output);
@@ -672,8 +672,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.AskUser);
         // The three rows padded to the tab's own column (30), the toggle's notice on the status line under the strip.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.AskTabTitle, "▸ Ask user                      on\n  Ask repeat guard              off\n  Ask max questions             10 questions\n  Ask max choices per question  10 choices\n"), 100);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Ask user: off\n" + Heading("── Questions") + "\n▸ Ask user                      off\n", Output);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.AskTabTitle, "▸ Ask user                  on\n  Ask repeat guard          off\n  Max questions             10 questions\n  Max choices per question  10 choices\n"), 100);
+        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Ask user: off\n" + Heading("── Questions") + "\n▸ Ask user                  off\n", Output);
         Assert.Contains("\n▸ " + FileRow("File tools", "on") + "\n", Output);
         pane.Dispose();
     }
@@ -695,10 +695,10 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.FileTools);
         // The six rows (the view_image cap last, 2026-09-19; the @-mention folder mode before it, 2026-09-17, and the browser mode under that, 2026-09-21; Safe edits gone since 2026-10-01, folder-remain the default since then, Always return line numbers gone later that day and the stale line number guard later still, with edit_lines) padded to the tab's own column (32), the toggle's notice on the status line under the strip.
-        // File deletes to Recycle bin second since later on 2026-10-15, the column as wide as its name ("Trash" on a Mac).
-        AssertTabEnds(Strips(ToolsText.FilesTabTitle) + Headed(ToolsText.FileMenuTitle, "▸ " + FileRow("File tools", "on") + "\n  " + FileRow(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin), "on") + "\n  " + FileRow("File checkpoints", "on") + "\n  " + FileRow("File checkpoints keep (days)", "90 days") + "\n  " + FileRow("File checkpoints max (MB)", "2,048 MB") + "\n  " + FileRow("File checkpoints per file (MB)", "64 MB") + "\n  " + FileRow("File /tree max entries", "500 entries") + "\n  " + FileRow("File /tree show sizes", "on") + "\n  " + FileRow("File @-mention folder mode", "remain") + "\n  " + FileRow("File browser/tree mode", "show-hidden") + "\n  " + FileRow("File view image max images", "10 pictures") + "\n  " + FileRow("File search max results", "200 results") + "\n  " + FileRow("Draft editor", SettingsMenu.DefaultDraftEditorLabel) + "\n"), 100);   // Outside apps since 2026-12-04
+        // File › Delete to Recycle bin second since later on 2026-10-15, the column as wide as its name ("Trash" on a Mac).
+        AssertTabEnds(Strips(ToolsText.FilesTabTitle) + Headed(ToolsText.FileMenuTitle, "▸ " + FileRow("File tools", "on") + "\n  " + FileRow(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin), "on") + "\n  " + FileRow("Checkpoints", "on") + "\n  " + FileRow("Checkpoints keep (days)", "90 days") + "\n  " + FileRow("Checkpoints max (MB)", "2,048 MB") + "\n  " + FileRow("Checkpoints per file (MB)", "64 MB") + "\n  " + FileRow("Hidden files", "show-hidden") + "\n  " + FileRow("Tree max entries", "500 entries") + "\n  " + FileRow("Tree show sizes", "on") + "\n  " + FileRow("@-mention folder mode", "remain") + "\n  " + FileRow("Max view image", "10 pictures") + "\n  " + FileRow("Max search results", "200 results") + "\n  " + FileRow("Draft editor", SettingsMenu.DefaultDraftEditorLabel) + "\n"), 100);   // Outside apps since 2026-12-04
         Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.FilesTabTitle) + "\n  · File tools: off\n" + Heading("── Files") + "\n▸ " + FileRow("File tools", "off") + "\n", Output);
-        Assert.Contains("\n▸ GitLib tools            on\n", Output);
+        Assert.Contains("\n▸ GitLib tools     on\n", Output);
         pane.Dispose();
     }
 
@@ -720,8 +720,8 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(vault, _settings.Current.ObsidianVault);
-        Assert.Contains("Obsidian vault " + SettingsMenu.ObsidianVaultError[..40], Output);   // the status line, cut at the pane's width
-        Assert.Contains(Strips(ToolsText.AppsTabTitle) + Headed(ToolsText.ObsidianTabTitle, "▸ Obsidian tools                  on\n  Obsidian vault                  (not set)\n  Obsidian allow delete (.trash)  on\n"), Output);
+        Assert.Contains("Vault " + SettingsMenu.ObsidianVaultError[..40], Output);   // the status line, cut at the pane's width
+        Assert.Contains(Strips(ToolsText.AppsTabTitle) + Headed(ToolsText.ObsidianTabTitle, "▸ Obsidian tools         on\n  Vault                  (not set)\n  Allow delete (.trash)  on\n"), Output);
     }
 
     /// <summary>The Oracle tab, row <paramref name="row"/> (2026-09-30): the switch 0, mode 1, statements 2 (2026-10-05), offered 3, wizard 4 (the default row went 2026-10-09, the password row 2026-11-26).</summary>
@@ -1568,9 +1568,9 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(1000, _settings.Current.GitLibDiffMaxLines);
         Assert.Equal(20, _settings.Current.GitLibLogMaxCommits);
         // The five rows padded to the tab's own column (24 since the GitLib labels, 2026-09-30; 28 before), the diff cap's notice then the log cap's refusal on the status line.
-        AssertTabEnds(Strips(ToolsText.FilesTabTitle) + Headed(ToolsText.GitTabTitle, "▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n"), 100);
-        Assert.Contains("\n  GitLib diff max lines   1000 lines\n", Output);
-        Assert.Contains("GitLib log max commits must be 1 to 200 commits; keeping 20.", Output);
+        AssertTabEnds(Strips(ToolsText.FilesTabTitle) + Headed(ToolsText.GitTabTitle, "▸ GitLib tools     on\n  Diff max lines   500 lines\n  Log max commits  20 commits\n  User email       (not set)\n  User name        (not set)\n"), 100);
+        Assert.Contains("\n  Diff max lines   1000 lines\n", Output);
+        Assert.Contains("Log max commits must be 1 to 200 commits; keeping 20.", Output);
         pane.Dispose();
     }
 
@@ -1583,9 +1583,9 @@ public partial class ToolsMenuTests : IDisposable
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));   // Ask, Web, Shell
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter);   // Shell policy: the picker opens on ask, yolo picked and confirmed (2026-10-03)
-        Push(Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // Shell allowed commands: the list, dotnet build removed (Yes), back
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);      // past Shell police (2026-09-22), its jurisdiction (2026-12-04), its forbidden strings (2026-10-03), the three isolation rows (2026-11-30) and Shell prefer native tools (2026-09-26); Shell default: the picker, cmd picked
-        Push(Keys.Down, Keys.Enter);                                        // Shell default timeout (s): the typed slot, pre-filled with 180; 0 is out of range, kept
+        Push(Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // Shell › Allowed commands: the list, dotnet build removed (Yes), back
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);      // past Shell police (2026-09-22), its jurisdiction (2026-12-04), its forbidden strings (2026-10-03), the three isolation rows (2026-11-30) and Shell › Prefer native tools (2026-09-26); Shell default: the picker, cmd picked
+        Push(Keys.Down, Keys.Enter);                                        // Shell › Default timeout (s): the typed slot, pre-filled with 180; 0 is out of range, kept
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Char('0'), Keys.Enter);
         Push(Keys.Escape);
 
@@ -1596,14 +1596,14 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("cmd", _settings.Current.ShellDefault);
         Assert.Equal(180, _settings.Current.ShellTimeoutSeconds);
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy                    🔒 ask\n  Shell allowed commands          2 prefixes\n  Shell police                    👮 patrol\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n  Shell isolation                 🦋 unisolated\n  Shell isolation network         🧱 none\n  Shell isolation read folders    none\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy              🔒 ask\n  Allowed commands          2 prefixes\n  Police                    👮 patrol\n  Police jurisdiction       all 5\n  Police forbidden          none\n  Isolation                 🦋 unisolated\n  Isolation network         🧱 none\n  Isolation read folders    none\n  Prefer native tools       on\n  Default shell             powershell\n  Default timeout (s)       180\n  Max timeout (s)           600\n  Output max chars          30,000 chars\n  Code languages            powershell, python, node\n  Code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell policy") + "\n \n  🚫 off  no shell or script tool is offered\n▸ 🔒 ask  you approve each command not on the allow list\n  🚀 yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell policy: yolo\n", Output);
-        Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
-        Assert.Matches(Regex.Escape("  · Shell allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell default shell") + "\n \n▸ powershell pwsh when installed, else Windows PowerShell 5.1\n  cmd        cmd.exe: batch syntax\n  bash       Git Bash, when bash.exe is found\n", Output);
-        Assert.Contains("  · Shell default shell: cmd\n", Output);
-        Assert.Contains("Shell default timeout (s) must be 1 to 3600 seconds; keeping 180.", Output);
+        Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell › Allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
+        Assert.Matches(Regex.Escape("  · Allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
+        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Default shell") + "\n \n▸ powershell pwsh when installed, else Windows PowerShell 5.1\n  cmd        cmd.exe: batch syntax\n  bash       Git Bash, when bash.exe is found\n", Output);
+        Assert.Contains("  · Default shell: cmd\n", Output);
+        Assert.Contains("Default timeout (s) must be 1 to 3600 seconds; keeping 180.", Output);
         pane.Dispose();
     }
 
@@ -1616,9 +1616,9 @@ public partial class ToolsMenuTests : IDisposable
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));   // Ask, Web, Shell
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter);   // Shell policy: the picker opens on ask, yolo picked and confirmed (2026-10-03)
-        Push(Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // Shell allowed commands: the list, dotnet build removed (Yes), back
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);      // past Shell police (2026-09-22), its forbidden strings (2026-10-03), the two isolation rows a Mac shows (2026-11-30) and Shell prefer native tools (2026-09-26); Shell default: the picker, cmd picked
-        Push(Keys.Down, Keys.Enter);                                        // Shell default timeout (s): the typed slot, pre-filled with 180; 0 is out of range, kept
+        Push(Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // Shell › Allowed commands: the list, dotnet build removed (Yes), back
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);      // past Shell police (2026-09-22), its forbidden strings (2026-10-03), the two isolation rows a Mac shows (2026-11-30) and Shell › Prefer native tools (2026-09-26); Shell default: the picker, cmd picked
+        Push(Keys.Down, Keys.Enter);                                        // Shell › Default timeout (s): the typed slot, pre-filled with 180; 0 is out of range, kept
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Char('0'), Keys.Enter);
         Push(Keys.Escape);
 
@@ -1629,14 +1629,14 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("bash", _settings.Current.ShellDefault);   // the second of the Mac's three
         Assert.Equal(180, _settings.Current.ShellTimeoutSeconds);
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy                    🔒 ask\n  Shell allowed commands          2 prefixes\n  Shell police                    👮 patrol\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n  Shell isolation                 🦋 unisolated\n  Shell isolation network         🧱 none\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy              🔒 ask\n  Allowed commands          2 prefixes\n  Police                    👮 patrol\n  Police jurisdiction       all 5\n  Police forbidden          none\n  Isolation                 🦋 unisolated\n  Isolation network         🧱 none\n  Prefer native tools       on\n  Default shell             zsh\n  Default timeout (s)       180\n  Max timeout (s)           600\n  Output max chars          30,000 chars\n  Code languages            powershell, python, node\n  Code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell policy") + "\n \n  🚫 off  no shell or script tool is offered\n▸ 🔒 ask  you approve each command not on the allow list\n  🚀 yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell policy: yolo\n", Output);
-        Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
-        Assert.Matches(Regex.Escape("  · Shell allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell default shell") + "\n \n▸ zsh        the macOS shell\n  bash       bash from the PATH, else /bin/bash\n  powershell pwsh, when installed\n", Output);
-        Assert.Contains("  · Shell default shell: bash\n", Output);
-        Assert.Contains("Shell default timeout (s) must be 1 to 3600 seconds; keeping 180.", Output);
+        Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell › Allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
+        Assert.Matches(Regex.Escape("  · Allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
+        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Default shell") + "\n \n▸ zsh        the macOS shell\n  bash       bash from the PATH, else /bin/bash\n  powershell pwsh, when installed\n", Output);
+        Assert.Contains("  · Default shell: bash\n", Output);
+        Assert.Contains("Default timeout (s) must be 1 to 3600 seconds; keeping 180.", Output);
         pane.Dispose();
     }
 
@@ -1659,9 +1659,9 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.ShellPolice);
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police") + "\n \n" + PoliceRows(NeonSidekick.Shell.ShellText.PolicePatrol), Output);
-        Assert.Contains("  · Shell police: off", Output);
-        Assert.Contains("\n▸ Shell police                    🥷 off\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n  \n" + Heading("── Isolation") + "\n  Shell isolation                 🦋 unisolated\n  Shell isolation network         🧱 none\n  Shell isolation read folders    none\n  \n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n", Output);
+        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Police") + "\n \n" + PoliceRows(NeonSidekick.Shell.ShellText.PolicePatrol), Output);
+        Assert.Contains("  · Police: off", Output);
+        Assert.Contains("\n▸ Police                    🥷 off\n  Police jurisdiction       all 5\n  Police forbidden          none\n  \n" + Heading("── Isolation") + "\n  Isolation                 🦋 unisolated\n  Isolation network         🧱 none\n  Isolation read folders    none\n  \n" + Heading("── Commands") + "\n  Prefer native tools       on\n  Default shell             powershell\n", Output);
         pane.Dispose();
     }
 
@@ -1681,9 +1681,9 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.ShellPolice);
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police") + "\n \n" + PoliceRows(NeonSidekick.Shell.ShellText.PolicePatrol), Output);
-        Assert.Contains("  · Shell police: off", Output);
-        Assert.Contains("\n▸ Shell police                    🥷 off\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n" + Heading("── Isolation") + "\n  Shell isolation                 🦋 unisolated\n  Shell isolation network         🧱 none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n", Output);
+        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Police") + "\n \n" + PoliceRows(NeonSidekick.Shell.ShellText.PolicePatrol), Output);
+        Assert.Contains("  · Police: off", Output);
+        Assert.Contains("\n▸ Police                    🥷 off\n  Police jurisdiction       all 5\n  Police forbidden          none\n" + Heading("── Isolation") + "\n  Isolation                 🦋 unisolated\n  Isolation network         🧱 none\n" + Heading("── Commands") + "\n  Prefer native tools       on\n  Default shell             zsh\n", Output);
         pane.Dispose();
     }
 
@@ -1805,8 +1805,8 @@ public partial class ToolsMenuTests : IDisposable
         Assert.DoesNotContain(SettingsMenu.OpenBrowserButton, Output);
 
         Assert.Contains(SettingsMenu.WebToggleKeys, Output);
-        Assert.Contains("  · Web browser mode: http\n", Output);
-        Assert.Contains("  · Web browser mode: browser\n", Output);
+        Assert.Contains("  · Browser mode: http\n", Output);
+        Assert.Contains("  · Browser mode: browser\n", Output);
         Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -1824,7 +1824,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal("auto", _settings.Current.WebBrowserMode);
         Assert.False(_settings.Current.WebTools);
-        Assert.Contains("  · Web browser mode: auto\n", Output);
+        Assert.Contains("  · Browser mode: auto\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -1849,7 +1849,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Titled(ToolsText.Label + " › Web tools │ ⇄ auto · ↗ Open browser ") + "\n", Output);
         Assert.Contains("Enter = choose · m = browser mode · o = open browser · Esc = back", Output);
         Assert.Contains("  · " + SettingsMenu.OpenedBrowserNotice + "\n", Output);
-        Assert.DoesNotContain("Web browser mode:", Output);
+        Assert.DoesNotContain("Web › Browser mode:", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -1905,7 +1905,7 @@ public partial class ToolsMenuTests : IDisposable
     {
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));   // Shell
-        Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell code languages: the list, at its place in this machine's rows (2026-11-30: the watch and isolation rows above it differ per system)
+        Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell › Code languages: the list, at its place in this machine's rows (2026-11-30: the watch and isolation rows above it differ per system)
         Push(Keys.Char(' '));                                               // powershell off
         Push(Keys.Down, Keys.Enter);                                        // python off
         Push(Keys.Down, Keys.Enter);                                        // node: the last one, refused
@@ -1914,11 +1914,11 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["node"], _settings.Current.ShellCodeLanguages);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell code languages │ " + SettingsMenu.SelectAllButton + " · " + SettingsMenu.SelectNoneButton + " ") + "\n \n▸ [x] powershell a .ps1 through pwsh or Windows PowerShell\n  [x] python     a .py through python.exe\n  [x] node       a .js through node.exe\n", Output);
-        Assert.Contains("  · Shell code languages: python, node\n", Output);
-        Assert.Contains("  · Shell code languages: node\n", Output);
+        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Code languages │ " + SettingsMenu.SelectAllButton + " · " + SettingsMenu.SelectNoneButton + " ") + "\n \n▸ [x] powershell a .ps1 through pwsh or Windows PowerShell\n  [x] python     a .py through python.exe\n  [x] node       a .js through node.exe\n", Output);
+        Assert.Contains("  · Code languages: python, node\n", Output);
+        Assert.Contains("  · Code languages: node\n", Output);
         Assert.Contains("At least one language stays on.", Output);
-        Assert.Contains("\n▸ Shell code languages            node\n  Shell code default timeout (s)  300\n", Output);
+        Assert.Contains("\n▸ Code languages            node\n  Code default timeout (s)  300\n", Output);
         pane.Dispose();
     }
 
@@ -1928,7 +1928,7 @@ public partial class ToolsMenuTests : IDisposable
     {
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));   // Shell
-        Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell code languages: the list, at its place in this machine's rows (2026-11-30: the watch and isolation rows above it differ per system)
+        Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell › Code languages: the list, at its place in this machine's rows (2026-11-30: the watch and isolation rows above it differ per system)
         Push(Keys.Char(' '));                                               // powershell off
         Push(Keys.Down, Keys.Enter);                                        // python off
         Push(Keys.Down, Keys.Enter);                                        // node: the last one, refused
@@ -1937,11 +1937,11 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["node"], _settings.Current.ShellCodeLanguages);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell code languages │ " + SettingsMenu.SelectAllButton + " · " + SettingsMenu.SelectNoneButton + " ") + "\n \n▸ [x] powershell a .ps1 through pwsh\n  [x] python     a .py through python3\n  [x] node       a .js through node\n", Output);
-        Assert.Contains("  · Shell code languages: python, node\n", Output);
-        Assert.Contains("  · Shell code languages: node\n", Output);
+        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Code languages │ " + SettingsMenu.SelectAllButton + " · " + SettingsMenu.SelectNoneButton + " ") + "\n \n▸ [x] powershell a .ps1 through pwsh\n  [x] python     a .py through python3\n  [x] node       a .js through node\n", Output);
+        Assert.Contains("  · Code languages: python, node\n", Output);
+        Assert.Contains("  · Code languages: node\n", Output);
         Assert.Contains("At least one language stays on.", Output);
-        Assert.Contains("\n▸ Shell code languages            node\n  Shell code default timeout (s)  300\n", Output);
+        Assert.Contains("\n▸ Code languages            node\n  Code default timeout (s)  300\n", Output);
         pane.Dispose();
     }
 
@@ -1958,8 +1958,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.WebTools);
         // The twelve rows padded to the tab's own column (30 since the metasearch Brave API key's row, 2026-11-07; 29 since the botcheck window's row, 2026-10-13), the toggle's notice on the status line under the strip.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                     on\n  Web browser mode              auto\n  Web browser path              (auto: msedge.exe)\n  Web browser botcheck window   ask\n  Web browser home page         (blank page)\n  Web browser privacy           clear-history\n  Web browser open              browser-window\n  Web browser network mode      internet\n  Web search method             metasearch\n  Web search max results        20 results\n  Web metasearch engines        all\n  Web metasearch safe search    off\n  Web metasearch Brave API key  (none)\n  Web SearXNG URL               (not set)\n  Web download max (MB)         50 MB\n"), 100);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Web tools: off\n" + Heading("── Web") + "\n▸ Web tools                     off\n", Output);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                 on\n  Browser mode              auto\n  Browser path              (auto: msedge.exe)\n  Browser botcheck window   ask\n  Browser home page         (blank page)\n  Browser privacy           clear-history\n  Browser open              browser-window\n  Browser network mode      internet\n  Search method             metasearch\n  Search max results        20 results\n  Metasearch engines        all\n  Metasearch safe search    off\n  Metasearch Brave API key  (none)\n  SearXNG URL               (not set)\n  Download max (MB)         50 MB\n"), 100);
+        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Web tools: off\n" + Heading("── Web") + "\n▸ Web tools                 off\n", Output);
         pane.Dispose();
     }
 
@@ -1977,8 +1977,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.WebTools);
         // The twelve rows padded to the tab's own column (30 since the metasearch Brave API key's row, 2026-11-07; 29 since the botcheck window's row, 2026-10-13), the toggle's notice on the status line under the strip.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                     on\n  Web browser mode              auto\n  Web browser path              " + SettingsMenu.AutoBrowserLabel(FakeBrowserPath) + "\n  Web browser botcheck window   ask\n  Web browser home page         (blank page)\n  Web browser privacy           clear-history\n  Web browser open              browser-window\n  Web browser network mode      internet\n  Web search method             metasearch\n  Web search max results        20 results\n  Web metasearch engines        all\n  Web metasearch safe search    off\n  Web metasearch Brave API key  (none)\n  Web SearXNG URL               (not set)\n  Web download max (MB)         50 MB\n"), 100);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Web tools: off\n" + Heading("── Web") + "\n▸ Web tools                     off\n", Output);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                 on\n  Browser mode              auto\n  Browser path              " + SettingsMenu.AutoBrowserLabel(FakeBrowserPath) + "\n  Browser botcheck window   ask\n  Browser home page         (blank page)\n  Browser privacy           clear-history\n  Browser open              browser-window\n  Browser network mode      internet\n  Search method             metasearch\n  Search max results        20 results\n  Metasearch engines        all\n  Metasearch safe search    off\n  Metasearch Brave API key  (none)\n  SearXNG URL               (not set)\n  Download max (MB)         50 MB\n"), 100);
+        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Web tools: off\n" + Heading("── Web") + "\n▸ Web tools                 off\n", Output);
         pane.Dispose();
     }
 
@@ -1994,9 +1994,9 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal("http", _settings.Current.WebBrowserMode);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Web browser mode") + "\n", Output);
-        Assert.DoesNotContain(SettingsMenu.Title + " › Web browser mode", Output);
-        Assert.Contains("  · Web browser mode: http\n", Output);
+        Assert.Contains("\n" + Titled(CoreCrumb + " › Web › Browser mode") + "\n", Output);
+        Assert.DoesNotContain(SettingsMenu.Title + " › Web › Browser mode", Output);
+        Assert.Contains("  · Browser mode: http\n", Output);
         Assert.Equal(SettingsMenu.Title, settings.Root);   // restored for /settings
         pane.Dispose();
     }
@@ -2006,7 +2006,7 @@ public partial class ToolsMenuTests : IDisposable
     {
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.AskTabTitle));     // Ask
-        Push(Keys.Down, Keys.Down, Keys.Enter);     // Ask max questions (past Ask repeat guard, 2026-11-24): the typed slot
+        Push(Keys.Down, Keys.Down, Keys.Enter);     // Ask › Max questions (past Ask repeat guard, 2026-11-24): the typed slot
         Push(Keys.Backspace, Keys.Backspace, Keys.Char('3'), Keys.Enter);
         Push(Keys.Down, Keys.Enter, Keys.Escape);   // Ask max choices: the slot, ESC
         Push(Keys.Escape);
@@ -2015,7 +2015,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(3, _settings.Current.AskMaxQuestions);
         Assert.Equal(10, _settings.Current.AskMaxChoices);
-        Assert.Contains("  · Ask max questions: 3 questions\n", Output);
+        Assert.Contains("  · Max questions: 3 questions\n", Output);
         Assert.Contains("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
         Assert.Contains(Rule(100) + "\n" + SettingsMenu.EditKeys, Output);   // the typed slot under the list (pre-filled with 10: two Backspaces and a 3 made 3), the edit keys in the hint row
         pane.Dispose();
@@ -2027,7 +2027,7 @@ public partial class ToolsMenuTests : IDisposable
         // Later on 2026-10-03: under Show file diffs; 0 to 500, 10 by default (40 until later that day), 0 = the header line alone.
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.OptionsTabTitle));                                              // Options, Standard's last menu (the strip wrapped to it until later on 2026-10-10)
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);                        // Diff max lines: the typed slot with "10"
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);                        // Edit diff max lines: the typed slot with "10"
         Push(Keys.Backspace, Keys.Backspace, Keys.Char('5'), Keys.Char('0'), Keys.Char('1'), Keys.Enter);   // refused: 501
         Push(Keys.Enter, Keys.Backspace, Keys.Backspace, Keys.Char('0'), Keys.Enter);        // 0: the header alone
         Push(Keys.Enter, Keys.Backspace, Keys.Char('1'), Keys.Char('2'), Keys.Enter);        // 12
@@ -2036,16 +2036,16 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(12, _settings.Current.DiffMaxLines);
-        Assert.Contains("Diff max lines " + SettingsMenu.DiffMaxLinesRangeError + "; keeping 10.", Output);
-        Assert.Contains("  · Diff max lines: header only\n", Output);
-        Assert.Contains("  · Diff max lines: 12 lines\n", Output);
+        Assert.Contains("Edit diff max lines " + SettingsMenu.DiffMaxLinesRangeError + "; keeping 10.", Output);
+        Assert.Contains("  · Edit diff max lines: header only\n", Output);
+        Assert.Contains("  · Edit diff max lines: 12 lines\n", Output);
         pane.Dispose();
     }
 
     [Fact]
     public async Task OnThePane_DiffCollapseCount_IsTheOptionsTabsLastRow_Typed_ZeroIsOff_OutOfRangeRefused()
     {
-        // 2026-10-04, the user's ask and place: under Diff max lines; 0 to 500, 10 by default, 0 = off.
+        // 2026-10-04, the user's ask and place: under Options › Edit diff max lines; 0 to 500, 10 by default, 0 = off.
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.OptionsTabTitle));                                              // Options, Standard's last menu (the strip wrapped to it until later on 2026-10-10)
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);             // Diff collapse count: the typed slot with "10"
@@ -2136,8 +2136,8 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("must be 0 to 3650 days", SettingsMenu.FileCheckpointKeepDaysRangeError);
         Assert.Equal("must be 100 to 102400 MB", SettingsMenu.FileCheckpointMaxMegabytesRangeError);
         Assert.Equal("must be 1 to 2048 MB", SettingsMenu.FileCheckpointLargestFileMegabytesRangeError);
-        Assert.Equal(2, Output.Split("File checkpoints keep (days) " + SettingsMenu.FileCheckpointKeepDaysRangeError + "; keeping 90.").Length - 1);
-        Assert.Contains("  · File checkpoints keep (days): 30 days\n", Output);
+        Assert.Equal(2, Output.Split("Checkpoints keep (days) " + SettingsMenu.FileCheckpointKeepDaysRangeError + "; keeping 90.").Length - 1);
+        Assert.Contains("  · Checkpoints keep (days): 30 days\n", Output);
         pane.Dispose();
     }
 
@@ -2156,9 +2156,9 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(25, _settings.Current.FileViewImageMaxPerCall);
-        Assert.Contains("File view image max images " + SettingsMenu.ViewImageMaxPerCallRangeError + "; keeping 10.", Output);
-        Assert.Contains("  · File view image max images: 25 pictures\n", Output);
-        Assert.Contains("\n▸ " + FileRow("File view image max images", "25 pictures") + "\n", Output);
+        Assert.Contains("Max view image " + SettingsMenu.ViewImageMaxPerCallRangeError + "; keeping 10.", Output);
+        Assert.Contains("  · Max view image: 25 pictures\n", Output);
+        Assert.Contains("\n▸ " + FileRow("Max view image", "25 pictures") + "\n", Output);
         pane.Dispose();
     }
 
@@ -2176,8 +2176,8 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(1000, _settings.Current.FileSearchMaxResults);
-        Assert.Contains("File search max results " + SettingsMenu.FileSearchMaxResultsRangeError + "; keeping 200.", Output);
-        Assert.Contains("  · File search max results: 1000 results\n", Output);
+        Assert.Contains("Max search results " + SettingsMenu.FileSearchMaxResultsRangeError + "; keeping 200.", Output);
+        Assert.Contains("  · Max search results: 1000 results\n", Output);
         pane.Dispose();
     }
 
@@ -2229,9 +2229,9 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("all", _settings.Current.ImageEditMetadata);
         Assert.Equal("overwrite-original", _settings.Current.ImageEditMode);
         Assert.Equal("ed", _settings.Current.ImageEditOutputFolder);
-        Assert.Contains("Image edit quality " + SettingsMenu.ImageEditQualityRangeError + "; keeping 90.", Output);
-        Assert.Contains("Image edit output folder " + SettingsMenu.ImageEditOutputFolderError + "; keeping " + SettingsMenu.ImageEditBesideLabel + ".", Output);
-        Assert.Contains("  · Image edit quality: 55\n", Output);
+        Assert.Contains("Edit quality " + SettingsMenu.ImageEditQualityRangeError + "; keeping 90.", Output);
+        Assert.Contains("Edit output " + SettingsMenu.ImageEditOutputFolderError + "; keeping " + SettingsMenu.ImageEditBesideLabel + ".", Output);
+        Assert.Contains("  · Edit quality: 55\n", Output);
         Assert.Equal("must be 1 to 100", SettingsMenu.ImageEditQualityRangeError);
         pane.Dispose();
     }
@@ -2240,11 +2240,11 @@ public partial class ToolsMenuTests : IDisposable
     public void ImageEditRows_ReadTheirValues_AndTheMetadataPickerDescribesEach()
     {
         var data = new AppSettingsData();
-        Assert.Equal(("Image edit quality", "90", "90"), (SettingsMenu.FieldName(SettingsField.ImageEditQuality), SettingsMenu.FieldValue(SettingsField.ImageEditQuality, data, ""), SettingsMenu.EditableValue(SettingsField.ImageEditQuality, data)));
-        Assert.Equal(("Image edit metadata", "none"), (SettingsMenu.FieldName(SettingsField.ImageEditMetadata), SettingsMenu.FieldValue(SettingsField.ImageEditMetadata, data, "")));
+        Assert.Equal(("Edit quality", "90", "90"), (SettingsMenu.FieldName(SettingsField.ImageEditQuality), SettingsMenu.FieldValue(SettingsField.ImageEditQuality, data, ""), SettingsMenu.EditableValue(SettingsField.ImageEditQuality, data)));
+        Assert.Equal(("Keep metadata", "none"), (SettingsMenu.FieldName(SettingsField.ImageEditMetadata), SettingsMenu.FieldValue(SettingsField.ImageEditMetadata, data, "")));
         Assert.Equal("basic", SettingsMenu.FieldValue(SettingsField.ImageEditMetadata, new AppSettingsData { ImageEditMetadata = "Basic" }, ""));
         Assert.Equal("none", SettingsMenu.FieldValue(SettingsField.ImageEditMetadata, new AppSettingsData { ImageEditMetadata = "bogus" }, ""));
-        Assert.Equal(("Image edit output folder", "(beside the source)", ""), (SettingsMenu.FieldName(SettingsField.ImageEditOutputFolder), SettingsMenu.FieldValue(SettingsField.ImageEditOutputFolder, data, ""), SettingsMenu.EditableValue(SettingsField.ImageEditOutputFolder, data)));
+        Assert.Equal(("Edit output", "(beside the source)", ""), (SettingsMenu.FieldName(SettingsField.ImageEditOutputFolder), SettingsMenu.FieldValue(SettingsField.ImageEditOutputFolder, data, ""), SettingsMenu.EditableValue(SettingsField.ImageEditOutputFolder, data)));
         Assert.Equal("thumbs", SettingsMenu.FieldValue(SettingsField.ImageEditOutputFolder, new AppSettingsData { ImageEditOutputFolder = "thumbs" }, ""));
         // The pasted pictures' folder (2026-10-09): pasted under the profile's images folder; empty is that folder itself.
         Assert.Equal(("Pasted images folder", "pasted", "pasted"), (SettingsMenu.FieldName(SettingsField.PastedImagesFolder), SettingsMenu.FieldValue(SettingsField.PastedImagesFolder, data, ""), SettingsMenu.EditableValue(SettingsField.PastedImagesFolder, data)));
@@ -2259,8 +2259,8 @@ public partial class ToolsMenuTests : IDisposable
         Assert.All(Images.ImageWords.MetadataNames, name => Assert.Contains(Images.ImageWords.DescribeMetadata(name), Markup.Remove(SettingsMenu.ImageEditMetadataLabel(name))));
         Assert.Contains("GPS", Images.ImageWords.DescribeMetadata("all"));
 
-        // Image edit mode (later on 2026-10-04): a picker over the two words, an unknown value reading as beside-original.
-        Assert.Equal(("Image edit mode", "beside-original"), (SettingsMenu.FieldName(SettingsField.ImageEditMode), SettingsMenu.FieldValue(SettingsField.ImageEditMode, data, "")));
+        // Image › Edit mode (later on 2026-10-04): a picker over the two words, an unknown value reading as beside-original.
+        Assert.Equal(("Edit mode", "beside-original"), (SettingsMenu.FieldName(SettingsField.ImageEditMode), SettingsMenu.FieldValue(SettingsField.ImageEditMode, data, "")));
         Assert.Equal("overwrite-original", SettingsMenu.FieldValue(SettingsField.ImageEditMode, new AppSettingsData { ImageEditMode = "Overwrite_Original" }, ""));
         Assert.Equal("beside-original", SettingsMenu.FieldValue(SettingsField.ImageEditMode, new AppSettingsData { ImageEditMode = "bogus" }, ""));
         Assert.False(SettingsMenu.IsToggle(SettingsField.ImageEditMode));
@@ -2306,8 +2306,8 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal("example.com", _settings.Current.WebBrowserHomePage);
-        Assert.Contains("Web browser home page " + SettingsMenu.HomePageError + "; keeping " + SettingsMenu.BlankHomePageLabel + ".", Output);
-        Assert.Contains("  · Web browser home page: example.com\n", Output);
+        Assert.Contains("Browser home page " + SettingsMenu.HomePageError + "; keeping " + SettingsMenu.BlankHomePageLabel + ".", Output);
+        Assert.Contains("  · Browser home page: example.com\n", Output);
         Assert.Equal("must be a web address, or empty for the blank page", SettingsMenu.HomePageError);
         Assert.Equal("(blank page)", SettingsMenu.FieldValue(SettingsField.WebBrowserHomePage, new AppSettingsData(), ""));
         Assert.Equal("", SettingsMenu.EditableValue(SettingsField.WebBrowserHomePage, new AppSettingsData()));
@@ -2329,8 +2329,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal("keep-history", _settings.Current.BrowserPrivacy);
         Assert.Contains("\n  keep-history  keeps the pages it visited, in its history menu too\n▸ clear-history clears its history when the window closes; cookies and sign-ins stay\n", Output);
-        Assert.Contains("  · Web browser privacy: keep-history\n", Output);
-        Assert.Equal("Web browser privacy", SettingsMenu.FieldName(SettingsField.BrowserPrivacy));
+        Assert.Contains("  · Browser privacy: keep-history\n", Output);
+        Assert.Equal("Browser privacy", SettingsMenu.FieldName(SettingsField.BrowserPrivacy));
         Assert.False(SettingsMenu.IsToggle(SettingsField.BrowserPrivacy));
         pane.Dispose();
     }
@@ -2349,8 +2349,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(NeonSidekick.Web.OpenLinksIn.DefaultBrowser, _settings.Current.WebOpenLinksIn);
         Assert.Contains("▸ " + Spectre.Console.Markup.Remove(SettingsMenu.WebOpenLinksInLabel(NeonSidekick.Web.OpenLinksIn.BrowserWindow)) + "\n", Output);
-        Assert.Contains("  · Web browser open: default-browser\n", Output);
-        Assert.Equal("Web browser open", SettingsMenu.FieldName(SettingsField.WebOpenLinksIn));
+        Assert.Contains("  · Browser open: default-browser\n", Output);
+        Assert.Equal("Browser open", SettingsMenu.FieldName(SettingsField.WebOpenLinksIn));
         Assert.False(SettingsMenu.IsToggle(SettingsField.WebOpenLinksIn));
         pane.Dispose();
     }
@@ -2361,7 +2361,7 @@ public partial class ToolsMenuTests : IDisposable
         // 2026-10-01, the user's ask: 1 to 102400 MB, 50 by default (the constant until then).
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.WebTabTitle));   // Web
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // the sixteenth row (the Brave Search API key's since 2026-11-07; Web browser sign in mode's since later on 2026-10-15; the botcheck window's, the home page's, Web browser privacy's and Web browser open's since 2026-10-13), after the search count: the typed slot with "50"
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // the sixteenth row (the Brave Search API key's since 2026-11-07; Web browser sign in mode's since later on 2026-10-15; the botcheck window's, the home page's, Browser privacy's and Browser open's since 2026-10-13), after the search count: the typed slot with "50"
         Push(Keys.Backspace, Keys.Backspace, Keys.Char('0'), Keys.Enter);   // refused: 0
         Push(Keys.Enter, Keys.Backspace, Keys.Backspace, Keys.Char('2'), Keys.Char('0'), Keys.Char('0'), Keys.Char('0'), Keys.Enter);   // 2000
         Push(Keys.Escape);
@@ -2369,8 +2369,8 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(2000, _settings.Current.WebDownloadMaxMegabytes);
-        Assert.Contains("Web download max (MB) " + SettingsMenu.WebDownloadMaxMegabytesRangeError + "; keeping 50.", Output);
-        Assert.Contains("  · Web download max (MB): 2,000 MB\n", Output);
+        Assert.Contains("Download max (MB) " + SettingsMenu.WebDownloadMaxMegabytesRangeError + "; keeping 50.", Output);
+        Assert.Contains("  · Download max (MB): 2,000 MB\n", Output);
         pane.Dispose();
     }
 
@@ -2400,7 +2400,7 @@ public partial class ToolsMenuTests : IDisposable
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.AskTabTitle));   // Ask
         Push(Keys.Char(' '));                 // Ask user: off
-        Push(Keys.Down, Keys.Char(' '));      // Ask max questions: no switch, nothing
+        Push(Keys.Down, Keys.Char(' '));      // Ask › Max questions: no switch, nothing
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2469,18 +2469,18 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("— not offered: switched off in", Output);   // the note wraps before "/tools" since read_file's paths sentence (2026-11-15)
         Assert.Contains("  ·   Questions (1) (off: no pane)\n", Output);
         // The tabs in strip order (Core Web, Shell, Timers, Ask, Options; Admin Network first; Devices Camera, Screen, Print since 2026-10-16, the user's order); the user's since 2026-10-03: Offered, Ask, Web, Shell, Files, UNC, Print, Camera, Obsidian, SQL, MySQL, Oracle, Claude, Docker, HA, ComfyUI, GitLib, Options. Before it Web right after Offered, then Files, Shell, Ask (the user's order, later on 2026-09-21), Claude (Claude (CLI) until 2026-09-29, the Anthropic API's four rows last since), Obsidian, ComfyUI, SQL, Git (native) (the user's order, 2026-09-27), HA (2026-09-28; second to last since later on 2026-10-01, the user's ask) and Options last (2026-09-22).
-        Assert.Contains("  ·   Web\n  ·     Web tools: on\n  ·     Web browser mode: auto\n  ·     Web browser path: (auto: msedge.exe)\n", Output);
-        Assert.Contains("  ·     Web search max results: 20 results\n  ·     Web metasearch engines: all\n  ·     Web metasearch safe search: off\n  ·     Web metasearch Brave API key: (none)\n  ·     Web SearXNG URL: (not set)\n  ·     Web download max (MB): 50 MB\n  ·   Shell\n  ·     Shell policy: ask\n", Output);   // Shell after Web again since 2026-10-16 (the user's order; Network between them from later still on 2026-10-15)
+        Assert.Contains("  ·   Web\n  ·     Web tools: on\n  ·     Browser mode: auto\n  ·     Browser path: (auto: msedge.exe)\n", Output);
+        Assert.Contains("  ·     Search max results: 20 results\n  ·     Metasearch engines: all\n  ·     Metasearch safe search: off\n  ·     Metasearch Brave API key: (none)\n  ·     SearXNG URL: (not set)\n  ·     Download max (MB): 50 MB\n  ·   Shell\n  ·     Shell policy: ask\n", Output);   // Shell after Web again since 2026-10-16 (the user's order; Network between them from later still on 2026-10-15)
         Assert.Contains("  · Admin\n  ·   Network\n  ·     Network tools: off\n", Output);   // Admin first since 2026-10-16 (the user's order; on Core after Web from later still on 2026-10-15)
         Assert.Contains("\n  ·   EventLog\n  ·     Event log tools: off\n", Output);
         Assert.DoesNotContain("certificate stores", Output);   // the Network menu's last row until 2026-12-02
-        Assert.Contains("  ·     File view image max images: 10 pictures\n  ·     File search max results: 200 results\n  ·     Draft editor: (default .txt editor)\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·     Image viewer: (built-in viewer)\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n", Output);
+        Assert.Contains("  ·     Max view image: 10 pictures\n  ·     Max search results: 200 results\n  ·     Draft editor: (default .txt editor)\n  ·   Image\n  ·     Image tools: off\n  ·     Edit quality: 90\n  ·     Keep metadata: none\n  ·     Edit mode: beside-original\n  ·     Edit output: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·     Image viewer: (built-in viewer)\n  ·   Video\n  ·     Video tools: off\n  ·     Video player: video-window\n  ·   UNC\n", Output);
         Assert.Contains("  ·   Shell\n  ·     Shell policy: ask\n", Output);
         Assert.Contains("  · Core\n  ·   Web\n  ·     Web tools: on\n", Output);   // Web first since 2026-10-16 (the user's order; Ask first until then)
-        Assert.Contains("  ·     Shell code default timeout (s): 300\n  ·   Clock\n  ·     Clock tools: on\n  ·   Timers\n  ·     Timer tools: on\n  ·     Timer tone: silent\n  ·     Timer command priority: queue-bypass\n  ·     Timer loop priority: loop-wait\n  ·   Skills\n  ·     Agent skills: on\n  ·     Skill editor: on\n  ·   Sessions\n  ·     Session tools: on\n  ·     Session search max results: 10 results\n  ·   Ask\n  ·     Ask user: on\n  ·     Ask repeat guard: off\n  ·     Ask max questions: 10 questions\n  ·     Ask max choices per question: 10 choices\n  ·   Help\n  ·     Help tools: on\n  ·   Options\n  ·     $-mention enabled: on\n", Output);   // Clock after Shell and Help after Ask since 2026-10-18 (the user's asks); Ask after Timers since 2026-10-16 (the user's order); Timers between Shell and Options since later on 2026-10-15   // Shopping between them on 2026-10-11 until it went to Home later that day
-        Assert.Contains("  ·     File search max results: 200 results\n  ·     Draft editor: (default .txt editor)\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·     Image viewer: (built-in viewer)\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n  ·     UNC tools: off\n  ·     UNC writes: off\n  ·     UNC shares: none of 0 offered\n  ·     UNC *-mention enabled: on\n  ·   Git\n  ·     GitLib tools: on\n  ·     GitLib diff max lines: 500 lines\n  ·     GitLib log max commits: 20 commits\n  ·     GitLib user email: (not set)\n  ·     GitLib user name: (not set)\n  · Apps\n  ·   Docker\n  ·     Docker tools: off\n  ·     Docker writes: off\n  ·     Docker engine pipe: \\\\.\\pipe\\docker_engine\n  ·   ComfyUI\n  ·     ComfyUI tools: on\n  ·     ComfyUI URL: (not set)\n  ·     ComfyUI test connection: Enter to ask the server for its version\n  ·     ComfyUI workflows: none of 0 offered\n  ·     ComfyUI ^-mention enabled: on\n  ·     ComfyUI timeout (s): 300\n  ·     ComfyUI max images per call: 5 pictures\n  ·     ComfyUI reinforce negatives: on\n  ·     ComfyUI show prompts: on\n  ·     ComfyUI picture strip: on\n  ·     ComfyUI output folder: comfy\n  ·   YouTube\n  ·     YouTube tools: off\n  ·     YouTube API key: (none)\n  ·     YouTube search max results: 8 results\n  ·     YouTube search order: relevance\n  ·     YouTube safe search: moderate\n  ·     YouTube region: (any region)\n  ·     YouTube language: (any language)\n  ·     YouTube open links in: youtube-window\n  ·     YouTube autoplay: on\n  ·     YouTube while speaking: pause\n  ·   Obsidian\n  ·     Obsidian tools: on\n  ·     Obsidian vault: (not set)\n  ·     Obsidian allow delete (.trash): on\n", Output);   // Admin (EventLog, Services, Tasks, Directory) after Apps later still on 2026-10-15 (the admin-tools plan); Obsidian after YouTube since 2026-10-17 (the user's order)
-        Assert.Contains("  ·   EventLog\n  ·     Event log tools: off\n  ·     Event log computers: 1 of 1 offered\n  ·     Event log max events: 20\n  ·     Event log scan limit: 20000\n  ·   Services\n  ·     Service tools: off\n", Output);
-        Assert.Contains("  · Databases\n  ·   SQL\n  ·     SQL tools: on\n  ·     SQL mode: read-only\n  ·     SQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQL connections: none of 0 offered\n  ·     SQL %-mention enabled: on\n  ·     SQL max rows: 100 rows\n  ·     SQL query timeout (s): 30\n  ·     SQL query result max chars: 32,000 chars\n  ·   MySQL\n  ·     MySQL tools: off\n  ·     MySQL mode: read-only\n  ·     MySQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     MySQL connections: none of 0 offered\n  ·     MySQL %-mention enabled: on\n  ·     MySQL max rows: 100 rows\n  ·     MySQL query timeout (s): 30\n  ·   PostgreSQL\n  ·     PostgreSQL tools: off\n  ·     PostgreSQL mode: read-only\n  ·     PostgreSQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     PostgreSQL connections: none of 0 offered\n  ·     PostgreSQL %-mention enabled: on\n  ·     PostgreSQL max rows: 100 rows\n  ·     PostgreSQL query timeout (s): 30\n  ·   Oracle\n  ·     Oracle tools: off\n  ·     Oracle mode: read-only\n  ·     Oracle statements allowed: changing data, creating, reading (used under read-write)\n  ·     Oracle connections: none of 0 offered\n  ·     Oracle %-mention enabled: on\n  ·     Oracle max rows: 100 rows\n  ·     Oracle query timeout (s): 30\n  ·   SQLite\n  ·     SQLite tools: off\n  ·     SQLite mode: read-only\n  ·     SQLite statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQLite databases: none of 0 offered\n  ·     SQLite sandbox files: on\n  ·     SQLite %-mention enabled: on\n  ·     SQLite max rows: 100 rows\n  ·     SQLite query timeout (s): 30\n  ·   DuckDB\n  ·     DuckDB tools: off\n  ·     DuckDB mode: read-only\n  ·     DuckDB statements allowed: changing data, creating, reading (used under read-write)\n  ·     DuckDB databases: none of 0 offered\n  ·     DuckDB sandbox files: on\n  ·     DuckDB %-mention enabled: on\n  ·     DuckDB max rows: 100 rows\n  ·     DuckDB query timeout (s): 30\n  · Devices\n  ·   Camera\n  ·     Camera tool: off\n  ·     Camera shutter: user\n  ·     Camera preview: live\n  ·     Camera device: (first camera)\n  ·     Camera resolution: 1280x720\n  ·     Camera output folder: camera\n  ·     Camera keep in sessions: off\n  ·     Camera watch interval (s): 10\n  ·     Camera watch change (%): 8%\n  ·     Camera watch unprompted: off\n  ·     Camera watch min gap (s): 120\n  ·   Screen\n  ·     Screen tools: off\n  ·     Screen policy: ask\n  ·     Screen preview: on\n  ·     Screen output folder: screen\n  ·     Screen keep in sessions: off\n" + (OperatingSystem.IsWindows() ? "  ·   Monitors\n  ·     Monitor tools: off\n  ·     Profile monitor setup: none\n" : "") + "  ·   Print\n  ·     Print tools: off\n  ·     Print action policy: ask\n  ·     Print default printer: (Windows default)\n  ·     Print font size (pt): 10 pt\n  ·     PDF engine: auto\n  · Home\n  ·   HomeAssistant\n  ·     Home Assistant tools: on\n  ·     Home Assistant URL: (not set)\n  ·     Home Assistant API key: (none)\n  ·     Home Assistant test connection: Enter to ask the server for its version\n  ·     Home Assistant action policy: ask\n  ·     Home Assistant Assist agent: (Home Assistant's default)\n  ·     Home Assistant timeout (s): 10\n  ·   Shopping\n  ·     Shopping tools: off\n  ·     Shopping list: Enter to manage the list\n  ·     Shopping stores: Enter to manage stores\n", Output);
+        Assert.Contains("  ·     Code default timeout (s): 300\n  ·   Clock\n  ·     Clock tools: on\n  ·   Timers\n  ·     Timer tools: on\n  ·     Timer tone: silent\n  ·     Command priority: queue-bypass\n  ·     Loop priority: loop-wait\n  ·   Skills\n  ·     Agent skills: on\n  ·     Skill editor: on\n  ·   Sessions\n  ·     Session tools: on\n  ·     Session search max results: 10 results\n  ·   Ask\n  ·     Ask user: on\n  ·     Ask repeat guard: off\n  ·     Max questions: 10 questions\n  ·     Max choices per question: 10 choices\n  ·   Help\n  ·     Help tools: on\n  ·   Options\n  ·     $-mention enabled: on\n", Output);   // Clock after Shell and Help after Ask since 2026-10-18 (the user's asks); Ask after Timers since 2026-10-16 (the user's order); Timers between Shell and Options since later on 2026-10-15   // Shopping between them on 2026-10-11 until it went to Home later that day
+        Assert.Contains("  ·     Max search results: 200 results\n  ·     Draft editor: (default .txt editor)\n  ·   Image\n  ·     Image tools: off\n  ·     Edit quality: 90\n  ·     Keep metadata: none\n  ·     Edit mode: beside-original\n  ·     Edit output: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·     Image viewer: (built-in viewer)\n  ·   Video\n  ·     Video tools: off\n  ·     Video player: video-window\n  ·   UNC\n  ·     UNC tools: off\n  ·     UNC writes: off\n  ·     UNC shares: none of 0 offered\n  ·     UNC *-mention enabled: on\n  ·   Git\n  ·     GitLib tools: on\n  ·     Diff max lines: 500 lines\n  ·     Log max commits: 20 commits\n  ·     User email: (not set)\n  ·     User name: (not set)\n  · Apps\n  ·   Docker\n  ·     Docker tools: off\n  ·     Docker writes: off\n  ·     Docker engine pipe: \\\\.\\pipe\\docker_engine\n  ·   ComfyUI\n  ·     ComfyUI tools: on\n  ·     URL: (not set)\n  ·     Test connection: Enter to ask the server for its version\n  ·     Workflows: none of 0 offered\n  ·     ^-mention enabled: on\n  ·     Timeout (s): 300\n  ·     Max images per call: 5 pictures\n  ·     Reinforce negatives: on\n  ·     Show prompts: on\n  ·     Picture strip: on\n  ·     Output folder: comfy\n  ·   YouTube\n  ·     YouTube tools: off\n  ·     API key: (none)\n  ·     Max results: 8 results\n  ·     Search order: relevance\n  ·     Safe search: moderate\n  ·     Region: (any region)\n  ·     Language: (any language)\n  ·     Open links in: youtube-window\n  ·     Autoplay: on\n  ·     While speaking: pause\n  ·   Obsidian\n  ·     Obsidian tools: on\n  ·     Vault: (not set)\n  ·     Allow delete (.trash): on\n", Output);   // Admin (EventLog, Services, Tasks, Directory) after Apps later still on 2026-10-15 (the admin-tools plan); Obsidian after YouTube since 2026-10-17 (the user's order)
+        Assert.Contains("  ·   EventLog\n  ·     Event log tools: off\n  ·     Computers: 1 of 1 offered\n  ·     Max events: 20\n  ·     Scan limit: 20000\n  ·   Services\n  ·     Service tools: off\n", Output);
+        Assert.Contains("  · Databases\n  ·   SQL\n  ·     SQL tools: on\n  ·     SQL mode: read-only\n  ·     SQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQL connections: none of 0 offered\n  ·     SQL %-mention enabled: on\n  ·     SQL max rows: 100 rows\n  ·     SQL query timeout (s): 30\n  ·     SQL query result max chars: 32,000 chars\n  ·   MySQL\n  ·     MySQL tools: off\n  ·     MySQL mode: read-only\n  ·     MySQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     MySQL connections: none of 0 offered\n  ·     MySQL %-mention enabled: on\n  ·     MySQL max rows: 100 rows\n  ·     MySQL query timeout (s): 30\n  ·   PostgreSQL\n  ·     PostgreSQL tools: off\n  ·     PostgreSQL mode: read-only\n  ·     PostgreSQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     PostgreSQL connections: none of 0 offered\n  ·     PostgreSQL %-mention enabled: on\n  ·     PostgreSQL max rows: 100 rows\n  ·     PostgreSQL query timeout (s): 30\n  ·   Oracle\n  ·     Oracle tools: off\n  ·     Oracle mode: read-only\n  ·     Oracle statements allowed: changing data, creating, reading (used under read-write)\n  ·     Oracle connections: none of 0 offered\n  ·     Oracle %-mention enabled: on\n  ·     Oracle max rows: 100 rows\n  ·     Oracle query timeout (s): 30\n  ·   SQLite\n  ·     SQLite tools: off\n  ·     SQLite mode: read-only\n  ·     SQLite statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQLite databases: none of 0 offered\n  ·     SQLite sandbox files: on\n  ·     SQLite %-mention enabled: on\n  ·     SQLite max rows: 100 rows\n  ·     SQLite query timeout (s): 30\n  ·   DuckDB\n  ·     DuckDB tools: off\n  ·     DuckDB mode: read-only\n  ·     DuckDB statements allowed: changing data, creating, reading (used under read-write)\n  ·     DuckDB databases: none of 0 offered\n  ·     DuckDB sandbox files: on\n  ·     DuckDB %-mention enabled: on\n  ·     DuckDB max rows: 100 rows\n  ·     DuckDB query timeout (s): 30\n  · Devices\n  ·   Camera\n  ·     Camera tool: off\n  ·     Shutter: user\n  ·     Preview: live\n  ·     Device: (first camera)\n  ·     Resolution: 1280x720\n  ·     Output folder: camera\n  ·     Keep in sessions: off\n  ·     Watch interval (s): 10\n  ·     Watch change (%): 8%\n  ·     Watch unprompted: off\n  ·     Watch min gap (s): 120\n  ·   Screen\n  ·     Screen tools: off\n  ·     Policy: ask\n  ·     Preview: on\n  ·     Output folder: screen\n  ·     Keep in sessions: off\n" + (OperatingSystem.IsWindows() ? "  ·   Monitors\n  ·     Monitor tools: off\n  ·     Profile monitor setup: none\n" : "") + "  ·   Print\n  ·     Print tools: off\n  ·     Policy: ask\n  ·     Default printer: (Windows default)\n  ·     Font size (pt): 10 pt\n  ·     PDF engine: auto\n  · Home\n  ·   HomeAssistant\n  ·     Home Assistant tools: on\n  ·     URL: (not set)\n  ·     API key: (none)\n  ·     Test connection: Enter to ask the server for its version\n  ·     Action policy: ask\n  ·     Assist agent: (Home Assistant's default)\n  ·     Timeout (s): 10\n  ·   Shopping\n  ·     Shopping tools: off\n  ·     Shopping list: Enter to manage the list\n  ·     Shopping stores: Enter to manage stores\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -2506,19 +2506,19 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("— not offered: switched off in", Output);   // the note wraps before "/tools" since read_file's paths sentence (2026-11-15)
         Assert.Contains("  ·   Questions (1) (off: no pane)\n", Output);
         // The tabs in strip order (Core Web, Shell, Timers, Ask, Options; Admin Network first; Devices Camera, Screen, Print since 2026-10-16, the user's order); the user's since 2026-10-03: Offered, Ask, Web, Shell, Files, UNC, Print, Camera, Obsidian, SQL, MySQL, Oracle, Claude, Docker, HA, ComfyUI, GitLib, Options. Before it Web right after Offered, then Files, Shell, Ask (the user's order, later on 2026-09-21), Claude (Claude (CLI) until 2026-09-29, the Anthropic API's four rows last since), Obsidian, ComfyUI, SQL, Git (native) (the user's order, 2026-09-27), HA (2026-09-28; second to last since later on 2026-10-01, the user's ask) and Options last (2026-09-22).
-        Assert.Contains("  ·   Web\n  ·     Web tools: on\n  ·     Web browser mode: auto\n  ·     Web browser path: " + SettingsMenu.AutoBrowserLabel(FakeBrowserPath) + "\n", Output);
-        Assert.Contains("  ·     Web search max results: 20 results\n  ·     Web metasearch engines: all\n  ·     Web metasearch safe search: off\n  ·     Web metasearch Brave API key: (none)\n  ·     Web SearXNG URL: (not set)\n  ·     Web download max (MB): 50 MB\n  ·   Shell\n  ·     Shell policy: ask\n", Output);   // Shell after Web again since 2026-10-16 (the user's order; Network between them from later still on 2026-10-15)
+        Assert.Contains("  ·   Web\n  ·     Web tools: on\n  ·     Browser mode: auto\n  ·     Browser path: " + SettingsMenu.AutoBrowserLabel(FakeBrowserPath) + "\n", Output);
+        Assert.Contains("  ·     Search max results: 20 results\n  ·     Metasearch engines: all\n  ·     Metasearch safe search: off\n  ·     Metasearch Brave API key: (none)\n  ·     SearXNG URL: (not set)\n  ·     Download max (MB): 50 MB\n  ·   Shell\n  ·     Shell policy: ask\n", Output);   // Shell after Web again since 2026-10-16 (the user's order; Network between them from later still on 2026-10-15)
         Assert.Contains("  · Admin\n  ·   Network\n  ·     Network tools: off\n", Output);   // Admin first since 2026-10-16 (the user's order; on Core after Web from later still on 2026-10-15)
         Assert.Contains("\n  ·   EventLog\n  ·     Event log tools: off\n", Output);
         Assert.DoesNotContain("certificate stores", Output);   // the Network menu's last row until 2026-12-02
         Assert.DoesNotContain("  ·   Services\n", Output);   // off Windows no Services or Tasks menu (2026-10-22, the user's ask)
         Assert.DoesNotContain("  ·   Tasks\n", Output);
-        Assert.Contains("  ·     File view image max images: 10 pictures\n  ·     File search max results: 200 results\n  ·     Draft editor: (default .txt editor)\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·     Image viewer: (built-in viewer)\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n", Output);
+        Assert.Contains("  ·     Max view image: 10 pictures\n  ·     Max search results: 200 results\n  ·     Draft editor: (default .txt editor)\n  ·   Image\n  ·     Image tools: off\n  ·     Edit quality: 90\n  ·     Keep metadata: none\n  ·     Edit mode: beside-original\n  ·     Edit output: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·     Image viewer: (built-in viewer)\n  ·   Video\n  ·     Video tools: off\n  ·     Video player: video-window\n  ·   UNC\n", Output);
         Assert.Contains("  ·   Shell\n  ·     Shell policy: ask\n", Output);
         Assert.Contains("  · Core\n  ·   Web\n  ·     Web tools: on\n", Output);   // Web first since 2026-10-16 (the user's order; Ask first until then)
-        Assert.Contains("  ·     Shell code default timeout (s): 300\n  ·   Clock\n  ·     Clock tools: on\n  ·   Timers\n  ·     Timer tools: on\n  ·     Timer tone: silent\n  ·     Timer command priority: queue-bypass\n  ·     Timer loop priority: loop-wait\n  ·   Skills\n  ·     Agent skills: on\n  ·     Skill editor: on\n  ·   Sessions\n  ·     Session tools: on\n  ·     Session search max results: 10 results\n  ·   Ask\n  ·     Ask user: on\n  ·     Ask repeat guard: off\n  ·     Ask max questions: 10 questions\n  ·     Ask max choices per question: 10 choices\n  ·   Help\n  ·     Help tools: on\n  ·   Options\n  ·     $-mention enabled: on\n", Output);   // Clock after Shell and Help after Ask since 2026-10-18 (the user's asks); Ask after Timers since 2026-10-16 (the user's order); Timers between Shell and Options since later on 2026-10-15   // Shopping between them on 2026-10-11 until it went to Home later that day
-        Assert.Contains("  ·     File search max results: 200 results\n  ·     Draft editor: (default .txt editor)\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·     Image viewer: (built-in viewer)\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n  ·     UNC tools: off\n  ·     UNC writes: off\n  ·     UNC shares: none of 0 offered\n  ·     UNC *-mention enabled: on\n  ·   Git\n  ·     GitLib tools: on\n  ·     GitLib diff max lines: 500 lines\n  ·     GitLib log max commits: 20 commits\n  ·     GitLib user email: (not set)\n  ·     GitLib user name: (not set)\n  · Apps\n  ·   Docker\n  ·     Docker tools: off\n  ·     Docker writes: off\n  ·     " + SettingsMenu.FieldName(SettingsField.DockerEnginePipe) + ": " + SettingsMenu.FieldValue(SettingsField.DockerEnginePipe, new AppSettingsData(), "") + "\n  ·   ComfyUI\n  ·     ComfyUI tools: on\n  ·     ComfyUI URL: (not set)\n  ·     ComfyUI test connection: Enter to ask the server for its version\n  ·     ComfyUI workflows: none of 0 offered\n  ·     ComfyUI ^-mention enabled: on\n  ·     ComfyUI timeout (s): 300\n  ·     ComfyUI max images per call: 5 pictures\n  ·     ComfyUI reinforce negatives: on\n  ·     ComfyUI show prompts: on\n  ·     ComfyUI picture strip: on\n  ·     ComfyUI output folder: comfy\n  ·   YouTube\n  ·     YouTube tools: off\n  ·     YouTube API key: (none)\n  ·     YouTube search max results: 8 results\n  ·     YouTube search order: relevance\n  ·     YouTube safe search: moderate\n  ·     YouTube region: (any region)\n  ·     YouTube language: (any language)\n  ·     YouTube open links in: youtube-window\n  ·     YouTube autoplay: on\n  ·     YouTube while speaking: pause\n  ·   Obsidian\n  ·     Obsidian tools: on\n  ·     Obsidian vault: (not set)\n  ·     Obsidian allow delete (.trash): on\n  · Admin\n  ·   Network\n  ·     Network tools: off\n", Output);   // Admin after Apps later still on 2026-10-15 (the admin-tools plan); Obsidian after YouTube since 2026-10-17 (the user's order)
-        Assert.Contains("  · Databases\n  ·   SQL\n  ·     SQL tools: on\n  ·     SQL mode: read-only\n  ·     SQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQL connections: none of 0 offered\n  ·     SQL %-mention enabled: on\n  ·     SQL max rows: 100 rows\n  ·     SQL query timeout (s): 30\n  ·     SQL query result max chars: 32,000 chars\n  ·   MySQL\n  ·     MySQL tools: off\n  ·     MySQL mode: read-only\n  ·     MySQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     MySQL connections: none of 0 offered\n  ·     MySQL %-mention enabled: on\n  ·     MySQL max rows: 100 rows\n  ·     MySQL query timeout (s): 30\n  ·   PostgreSQL\n  ·     PostgreSQL tools: off\n  ·     PostgreSQL mode: read-only\n  ·     PostgreSQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     PostgreSQL connections: none of 0 offered\n  ·     PostgreSQL %-mention enabled: on\n  ·     PostgreSQL max rows: 100 rows\n  ·     PostgreSQL query timeout (s): 30\n  ·   Oracle\n  ·     Oracle tools: off\n  ·     Oracle mode: read-only\n  ·     Oracle statements allowed: changing data, creating, reading (used under read-write)\n  ·     Oracle connections: none of 0 offered\n  ·     Oracle %-mention enabled: on\n  ·     Oracle max rows: 100 rows\n  ·     Oracle query timeout (s): 30\n  ·   SQLite\n  ·     SQLite tools: off\n  ·     SQLite mode: read-only\n  ·     SQLite statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQLite databases: none of 0 offered\n  ·     SQLite sandbox files: on\n  ·     SQLite %-mention enabled: on\n  ·     SQLite max rows: 100 rows\n  ·     SQLite query timeout (s): 30\n  ·   DuckDB\n  ·     DuckDB tools: off\n  ·     DuckDB mode: read-only\n  ·     DuckDB statements allowed: changing data, creating, reading (used under read-write)\n  ·     DuckDB databases: none of 0 offered\n  ·     DuckDB sandbox files: on\n  ·     DuckDB %-mention enabled: on\n  ·     DuckDB max rows: 100 rows\n  ·     DuckDB query timeout (s): 30\n  · Devices\n  ·   Camera\n  ·     Camera tool: off\n  ·     Camera shutter: user\n  ·     Camera preview: live\n  ·     Camera device: (first camera)\n  ·     Camera resolution: 1280x720\n  ·     Camera output folder: camera\n  ·     Camera keep in sessions: off\n  ·     Camera watch interval (s): 10\n  ·     Camera watch change (%): 8%\n  ·     Camera watch unprompted: off\n  ·     Camera watch min gap (s): 120\n  ·   Screen\n  ·     Screen tools: off\n  ·     Screen policy: ask\n  ·     Screen preview: on\n  ·     Screen output folder: screen\n  ·     Screen keep in sessions: off\n" + (OperatingSystem.IsWindows() ? "  ·   Monitors\n  ·     Monitor tools: off\n  ·     Profile monitor setup: none\n" : "") + "  ·   Print\n  ·     Print tools: off\n  ·     Print action policy: ask\n  ·     Print default printer: " + SettingsMenu.WindowsDefaultPrinterLabel + "\n  ·     Print font size (pt): 10 pt\n  ·     PDF engine: auto\n  · Home\n  ·   HomeAssistant\n  ·     Home Assistant tools: on\n  ·     Home Assistant URL: (not set)\n  ·     Home Assistant API key: (none)\n  ·     Home Assistant test connection: Enter to ask the server for its version\n  ·     Home Assistant action policy: ask\n  ·     Home Assistant Assist agent: (Home Assistant's default)\n  ·     Home Assistant timeout (s): 10\n  ·   Shopping\n  ·     Shopping tools: off\n  ·     Shopping list: Enter to manage the list\n  ·     Shopping stores: Enter to manage stores\n", Output);
+        Assert.Contains("  ·     Code default timeout (s): 300\n  ·   Clock\n  ·     Clock tools: on\n  ·   Timers\n  ·     Timer tools: on\n  ·     Timer tone: silent\n  ·     Command priority: queue-bypass\n  ·     Loop priority: loop-wait\n  ·   Skills\n  ·     Agent skills: on\n  ·     Skill editor: on\n  ·   Sessions\n  ·     Session tools: on\n  ·     Session search max results: 10 results\n  ·   Ask\n  ·     Ask user: on\n  ·     Ask repeat guard: off\n  ·     Max questions: 10 questions\n  ·     Max choices per question: 10 choices\n  ·   Help\n  ·     Help tools: on\n  ·   Options\n  ·     $-mention enabled: on\n", Output);   // Clock after Shell and Help after Ask since 2026-10-18 (the user's asks); Ask after Timers since 2026-10-16 (the user's order); Timers between Shell and Options since later on 2026-10-15   // Shopping between them on 2026-10-11 until it went to Home later that day
+        Assert.Contains("  ·     Max search results: 200 results\n  ·     Draft editor: (default .txt editor)\n  ·   Image\n  ·     Image tools: off\n  ·     Edit quality: 90\n  ·     Keep metadata: none\n  ·     Edit mode: beside-original\n  ·     Edit output: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·     Image viewer: (built-in viewer)\n  ·   Video\n  ·     Video tools: off\n  ·     Video player: video-window\n  ·   UNC\n  ·     UNC tools: off\n  ·     UNC writes: off\n  ·     UNC shares: none of 0 offered\n  ·     UNC *-mention enabled: on\n  ·   Git\n  ·     GitLib tools: on\n  ·     Diff max lines: 500 lines\n  ·     Log max commits: 20 commits\n  ·     User email: (not set)\n  ·     User name: (not set)\n  · Apps\n  ·   Docker\n  ·     Docker tools: off\n  ·     Docker writes: off\n  ·     " + SettingsMenu.FieldName(SettingsField.DockerEnginePipe) + ": " + SettingsMenu.FieldValue(SettingsField.DockerEnginePipe, new AppSettingsData(), "") + "\n  ·   ComfyUI\n  ·     ComfyUI tools: on\n  ·     URL: (not set)\n  ·     Test connection: Enter to ask the server for its version\n  ·     Workflows: none of 0 offered\n  ·     ^-mention enabled: on\n  ·     Timeout (s): 300\n  ·     Max images per call: 5 pictures\n  ·     Reinforce negatives: on\n  ·     Show prompts: on\n  ·     Picture strip: on\n  ·     Output folder: comfy\n  ·   YouTube\n  ·     YouTube tools: off\n  ·     API key: (none)\n  ·     Max results: 8 results\n  ·     Search order: relevance\n  ·     Safe search: moderate\n  ·     Region: (any region)\n  ·     Language: (any language)\n  ·     Open links in: youtube-window\n  ·     Autoplay: on\n  ·     While speaking: pause\n  ·   Obsidian\n  ·     Obsidian tools: on\n  ·     Vault: (not set)\n  ·     Allow delete (.trash): on\n  · Admin\n  ·   Network\n  ·     Network tools: off\n", Output);   // Admin after Apps later still on 2026-10-15 (the admin-tools plan); Obsidian after YouTube since 2026-10-17 (the user's order)
+        Assert.Contains("  · Databases\n  ·   SQL\n  ·     SQL tools: on\n  ·     SQL mode: read-only\n  ·     SQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQL connections: none of 0 offered\n  ·     SQL %-mention enabled: on\n  ·     SQL max rows: 100 rows\n  ·     SQL query timeout (s): 30\n  ·     SQL query result max chars: 32,000 chars\n  ·   MySQL\n  ·     MySQL tools: off\n  ·     MySQL mode: read-only\n  ·     MySQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     MySQL connections: none of 0 offered\n  ·     MySQL %-mention enabled: on\n  ·     MySQL max rows: 100 rows\n  ·     MySQL query timeout (s): 30\n  ·   PostgreSQL\n  ·     PostgreSQL tools: off\n  ·     PostgreSQL mode: read-only\n  ·     PostgreSQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     PostgreSQL connections: none of 0 offered\n  ·     PostgreSQL %-mention enabled: on\n  ·     PostgreSQL max rows: 100 rows\n  ·     PostgreSQL query timeout (s): 30\n  ·   Oracle\n  ·     Oracle tools: off\n  ·     Oracle mode: read-only\n  ·     Oracle statements allowed: changing data, creating, reading (used under read-write)\n  ·     Oracle connections: none of 0 offered\n  ·     Oracle %-mention enabled: on\n  ·     Oracle max rows: 100 rows\n  ·     Oracle query timeout (s): 30\n  ·   SQLite\n  ·     SQLite tools: off\n  ·     SQLite mode: read-only\n  ·     SQLite statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQLite databases: none of 0 offered\n  ·     SQLite sandbox files: on\n  ·     SQLite %-mention enabled: on\n  ·     SQLite max rows: 100 rows\n  ·     SQLite query timeout (s): 30\n  ·   DuckDB\n  ·     DuckDB tools: off\n  ·     DuckDB mode: read-only\n  ·     DuckDB statements allowed: changing data, creating, reading (used under read-write)\n  ·     DuckDB databases: none of 0 offered\n  ·     DuckDB sandbox files: on\n  ·     DuckDB %-mention enabled: on\n  ·     DuckDB max rows: 100 rows\n  ·     DuckDB query timeout (s): 30\n  · Devices\n  ·   Camera\n  ·     Camera tool: off\n  ·     Shutter: user\n  ·     Preview: live\n  ·     Device: (first camera)\n  ·     Resolution: 1280x720\n  ·     Output folder: camera\n  ·     Keep in sessions: off\n  ·     Watch interval (s): 10\n  ·     Watch change (%): 8%\n  ·     Watch unprompted: off\n  ·     Watch min gap (s): 120\n  ·   Screen\n  ·     Screen tools: off\n  ·     Policy: ask\n  ·     Preview: on\n  ·     Output folder: screen\n  ·     Keep in sessions: off\n" + (OperatingSystem.IsWindows() ? "  ·   Monitors\n  ·     Monitor tools: off\n  ·     Profile monitor setup: none\n" : "") + "  ·   Print\n  ·     Print tools: off\n  ·     Policy: ask\n  ·     Default printer: " + SettingsMenu.WindowsDefaultPrinterLabel + "\n  ·     Font size (pt): 10 pt\n  ·     PDF engine: auto\n  · Home\n  ·   HomeAssistant\n  ·     Home Assistant tools: on\n  ·     URL: (not set)\n  ·     API key: (none)\n  ·     Test connection: Enter to ask the server for its version\n  ·     Action policy: ask\n  ·     Assist agent: (Home Assistant's default)\n  ·     Timeout (s): 10\n  ·   Shopping\n  ·     Shopping tools: off\n  ·     Shopping list: Enter to manage the list\n  ·     Shopping stores: Enter to manage stores\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -2538,8 +2538,8 @@ public partial class ToolsMenuTests : IDisposable
         await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
-        Assert.Matches(Regex.Escape("\n" + Titled(ToolsText.Label + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
-        Assert.Matches(Regex.Escape("  · Shell allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
+        Assert.Matches(Regex.Escape("\n" + Titled(ToolsText.Label + " › Shell › Allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
+        Assert.Matches(Regex.Escape("  · Allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
         Assert.DoesNotContain(Strip, Output);
         Assert.Equal(SettingsMenu.Title, settings.Root);
         Assert.False(pane.OverlayOpen);
@@ -2662,7 +2662,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.True(changed);
         Assert.Equal(["dotnet build", "get-childitem", "git push"], _settings.Current.ShellCommandAllowed.Order(StringComparer.Ordinal));
         Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["git push"], []) + "\n", Output);
-        Assert.Equal("Shell allowed commands: git push added", SettingsMenu.AllowedAddedNotice(["git push"], []));
+        Assert.Equal("Allowed commands: git push added", SettingsMenu.AllowedAddedNotice(["git push"], []));
         Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["get-childitem"], []) + "\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);   // the cursor stays on the add row
         Assert.Contains(SettingsMenu.AddAllowedCommandNote, Output);
         Assert.DoesNotContain(SettingsMenu.UnchangedNotice, Output);
@@ -2683,8 +2683,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(["git add", "git commit"], _settings.Current.ShellCommandAllowed.Order(StringComparer.Ordinal));
         Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["git commit"], ["git add"]) + "\n", Output);
-        Assert.Equal("Shell allowed commands: git add, git commit added", SettingsMenu.AllowedAddedNotice(["git add", "git commit"], []));
-        Assert.Equal("Shell allowed commands: git commit added; git add is already in the list", SettingsMenu.AllowedAddedNotice(["git commit"], ["git add"]));
+        Assert.Equal("Allowed commands: git add, git commit added", SettingsMenu.AllowedAddedNotice(["git add", "git commit"], []));
+        Assert.Equal("Allowed commands: git commit added; git add is already in the list", SettingsMenu.AllowedAddedNotice(["git commit"], ["git add"]));
         pane.Dispose();
     }
 
@@ -2698,7 +2698,7 @@ public partial class ToolsMenuTests : IDisposable
         _settings.Update(d => d.ShellCommandAllowed = ["git push"]);
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));
-        Push(Keys.Down, Keys.Enter);          // Shell allowed commands: the list, on git push
+        Push(Keys.Down, Keys.Enter);          // Shell › Allowed commands: the list, on git push
         Push(Keys.Up, Keys.Enter);            // the add row: the slot
         Push(Typed("git push --force"));
         Push(Keys.Escape, Keys.Escape);       // the list closed, then the pane
@@ -2748,7 +2748,7 @@ public partial class ToolsMenuTests : IDisposable
         await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal(["make"], _settings.Current.ShellCommandAllowed);
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell allowed commands") + "\n \n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);
+        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell › Allowed commands") + "\n \n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);
         Assert.DoesNotContain("\n  " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
         Assert.DoesNotContain("\n▸ " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
         Assert.Contains(SettingsMenu.AllowedCommandsEmptyKeys, Output);
@@ -2872,11 +2872,11 @@ public partial class ToolsMenuTests : IDisposable
         _settings.Update(d => d.ShellCommandAllowed = []);
         await menu.LandAsync(SettingsField.ShellCommandPolicy, CancellationToken.None);
 
-        Assert.Contains("  · Shell policy: ask\n  · Shell allowed commands\n  ·   dotnet build\n  ·   git push\n", Output);
-        Assert.Contains("  · Shell allowed commands\n  ·   " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
-        Assert.Equal(["Shell allowed commands", "  dotnet build", "  git push"], ToolsMenu.AllowedCommandLines(new AppSettingsData { ShellCommandAllowed = ["git push", "dotnet build"] }));
-        Assert.Equal(["Shell allowed commands", "  " + SettingsMenu.NoAllowedCommandsRow], ToolsMenu.AllowedCommandLines(new AppSettingsData()));
-        Assert.Equal(["Shell allowed commands", "  git push"], ToolsMenu.AllowedCommandLines(new AppSettingsData { ShellCommandAllowed = ["git push"] }, []));   // no session allows: as before
+        Assert.Contains("  · Shell policy: ask\n  · Allowed commands\n  ·   dotnet build\n  ·   git push\n", Output);
+        Assert.Contains("  · Allowed commands\n  ·   " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
+        Assert.Equal(["Allowed commands", "  dotnet build", "  git push"], ToolsMenu.AllowedCommandLines(new AppSettingsData { ShellCommandAllowed = ["git push", "dotnet build"] }));
+        Assert.Equal(["Allowed commands", "  " + SettingsMenu.NoAllowedCommandsRow], ToolsMenu.AllowedCommandLines(new AppSettingsData()));
+        Assert.Equal(["Allowed commands", "  git push"], ToolsMenu.AllowedCommandLines(new AppSettingsData { ShellCommandAllowed = ["git push"] }, []));   // no session allows: as before
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -2903,7 +2903,7 @@ public partial class ToolsMenuTests : IDisposable
         await AllowedPageAsync(settings, CancellationToken.None);
 
         // The add row on top, the This session heading its rule (2026-12-01: never two rules in a row).
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n  " + SettingsMenu.AddAllowedCommandRow + "\n" + Heading("── " + SettingsMenu.SessionAllowsHeading + " · 1") + "\n▸ dotnet test\n" + Heading("── " + SettingsMenu.SavedAllowsHeading + " · 1") + "\n  git log\n", Output);
+        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell › Allowed commands │ " + AllowedStrip + " ") + "\n \n  " + SettingsMenu.AddAllowedCommandRow + "\n" + Heading("── " + SettingsMenu.SessionAllowsHeading + " · 1") + "\n▸ dotnet test\n" + Heading("── " + SettingsMenu.SavedAllowsHeading + " · 1") + "\n  git log\n", Output);
         Assert.Contains("\n" + Heading("── Always · 1") + "\n▸ git log\n", Output);   // one Down, past the heading
         Assert.Contains(SettingsMenu.SessionAllowedNote, Output);
         Assert.Contains(SettingsMenu.AllowedCommandNote, Output);
@@ -3017,9 +3017,9 @@ public partial class ToolsMenuTests : IDisposable
     [Fact]
     public void AllowedCommandLines_TheSessionsAllowsFirst_UnderThePanesHeadings()
     {
-        Assert.Equal(["Shell allowed commands", "  This session:", "    dotnet test", "  Always:", "    git log"],
+        Assert.Equal(["Allowed commands", "  This session:", "    dotnet test", "  Always:", "    git log"],
             ToolsMenu.AllowedCommandLines(new AppSettingsData { ShellCommandAllowed = ["git log"] }, ["dotnet test"]));
-        Assert.Equal(["Shell allowed commands", "  This session:", "    dotnet test", "  Always:", "    " + SettingsMenu.SavedAllowsEmptyNote],
+        Assert.Equal(["Allowed commands", "  This session:", "    dotnet test", "  Always:", "    " + SettingsMenu.SavedAllowsEmptyNote],
             ToolsMenu.AllowedCommandLines(new AppSettingsData(), ["dotnet test"]));
     }
 
@@ -3055,11 +3055,11 @@ public partial class ToolsMenuTests : IDisposable
         // A bare rule between the add row and the strings (2026-11-24, the user's ask).
         Assert.Matches(Regex.Escape("  · " + SettingsMenu.ForbiddenAddedNotice("rm -rf") + "\n▸ " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n  rm -rf\n", Output);
         Assert.Matches(Regex.Escape("  · " + SettingsMenu.ForbiddenAddedNotice("Format") + "\n▸ " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n  Format\n  rm -rf\n", Output);
-        Assert.Contains("  · Shell police forbidden: RM -RF is already in the list\n", Output);
-        Assert.Contains("  · Shell police forbidden: rm -rf removed\n", Output);
+        Assert.Contains("  · Police forbidden: RM -RF is already in the list\n", Output);
+        Assert.Contains("  · Police forbidden: rm -rf removed\n", Output);
         // The last entry removed: the cursor on the new last one, never the rule or past the list (2026-11-24).
-        Assert.Matches(Regex.Escape("  · Shell police forbidden: rm -rf removed\n  " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n▸ Format\n", Output);
-        Assert.Contains("\n▸ Shell police forbidden          1 string\n  \n" + Heading("── Isolation") + "\n  Shell isolation                 🦋 unisolated\n", Output);   // the watch only on Windows (2026-11-30)
+        Assert.Matches(Regex.Escape("  · Police forbidden: rm -rf removed\n  " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n▸ Format\n", Output);
+        Assert.Contains("\n▸ Police forbidden          1 string\n  \n" + Heading("── Isolation") + "\n  Isolation                 🦋 unisolated\n", Output);   // the watch only on Windows (2026-11-30)
         pane.Dispose();
     }
 
@@ -3079,7 +3079,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(["rm -rf"], _settings.Current.ShellPoliceForbiddenStrings);
         Assert.Contains(SettingsMenu.RemoveForbiddenQuestion("Format"), Output);
-        Assert.Contains("  · Shell police forbidden: Format removed\n", Output);
+        Assert.Contains("  · Police forbidden: Format removed\n", Output);
         pane.Dispose();
     }
 
@@ -3104,7 +3104,7 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     /// <summary>The forbidden-strings list's title row on the pane: the crumb, then its restore-defaults button (2026-10-08).</summary>
-    private static string ForbiddenListTitle => ToolsText.Label + " › Shell police forbidden │ " + SettingsMenu.RestoreForbiddenButton + " ";
+    private static string ForbiddenListTitle => ToolsText.Label + " › Shell › Police forbidden │ " + SettingsMenu.RestoreForbiddenButton + " ";
 
     /// <summary>
     /// The command-policy picker is a plain pick (2026-11-23, the user's ask: its allowed and police buttons, 2026-10-09, went): the title
@@ -3123,8 +3123,8 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell policy") + "\n", Output);
         Assert.All(SettingsMenu.ChecklistButtons, b => Assert.DoesNotContain(b.Title, Output));
         Assert.Contains(SettingsMenu.PickKeys, Output);
-        Assert.DoesNotContain(" › Shell allowed commands", Output);
-        Assert.DoesNotContain(" › Shell police", Output);
+        Assert.DoesNotContain(" › Shell › Allowed commands", Output);
+        Assert.DoesNotContain(" › Shell › Police", Output);
         Assert.True(_settings.Current.ShellPolice);
         Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
         Assert.Equal(SettingsMenu.Title, settings.Root);
@@ -3170,8 +3170,8 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("Restore the 49 default forbidden strings?", SettingsMenu.RestoreForbiddenQuestion(0, 49));
         Assert.Equal("Replace the list (1 string) with the 49 default strings? Any you added are removed.", SettingsMenu.RestoreForbiddenQuestion(1, 49));
         Assert.Equal("Replace the list (12 strings) with the 48 default strings? Any you added are removed.", SettingsMenu.RestoreForbiddenQuestion(12, 48));
-        Assert.Equal("Shell police forbidden: 49 defaults restored", SettingsMenu.ForbiddenRestoredNotice(49));
-        Assert.Equal("Shell police forbidden: already the defaults", SettingsMenu.ForbiddenAlreadyDefaultsNotice);
+        Assert.Equal("Police forbidden: 49 defaults restored", SettingsMenu.ForbiddenRestoredNotice(49));
+        Assert.Equal("Police forbidden: already the defaults", SettingsMenu.ForbiddenAlreadyDefaultsNotice);
         Assert.Equal([new MenuButton("↺ restore defaults", 'r')], SettingsMenu.ForbiddenButtons);
     }
 
@@ -3188,8 +3188,8 @@ public partial class ToolsMenuTests : IDisposable
         await PolicePageAsync(settings, CancellationToken.None);
 
         Assert.True(_settings.Current.ShellPolice);
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell police") + "\n", Output);
-        Assert.DoesNotContain("Shell police │", Output);
+        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell › Police") + "\n", Output);
+        Assert.DoesNotContain("Police │", Output);
         Assert.Contains(SettingsMenu.PickKeys, Output);
         Assert.DoesNotContain(ForbiddenListTitle, Output);
         Assert.Contains(SettingsMenu.PoliceOffConfirmQuestion, Output);
@@ -3210,8 +3210,8 @@ public partial class ToolsMenuTests : IDisposable
 
         await menu.LandAsync(SettingsField.ShellPolice, CancellationToken.None);
 
-        Assert.Contains("  · Shell police: patrol\n  · Shell police jurisdiction: all 5\n  · Shell police forbidden\n  ·   Format\n  ·   rm -rf\n", Output);   // the jurisdiction since 2026-12-04   // the watch a value of the police's line since 2026-12-02
-        Assert.Equal(["Shell police forbidden", "  " + SettingsMenu.NoAllowedCommandsRow], ToolsMenu.ForbiddenStringLines(new AppSettingsData { ShellPoliceForbiddenStrings = [] }));
+        Assert.Contains("  · Police: patrol\n  · Police jurisdiction: all 5\n  · Police forbidden\n  ·   Format\n  ·   rm -rf\n", Output);   // the jurisdiction since 2026-12-04   // the watch a value of the police's line since 2026-12-02
+        Assert.Equal(["Police forbidden", "  " + SettingsMenu.NoAllowedCommandsRow], ToolsMenu.ForbiddenStringLines(new AppSettingsData { ShellPoliceForbiddenStrings = [] }));
         pane.Dispose();
     }
 
@@ -3232,7 +3232,7 @@ public partial class ToolsMenuTests : IDisposable
         _settings.Update(d => d.ShellCodeLanguages = ["node"]);
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));   // Shell
-        Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell code languages, at its place in this machine's rows (2026-11-30)
+        Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell › Code languages, at its place in this machine's rows (2026-11-30)
         Push(Keys.Char('n'));                       // refused
         Push(Keys.Char('a'));                       // all three
         Push(Keys.Escape, Keys.Escape);
@@ -3268,9 +3268,9 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.True(_settings.Current.ShellPoliceProjectFile && _settings.Current.ShellPoliceStrings && _settings.Current.ShellPoliceDatabases && _settings.Current.ShellPoliceAdmin);
         Assert.Contains(Shell.ShellText.PoliceAlwaysOn, Output);   // drawn again with each redraw: present, not counted
-        Assert.Contains("Shell police jurisdiction: 1 of 5 (strings, project, databases, admin off)", Output);   // the checklist's order (2026-12-09)
-        Assert.Contains("Shell police jurisdiction: 2 of 5 (strings, project, admin off)", Output);
-        Assert.Contains("Shell police jurisdiction: all 5", Output);
+        Assert.Contains("Police jurisdiction: 1 of 5 (strings, project, databases, admin off)", Output);   // the checklist's order (2026-12-09)
+        Assert.Contains("Police jurisdiction: 2 of 5 (strings, project, admin off)", Output);
+        Assert.Contains("Police jurisdiction: all 5", Output);
         Assert.Contains(Shell.ShellText.PoliceAlwaysNote, Output);
         // Each row's glyph before its name (2026-12-04, the user's picks), the names padded to the widest and a dim description after
         // (2026-12-09, Item #14); the strings above the project file; the locked row ends "required for police".
@@ -3383,8 +3383,8 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["pony-txt2img"], _settings.Current.ComfyWorkflowsOffered);
-        Assert.Matches(@"ComfyUI workflows +none of 2 offered", Output);   // the column is the tab's widest label
-        Assert.Matches(@"ComfyUI workflows +1 of 2 offered", Output);
+        Assert.Matches(@"Workflows +none of 2 offered", Output);   // the column is the tab's widest label
+        Assert.Matches(@"Workflows +1 of 2 offered", Output);
         Assert.Contains("[ ] juggernaut-xl  ", Output);
 
         ComfyWorkflowFile(_settings.ProfileComfyDirectory, "new-one");

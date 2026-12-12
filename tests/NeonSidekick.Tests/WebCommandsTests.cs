@@ -138,14 +138,14 @@ public sealed class WebCommandsTests
     [InlineData("/print printers", WebCommandKind.List)]
     [InlineData("/camera list", WebCommandKind.List)]
     [InlineData("/screen list", WebCommandKind.List)]
-    [InlineData("/monitor list", WebCommandKind.List)]   // 2026-10-23, the monitors plan: the list alone from the page
-    [InlineData("/monitor use", WebCommandKind.List)]   // 2026-11-30, the saved setups: the reading forms print as a card
-    [InlineData("/monitor profile", WebCommandKind.List)]
-    [InlineData("/monitor use desk", WebCommandKind.Run)]   // a setup that would leave no screen asks on the page and the PC
-    [InlineData("/monitor back", WebCommandKind.Run)]
-    [InlineData("/monitor undo", WebCommandKind.Run)]
-    [InlineData("/monitor save desk", WebCommandKind.Run)]
-    [InlineData("/monitor delete desk", WebCommandKind.Run)]
+    [InlineData("/monitors list", WebCommandKind.List)]   // 2026-10-23, the monitors plan: the list alone from the page
+    [InlineData("/monitors use", WebCommandKind.List)]   // 2026-11-30, the saved setups: the reading forms print as a card
+    [InlineData("/monitors profile", WebCommandKind.List)]
+    [InlineData("/monitors use desk", WebCommandKind.Run)]   // a setup that would leave no screen asks on the page and the PC
+    [InlineData("/monitors back", WebCommandKind.Run)]
+    [InlineData("/monitors undo", WebCommandKind.Run)]
+    [InlineData("/monitors save desk", WebCommandKind.Run)]
+    [InlineData("/monitors delete desk", WebCommandKind.Run)]
     [InlineData("/tree", WebCommandKind.List)]
     [InlineData("/vault", WebCommandKind.List)]
     [InlineData("/process", WebCommandKind.List)]
@@ -178,9 +178,9 @@ public sealed class WebCommandsTests
     [InlineData("/camera", WebCommandKind.Refused)]
     [InlineData("/camera snap", WebCommandKind.Refused)]
     [InlineData("/screen", WebCommandKind.Refused)]
-    [InlineData("/monitor", WebCommandKind.Refused)]
-    [InlineData("/monitor 2 input hdmi-1", WebCommandKind.Refused)]
-    [InlineData("/monitor extend", WebCommandKind.Refused)]
+    [InlineData("/monitors", WebCommandKind.Refused)]
+    [InlineData("/monitors 2 input hdmi-1", WebCommandKind.Refused)]
+    [InlineData("/monitors extend", WebCommandKind.Refused)]
     [InlineData("/screen view", WebCommandKind.Refused)]
     [InlineData("/process abc", WebCommandKind.Refused)]
     [InlineData("/comfy view", WebCommandKind.Refused)]
@@ -224,6 +224,9 @@ public sealed class WebCommandsTests
     [InlineData("/usage sessions purge 3", WebCommandKind.Refused)]
     [InlineData("/usage bench", WebCommandKind.Refused)]
     [InlineData("/usage database", WebCommandKind.Refused)]   // 2026-12-06: the Database tab, the pane's as /usage is
+    [InlineData("/usage persona", WebCommandKind.Refused)]   // 2026-12-12: /sys's file forms, under /usage since; an editor on the PC
+    [InlineData("/usage operata reset", WebCommandKind.Refused)]
+    [InlineData("/sys persona", WebCommandKind.Refused)]   // unknown since 2026-12-12
     [InlineData("/skills", WebCommandKind.Refused)]
     [InlineData("/youtube", WebCommandKind.Refused)]
     [InlineData("/queue clear", WebCommandKind.Refused)]

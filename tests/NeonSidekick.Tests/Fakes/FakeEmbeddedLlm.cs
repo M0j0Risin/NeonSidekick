@@ -23,7 +23,8 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     private readonly Dictionary<string, EmbeddedModelState> _states = new(StringComparer.OrdinalIgnoreCase);
 
     // The catalog as set, and as the per-build choices last laid over it (2026-12-11).
-    private IReadOnlyList<EmbeddedModel> _base = EmbeddedModelCatalog.Models;
+    // The built-ins and the uncensored fixtures (2026-12-12: the uncensored builds left the built-in catalog; these stand in as your catalog's).
+    private IReadOnlyList<EmbeddedModel> _base = FixtureCatalog.WithBuiltIns;
     private IReadOnlyList<EmbeddedModel>? _applied;
 
     /// <summary>The catalog as set; after a <see cref="ReloadCatalog"/> with a real <see cref="ModelsDirectory"/>, with its <c>builds.json</c> choices laid over.</summary>

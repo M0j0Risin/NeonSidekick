@@ -15,7 +15,7 @@ public enum ShellVerb
     /// <summary><c>/shell env</c>.</summary>
     Env,
 
-    /// <summary>Bare <c>/shell isolation</c>: lands on <i>Shell isolation</i>'s row.</summary>
+    /// <summary>Bare <c>/shell isolation</c>: lands on <i>Shell › Isolation</i>'s row.</summary>
     IsolationLand,
 
     /// <summary><c>/shell isolation on|off</c>.</summary>
@@ -24,7 +24,7 @@ public enum ShellVerb
     /// <summary><c>/shell isolation purge</c>.</summary>
     Purge,
 
-    /// <summary>Bare <c>/shell isolation network</c>: lands on <i>Shell isolation network</i>'s row (2026-12-09, Item #1, the user's ask).</summary>
+    /// <summary>Bare <c>/shell isolation network</c>: lands on <i>Shell › Isolation network</i>'s row (2026-12-09, Item #1, the user's ask).</summary>
     IsolationNetworkLand,
 
     /// <summary><c>/shell isolation network none|internet|lan|both</c> (2026-12-09, Item #1): the word, lower case, in <see cref="ShellCommandArgs.Value"/>.</summary>
@@ -36,7 +36,7 @@ public enum ShellVerb
     /// <summary><c>/shell policy off|ask|yolo</c>.</summary>
     PolicySet,
 
-    /// <summary>Bare <c>/shell police</c>: lands on <i>Shell police</i>'s row.</summary>
+    /// <summary>Bare <c>/shell police</c>: lands on <i>Shell › Police</i>'s row.</summary>
     PoliceLand,
 
     /// <summary><c>/shell police off|patrol|detective</c> (since 2026-12-02; <c>on</c> still taken as patrol).</summary>
@@ -48,11 +48,11 @@ public enum ShellVerb
     /// </summary>
     PoliceJurisdictionSet,
 
-    /// <summary>Bare <c>/shell readfolders</c>: lands on <i>Shell isolation read folders</i>' row (2026-12-03, plan reactive-taco item #2).</summary>
+    /// <summary>Bare <c>/shell readfolders</c>: lands on <i>Shell › Isolation read folders</i>' row (2026-12-03, plan reactive-taco item #2).</summary>
     ReadFoldersLand,
 
     /// <summary>
-    /// <c>/shell readfolders &lt;folder&gt;</c>: asks, adds the folder to <i>Shell isolation read folders</i> and runs the doctor again (2026-12-03,
+    /// <c>/shell readfolders &lt;folder&gt;</c>: asks, adds the folder to <i>Shell › Isolation read folders</i> and runs the doctor again (2026-12-03,
     /// plan reactive-taco item #2: what the doctor's <c>+</c> note runs); the folder as typed, case kept, in <see cref="ShellCommandArgs.Value"/>.
     /// </summary>
     ReadFolderAdd,

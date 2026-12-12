@@ -11,7 +11,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// <c>/code-audit</c> headless (2026-10-18): passes chained as the next line with no stdin read, the end said with the no-pane lines; a limit
-/// of 0 is the most the setting allows, <c>Advisor confirm</c> makes the model the reviewer, and the screen's refusals hold.
+/// of 0 is the most the setting allows, <c>Advisors › Confirm</c> makes the model the reviewer, and the screen's refusals hold.
 /// </summary>
 public partial class SidekickAppTests
 {
@@ -117,7 +117,7 @@ public partial class SidekickAppTests
     public async Task Headless_CodeAudit_LowKeepsStreak_ALowPassCounts_AndNeverSaysNothingNew()
     {
         _settings.Update(d => d.CodeAuditCleanPasses = 2);   // the confirming pass is this test's subject (1 is the default since 2026-11-19)
-        // 2026-11-17, phase 3 (Code audit low keeps streak on): pass 1 serious, pass 2 only a low finding (clean to the streak), pass 3 a low
+        // 2026-11-17, phase 3 (Plans › Low keeps streak on): pass 1 serious, pass 2 only a low finding (clean to the streak), pass 3 a low
         // revision that converges. The pass lines, the log and the stop say the low changes; the model hears what any recorded call hears.
         ServerOn1234("llama");
         HeadlessAuditFiles();

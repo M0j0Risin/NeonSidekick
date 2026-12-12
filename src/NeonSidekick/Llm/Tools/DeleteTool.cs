@@ -29,7 +29,7 @@ public sealed class DeleteTool : FileTool
     private readonly Favorites.FavoriteFileHooks? _favorites;
     private readonly PrivateDeleteHooks? _private;
 
-    /// <param name="recycles">Whether a delete goes to the Recycle bin now (<c>File deletes to Recycle bin</c>, later on 2026-10-15): the description follows it.</param>
+    /// <param name="recycles">Whether a delete goes to the Recycle bin now (<c>File › Delete to Recycle bin</c>, later on 2026-10-15): the description follows it.</param>
     /// <param name="favorites">The favorites a delete keeps (2026-11-29, review #38): a favorite, a folder holding one, all while unsure; null, none.</param>
     /// <param name="privateDeletes">A private conversation's <c>Private deletes</c> (2026-12-03): for good, or a card first; null, never private.</param>
     public DeleteTool(WorkingDirectory files, Func<bool>? recycles = null, Favorites.FavoriteFileHooks? favorites = null, PrivateDeleteHooks? privateDeletes = null) : base(files)
@@ -58,12 +58,12 @@ public sealed class DeleteTool : FileTool
     public static string PrivateAskSentence =>
         " In this private conversation the user is asked first, and may delete it for good, send it to the " + FileText.RecycleBinName + ", or keep it.";
 
-    /// <summary>The description with <c>File deletes to Recycle bin</c> off (<see cref="Description"/>). Pinned.</summary>
+    /// <summary>The description with <c>File › Delete to Recycle bin</c> off (<see cref="Description"/>). Pinned.</summary>
     public const string DescriptionText =
         "Deletes a file or folder under the working directory (the user's cwd / current directory) for good; a folder goes with everything in it." + GitNote;
 
     /// <summary>
-    /// The description with <c>File deletes to Recycle bin</c> on (later on 2026-10-15): the bin, where the user can restore it; a drive with none
+    /// The description with <c>File › Delete to Recycle bin</c> on (later on 2026-10-15): the bin, where the user can restore it; a drive with none
     /// (a network share, a removable drive) deletes for good, which the result says. Pinned.
     /// </summary>
     public static string RecycleDescriptionText =>

@@ -2,7 +2,7 @@ namespace NeonSidekick.Monitors;
 
 /// <summary>
 /// The monitors' numbers and names (2026-10-23, the monitors plan): numbers match the screen capture's <c>monitor:N</c> — the active
-/// targets in <c>EnumDisplayMonitors</c>' order, matched by GDI device name — so <c>/monitor 2</c>, the pane's <c>2 XG27UQDMS</c> tab and
+/// targets in <c>EnumDisplayMonitors</c>' order, matched by GDI device name — so <c>/monitors 2</c>, the pane's <c>2 XG27UQDMS</c> tab and
 /// <c>screen_capture monitor:2</c> are the same screen. While duplicated the targets sharing a screen sit together and the numbers run
 /// on; monitors off the desktop come after. Not Windows Settings' "1"/"2", which nothing claims. A repeated name gets <c> #2</c>,
 /// <c> #3</c> in number order, everywhere a monitor is named. Pure.

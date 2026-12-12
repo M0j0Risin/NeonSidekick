@@ -222,7 +222,7 @@ public sealed class SelfHostedServersTests
     }
 
     /// <summary>
-    /// The variable reaches the server a blank LLM URL settles on, and only it (2026-12-10, review #36); two spellings of one server are the same
+    /// The variable reaches the server a blank Model › Server settles on, and only it (2026-12-10, review #36); two spellings of one server are the same
     /// server (review #51).
     /// </summary>
     [Fact]

@@ -120,7 +120,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("  · YouTube: 3 videos for \"lofi beats\":", output);   // YouTube search max results 3
+        Assert.Contains("  · YouTube: 3 videos for \"lofi beats\":", output);   // YouTube › Max results 3
         Assert.Contains("24 hours of lofi } { \"quoted\" — Lofi Girl · 24:37:03 · 6.5M views · ~2022 · id zW5wpJY1rgQ", output);   // the page's age, approximate
         Assert.Contains("  ✗ " + YouTubeText.NoWindowHere, output);   // a Mac's own since 2026-10-07
         Assert.Contains("  ✗ /youtube [<words> | play <id|link> [<time>] |", output);   // the usage, which wraps since 2026-10-08's verbs

@@ -18,7 +18,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/browser</c> (2026-10-13, the user's ask, with the bot checks), parsed by <see cref="BrowserCommand"/>. <c>/browser [url]</c>: the
-    /// Browser window on the page (without one, <c>Web browser home page</c>, the blank page when that is empty) for the user to browse —
+    /// Browser window on the page (without one, <c>Web › Browser home page</c>, the blank page when that is empty) for the user to browse —
     /// sign in to a site, get past its check — and when they close it, its cookies for every host it went to go to the web tools' HTTP
     /// client (<see cref="WebFetcher.Adopt(IReadOnlyList{BrowserCookie}?, BrowserIdentity, Uri)"/>), the notice saying for which. The
     /// window is its own thread, so an open returns at once; the close's notice comes through the flow sink. <c>/browser clear
@@ -216,7 +216,7 @@ internal sealed partial class ChatScreen
             window.LinksChanged);
 
     /// <summary>
-    /// Where <c>open_url</c> puts a link under <c>Web browser open</c> <c>browser-window</c> (later still on 2026-10-13): why the window
+    /// Where <c>open_url</c> puts a link under <c>Web › Browser open</c> <c>browser-window</c> (later still on 2026-10-13): why the window
     /// cannot take it now (<see cref="IBrowserWindow.Unavailable"/>; the tool then hands it to the default browser), else the one open
     /// every caller uses, <see cref="OpenInBrowser"/>, and null. The tool's own line tells the model; the user sees the window.
     /// </summary>
