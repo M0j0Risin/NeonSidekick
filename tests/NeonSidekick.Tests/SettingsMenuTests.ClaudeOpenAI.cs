@@ -75,7 +75,7 @@ public partial class SettingsMenuTests
         Assert.Equal("LLM", SettingsMenu.LlmTabTitle);
         Assert.True(SettingsMenu.KeepsWholeNames(SettingsMenu.LlmTabTitle));
         Assert.Equal("URL", SettingsMenu.RowName(SettingsField.LlmUrl, SettingsMenu.LlmTabTitle));   // the short form KeepsWholeNames spares: the pane draws "LLM URL" (the Groups test)
-        Assert.Equal("LLM server scan mode", SettingsMenu.RowName(SettingsField.LlmScanMode, SettingsMenu.SelfHostedTabTitle));
+        Assert.Equal("LLM servers", SettingsMenu.RowName(SettingsField.LlmServers, SettingsMenu.SelfHostedTabTitle));
     }
 
     [Fact]

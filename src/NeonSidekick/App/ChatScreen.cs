@@ -475,9 +475,6 @@ internal sealed partial class ChatScreen
 
     public const string ConnectingLabel = ConnectText.Connecting;
     public const string ServerSearchLabel = "looking for LLM servers";
-
-    /// <summary>The spinner over a scan that reaches the network (<see cref="ScanScope.Remote"/> / <see cref="ScanScope.Both"/>): a wave of a /24 × six ports takes a few seconds, and the row should say why.</summary>
-    public const string ScanningLabel = "scanning the local network for LLM servers";
     public const string TurnFailedPrefix = "Turn failed: ";
     public const string TtsUsageError = "/tts takes on or off, or nothing to toggle.";
     public const string VoiceUsageError = "/stt takes on or off, or nothing to toggle; or wake or interrupt, each with on or off.";
@@ -4240,7 +4237,7 @@ internal sealed partial class ChatScreen
                     return null;
                 }
 
-                return _queuedClicks.Second(InputLine.RuleTitlePairKey) ? SessionTitleLine : null;
+                return _queuedClicks.Second(InputLine.RuleTitlePairKey, click.At) ? SessionTitleLine : null;
             }
 
             if (_pane.LowerRuleItemAt(click.X, click.Y) is { } ruleItem)
@@ -4248,7 +4245,7 @@ internal sealed partial class ChatScreen
                 // The lower rule's jobs group (2026-11-23, the user's ask; the processes' count since 2026-10-12, the update's marker since
                 // 2026-11-04): two clicks answer /process or /update, or /queue on the queued count (2026-11-26, the status bar's until then), under
                 // the reply as at idle, or end the loop after its pass, cancel the download or the pictures (the reply goes on).
-                return _queuedClicks.Second(InputLine.LowerRulePairKey(ruleItem)) ? LowerRuleClick(ruleItem, watched: true) : null;
+                return _queuedClicks.Second(InputLine.LowerRulePairKey(ruleItem), click.At) ? LowerRuleClick(ruleItem, watched: true) : null;
             }
 
             if (_pane.PictureAt(click.X, click.Y) is int picture)
@@ -4260,7 +4257,7 @@ internal sealed partial class ChatScreen
                     SelectStripPicture(picture);
                 }
 
-                if (_queuedClicks.Second(InputLine.PicturePairKey(picture)))
+                if (_queuedClicks.Second(InputLine.PicturePairKey(picture), click.At))
                 {
                     OpenPicture(picture);
                 }
@@ -4280,7 +4277,7 @@ internal sealed partial class ChatScreen
                 };
                 if (word is not null)
                 {
-                    if (_queuedClicks.Second(InputLine.ToolbarPairKey(tool)))
+                    if (_queuedClicks.Second(InputLine.ToolbarPairKey(tool), click.At))
                     {
                         return word;
                     }
@@ -4299,7 +4296,7 @@ internal sealed partial class ChatScreen
 
             if (_pane.TryHitHint(click.X, click.Y, out var hit) && hit.Zone == ScreenPane.HintZone.Scrolled)
             {
-                if (_queuedClicks.Second(1))
+                if (_queuedClicks.Second(1, click.At))
                 {
                     _pane.ScrollToEnd();
                 }
@@ -4312,7 +4309,7 @@ internal sealed partial class ChatScreen
                 // The embedded model's spinner and label under its load (2026-10-01, the user's ask; the pane's LabelZone
                 // since the review's finding, the tally beside them staying /usage's): the pair cancels the load as Ctrl+C does.
                 // The ComfyUI generation's label left the row on 2026-11-27: its time and its double-click are the lower rule's.
-                if (_queuedClicks.Second(InputLine.HintPairKey(hit)) && _loadCancel is { } load)
+                if (_queuedClicks.Second(InputLine.HintPairKey(hit), click.At) && _loadCancel is { } load)
                 {
                     VoiceSession.SafeCancel(load);
                 }
@@ -4322,14 +4319,14 @@ internal sealed partial class ChatScreen
 
             if (hit.Zone == ScreenPane.HintZone.Usage)
             {
-                return _queuedClicks.Second(2) ? SlashCommands.UsageWord : null;
+                return _queuedClicks.Second(2, click.At) ? SlashCommands.UsageWord : null;
             }
 
             if (hit.Zone == ScreenPane.HintZone.Strip && hit.Glyph == PrivateText.Glyph)
             {
                 // The Status icons' 🕶️ under the reply (2026-12-01 on the upper rule, the status row's since 2026-12-03): the clear held for the
                 // idle line, as 📌's unpin is. It pairs by column, as every strip glyph does.
-                if (_queuedClicks.Second(InputLine.HintPairKey(hit)))
+                if (_queuedClicks.Second(InputLine.HintPairKey(hit), click.At))
                 {
                     PrivateClearWatched();
                 }
@@ -10897,8 +10894,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>The question before a <c>servers</c> copy (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open).</summary>
     public static string ProfileServersPrompt(string profile, bool pull = false) => pull
-        ? $"Copy \"{profile}\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced."
-        : $"Copy this profile's server settings into \"{profile}\"? Its LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.";
+        ? $"Copy \"{profile}\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced."
+        : $"Copy this profile's server settings into \"{profile}\"? Its LLM URL, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.";
 
     /// <summary>
     /// A <c>servers</c> copy done: <c>(copied the server settings into "work": LLM URL http://…, LLM model qwen3)</c> — what the target now
@@ -15584,11 +15581,13 @@ internal sealed partial class ChatScreen
         || DockerEndpoint.IsDocker(effective.LlmUrl);
 
     /// <summary>
-    /// With no server saved, whether the connect resolves without looking for one (<see cref="ConnectLlmAsync"/>'s test, its own since
-    /// 2026-10-17): the scan off and nothing else offered — no hosted API, no embedded model, no Claude Code server, no Docker server.
+    /// With no server in use, whether the connect resolves without looking for one (<see cref="ConnectLlmAsync"/>'s test, its own since
+    /// 2026-10-17): nothing to look through — no saved self-hosted server (<see cref="HasSavedServers"/>; the scan setting's term until 2026-12-11,
+    /// when no connect scanned any more and the saved servers became what the start's picker and <c>/server</c> list), no hosted API, no embedded
+    /// model, no Claude Code server, no Docker server.
     /// </summary>
     private bool ConnectsWithoutLooking(AppSettingsData effective) =>
-        !Llm.LlmScanMode.Scans(Llm.LlmScanMode.Resolve(effective)) && !Llm.Anthropic.ClaudeApi.Offered(effective) && !Llm.OpenAIPlatform.OpenAIApi.Offered(effective)
+        !HasSavedServers(effective) && !Llm.Anthropic.ClaudeApi.Offered(effective) && !Llm.OpenAIPlatform.OpenAIApi.Offered(effective)
         && !Llm.Hosted.HostedProviders.AnyOffered(effective) && !EmbeddedOffered && !_session.ClaudeCliOffered(effective) && !_session.DockerOffered(effective);
 
     /// <summary>
@@ -15613,7 +15612,7 @@ internal sealed partial class ChatScreen
     /// as configured; ESC connects to the first in list order, unsaved, with neither picker, as a single
     /// answer off the start does.
     /// A configured URL, an override or a console without menus take the session's own path. A blank
-    /// URL under <c>LLM server scan mode</c> <c>disabled</c> asks nothing: the session's connect drops the
+    /// URL with nothing to look through (<see cref="ConnectsWithoutLooking"/>) asks nothing: the session's connect drops the
     /// old endpoint and resolves null at once, no spinner, and the report says why (2026-09-15).
     /// </summary>
     /// <remarks>
@@ -15631,8 +15630,8 @@ internal sealed partial class ChatScreen
     /// since 2026-10-22 (a review), a saved server that did not answer. The app's first connect and a profile switch's open the page then (2026-10-21,
     /// the user's ask; the first alone until then), once their speech, voice, MCP and Web UI are the profile's (2026-10-22, a review: the page waited
     /// in the middle of the switch, the old profile's Web UI and MCP servers still serving, and a profile switched from inside it ran every connect
-    /// twice). <paramref name="scan"/> (2026-10-22, a review, the page's Scan row) looks for servers past a saved URL that is not answering, which the
-    /// connect would otherwise try again.
+    /// twice). <paramref name="scan"/> (2026-10-22, a review; the page's self-hosted row since 2026-12-11) looks through the saved servers past a saved URL
+    /// that is not answering, which the connect would otherwise try again.
     /// </summary>
     private async Task<bool> ConnectLlmCoreAsync(CancellationToken cancellationToken, bool quiet, bool startup, bool scan = false)
     {
@@ -15681,7 +15680,7 @@ internal sealed partial class ChatScreen
         }
 
         IReadOnlyList<LlmServer> servers = Array.Empty<LlmServer>();
-        if (await ConnectUnderWatchAsync(NoticeGlyphs.Llm, async token => servers = await _transcript.WithSpinnerAsync(SearchLabel(effective, ConnectingLabel), () => _session.DiscoverAsync(effective, token)).ConfigureAwait(false), cancellationToken).ConfigureAwait(false))
+        if (await ConnectUnderWatchAsync(NoticeGlyphs.Llm, async token => servers = await _transcript.WithSpinnerAsync(ConnectingLabel, () => _session.DiscoverAsync(effective, token)).ConfigureAwait(false), cancellationToken).ConfigureAwait(false))
         {
             return false;
         }
@@ -16213,11 +16212,14 @@ internal sealed partial class ChatScreen
         return workCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested;
     }
 
-    /// <summary>The spinner label over a discovery: <see cref="ScanningLabel"/> when the settings' scan mode reaches the network, else <paramref name="fallback"/>.</summary>
-    public static string SearchLabel(AppSettingsData effective, string fallback)
+    /// <summary>
+    /// Whether <c>LLM servers</c> holds a self-hosted server to look through (2026-12-11): any entry but a Docker container's key-only one. What a
+    /// blank URL's connect and a bare <c>/server</c> ask, as the scan setting decided until it was retired.
+    /// </summary>
+    internal static bool HasSavedServers(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        return Llm.LlmScanMode.TryParse(effective.LlmScanMode, out var scope) && Llm.LlmScanMode.IncludesNetwork(scope) ? ScanningLabel : fallback;
+        return effective.LlmServers?.Any(e => !SelfHostedServers.IsDockerEntry(e)) == true;
     }
 
     /// <summary>The model id the settings name, or null for "the first listed" — <see cref="LlmEndpointProbe.ResolveAsync"/>'s rule.</summary>
@@ -16249,20 +16251,19 @@ internal sealed partial class ChatScreen
         LlmServer picked;
         if (string.IsNullOrWhiteSpace(args))
         {
-            var scope = Llm.LlmScanMode.Resolve(effective);
             // The server in use, else the one saved (2026-10-22, a review: with the scan off and nothing else offered — every default since 2026-10-21 —
-            // a typed URL in use met "no server set", and no picker): asked even with the scan off.
+            // a typed URL in use met "no server set", and no picker); the saved servers listed (2026-12-11: no scan any more).
             Uri? inUse = _session.ShownBaseUrl ?? (BlankLlmUrl(effective) || !Uri.TryCreate(effective.LlmUrl, UriKind.Absolute, out var saved) ? null : saved);
-            if (inUse is null && !Llm.LlmScanMode.Scans(scope) && !Llm.Anthropic.ClaudeApi.Offered(effective) && !Llm.OpenAIPlatform.OpenAIApi.Offered(effective) && !Llm.Hosted.HostedProviders.AnyOffered(effective) && !EmbeddedOffered && !_session.ClaudeCliOffered(effective) && !_session.DockerOffered(effective))
+            if (inUse is null && !HasSavedServers(effective) && !Llm.Anthropic.ClaudeApi.Offered(effective) && !Llm.OpenAIPlatform.OpenAIApi.Offered(effective) && !Llm.Hosted.HostedProviders.AnyOffered(effective) && !EmbeddedOffered && !_session.ClaudeCliOffered(effective) && !_session.DockerOffered(effective))
             {
                 // Disabled entirely (the user's call, 2026-09-15): no spinner, no request, the session as it was. Then the Connect a
                 // model page while nothing is connected (2026-10-21: with every server off by default, the way to switch one on).
-                _transcript.Error(LlmSession.NoServerLine(scope));
+                _transcript.Error(LlmSession.NoServerLine);
                 await ConnectPageAsync(cancellationToken).ConfigureAwait(false);
                 return;
             }
 
-            var servers = await _transcript.WithSpinnerAsync(SearchLabel(effective, ServerSearchLabel), () => _session.ProbeServersAsync(effective, inUse, cancellationToken)).ConfigureAwait(false);
+            var servers = await _transcript.WithSpinnerAsync(ServerSearchLabel, () => _session.ProbeServersAsync(effective, inUse, cancellationToken)).ConfigureAwait(false);
             DrainDiagnostics();
             if (servers.Count == 0)
             {
@@ -16272,7 +16273,7 @@ internal sealed partial class ChatScreen
                 }
                 else
                 {
-                    _transcript.Error(LlmSession.NoServerLine(scope));
+                    _transcript.Error(LlmSession.NoServerLine);
                 }
 
                 // Nothing answered (2026-10-04): the Connect a model page, as at the start, while nothing is connected.
@@ -16291,7 +16292,7 @@ internal sealed partial class ChatScreen
 
             if (ReferenceEquals(choice, SettingsMenu.ManageContainersRow))
             {
-                // 🐳 Manage containers… (2026-12-10, the user's ask): Docker server containers' checklist, then the picker again, re-listed.
+                // 🐳 Manage LLM containers… (2026-12-10, the user's ask): Docker server containers' checklist, then the picker again, re-listed.
                 await _menu.EditDockerServerContainersAsync(cancellationToken, SettingsMenu.DockerContainersCrumb).ConfigureAwait(false);
                 await HandleServerAsync(args, cancellationToken).ConfigureAwait(false);
                 return;
@@ -16489,8 +16490,7 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            var scope = Llm.LlmScanMode.Resolve(effective);
-            _transcript.Error(LlmSession.NoServerLine(scope));
+            _transcript.Error(LlmSession.NoServerLine);
         }
         else if (!quiet || !SettingsNameEndpoint(_effective()))
         {
@@ -16511,12 +16511,13 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether the LLM has nowhere to come from but the embedded catalog (2026-09-30, the user's ask): the embedded models are
-    /// offered, <c>LLM server scan mode</c> looks for nothing, and not one catalog model is downloaded. Then the no-server lines name
+    /// offered, no self-hosted server is saved (<see cref="HasSavedServers"/>; the scan setting's term until 2026-12-11), and not one catalog model
+    /// is downloaded. Then the no-server lines name
     /// the catalog, and the app's start opens it (<see cref="ConnectLlmAsync"/>).
     /// </summary>
     private bool NoEmbeddedDownloaded(AppSettingsData effective) =>
         EmbeddedOffered
-        && !Llm.LlmScanMode.Scans(Llm.LlmScanMode.Resolve(effective))
+        && !HasSavedServers(effective)
         && _session.Embedded is { } embedded
         && !embedded.Catalog.Any(m => embedded.State(m).IsInstalled);
 

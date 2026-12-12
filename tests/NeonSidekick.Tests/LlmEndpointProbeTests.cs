@@ -169,12 +169,12 @@ public class LlmEndpointProbeTests
             ? StubHttpMessageHandler.Json(HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("qwen"))
             : new HttpResponseMessage(HttpStatusCode.Unauthorized)));
 
-        var endpoint = await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "local", LlmApiKey = "sk-var" }, CancellationToken.None);
+        var endpoint = await probe.ResolveAsync(new AppSettingsData { LlmServers = LocalServers.All, LlmApiKey = "sk-var" }, CancellationToken.None);
 
         Assert.Equal("http://127.0.0.1:8080/v1", endpoint!.BaseUrl.AbsoluteUri);
         Assert.Equal("sk-var", endpoint.ApiKey);
         Assert.DoesNotContain(stub.Requests, r => r.Uri.Port != 8080 && r.Authorization == "Bearer sk-var");
-        Assert.Equal(11434, (await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "local" }, CancellationToken.None))!.BaseUrl.Port);   // no variable: as before
+        Assert.Equal(11434, (await probe.ResolveAsync(new AppSettingsData { LlmServers = LocalServers.All }, CancellationToken.None))!.BaseUrl.Port);   // no variable: as before
     }
 
     [Fact]
@@ -332,7 +332,7 @@ public class LlmEndpointProbeTests
         var (stub, probe) = Probe();
         stub.Map(LmStudio, HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("listed"));
 
-        var discovered = await probe.ResolveAsync(new AppSettingsData { LlmModel = " mine ", LlmScanMode = "local" }, CancellationToken.None);
+        var discovered = await probe.ResolveAsync(new AppSettingsData { LlmModel = " mine ", LlmServers = LocalServers.All }, CancellationToken.None);
         var configured = await probe.ResolveAsync(new AppSettingsData { LlmUrl = "http://127.0.0.1:1234", LlmModel = "mine" }, CancellationToken.None);
 
         Assert.Equal("mine", discovered!.ModelId);
@@ -344,7 +344,7 @@ public class LlmEndpointProbeTests
     {
         var (stub, probe) = Probe();
         stub.Map(LmStudio, HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("m"));
-        var endpoint = await probe.ResolveAsync(new AppSettingsData { LlmApiKey = "  ", LlmScanMode = "local" }, CancellationToken.None);
+        var endpoint = await probe.ResolveAsync(new AppSettingsData { LlmApiKey = "  ", LlmServers = LocalServers.All }, CancellationToken.None);
         Assert.Equal("empty", endpoint!.ApiKey);
     }
 
@@ -364,10 +364,10 @@ public class LlmEndpointProbeTests
         stub.Map(LmStudio, HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("m"));
         stub.Map("http://myhost:5000/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("m"));
 
-        var discovered = await probe.ResolveAsync(new AppSettingsData { LlmApiKey = stored, LlmScanMode = "local" }, CancellationToken.None);
+        var discovered = await probe.ResolveAsync(new AppSettingsData { LlmApiKey = stored, LlmServers = LocalServers.All }, CancellationToken.None);
         Assert.DoesNotContain(stub.Requests, r => r.Authorization?.Contains("sk-real", StringComparison.Ordinal) == true);   // the scan's probe sent none
         var configured = await probe.ResolveAsync(new AppSettingsData { LlmUrl = "http://myhost:5000", LlmApiKey = stored }, CancellationToken.None);
-        var saved = await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "local", LlmServers = [new(LmStudio.Replace("/models", "", StringComparison.Ordinal), ApiKey: stored)] }, CancellationToken.None);
+        var saved = await probe.ResolveAsync(new AppSettingsData { LlmServers = [new(LmStudio.Replace("/models", "", StringComparison.Ordinal), ApiKey: stored)] }, CancellationToken.None);
 
         Assert.Equal("sk-real", discovered!.ApiKey);
         Assert.Equal("sk-real", configured!.ApiKey);
@@ -551,11 +551,11 @@ public class LlmEndpointProbeTests
         var probe = new LlmEndpointProbe(new HttpClient(stub), TimeSpan.FromMilliseconds(500), TwoHosts);
         stub.Map(LmStudio, HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("lm-model"));
 
-        Assert.Null(await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "disabled" }, CancellationToken.None));
+        Assert.Null(await probe.ResolveAsync(new AppSettingsData(), CancellationToken.None));
         Assert.Empty(stub.Requests);
 
-        // A configured URL is an instruction whatever the scan mode says: probed once and used.
-        var configured = await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "disabled", LlmUrl = "http://127.0.0.1:1234" }, CancellationToken.None);
+        // A configured URL is an instruction: probed once and used.
+        var configured = await probe.ResolveAsync(new AppSettingsData { LlmUrl = "http://127.0.0.1:1234" }, CancellationToken.None);
         Assert.NotNull(configured);
         Assert.Equal("lm-model", configured.ModelId);
         Assert.Single(stub.Requests);
@@ -596,26 +596,25 @@ public class LlmEndpointProbeTests
         Assert.Equal("Scanned 0 hosts on no local network (ports 1234, 8000, 30000, 8080, 11434, 8888): 0 answered.", LlmEndpointProbe.ScanSummary(LanHosts.None, 0));
     }
 
+    /// <summary>A blank URL asks the saved servers alone (2026-12-11: no connect scans any more, the scan setting retired), never the network.</summary>
     [Fact]
-    public async Task Resolve_BlankUrl_FollowsTheSavedScanMode()
+    public async Task Resolve_BlankUrl_AsksTheSavedServers_NeverAScan()
     {
         var stub = new StubHttpMessageHandler();
         var probe = new LlmEndpointProbe(new HttpClient(stub), TimeSpan.FromMilliseconds(500), TwoHosts);
         stub.Map("http://10.0.0.5:1234/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("remote-lm"));
         stub.Map(LmStudio, HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("lm-model"));
 
-        var remote = await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "remote" }, CancellationToken.None);
-        Assert.NotNull(remote);
-        Assert.Equal("http://10.0.0.5:1234/v1", remote.BaseUrl.AbsoluteUri);
-        Assert.Equal("remote-lm", remote.ModelId);
+        Assert.Null(await probe.ResolveAsync(new AppSettingsData(), CancellationToken.None));
+        Assert.Empty(stub.Requests);   // nothing saved: nothing asked
 
-        var local = await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "local" }, CancellationToken.None);
-        Assert.NotNull(local);
-        Assert.Equal("http://127.0.0.1:1234/v1", local.BaseUrl.AbsoluteUri);
+        var saved = await probe.ResolveAsync(new AppSettingsData { LlmServers = [new("http://10.0.0.5:1234/v1")] }, CancellationToken.None);
+        Assert.Equal("http://10.0.0.5:1234/v1", saved!.BaseUrl.AbsoluteUri);
+        Assert.Equal("remote-lm", saved.ModelId);
+        Assert.DoesNotContain(stub.Requests, r => r.Uri.Host == "127.0.0.1" || r.Uri.Host == "10.0.0.6");   // no port scanned
 
-        var both = await probe.ResolveAsync(new AppSettingsData { LlmScanMode = "both" }, CancellationToken.None);
-        Assert.NotNull(both);
-        Assert.Equal("http://127.0.0.1:1234/v1", both.BaseUrl.AbsoluteUri);   // this machine first
+        var local = await probe.ResolveAsync(new AppSettingsData { LlmServers = LocalServers.All }, CancellationToken.None);
+        Assert.Equal("http://127.0.0.1:1234/v1", local!.BaseUrl.AbsoluteUri);
     }
 
     [Fact]

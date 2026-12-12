@@ -40,7 +40,6 @@ public sealed class LlmSessionDockerTests
         DockerServerContainers = ["sglang_a", "vllm_b"],
         LlmUrl = "docker:" + name,
         LlmModel = model,
-        LlmScanMode = "disabled",
     };
 
     [WindowsFact]
@@ -169,7 +168,7 @@ public sealed class LlmSessionDockerTests
         // Profile B chooses vllm_c alone: its own switch would never stop sglang_a. Docker containers one at a time on: the switch keeps
         // nothing (2026-11-14, the review's #30), starting a container stops the others.
         session.ProfileSwitched();
-        var other = new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_c"], LlmUrl = "docker:vllm_c", LlmScanMode = "disabled" };
+        var other = new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_c"], LlmUrl = "docker:vllm_c" };
         Assert.True(await session.ConnectAsync(other, NoPhase, CancellationToken.None));
 
         Assert.Equal(["switch sglang_a", "clear except vllm_c", "switch vllm_c freed"], _docker.Calls);   // the switch settles, before its start
@@ -186,7 +185,7 @@ public sealed class LlmSessionDockerTests
         await session.ConnectAsync(Docker("sglang_a"), NoPhase, CancellationToken.None);
 
         session.ProfileSwitched();   // kept through the switch, but LLM one local model's clear still reaches it (the VRAM rule)
-        var gemma = new AppSettingsData { LlmUrl = "embedded", LlmModel = "gemma-4-e2b", LlmContextLength = 8192, LlmScanMode = "disabled", EmbeddedLlmServer = true };   // off by default since 2026-10-21
+        var gemma = new AppSettingsData { LlmUrl = "embedded", LlmModel = "gemma-4-e2b", LlmContextLength = 8192, EmbeddedLlmServer = true };   // off by default since 2026-10-21
         Assert.True(await session.ConnectAsync(gemma, NoPhase, CancellationToken.None));
 
         Assert.Equal(["switch sglang_a", "clear settle", "embedded start"], _docker.Calls);   // the load's own clear asks nothing more
@@ -224,7 +223,7 @@ public sealed class LlmSessionDockerTests
 
         // The scan would find the old container's port; it is stopped before anything is asked.
         var infos = await LoggedAsync(NeonSidekick.Diagnostics.DiagnosticLevel.Info,
-            () => session.DiscoverAsync(new AppSettingsData { LlmScanMode = "disabled" }, CancellationToken.None));
+            () => session.DiscoverAsync(new AppSettingsData(), CancellationToken.None));
 
         Assert.Equal(["switch sglang_a", "clear"], _docker.Calls);
         Assert.Equal(["sglang_a", "vllm_b"], _docker.ClearNames.Single());
@@ -243,7 +242,7 @@ public sealed class LlmSessionDockerTests
         await session.ConnectAsync(Docker("sglang_a"), NoPhase, CancellationToken.None);
 
         var infos = await LoggedAsync(NeonSidekick.Diagnostics.DiagnosticLevel.Info,
-            async () => Assert.False(await session.ConnectAsync(new AppSettingsData { LlmScanMode = "disabled" }, NoPhase, CancellationToken.None)));   // nothing to connect to
+            async () => Assert.False(await session.ConnectAsync(new AppSettingsData(), NoPhase, CancellationToken.None)));   // nothing to connect to
 
         Assert.False(_docker.IsRunning("sglang_a"));
         Assert.Empty(session.DockerRunning);
@@ -256,7 +255,7 @@ public sealed class LlmSessionDockerTests
     {
         using var session = Session();
         Assert.False(await session.ConnectAsync(Docker("sglang_a", on: false), NoPhase, CancellationToken.None));
-        Assert.Null(session.Endpoint);   // blank under scan mode disabled: nothing looked for
+        Assert.Null(session.Endpoint);   // blank with nothing saved: nothing looked for
         Assert.Empty(_docker.Calls);
 
         var unticked = Docker("other");
@@ -414,7 +413,7 @@ public sealed class LlmSessionDockerTests
             ], [], null);
         using var session = Session();
         var effective = Docker("sglang_a");
-        effective.LlmScanMode = "local";
+        effective.LlmServers = LocalServers.At(1234, 30000);
 
         var rows = await session.ProbeServersAsync(effective, null, CancellationToken.None);
 
@@ -437,7 +436,6 @@ public sealed class LlmSessionDockerTests
         LlmUrl = "embedded",
         LlmModel = "gemma-4-e2b",
         LlmContextLength = 8192,
-        LlmScanMode = "disabled",
         EmbeddedLlmServer = true,
         DockerServers = docker,
         DockerServerContainers = ["sglang_a", "vllm_b"],
@@ -1010,7 +1008,7 @@ public sealed class LlmSessionDockerTests
         using var session = Session();
         await session.ConnectAsync(Docker("sglang_a"), NoPhase, CancellationToken.None);
         session.ProfileSwitched();
-        var other = new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_c"], LlmUrl = "docker:vllm_c", LlmScanMode = "disabled", DockerServerOneAtATime = false };
+        var other = new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_c"], LlmUrl = "docker:vllm_c", DockerServerOneAtATime = false };
 
         Assert.True(await session.ConnectAsync(other, NoPhase, CancellationToken.None));
 
@@ -1041,7 +1039,6 @@ public sealed class LlmSessionDockerTests
         DockerServers = docker,
         DockerServerContainers = [.. containers],
         LlmUrl = Claude.ClaudeCliEndpoint.BaseUrl.ToString(),
-        LlmScanMode = "disabled",
     }));
 
     [WindowsFact]
@@ -1159,7 +1156,7 @@ public sealed class LlmSessionDockerTests
         // #1, #89, #92: sglang_a is off the new list and stops; vllm_b is on it and keeps running; the exit stops both of this run's. Within
         // one profile (no ProfileSwitched): a real switch keeps sglang_a (2026-11-14, the review's #30, the test below).
         using var session = await TwoRunningAsync();
-        var other = SideBySide(new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_b", "vllm_c"], LlmUrl = "docker:vllm_c", LlmScanMode = "disabled" });
+        var other = SideBySide(new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_b", "vllm_c"], LlmUrl = "docker:vllm_c" });
 
         Assert.True(await session.ConnectAsync(other, NoPhase, CancellationToken.None));
 
@@ -1179,7 +1176,7 @@ public sealed class LlmSessionDockerTests
         // 2026-11-14 (the review's #30): sglang_a, off profile B's list, keeps running too; vllm_b, on it, becomes B's own.
         using var session = await TwoRunningAsync();
         session.ProfileSwitched();
-        var other = SideBySide(new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_b", "vllm_c"], LlmUrl = "docker:vllm_c", LlmScanMode = "disabled" });
+        var other = SideBySide(new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_b", "vllm_c"], LlmUrl = "docker:vllm_c" });
 
         Assert.True(await session.ConnectAsync(other, NoPhase, CancellationToken.None));
 
@@ -1189,7 +1186,7 @@ public sealed class LlmSessionDockerTests
         Assert.Equal(["sglang_a", "vllm_b", "vllm_c"], session.DockerRunning);
 
         // vllm_b is B's now: unticked, it stops at the next container switch; sglang_a, still the old profile's, is spared.
-        var unticked = SideBySide(new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_c"], LlmUrl = "docker:vllm_c", LlmScanMode = "disabled" });
+        var unticked = SideBySide(new AppSettingsData { DockerServers = true, DockerServerContainers = ["vllm_c"], LlmUrl = "docker:vllm_c" });
         Assert.True(await session.ConnectAsync(unticked, NoPhase, CancellationToken.None));
         Assert.Equal("clear except vllm_c,sglang_a", _docker.Calls[1]);
         Assert.True(_docker.IsRunning("sglang_a"));
@@ -1349,7 +1346,7 @@ public sealed class LlmSessionDockerTests
         using var session = await TwoRunningAsync();
         var blank = OneLocalOff(SideBySide(Docker("sglang_a")));
         blank.LlmUrl = "";
-        blank.LlmScanMode = "local";
+        blank.LlmServers = LocalServers.All;
         blank.DockerServerContainers = ["sglang_a"];
 
         var rows = await session.DiscoverAsync(blank, CancellationToken.None);
@@ -1448,7 +1445,7 @@ public sealed class LlmSessionDockerTests
             asked++;
             return new AppSettingsData();
         };
-        await session.ConnectAsync(new AppSettingsData { EmbeddedLlmServer = true, LlmScanMode = "disabled" }, NoPhase, CancellationToken.None);
+        await session.ConnectAsync(new AppSettingsData { EmbeddedLlmServer = true }, NoPhase, CancellationToken.None);
 
         var (link, problem) = await session.LinkAsync(Embedded(docker: false), CancellationToken.None);
 

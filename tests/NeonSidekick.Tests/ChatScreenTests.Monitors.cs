@@ -395,6 +395,44 @@ public partial class ChatScreenTests
         Assert.Empty(fake.Changes);
     }
 
+    /// <summary>
+    /// An empty line clears an input's name (2026-12-11, the user's report: it was read as Esc, so the name stayed); Esc on the edit keeps it, and an
+    /// empty line on an input with no name says nothing.
+    /// </summary>
+    [Fact]
+    public async Task MonitorsPane_InputNames_AnEmptyLineClearsTheName_EscKeepsIt()
+    {
+        var fake = MonitorsFixture(pane: true);
+        _settings.Update(d => d.MonitorInputNames = new() { ["ausaa34-uid4355/0f"] = "thing-1" });
+        GatedSteps(
+            Now(Line("/monitor 2")),
+            Shown("  HDMI-2", input => input.Push(Keys.End, Keys.Enter)),   // Input names…
+            Shown(MonitorText.NamesTitle("2 XG27UQDMS"), input => input.Push(Keys.Enter)),   // edit DisplayPort-1's name
+            Shown(MonitorText.EditKeys, input =>
+            {
+                input.Push(Keys.Escape, Keys.Enter);   // Esc keeps it; Enter edits it again
+                for (int i = 0; i < "thing-1".Length; i++)
+                {
+                    input.Push(Keys.Backspace);
+                }
+
+                input.Push(Keys.Enter);   // the line emptied
+            }),
+            Shown(MonitorText.NameCleared("DisplayPort-1"), input =>
+            {
+                input.Push(Keys.Down, Keys.Enter);   // HDMI-1, unnamed
+                PushLine(input, "");
+                input.Push(Keys.Escape, Keys.Escape);
+            }),
+            Now(Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Null(_settings.Current.MonitorInputNames);
+        Assert.DoesNotContain(MonitorText.NameCleared("HDMI-1"), output);
+        Assert.Empty(fake.Changes);
+    }
+
     [Fact]
     public async Task HomeBar_TheMonitorsChip_IsTheGlyphAlone_AClickNotes_ARightClickOpensThePane_NothingReadUntilThen()
     {

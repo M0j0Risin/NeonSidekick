@@ -333,7 +333,7 @@ public class LlmSessionEmbeddedTests
         _http.Map("http://127.0.0.1:1234/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("qwen"));
         using var session = Session();
 
-        var servers = await session.ProbeServersAsync(new AppSettingsData { LlmScanMode = "local", EmbeddedLlmServer = true }, EmbeddedEndpoint.BaseUrl, CancellationToken.None);   // the switch off by default since 2026-10-21
+        var servers = await session.ProbeServersAsync(new AppSettingsData { LlmServers = LocalServers.At(1234), EmbeddedLlmServer = true }, EmbeddedEndpoint.BaseUrl, CancellationToken.None);   // the switch off by default since 2026-10-21
 
         Assert.Equal(["LM Studio", "Embedded", "Embedded"], servers.Select(s => s.Name));
         Assert.All(servers.Skip(1), s => Assert.Equal(EmbeddedEndpoint.BaseUrl, s.BaseUrl));
@@ -360,7 +360,7 @@ public class LlmSessionEmbeddedTests
         _embedded.Installed("gemma-4-e2b", "gemma-4-e4b-qat");
         using var session = Session();
 
-        var servers = await session.DiscoverAsync(new AppSettingsData { LlmScanMode = "disabled", EmbeddedLlmServer = true }, CancellationToken.None);   // the switch off by default since 2026-10-21
+        var servers = await session.DiscoverAsync(new AppSettingsData { EmbeddedLlmServer = true }, CancellationToken.None);   // the switch off by default since 2026-10-21
 
         Assert.Equal(2, servers.Count);
         Assert.All(servers, s => Assert.True(EmbeddedEndpoint.IsEmbedded(s.BaseUrl)));
@@ -372,7 +372,7 @@ public class LlmSessionEmbeddedTests
     public async Task SwitchedOff_TheRowsAreGone()
     {
         using var session = Session();
-        var off = new AppSettingsData { LlmScanMode = "disabled", EmbeddedLlmServer = false };
+        var off = new AppSettingsData { EmbeddedLlmServer = false };
 
         Assert.Empty(await session.DiscoverAsync(off, CancellationToken.None));
         Assert.Empty(session.EmbeddedRows(off));

@@ -387,7 +387,7 @@ public static partial class MonitorText
     public const string Keys = "←/→ = monitor · Enter = choose · Esc = close";
 
     /// <summary>The Input names… page's hint.</summary>
-    public const string NamesKeys = "Enter = rename · h = hide/show · Del = clear name · Esc = back";
+    public const string NamesKeys = "Enter = rename (empty clears) · h = hide/show · Del = clear name · Esc = back";
 
     /// <summary>The typed text's hint (a code, a rename).</summary>
     public const string EditKeys = "Enter = save · Esc = back";

@@ -159,6 +159,12 @@ public partial class SidekickAppTests : IDisposable
     /// <summary>Both fake ggml files under the app's models directory, so a voice session over the fakes is ready without HTTP.</summary>
     private void FakeModelsPresent() => FakeModelFiles.WriteBoth(Path.Combine(_dir, "models"));
 
+    /// <summary>
+    /// No server saved (2026-12-11): the fixture saves the stub's address, the local scan's find until the scan setting was retired, and a saved
+    /// server that doesn't answer is a row to fix in the start's picker; the scripts that start with no server at all clear it.
+    /// </summary>
+    private void NoServerSaved() => _settings.Update(d => d.LlmServers = []);
+
     private void ServerOn1234(params string[] models) =>
         _http.Map(LmStudioModels, HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson(models));
 
@@ -1425,7 +1431,7 @@ public partial class SidekickAppTests : IDisposable
     {
         string output = await Headless("hello\n", exitCode: 4);
 
-        Assert.Contains(SidekickApp.HeadlessNoServerLine(ScanScope.Local), output);
+        Assert.Contains(SidekickApp.HeadlessNoServerLine, output);
         Assert.Contains("Neon: " + SidekickApp.HeadlessNoAssistantReply, output);
         Assert.Empty(_chat.Requests);
     }
@@ -1433,13 +1439,14 @@ public partial class SidekickAppTests : IDisposable
     [Fact]
     public async Task Headless_ScanDisabled_SaysSo_AndAsksNothing()
     {
-        // The server on :1234 is up; with LLM server scan mode disabled and no URL, headless connects nothing and says why (2026-09-15).
+        // The server on :1234 is up; with no server saved and no URL, headless connects nothing and says why (2026-09-15; the scan setting
+        // disabled until 2026-12-11).
         ServerOn1234("llama");
-        _settings.Update(d => d.LlmScanMode = "disabled");
+        _settings.Update(d => d.LlmServers = []);
 
         string output = await Headless("hello\n", exitCode: 4);
 
-        Assert.Contains(SidekickApp.HeadlessNoServerLine(ScanScope.Disabled), output);
+        Assert.Contains(SidekickApp.HeadlessNoServerLine, output);
         Assert.Contains("Neon: " + SidekickApp.HeadlessNoAssistantReply, output);
         Assert.Empty(_http.Requests);
         Assert.Empty(_chat.Requests);
@@ -1452,11 +1459,11 @@ public partial class SidekickAppTests : IDisposable
         // yet a blank URL asks nothing; with a URL, the request carries none of the groups that went off.
         ServerOn1234("llama");
         var fresh = new AppSettingsData();
-        _settings.Update(d => { d.LlmScanMode = fresh.LlmScanMode; d.FileTools = fresh.FileTools; d.WebTools = fresh.WebTools; d.ShellCommandPolicy = fresh.ShellCommandPolicy; });
+        _settings.Update(d => { d.LlmServers = fresh.LlmServers; d.FileTools = fresh.FileTools; d.WebTools = fresh.WebTools; d.ShellCommandPolicy = fresh.ShellCommandPolicy; });
 
         string output = await Headless("hello\n", exitCode: 4);
 
-        Assert.Contains(SidekickApp.HeadlessNoServerLine(ScanScope.Disabled), output);
+        Assert.Contains(SidekickApp.HeadlessNoServerLine, output);
         Assert.Empty(_http.Requests);
 
         _settings.Update(d => d.LlmUrl = "http://127.0.0.1:1234/v1");
@@ -1468,9 +1475,9 @@ public partial class SidekickAppTests : IDisposable
     }
 
     [Fact]
-    public async Task Headless_NoServerLine_NamesThePortsAndTheVariable()
+    public async Task Headless_NoServerLine_NamesTheVariable()
     {
-        Assert.Equal("LLM: no server found on this machine (ports 1234, 8000, 30000, 8080, 11434, 8888). Pass --url or set NEONSIDEKICK_LLM_URL.", SidekickApp.HeadlessNoServerLine(ScanScope.Local));
+        Assert.Equal("LLM: no server set. Pass --url or set NEONSIDEKICK_LLM_URL.", SidekickApp.HeadlessNoServerLine);
         Assert.Equal("[error] No LLM server. Set NEONSIDEKICK_LLM_URL and restart.", SidekickApp.HeadlessNoAssistantReply);
         await Task.CompletedTask;
     }
@@ -2028,6 +2035,7 @@ public partial class SidekickAppTests : IDisposable
     [Fact]
     public async Task Interactive_EscapeAndCtrlQ_DoNotExit_QuitDoes()
     {
+        NoServerSaved();
         _console.Input.PushKey(Keys.Escape);
         _console.Input.PushKey(Keys.Ctrl(ConsoleKey.Q));
         PushLine("still here");
@@ -2046,13 +2054,15 @@ public partial class SidekickAppTests : IDisposable
     [Fact]
     public async Task Interactive_NoInputAvailable_ExitsCleanly()
     {
+        NoServerSaved();
         string output = await InteractiveAsync();
-        Assert.Contains(LlmSession.NoServerLine(ScanScope.Local), output);
+        Assert.Contains(LlmSession.NoServerLine, output);
     }
 
     [Fact]
     public async Task Interactive_SetsTheWindowTitle_ToTheLoadedProfile()
     {
+        NoServerSaved();
         PushLine("/exit");
         await InteractiveAsync();
         Assert.Equal(new[] { ChatScreen.WindowTitle(Profiles.DefaultName) }, _titles);
@@ -2199,6 +2209,7 @@ public partial class SidekickAppTests : IDisposable
     [Fact]
     public async Task Interactive_StartsOnAClearedScreen_SmokeDoesNot()
     {
+        NoServerSaved();
         PushLine("/exit");
         string output = await InteractiveAsync();
         int erase = output.IndexOf(EraseDisplay, StringComparison.Ordinal);
@@ -2370,12 +2381,13 @@ public partial class SidekickAppTests : IDisposable
     [Fact]
     public async Task Interactive_NoServer_SaysSo_AndAnswersWithAnError()
     {
+        NoServerSaved();
         PushLine("hi");
         PushLine("/exit");
 
         string output = await InteractiveAsync();
 
-        Assert.Contains("✗ " + LlmSession.NoServerLine(ScanScope.Local), output);   // no indent asserted: spinner residue precedes it
+        Assert.Contains("✗ " + LlmSession.NoServerLine, output);   // no indent asserted: spinner residue precedes it
         Assert.DoesNotContain("🖥️ Set the URL", output);   // one line, no hint under it (2026-09-30)
         Assert.Contains("  ✗ " + ChatScreen.NoAssistantError, output);
         Assert.Empty(_chat.Requests);
@@ -2521,6 +2533,7 @@ public partial class SidekickAppTests : IDisposable
     {
         ServerOn1234("alpha");
         _http.Map("http://127.0.0.1:11434/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("phi", "gemma"));
+        _settings.Update(d => d.LlmServers = LocalServers.At(1234, 11434));   // the two the local scan found until 2026-12-11
         var endpoints = new List<LlmEndpoint>();
         var clients = new List<FakeChatClient>();
         Func<LlmEndpoint, LlmTimeouts, IChatClient> factory = (e, _) =>

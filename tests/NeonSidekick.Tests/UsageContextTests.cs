@@ -537,7 +537,7 @@ public class UsageContextTests
         Assert.Equal("Anthropic", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Anthropic));
         Assert.Equal("OpenAI", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.OpenAI));
         Assert.Equal("Claude Code", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.ClaudeCode));
-        Assert.Null(UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Scan));
+        Assert.Null(UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Saved));
         Assert.Equal(UsageText.ServerEmbedded, UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Kind(NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.BaseUrl.ToString())));
         Assert.Equal(UsageText.ServerSelfHosted, UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Kind("http://127.0.0.1:8080/v1")));
     }

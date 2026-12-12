@@ -1702,8 +1702,19 @@ public partial class ChatScreenTests : IDisposable
 
     // ── Server picker (startup) and /server ─────────────────────────────────
 
-    private void ServerOn(int port, params string[] models) =>
+    // A server answering on a port, saved in LLM servers so a blank URL's look finds it (2026-12-11: the scan that found it went).
+    private void ServerOn(int port, params string[] models)
+    {
         _http.Map($"http://127.0.0.1:{port}/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson(models));
+        string url = $"http://127.0.0.1:{port}/v1";
+        _settings.Update(d =>
+        {
+            if (SelfHostedServers.Find(d.LlmServers, url) is null)
+            {
+                d.LlmServers = [.. d.LlmServers ?? [], new SelfHostedServer(url)];
+            }
+        });
+    }
 
     [Fact]
     public async Task Startup_OneServer_WalksServerModelAndReasoning_AndSavesAll()
@@ -1726,7 +1737,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("llama", _settings.Current.LlmModel);
         Assert.Equal("low", _settings.Current.LlmReasoning);
         Assert.Equal("llama", _session.Endpoint!.ModelId);
-        Assert.Equal(LlmEndpointProbe.CandidatePorts.Length, ModelProbes);   // the walk costs no second request
+        Assert.Equal(1, ModelProbes);   // the saved stub alone; the walk costs no second request
     }
 
     [Fact]
@@ -1752,7 +1763,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("phi", _settings.Current.LlmModel);
         Assert.Equal("none", _settings.Current.LlmReasoning);
         Assert.Equal("phi", _session.Endpoint!.ModelId);
-        Assert.Equal(LlmEndpointProbe.CandidatePorts.Length, ModelProbes);   // the pick costs no second request
+        Assert.Equal(2, ModelProbes);   // the two saved servers; the pick costs no second request
     }
 
     [Fact]
@@ -1790,7 +1801,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain(SettingsMenu.ReasoningTitle, output);
         Assert.Contains("LLM: http://127.0.0.1:1234/v1 model=pinned (probed http://127.0.0.1:1234/v1)", output);
         Assert.Equal("", _settings.Current.LlmUrl);
-        Assert.Equal(LlmEndpointProbe.CandidatePorts.Length, ModelProbes);
+        Assert.Equal(2, ModelProbes);   // the two saved servers
     }
 
     [Fact]
@@ -1851,7 +1862,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task Startup_NoServer_SaysSo()
     {
-        _settings.Update(d => d.LlmUrl = "");
+        _settings.Update(d => { d.LlmUrl = ""; d.LlmServers = []; });   // none saved (a silent saved one is a row to fix, the picker's)
         var http = new StubHttpMessageHandler();   // nothing mapped: every port refuses
         using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), (_, _) => _chat);
         var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time);
@@ -1859,7 +1870,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Equal(0, await screen.RunAsync(CancellationToken.None));
 
-        Assert.Contains("✗ " + LlmSession.NoServerLine(ScanScope.Local), Output);
+        Assert.Contains("✗ " + LlmSession.NoServerLine, Output);
         Assert.DoesNotContain("🖥️ Set the URL", Output);   // one line, no hint under it (2026-09-30)
         Assert.Null(session.Endpoint);
     }
@@ -1896,7 +1907,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(1, Count(output, "LLM: http://127.0.0.1:1234/v1 model=llama (first listed)"));  // the startup pick: URL saved, model still auto
         Assert.Equal(1, Count(output, "LLM: http://127.0.0.1:11434/v1 model=gemma (configured)"));   // one reconnect: the picked model is now configured
         Assert.Equal(2, Count(output, "LLM: "));                                                    // the reasoning pick rode the same reconnect
-        Assert.Equal(LlmEndpointProbe.CandidatePorts.Length + 2, ModelProbes);        // the fixture's URL at startup + /server's look-around + the reconnect's probe
+        Assert.Equal(4, ModelProbes);        // the fixture's URL at startup + /server's look at the two saved servers + the reconnect's probe
         Assert.Equal(2, clients.Count);
         Assert.True(clients[0].Disposed);
         Assert.False(clients[1].Disposed);
@@ -1920,7 +1931,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("llama", _settings.Current.LlmModel);
         Assert.Equal("high", _settings.Current.LlmReasoning);
         Assert.Equal(1, Count(output, "LLM: http://127.0.0.1:1234/v1 model=llama (configured)"));   // the reconnect; startup printed nothing (the settings name both)
-        Assert.Equal(1 + LlmEndpointProbe.CandidatePorts.Length + 1, ModelProbes);        // the configured URL is a candidate: no extra probe
+        Assert.Equal(3, ModelProbes);        // startup, /server's look (the configured URL is the saved stub: no extra probe), the reconnect
     }
 
     [Fact]
@@ -2018,7 +2029,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("http://127.0.0.1:1234/v1", _settings.Current.LlmUrl);   // the fixture's, untouched
     }
 
-    // ── LLM server scan mode = disabled (2026-09-15) ────────────────────────────────
+    // ── No server set and none saved (LLM server scan mode = disabled from 2026-09-15; the setting gone 2026-12-11) ──
 
     [Fact]
     public void NoAssistantError_IsPinned()
@@ -2031,7 +2042,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task Startup_ScanDisabled_ConnectsNothing_AndSaysSo_AndServerRefuses()
     {
         // The fixture's server on :1234 is up; with the scan disabled and no URL it is never asked — not at launch, not by a bare /server.
-        _settings.Update(d => { d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.LlmServers = []; d.LlmUrl = ""; });
         PushLine("hello");
         PushLine("/server");
         PushLine("/exit");
@@ -2040,7 +2051,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Equal(0, ModelProbes);
         Assert.Null(_session.Endpoint);
-        Assert.Equal(2, Count(output, "✗ " + LlmSession.NoServerLine(ScanScope.Disabled)));   // the launch, then /server
+        Assert.Equal(2, Count(output, "✗ " + LlmSession.NoServerLine));   // the launch, then /server
         Assert.DoesNotContain("🖥️ Set the URL", output);                                      // one line, no hint under it (2026-09-30)
         Assert.DoesNotContain(ChatScreen.ConnectingLabel, output);                             // no spinner: nothing was looked for
         Assert.DoesNotContain(ChatScreen.ServerSearchLabel, output);
@@ -2053,7 +2064,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task Server_WithUrl_StillWorks_UnderScanDisabled()
     {
         // /server <url> probes one URL, no scan: the way in when the scan is off.
-        _settings.Update(d => { d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.LlmServers = []; d.LlmUrl = ""; });
         PushLine("/server http://127.0.0.1:1234");
         _console.Input.PushKey(Keys.Enter);     // llama, the one listed
         _console.Input.PushKey(Keys.Escape);    // keep the reasoning
@@ -2061,7 +2072,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("✗ " + LlmSession.NoServerLine(ScanScope.Disabled), output);          // the launch
+        Assert.Contains("✗ " + LlmSession.NoServerLine, output);          // the launch
         Assert.Contains("  · 🖥️ LLM URL: self-hosted (http://127.0.0.1:1234/v1)", output);
         Assert.Contains("LLM: http://127.0.0.1:1234/v1 model=llama (configured)", output);
         Assert.Equal(2, ModelProbes);                                                          // the one probe, the reconnect — no startup scan
@@ -2073,7 +2084,7 @@ public partial class ChatScreenTests : IDisposable
     {
         // 2026-12-09 (Item #6, the user's call): Enter on LLM URL opens /server's picker over the pane, its action rows too; Esc keeps the URL
         // (a free-text edit until then, which could blank it).
-        _settings.Update(d => { d.LlmUrl = "http://127.0.0.1:1234"; d.LlmModel = "llama"; d.LlmScanMode = "off"; });
+        _settings.Update(d => { d.LlmUrl = "http://127.0.0.1:1234"; d.LlmModel = "llama"; d.LlmServers = []; });
         _geometry = new ScreenGeometry(() => null);  // the pane, so the list is tabbed
         PushLine("/settings");
         _console.Input.PushKey(Keys.Right);   // the LLM tab, Client's second: LLM URL, its first row
@@ -2119,6 +2130,29 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("sk-good", SettingsSecrets.Reveal(entry.ApiKey));
         Assert.Equal("http://10.0.0.5:8000/v1", _settings.Current.LlmUrl);
         Assert.Equal("sk-good", ApiKeys.For(_settings.Current, new Uri("http://10.0.0.5:8000/v1")));
+    }
+
+    /// <summary>
+    /// The 401 question's band says nothing of "Empty for none" (2026-12-11): there an empty line only asks again, where a server's page clears
+    /// the key on one (<see cref="LlmServerText.KeyBand"/>).
+    /// </summary>
+    [Fact]
+    public async Task Server_AKeyedUrl_AnEmptyKeyAsksAgain_UnderItsOwnBand()
+    {
+        KeyedServerOn();
+        PushLine("/server http://10.0.0.5:8000/v1");
+        PushLine("");
+        PushLine("sk-good");
+        _console.Input.PushKey(Keys.Escape);   // the model picker
+        _console.Input.PushKey(Keys.Escape);   // the reasoning
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain("Empty", LlmServerText.KeyQuestionBand, StringComparison.Ordinal);   // the band (drawn on the pane only) promises no clear
+        string prompt = LlmServerText.KeyPrompt("vLLM", "http://10.0.0.5:8000/v1");
+        Assert.True(output.IndexOf(prompt, StringComparison.Ordinal) < output.LastIndexOf(prompt, StringComparison.Ordinal), "asked twice");
+        Assert.Equal("sk-good", SettingsSecrets.Reveal(SelfHostedServers.Find(_settings.Current.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey));
     }
 
     [Fact]
@@ -2515,7 +2549,7 @@ public partial class ChatScreenTests : IDisposable
         WakeOn();
         FakeModelFiles.WriteVoskModelUnder(ModelsDir, "vosk-model-en-us-0.22-lgraph");
         PushLine("/settings");
-        for (int i = 0; i < 50; i++)   // two fewer since /copy user prompt and Show image thumbnails retired (2026-12-05); one fewer since New profile mode went (later on 2026-10-10)
+        for (int i = 0; i < 49; i++)   // one fewer since LLM server scan mode went (2026-12-11); two fewer since /copy user prompt and Show image thumbnails retired (2026-12-05); one fewer since New profile mode went (later on 2026-10-10)
         {
             _console.Input.PushKey(Keys.Down);
         }
@@ -9210,7 +9244,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(renamedAt >= 0 && switchedAt > renamedAt);
         Assert.DoesNotContain(SettingsMenu.SwitchedNotice("work"), output);
         Assert.Equal(new[] { "neon", ChatScreen.WindowTitle("office", Emojis.AvatarRules.DefaultAvatar) }, _titles);   // office wears the default 🤖 (later on 2026-10-10)
-        Assert.Equal(1 + LlmEndpointProbe.CandidatePorts.Length, ModelProbes);   // the fixture's URL + the switch's reconnect (a blank-URL discovery); none for the rename
+        Assert.Equal(2, ModelProbes);   // the fixture's URL + the switch's reconnect (a blank URL: the saved stub); none for the rename
         Assert.Equal("office", _settings.ProfileName);
         Assert.Equal("work-model", _settings.Current.LlmModel);
     }
@@ -10179,8 +10213,8 @@ public partial class ChatScreenTests : IDisposable
         // Each name is its settings row's (R16: servers joined ProfileSettingGroups, by property name).
         SettingsField[] fields =
             [
-                SettingsField.LlmScanMode, SettingsField.LlmUrl, SettingsField.LlmServers, SettingsField.LlmModel,   // the saved servers' URLs and names 2026-12-09
-                SettingsField.LlmReasoning, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace, SettingsField.LlmSamplingCards,   // 2026-10-10; the cards 2026-12-07
+                SettingsField.LlmUrl, SettingsField.LlmServers, SettingsField.LlmModel,   // the saved servers' URLs and names 2026-12-09; the scan setting first until 2026-12-11
+                SettingsField.LlmReasoning, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards,   // 2026-10-10; the cards 2026-12-07; the Hugging Face switch gone 2026-12-11
                 SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedGpuLayers,
                 SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter,
                 SettingsField.EmbeddedKvCache, SettingsField.EmbeddedWarmup,   // 2026-12-02 (the fit target rides the KV cache's row: no field of its own)
@@ -10204,9 +10238,9 @@ public partial class ChatScreenTests : IDisposable
 
         var from = new AppSettingsData
         {
-            LlmScanMode = "lan", LlmUrl = "http://10.0.0.5:8000/v1", LlmModel = "qwen3",
+            LlmUrl = "http://10.0.0.5:8000/v1", LlmModel = "qwen3",
             LlmServers = [new("http://10.0.0.5:8000/v1", "vLLM box", "dpapi:source-key")],
-            LlmReasoning = "high", LlmReasoningEstimate = "chars", LlmSamplingFromHuggingFace = true, LlmSamplingCards = false,
+            LlmReasoning = "high", LlmReasoningEstimate = "chars", LlmSamplingCards = false,
             LlmSampling = new() { ["*"] = new() { Temperature = 0.6 }, ["qwen3"] = new() { TopK = 20 } },
             EmbeddedLlmServer = true, EmbeddedBackend = "vulkan",   // the switch off its default: on since 2026-10-21 (off by default)
             EmbeddedContextSize = 16384, EmbeddedGpuLayers = "20",
@@ -10243,8 +10277,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.NotSame(from.LlmSampling["qwen3"], to.LlmSampling!["qwen3"]);
         Assert.Equal(0.6, to.LlmSampling["*"].Temperature);
         Assert.Equal(20, to.LlmSampling["qwen3"].TopK);
-        Assert.Equal("Copy this profile's server settings into \"work\"? Its LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work"));
-        Assert.Equal("Copy \"work\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, scan mode, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work", pull: true));
+        Assert.Equal("Copy this profile's server settings into \"work\"? Its LLM URL, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work"));
+        Assert.Equal("Copy \"work\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work", pull: true));
         Assert.Equal("(copied the server settings into \"work\": LLM URL http://x/v1, LLM model qwen3)", ChatScreen.ProfileServersCopiedNotice("work", "http://x/v1", "qwen3"));
         Assert.Equal("(copied the server settings from \"work\": LLM URL http://x/v1, LLM model qwen3)", ChatScreen.ProfileServersCopiedNotice("work", "http://x/v1", "qwen3", pull: true));
     }
@@ -10594,7 +10628,8 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task ProfilePushKeys_IntoTheDefault_FromAnotherProfile_CreatesItsFile()
     {
-        Profiles.Create(_dir, "work", new AppSettingsData { LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "work-llm")], AnthropicApiKey = "work-claude" });
+        // Its URL the stub's (2026-12-11): a blank one would open the start's picker over the silent saved server.
+        Profiles.Create(_dir, "work", new AppSettingsData { LlmUrl = "http://127.0.0.1:1234/v1", LlmServers = [new("http://10.0.0.5:8000/v1", ApiKey: "work-llm")], AnthropicApiKey = "work-claude" });
         PushLine("/profile work");
         PushLine("/profile push keys neon");
         PickYes();
@@ -10777,7 +10812,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task ProfileSwitch_RecallsTheNewProfilesHistory()
     {
         _settings.Update(d => d.TtsOutput = false);
-        Profiles.Create(_dir, "work", new AppSettingsData { TtsOutput = false, LlmScanMode = "local" });
+        Profiles.Create(_dir, "work", new AppSettingsData { TtsOutput = false, LlmServers = LocalServers.All });
         SeedHistory(Profiles.Directory(_dir, "work"), "work line");
         SeedHistory(_settings.ProfileDirectory, "default line");
         StepsWhenIdle(Line("/profile work"), Key(Keys.Up), Key(Keys.Enter), Line("/exit"));   // Up: the work profile's last line, never /profile work
@@ -11472,7 +11507,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
         Assert.Contains("  · " + SettingsMenu.SwitchedNotice("work"), output);
         Assert.Equal("work", _settings.ProfileName);
-        Assert.Equal(1 + LlmEndpointProbe.CandidatePorts.Length, ModelProbes);   // the fixture's URL, then the new profile's blank-URL discovery
+        Assert.Equal(2, ModelProbes);   // the fixture's URL, then the new profile's blank URL: its saved stub
     }
 
     [Fact]
@@ -11490,7 +11525,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains("  · " + SettingsMenu.SwitchedNotice("work"), output);
         Assert.Equal("work", _settings.ProfileName);
-        Assert.Equal(1 + LlmEndpointProbe.CandidatePorts.Length, ModelProbes);   // the fixture's URL, then the new profile's blank-URL discovery
+        Assert.Equal(2, ModelProbes);   // the fixture's URL, then the new profile's blank URL: its saved stub
         Assert.False(_speech.IsReady);   // the work profile has speech off
     }
 
@@ -14490,7 +14525,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task Compact_WithoutAnAssistant_IsTheNoEndpointError()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = ""; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = ""; d.LlmServers = []; });   // no server saved: nothing to look through
         var http = new StubHttpMessageHandler();   // nothing mapped: every port refuses
         using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), (_, _) => _chat);
         var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time);
@@ -20168,13 +20203,13 @@ public partial class ChatScreenTests : IDisposable
         // shorter, then the line the connect wrote under it, once.
         PaneOf40Rows();
         SplashOf(100, 4000);   // height-bound: the rows left over the line count
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; });
         _console.Input.PushKey(Keys.Escape);   // the Connect a model page under the line since 2026-10-21 (nothing offered): not now
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        string line = "✗ " + LlmSession.NoServerLine(ScanScope.Disabled);
+        string line = "✗ " + LlmSession.NoServerLine;
         Assert.Equal(2, Refreshes(output));   // the refit, then /exit's wipe
         int[] screens = Enumerable.Range(0, 3).Select(i => NthScreen(output, i)).ToArray();
         string first = output[screens[0]..screens[1]];
@@ -20194,13 +20229,13 @@ public partial class ChatScreenTests : IDisposable
         _settings.Update(d => d.TtsOutput = false);
         PaneOf40Rows();
         SplashOf(100, 4000);
-        WorkProfile(more: d => d.LlmScanMode = "off");
+        WorkProfile(more: d => d.LlmServers = []);
         StepsWhenIdle(Line("/profile work"), Key(Keys.Escape), Line("/exit"));   // work's Connect a model page since 2026-10-21 (nothing offered): not now
 
         string output = await RunAsync();
 
         string notice = SettingsMenu.SwitchedNotice("work");
-        string line = "✗ " + LlmSession.NoServerLine(ScanScope.Disabled);
+        string line = "✗ " + LlmSession.NoServerLine;
         // The screens: the startup, the /profile line's wipe, the switch's banner, its refit, /exit's wipe.
         Assert.Equal(4, Refreshes(output));
         int[] screens = Enumerable.Range(0, 5).Select(i => NthScreen(output, i)).ToArray();
@@ -27594,10 +27629,10 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public void ConnectRows_AreEveryWayToAModel()
     {
-        Assert.Equal([ConnectChoice.Scan, ConnectChoice.Url, ConnectChoice.Embedded, ConnectChoice.Docker, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: true).Select(r => r.Choice));
+        Assert.Equal([ConnectChoice.SelfHosted, ConnectChoice.Embedded, ConnectChoice.Docker, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: true).Select(r => r.Choice));
         Assert.Contains(ChatScreen.ConnectRows(embedded: false, docker: true), r => r.Choice == ConnectChoice.Docker);   // after Embedded (2026-10-05), wherever it can run
         Assert.DoesNotContain(ChatScreen.ConnectRows(embedded: false, docker: true), r => r.Choice == ConnectChoice.Embedded);
-        Assert.Equal([ConnectChoice.Scan, ConnectChoice.Url, ConnectChoice.Embedded, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: false).Select(r => r.Choice));   // a Mac (2026-10-14)
+        Assert.Equal([ConnectChoice.SelfHosted, ConnectChoice.Embedded, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: false).Select(r => r.Choice));   // a Mac (2026-10-14)
         Assert.Equal(OperatingSystem.IsWindows(), NeonSidekick.Docker.DockerEndpoint.Here);
         Assert.Equal("Not now", ChatScreen.ConnectRows(embedded: false, docker: true)[^1].Label);
         Assert.Equal("ab   " + Theme.DimMarkup("note"), ChatScreen.ConnectRow("ab", "note", 5));

@@ -15,8 +15,8 @@ public enum TtsEngine
 
 /// <summary>
 /// The <c>TTS source</c> setting (2026-09-16): the two words the operator picks from (<c>http</c>,
-/// <c>in-process</c>) and their mapping to <see cref="TtsEngine"/>, the way <c>LlmScanMode</c>
-/// maps the scan words. <see cref="Resolve"/> is the one place the saved string becomes the enum:
+/// <c>in-process</c>) and their mapping to <see cref="TtsEngine"/>, the way <c>CompactType</c>
+/// maps the compact words. <see cref="Resolve"/> is the one place the saved string becomes the enum:
 /// a hand-edited value that is neither falls back to <see cref="Default"/> with a warning.
 /// </summary>
 public static class TtsSource

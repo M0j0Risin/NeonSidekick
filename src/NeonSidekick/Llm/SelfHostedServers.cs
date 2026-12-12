@@ -215,6 +215,23 @@ public static class SelfHostedServers
         return copy;
     }
 
+    /// <summary>
+    /// Whether <paramref name="url"/>, a loopback server a scan found, is a saved loopback entry under another loopback name (<c>localhost</c> saved,
+    /// the scan's <c>127.0.0.1</c> found): the same port and path (2026-12-11, one rule for the probe's merge and <c>LLM servers</c>' scan rows,
+    /// <see cref="Find(IReadOnlyList{SelfHostedServer}?, Uri?)"/> matching only the same host). False for any other.
+    /// </summary>
+    public static bool LoopbackTwin(IReadOnlyList<SelfHostedServer>? list, Uri url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        if (list is null || !url.IsLoopback)
+        {
+            return false;
+        }
+
+        return list.Any(entry => !IsDockerEntry(entry) && TryNormalize(entry.Url) is { IsLoopback: true } saved && saved.Port == url.Port
+            && string.Equals(saved.AbsolutePath.TrimEnd('/'), url.AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>Whether an entry is a Docker container's key-only one.</summary>
     public static bool IsDockerEntry(SelfHostedServer entry)
     {

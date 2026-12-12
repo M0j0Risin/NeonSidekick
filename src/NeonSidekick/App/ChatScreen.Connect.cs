@@ -10,14 +10,11 @@ namespace NeonSidekick.App;
 public enum ConnectChoice
 {
     /// <summary>
-    /// Scan for local servers (the wording the user's, 2026-10-05): <c>Settings › Local › Self-hosted › LLM server scan mode (Http until 2026-12-04)</c> first when it is off
-    /// (2026-10-21, the user's pick: the scan mode is off by default, so a look under it found nothing; only when off since 2026-10-22, a review),
-    /// then a look under what it says, past any URL saved (2026-10-22, a review: the saved, dead URL was tried again instead).
+    /// Add a self-hosted server (2026-12-11, the user's pick: the scan row and the URL row in one): <c>Settings › Local › LLM servers</c>, where a
+    /// server is added by URL or found by a scan; then, with none connected and one saved, a look through the saved servers, past any URL saved
+    /// (2026-10-22, a review: the saved, dead URL was tried again instead).
     /// </summary>
-    Scan,
-
-    /// <summary>Type the server's URL (<c>Settings › Client › LLM › LLM URL</c>).</summary>
-    Url,
+    SelfHosted,
 
     /// <summary>
     /// Download or pick an embedded model (<c>Settings › Embedded › Models</c>), <c>Embedded servers enabled</c> switched on as the model is put
@@ -62,7 +59,8 @@ internal sealed partial class ChatScreen
     public const string ConnectKeys = "Enter = choose · Esc = not now";
 
     /// <summary>
-    /// The page's rows for this screen: every way to a model that is offered here — a scan, a URL, the embedded catalog (where the
+    /// The page's rows for this screen: every way to a model that is offered here — a self-hosted server (by URL or a scan, one row since
+    /// 2026-12-11, the user's pick), the embedded catalog (where the
     /// embedded model can run), a Docker container (2026-10-05; only where Docker servers can run since 2026-10-14, the user's ask:
     /// a Mac offered it and led to a checklist whose containers could never serve), the two APIs, Claude Code — each with what it
     /// does, then <c>Not now</c>. Pinned.
@@ -71,8 +69,7 @@ internal sealed partial class ChatScreen
     {
         var rows = new List<(ConnectChoice, string, string)>
         {
-            (ConnectChoice.Scan, ConnectText.ScanLabel, ConnectText.ScanNote),
-            (ConnectChoice.Url, ConnectText.UrlLabel, ConnectText.UrlNote),
+            (ConnectChoice.SelfHosted, ConnectText.SelfHostedLabel, ConnectText.SelfHostedNote),
         };
         if (embedded)
         {
@@ -104,7 +101,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     /// <remarks>
     /// Since 2026-10-21 (every server off by default, the user's call) it also stands after a profile switch with nothing to connect to
-    /// and after a bare <c>/server</c> with nothing offered; the scan row opens the scan mode first when it is off, and the embedded row lets
+    /// and after a bare <c>/server</c> with nothing offered; the self-hosted row opens <c>LLM servers</c> (2026-12-11), and the embedded row lets
     /// the catalog put a model to use with <c>Embedded servers enabled</c> off, switching it on then (<see cref="EmbeddedRowAsync"/>). A profile
     /// switched during a row's visit ends the page: that switch connected the new profile and offered its own (one check for every row,
     /// <see cref="VisitAsync"/>, 2026-10-22, a review: each row had its own copy).
@@ -143,27 +140,18 @@ internal sealed partial class ChatScreen
 
             switch (rows[item].Choice)
             {
-                case ConnectChoice.Scan:
-                    // Where to look first (2026-10-21, the user's pick): the scan mode is off by default, so a look under it found
-                    // nothing — asked only while it is off (2026-10-22, a review: a mode that already looked opened the setting every time).
-                    // A visit that set a URL already reconnected; a mode that looks somewhere looks now, past a saved URL that is not
-                    // answering (2026-10-22, a review: the connect tried that one again); off, the page again.
-                    if (!Llm.LlmScanMode.Scans(Llm.LlmScanMode.Resolve(_effective())) && !await VisitAsync(SettingsField.LlmScanMode, profile, cancellationToken).ConfigureAwait(false))
+                case ConnectChoice.SelfHosted:
+                    // LLM servers (2026-12-11, the user's pick): add one by URL, or scan for one. A server used there already reconnected; with
+                    // none connected and one saved, the saved servers are looked through now (one that answers connects, several open the
+                    // picker), past a saved URL that is not answering (2026-10-22, a review: the connect tried that one again); else the page again.
+                    if (!await VisitAsync(SettingsField.LlmServers, profile, cancellationToken).ConfigureAwait(false))
                     {
                         return;
                     }
 
-                    if (_session.Endpoint is null && Llm.LlmScanMode.Scans(Llm.LlmScanMode.Resolve(_effective())))
+                    if (_session.Endpoint is null && HasSavedServers(_effective()))
                     {
                         await ConnectLlmCoreAsync(cancellationToken, quiet: false, startup: false, scan: true).ConfigureAwait(false);
-                    }
-
-                    break;
-
-                case ConnectChoice.Url:
-                    if (!await VisitAsync(SettingsField.LlmUrl, profile, cancellationToken).ConfigureAwait(false))
-                    {
-                        return;
                     }
 
                     break;

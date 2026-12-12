@@ -168,7 +168,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task HelpWithWords_NoModel_TheManualAnswers_WithNoNotice()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; });
         PushLine("/help claude");
         PushLine("/exit");
 
@@ -184,7 +184,7 @@ public partial class ChatScreenTests
 
     private async Task<string> ManualHelpAsync(string words, Action<NeonSidekick.Settings.AppSettingsData>? set = null)
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; set?.Invoke(d); });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; set?.Invoke(d); });
         _console.Profile.Width = 400;
         PushLine("/help " + words);
         PushLine("/exit");

@@ -194,6 +194,9 @@ public static class DownloadText
     /// <summary>A delete that failed (the file in use). Pinned.</summary>
     public static string DeleteFailed(string name, string why) => "couldn't delete " + name + ": " + why;
 
+    /// <summary>The caption while <c>/downloads</c>' first disk scan runs (2026-12-11: the page draws first, the scan lands after). Pinned.</summary>
+    public const string CheckingDisk = "checking the disk…";
+
     /// <summary>The caption's disk line: <c>models drive 412 GB free · 3 partials hold 18.2 GB</c>. Pinned.</summary>
     public static string DiskLine(long? free, int partials, long partialBytes)
     {

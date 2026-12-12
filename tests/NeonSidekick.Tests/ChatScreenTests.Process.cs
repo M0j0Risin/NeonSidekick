@@ -242,6 +242,49 @@ public partial class ChatScreenTests
         static string Rule80() => new('─', 73);
     }
 
+    /// <summary>
+    /// A lower-rule double-click is paired by when it was pressed (2026-12-11, the user's report: during downloads a quick pair on 📥 was handled
+    /// over half a second apart and opened nothing): pressed 200 ms apart, the second read 900 ms after the first, it still opens the list.
+    /// </summary>
+    [WindowsFact]
+    public async Task Process_ADoubleClickReadLate_PairsByItsPressTime()
+    {
+        _openProcessWindow = (_, _) => { };
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "yolo"; });
+        _console.Profile.Width = 80;
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        _chat.Enqueue(FakeChatClient.Call("c1", RunCommandTool.ToolName, new Dictionary<string, object?> { ["command"] = "ping -n 30 127.0.0.1 >nul", ["shell"] = "cmd", ["background"] = true }));
+        _chat.EnqueueText("Started.");
+        string counted = ScreenPane.RuleWithTitle(ProcessWindowText.RuleTitle(1), 80);
+        long pressed = 0;
+        var steps = new (Func<bool> Ready, Action<ScriptedInput> Act)[]
+        {
+            (() => true, i => PushLine(i, "start it")),
+            (() => Output.Contains(counted, StringComparison.Ordinal), i => { pressed = _time.GetTimestamp() + 1; i.PushClick(76, 101, at: pressed); }),   // one tick ahead of the clock: read as now, never as no stamp
+            (() => true, i =>
+            {
+                _time.Advance(TimeSpan.FromMilliseconds(900));   // the loop busy: the second click read late
+                i.PushClick(76, 101, at: Math.Max(1, pressed - 1) + TimeSpan.FromMilliseconds(200).Ticks);
+            }),
+            (() => Output.Contains(ProcessMenu.Title, StringComparison.Ordinal), Key(Keys.Escape)),
+            (() => true, Line("/exit")),
+        };
+        var input = Scripted();
+        int next = 0;
+        input.OnWait = () =>
+        {
+            if (next < steps.Length && steps[next].Ready())
+            {
+                steps[next++].Act(input);
+            }
+        };
+
+        string output = await RunAsync();
+
+        Assert.Contains(ProcessMenu.Title, output);
+    }
+
     /// <summary>The Unix twin of <see cref="Process_WithThePane_EnterOpens_TheKillKeyAsks_YesStops"/> (2026-10-06, the macOS build): a zsh child, not cmd.exe.</summary>
     [UnixFact]
     public async Task Process_WithThePane_EnterOpens_TheKillKeyAsks_YesStops_Unix()

@@ -1113,7 +1113,7 @@ public sealed class InfoPane
                     {
                         // Per part (later on 2026-09-21): two on the same toolbar glyph or hint-row
                         // part, and the dismiss keeps it for the screen's close-or-switch.
-                        if (_clicks.Second(_pane.OutsideKey(click.X, click.Y)))
+                        if (_clicks.Second(_pane.OutsideKey(click.X, click.Y), click.At))
                         {
                             _pane.Dismiss(click.X, click.Y);
                             return;
@@ -1144,7 +1144,7 @@ public sealed class InfoPane
                         }
 
                         _stop = clickedStop;
-                        if (_clicks.Second(ContentClickBase + _stopLines[clickedStop]) && await PressStopAsync(tabs, active, InfoStopKey.Enter).ConfigureAwait(false))
+                        if (_clicks.Second(ContentClickBase + _stopLines[clickedStop], click.At) && await PressStopAsync(tabs, active, InfoStopKey.Enter).ConfigureAwait(false))
                         {
                             return;
                         }
@@ -1171,7 +1171,7 @@ public sealed class InfoPane
                                 continue;
                             }
 
-                            if (line < shownLines.Count && _clicks.Second(ContentClickBase + line))
+                            if (line < shownLines.Count && _clicks.Second(ContentClickBase + line, click.At))
                             {
                                 string text = TextFind.LineText(shownLines[line]);
                                 if (leaf.LineChosen?.Invoke(line, text) == true)

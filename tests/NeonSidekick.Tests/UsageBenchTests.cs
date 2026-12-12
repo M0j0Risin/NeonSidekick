@@ -142,7 +142,7 @@ public sealed class UsageBenchTests
         Assert.False(char.IsWhiteSpace(shortRow[0]));
         Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, lines);   // no Models without its facts (2026-11-30)
         int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
-        Assert.Matches(@"^\s+in\s+in tok\s+out\s+out tok$", lines[rule + 1]);   // the heading row (2026-12-06)
+        Assert.Matches(@"^\s+in t/s\s+in tok\s+out t/s\s+out tok$", lines[rule + 1]);   // the heading row (2026-12-06; t/s 2026-12-11)
         Assert.Matches(@"^\d{4}-\d{2}-\d{2} ", lines[rule + 2]);
     }
 
@@ -190,18 +190,18 @@ public sealed class UsageBenchTests
         var full = new BenchRun { At = T0, Model = "qwen", Reasoning = "xhigh", Results = [Timed("grid", 920, 92, 500, 12), Timed("needle", 10, 10, 42_000, 11)] };
         var reasoning = new BenchRun { At = T0.AddHours(1), Model = "qwen", Reasoning = "medium", Results = [Timed("grid", 1080, 108, 500, 12)] };
         var lines = Lines([full, reasoning]);
-        string heading = lines.Single(l => l.TrimEnd().EndsWith("score  in  out", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(l, @"score\s+in\s+out$"));
+        string heading = lines.Single(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"score\s+in t/s\s+out t/s$"));
         string xhigh = Row(lines, "qwen", "xhigh");
         string medium = Row(lines, "qwen", "medium");
         var (input, output) = BenchText.GridSpeeds(full.Results);
         Assert.Equal("4.2k", input);   // 42,000 prompt tokens over 10 s less decode: no ~, no tok/s
-        Assert.Equal("85", output);   // 930 tokens over 11 s of decoding, pooled: whole
-        Assert.EndsWith("  " + input + "  " + output!.PadLeft(3), xhigh);
+        Assert.Equal("85", output);   // 930 tokens over 11 s of decoding, pooled: compact, under 1,000 whole
+        Assert.EndsWith("  " + input + "  " + output!.PadLeft(UsageText.BenchOutHeading.Length), xhigh);
         Assert.Matches(@"\s—\s+108$", medium);   // no long test: a dash under in
         Assert.Equal(heading.Length, xhigh.Length);   // out's right edge
-        Assert.Equal(heading.IndexOf(" in ", StringComparison.Ordinal) + 3, xhigh.LastIndexOf(input!, StringComparison.Ordinal) + input!.Length);   // in's right edge
+        Assert.Equal(heading.IndexOf(" in t/s", StringComparison.Ordinal) + " in t/s".Length, xhigh.LastIndexOf(input!, StringComparison.Ordinal) + input!.Length);   // in's right edge
         Assert.DoesNotContain("last run", heading, StringComparison.Ordinal);
-        Assert.Equal(("in", "out"), (UsageText.BenchInHeading, UsageText.BenchOutHeading));
+        Assert.Equal(("in t/s", "out t/s"), (UsageText.BenchInHeading, UsageText.BenchOutHeading));
     }
 
     [Fact]

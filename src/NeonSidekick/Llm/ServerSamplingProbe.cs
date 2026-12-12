@@ -12,18 +12,14 @@ public enum ServerSamplingSource
 
     /// <summary>Ollama's <c>POST /api/show</c>: the Modelfile's <c>parameters</c> lines.</summary>
     OllamaShow,
-
-    /// <summary>The model's <c>generation_config.json</c> on Hugging Face, the file vLLM and SGLang take their defaults from.</summary>
-    HuggingFace,
 }
 
 /// <summary>
 /// The sampling a server applies when a request says nothing (2026-09-28, the user's question: "is there a way to know
-/// what the server default settings are?"): the fields it named, in range, and where they were read. <see cref="Detail"/>
-/// is the Hugging Face repo id for <see cref="ServerSamplingSource.HuggingFace"/>, else null. Display only: nothing is
-/// sent because of it.
+/// what the server default settings are?"): the fields it named, in range, and where they were read. Display only: nothing
+/// is sent because of it.
 /// </summary>
-public sealed record ServerSampling(IReadOnlyDictionary<SamplingKey, double> Values, ServerSamplingSource Source, string? Detail = null)
+public sealed record ServerSampling(IReadOnlyDictionary<SamplingKey, double> Values, ServerSamplingSource Source)
 {
     /// <summary>The value of <paramref name="key"/>, or null when the server named none.</summary>
     public double? Value(SamplingKey key) => Values.TryGetValue(key, out double value) ? value : null;
@@ -37,32 +33,22 @@ public sealed record ServerSampling(IReadOnlyDictionary<SamplingKey, double> Val
 /// Asks the connected server what sampling it applies by default (2026-09-28), for the <c>/sampling</c> pane's
 /// <c>(server)</c> values. Only some servers say: llama.cpp's <c>/props</c> (<c>default_generation_settings.params</c>)
 /// and Ollama's <c>/api/show</c> (the Modelfile's <c>parameters</c>); vLLM, SGLang and LM Studio expose none over their
-/// API. vLLM and SGLang take theirs from the model's Hugging Face <c>generation_config.json</c> by default, so with
-/// <c>LLM sampling from Hugging Face</c> on (the user's call, off by default) that file is fetched when the server
-/// said nothing and the model id reads as a repo (<see cref="HuggingFaceUrl"/>). The LLM key is never sent there.
+/// API. The model card's <c>generation_config.json</c> on Hugging Face (a switch of its own, off by default) was read
+/// too until 2026-12-11, when the setting was retired (the user's call: the built-in sampling cards cover the known
+/// families and send their values); the file's parser stays for <c>/hf</c>'s install (<see cref="GenerationConfigValues"/>).
 /// The tiers in order, the first with a value wins; never throws; null means unknown.
 /// </summary>
 public sealed class ServerSamplingProbe
 {
     private const string Category = "Llm";
 
-    /// <summary>Where a repo's files are read; the tests' stub maps it.</summary>
-    public const string HuggingFaceBase = "https://huggingface.co/";
-
     private readonly HttpClient _http;
-    private readonly Func<Uri, bool, CancellationToken, Task<(string? Text, int? Status, string? ErrorMessage)>>? _card;
 
     /// <param name="http">The transport; tests pass one over a stub handler.</param>
     /// <param name="timeout">Per-call ceiling; defaults to <see cref="LlmEndpointProbe.DefaultTimeout"/>.</param>
-    /// <param name="card">
-    /// How the model card's <c>generation_config.json</c> is read (2026-12-08, review #26): the app's <see cref="HuggingFace.HfHub.FileTextAsync"/>,
-    /// over the gated client (the network mode, the LAN policy, a size cap), its bool sending the Hugging Face key; null reads it over
-    /// <paramref name="http"/>, as before (the tests' stub).
-    /// </param>
-    public ServerSamplingProbe(HttpClient http, TimeSpan? timeout = null, Func<Uri, bool, CancellationToken, Task<(string? Text, int? Status, string? ErrorMessage)>>? card = null)
+    public ServerSamplingProbe(HttpClient http, TimeSpan? timeout = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
-        _card = card;
         Timeout = timeout ?? LlmEndpointProbe.DefaultTimeout;
         if (Timeout <= TimeSpan.Zero)
         {
@@ -73,14 +59,8 @@ public sealed class ServerSamplingProbe
     /// <summary>The per-call ceiling in force.</summary>
     public TimeSpan Timeout { get; }
 
-    /// <summary>
-    /// The defaults for <paramref name="modelId"/>: <c>/props</c>, then <c>/api/show</c>, then — with
-    /// <paramref name="huggingFace"/> and a repo-shaped id — the model card's <c>generation_config.json</c>, fetched
-    /// with <paramref name="huggingFaceKey"/> (the <c>Hugging Face API key</c>, 2026-12-05) or none. One log line either way.
-    /// </summary>
-    /// <param name="huggingFaceKey">Sent to huggingface.co alone: the probe's plain client follows the card's redirects itself, and .NET drops
-    /// <c>Authorization</c> on every hop, so a file served from the CDN never sees it.</param>
-    public async Task<ServerSampling?> DetectAsync(Uri baseUrl, string modelId, string? apiKey, bool huggingFace, CancellationToken cancellationToken, string? huggingFaceKey = null)
+    /// <summary>The defaults for <paramref name="modelId"/>: <c>/props</c>, then <c>/api/show</c>. One log line either way.</summary>
+    public async Task<ServerSampling?> DetectAsync(Uri baseUrl, string modelId, string? apiKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(baseUrl);
         ArgumentNullException.ThrowIfNull(modelId);
@@ -89,42 +69,10 @@ public sealed class ServerSamplingProbe
         var found = ParseLlamaProps(await NativeRequest.TextAsync(_http, ContextLengthProbe.Under(root, "props"), apiKey, Timeout, Category, cancellationToken).ConfigureAwait(false))
             ?? ParseOllamaShow(await NativeRequest.TextAsync(_http, ContextLengthProbe.Under(root, "api/show"), apiKey, Timeout, Category, cancellationToken, ContextLengthProbe.ShowBody(modelId)).ConfigureAwait(false));
 
-        if (found is null && huggingFace && HuggingFaceUrl(modelId) is { } card)
-        {
-            // Never the LLM's key: huggingface.co is not the server it was issued for. The Hugging Face key is, and opens a gated repo's file.
-            // A stale key's 401 (2026-12-06, review #17) is asked once more without it, so a public repo still reads, and the refusal logged
-            // when that works. Only the Hub's invalid-credentials 401 (2026-12-07, review #31, the rule of review #8): a timeout or a missing
-            // generation_config.json is never asked twice.
-            var reply = await ReadCardAsync(card, huggingFaceKey, cancellationToken).ConfigureAwait(false);
-            string? text = reply.Text;
-            if (text is null && !string.IsNullOrEmpty(huggingFaceKey) && reply.Status == 401 && reply.ErrorMessage == HuggingFace.HfHub.InvalidCredentials)
-            {
-                text = (await ReadCardAsync(card, null, cancellationToken).ConfigureAwait(false)).Text;
-                if (text is not null)
-                {
-                    DiagnosticLog.Info(Category, $"The Hugging Face API key was refused for {modelId}'s card; it was read without the key.");
-                }
-            }
-
-            found = ParseGenerationConfig(text, modelId);
-        }
-
         DiagnosticLog.Info(Category, found is { } server
             ? $"Server sampling defaults for {modelId}: {server.Describe()} ({SourceWord(server.Source)})."
             : $"Server sampling defaults for {modelId}: none found.");
         return found;
-    }
-
-    // The card's file: through the hub when the app gave one (review #26), its key sent only when one is to be; else over the plain client.
-    private async Task<(string? Text, int? Status, string? ErrorMessage)> ReadCardAsync(Uri card, string? key, CancellationToken cancellationToken)
-    {
-        if (_card is { } read)
-        {
-            return await read(card, !string.IsNullOrEmpty(key), cancellationToken).ConfigureAwait(false);
-        }
-
-        var reply = await NativeRequest.ReadAsync(_http, card, apiKey: key, Timeout, Category, cancellationToken).ConfigureAwait(false);
-        return (reply.Text, reply.Status, reply.ErrorMessage);
     }
 
     /// <summary>
@@ -143,30 +91,8 @@ public sealed class ServerSamplingProbe
     private static string SourceWord(ServerSamplingSource source) => source switch
     {
         ServerSamplingSource.LlamaProps => "/props",
-        ServerSamplingSource.OllamaShow => "/api/show",
-        _ => "Hugging Face",
+        _ => "/api/show",
     };
-
-    /// <summary>
-    /// The model card's <c>generation_config.json</c> for a repo-shaped <paramref name="modelId"/> (<c>Qwen/Qwen3-8B</c>:
-    /// two parts of letters, digits, <c>.</c>, <c>_</c> and <c>-</c>, each starting with a letter or digit), else null — an
-    /// Ollama tag (<c>qwen3:8b</c>), a path, a bare name.
-    /// </summary>
-    public static Uri? HuggingFaceUrl(string? modelId)
-    {
-        var parts = (modelId ?? "").Trim().Split('/');
-        if (parts.Length != 2 || !parts.All(IsRepoPart))
-        {
-            return null;
-        }
-
-        return new Uri(HuggingFaceBase + parts[0] + "/" + parts[1] + "/resolve/main/generation_config.json");
-    }
-
-    /// <summary>One part of a repo id (owner or name). Shared with <c>/hf</c>'s <c>HfHub</c> (2026-12-05), which checks every id before a URL is built.</summary>
-    internal static bool IsRepoPart(string part) =>
-        part.Length > 0 && char.IsAsciiLetterOrDigit(part[0]) && !part.Contains("..", StringComparison.Ordinal)
-        && part.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
 
     // ── Parsers: JsonDocument (no serializer context), each null on anything unexpected or with no value ──
 
@@ -204,14 +130,18 @@ public sealed class ServerSamplingProbe
         return values.Count > 0 ? new ServerSampling(values, ServerSamplingSource.OllamaShow) : null;
     });
 
-    /// <summary>A model card's <c>generation_config.json</c>: its top-level numeric sampling fields.</summary>
-    public static ServerSampling? ParseGenerationConfig(string? json, string repo) => Parse(json, root =>
+    /// <summary>
+    /// A model card's <c>generation_config.json</c>: its top-level numeric sampling fields, rounded and in range as a server's are; null with none.
+    /// <c>/hf</c>'s install reads a repository's file through it (<see cref="HuggingFace.HfInstall.FromGenerationConfig"/>).
+    /// </summary>
+    internal static IReadOnlyDictionary<SamplingKey, double>? GenerationConfigValues(string? json) => Parse(json, root =>
     {
         var values = Numbers(root);
-        return values.Count > 0 ? new ServerSampling(values, ServerSamplingSource.HuggingFace, repo) : null;
+        return values.Count > 0 ? values : null;
     });
 
-    private static ServerSampling? Parse(string? json, Func<JsonElement, ServerSampling?> read)
+    private static T? Parse<T>(string? json, Func<JsonElement, T?> read)
+        where T : class
     {
         if (string.IsNullOrWhiteSpace(json))
         {

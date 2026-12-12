@@ -1160,16 +1160,6 @@ public sealed class AppSettingsData
     public double LlmRequestTimeoutSeconds { get; set; } = 3600;
 
     /// <summary>
-    /// Where discovery looks when <see cref="LlmUrl"/> is blank: one of <see cref="Llm.LlmScanMode.Names"/>
-    /// (<c>local</c> = the usual ports on 127.0.0.1, <c>remote</c> = the same ports on every other
-    /// machine of the local network, <c>both</c>, <c>disabled</c> = no scan at all: a blank URL
-    /// connects nothing and a bare <c>/server</c> refuses, 2026-09-15). <c>disabled</c> by default since 2026-09-29 (the
-    /// user's call; <c>local</c> before): a fresh profile asks no port until the user picks a server or a mode. Read at
-    /// each scan (<c>/server</c>, a blank-URL connect), never a reconnect. No variable.
-    /// </summary>
-    public string LlmScanMode { get; set; } = Llm.LlmScanMode.Default;
-
-    /// <summary>
     /// What the tool loop does when a request's usage reaches <see cref="LlmAutoCompactPercent"/> of the
     /// window mid-turn: <c>compact</c> (a prune, then a summary when that was not enough — the default
     /// since 2026-09-28), <c>prune</c> (this turn's older tool results and long call arguments become stubs), <c>stop</c> (the
@@ -1272,16 +1262,6 @@ public sealed class AppSettingsData
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public LlmSamplingEntry? LlmSamplingVariable { get; set; }
-
-    /// <summary>
-    /// Whether the <c>/sampling</c> pane may read a model's sampling defaults from its Hugging Face model card
-    /// (2026-09-28, the user's call, off by default): when the server itself says nothing (vLLM, SGLang and LM Studio
-    /// expose none; llama.cpp's <c>/props</c> and Ollama's <c>/api/show</c> do) and the model id reads as a repo
-    /// (<c>Qwen/Qwen3-8B</c>), <c>generation_config.json</c> is fetched from huggingface.co — the file vLLM and SGLang
-    /// take their defaults from unless started otherwise — and its values shown as <c>(Hugging Face)</c>. One request per
-    /// model and connect, never with the LLM's key; display only. Read when the pane opens. No variable.
-    /// </summary>
-    public bool LlmSamplingFromHuggingFace { get; set; }
 
     /// <summary>
     /// Whether a model the built-in card table knows (<see cref="Llm.SamplingCards"/>) gets its card's sampling for the mode in force each
@@ -3483,7 +3463,7 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// A Hugging Face access token (<c>Hugging Face API key</c>, 2026-12-05; read-only is enough, made at huggingface.co › Settings › Access Tokens):
-    /// raises the API's rate limit and opens gated and private repos to <c>/hf</c>, the <c>hf_*</c> tools and <c>/sampling</c>'s Hugging Face read.
+    /// raises the API's rate limit and opens gated and private repos to <c>/hf</c> and the <c>hf_*</c> tools.
     /// Kept encrypted as <see cref="YouTubeApiKey"/> is, sent only to huggingface.co itself (never to its CDN, never to a catalog download).
     /// Copied by <c>/profile push|pull keys</c> and kept by a plain <c>/profile reset</c>, the other keys' way. Never logged
     /// (<see cref="SettingsDiff.Secrets"/>). Variable <see cref="EnvironmentOverrides.HuggingFaceKeyVariable"/> (plain).

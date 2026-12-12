@@ -188,7 +188,7 @@ public sealed class FolderPane
                         {
                             _clicks.Reset();
                         }
-                        else if (_clicks.Second(_pane.OutsideKey(click.X, click.Y)))
+                        else if (_clicks.Second(_pane.OutsideKey(click.X, click.Y), click.At))
                         {
                             _pane.Dismiss(click.X, click.Y);
                             return null;
@@ -234,7 +234,7 @@ public sealed class FolderPane
                             // ask: it opened or closed the node alone): the picker's pick, /tree's file opened, /tree's folder opened
                             // or closed. The picker's folders open and close on the glyph's side, Space and the arrows.
                             MoveTo(row);
-                            if (_clicks.Second(row))
+                            if (_clicks.Second(row, click.At))
                             {
                                 if (browse is null)
                                 {

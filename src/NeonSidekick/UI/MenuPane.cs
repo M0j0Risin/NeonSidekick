@@ -1524,7 +1524,7 @@ public sealed class MenuPane : INoticeSink
                             continue;
                         }
 
-                        if (_clicks.Second(_pane.OutsideKey(click.X, click.Y)))
+                        if (_clicks.Second(_pane.OutsideKey(click.X, click.Y), click.At))
                         {
                             // The whole stack, not one level: the hosts above read ScreenPane.Dismissed.
                             // The click goes with it (later on 2026-09-21): the screen reads which
@@ -1675,7 +1675,7 @@ public sealed class MenuPane : INoticeSink
                             }
 
                             MoveTo(cell, clicked: true);
-                            if (_clicks.Second(cell))
+                            if (_clicks.Second(cell, click.At))
                             {
                                 _status.Clear();
                                 return new MenuPick(page.Tab, _cursor, Sub: page.Sub);
@@ -1696,7 +1696,7 @@ public sealed class MenuPane : INoticeSink
 
                         int hitRow = _first + i;
                         MoveTo(hitRow, clicked: true);
-                        if (count > 0 && _clicks.Second(hitRow))
+                        if (count > 0 && _clicks.Second(hitRow, click.At))
                         {
                             _status.Clear();
                             return new MenuPick(page.Tab, _cursor, Sub: page.Sub);

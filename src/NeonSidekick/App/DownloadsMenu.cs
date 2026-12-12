@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Globalization;
+using NeonSidekick.Diagnostics;
 using NeonSidekick.Downloads;
 using NeonSidekick.UI;
 using Spectre.Console;
@@ -35,6 +38,13 @@ internal sealed class DownloadsMenu
 {
     /// <summary>How often the list is built again with no change.</summary>
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How long a draw waits for the disk scan before it goes ahead without it (2026-12-11, the user's report: <c>/downloads</c> opened slowly
+    /// during downloads, the partials scan and the free-space read on the input thread first). A quick scan is drawn at once; a slow one lands
+    /// on the page when it ends.
+    /// </summary>
+    public static readonly TimeSpan ScanWait = TimeSpan.FromMilliseconds(100);
 
     private readonly DownloadRegistry _registry;
     private readonly DownloadsHost _host;
@@ -173,14 +183,21 @@ internal sealed class DownloadsMenu
 
     // ── Screen ─────────────────────────────────────────────────────────────
 
-    /// <summary>Shows the list until Esc; live while open, empty or not.</summary>
+    /// <summary>
+    /// Shows the list until Esc; live while open, empty or not. The disk (the partials and the free space) is read off the input thread
+    /// (<see cref="DiskScan"/>, 2026-12-11): the page waits <see cref="ScanWait"/> at most, then draws with the last scan (none at first, the
+    /// caption saying so) and draws again when the scan lands.
+    /// </summary>
     public async Task ShowAsync(CancellationToken cancellationToken)
     {
-        var partials = _host.ScanPartials();
+        long opened = Stopwatch.GetTimestamp();
+        var disk = new DiskScan(_host);
+        await WaitBrieflyAsync(disk.Request()).ConfigureAwait(false);
         string? key = null;
         Line? last = null;
         int lastRow = -1;
         string scannedAt = Fingerprint(_registry.Snapshot());
+        bool drawn = false;
         try
         {
             while (true)
@@ -190,16 +207,25 @@ internal sealed class DownloadsMenu
                 if (fingerprint != scannedAt)
                 {
                     // A download started, paused or ended: what's on disk changed with it.
-                    partials = _host.ScanPartials();
                     scannedAt = fingerprint;
+                    await WaitBrieflyAsync(disk.Request()).ConfigureAwait(false);
                 }
 
+                int landings = disk.Landings;
+                var (partials, free, scanned) = disk.Latest;
                 var lines = Lines(entries, partials, _host.QueuedRows());
                 int cursor = CursorOf(lines, key, last, lastRow);
                 var under = cursor >= 0 && cursor < lines.Count ? lines[cursor] : null;
                 var acts = ActsFor(under, under?.Entry is { } ue && _host.CanResume(ue, under.Partial), AnyToClear(entries, partials), partials.Any(p => p.Orphan));
-                var page = PageOf(lines, acts, partials);
-                var picked = await PickLiveAsync(page, Math.Max(0, cursor), lines, cancellationToken).ConfigureAwait(false);
+                var page = PageOf(lines, acts, scanned ? DownloadText.DiskLine(free, partials.Count, DownloadPartials.Bytes(partials)) : DownloadText.CheckingDisk);
+                if (!drawn)
+                {
+                    drawn = true;
+                    DiagnosticLog.Debug("Downloads", string.Create(CultureInfo.InvariantCulture,
+                        $"/downloads drawn {Stopwatch.GetElapsedTime(opened).TotalMilliseconds:0} ms after it opened{(scanned ? "" : ", the disk scan still running")}."));
+                }
+
+                var picked = await PickLiveAsync(page, Math.Max(0, cursor), lines, disk, landings, cancellationToken).ConfigureAwait(false);
                 if (picked is not { } pick)
                 {
                     return;
@@ -236,14 +262,26 @@ internal sealed class DownloadsMenu
                 var act = pick.Remove ? RemoveAct(at) : pick.Button >= 0 && pick.Button < acts.Count ? acts[pick.Button] : (Act?)null;
                 if (act is { } chosen)
                 {
+                    if (chosen is Act.Delete or Act.Purge or Act.Clear)
+                    {
+                        // What deletes (or clears by what's on disk) reads the disk as it is now, never a scan from before (2026-12-11).
+                        await disk.Request().ConfigureAwait(false);
+                        partials = disk.Latest.Partials;
+                        if (at?.Partial is { } was)
+                        {
+                            var now = partials.FirstOrDefault(p => string.Equals(p.Path, was.Path, StringComparison.OrdinalIgnoreCase));
+                            at = now is null ? null : at with { Partial = now };
+                        }
+                    }
+
                     await DoAsync(chosen, at, partials, cancellationToken).ConfigureAwait(false);
                     if (_host.Settle is { } settle)
                     {
                         await settle().ConfigureAwait(false);
                     }
 
-                    partials = _host.ScanPartials();
                     scannedAt = Fingerprint(_registry.Snapshot());
+                    await WaitBrieflyAsync(disk.Request()).ConfigureAwait(false);
                 }
             }
         }
@@ -253,9 +291,8 @@ internal sealed class DownloadsMenu
         }
     }
 
-    private MenuPage PageOf(IReadOnlyList<Line> lines, IReadOnlyList<Act> acts, IReadOnlyList<PartialFile> partials)
+    private static MenuPage PageOf(IReadOnlyList<Line> lines, IReadOnlyList<Act> acts, string caption)
     {
-        string caption = DownloadText.DiskLine(_host.FreeBytes(), partials.Count, DownloadPartials.Bytes(partials));
         if (lines.Count == 0)
         {
             return new MenuPage(DownloadText.Title, [Theme.DimMarkup(DownloadText.NoneYet)], MenuPane.EmptyKeys)
@@ -361,7 +398,7 @@ internal sealed class DownloadsMenu
     /// One live pick: stale after <see cref="Tick"/>, sooner when the registry changes (<see cref="DownloadRegistry.ProgressThrottle"/>), and at
     /// once when the cursor moves to another row, so the title row's buttons are always the cursor's row's.
     /// </summary>
-    private async Task<MenuPick?> PickLiveAsync(MenuPage page, int cursor, IReadOnlyList<Line> lines, CancellationToken cancellationToken)
+    private async Task<MenuPick?> PickLiveAsync(MenuPage page, int cursor, IReadOnlyList<Line> lines, DiskScan disk, int landings, CancellationToken cancellationToken)
     {
         using var stale = new CancellationTokenSource(Tick, _time);
         int soon = 0;
@@ -379,7 +416,25 @@ internal sealed class DownloadsMenu
             }
         }
 
+        // A scan that lands while the page is up draws it again at once (2026-12-11): its partials and free space, or a changed set.
+        void Landed()
+        {
+            try
+            {
+                stale.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
         _registry.Changed += Changed;
+        disk.Landed += Landed;
+        if (disk.Landings != landings)
+        {
+            Landed();
+        }
+
         try
         {
             return await _pane.PickAsync(page, cursor, cancellationToken, row =>
@@ -399,6 +454,123 @@ internal sealed class DownloadsMenu
         finally
         {
             _registry.Changed -= Changed;
+            disk.Landed -= Landed;
+        }
+    }
+
+    // A scan's wait before a draw: ScanWait at most, on the pane's clock; a scan that fails is left to the next.
+    private async Task WaitBrieflyAsync(Task scan)
+    {
+        if (!scan.IsCompleted)
+        {
+            using var wait = new CancellationTokenSource();
+            var delay = Task.Delay(ScanWait, _time, wait.Token);
+            await Task.WhenAny(scan, delay).ConfigureAwait(false);
+            await wait.CancelAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// The disk as <c>/downloads</c> last read it (2026-12-11): the partials and the free space, each read on a pool thread, one scan at a time;
+    /// a request while one runs makes it run once more when it ends, so the task a request returns ends after a scan begun after it. A scan
+    /// that throws ends its task faulted (a draw's brief wait ignores that; a delete's wait sees it) and the next request starts afresh.
+    /// </summary>
+    private sealed class DiskScan(DownloadsHost host)
+    {
+        private readonly Lock _gate = new();
+        private Task? _running;
+        private bool _again;
+        private IReadOnlyList<PartialFile> _partials = [];
+        private long? _free;
+        private bool _scanned;
+        private int _landings;
+
+        /// <summary>Told on the scanning thread after each scan lands.</summary>
+        public event Action? Landed;
+
+        /// <summary>The last scan's partials and free space, and whether any scan has landed yet.</summary>
+        public (IReadOnlyList<PartialFile> Partials, long? Free, bool Scanned) Latest
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return (_partials, _free, _scanned);
+                }
+            }
+        }
+
+        /// <summary>How many scans have landed: a page notes it when built, so one landing before the page listens still draws it again.</summary>
+        public int Landings
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _landings;
+                }
+            }
+        }
+
+        /// <summary>A scan: started now, or once more after the one running.</summary>
+        public Task Request()
+        {
+            lock (_gate)
+            {
+                if (_running is { } running)
+                {
+                    _again = true;
+                    return running;
+                }
+
+                _running = Task.Run(Scan);
+                return _running;
+            }
+        }
+
+        private void Scan()
+        {
+            bool ended = false;
+            try
+            {
+                while (!ended)
+                {
+                    long start = Stopwatch.GetTimestamp();
+                    var partials = host.ScanPartials();
+                    double scanMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    start = Stopwatch.GetTimestamp();
+                    long? free = host.FreeBytes();
+                    double freeMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    DiagnosticLog.Debug("Downloads", string.Create(CultureInfo.InvariantCulture,
+                        $"The partials scan took {scanMs:0} ms ({partials.Count} found), the free-space read {freeMs:0} ms."));
+                    lock (_gate)
+                    {
+                        _partials = partials;
+                        _free = free;
+                        _scanned = true;
+                        _landings++;
+                        ended = !_again;
+                        _again = false;
+                        if (ended)
+                        {
+                            _running = null;   // under the lock with the last landing: a request after it starts a new scan
+                        }
+                    }
+
+                    Landed?.Invoke();
+                }
+            }
+            finally
+            {
+                if (!ended)
+                {
+                    lock (_gate)
+                    {
+                        _running = null;
+                        _again = false;
+                    }
+                }
+            }
         }
     }
 

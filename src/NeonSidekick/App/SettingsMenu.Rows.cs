@@ -58,7 +58,7 @@ internal sealed partial class SettingsMenu
             ],
             [SettingsTab.SelfHosted] =
             [
-                (SettingsField.LlmScanMode, "Connection"),
+                (SettingsField.LlmServers, "Connection"),   // the scan setting first until 2026-12-11, when it was retired
                 (SettingsField.LlmPreserveThinking, "Thinking"),
                 (SettingsField.LlmSampling, "Sampling"),
             ],

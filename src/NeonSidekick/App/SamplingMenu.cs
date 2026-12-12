@@ -22,7 +22,7 @@ namespace NeonSidekick.App;
 /// <para>Since 2026-12-07 (the user's asks and picks: sampling that follows <c>/reasoning</c>, with the cards' values) every tab has
 /// the sub-tabs Both · Thinking · No thinking (<see cref="SamplingText.SubModes"/>): Both is the entry's own fields, as before, and each
 /// mode sub-tab its set (<see cref="LlmSamplingEntry.Thinking"/>, <see cref="LlmSamplingEntry.NoThinking"/>). A blank row shows, dim,
-/// what would be sent and where it comes from (<see cref="SamplingText.FieldValue"/>); a model tab with a card or Hugging Face values has
+/// what would be sent and where it comes from (<see cref="SamplingText.FieldValue"/>); a model tab with a card has
 /// <see cref="SamplingText.ApplyCardRowName"/> over the toggle row.</para>
 /// </summary>
 internal sealed class SamplingMenu
@@ -92,10 +92,10 @@ internal sealed class SamplingMenu
 
     /// <summary>
     /// Whether <paramref name="key"/>'s tab has <see cref="SamplingText.ApplyCardRowName"/> (2026-12-07): a model tab, never <c>*</c>, whose model the
-    /// card table knows (<see cref="SamplingCards.For"/>), or whose Hugging Face values the server's read gave.
+    /// card table knows (<see cref="SamplingCards.For"/>); since 2026-12-11 the card alone (the server's read gives no set to apply).
     /// </summary>
-    public static bool HasApply(string key, ServerSampling? server) =>
-        key != LlmSampling.AnyModel && (SamplingCards.For(key) is not null || server is { Source: ServerSamplingSource.HuggingFace });
+    public static bool HasApply(string key) =>
+        key != LlmSampling.AnyModel && SamplingCards.For(key) is not null;
 
     /// <summary>
     /// What a page shows beyond the map (2026-12-07): the mode in force (<see cref="SamplingModes.For"/>), the <c>/reasoning</c> word for its
@@ -171,7 +171,7 @@ internal sealed class SamplingMenu
 
         rows.Add(Row(SamplingText.ExtraRowName, SamplingText.ExtraValue(entry, any, anyTab, sub, view.InForce), own: !off && set?.Extra is { Count: > 0 }));
         rows.Add(SectionRule.Bare);
-        if (HasApply(key, server))
+        if (HasApply(key))
         {
             rows.Add(Theme.DimMarkup(SamplingText.ApplyCardRowName));
         }
@@ -443,10 +443,9 @@ internal sealed class SamplingMenu
     /// <summary>
     /// The plan for <see cref="SamplingText.ApplyCardRowName"/> (2026-12-07, the user's question, the recommendation, the user's OK): a card fills
     /// Thinking and No thinking with the fields it names, never Both (the mode sets win over Both, so the card takes effect, the fields it
-    /// doesn't name keep reading Both, and clearing a set brings Both's back); without a card, Hugging Face's one set
-    /// (<paramref name="server"/>) fills Both. Null when there is neither.
+    /// doesn't name keep reading Both, and clearing a set brings Both's back). Null without a card.
     /// </summary>
-    public static CardPlan? PlanCard(LlmSamplingEntry? entry, SamplingCard? card, ServerSampling? server)
+    public static CardPlan? PlanCard(LlmSamplingEntry? entry, SamplingCard? card)
     {
         var changes = new List<string>();
         var shadowed = new List<string>();
@@ -486,44 +485,7 @@ internal sealed class SamplingMenu
             });
         }
 
-        if (server is not { Source: ServerSamplingSource.HuggingFace })
-        {
-            return null;
-        }
-
-        // 2026-12-08, review fix #40: the plan lists only what Apply writes (a value its field accepts), and says where a mode set's own
-        // value keeps winning over the Both value written, so the yes/no never promises what won't be sent.
-        foreach (var field in SamplingField.All)
-        {
-            if (server.Value(field.Key) is not { } value || !field.Accepts(value))
-            {
-                continue;
-            }
-
-            if (field.Get(entry) is { } old && old != value)
-            {
-                changes.Add(SamplingText.CardChange(SamplingMode.Both, field.Wire, old, value));
-            }
-
-            foreach (var mode in SamplingText.SubModes.Skip(1))
-            {
-                if (field.Get(entry?.Set(mode)) is { } held)
-                {
-                    shadowed.Add(SamplingText.SetShadows(mode, field.Wire, held));
-                }
-            }
-        }
-
-        return new CardPlan(SamplingText.HuggingFaceSource, changes, shadowed, e =>
-        {
-            foreach (var field in SamplingField.All)
-            {
-                if (server.Value(field.Key) is { } value && field.Accepts(value))
-                {
-                    field.Set(e, value);
-                }
-            }
-        });
+        return null;
     }
 
     /// <summary>Applies <paramref name="plan"/> to <paramref name="key"/>'s entry through the one save, the notice naming what it replaced.</summary>
@@ -580,7 +542,7 @@ internal sealed class SamplingMenu
 
         if (sub == SamplingMode.Both && string.Equals(word, SamplingText.CardWord, StringComparison.OrdinalIgnoreCase) && rest.Length == 0)
         {
-            if (PlanCard(Entry(_settings.Current.LlmSampling, model), SamplingCards.For(model), null) is not { } plan)
+            if (PlanCard(Entry(_settings.Current.LlmSampling, model), SamplingCards.For(model)) is not { } plan)
             {
                 _transcript.Error(SamplingText.NoCardError(model));
                 return false;
@@ -692,7 +654,7 @@ internal sealed class SamplingMenu
                 subs[key] = subIndex;
                 var sub = SamplingText.SubModes[Math.Clamp(subIndex, 0, SamplingText.SubModes.Count - 1)];
                 var reported = tab == 0 && key != LlmSampling.AnyModel ? server : null;
-                bool apply = HasApply(key, reported);
+                bool apply = HasApply(key);
                 subList[tab] = subIndex;
                 var shown = Page(map, keys, tab, claudeApi, server, openAIApi, subList, view, hosted);
                 if (pick.Toggle || cursor == ToggleRowOf(apply))
@@ -705,7 +667,7 @@ internal sealed class SamplingMenu
                 if (apply && cursor == ApplyRow)
                 {
                     var entry = Entry(map, key);
-                    if (PlanCard(entry, SamplingCards.For(key), reported) is { } plan
+                    if (PlanCard(entry, SamplingCards.For(key)) is { } plan
                         && (plan.Changes.Count + plan.Shadowed.Count == 0
                             || await _menu.ConfirmAsync(SamplingText.ApplyCardQuestion(key, plan.Changes, plan.Shadowed), cancellationToken, close: false).ConfigureAwait(false)))
                     {

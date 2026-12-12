@@ -905,7 +905,7 @@ public class ClaudeCliServerTests
     {
         await using var rig = new SessionRig();
 
-        Assert.True(await rig.Session.ConnectAsync(new AppSettingsData { LlmUrl = "claude-code", LlmModel = "opus", LlmScanMode = "disabled" }, CancellationToken.None));
+        Assert.True(await rig.Session.ConnectAsync(new AppSettingsData { LlmUrl = "claude-code", LlmModel = "opus" }, CancellationToken.None));
 
         var endpoint = Assert.Single(rig.Endpoints);
         Assert.Equal((ClaudeCliEndpoint.BaseUrl, "opus"), (endpoint.BaseUrl, endpoint.ModelId));
@@ -932,7 +932,7 @@ public class ClaudeCliServerTests
     {
         await using var rig = new SessionRig { Offered = false };
 
-        await rig.Session.ConnectAsync(new AppSettingsData { LlmUrl = "claude-code", LlmScanMode = "disabled" }, CancellationToken.None);
+        await rig.Session.ConnectAsync(new AppSettingsData { LlmUrl = "claude-code" }, CancellationToken.None);
 
         Assert.Null(rig.Session.Endpoint);   // a blank URL with the scan disabled finds nothing
         Assert.Empty(rig.Endpoints);

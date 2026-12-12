@@ -10,15 +10,15 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The Connect a model page with every server off by default (2026-10-21, the user's call): it stands after the no-server line
 /// when nothing is offered at all, at the start, after a profile switch and after a bare <c>/server</c>; its embedded row switches
-/// <c>Embedded servers enabled</c> on as a model is put to use (2026-10-22; on for the visit and back off after until then), its scan row asks
-/// where to look first while the scan mode is off.
+/// <c>Embedded servers enabled</c> on as a model is put to use (2026-10-22; on for the visit and back off after until then), its self-hosted row
+/// opens <c>LLM servers</c> (2026-12-11; a scan row that asked where to look first until then).
 /// </summary>
 public partial class ChatScreenTests
 {
     /// <summary>The start with nothing saved and nothing switched on: a fresh profile's settings, the pane, the fake embedded service.</summary>
     private FakeEmbeddedLlm NothingOffered()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; d.EmbeddedLlmServer = false; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; d.EmbeddedLlmServer = false; });
         UsePane();
         return UseEmbedded(new FakeEmbeddedLlm());
     }
@@ -29,7 +29,7 @@ public partial class ChatScreenTests
         var embedded = NothingOffered();
         var model = EmbeddedModelCatalog.Models[0];
         var input = new ScriptedInput();
-        input.Push(Keys.Down, Keys.Down, Keys.Enter);     // the page's third row: Download an embedded model
+        input.Push(Keys.Down, Keys.Enter);                // the page's second row (third until 2026-12-11): Download an embedded model
         input.Push(Keys.Enter);                           // the catalog: the first model's page
         input.Push(Keys.Enter);                           // Install: the pane closes, the screen downloads
         PushLine(input, "/exit");
@@ -58,7 +58,7 @@ public partial class ChatScreenTests
             await release.Task.WaitAsync(ct);
         };
         var input = new ScriptedInput();
-        input.Push(Keys.Down, Keys.Down, Keys.Enter);     // Download an embedded model
+        input.Push(Keys.Down, Keys.Enter);                // Download an embedded model
         input.Push(Keys.Enter, Keys.Enter);               // the first model's page, Install
         input.OnWait = () =>
         {
@@ -90,7 +90,7 @@ public partial class ChatScreenTests
     {
         var embedded = NothingOffered();
         var input = new ScriptedInput();
-        input.Push(Keys.Down, Keys.Down, Keys.Enter);     // Download an embedded model: the catalog
+        input.Push(Keys.Down, Keys.Enter);                // Download an embedded model: the catalog
         input.Push(Keys.Escape, Keys.Escape);             // out of the catalog and /settings
         input.Push(Keys.Escape);                          // the page again: not now
         PushLine(input, "/exit");
@@ -102,30 +102,35 @@ public partial class ChatScreenTests
         Assert.Empty(embedded.Installs);
     }
 
+    /// <summary>
+    /// The self-hosted row (2026-12-11, the user's pick: the scan row and the URL row in one) opens <c>LLM servers</c>; a scan there adds the stub on
+    /// 1234, and the saved server is connected after, the page gone.
+    /// </summary>
     [Fact]
-    public async Task Startup_TheScanRow_OpensScanMode_ThenLooks()
+    public async Task Startup_TheSelfHostedRow_OpensLlmServers_AndAServerFoundThereConnects()
     {
         NothingOffered();
         var input = new ScriptedInput();
-        input.Push(Keys.Enter);                           // Scan for local servers: the scan mode's list, on off
-        input.Push(Keys.Up, Keys.Up, Keys.Up, Keys.Enter);   // local
-        input.Push(Keys.Escape);                          // out of /settings: the look, the stub on 1234 answering
+        input.Push(Keys.Enter);                           // Add a self-hosted server: LLM servers
+        input.Push(Keys.Down, Keys.Enter);                // 🔍 Scan localhost: the stub on 1234 answers and joins
+        input.Push(Keys.Escape, Keys.Escape);             // out of the list and /settings: the saved server is looked through
         PushLine(input, "/exit");
 
         string output = await RunAsync(input);
 
-        Assert.Equal("local", _settings.Current.LlmScanMode);
+        Assert.Contains(LlmServerText.ScanLocalRow, output);
+        Assert.Equal("http://127.0.0.1:1234/v1", Assert.Single(_settings.Current.LlmServers!).Url);
         Assert.NotNull(_session.Endpoint);
         Assert.Equal(1, Count(output, ChatScreen.ConnectTitle));
     }
 
     [Fact]
-    public async Task Startup_TheScanRow_LeftOff_ShowsThePageAgain()
+    public async Task Startup_TheSelfHostedRow_LeftEmpty_ShowsThePageAgain()
     {
         NothingOffered();
         var input = new ScriptedInput();
-        input.Push(Keys.Enter);                           // Scan for local servers: the scan mode's list, on off
-        input.Push(Keys.Enter, Keys.Escape);              // off kept, out of /settings: nothing to look through
+        input.Push(Keys.Enter);                           // Add a self-hosted server: LLM servers
+        input.Push(Keys.Escape, Keys.Escape);             // nothing added, out of /settings: nothing to look through
         input.Push(Keys.Escape);                          // the page again: not now
         PushLine(input, "/exit");
 
@@ -149,7 +154,7 @@ public partial class ChatScreenTests
         string output = await RunAsync(input);
 
         Assert.Equal(2, Count(output, ChatScreen.ConnectTitle));
-        Assert.Equal(2, Count(output, "✗ " + LlmSession.NoServerLine(ScanScope.Disabled)));
+        Assert.Equal(2, Count(output, "✗ " + LlmSession.NoServerLine));
     }
 
     /// <summary>A hosted provider's address typed while it is off (2026-12-11, the hosted-providers plan): refused naming its tab, nothing asked of it.</summary>
@@ -198,7 +203,7 @@ public partial class ChatScreenTests
         string first = _settings.ProfileName;
         Profiles.Create(_dir, "work", new AppSettingsData { TtsOutput = false });
         var input = new ScriptedInput();
-        input.Push(Keys.Down, Keys.Down, Keys.Enter);     // Download an embedded model: the catalog
+        input.Push(Keys.Down, Keys.Enter);                // Download an embedded model: the catalog
         input.Push(Keys.Escape);                          // back to /settings, on the Embedded tab
         input.Push(Enumerable.Repeat(Keys.Left, (int)SettingsTab.Embedded).ToArray());   // to the Chat tab, on Profile
         input.Push(Keys.Enter, Keys.Down, Keys.Enter);    // the profile picker, on neon: work (/settings stays open on the new profile)

@@ -671,7 +671,7 @@ public partial class ChatScreenTests
         var input = WebSteps(
             _ =>
             {
-                _settings.Update(d => { d.LlmUrl = ""; d.LlmScanMode = "local"; });
+                _settings.Update(d => { d.LlmUrl = ""; d.LlmServers = LocalServers.All; });
                 SendFromPage("/model qwen3");
             },
             i => PushLine(i, "/exit"));
@@ -694,7 +694,7 @@ public partial class ChatScreenTests
         var input = WebSteps(
             _ =>
             {
-                _settings.Update(d => { d.LlmUrl = Llm.Anthropic.ClaudeApi.BaseUrl.ToString(); d.LlmScanMode = "local"; });
+                _settings.Update(d => { d.LlmUrl = Llm.Anthropic.ClaudeApi.BaseUrl.ToString(); d.LlmServers = LocalServers.All; });
                 SendFromPage("/reasoning high");
             },
             i => PushLine(i, "/exit"));

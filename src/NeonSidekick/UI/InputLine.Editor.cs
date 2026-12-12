@@ -699,7 +699,7 @@ public sealed partial class InputLine
                 // The pair is per part (later on 2026-09-21, ScreenPane.OutsideKey): two on the
                 // same toolbar glyph, say, and the dismiss remembers it for the screen's switch.
                 _anchor = -1;
-                if (!hintClicks.Second(pane.OutsideKey(outside.X, outside.Y)))
+                if (!hintClicks.Second(pane.OutsideKey(outside.X, outside.Y), outside.At))
                 {
                     return EditOutcome.Handled;
                 }
@@ -1418,7 +1418,7 @@ public sealed partial class InputLine
                 // (2026-10-12, the user's ask), Ctrl+A's selection; the word pairing below stays the text's.
                 if (click.X < TextCells.Width(PromptGlyph))
                 {
-                    if (hintClicks.Second(DraftGutterPairKey) && _text.Length > 0)
+                    if (hintClicks.Second(DraftGutterPairKey, click.At) && _text.Length > 0)
                     {
                         _anchor = 0;
                         _cursor = _text.Length;
@@ -1433,7 +1433,7 @@ public sealed partial class InputLine
                 // pointer, not the caret's side of it: the whole of a paste's label is its token, and past a row's end
                 // it is the row's last word, never the space a wrap dropped there.
                 var word = WordUnder(_text.ToString(), under);
-                if (hintClicks.Second(DraftWordPairKey(word.Start)) && word.End > word.Start)
+                if (hintClicks.Second(DraftWordPairKey(word.Start), click.At) && word.End > word.Start)
                 {
                     _anchor = word.Start;
                     _cursor = word.End;
@@ -1464,7 +1464,7 @@ public sealed partial class InputLine
                 // Paired per part: two clicks on different glyphs, or one on the model
                 // and one on the row, are two firsts.
                 _anchor = -1;
-                if (hintClicks.Second(HintPairKey(hit)))
+                if (hintClicks.Second(HintPairKey(hit), click.At))
                 {
                     if (hit.Zone == ScreenPane.HintZone.Scrolled)
                     {
@@ -1484,7 +1484,7 @@ public sealed partial class InputLine
                 // there since later that day: the screen's /settings, as the hint
                 // row's blanks), paired per part like the hint row's.
                 _anchor = -1;
-                if (hintClicks.Second(ToolbarPairKey(tool)))
+                if (hintClicks.Second(ToolbarPairKey(tool), click.At))
                 {
                     EndRow();
                     return new EditOutcome.End(new InputResult.ToolbarRow(_text.ToString(), tool));
@@ -1530,7 +1530,7 @@ public sealed partial class InputLine
                 // The session's name on the upper rule (2026-09-28, the user's ask): a double-click opens the rename box,
                 // as a bare /sessions title does; the draft comes back after, as the toolbar's.
                 _anchor = -1;
-                if (hintClicks.Second(RuleTitlePairKey))
+                if (hintClicks.Second(RuleTitlePairKey, click.At))
                 {
                     EndRow();
                     return new EditOutcome.End(new InputResult.RuleTitle(_text.ToString()));
@@ -1541,7 +1541,7 @@ public sealed partial class InputLine
                 // The lower rule's jobs group (2026-11-23, the user's ask; the processes' count since 2026-10-12, the update's marker since
                 // 2026-11-04): a double-click hands the item to the screen, the draft back after, as the session's name above.
                 _anchor = -1;
-                if (hintClicks.Second(LowerRulePairKey(ruleItem)))
+                if (hintClicks.Second(LowerRulePairKey(ruleItem), click.At))
                 {
                     EndRow();
                     return new EditOutcome.End(new InputResult.LowerRuleItem(ruleItem, _text.ToString()));
@@ -1558,7 +1558,7 @@ public sealed partial class InputLine
                     _line.SelectPicture?.Invoke(picture);
                 }
 
-                if (hintClicks.Second(PicturePairKey(picture)))
+                if (hintClicks.Second(PicturePairKey(picture), click.At))
                 {
                     _line.OpenPicture?.Invoke(picture);
                 }
@@ -1691,7 +1691,7 @@ public sealed partial class InputLine
                 int index = open.First + row;
                 _list = open with { Cursor = index };
                 ShowList();
-                if (hintClicks.Second(ListPairKey(index)))
+                if (hintClicks.Second(ListPairKey(index), click.At))
                 {
                     ApplyMention(_list);
                 }

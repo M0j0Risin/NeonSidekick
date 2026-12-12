@@ -125,7 +125,7 @@ public static class SamplingText
             return SamplingField.Format(carded) + " " + FromCard;
         }
 
-        return server?.Value(field.Key) is { } reported ? ServerValue(reported, server.Source) : ServerDefault;
+        return server?.Value(field.Key) is { } reported ? ServerValue(reported) : ServerDefault;
     }
 
     /// <summary>A value a mode sub-tab takes from Both (2026-12-07). Pinned.</summary>
@@ -176,7 +176,7 @@ public static class SamplingText
 
     /// <summary>
     /// The row that copies the card's values into the model's sets (2026-12-07), under the rule before the toggle row, on a model tab with
-    /// a card or Hugging Face values. Pinned.
+    /// a card. Pinned.
     /// </summary>
     public const string ApplyCardRowName = "apply card values";
 
@@ -200,22 +200,12 @@ public static class SamplingText
     public static string CardShadows(string wire, double value) =>
         $"Both's {wire} {SamplingField.Format(value)} stops applying here; the card names {wire}";
 
-    /// <summary>
-    /// A mode set's value that keeps shadowing the Both value Hugging Face's apply writes (2026-12-08, review fix #40): <c>Thinking's top_p 0.9
-    /// still applies there over Both's</c>. Pinned.
-    /// </summary>
-    public static string SetShadows(SamplingMode set, string wire, double value) =>
-        $"{SubTitle(set)}'s {wire} {SamplingField.Format(value)} still applies there over Both's";
-
     /// <summary>The status line after the card's values were applied (2026-12-07), naming what they replaced. Pinned.</summary>
     public static string CardAppliedNotice(string key, string source, IReadOnlyList<string> replaced)
     {
         ArgumentNullException.ThrowIfNull(replaced);
         return $"{NoticeGlyphs.Llm}Sampling for {key}: {source} values set" + (replaced.Count > 0 ? "; replaced " + string.Join(", ", replaced) : "");
     }
-
-    /// <summary>The source word of <see cref="CardAppliedNotice"/> for Hugging Face's one set, which fills Both. Pinned.</summary>
-    public const string HuggingFaceSource = "Hugging Face";
 
     /// <summary><c>/sampling card</c> for a model the card table doesn't know (2026-12-07). Pinned.</summary>
     public static string NoCardError(string model) => $"No built-in card knows {model}; set its values on /sampling.";
@@ -244,9 +234,8 @@ public static class SamplingText
     /// <summary>The note beside <see cref="ClearWord"/> after a mode word in the completion (2026-12-07).</summary>
     public const string ClearSetCompletionNote = "this set's overrides";
 
-    /// <summary>A value the server reported: <c>0.8 (server)</c>, or <c>0.6 (Hugging Face)</c> from the model card. Pinned.</summary>
-    public static string ServerValue(double value, ServerSamplingSource source) =>
-        SamplingField.Format(value) + (source == ServerSamplingSource.HuggingFace ? " (Hugging Face)" : " (server)");
+    /// <summary>A value the server reported: <c>0.8 (server)</c>. Pinned.</summary>
+    public static string ServerValue(double value) => SamplingField.Format(value) + " (server)";
 
     /// <summary>The connected model's tab caption: where its <see cref="ServerValue"/>s were read. Pinned.</summary>
     public static string SourceCaption(ServerSampling server)
@@ -255,8 +244,7 @@ public static class SamplingText
         return server.Source switch
         {
             ServerSamplingSource.LlamaProps => "Defaults from llama.cpp's /props.",
-            ServerSamplingSource.OllamaShow => "Defaults from Ollama's /api/show (the Modelfile's parameters).",
-            _ => $"Defaults from huggingface.co/{server.Detail} (generation_config.json).",
+            _ => "Defaults from Ollama's /api/show (the Modelfile's parameters).",
         };
     }
 

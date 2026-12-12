@@ -208,6 +208,87 @@ public sealed class DownloadsMenuTests : IDisposable
         pane.Dispose();
     }
 
+    // ── The disk off the input thread (2026-12-11, the user's report: /downloads opened slowly during downloads) ──
+
+    /// <summary>
+    /// A slow scan: the page draws once <see cref="DownloadsMenu.ScanWait"/> has passed, the caption saying it checks the disk, and the partial
+    /// shows, with the drive's line, when the scan lands.
+    /// </summary>
+    [Fact]
+    public async Task ASlowScan_ThePageDrawsFirst_ThePartialsWhenItLands()
+    {
+        using var release = new ManualResetEventSlim();
+        using var started = new ManualResetEventSlim();
+        _partials = [Partial("Muse")];
+        var host = Host() with
+        {
+            ScanPartials = () =>
+            {
+                started.Set();
+                release.Wait(TimeSpan.FromSeconds(20));
+                return _partials;
+            },
+        };
+        var pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
+        var input = new ScriptedInput();
+        var menu = new DownloadsMenu(_registry, host, new TranscriptRenderer(pane), new MenuPane(pane, new KeySource(input, TimeSpan.FromMilliseconds(1))), _time);
+        pane.Show();
+
+        var shown = menu.ShowAsync(CancellationToken.None);
+        Assert.True(started.Wait(TimeSpan.FromSeconds(20)));
+        await AdvanceUntilAsync(DownloadText.CheckingDisk);
+        Assert.DoesNotContain("Muse", _console.Output, StringComparison.Ordinal);
+
+        release.Set();
+        await AdvanceUntilAsync("Muse");
+        Assert.Contains(DownloadText.DiskLine(412_000_000_000L, 1, 400), _console.Output, StringComparison.Ordinal);
+        input.Push(Keys.Escape);
+        await shown;
+        Assert.Equal(TimeSpan.FromMilliseconds(100), DownloadsMenu.ScanWait);
+        pane.Dispose();
+    }
+
+    /// <summary>A delete reads the disk again first: a partial gone since the page was drawn asks nothing and deletes nothing.</summary>
+    [Fact]
+    public async Task ADelete_ReadsTheDiskAgain_APartialGoneSinceAsksNothing()
+    {
+        _partials = [Partial("Muse")];
+        var host = Host() with
+        {
+            ScanPartials = () =>
+            {
+                var now = _partials;
+                _partials = [];   // gone by the next read
+                return now;
+            },
+        };
+        var pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
+        var input = new ScriptedInput();
+        var menu = new DownloadsMenu(_registry, host, new TranscriptRenderer(pane), new MenuPane(pane, new KeySource(input, TimeSpan.FromMilliseconds(1))), _time);
+        pane.Show();
+        input.Push(Keys.Char(DownloadText.DeleteKey));
+        input.Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains("Muse", _console.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(DownloadText.DeletePrompt("Muse", 400, toBin: true), _console.Output, StringComparison.Ordinal);
+        Assert.Empty(_acts);
+        pane.Dispose();
+    }
+
+    // Moves the clock a step at a time until the console shows text (the page's brief wait and the scan's landing run on other threads).
+    private async Task AdvanceUntilAsync(string text)
+    {
+        var until = DateTime.UtcNow.AddSeconds(20);
+        while (!_console.Output.Contains(text, StringComparison.Ordinal))
+        {
+            Assert.True(DateTime.UtcNow < until, "never drawn: " + text);
+            _time.Advance(TimeSpan.FromMilliseconds(50));
+            await Task.Delay(10);
+        }
+    }
+
     /// <summary>Review #72 (2026-12-08): the delete question follows the host's bin answer.</summary>
     [Fact]
     public async Task TheDeleteQuestion_FollowsTheBin()

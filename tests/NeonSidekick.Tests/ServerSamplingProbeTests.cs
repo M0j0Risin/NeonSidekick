@@ -9,8 +9,8 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The server's own sampling defaults (2026-09-28, the user's question: "is there a way to know what the server default
-/// settings are?"): llama.cpp's <c>/props</c>, Ollama's <c>/api/show</c>, the Hugging Face model card behind
-/// <c>LLM sampling from Hugging Face</c>; the session's cache; the pane's <c>(server)</c> values.
+/// settings are?"): llama.cpp's <c>/props</c>, Ollama's <c>/api/show</c> (the Hugging Face model card's tier went with its setting on
+/// 2026-12-11; its file's parser stays for <c>/hf</c> install); the session's cache; the pane's <c>(server)</c> values.
 /// </summary>
 public class ServerSamplingProbeTests
 {
@@ -28,8 +28,6 @@ public class ServerSamplingProbeTests
     private const string GenerationConfig = """
         {"bos_token_id":151643,"do_sample":true,"eos_token_id":[151645,151643],"temperature":0.6,"top_k":20,"top_p":0.95,"repetition_penalty":1.05,"transformers_version":"4.51.0"}
         """;
-
-    private static readonly Uri QwenCard = new(ServerSamplingProbe.HuggingFaceBase + "Qwen/Qwen3-8B/resolve/main/generation_config.json");
 
     // ── Parsers ─────────────────────────────────────────────────────────────
 
@@ -71,18 +69,21 @@ public class ServerSamplingProbeTests
         Assert.Null(ServerSamplingProbe.ParseOllamaShow("""{"modelfile":"FROM x"}"""));
     }
 
+    /// <summary><c>/hf</c>'s install reads a repository's <c>generation_config.json</c> through the parser (kept when the pane's read went, 2026-12-11).</summary>
     [Fact]
     public void GenerationConfig_ReadsTheTopLevelFields_AnOutOfRangeOneDropped()
     {
-        var server = ServerSamplingProbe.ParseGenerationConfig(GenerationConfig, "Qwen/Qwen3-8B")!;
-        Assert.Equal(ServerSamplingSource.HuggingFace, server.Source);
-        Assert.Equal("Qwen/Qwen3-8B", server.Detail);
-        Assert.Equal(1.05, server.Value(SamplingKey.RepetitionPenalty));
-        Assert.Equal(4, server.Values.Count);
+        var values = ServerSamplingProbe.GenerationConfigValues(GenerationConfig)!;
+        Assert.Equal(1.05, values[SamplingKey.RepetitionPenalty]);
+        Assert.Equal(0.6, values[SamplingKey.Temperature]);
+        Assert.Equal(4, values.Count);
 
-        var odd = ServerSamplingProbe.ParseGenerationConfig("""{"temperature":9,"top_p":0.9}""", "a/b")!;
-        Assert.Null(odd.Value(SamplingKey.Temperature));   // out of range: not shown
-        Assert.Equal(0.9, odd.Value(SamplingKey.TopP));
+        var odd = ServerSamplingProbe.GenerationConfigValues("""{"temperature":9,"top_p":0.9}""")!;
+        Assert.False(odd.ContainsKey(SamplingKey.Temperature));   // out of range: dropped
+        Assert.Equal(0.9, odd[SamplingKey.TopP]);
+        Assert.Null(ServerSamplingProbe.GenerationConfigValues("""{"bos_token_id":1}"""));
+        Assert.Null(ServerSamplingProbe.GenerationConfigValues("not json"));
+        Assert.Null(ServerSamplingProbe.GenerationConfigValues(null));
     }
 
     [Theory]
@@ -98,10 +99,10 @@ public class ServerSamplingProbeTests
     [InlineData("org/..", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
-    public void HuggingFaceUrl_OnlyForARepoShapedId(string? id, bool expected)
+    public void IsRepoId_OnlyForARepoShapedId(string? id, bool expected)
     {
-        Assert.Equal(expected, ServerSamplingProbe.HuggingFaceUrl(id) is not null);
-        Assert.Equal(QwenCard, ServerSamplingProbe.HuggingFaceUrl("Qwen/Qwen3-8B"));
+        // The repo-part rule moved to HfHub (2026-12-11), its one user left when the pane's Hugging Face read was retired.
+        Assert.Equal(expected, NeonSidekick.HuggingFace.HfHub.IsRepoId(id?.Trim()));
     }
 
     // ── The tiers ───────────────────────────────────────────────────────────
@@ -112,7 +113,7 @@ public class ServerSamplingProbeTests
     public async Task Props_AnsweringWins_NothingElseAsked()
     {
         var stub = new StubHttpMessageHandler().Map(Root + "/props", HttpStatusCode.OK, PropsNested);
-        var server = await Probe(stub).DetectAsync(new Uri(Root + "/v1"), "Qwen/Qwen3-8B", "sk-local", huggingFace: true, CancellationToken.None);
+        var server = await Probe(stub).DetectAsync(new Uri(Root + "/v1"), "Qwen/Qwen3-8B", "sk-local", CancellationToken.None);
 
         Assert.Equal(ServerSamplingSource.LlamaProps, server!.Source);
         var request = Assert.Single(stub.Requests);
@@ -125,88 +126,21 @@ public class ServerSamplingProbeTests
         var stub = new StubHttpMessageHandler()
             .Map(Root + "/props", HttpStatusCode.NotFound, "{}")
             .Map(Root + "/api/show", HttpStatusCode.OK, OllamaShow);
-        var server = await Probe(stub).DetectAsync(new Uri(Root), "qwen3:8b", null, huggingFace: true, CancellationToken.None);
+        var server = await Probe(stub).DetectAsync(new Uri(Root), "qwen3:8b", null, CancellationToken.None);
 
         Assert.Equal(ServerSamplingSource.OllamaShow, server!.Source);
         Assert.Equal(HttpMethod.Post, stub.Requests[^1].Method);
         Assert.Equal("""{"model":"qwen3:8b"}""", stub.Requests[^1].Body);
     }
 
+    /// <summary>Neither answering: nothing more is asked (2026-12-11: the model card's read on huggingface.co was retired with its switch).</summary>
     [Fact]
-    public async Task NeitherAnswering_TheModelCardOnlyWithTheSwitch_AndNeverWithTheKey()
+    public async Task NeitherAnswering_IsNothing_AndHuggingFaceIsNeverAsked()
     {
-        var stub = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, HttpStatusCode.OK, GenerationConfig);
-
-        Assert.Null(await Probe(stub).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", "sk-local", huggingFace: false, CancellationToken.None));
-        Assert.DoesNotContain(stub.Requests, r => r.Uri.Host == "huggingface.co");
-
-        var server = await Probe(stub).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", "sk-local", huggingFace: true, CancellationToken.None);
-        Assert.Equal(ServerSamplingSource.HuggingFace, server!.Source);
-        var card = Assert.Single(stub.Requests, r => r.Uri.Host == "huggingface.co");
-        Assert.Null(card.Authorization);   // the LLM's key is not huggingface.co's
-    }
-
-    /// <summary>The Hugging Face API key (2026-12-05) goes with the card's read, to huggingface.co alone; the LLM's key never does.</summary>
-    [Fact]
-    public async Task TheHuggingFaceKey_GoesWithTheCard_ToHuggingFaceAlone()
-    {
-        var stub = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, HttpStatusCode.OK, GenerationConfig);
-        var server = await Probe(stub).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", "sk-local", huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_key");
-        Assert.Equal(ServerSamplingSource.HuggingFace, server!.Source);
-        Assert.Equal("Bearer hf_key", Assert.Single(stub.Requests, r => r.Uri.Host == "huggingface.co").Authorization);
-        Assert.DoesNotContain(stub.Requests, r => r.Uri.Host != "huggingface.co" && r.Authorization == "Bearer hf_key");
-    }
-
-    /// <summary>A stale key's 401 (2026-12-06, review #17): asked once more without the key, so a public repo's card still reads.</summary>
-    [Fact]
-    public async Task ARefusedKey_IsTriedOnceWithout_AndThePublicCardReads()
-    {
-        var stub = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, (request, _) => Task.FromResult(request.Headers.Authorization is null
-            ? StubHttpMessageHandler.Json(HttpStatusCode.OK, GenerationConfig)
-            : Refused()));
-        var server = await Probe(stub).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", "sk-local", huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_stale");
-        Assert.Equal(ServerSamplingSource.HuggingFace, server!.Source);
-        Assert.Equal(["Bearer hf_stale", null], stub.Requests.Where(r => r.Uri.Host == "huggingface.co").Select(r => r.Authorization));
-    }
-
-    /// <summary>The Hub's 401 for a key it refuses (2026-12-07, review #31: only it is asked again).</summary>
-    private static HttpResponseMessage Refused()
-    {
-        var response = StubHttpMessageHandler.Json(HttpStatusCode.Unauthorized, "{}");
-        response.Headers.TryAddWithoutValidation("X-Error-Message", NeonSidekick.HuggingFace.HfHub.InvalidCredentials);
-        return response;
-    }
-
-    /// <summary>A missing file, a bare 401 or a timeout is asked once with the key, never again without it (2026-12-07, review #31).</summary>
-    [Fact]
-    public async Task AMissingCard_OrATimeout_IsAskedOnce()
-    {
-        var missing = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, HttpStatusCode.NotFound, "{}");
-        Assert.Null(await Probe(missing).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", null, huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_key"));
-        Assert.Single(missing.Requests, r => r.Uri.Host == "huggingface.co");
-
-        var bare = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, HttpStatusCode.Unauthorized, "{}");
-        Assert.Null(await Probe(bare).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", null, huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_key"));
-        Assert.Single(bare.Requests, r => r.Uri.Host == "huggingface.co");
-
-        var slow = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token);
-            return StubHttpMessageHandler.Json(HttpStatusCode.OK, GenerationConfig);
-        });
-        Assert.Null(await Probe(slow).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", null, huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_key"));
-        Assert.Single(slow.Requests, r => r.Uri.Host == "huggingface.co");
-    }
-
-    [Fact]
-    public async Task AGatedCard_OrAnIdThatIsNoRepo_IsNothing()
-    {
-        var gated = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, HttpStatusCode.Unauthorized, "{}");
-        Assert.Null(await Probe(gated).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", null, huggingFace: true, CancellationToken.None));
-
         var stub = new StubHttpMessageHandler();
-        Assert.Null(await Probe(stub).DetectAsync(new Uri(Root), "mistral-7b", null, huggingFace: true, CancellationToken.None));
+        Assert.Null(await Probe(stub).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", "sk-local", CancellationToken.None));
         Assert.DoesNotContain(stub.Requests, r => r.Uri.Host == "huggingface.co");
+        Assert.Equal(2, stub.Requests.Count);   // /props and /api/show
     }
 
     // ── The session's cache ─────────────────────────────────────────────────
@@ -220,7 +154,7 @@ public class ServerSamplingProbeTests
     private static LlmEndpoint Llama(string model = "mistral-7b") => new(new Uri(Root + "/v1"), model, "empty", "configured");
 
     [Fact]
-    public async Task Session_AsksOncePerModel_AgainAfterAReconnectOrAFlip()
+    public async Task Session_AsksOncePerModel_AgainAfterAReconnect()
     {
         var stub = new StubHttpMessageHandler().Map(Root + "/props", HttpStatusCode.OK, PropsNested);
         using var session = Session(stub, Probe(stub));
@@ -234,12 +168,9 @@ public class ServerSamplingProbeTests
         await session.ServerSamplingAsync(settings, CancellationToken.None);
         Assert.Single(stub.Requests);   // cached
 
-        await session.ServerSamplingAsync(new AppSettingsData { LlmSamplingFromHuggingFace = true }, CancellationToken.None);
-        Assert.Equal(2, stub.Requests.Count);   // the switch is part of the key
-
         session.Connect(settings, Llama("other"));
         await session.ServerSamplingAsync(settings, CancellationToken.None);
-        Assert.Equal(3, stub.Requests.Count);   // a reconnect forgets
+        Assert.Equal(2, stub.Requests.Count);   // a reconnect forgets
     }
 
     /// <summary>
@@ -348,14 +279,9 @@ public class ServerSamplingProbeTests
     [Fact]
     public void Wording_IsPinned()
     {
-        Assert.Equal("0.6 (Hugging Face)", SamplingText.ServerValue(0.6, ServerSamplingSource.HuggingFace));
-        Assert.Equal("40 (server)", SamplingText.ServerValue(40, ServerSamplingSource.OllamaShow));
-        Assert.Equal("Defaults from huggingface.co/Qwen/Qwen3-8B (generation_config.json).", SamplingText.SourceCaption(ServerSamplingProbe.ParseGenerationConfig(GenerationConfig, "Qwen/Qwen3-8B")!));
+        Assert.Equal("40 (server)", SamplingText.ServerValue(40));
+        Assert.Equal("Defaults from llama.cpp's /props.", SamplingText.SourceCaption(ServerSamplingProbe.ParseLlamaProps(PropsNested)!));
         Assert.Equal("Defaults from Ollama's /api/show (the Modelfile's parameters).", SamplingText.SourceCaption(ServerSamplingProbe.ParseOllamaShow(OllamaShow)!));
-        Assert.Equal("LLM sampling from Hugging Face", SettingsMenu.FieldName(SettingsField.LlmSamplingFromHuggingFace));
-        Assert.True(SettingsMenu.IsToggle(SettingsField.LlmSamplingFromHuggingFace));
-        Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmSamplingFromHuggingFace));
-        Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.LlmSamplingFromHuggingFace));
-        Assert.False(new AppSettingsData().LlmSamplingFromHuggingFace);
+        Assert.DoesNotContain(SettingsMenu.TabFields.SelectMany(f => f), f => SettingsMenu.FieldName(f).Contains("Hugging Face", StringComparison.Ordinal) && f != SettingsField.HuggingFaceTools && f != SettingsField.HuggingFaceApiKey);   // retired 2026-12-11
     }
 }

@@ -20,6 +20,7 @@ internal sealed partial class ChatScreen
     private void WireLlmServers()
     {
         _menu.LlmServerProbe = (url, key, token) => _session.ProbeWithKeyAsync(url, key ?? ApiKeys.For(_effective(), url), token);
+        _menu.LlmServerScan = (scope, token) => _session.ScanServersAsync(_effective(), scope, token);   // the list's scan rows (2026-12-11)
         _menu.ServerPickerRun = ServerFromSettingsAsync;
     }
 
@@ -37,7 +38,7 @@ internal sealed partial class ChatScreen
         {
             var effective = _effective();
             Uri? inUse = _session.ShownBaseUrl ?? (BlankLlmUrl(effective) || !Uri.TryCreate(effective.LlmUrl, UriKind.Absolute, out var saved) ? null : saved);
-            var servers = await _transcript.WithSpinnerAsync(SearchLabel(effective, ServerSearchLabel), () => _session.ProbeServersAsync(effective, inUse, cancellationToken)).ConfigureAwait(false);
+            var servers = await _transcript.WithSpinnerAsync(ServerSearchLabel, () => _session.ProbeServersAsync(effective, inUse, cancellationToken)).ConfigureAwait(false);
             DrainDiagnostics();
             var choice = await _menu.PickServerAsync(servers, _session.ShownBaseUrl, SettingsMenu.ServerTitle, cancellationToken, _session.ShownModelId, close: false,
                 dockerOffered: DockerServersOffered(effective)).ConfigureAwait(false);

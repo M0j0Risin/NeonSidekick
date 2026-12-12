@@ -34,8 +34,11 @@ public static class AdvisorServer
     /// <summary>Any other OpenAI-compatible server by URL. Pinned.</summary>
     public const string Http = "http";
 
-    /// <summary>A blank URL: the profile scans for a server when it loads. Pinned.</summary>
-    public const string Scan = "scan";
+    /// <summary>
+    /// A blank URL: the profile connects to the first of its saved servers that answers when it loads (2026-12-11: <c>scan</c> until no connect
+    /// scanned any more). Pinned.
+    /// </summary>
+    public const string Saved = "saved";
 
     /// <summary>A blank model on a server that picks its own (the first it lists). Pinned.</summary>
     public const string DefaultModel = "default model";
@@ -48,7 +51,7 @@ public static class AdvisorServer
         : Llm.Anthropic.ClaudeApi.IsClaudeApi(url) ? Anthropic
         : Llm.OpenAIPlatform.OpenAIApi.IsOpenAIApi(url) ? OpenAI
         : Llm.Hosted.HostedProviders.For(url) is { } hosted ? hosted.Id   // gemini, openrouter (2026-12-11, the hosted-providers plan)
-        : string.IsNullOrWhiteSpace(url) ? Scan
+        : string.IsNullOrWhiteSpace(url) ? Saved
         : Http;
 
     /// <summary>The model <paramref name="saved"/> answers on: its <c>LLM model</c>; blank is <c>sonnet</c> on Claude Code (as the CLI is started), else <see cref="DefaultModel"/>.</summary>

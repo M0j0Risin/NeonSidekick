@@ -379,22 +379,6 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal("{\"seed\":7}", SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Thinking, SamplingMode.Thinking));
     }
 
-    /// <summary>#40: Hugging Face's plan lists only the values Apply writes, and the mode sets that keep winning over them.</summary>
-    [Fact]
-    public void PlanCard_HuggingFace_ListsOnlyWhatItWrites_AndTheSetsThatStillWin()
-    {
-        var server = new ServerSampling(new Dictionary<SamplingKey, double> { [SamplingKey.Temperature] = 0.6, [SamplingKey.TopP] = 7 }, ServerSamplingSource.HuggingFace, "Qwen/Qwen3-8B");
-        var entry = new LlmSamplingEntry { Temperature = 1.0, TopP = 0.5, Thinking = new() { Temperature = 0.9 } };
-
-        var plan = SamplingMenu.PlanCard(entry, null, server)!;
-
-        Assert.Equal([SamplingText.CardChange(SamplingMode.Both, "temperature", 1.0, 0.6)], plan.Changes);   // top_p 7 is out of range: never written, never listed
-        Assert.Equal([SamplingText.SetShadows(SamplingMode.Thinking, "temperature", 0.9)], plan.Shadowed);
-        Assert.Equal("Thinking's temperature 0.9 still applies there over Both's", plan.Shadowed[0]);
-        plan.Apply(entry);
-        Assert.Equal((0.6, 0.5), (entry.Temperature, entry.TopP));
-    }
-
     // ── The variable ────────────────────────────────────────────────────────
 
     [Fact]
@@ -859,16 +843,16 @@ public sealed class LlmSamplingTests : IDisposable
 
         var server = new ServerSampling(new Dictionary<SamplingKey, double> { [SamplingKey.TopK] = 40 }, ServerSamplingSource.LlamaProps);
         Assert.EndsWith("40 (server)", Markup.Remove(SamplingMenu.Rows(null, "mistral-7b", server, SamplingMode.NoThinking, view)[2]), StringComparison.Ordinal);
-        Assert.False(SamplingMenu.HasApply("*", null));
-        Assert.False(SamplingMenu.HasApply("mistral-7b", server));
-        Assert.True(SamplingMenu.HasApply("mistral-7b", server with { Source = ServerSamplingSource.HuggingFace }));
+        Assert.False(SamplingMenu.HasApply("*"));
+        Assert.False(SamplingMenu.HasApply("mistral-7b"));   // the server's values are never applied: a card only (2026-12-11)
+        Assert.True(SamplingMenu.HasApply("qwen3-8b"));
     }
 
     [Fact]
     public void PlanCard_FillsTheModeSets_NeverBoth_ListingWhatItReplaces_AndWhatItShadows()
     {
         var entry = new LlmSamplingEntry { TopP = 0.9, Thinking = new() { Temperature = 0.5 } };
-        var plan = SamplingMenu.PlanCard(entry, SamplingCards.Qwen3, null)!;
+        var plan = SamplingMenu.PlanCard(entry, SamplingCards.Qwen3)!;
         Assert.Equal([SamplingText.CardChange(SamplingMode.Thinking, "temperature", 0.5, 0.6)], plan.Changes);
         Assert.Equal([SamplingText.CardShadows("top_p", 0.9)], plan.Shadowed);
         Assert.Equal("Both's top_p 0.9 stops applying here; the card names top_p", plan.Shadowed[0]);
@@ -876,7 +860,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal(0.6, entry.Thinking!.Temperature);
         Assert.Equal(0.7, entry.NoThinking!.Temperature);
         Assert.Equal(0.9, entry.TopP);                    // Both untouched
-        Assert.Null(SamplingMenu.PlanCard(null, null, null));
+        Assert.Null(SamplingMenu.PlanCard(null, null));
     }
 
     [Fact]

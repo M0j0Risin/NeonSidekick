@@ -6,7 +6,7 @@ namespace NeonSidekick.UI;
 /// Keyed by the list's row, not the cell, so a few columns of drift between the two presses still
 /// pair (Windows' own tolerance is a rectangle). The console reader hands the pane two plain clicks
 /// — under Windows Terminal the Win32 <c>DOUBLE_CLICK</c> flag never arrives — so the pairing is
-/// by the clock alone, the pane's own (<see cref="ScreenPane.Time"/>).
+/// by the clock alone, the pane's own (<see cref="ScreenPane.Time"/>), at the moments the clicks were pressed when the caller has them.
 /// </summary>
 public sealed class DoubleClick
 {
@@ -28,9 +28,16 @@ public sealed class DoubleClick
     /// <see cref="Interval"/> (the pair is spent — a third click starts over); false when it is a
     /// first, on another target or too late, and then it becomes the first the next one is measured against.
     /// </summary>
-    public bool Second(int target)
+    /// <param name="pressedAt">
+    /// When the click was pressed (2026-12-11, the user's report: during downloads a fast pair on the lower rule's 📥 was handled more than
+    /// <see cref="Interval"/> apart, the input loop busy, so it never paired): the reader's stamp (<see cref="InputEvent.Click.At"/>), the pair
+    /// measured between presses. 0 (a scripted click) or one later than now (another clock's) is taken as now, the rule
+    /// <see cref="ScreenPane.ClickIsStale"/> keeps.
+    /// </param>
+    public bool Second(int target, long pressedAt = 0)
     {
-        long now = _time.GetTimestamp();
+        long clock = _time.GetTimestamp();
+        long now = pressedAt > 0 && pressedAt <= clock ? pressedAt : clock;
         if (_row == target && _time.GetElapsedTime(_at, now) <= Interval)
         {
             _row = -1;

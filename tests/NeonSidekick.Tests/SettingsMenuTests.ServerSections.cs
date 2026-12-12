@@ -95,7 +95,7 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
-    /// 🐳 Manage containers… (2026-12-10, the user's ask, as the catalog's and the servers' Manage rows): it ends the Docker section after a blank row,
+    /// 🐳 Manage LLM containers… (2026-12-10, the user's ask, as the catalog's and the servers' Manage rows): it ends the Docker section after a blank row,
     /// before Frontier, its band says what it opens, and Enter returns it for the screen to open the checklist; the rows show the container's name,
     /// no <c>docker:</c>. Not without Docker servers offered, nor on the startup picker.
     /// </summary>
@@ -108,7 +108,7 @@ public partial class SettingsMenuTests
         var anthropic = new LlmServer(ClaudeApi.BaseUrl, "Anthropic API", new ProbeResult(true, ["claude"], "1 chat model"));
         var servers = new[] { Server(1234, "LM Studio", "lm"), DockerRow("sglang_a"), DockerRow("vllm_b"), anthropic };
 
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // from LM Studio: Manage servers…, sglang_a, vllm_b, then 🐳 Manage containers…
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // from LM Studio: Manage servers…, sglang_a, vllm_b, then 🐳 Manage LLM containers…
         Assert.Same(SettingsMenu.ManageContainersRow, await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None, dockerOffered: true));
 
         int docker = Output.IndexOf("── Docker", StringComparison.Ordinal);
@@ -119,7 +119,7 @@ public partial class SettingsMenuTests
         Assert.DoesNotContain("docker:sglang_a", Output);
         Assert.Contains("\n  sglang_a ", Output);
         Assert.Contains(DockerServerText.ManageContainersBand, Output);
-        Assert.Equal("🐳 Manage containers…", DockerServerText.ManageContainersRow);
+        Assert.Equal("🐳 Manage LLM containers…", DockerServerText.ManageContainersRow);
         Assert.Equal("⚙️ Settings › Local › Docker server containers", SettingsMenu.DockerContainersCrumb);
 
         int mark = Output.Length;
@@ -132,7 +132,7 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
-    /// With Docker servers on and no container chosen (2026-12-10, the user's pick): the Docker heading over a dim note and 🐳 Manage containers…;
+    /// With Docker servers on and no container chosen (2026-12-10, the user's pick): the Docker heading over a dim note and 🐳 Manage LLM containers…;
     /// a typed filter matching no container drops both.
     /// </summary>
     [Fact]
@@ -143,7 +143,7 @@ public partial class SettingsMenuTests
         var (menu, pane) = PaneMenu();
         var servers = new[] { Server(1234, "LM Studio", "lm") };
 
-        Push(Keys.Down, Keys.Down, Keys.Enter);   // from LM Studio: Manage servers…, then past the note: 🐳 Manage containers…
+        Push(Keys.Down, Keys.Down, Keys.Enter);   // from LM Studio: Manage servers…, then past the note: 🐳 Manage LLM containers…
         Assert.Same(SettingsMenu.ManageContainersRow, await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None, dockerOffered: true));
         int docker = Output.IndexOf("── Docker", StringComparison.Ordinal);
         int note = Output.IndexOf(DockerServerText.NoContainersLabel, StringComparison.Ordinal);

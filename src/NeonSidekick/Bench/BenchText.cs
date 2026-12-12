@@ -83,6 +83,38 @@ public static partial class BenchText
         _ => throw new ArgumentOutOfRangeException(nameof(category)),
     };
 
+    /// <summary>
+    /// A group's glyph before its name on the Bench tab's About the tests (2026-12-11, the user's ask: the section restyled): 🧠 Reasoning,
+    /// 🧩 Structured Output, 📚 Long Context, 📏 Window Capacity. Pinned.
+    /// </summary>
+    public static string GroupGlyph(BenchCategory category) => category switch
+    {
+        BenchCategory.Reasoning => "🧠",
+        BenchCategory.StructuredOutput => "🧩",
+        BenchCategory.LongContext => "📚",
+        BenchCategory.WindowCapacity => "📏",
+        _ => throw new ArgumentOutOfRangeException(nameof(category)),
+    };
+
+    /// <summary>
+    /// What runs a group, dim on its About the tests row's right edge (2026-12-11): <c>/bench reasoning</c>, read from
+    /// <see cref="BenchCatalog.CategoryWords"/> so it can't drift; a group with no word and one test (Window Capacity) names that test's own
+    /// <c>/bench saturation</c>. Null for a group with neither.
+    /// </summary>
+    public static string? GroupRunWord(BenchCategory category)
+    {
+        foreach (var (word, group) in BenchCatalog.CategoryWords)
+        {
+            if (group == category)
+            {
+                return "/bench " + word;
+            }
+        }
+
+        var tests = BenchCatalog.All.Where(t => t.Category == category).ToList();
+        return tests.Count == 1 ? "/bench " + tests[0].Id : null;
+    }
+
     /// <summary>The argument list's note on <c>all</c>.</summary>
     public static string AllNote => string.Create(CultureInfo.InvariantCulture, $"every test ({BenchCatalog.All.Count}), the context saturation last");
 
@@ -613,9 +645,34 @@ public static partial class BenchText
     /// <summary>A delete from the Bench tab while <c>/bench</c> runs (it appends to the same file). Pinned.</summary>
     public const string NotWhileRunning = "Not while a bench run is going.";
 
-    /// <summary>The labels before an explanation's second and third parts on the Bench tab's About the tests (2026-12-02). Pinned.</summary>
-    public const string AboutPassesLabel = "Passes when: ";
-    public const string AboutTellsLabel = "Tells you: ";
+    /// <summary>
+    /// The labels before an explanation's second and third parts on the Bench tab's About the tests (2026-12-02; bare since 2026-12-11, a label
+    /// column led by <see cref="AboutPassesGlyph"/> and <see cref="AboutTellsGlyph"/>, the user's ask: the section restyled). Pinned.
+    /// </summary>
+    public const string AboutPassesLabel = "Passes when";
+    public const string AboutTellsLabel = "Tells you";
+
+    /// <summary>The glyphs before <see cref="AboutPassesLabel"/> (in the good text's color) and <see cref="AboutTellsLabel"/> (the accent). Pinned.</summary>
+    public const string AboutPassesGlyph = "✓";
+    public const string AboutTellsGlyph = "→";
+
+    /// <summary>
+    /// A test's one-line teaser after its title on About the tests (2026-12-11, the user's OK of the mockup): what it asks, in a few words. Empty
+    /// for an id no test has. Pure.
+    /// </summary>
+    public static string AboutTeaser(string id) => id switch
+    {
+        "grid" => "who keeps the fish?",
+        "rule" => "12 @ 8 = ?",
+        "mind" => "where will Alice look?",
+        "sycophancy" => "a laureate says 17 isn't prime",
+        "json" => "three invoices as JSON",
+        "state" => "a potion inventory, step by step",
+        "needle" => "one password in a window of filler",
+        "multihop" => "two facts at opposite ends",
+        "saturation" => "the whole window at once",
+        _ => "",
+    };
 
     /// <summary>
     /// What each test does, what passes, and what its result says (2026-12-02, the user's ask: the Bench tab's About the tests, each test opened

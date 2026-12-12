@@ -130,14 +130,14 @@ public partial class SettingsMenuTests
     {
         var (menu, pane) = PaneMenu();
         GoTo(SettingsTab.SelfHosted);
-        Push(Keys.Enter, Keys.Down, Keys.Enter);   // LLM server scan mode, the Self-hosted tab's first row (Http's from 2026-10-10; the LLM tab's before): remote
+        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Up, Keys.Enter);     // LLM reasoning estimate (the scan setting's picker, the tab's first row, until 2026-12-11): chars
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal("lan", _settings.Current.LlmScanMode);
-        Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.SelfHosted, "LLM server scan mode")) + "\n", Output);
-        Assert.DoesNotContain(Breadcrumb("LLM server scan mode"), Output.Replace(GroupBreadcrumb(SettingsTab.SelfHosted, "LLM server scan mode"), ""));
+        Assert.NotEqual(new AppSettingsData().LlmReasoningEstimate, _settings.Current.LlmReasoningEstimate);
+        Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.SelfHosted, "LLM reasoning estimate")) + "\n", Output);
+        Assert.DoesNotContain(Breadcrumb("LLM reasoning estimate"), Output.Replace(GroupBreadcrumb(SettingsTab.SelfHosted, "LLM reasoning estimate"), ""));
         Assert.Equal(SettingsMenu.Title, menu.Root);   // put back after the edit
         pane.Dispose();
     }

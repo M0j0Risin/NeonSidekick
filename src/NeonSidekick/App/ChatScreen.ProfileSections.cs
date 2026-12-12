@@ -544,7 +544,7 @@ internal sealed partial class ChatScreen
     /// three groups they added: the Claude Code server, the embedded tuning, the Docker server timings) spans several prefixes in part, so its
     /// test pins its names instead: <c>Embedded models</c> stores nothing per profile (the models are shared under the home, the one in use is
     /// in <c>LLM URL</c> and <c>LLM model</c>), and the keys are <c>keys</c>'. 2026-10-10 (the user's list): how the model answers — LLM
-    /// reasoning, its estimate, the sampling overrides (every model's, a deep copy) and the Hugging Face switch — and the Anthropic and OpenAI
+    /// reasoning, its estimate, the sampling overrides (every model's, a deep copy) and the cards' switch (the Hugging Face switch until 2026-12-11) — and the Anthropic and OpenAI
     /// APIs' own rows beyond their switches; later that day (the user's pick) <c>/claude</c>'s four rows. Each name is its settings row's too
     /// (<c>SettingsField</c>), so the done line reads the pane's words. The order each joined in, pinned, as nothing reads it by position.
     /// 2026-11-10 (the user's ask): <c>LLM one local model</c> and <c>Docker containers one at a time</c>, what a connect stops. 2026-11-16 (plan
@@ -572,7 +572,6 @@ internal sealed partial class ChatScreen
         {
             [ProfileSection.Servers] =
             [
-                (nameof(AppSettingsData.LlmScanMode), (from, to) => to.LlmScanMode = from.LlmScanMode),
                 (nameof(AppSettingsData.LlmUrl), (from, to) => to.LlmUrl = from.LlmUrl),
                 // The saved LLM servers' URLs and names (2026-12-09, Item #6), never the source's keys (keys travel with `keys`); an entry the
                 // target already had keeps the target's own key.
@@ -581,7 +580,6 @@ internal sealed partial class ChatScreen
                 (nameof(AppSettingsData.LlmReasoning), (from, to) => to.LlmReasoning = from.LlmReasoning),
                 (nameof(AppSettingsData.LlmReasoningEstimate), (from, to) => to.LlmReasoningEstimate = from.LlmReasoningEstimate),
                 (nameof(AppSettingsData.LlmSampling), (from, to) => to.LlmSampling = LlmSamplingEntry.CopyAll(from.LlmSampling)),
-                (nameof(AppSettingsData.LlmSamplingFromHuggingFace), (from, to) => to.LlmSamplingFromHuggingFace = from.LlmSamplingFromHuggingFace),
                 (nameof(AppSettingsData.LlmSamplingCards), (from, to) => to.LlmSamplingCards = from.LlmSamplingCards),
                 (nameof(AppSettingsData.EmbeddedLlmServer), (from, to) => to.EmbeddedLlmServer = from.EmbeddedLlmServer),
                 (nameof(AppSettingsData.EmbeddedBackend), (from, to) => to.EmbeddedBackend = from.EmbeddedBackend),

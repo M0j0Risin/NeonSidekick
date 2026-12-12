@@ -1103,6 +1103,35 @@ public class WebFetcherTests
         Assert.Equal(new[] { "http://example.com/old", "https://example.com/report.pdf" }, _http.Requests.Select(r => r.Uri.AbsoluteUri));
     }
 
+    /// <summary>
+    /// download_file's progress (2026-12-11): at most every 100 ms, the clock standing still here, and its last report the bytes saved, so the
+    /// <c>/downloads</c> row lands on the real count.
+    /// </summary>
+    [Fact]
+    public async Task Save_Progress_IsCoalesced_TheLastReportTheBytesSaved()
+    {
+        var data = new byte[600_000];
+        new Random(7).NextBytes(data);
+        _http.Map("https://example.com/big.bin", (_, _) => Task.FromResult(Bytes(data, "application/octet-stream")));
+        var fetcher = new WebFetcher(new HttpClient(_http), _browser, (host, _) => Task.FromResult(_dns.TryGetValue(host, out var a) ? a : throw new System.Net.Sockets.SocketException(11001)),
+            time: new ManualTimeProvider());
+        using var file = await fetcher.OpenDownloadAsync(new Uri("https://example.com/big.bin"), Options(), 1_000_000, CancellationToken.None);
+        var reports = new List<(long Received, long? Total)>();
+        using var body = new MemoryStream();
+
+        var saved = await fetcher.SaveAsync(file, body, 1_000_000, CancellationToken.None, progress: new SyncReports(reports));
+
+        Assert.True(saved.Ok, saved.Detail);
+        Assert.Equal(data, body.ToArray());
+        Assert.True(reports.Count < 600_000 / (64 * 1024), string.Join(", ", reports));   // fewer than one per 64 KiB read
+        Assert.Equal(data.Length, reports[^1].Received);
+    }
+
+    private sealed class SyncReports(List<(long Received, long? Total)> sink) : IProgress<(long Received, long? Total)>
+    {
+        public void Report((long Received, long? Total) value) => sink.Add(value);
+    }
+
     [Fact]
     public void FileNameOf_TakesFilenameStar_ThenFilename_StrippingQuotesAndPaths_ElseNothing()
     {

@@ -70,4 +70,45 @@ public class DoubleClickTests
     {
         Assert.Throws<ArgumentNullException>(() => new DoubleClick(null!));
     }
+
+    // ── Paired by press time (2026-12-11, the user's report: a fast pair on 📥 missed while downloads ran) ──
+
+    /// <summary>Two clicks pressed 200 ms apart pair even when the second is handled 900 ms after the first, the input loop busy.</summary>
+    [Fact]
+    public void APairPressedClose_HandledLate_StillPairs()
+    {
+        _time.Advance(TimeSpan.FromSeconds(1));   // a stamp of 0 is no stamp
+        var clicks = new DoubleClick(_time);
+        long first = _time.GetTimestamp();
+        Assert.False(clicks.Second(7, first));
+        long second = first + TimeSpan.FromMilliseconds(200).Ticks;   // the manual clock counts ticks
+        _time.Advance(TimeSpan.FromMilliseconds(900));
+        Assert.True(clicks.Second(7, second));
+    }
+
+    /// <summary>Two clicks pressed 600 ms apart are two firsts, however quickly they're handled.</summary>
+    [Fact]
+    public void APairPressedApart_IsTwoFirsts()
+    {
+        _time.Advance(TimeSpan.FromSeconds(1));   // a stamp of 0 is no stamp
+        var clicks = new DoubleClick(_time);
+        long first = _time.GetTimestamp();
+        _time.Advance(TimeSpan.FromMilliseconds(600));
+        Assert.False(clicks.Second(7, first));
+        Assert.False(clicks.Second(7, first + TimeSpan.FromMilliseconds(600).Ticks));
+    }
+
+    /// <summary>A click with no stamp (scripted) or one from the future (another clock's) is taken as pressed now.</summary>
+    [Fact]
+    public void NoStamp_OrALaterOne_IsNow()
+    {
+        var clicks = new DoubleClick(_time);
+        Assert.False(clicks.Second(2, 0));
+        _time.Advance(TimeSpan.FromMilliseconds(300));
+        Assert.True(clicks.Second(2, _time.GetTimestamp() + TimeSpan.FromDays(1).Ticks));   // read as now: 300 ms after the first
+
+        Assert.False(clicks.Second(2, _time.GetTimestamp() + TimeSpan.FromDays(1).Ticks));
+        _time.Advance(TimeSpan.FromMilliseconds(600));
+        Assert.False(clicks.Second(2, 0));   // now: 600 ms after, a first again
+    }
 }

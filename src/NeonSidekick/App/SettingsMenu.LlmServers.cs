@@ -26,6 +26,16 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public Func<CancellationToken, Task<bool>>? ServerPickerRun { get; set; }
 
+    /// <summary>
+    /// The list's scan rows (2026-12-11, the user's ask: scanning is something you do here, never on its own): the usual ports under a scope, every
+    /// server that answered in scan order. Set by <c>ChatScreen</c> to the session's scan; null (tests, headless), the rows aren't shown.
+    /// </summary>
+    public Func<ScanScope, CancellationToken, Task<IReadOnlyList<LlmServer>>>? LlmServerScan { get; set; }
+
+    /// <summary>The scan rows in the list's order, each with its scope: localhost, the local network, both.</summary>
+    private static readonly IReadOnlyList<(string Row, ScanScope Scope)> ScanRows =
+        [(LlmServerText.ScanLocalRow, ScanScope.Local), (LlmServerText.ScanNetworkRow, ScanScope.Remote), (LlmServerText.ScanBothRow, ScanScope.Both)];
+
     /// <summary>The noun a new server's Cancel names (<see cref="NewDiscardQuestion"/>).</summary>
     private const string LlmServerNoun = "server";
 
@@ -113,8 +123,9 @@ internal sealed partial class SettingsMenu
             var docker = entries.Where(SelfHostedServers.IsDockerEntry).ToList();
             var ordered = hosted.Concat(docker).ToList();
             int width = ordered.Count == 0 ? 0 : Math.Min(SelfHostedServers.NameMax, ordered.Max(e => TextCells.Width(EntryName(e)))) + 2;
+            IReadOnlyList<(string Row, ScanScope Scope)> scans = LlmServerScan is null ? [] : ScanRows;
             var ruled = RuledRows.Of(
-                [[Markup.Escape(LlmServerText.AddRow)], hosted.Select(e => LlmServerRow(e, width, InUse(data, e))).ToList(), docker.Select(e => LlmServerRow(e, width, InUse(data, e))).ToList()],
+                [[Markup.Escape(LlmServerText.AddRow), .. scans.Select(r => Markup.Escape(r.Row))], hosted.Select(e => LlmServerRow(e, width, InUse(data, e))).ToList(), docker.Select(e => LlmServerRow(e, width, InUse(data, e))).ToList()],
                 [null, null, LlmServerText.DockerHeading]);
             var page = new MenuPage(title, ruled.Rows, LlmServerText.ListHint) { Headings = ruled.Headings };
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, LlmServerButtons).ConfigureAwait(false) is not { } pick)
@@ -144,11 +155,23 @@ internal sealed partial class SettingsMenu
                 continue;
             }
 
-            var entry = ordered[index - 1];
+            if (index <= scans.Count)
+            {
+                // A scan row (2026-12-11): Enter scans and adds what answered; Del and u do nothing, as on the add row.
+                if (!pick.Remove && pick.Button < 0 && await ScanLlmServersAsync(scans[index - 1].Scope, cancellationToken).ConfigureAwait(false) is { } first)
+                {
+                    changed = true;
+                    cursor = 1 + scans.Count + first;
+                }
+
+                continue;
+            }
+
+            var entry = ordered[index - 1 - scans.Count];
             if (pick.Remove)
             {
                 changed |= await RemoveLlmServerAsync(entry, cancellationToken).ConfigureAwait(false);
-                cursor = Math.Min(cursor, Math.Max(0, (_settings.Current.LlmServers?.Count ?? 0)));
+                cursor = Math.Min(cursor, Math.Max(0, scans.Count + (_settings.Current.LlmServers?.Count ?? 0)));
             }
             else if (pick.Button == 0)
             {
@@ -159,6 +182,53 @@ internal sealed partial class SettingsMenu
                 changed |= await EditLlmServerAsync(entry, title, cancellationToken).ConfigureAwait(false);
             }
         }
+    }
+
+    /// <summary>
+    /// A scan row's scan (2026-12-11, the user's ask): under the spinner, then every server that answered (a 401 or 403 one too, keyless: the 401
+    /// question asks at use) joins the list unnamed, in scan order, in one save, through <see cref="SelfHostedServers.Added"/>. One already saved is
+    /// skipped (<see cref="SelfHostedServers.Find(IReadOnlyList{SelfHostedServer}?, Uri?)"/>), and so is a loopback find on a saved loopback entry's
+    /// port and path (<see cref="SelfHostedServers.LoopbackTwin"/>); a running Docker container's port never comes back from the scan. One notice
+    /// either way. The first added's place among the self-hosted rows, or null when nothing was added. The server in use never changes, so nothing
+    /// reconnects.
+    /// </summary>
+    private async Task<int?> ScanLlmServersAsync(ScanScope scope, CancellationToken cancellationToken)
+    {
+        if (LlmServerScan is not { } scan)
+        {
+            return null;
+        }
+
+        var found = await _transcript.WithSpinnerAsync(LlmServerText.Scanning(scope), () => scan(scope, cancellationToken)).ConfigureAwait(false);
+        var added = new List<string>();
+        int alreadySaved = 0;
+        int? first = null;
+        _settings.Update(d =>
+        {
+            added.Clear();
+            alreadySaved = 0;
+            first = (d.LlmServers ?? []).Count(e => !SelfHostedServers.IsDockerEntry(e));
+            var list = d.LlmServers;
+            foreach (var server in found)
+            {
+                if (SelfHostedServers.Find(list, server.BaseUrl) is not null || SelfHostedServers.LoopbackTwin(list, server.BaseUrl))
+                {
+                    alreadySaved++;
+                    continue;
+                }
+
+                if (SelfHostedServers.Added(list, server.BaseUrl) is { } next)
+                {
+                    list = next;
+                    added.Add(server.Name);
+                }
+            }
+
+            d.LlmServers = list;
+        });
+
+        Sink.Notice(added.Count > 0 ? LlmServerText.ScanAdded(scope, added, alreadySaved) : LlmServerText.ScanNothingNew(scope));
+        return added.Count > 0 ? first : null;
     }
 
     /// <summary>
@@ -351,7 +421,7 @@ internal sealed partial class SettingsMenu
         ArgumentNullException.ThrowIfNull(tryKey);
         while (true)
         {
-            var page = new MenuPage(LlmServerText.KeyPrompt(name, url), [LlmServerText.KeyBand], LlmServerText.KeyHint);
+            var page = new MenuPage(LlmServerText.KeyPrompt(name, url), [LlmServerText.KeyQuestionBand], LlmServerText.KeyHint);
             if (await EditLineAsync(page, "", mask: true, cancellationToken, LlmServerText.KeyHint).ConfigureAwait(false) is not InputResult.Submitted submitted)
             {
                 return null;
@@ -452,7 +522,14 @@ internal sealed partial class SettingsMenu
                 }
 
                 var typed = await EditLineAsync(new MenuPage(title + " › " + name + " › " + LlmServerText.KeyRow, [LlmServerText.KeyBand], EditKeys), "", mask: true, cancellationToken).ConfigureAwait(false);
-                if (typed is InputResult.Submitted { Text: var text } && text.Trim().Length > 0)
+                // An empty line clears the key (2026-12-11, the user's report: the band says "Empty for none", as every other key slot does),
+                // the same as Del on the row; Esc leaves it as it was.
+                if (typed is InputResult.Submitted { Text: var blank } && blank.Trim().Length == 0)
+                {
+                    draft = draft with { ApiKey = null };
+                    keyTouched = true;
+                }
+                else if (typed is InputResult.Submitted { Text: var text })
                 {
                     string stored = SettingsSecrets.Protect(text.Trim(), out string? error);
                     if (error is not null)

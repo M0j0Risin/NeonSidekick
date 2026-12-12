@@ -116,7 +116,6 @@ public class AppSettingsTests : IDisposable
         LlmModel = "qwen3",
         LlmReasoning = "high",
         LlmRequestTimeoutSeconds = 12.5,
-        LlmScanMode = "both",
         LlmToolCompactType = "stop",
         LlmOfferTools = false,
         LlmOneLocalModel = false,
@@ -127,7 +126,6 @@ public class AppSettingsTests : IDisposable
         LlmShowThinking = true,
         TranscriptCommandOutput = true,
         LlmPreserveThinking = true,
-        LlmSamplingFromHuggingFace = true,
         LlmSampling = new()
         {
             ["qwen3"] = new() { Temperature = 0.6, TopK = 20, RepetitionPenalty = 1.05, Extra = new() { ["typical_p"] = JsonDocument.Parse("0.9").RootElement.Clone() } },
@@ -287,7 +285,6 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.LlmModel, actual.LlmModel);
         Assert.Equal(expected.LlmReasoning, actual.LlmReasoning);
         Assert.Equal(expected.LlmRequestTimeoutSeconds, actual.LlmRequestTimeoutSeconds);
-        Assert.Equal(expected.LlmScanMode, actual.LlmScanMode);
         Assert.Equal(expected.LlmToolCompactType, actual.LlmToolCompactType);
         Assert.Equal(expected.LlmOfferTools, actual.LlmOfferTools);
         Assert.Equal(expected.LlmOneLocalModel, actual.LlmOneLocalModel);   // a saved false survives (2026-11-10)
@@ -298,7 +295,6 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.LlmShowThinking, actual.LlmShowThinking);
         Assert.Equal(expected.TranscriptCommandOutput, actual.TranscriptCommandOutput);
         Assert.Equal(expected.LlmPreserveThinking, actual.LlmPreserveThinking);
-        Assert.Equal(expected.LlmSamplingFromHuggingFace, actual.LlmSamplingFromHuggingFace);
         Assert.Equal(Sampling(expected.LlmSampling), Sampling(actual.LlmSampling));
         Assert.Equal(expected.TtsHttpUrl, actual.TtsHttpUrl);
         Assert.Equal(expected.TtsOutput, actual.TtsOutput);
@@ -513,14 +509,13 @@ public class AppSettingsTests : IDisposable
             d.LlmModel = full.LlmModel;
             d.LlmReasoning = full.LlmReasoning;
             d.LlmRequestTimeoutSeconds = full.LlmRequestTimeoutSeconds;
-            d.LlmScanMode = full.LlmScanMode;
             d.LlmToolCompactType = full.LlmToolCompactType;
             d.LlmOfferTools = full.LlmOfferTools;
             d.LlmOneLocalModel = full.LlmOneLocalModel;
             d.DockerServerOneAtATime = full.DockerServerOneAtATime;
             d.LlmTurnTimeoutSeconds = full.LlmTurnTimeoutSeconds;
             d.LlmUrl = full.LlmUrl;
-            d.LlmUseFunVerbs = full.LlmUseFunVerbs; d.LlmShowThinking = full.LlmShowThinking; d.TranscriptCommandOutput = full.TranscriptCommandOutput; d.LlmPreserveThinking = full.LlmPreserveThinking; d.LlmSampling = LlmSamplingEntry.CopyAll(full.LlmSampling); d.LlmSamplingFromHuggingFace = full.LlmSamplingFromHuggingFace;
+            d.LlmUseFunVerbs = full.LlmUseFunVerbs; d.LlmShowThinking = full.LlmShowThinking; d.TranscriptCommandOutput = full.TranscriptCommandOutput; d.LlmPreserveThinking = full.LlmPreserveThinking; d.LlmSampling = LlmSamplingEntry.CopyAll(full.LlmSampling);
             d.TtsHttpUrl = full.TtsHttpUrl;
             d.TtsOutput = full.TtsOutput;
             d.TtsSource = full.TtsSource;
@@ -689,14 +684,13 @@ public class AppSettingsTests : IDisposable
                 d.LlmModel = full.LlmModel;
                 d.LlmReasoning = full.LlmReasoning;
                 d.LlmRequestTimeoutSeconds = full.LlmRequestTimeoutSeconds;
-                d.LlmScanMode = full.LlmScanMode;
                 d.LlmToolCompactType = full.LlmToolCompactType;
                 d.LlmOfferTools = full.LlmOfferTools;
                 d.LlmOneLocalModel = full.LlmOneLocalModel;
                 d.DockerServerOneAtATime = full.DockerServerOneAtATime;
                 d.LlmTurnTimeoutSeconds = full.LlmTurnTimeoutSeconds;
                 d.LlmUrl = full.LlmUrl;
-                d.LlmUseFunVerbs = full.LlmUseFunVerbs; d.LlmShowThinking = full.LlmShowThinking; d.TranscriptCommandOutput = full.TranscriptCommandOutput; d.LlmPreserveThinking = full.LlmPreserveThinking; d.LlmSampling = LlmSamplingEntry.CopyAll(full.LlmSampling); d.LlmSamplingFromHuggingFace = full.LlmSamplingFromHuggingFace;
+                d.LlmUseFunVerbs = full.LlmUseFunVerbs; d.LlmShowThinking = full.LlmShowThinking; d.TranscriptCommandOutput = full.TranscriptCommandOutput; d.LlmPreserveThinking = full.LlmPreserveThinking; d.LlmSampling = LlmSamplingEntry.CopyAll(full.LlmSampling);
                 d.TtsHttpUrl = full.TtsHttpUrl;
                 d.TtsOutput = full.TtsOutput;
                 d.TtsSource = full.TtsSource;
@@ -1866,8 +1860,7 @@ public class AppSettingsTests : IDisposable
         Assert.False(s.LlmShowThinking);   // off by default since 2026-12-06 (the user's ask)
         Assert.False(s.LlmPreserveThinking);
         Assert.Null(s.LlmSampling);
-        Assert.False(s.LlmSamplingFromHuggingFace);
-        Assert.Equal("off", s.LlmScanMode);   // "local" until 2026-09-29 (the user's call: a fresh profile scans nothing)
+        Assert.Null(s.LlmServers);   // nothing saved, so a blank URL asks nothing (the scan setting, "off" since 2026-09-29, retired 2026-12-11)
         Assert.False(s.WebTools);   // on until 2026-09-29 (the user's call: every tool group off in a fresh profile)
         Assert.False(s.TimerTools);   // on until 2026-11-07 (the user's call)
         Assert.Equal("auto", s.WebBrowserMode);

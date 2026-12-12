@@ -297,17 +297,18 @@ public static class HfInstall
     /// <summary>A <c>generation_config.json</c>'s values as a set: temperature, top_p, top_k, min_p; null with none of them.</summary>
     public static LlmSamplingEntry? FromGenerationConfig(string? json, string repo)
     {
-        if (ServerSamplingProbe.ParseGenerationConfig(json, repo) is not { } found)
+        if (ServerSamplingProbe.GenerationConfigValues(json) is not { } found)
         {
             return null;
         }
 
+        double? Value(SamplingKey key) => found.TryGetValue(key, out double value) ? value : null;
         var set = new LlmSamplingEntry
         {
-            Temperature = found.Value(SamplingKey.Temperature),
-            TopP = found.Value(SamplingKey.TopP),
-            TopK = found.Value(SamplingKey.TopK) is { } k ? (int)k : null,
-            MinP = found.Value(SamplingKey.MinP),
+            Temperature = Value(SamplingKey.Temperature),
+            TopP = Value(SamplingKey.TopP),
+            TopK = Value(SamplingKey.TopK) is { } k ? (int)k : null,
+            MinP = Value(SamplingKey.MinP),
         };
         SamplingCards.ClampToCard(set);   // the card's range, not the server's (2026-12-11, review #13); the /sampling pane's read stays wide
         return set.Temperature is null && set.TopP is null && set.TopK is null && set.MinP is null ? null : set;

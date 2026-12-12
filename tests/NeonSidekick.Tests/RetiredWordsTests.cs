@@ -31,8 +31,6 @@ public class RetiredWordsTests : IDisposable
         Assert.True(BrowserMode.TryParse("httpclient", out var e2) && e2 == FetchEngine.HttpClient);
         Assert.True(BrowserMode.TryParse("chromium", out var e3) && e3 == FetchEngine.Chromium);
         Assert.True(BotcheckWindow.TryParse("disabled", out var b) && b == BotcheckKind.Disabled);
-        Assert.True(LlmScanMode.TryParse("remote", out var s1) && s1 == ScanScope.Remote);
-        Assert.True(LlmScanMode.TryParse("disabled", out var s2) && s2 == ScanScope.Disabled);
         Assert.True(ToolCompactType.TryParse("nothing", out var t) && t == ToolCompactMode.Nothing);
         Assert.True(FileBrowserMode.TryParse("default", out var f) && f == FileBrowserVisibility.HideHidden);
         Assert.True(MentionFolderMode.TryParse("folder-apply", out var m1) && m1 == MentionFolderAction.Apply);
@@ -56,7 +54,6 @@ public class RetiredWordsTests : IDisposable
         Assert.Equal(["internet", "lan", "both"], NetworkMode.Names);
         Assert.Equal(["auto", "http", "browser"], BrowserMode.Names);
         Assert.Equal(["ask", "automatic", "off"], BotcheckWindow.Names);
-        Assert.Equal(["local", "lan", "both", "off"], LlmScanMode.Names);
         Assert.Equal(["compact", "prune", "stop", "off"], ToolCompactType.Names);
         Assert.Equal(["hide-hidden", "show-hidden"], FileBrowserMode.Names);
         Assert.Equal(["apply", "remain"], MentionFolderMode.Names);
@@ -98,11 +95,12 @@ public class RetiredWordsTests : IDisposable
         using var settings = new AppSettings(_dir);
         var d = settings.Current;
         Assert.Equal(
-            ["lan", "browser", "off", "lan", "off", "hide-hidden", "apply", "edit", "all", "half", "off", "off", "off", "off"],
-            [d.WebBrowserNetworkMode, d.WebBrowserMode, d.WebBrowserBotcheckWindow, d.LlmScanMode, d.LlmToolCompactType, d.FileBrowserMode,
+            ["lan", "browser", "off", "off", "hide-hidden", "apply", "edit", "all", "half", "off", "off", "off", "off"],
+            [d.WebBrowserNetworkMode, d.WebBrowserMode, d.WebBrowserBotcheckWindow, d.LlmToolCompactType, d.FileBrowserMode,
              d.FileMentionFolderMode, d.ReflectionConfirmMode, d.SessionShowName, d.MenuMaxHeight, d.WelcomeSplashMode, d.MemoryMode,
              d.QueueMode, d.CameraPreview]);
-        // BotChatImageMentionMode, a setting since gone (2026-11-20, the user's call): the old key above is skipped and the file still loads.
+        // BotChatImageMentionMode, a setting since gone (2026-11-20, the user's call), and LlmScanMode (2026-12-11, the user's call): the old keys
+        // above are skipped and the file still loads.
 
         // Another profile's file read for a copy (/profile push|pull, botchat, advisors) reads the same way.
         Assert.Equal("lan", Profiles.ReadProfileFile(path).WebBrowserNetworkMode);

@@ -19,9 +19,9 @@ public class AdvisorServerTests
     [InlineData("https://api.openai.com/v1", AdvisorServer.OpenAI)]
     [InlineData("http://192.168.1.40:8000/v1", AdvisorServer.Http)]
     [InlineData("http://localhost:30000/v1", AdvisorServer.Http)]
-    [InlineData("", AdvisorServer.Scan)]
-    [InlineData("  ", AdvisorServer.Scan)]
-    [InlineData(null, AdvisorServer.Scan)]
+    [InlineData("", AdvisorServer.Saved)]
+    [InlineData("  ", AdvisorServer.Saved)]
+    [InlineData(null, AdvisorServer.Saved)]
     public void TheKind_IsReadFromTheSavedUrl(string? url, string kind) => Assert.Equal(kind, AdvisorServer.Kind(url));
 
     [Fact]

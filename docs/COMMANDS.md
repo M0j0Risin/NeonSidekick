@@ -94,7 +94,7 @@ Elsewhere:
 
 | Command | What it does |
 |---|---|
-| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, found ones, the Anthropic, OpenAI, Gemini and OpenRouter APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *⚙️ Manage servers…* ends the Self-hosted list (add a server there), *📦 Manage catalog…* the Embedded list, *🐳 Manage containers…* the Docker list (*Docker server containers*). A word picks that kind; Docker servers are Windows only. |
+| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, the Anthropic, OpenAI, Gemini and OpenRouter APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *⚙️ Manage servers…* ends the Self-hosted list (add a server there), *📦 Manage catalog…* the Embedded list, *🐳 Manage LLM containers…* the Docker list (*Docker server containers*). A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. On Gemini and OpenRouter, the highlighted model's price and context window show under the list. |
 | `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
@@ -556,7 +556,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * Your question goes with the conversation's last 10 messages, whatever *Advisor context* says.
 * The pair joins the conversation under its name (`[to dba]`, `[dba]`), and the advisor remembers it.
 * It works with *Advisors enabled* on or off and never asks first. Headless, the answer prints as `dba: …`.
-* A bare `/advisor` shows each one's server kind (`claudecode`, `embedded`, `docker`, `anthropic`, `openai`, `http` or `scan`) and its description; a deleted profile is `(missing)`, and the ones switched off come last, marked `(off)`.
+* A bare `/advisor` shows each one's server kind (`claudecode`, `embedded`, `docker`, `anthropic`, `openai`, `http` or `saved`) and its description; a deleted profile is `(missing)`, and the ones switched off come last, marked `(off)`.
 * `/advisor list` opens *Advisor list* ([SETTINGS.md](SETTINGS.md#advisors)) to add, change or remove advisors; from the Web UI it runs at the PC only.
 * `/advisor templates` lists the templates: the built-in ones and your own in `advisors/` in the home.
 * `/advisor new <template> [<name>]` makes a profile from the template (its persona, role, description and avatar) on this profile's saved server and model, and adds it, with no switch. A taken name is refused.

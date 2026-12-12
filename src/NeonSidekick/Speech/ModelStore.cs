@@ -91,7 +91,8 @@ public readonly record struct ModelResult(bool Ok, string Path, string Detail)
 /// </summary>
 public sealed class ModelStore
 {
-    private const int CopyBufferBytes = 64 * 1024;
+    /// <summary>A download's read and write buffer: 1 MiB since 2026-12-11 (64 KiB until then), fewer, larger writes while other work runs.</summary>
+    internal const int CopyBufferBytes = 1 << 20;
 
     /// <summary>What a resumable download leaves free on its drive beyond the file itself (2026-09-29): a model that fills the disk to the last byte leaves Windows and the app no room to breathe.</summary>
     public const long DiskHeadroomBytes = 1_000_000_000;
@@ -127,6 +128,9 @@ public sealed class ModelStore
     }
 
     public string Directory { get; }
+
+    /// <summary>The clock a download's progress is gated by (<see cref="ProgressGate"/>, 2026-12-11); a seam for the tests' manual one.</summary>
+    internal TimeProvider Time { get; init; } = TimeProvider.System;
 
     /// <summary>
     /// The free bytes on the drive holding a directory, or null when that cannot be told (a UNC path, a drive gone
@@ -420,7 +424,7 @@ public sealed class ModelStore
                 || (spec.Connections > 1 && spec.Sha256 is not null && spec.ApproxBytes >= ParallelMinimumBytes && have == 0);
             if (parallel)
             {
-                var parts = new ParallelDownload(_http, _category, spec.Display, url, path, spec.ApproxBytes, begun ?? spec.Connections);
+                var parts = new ParallelDownload(_http, _category, spec.Display, url, path, spec.ApproxBytes, begun ?? spec.Connections, Time);
                 long needed = Math.Max(0, spec.ApproxBytes - parts.HeldBytes()) + parts.LargestPartBytes;
                 if (DiskRefusal(spec.Display, needed, directory, row) is { } refusal)
                 {
@@ -552,17 +556,26 @@ public sealed class ModelStore
 
         long received = start;
         progress?.Report((received, total));
-        using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-        using (var target = new FileStream(partial, start > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, CopyBufferBytes, useAsync: true))
+        var gate = new ProgressGate(Time);   // at most every 100 ms, the last count always (2026-12-11)
+        try
         {
+            using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var target = new FileStream(partial, start > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, CopyBufferBytes, useAsync: true);
             var buffer = new byte[CopyBufferBytes];
             int read;
             while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
             {
                 await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 received += read;
-                progress?.Report((received, total));
+                if (gate.Due(received, total))
+                {
+                    progress?.Report((received, total));
+                }
             }
+        }
+        finally
+        {
+            progress?.Report((received, total));
         }
 
         if (total is { } whole && received != whole)
@@ -951,17 +964,26 @@ public sealed class ModelStore
         long received = 0;
         progress?.Report((0, total));
 
-        using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-        using (var target = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, CopyBufferBytes, useAsync: true))
+        var gate = new ProgressGate(Time);   // at most every 100 ms, the last count always (2026-12-11)
+        try
         {
+            using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var target = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, CopyBufferBytes, useAsync: true);
             var buffer = new byte[CopyBufferBytes];
             int read;
             while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
             {
                 await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 received += read;
-                progress?.Report((received, total));
+                if (gate.Due(received, total))
+                {
+                    progress?.Report((received, total));
+                }
             }
+        }
+        finally
+        {
+            progress?.Report((received, total));
         }
 
         if (total is { } expected && received != expected)

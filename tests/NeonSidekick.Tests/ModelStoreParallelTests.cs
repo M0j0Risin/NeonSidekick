@@ -130,6 +130,59 @@ public class ModelStoreParallelTests : IDisposable
         Assert.Equal((body.Length, (long?)body.Length), progress[^1]);
     }
 
+    /// <summary>
+    /// Progress at most every 100 ms (2026-12-11, the user's report of a sluggish app under downloads): with the clock standing still, eight
+    /// parts' reads come to the start's report, the first read's, the one that reaches the total and the closing one, never a report per read;
+    /// the last is the whole file.
+    /// </summary>
+    [Fact]
+    public async Task Parallel_Progress_IsCoalesced_TheLastReportTheWholeFile()
+    {
+        var body = Body(100_003);
+        Serve(body);
+        var store = new ModelStore(_dir, new HttpClient(_http), "EmbeddedLlm") { AvailableBytes = _ => null, ParallelMinimumBytes = 1, Time = new ManualTimeProvider() };
+        var progress = new List<(long Received, long? Total)>();
+
+        Assert.True((await store.EnsureAsync(Spec(body), new SyncProgress(progress), CancellationToken.None)).Ok);
+
+        Assert.InRange(progress.Count, 3, 4);   // the start, the first read, the total, the close: never one per part
+        Assert.Equal((0L, (long?)body.Length), progress[0]);
+        Assert.Equal((body.Length, (long?)body.Length), progress[^1]);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), NeonSidekick.Downloads.ProgressGate.Interval);
+    }
+
+    /// <summary>One stream too: a 3 MiB body read a megabyte at a time reports the start and the end, the clock standing still.</summary>
+    [Fact]
+    public async Task OneStream_Progress_IsCoalesced_TheLastReportTheWholeFile()
+    {
+        var body = Body(3 * (1 << 20) + 5);
+        Serve(body);
+        var store = new ModelStore(_dir, new HttpClient(_http), "EmbeddedLlm") { AvailableBytes = _ => null, Time = new ManualTimeProvider() };
+        var progress = new List<(long Received, long? Total)>();
+
+        Assert.True((await store.EnsureAsync(Spec(body, connections: 1), new SyncProgress(progress), CancellationToken.None)).Ok);
+
+        Assert.True(progress.Count <= 4, string.Join(", ", progress));   // the start, the first read, the total, the close
+        Assert.Equal(body.Length, progress[^1].Received);
+        Assert.Equal(1 << 20, ModelStore.CopyBufferBytes);
+    }
+
+    /// <summary>The gate itself: the first report, then one per interval, the total always; pure over the clock.</summary>
+    [Fact]
+    public void ProgressGate_LetsTheFirst_ThenOnePerInterval_AndTheTotal()
+    {
+        var time = new ManualTimeProvider();
+        var gate = new NeonSidekick.Downloads.ProgressGate(time);
+        Assert.True(gate.Due(1, 100));
+        Assert.False(gate.Due(2, 100));
+        time.Advance(TimeSpan.FromMilliseconds(99));
+        Assert.False(gate.Due(3, 100));
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.True(gate.Due(4, 100));
+        Assert.True(gate.Due(100, 100));   // the total, however soon
+        Assert.False(gate.Due(5, null));   // no total: the clock alone
+    }
+
     [Fact]
     public async Task Parallel_BelowTheMinimum_OrUnpinned_OrOneConnection_IsOneStream()
     {
@@ -310,7 +363,7 @@ public class ModelStoreParallelTests : IDisposable
     [Fact]
     public async Task Parallel_Cancelled_KeepsTheParts_AndTheNextEnsureResumes()
     {
-        var body = Body(8 * 200_000);
+        var body = Body(8 * 1_500_000);   // parts past the 1 MiB read (2026-12-11), so the first report comes mid-part
         Serve(body);
         using var cts = new CancellationTokenSource();
         var cancelling = new CallbackProgress(p => { if (p.Received > 0) cts.Cancel(); });

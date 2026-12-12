@@ -491,12 +491,12 @@ public partial class ChatScreenTests
     [Fact]
     public async Task Startup_ScanDisabled_NoModelDownloaded_OpensTheCatalog_WhoseInstallStartsIt()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; });
         UsePane();
         var embedded = UseEmbedded(new FakeEmbeddedLlm());
         var model = EmbeddedModelCatalog.Models[0];
         var input = new ScriptedInput();
-        input.Push(Keys.Down, Keys.Down, Keys.Enter);     // the Connect a model page (2026-10-04): its third row, the embedded catalog
+        input.Push(Keys.Down, Keys.Enter);                // the Connect a model page (2026-10-04): its second row (third until 2026-12-11), the embedded catalog
         input.Push(Keys.Enter);                           // the catalog: the first model's page
         input.Push(Keys.Enter);                           // Install: the pane closes, the screen downloads
         PushLine(input, "/exit");
@@ -505,7 +505,7 @@ public partial class ChatScreenTests
 
         Assert.Contains("✗ " + LlmSession.NoEmbeddedLine, output);
         Assert.DoesNotContain("🖥️ Set the URL", output);   // one line, no hint under it (2026-09-30)
-        Assert.DoesNotContain(LlmSession.NoServerLine(ScanScope.Disabled), output);
+        Assert.DoesNotContain(LlmSession.NoServerLine, output);
         Assert.Equal(0, ModelProbes);                     // nothing was looked for
         Assert.Equal([model.Id], embedded.Installs);
         Assert.Equal([model.Id], embedded.Starts);
@@ -515,7 +515,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task Startup_ScanDisabled_NoModelDownloaded_EscapeTwice_LeavesTheLine_AndServerSaysTheSame()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; });
         UsePane();
         var embedded = UseEmbedded(new FakeEmbeddedLlm());
         var input = new ScriptedInput();
@@ -543,11 +543,11 @@ public partial class ChatScreenTests
     [WindowsFact]
     public async Task Startup_TheDockerRow_OpensTheContainerChecklist_AndSwitchesDockerServersOn()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; d.DockerServers = false; d.DockerServerContainers = ["vllm_b"]; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; d.DockerServers = false; d.DockerServerContainers = ["vllm_b"]; });
         UsePane();
         UseEmbedded(new FakeEmbeddedLlm());
         var input = new ScriptedInput();
-        input.Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // the fourth row: Docker
+        input.Push(Keys.Down, Keys.Down, Keys.Enter);     // the third row (fourth until 2026-12-11): Docker
         input.Push(Keys.Escape, Keys.Escape);                     // out of the checklist (or its refusal) and /settings
         PushLine(input, "/exit");                                 // the input row next, not the page again
 
@@ -567,7 +567,7 @@ public partial class ChatScreenTests
     [UnixFact]
     public async Task Startup_OffWindows_TheConnectPage_HasNoDockerRow()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; d.DockerServerContainers = ["vllm_b"]; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; d.DockerServerContainers = ["vllm_b"]; });
         UsePane();
         UseEmbedded(new FakeEmbeddedLlm());
         var input = new ScriptedInput();
@@ -584,7 +584,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task Startup_ScanDisabled_AModelDownloaded_OffersThePicker_NotTheCatalog()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; });
         var embedded = UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
         _console.Input.PushKey(Keys.Escape);              // the startup picker, its one embedded row: ESC never starts it
         PushLine("/exit");
@@ -594,7 +594,7 @@ public partial class ChatScreenTests
         Assert.Contains(SettingsMenu.StartupServerTitle, output);
         // The picker declined (2026-09-30, the user's report): one line naming it, not the no-URL pair.
         Assert.Contains("✗ LLM: no server picked; /server lists the installed embedded models again", output);
-        Assert.DoesNotContain(LlmSession.NoServerLine(ScanScope.Disabled), output);
+        Assert.DoesNotContain(LlmSession.NoServerLine, output);
         Assert.DoesNotContain("🖥️ Set the URL", output);
         Assert.DoesNotContain(LlmSession.NoEmbeddedLine, output);
         Assert.Empty(embedded.Starts);
@@ -607,7 +607,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task Startup_NothingOffered_TheLine_ThenTheConnectPage()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; d.EmbeddedLlmServer = false; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; d.EmbeddedLlmServer = false; });
         UsePane();
         UseEmbedded(new FakeEmbeddedLlm());
         _console.Input.PushKey(Keys.Escape);              // the page: not now
@@ -615,8 +615,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("✗ " + LlmSession.NoServerLine(ScanScope.Disabled), output);
-        Assert.True(output.IndexOf(LlmSession.NoServerLine(ScanScope.Disabled), StringComparison.Ordinal) < output.IndexOf(ChatScreen.ConnectTitle, StringComparison.Ordinal));
+        Assert.Contains("✗ " + LlmSession.NoServerLine, output);
+        Assert.True(output.IndexOf(LlmSession.NoServerLine, StringComparison.Ordinal) < output.IndexOf(ChatScreen.ConnectTitle, StringComparison.Ordinal));
         Assert.Equal(1, Count(output, ChatScreen.ConnectTitle));
         Assert.DoesNotContain(LlmSession.NoEmbeddedLine, output);
         Assert.DoesNotContain(EmbeddedModelCatalog.Models[0].Display, output);

@@ -215,7 +215,7 @@ public class ModelStoreResumeTests : IDisposable
     [Fact]
     public async Task Resumable_Cancelled_KeepsThePartialFile_AndTheNextEnsureResumes()
     {
-        var body = FakeModelFiles.GgufBytes(300_000);
+        var body = FakeModelFiles.GgufBytes(3_000_000);   // past the 1 MiB read (2026-12-11), so the first report comes mid-file
         Serve(Url, body);
         using var cts = new CancellationTokenSource();
         var cancelling = new CallbackProgress(p => { if (p.Received > 0) cts.Cancel(); });

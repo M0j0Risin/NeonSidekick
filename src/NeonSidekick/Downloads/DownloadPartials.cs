@@ -111,15 +111,13 @@ public static class DownloadPartials
         {
             bool isShared = string.Equals(Path.GetFullPath(folder).TrimEnd('\\', '/'), Path.GetFullPath(shared).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
             var model = isShared ? null : EmbeddedModelCatalog.Find(Path.GetFileName(folder), catalog);
-            foreach (string target in Targets(folder))
+            foreach (var (target, files, bytes) in PartialsIn(folder))
             {
                 if (running(target))
                 {
                     continue;
                 }
 
-                var files = FilesOf(target);
-                long bytes = ModelStore.PartialBytes(target);
                 if (isShared && SharedOwner(modelsDirectory, catalog, target) is { } owner)
                 {
                     // The owner's own projector by reference, never "mmproj" sniffed in a name (2026-12-08, review fix #105).
@@ -180,48 +178,58 @@ public static class DownloadPartials
         }
     }
 
-    // The download each partial in a folder stands for: x for x.partial and for x.partial.i-of-n alike, each once.
-    private static IEnumerable<string> Targets(string folder)
+    /// <summary>
+    /// The downloads a folder's partials stand for (x for x.partial and for x.partial.i-of-n alike, each once, in name order), each with its files
+    /// (the <c>.partial</c> and every <c>x.partial.*</c>) and the bytes they hold (the <c>.partial</c> and the well-named parts, as
+    /// <see cref="ModelStore.PartialBytes"/> counts). From one listing of the folder (2026-12-11, the user's report of a slow <c>/downloads</c>:
+    /// each target listed the folder three times more, and each file of it once).
+    /// </summary>
+    private static List<(string Target, List<string> Files, long Bytes)> PartialsIn(string folder)
     {
         string marker = ModelStore.PartialPath("");
-        var targets = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string file in Directory.EnumerateFiles(folder, "*" + marker + "*"))
+        var listed = new DirectoryInfo(folder).EnumerateFiles("*" + marker + "*").Select(f => (Path: Path.Combine(folder, f.Name), f.Name, f.Length)).ToList();
+        var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, name, _) in listed)
         {
-            string name = Path.GetFileName(file);
             int at = name.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
             if (at <= 0)
             {
                 continue;
             }
 
-            string target = Path.Combine(folder, name[..at]);
-            if (string.Equals(file, ModelStore.PartialPath(target), StringComparison.OrdinalIgnoreCase)
-                || ParallelDownload.PartBytes(target) > 0)
+            string rest = name[(at + marker.Length)..];
+            if (rest.Length == 0 || (rest[0] == '.' && ParallelDownload.PartNumbers(rest.AsSpan(1)) is not null))
             {
-                targets.Add(target);
+                names.Add(name[..at]);
             }
         }
 
-        return targets;
-    }
-
-    private static List<string> FilesOf(string target)
-    {
-        var files = new List<string>();
-        string partial = ModelStore.PartialPath(target);
-        if (File.Exists(partial))
+        var found = new List<(string, List<string>, long)>();
+        foreach (string name in names)
         {
-            files.Add(partial);
+            string whole = name + marker;
+            string parts = whole + ".";
+            var files = new List<string>();
+            long bytes = 0;
+            foreach (var (path, _, length) in listed.Where(f => f.Name.Equals(whole, StringComparison.OrdinalIgnoreCase)))
+            {
+                files.Add(path);
+                bytes += length;
+            }
+
+            foreach (var (path, file, length) in listed.Where(f => f.Name.Length > parts.Length && f.Name.StartsWith(parts, StringComparison.OrdinalIgnoreCase)))
+            {
+                files.Add(path);
+                if (ParallelDownload.PartNumbers(file.AsSpan(parts.Length)) is not null)
+                {
+                    bytes += length;
+                }
+            }
+
+            found.Add((Path.Combine(folder, name), files, bytes));
         }
 
-        string? folder = Path.GetDirectoryName(target);
-        if (folder is not null)
-        {
-            string prefix = Path.GetFileName(partial) + ".";
-            files.AddRange(Directory.EnumerateFiles(folder, prefix + "*").Where(f => Path.GetFileName(f).Length > prefix.Length));
-        }
-
-        return files;
+        return found;
     }
 
     /// <summary>

@@ -6,7 +6,8 @@ namespace NeonSidekick.Tests.Fakes;
 /// The settings whose defaults moved under scripts written before, put back as they were — for the fixtures whose scripts were
 /// written against the old defaults. The eight that went off by default on 2026-09-29 (the user's call: the file, web, Obsidian,
 /// SQL, ComfyUI and Home Assistant tools, <c>Shell policy</c> <c>off</c> and <c>LLM server scan mode</c> <c>disabled</c>;
-/// the scripts offer every tool group, <c>ask</c>, the <c>local</c> scan finding the stub on port 1234), then two on 2026-10-21
+/// the scripts offer every tool group, <c>ask</c>, the <c>local</c> scan finding the stub on port 1234 — since 2026-12-11, when the scan
+/// setting was retired and a connect asks the saved servers alone, the stub's address saved in <c>LLM servers</c>), then two on 2026-10-21
 /// (the user's calls): <c>Embedded servers enabled</c> off (the embedded scripts were written with it on) and <c>Plan gap max
 /// passes</c> 50 (the gap scripts' messages say "of 5" and run to that limit), and later that day <c>Welcome splash</c> <c>off</c>
 /// (the splash scripts were written with the picture at startup), and on 2026-11-07 (the user's call) <c>Timer tools</c> off (the scripts were
@@ -29,7 +30,7 @@ internal static class PreFlipDefaults
         data.ComfyTools = true;
         data.HomeAssistantTools = true;
         data.ShellCommandPolicy = "ask";
-        data.LlmScanMode = "local";
+        data.LlmServers = LocalServers.At(1234);   // the local scan's find until 2026-12-11
         data.EmbeddedLlmServer = true;
         data.PlanGapPasses = 5;
         data.WelcomeSplashMode = "image";

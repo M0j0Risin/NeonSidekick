@@ -356,7 +356,7 @@ internal sealed partial class ChatScreen
             return HomeClick.Run(HomeBarText.Command + " " + HomeBarText.ShowWord + " " + chip.Reference);
         }
 
-        if (!_homeClicks.Second(span.Index))
+        if (!_homeClicks.Second(span.Index, click.At))
         {
             _pane.Flash(chip.Note);
             return HomeClick.Spent;

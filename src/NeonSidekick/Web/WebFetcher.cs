@@ -1120,12 +1120,14 @@ public sealed class WebFetcher
         var current = new Uri(opened.FinalUrl);
         var watch = Stopwatch.StartNew();
         long total = 0;
+        long? declared = opened.Declared > 0 ? opened.Declared : null;
+        var gate = new Downloads.ProgressGate(_time);   // at most every 100 ms, the last count always (2026-12-11)
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
             stall.CancelAfter(DownloadStallTimeout);
             using var body = await opened.Response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
-            var chunk = new byte[64 * 1024];
+            var chunk = new byte[64 * 1024];   // 64 KiB stays: the stall timer is armed per read, and a page's fetch is small
             while (true)
             {
                 stall.CancelAfter(DownloadStallTimeout);
@@ -1147,9 +1149,13 @@ public sealed class WebFetcher
                 await target.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 digest?.AppendData(chunk, 0, read);
                 // The bytes written so far and the length the response gave, if it gave one (2026-12-07, the /downloads row).
-                progress?.Report((total, opened.Declared > 0 ? opened.Declared : null));
+                if (gate.Due(total, declared))
+                {
+                    progress?.Report((total, declared));
+                }
             }
 
+            progress?.Report((total, declared));   // the last count, whatever the gate said
             await target.FlushAsync(cancellationToken).ConfigureAwait(false);
             DiagnosticLog.Info(Category, $"GET {current} → {opened.Status.ToString(CultureInfo.InvariantCulture)} {(opened.MediaType.Length == 0 ? "(no type)" : opened.MediaType)}, {total.ToString(CultureInfo.InvariantCulture)} B saved in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms.");
             return new SavedBody(FetchOutcome.Ok, opened.Url, total, "") { Digest = digest is null ? null : Convert.ToHexStringLower(digest.GetHashAndReset()) };

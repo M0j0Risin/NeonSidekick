@@ -104,7 +104,7 @@ public static partial class HelpSettings
         SettingsField.BarOrder => "The top-to-bottom order of the bars under the input line: Hints, Status, Tool, Performance and Home. Each bar's own row shows or hides it.",
 
         // /settings › Client › LLM
-        SettingsField.LlmUrl => "The LLM server: an OpenAI-compatible base URL, embedded for the built-in model, or docker:<container>. Enter opens the server picker. Empty scans for a server and lets you pick one at startup.",
+        SettingsField.LlmUrl => "The LLM server: an OpenAI-compatible base URL, embedded for the built-in model, or docker:<container>. Enter opens the server picker. Empty asks your saved servers and lets you pick one at startup.",
         SettingsField.LlmModel => "The model id. Empty takes the first model the server lists. /model picks one.",
         SettingsField.LlmOneLocalModel => "Stops the chosen Docker containers before an embedded load or a local server's connect; another pick unloads the embedded model. Off, both keep running and the VRAM is yours.",
         SettingsField.LlmReasoning => "The model's thinking effort, sent with every request: none (thinking off), low, medium, high or xhigh.",
@@ -141,12 +141,10 @@ public static partial class HelpSettings
         SettingsField.EmbeddedDrafter => "Speeds up replies: the model drafts tokens ahead and checks them, so the text is the same, only faster. Turn it off if a model misbehaves with it.",
 
         // /settings › Local › Self-hosted
-        SettingsField.LlmScanMode => "Where the app looks for a server while LLM URL is empty: local (this machine), lan (the local network), both, or off (set it by hand or pick one in /server).",
-        SettingsField.LlmServers => "Your self-hosted servers, each with an optional name and its own key, saved encrypted. A server joins once used.",
+        SettingsField.LlmServers => "Your self-hosted servers, each with an optional name and its own key, saved encrypted. Add one by URL or scan for one; a server joins once used.",
         SettingsField.LlmPreserveThinking => "Sends the model's thinking from earlier turns back to a local server and asks the chat template to keep it. It costs context.",
         SettingsField.LlmReasoningEstimate => "Fills in /usage's Thinking count when the server doesn't count thinking: tokenize asks llama.cpp for the exact count, chars estimates from its length, off shows —.",
         SettingsField.LlmSampling => "Sampling overrides per model (temperature, top_p, top_k and more). The row lists the models that have some; Enter opens the /sampling pane, where Space switches a model's off, keeping its values.",
-        SettingsField.LlmSamplingFromHuggingFace => "Shows a model's recommended sampling from its Hugging Face model card when the server reports none. For display only; only the Hugging Face API key goes with it.",
         SettingsField.LlmSamplingCards => "Sends a known model's card sampling, the thinking or no-thinking values by /reasoning, where you set none, to local servers only.",
 
         // /settings › Local › Docker

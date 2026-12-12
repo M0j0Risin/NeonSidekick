@@ -86,7 +86,7 @@ public partial class SidekickAppTests
 
         Assert.Contains("[notice] " + AdvisorText.ListHeading, output);
         // The model it answers on, the session's llama it borrows (2026-11-22: LinkedModelOf), in the list's columns.
-        Assert.Contains("[notice]   dba — database architect · scan · llama ○", output);   // its reasoning disc (2026-11-23)
+        Assert.Contains("[notice]   dba — database architect · saved · llama ○", output);   // its reasoning disc (2026-11-23)
         Assert.Contains("dba: The foreign key.", output);
         Assert.Contains("[error] \"nobody\" names no single advisor", output);
     }

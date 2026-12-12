@@ -33,7 +33,7 @@ Get-Content error.log | NeonSidekick.exe --prompt "Why did this fail?"   # the l
 - **A headless run never checks for updates or installs one.** A run started during an [update](COMMANDS.md#updating) waits for it, with nothing added to stdout.
   - Its start still settles the install folder: it undoes an interrupted install and tidies a leftover download. A finished install's line and a failure's report wait for the next interactive start.
   - An old copy started during or just after an update runs nothing, and says on stderr to start it again ([exit codes](#exit-codes)).
-- **A fresh profile does little headless.** The model gets only the clock (*Clock tools*), help (*Help tools*), memory reading (*Memory mode* `read-only`), past-session and skill tools, and no server is looked for (*LLM server scan mode* `off`).
+- **A fresh profile does little headless.** The model gets only the clock (*Clock tools*), help (*Help tools*), memory reading (*Memory mode* `read-only`), past-session and skill tools, and no server is looked for but your saved ones (*LLM servers*).
   - Set up a server (or `--url`) and the tool groups the job needs first, in the TUI (`/settings`, `/tools`) or `profile.json`.
 - **Project skills use saved trust only.** A repo's `.agents/skills` and `.claude/skills` are offered once trusted in the TUI ([Project skills and trust](SETTINGS.md#project-skills-and-trust)); a folder not trusted, or changed since, gets a `[notice]` at the start.
 - **Offer entries in each family's list first.** The SQL, Oracle, MySQL, PostgreSQL, SQLite, DuckDB, UNC and ComfyUI tools offer nothing until entries are offered on `/tools`: *SQL connections* … *UNC shares*, *ComfyUI workflows*.

@@ -6,14 +6,11 @@ namespace NeonSidekick.App;
 /// </summary>
 public static class ConnectText
 {
-    public const string ScanLabel = "Scan for local servers";
+    /// <summary>The self-hosted row (2026-12-11, the user's pick: the scan row and the URL row in one, opening <c>LLM servers</c>).</summary>
+    public const string SelfHostedLabel = "Add a self-hosted server";
 
-    /// <summary>The scan row's note (2026-10-21: the scan mode is asked first while it is off).</summary>
-    public const string ScanNote = "LM Studio, Ollama, llama.cpp, vLLM… choose where to look";
-
-    public const string UrlLabel = "Enter a server's URL";
-
-    public const string UrlNote = "any OpenAI-compatible server";
+    /// <summary>Its note (the user's wording, 2026-12-11: llama.cpp is the embedded row's).</summary>
+    public const string SelfHostedNote = "LM Studio, Ollama, SGLang, vLLM… by URL, or scan for one";
 
     public const string EmbeddedLabel = "Download an embedded model";
 

@@ -776,14 +776,20 @@ internal sealed class MonitorsMenu
 
             if (pick.Remove)
             {
-                _settings.Update(d => d.MonitorInputNames = MonitorWords.Rename(d.MonitorInputNames, key, input.Code, null));
-                _pane.Notice(MonitorText.NameCleared(standard));
+                ClearName(quietWithoutOne: false);
                 continue;
             }
 
-            string? typed = await ReadTextAsync(page, cursor, input.Given ?? "", cancellationToken).ConfigureAwait(false);
+            // An empty line clears the name (2026-12-11, the user's report: it was read as Esc, so only Del cleared), as Del does; Esc changes nothing.
+            string? typed = await ReadNameAsync(page, cursor, input.Given ?? "", cancellationToken).ConfigureAwait(false);
             if (typed is null)
             {
+                continue;
+            }
+
+            if (typed.Trim().Length == 0)
+            {
+                ClearName(quietWithoutOne: true);
                 continue;
             }
 
@@ -793,8 +799,26 @@ internal sealed class MonitorsMenu
                 continue;
             }
 
+            if (clean.Length == 0)
+            {
+                ClearName(quietWithoutOne: true);   // only invisible characters: a clear, never a blank name
+                continue;
+            }
+
             _settings.Update(d => d.MonitorInputNames = MonitorWords.Rename(d.MonitorInputNames, key, input.Code, clean));
             _pane.Notice(MonitorText.Renamed(standard, clean));
+
+            // The name dropped (Del, or an empty line); an empty line on an input that had none says nothing.
+            void ClearName(bool quietWithoutOne)
+            {
+                if (quietWithoutOne && input.Given is null)
+                {
+                    return;
+                }
+
+                _settings.Update(d => d.MonitorInputNames = MonitorWords.Rename(d.MonitorInputNames, key, input.Code, null));
+                _pane.Notice(MonitorText.NameCleared(standard));
+            }
         }
 
         static string NameRow(MonitorInputRow r) =>
@@ -907,6 +931,13 @@ internal sealed class MonitorsMenu
                 _pane.Notice(said);
             }
         }
+    }
+
+    // An input's name typed on the input row under the page (2026-12-11): null for Esc, "" (or blanks) for an empty line, which clears the name.
+    private async Task<string?> ReadNameAsync(MenuPage page, int row, string initial, CancellationToken cancellationToken)
+    {
+        var result = await _pane.EditAsync(page with { Hint = MonitorText.EditKeys, Buttons = null }, row, _line, initial, allowEmpty: true, cancellationToken).ConfigureAwait(false);
+        return result is InputResult.Submitted { Text: var text } ? text : null;
     }
 
     // A line typed on the input row under the page, the row marked; null for Esc or nothing typed.

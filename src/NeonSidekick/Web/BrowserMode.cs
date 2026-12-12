@@ -19,7 +19,7 @@ public enum FetchEngine
 /// <summary>
 /// The setting <c>Web browser mode</c>: the three words the operator picks from (<c>auto</c>,
 /// <c>http</c>, <c>browser</c>) and their mapping to <see cref="FetchEngine"/>, the
-/// <see cref="Llm.LlmScanMode"/> shape. <see cref="Resolve"/> is the one place the saved string
+/// <see cref="Llm.CompactType"/> shape. <see cref="Resolve"/> is the one place the saved string
 /// becomes the enum: a hand-edited value that is none of them falls back to <see cref="Default"/>
 /// with a warning.
 /// </summary>

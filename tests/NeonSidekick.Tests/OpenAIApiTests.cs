@@ -530,16 +530,16 @@ public class OpenAIApiTests
             .Map("https://api.openai.com/v1/models", HttpStatusCode.OK, ModelsList);
         using var session = Session(stub, []);
 
-        var off = await session.ProbeServersAsync(new AppSettingsData { OpenAIApiKey = "sk-openai-test", LlmScanMode = "local" }, null, CancellationToken.None);
+        var off = await session.ProbeServersAsync(new AppSettingsData { OpenAIApiKey = "sk-openai-test", LlmServers = LocalServers.At(1234) }, null, CancellationToken.None);
         Assert.Equal(["LM Studio"], off.Select(s => s.Name));
 
-        var keyless = await session.ProbeServersAsync(new AppSettingsData { OpenAIApi = true, LlmScanMode = "local" }, null, CancellationToken.None);
+        var keyless = await session.ProbeServersAsync(new AppSettingsData { OpenAIApi = true, LlmServers = LocalServers.At(1234) }, null, CancellationToken.None);
         Assert.Equal(["LM Studio"], keyless.Select(s => s.Name));
 
-        var both = await session.ProbeServersAsync(new AppSettingsData { OpenAIApi = true, OpenAIApiKey = "sk-openai-test", AnthropicApi = true, AnthropicApiKey = "sk-ant-test", LlmScanMode = "local" }, null, CancellationToken.None);
+        var both = await session.ProbeServersAsync(new AppSettingsData { OpenAIApi = true, OpenAIApiKey = "sk-openai-test", AnthropicApi = true, AnthropicApiKey = "sk-ant-test", LlmServers = LocalServers.At(1234) }, null, CancellationToken.None);
         Assert.Equal(["LM Studio", ClaudeApi.ServerName, OpenAIApi.ServerName], both.Select(s => s.Name));
 
-        var alone = await session.ProbeServersAsync(new AppSettingsData { OpenAIApi = true, OpenAIApiKey = "sk-openai-test", LlmScanMode = "disabled" }, null, CancellationToken.None);
+        var alone = await session.ProbeServersAsync(new AppSettingsData { OpenAIApi = true, OpenAIApiKey = "sk-openai-test" }, null, CancellationToken.None);
         Assert.Equal(["gpt-6.1-sol", "gpt-5.6-sol", "o4-mini", "gpt-4o"], Assert.Single(alone).Result.ModelIds);
     }
 
@@ -565,7 +565,7 @@ public class OpenAIApiTests
         var endpoints = new List<LlmEndpoint>();
         using var session = Session(stub, endpoints);
 
-        Assert.True(await session.ConnectAsync(new AppSettingsData { OpenAIApiKey = "sk-openai-test", LlmUrl = "https://api.openai.com/v1", LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { OpenAIApiKey = "sk-openai-test", LlmUrl = "https://api.openai.com/v1", LlmServers = LocalServers.All }, CancellationToken.None));
 
         Assert.Equal("http://127.0.0.1:1234/v1", Assert.Single(endpoints).BaseUrl.AbsoluteUri);
         Assert.DoesNotContain(stub.Requests, r => r.Uri.Host == OpenAIApi.Host);

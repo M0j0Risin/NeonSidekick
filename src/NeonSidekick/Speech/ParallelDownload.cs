@@ -40,7 +40,7 @@ internal sealed class ParallelDownload
     /// <summary>Tries in a row a part may fail without adding a byte before the download gives up.</summary>
     public const int MaxAttempts = 3;
 
-    private const int CopyBufferBytes = 64 * 1024;
+    private const int CopyBufferBytes = ModelStore.CopyBufferBytes;   // 1 MiB since 2026-12-11 (64 KiB until then)
     private const int JoinBufferBytes = 1 << 20;
     private const string PartMarker = ".partial.";
     private const string OfMarker = "-of-";
@@ -51,12 +51,15 @@ internal sealed class ParallelDownload
     private readonly Uri _url;
     private readonly string _path;
     private readonly long _size;
+    private readonly TimeProvider _time;
 
     /// <param name="path">The file's final path; the parts and the <c>.partial</c> sit beside it.</param>
     /// <param name="size">The file's exact size (a pinned spec's).</param>
     /// <param name="count">How many parts; never more than there are bytes.</param>
-    public ParallelDownload(HttpClient http, string category, string display, Uri url, string path, long size, int count)
+    /// <param name="time">The clock the progress is gated by (<see cref="Downloads.ProgressGate"/>, 2026-12-11); the system's by default.</param>
+    public ParallelDownload(HttpClient http, string category, string display, Uri url, string path, long size, int count, TimeProvider? time = null)
     {
+        _time = time ?? TimeProvider.System;
         ArgumentOutOfRangeException.ThrowIfLessThan(size, 1);
         _http = http;
         _category = category;
@@ -150,18 +153,28 @@ internal sealed class ParallelDownload
                 continue;
             }
 
-            string rest = name[prefix.Length..];
-            int of = rest.IndexOf(OfMarker, StringComparison.Ordinal);
-            if (of > 0
-                && int.TryParse(rest.AsSpan(0, of), NumberStyles.None, CultureInfo.InvariantCulture, out int index)
-                && int.TryParse(rest.AsSpan(of + OfMarker.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int count)
-                && index < count)
+            if (PartNumbers(name.AsSpan(prefix.Length)) is var (index, count))
             {
                 found.Add((file, index, count));
             }
         }
 
         return found;
+    }
+
+    /// <summary>
+    /// A part's index and count from what follows <c>.partial.</c> in its name (<c>3-of-8</c>), null for anything else. Shared with the
+    /// <c>/downloads</c> scan (2026-12-11), which reads a folder once and matches its parts in memory. Pure.
+    /// </summary>
+    internal static (int Index, int Count)? PartNumbers(ReadOnlySpan<char> rest)
+    {
+        int of = rest.IndexOf(OfMarker, StringComparison.Ordinal);
+        return of > 0
+            && int.TryParse(rest[..of], NumberStyles.None, CultureInfo.InvariantCulture, out int index)
+            && int.TryParse(rest[(of + OfMarker.Length)..], NumberStyles.None, CultureInfo.InvariantCulture, out int count)
+            && index < count
+            ? (index, count)
+            : null;
     }
 
     /// <summary>
@@ -172,8 +185,8 @@ internal sealed class ParallelDownload
     {
         string partial = ModelStore.PartialPath(_path);
         bool joining = File.Exists(partial) && !File.Exists(PartPath(0));
-        var reporter = new Reporter(progress, _size, HeldBytes());
-        reporter.Add(0);
+        var reporter = new Reporter(progress, _size, HeldBytes(), new Downloads.ProgressGate(_time));
+        reporter.Flush();   // what's held at the start, outside the gate: the first read's report is still due
         if (!joining)
         {
             long held = reporter.Received;
@@ -182,7 +195,16 @@ internal sealed class ParallelDownload
                 : string.Create(CultureInfo.InvariantCulture, $"Downloading {_display} from {_url} over {Count} connections to {PartPath(_path, 0, Count)}…"));
 
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var outcomes = await Task.WhenAll(Enumerable.Range(0, Count).Select(i => FetchPartAsync(i, reporter, linked))).ConfigureAwait(false);
+            ParallelOutcome[] outcomes;
+            try
+            {
+                outcomes = await Task.WhenAll(Enumerable.Range(0, Count).Select(i => FetchPartAsync(i, reporter, linked))).ConfigureAwait(false);
+            }
+            finally
+            {
+                reporter.Flush();   // the parts' real count, whatever ended them (the reports between are gated, 2026-12-11)
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             if (outcomes.FirstOrDefault(o => o.RangesIgnored) is { RangesIgnored: true } ignored)
             {
@@ -344,7 +366,10 @@ internal sealed class ParallelDownload
 
     /// <summary>
     /// Joins the whole parts into <see cref="ModelStore.PartialPath"/>: part 0 renamed, the rest appended in order, each flushed to
-    /// disk and then deleted, so a join cut short leaves a <c>.partial</c> and the parts still to append. Parts that are missing or
+    /// the OS and then deleted, so a join cut short leaves a <c>.partial</c> and the parts still to append; one flush to the drive at
+    /// the end (2026-12-11: a device flush per part stalled the volume's other I/O, the app's own included). A power cut mid-join can
+    /// leave bytes the drive never wrote, which the pinned checksum then refuses (a parallel download is always pinned), and the file
+    /// downloads again. Parts that are missing or
     /// the wrong size, or a <c>.partial</c> shorter than the join reached, are deleted with it: the next run starts over.
     /// </summary>
     private async Task<ParallelOutcome> JoinAsync(CancellationToken cancellationToken)
@@ -398,16 +423,21 @@ internal sealed class ParallelDownload
                     await source.CopyToAsync(target, JoinBufferBytes, cancellationToken).ConfigureAwait(false);
                 }
 
-                target.Flush(flushToDisk: true);
+                target.Flush(flushToDisk: false);   // to the OS before the part goes: a process crash loses nothing
                 File.Delete(PartPath(i));
             }
+
+            target.Flush(flushToDisk: true);
         }
 
         return ParallelOutcome.Done;
     }
 
-    /// <summary>The parts' bytes as one count, reported under a lock: the progress behind it is not thread-safe.</summary>
-    private sealed class Reporter(IProgress<(long Received, long? Total)>? progress, long total, long start)
+    /// <summary>
+    /// The parts' bytes as one count, reported under a lock: the progress behind it is not thread-safe. Reported at most every 100 ms
+    /// (<paramref name="due"/>, 2026-12-11), a part taken back (a negative add) at once, and <see cref="Flush"/> after the parts end.
+    /// </summary>
+    private sealed class Reporter(IProgress<(long Received, long? Total)>? progress, long total, long start, Downloads.ProgressGate due)
     {
         private readonly Lock _gate = new();
 
@@ -418,6 +448,18 @@ internal sealed class ParallelDownload
             lock (_gate)
             {
                 Received = Math.Max(0, Received + bytes);
+                if (bytes < 0 || due.Due(Received, total))
+                {
+                    progress?.Report((Received, total));
+                }
+            }
+        }
+
+        /// <summary>The count as it stands, reported whatever the gate says.</summary>
+        public void Flush()
+        {
+            lock (_gate)
+            {
                 progress?.Report((Received, total));
             }
         }

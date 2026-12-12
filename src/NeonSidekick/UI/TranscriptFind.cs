@@ -156,7 +156,7 @@ public sealed class TranscriptFind
                 {
                     // Two off the pane within the interval close it, as every pane's do (2026-10-14, the user's ask: only the × did), on the
                     // same part, the dismiss kept for the screen's close-or-switch.
-                    if (_clicks.Second(_pane.OutsideKey(outside.X, outside.Y)))
+                    if (_clicks.Second(_pane.OutsideKey(outside.X, outside.Y), outside.At))
                     {
                         _pane.Dismiss(outside.X, outside.Y);
                         return;

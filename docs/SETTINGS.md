@@ -66,7 +66,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 | Setting | What it does | Default |
 |---|---|---|
-| LLM URL | The server in use: a self-hosted URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`. Enter opens the `/server` picker. Empty: the app scans, then you pick at startup. | empty |
+| LLM URL | The server in use: a self-hosted URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`. Enter opens the `/server` picker. Empty: the app asks your saved servers, then you pick at startup. | empty |
 | LLM model | The model id; empty takes the first the server lists. `/model` picks one. | empty (first listed) |
 | LLM reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). On llama.cpp, a level the model's template refuses goes out as the nearest it takes. | `none` |
 | LLM one local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
@@ -250,12 +250,10 @@ Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama
 
 | Setting | What it does | Default |
 |---|---|---|
-| LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
-| LLM servers | Your saved servers: URL, an optional name shown in `/server`, and an optional key, saved encrypted (Keychain on a Mac). A server you use joins; a 401 asks for its key once, at the start too. Changing an address to another host drops its key. Removing the server in use clears *LLM URL* and *LLM model*; one a scan finds again rejoins keyless. | none |
+| LLM servers | Your saved servers: URL, an optional name shown in `/server`, and an optional key, saved encrypted (Keychain on a Mac). Its scan rows add what answers on localhost, the local network, or both; nothing scans on its own. A server you use joins; a 401 asks for its key once, at the start too. Changing an address to another host drops its key. Removing the server in use clears *LLM URL* and *LLM model*; one a scan finds again rejoins keyless. | none |
 | LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
 | LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (llama.cpp's exact count; other servers fall back to `chars` on their own), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
 | LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
-| LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; only the Hugging Face API key goes with it. | off |
 | LLM sampling cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer) to a local server (embedded, Docker or llama.cpp): thinking or no thinking, by `/reasoning`. Your own values win. | on |
 
 #### Sampling per model
@@ -271,7 +269,7 @@ Until you set something, sampling is left to the server and the model.
   4. `*`'s Both
   5. the model card's values for the mode, while *LLM sampling cards* is on and the server is local (embedded, Docker or llama.cpp)
 * A blank row shows dim what would be sent and where from (`(from Both)`, `(from *)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
-* **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Gemma 4, Muse Glimmer and HauhauCS's Balanced builds are known. *apply card values* copies the card into Thinking and No thinking (Hugging Face's values into Both), asking first when it replaces yours.
+* **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Gemma 4, Muse Glimmer and HauhauCS's Balanced builds are known. *apply card values* copies the card into Thinking and No thinking, asking first when it replaces yours.
 * **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off `*` lends nothing, and your values are kept.
 
 | Field | Accepts | Sent as | Servers that honor it |
@@ -829,7 +827,7 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | Setting | What it does | Default |
 |---|---|---|
 | Hugging Face tools | Offers the [Hugging Face tools](TOOLS.md#hugging-face): search models, list a repo's quants with what fits this PC, read a model card. Read-only; `/hf` works either way. | off |
-| Hugging Face API key | A read-only access token (huggingface.co › Settings › Access Tokens): raises the rate limit and opens gated repos to `/hf`, the tools and `/sampling`. Sent only to huggingface.co; saved encrypted. | empty |
+| Hugging Face API key | A read-only access token (huggingface.co › Settings › Access Tokens): raises the rate limit and opens gated repos to `/hf` and the tools. Sent only to huggingface.co; saved encrypted. | empty |
 
 ### Admin
 

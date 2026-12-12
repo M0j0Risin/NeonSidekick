@@ -173,8 +173,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("· " + AdvisorServer.Scan + " · llama", output);
-        Assert.DoesNotContain("· " + AdvisorServer.Scan + " · " + AdvisorServer.DefaultModel, output);
+        Assert.Contains("· " + AdvisorServer.Saved + " · llama", output);
+        Assert.DoesNotContain("· " + AdvisorServer.Saved + " · " + AdvisorServer.DefaultModel, output);
     }
 
     // ── /advisor list (2026-11-23, the user's ask) ──────────────────────────

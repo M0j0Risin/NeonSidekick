@@ -36,7 +36,7 @@ public enum SettingsField
     /// <summary>
     /// A manager row: the saved LLM servers (<see cref="Settings.AppSettingsData.LlmServers"/>, 2026-12-09, the twinkling-stream plan's Item #6, the
     /// user's ask), in place of the single <c>LLM API key</c> row, and in its place in the enum (the flat menu's rows follow the enum; no code
-    /// persists a field's number). Local › Self-hosted › Connection under the scan mode; Enter opens the list
+    /// persists a field's number). Local › Self-hosted › Connection, first since 2026-12-11 (the scan setting above it retired); Enter opens the list
     /// (<see cref="SettingsMenu.EditLlmServersAsync"/>). A reconnect row (a key changed for the server in use).
     /// </summary>
     LlmServers,
@@ -112,9 +112,6 @@ public enum SettingsField
 
     /// <summary>Whether the thinking spinner reads a random <see cref="ThinkingVerbs"/> entry (<see cref="Settings.AppSettingsData.LlmUseFunVerbs"/>). Labelled <c>LLM use fun verbs</c> since 2026-09-15 (the member and the JSON key keep their name so a saved profile still loads); the LLM tab's last row (the LLM tab's until 2026-10-10), alone as the cosmetic one (2026-10-01, the user's call); no reconnect (read at each spinner start).</summary>
     LlmUseFunVerbs,
-
-    /// <summary>A picker over <see cref="Llm.LlmScanMode.Names"/>: where a blank URL's discovery looks, or <c>disabled</c> for no scan at all (2026-09-15). The Http tab's first row (2026-10-10, the user's call: only an OpenAI-compatible server is found by a scan; the LLM tab's first, above <see cref="LlmUrl"/>, until then); no reconnect (read at each scan).</summary>
-    LlmScanMode,
 
     /// <summary>Whether a turn offers <c>web_search</c> / <c>web_fetch</c> (<see cref="Settings.AppSettingsData.WebTools"/>). The Web tab's first row; a toggle, no reconnect (read at each turn).</summary>
     WebTools,
@@ -480,9 +477,6 @@ public enum SettingsField
 
     /// <summary>A door: the models with sampling overrides (<see cref="Settings.AppSettingsData.LlmSampling"/>); Enter opens the <c>/sampling</c> pane (<see cref="SettingsMenu.SamplingPane"/>). The Http tab's sampling run, first (2026-10-10, the user's call: no sampling goes to the Anthropic API, the OpenAI API or the Claude Code server; the LLM tab's row under <see cref="LlmReasoningEstimate"/> from 2026-10-01, the last row from 2026-09-28, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
     LlmSampling,
-
-    /// <summary>A toggle: whether the <c>/sampling</c> pane reads a model's defaults from its Hugging Face card when the server says nothing (<see cref="Settings.AppSettingsData.LlmSamplingFromHuggingFace"/>). The Http tab, under LLM sampling (2026-09-28, the user's call; the LLM tab until 2026-10-10); no reconnect (read when the pane opens). Last in the enum, as every newcomer.</summary>
-    LlmSamplingFromHuggingFace,
 
     /// <summary>A toggle: whether a turn offers the Home Assistant tools (<see cref="Settings.AppSettingsData.HomeAssistantTools"/>). The Home Assistant tab of <c>/tools</c>' first row (2026-09-28); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
     HomeAssistantTools,
@@ -1458,7 +1452,7 @@ public enum SettingsField
     /// <summary>
     /// A toggle: whether a model the card table knows gets its card's sampling for the mode in force
     /// (<see cref="Settings.AppSettingsData.LlmSamplingCards"/>, 2026-12-07, the user's pick). Local › Self-hosted under Sampling, after
-    /// <see cref="LlmSamplingFromHuggingFace"/>; no reconnect (the settings pass resolves the sampling again). Last in the enum, as every newcomer.
+    /// <see cref="LlmSampling"/> (the Hugging Face sampling switch between them was retired 2026-12-11); no reconnect (the settings pass resolves the sampling again). Last in the enum, as every newcomer.
     /// </summary>
     LlmSamplingCards,
 
@@ -1546,8 +1540,8 @@ public enum SettingsTab
     Embedded,
 
     /// <summary>
-    /// The LLM rows only an OpenAI-compatible HTTP server reads (2026-10-10, the user's call, out of the LLM tab): the scan mode and the
-    /// key, the thinking sent back and the reasoning estimate, the <c>/sampling</c> door and its Hugging Face switch. A local or LAN
+    /// The LLM rows only an OpenAI-compatible HTTP server reads (2026-10-10, the user's call, out of the LLM tab): the saved servers (the
+    /// scan setting first until 2026-12-11) and their keys, the thinking sent back and the reasoning estimate, the <c>/sampling</c> door and the cards' switch. A local or LAN
     /// server reads them, and the embedded LLM and Docker's containers, which are such servers too; the Anthropic API, the OpenAI API
     /// and the Claude Code server have clients of their own that never do. "Http", not "Local" (the user's pick) until 2026-12-04, then
     /// "Self-hosted" (the user's pick: the servers you run). Right after <see cref="Llm"/>, ahead of <see cref="Embedded"/> (later on
@@ -2037,8 +2031,8 @@ internal sealed partial class SettingsMenu
     /// the context (its length, the mid-turn usage, the max turns, the auto-compact share ahead of the compact rows it times, then
     /// <see cref="SettingsField.LlmToolCompactType"/>, still under the offer-tools switch as the user ordered on 2026-09-15), and the
     /// pictures and fun verbs last; Http holds what only an OpenAI-compatible HTTP server reads, in the order they had there — the
-    /// connection (the scan mode, where a blank URL looks; the key), the thinking (the preserve and estimate rows), the sampling door
-    /// and its Hugging Face switch; TTS is spelled out (the user's order, 2026-09-16): the switch, the
+    /// connection (the saved servers, with their keys), the thinking (the preserve and estimate rows), the sampling door
+    /// and the cards' switch; TTS is spelled out (the user's order, 2026-09-16): the switch, the
     /// source, the server's URL, the preview toggle (no reconnect), then the voice preset (2026-09-27, just above the voice), the voices, the mix and the speed; STT was the <see cref="IsVoiceField"/>
     /// fields in enum order, <see cref="SettingsField.SttDestination"/> (2026-10-02, no reconnect, so not a voice field) under the first, the switch; Sessions (2026-09-18, last that morning, second since) is the
     /// logging switch, the retention days, the naming mode, the show-name picker under it (later that day), the tool switch and the search cap (the user's order, 2026-09-18);
@@ -2091,9 +2085,9 @@ internal sealed partial class SettingsMenu
          SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers,
          SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
         // Self-hosted, back ahead of Embedded (later on 2026-12-04, the user's change of mind); after it again since 2026-12-06 (the user's ask: Local's Embedded first).
-        [SettingsField.LlmScanMode, SettingsField.LlmServers,
+        [SettingsField.LlmServers,
          SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
-         SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace, SettingsField.LlmSamplingCards],
+         SettingsField.LlmSampling, SettingsField.LlmSamplingCards],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
         [SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
          SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching],
@@ -2210,7 +2204,7 @@ internal sealed partial class SettingsMenu
         // and the Skill editor switch (skill_editor in ToolsDisabled) under one Skills heading since 2026-12-02 (the user's ask), when Reflection
         // auto-run went back to /skills' Reflection tab.
         [SettingsField.AgentSkills, SettingsField.SkillEditor],
-        // Hugging Face (2026-12-05, the user's ask): on Apps after Obsidian, the tools' switch and the key /hf, the tools and /sampling send.
+        // Hugging Face (2026-12-05, the user's ask): on Apps after Obsidian, the tools' switch and the key /hf and the tools send.
         [SettingsField.HuggingFaceTools, SettingsField.HuggingFaceApiKey],
     ];
 
@@ -2638,7 +2632,7 @@ internal sealed partial class SettingsMenu
             // A self-hosted row (2026-12-09, Item #6): the probe's whole detail, then whether a key is set and whether it's saved; no second model count.
             var entry = SelfHostedServers.Find(saved, server.BaseUrl);
             string key = string.IsNullOrWhiteSpace(entry?.ApiKey) ? LlmServerText.NoKey : LlmServerText.KeySet;
-            return new MenuFooter(server.Name + " · " + server.BaseUrl, server.Result.Detail + " · " + key + " · " + (entry is null ? LlmServerText.FoundByScan : LlmServerText.Saved));
+            return new MenuFooter(server.Name + " · " + server.BaseUrl, server.Result.Detail + " · " + key + " · " + (entry is null ? LlmServerText.NotSaved : LlmServerText.Saved));
         }
 
         var ids = server.Result.ModelIds;
@@ -2823,7 +2817,7 @@ internal sealed partial class SettingsMenu
 
     public static bool IsToggle(SettingsField field) =>
         field is SettingsField.TtsOutput or SettingsField.SttInput or SettingsField.SttWake or SettingsField.SttInterrupt
-            or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.TranscriptCommandOutput or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingFromHuggingFace or SettingsField.LlmSamplingCards
+            or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.TranscriptCommandOutput or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingCards
             or SettingsField.WebTools or SettingsField.TtsVoicePreview or SettingsField.FileTools or SettingsField.AskUser or SettingsField.AskRepeatGuard
             or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.GlobalCommands or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
             or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor
@@ -2975,7 +2969,6 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmPreserveThinking => "LLM preserve thinking",
         SettingsField.LlmReasoningEstimate => "LLM reasoning estimate",
         SettingsField.LlmSampling => "LLM sampling",
-        SettingsField.LlmSamplingFromHuggingFace => "LLM sampling from Hugging Face",
         SettingsField.LlmSamplingCards => "LLM sampling cards",
         SettingsField.SessionSaveThinking => "Session save thinking",
         SettingsField.ClaudeCodeExecutable => "Claude Code executable",
@@ -2990,7 +2983,6 @@ internal sealed partial class SettingsMenu
         SettingsField.AdvisorThreadPairs => "Advisor thread length",
         SettingsField.AdvisorEmbedded => "Advisor embedded mode",
         SettingsField.AdvisorConfirm => "Advisor confirm",
-        SettingsField.LlmScanMode => "LLM server scan mode",
         SettingsField.WebTools => "Web tools",
         SettingsField.GitLibTools => "GitLib tools",
         SettingsField.GitLibDiffMaxLines => "GitLib diff max lines",
@@ -3139,7 +3131,7 @@ internal sealed partial class SettingsMenu
         SettingsField.WebMetasearchEngines => "Web metasearch engines",
         SettingsField.WebMetasearchSafeSearch => "Web metasearch safe search",
         SettingsField.WebMetasearchBraveApiKey => "Web metasearch Brave API key",   // the user's name (2026-11-07): "Web Brave Search API key" until then
-        SettingsField.HuggingFaceTools => "Hugging Face tools",   // the brand's two words, as "LLM sampling from Hugging Face" (2026-12-05)
+        SettingsField.HuggingFaceTools => "Hugging Face tools",   // the brand's two words, as "Hugging Face API key" (2026-12-05)
         SettingsField.HuggingFaceApiKey => "Hugging Face API key",
         SettingsField.WebSearchMaxResults => "Web search max results",
         SettingsField.WebDownloadMaxMegabytes => "Web download max (MB)",
@@ -3282,16 +3274,10 @@ internal sealed partial class SettingsMenu
     };
 
     /// <summary>
-    /// How the menu shows an empty <see cref="AppSettingsData.LlmUrl"/>: where discovery will look,
-    /// per the scan mode (<see cref="SettingsField.LlmScanMode"/>). Pinned.
+    /// How the menu shows an empty <see cref="AppSettingsData.LlmUrl"/>: where a connect will look — the saved servers (2026-12-11; one word per
+    /// scan setting until it was retired). Pinned.
     /// </summary>
-    public static string BlankUrlLabel(ScanScope scope) => scope switch
-    {
-        ScanScope.Disabled => "(not set; scan off)",
-        ScanScope.Remote => "(scan the local network)",
-        ScanScope.Both => "(probe local ports and the network)",
-        _ => "(probe local ports)",
-    };
+    public const string BlankUrlLabel = "(not set; your saved servers)";
 
     /// <summary>
     /// The saved value as the menu shows it; the API key is masked. <paramref name="profileDirectory"/>
@@ -3306,7 +3292,7 @@ internal sealed partial class SettingsMenu
         ArgumentNullException.ThrowIfNull(profileDirectory);
         return field switch
         {
-            SettingsField.LlmUrl => string.IsNullOrWhiteSpace(data.LlmUrl) ? BlankUrlLabel(ScanScopeOf(data)) : NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(data.LlmUrl) ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.UrlDisplay
+            SettingsField.LlmUrl => string.IsNullOrWhiteSpace(data.LlmUrl) ? BlankUrlLabel : NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(data.LlmUrl) ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.UrlDisplay
                 : NeonSidekick.Docker.DockerEndpoint.ContainerOf(data.LlmUrl) is { } container ? NeonSidekick.Docker.DockerServerText.UrlDisplay(container)
                 : SelfHostedUrlValue(data) ?? data.LlmUrl,
             SettingsField.LlmModel => string.IsNullOrWhiteSpace(data.LlmModel) ? "(first listed)" : data.LlmModel,
@@ -3395,7 +3381,6 @@ internal sealed partial class SettingsMenu
             SettingsField.LlmPreserveThinking => OnOff(data.LlmPreserveThinking),
             SettingsField.LlmReasoningEstimate => data.LlmReasoningEstimate,
             SettingsField.LlmSampling => SamplingText.Summary(data.LlmSampling),
-            SettingsField.LlmSamplingFromHuggingFace => OnOff(data.LlmSamplingFromHuggingFace),
             SettingsField.LlmSamplingCards => OnOff(data.LlmSamplingCards),
             SettingsField.SessionSaveThinking => OnOff(data.SessionSaveThinking),
             SettingsField.ClaudeCodeExecutable => string.IsNullOrWhiteSpace(data.ClaudeCodeExecutable) ? ClaudeAutoLabel : data.ClaudeCodeExecutable,
@@ -3435,7 +3420,6 @@ internal sealed partial class SettingsMenu
             SettingsField.EmbeddedDrafter => OnOff(data.EmbeddedDrafter),
             SettingsField.EmbeddedKvCache => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvSettingValue(data.EmbeddedKvCache, data.EmbeddedFitContext),
             SettingsField.EmbeddedWarmup => OnOff(data.EmbeddedWarmup),
-            SettingsField.LlmScanMode => data.LlmScanMode,
             SettingsField.TtsSource => data.TtsSource,
             SettingsField.WebTools => OnOff(data.WebTools),
             SettingsField.GitLibTools => OnOff(data.GitLibTools),
@@ -4776,13 +4760,6 @@ internal sealed partial class SettingsMenu
     public static string SearchMethodLabel(string name) =>
         Markup.Escape(name.PadRight(11)) + Theme.DimMarkup(Web.SearchMethod.Describe(name));
 
-    /// <summary>The saved scan mode as a scope for the row labels — silently the default on a hand-edited value (<see cref="Llm.LlmScanMode.Resolve"/> warns where the scan happens).</summary>
-    private static ScanScope ScanScopeOf(AppSettingsData data)
-    {
-        Llm.LlmScanMode.TryParse(data.LlmScanMode, out var scope);
-        return scope;
-    }
-
     /// <summary>One row of the reasoning picker: the level and its hint. Pinned.</summary>
     public static string ReasoningLabel(string level) =>
         Markup.Escape(level.PadRight(8)) + Theme.DimMarkup(Llm.ReasoningLevel.Describe(level));
@@ -4841,10 +4818,6 @@ internal sealed partial class SettingsMenu
     /// <summary>One row of the file-browser-mode picker: the mode and its hint, padded to twelve (<c>show-hidden</c> is eleven). Pinned.</summary>
     public static string FileBrowserModeLabel(string name) =>
         Markup.Escape(name.PadRight(12)) + Theme.DimMarkup(Files.FileBrowserMode.Describe(name));
-
-    /// <summary>One row of the scan-mode picker: the mode and its hint, padded to six (<c>local</c> is five, since 2026-10-13). Pinned.</summary>
-    public static string LlmScanModeLabel(string name) =>
-        Markup.Escape(name.PadRight(6)) + Theme.DimMarkup(Llm.LlmScanMode.Describe(name));
 
     /// <summary>One row of the TTS-source picker: the source and its hint, padded to eleven (<c>in-process</c> is ten). Pinned.</summary>
     public static string TtsSourceLabel(string name) =>
@@ -6029,7 +6002,7 @@ internal sealed partial class SettingsMenu
 
         if (dockerOffered && title == ServerTitle && lead is null && kind != ServerListKind.Embedded && _pane.Enabled)
         {
-            // 🐳 Manage containers… ending the Docker section (2026-12-10, the user's ask), while Docker servers are on (the caller says), with no
+            // 🐳 Manage LLM containers… ending the Docker section (2026-12-10, the user's ask), while Docker servers are on (the caller says), with no
             // container chosen too (a note over it then). Last, as above.
             servers = [.. servers, ManageContainersRow];
         }
@@ -6264,7 +6237,7 @@ internal sealed partial class SettingsMenu
                     catalogActions.Clear();
                 }
 
-                // 🐳 Manage containers… a group of its own after Docker's rows (2026-12-10), as the catalog's after Embedded's: with no container
+                // 🐳 Manage LLM containers… a group of its own after Docker's rows (2026-12-10), as the catalog's after Embedded's: with no container
                 // chosen, the Docker heading over a dim note and the row; a typed filter matching no container drops both.
                 var containerActions = groups[3].Where(i => ReferenceEquals(servers[i], ManageContainersRow)).ToList();
                 groups[3].RemoveAll(i => ReferenceEquals(servers[i], ManageContainersRow));
@@ -6463,7 +6436,7 @@ internal sealed partial class SettingsMenu
         bool Matches(LlmServer server) =>
             // 📦 Manage catalog… (2026-12-10): hidden by a typed filter only when no embedded model matches it.
             ReferenceEquals(server, ManageCatalogRow) ? text.Length == 0 || servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl) && ServerMatches(text, s))
-            // 🐳 Manage containers… (2026-12-10): likewise, by the containers.
+            // 🐳 Manage LLM containers… (2026-12-10): likewise, by the containers.
             : ReferenceEquals(server, ManageContainersRow) ? text.Length == 0 || servers.Any(s => NeonSidekick.Docker.DockerEndpoint.IsDocker(s.BaseUrl) && ServerMatches(text, s))
             // The action row (2026-12-09, Item #6): hidden by a typed filter only when no self-hosted server matches it.
             : IsServerActionRow(server) ? text.Length == 0 || servers.Any(s => !IsPlaceholderRow(s) && ServerSection(s) == 1 && ServerMatches(text, s))
@@ -7028,11 +7001,6 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.LlmToolCompactType)
         {
             return await PickToolCompactTypeAsync(saved, cancellationToken).ConfigureAwait(false);
-        }
-
-        if (field == SettingsField.LlmScanMode)
-        {
-            return await PickLlmScanModeAsync(saved, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.TtsSource)
@@ -10005,7 +9973,6 @@ internal sealed partial class SettingsMenu
             SettingsField.LlmShowThinking => data.LlmShowThinking,
             SettingsField.TranscriptCommandOutput => data.TranscriptCommandOutput,
             SettingsField.LlmPreserveThinking => data.LlmPreserveThinking,
-            SettingsField.LlmSamplingFromHuggingFace => data.LlmSamplingFromHuggingFace,
             SettingsField.LlmSamplingCards => data.LlmSamplingCards,
             SettingsField.SessionSaveThinking => data.SessionSaveThinking,
             SettingsField.WebTools => data.WebTools,
@@ -10164,7 +10131,6 @@ internal sealed partial class SettingsMenu
             case SettingsField.LlmShowThinking: data.LlmShowThinking = on; break;
             case SettingsField.TranscriptCommandOutput: data.TranscriptCommandOutput = on; break;
             case SettingsField.LlmPreserveThinking: data.LlmPreserveThinking = on; break;
-            case SettingsField.LlmSamplingFromHuggingFace: data.LlmSamplingFromHuggingFace = on; break;
             case SettingsField.LlmSamplingCards: data.LlmSamplingCards = on; break;
             case SettingsField.SessionSaveThinking: data.SessionSaveThinking = on; break;
             case SettingsField.WebTools: data.WebTools = on; break;
@@ -10333,7 +10299,6 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmShowThinking => on ? "thinking shown in chat" : "thinking not shown in chat",
         SettingsField.TranscriptCommandOutput => on ? "a running command's output shown in chat" : "a running command's output not shown in chat",
         SettingsField.LlmPreserveThinking => on ? "every turn's thinking goes back to the server" : "only the current turn's thinking goes back to the server",
-        SettingsField.LlmSamplingFromHuggingFace => on ? "the model card's defaults when the server names none (huggingface.co)" : "only the server's own defaults, nothing fetched",
         SettingsField.LlmSamplingCards => on ? "a known model's card values by mode, under your own; local servers only" : "no card values sent",
         SettingsField.SessionSaveThinking => on ? "thinking is saved with the session" : "thinking is not saved with the session",
         SettingsField.TtsOutput => on ? "replies are read aloud" : "replies are text only",
@@ -11020,21 +10985,6 @@ internal sealed partial class SettingsMenu
     /// <summary>The install row: <c>Install (download 5.2 GB + llama.cpp runtime 577 MB)</c>, the files not yet on disk (<paramref name="download"/>). Pinned.</summary>
     public static string InstallRow(NeonSidekick.EmbeddedLlm.EmbeddedModel model, long runtimeBytes, long? download = null) =>
         NeonSidekick.EmbeddedLlm.EmbeddedLlmText.InstallAndUseRow(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.InstallCost(model, runtimeBytes, download));   // "Install and use" since 2026-12-09 (Item #19)
-
-    /// <summary>The scan-mode picker under the settings list: one <see cref="LlmScanModeLabel"/> row per <see cref="Llm.LlmScanMode.Names"/> entry, the saved one under the cursor.</summary>
-    private async Task<bool> PickLlmScanModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
-    {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.LlmScanMode)), Llm.LlmScanMode.Names.Select(LlmScanModeLabel).ToList(), PickKeys);
-        int? picked = await PickAsync(page, Array.IndexOf(Llm.LlmScanMode.Names, saved.LlmScanMode), cancellationToken).ConfigureAwait(false);
-        if (picked is not { } index)
-        {
-            return Unchanged();
-        }
-
-        string name = Llm.LlmScanMode.Names[index];
-        Apply(SettingsField.LlmScanMode, d => d.LlmScanMode = name);
-        return true;
-    }
 
     /// <summary>The browser-mode picker under the settings list: one <see cref="BrowserModeLabel"/> row per <see cref="Web.BrowserMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickBrowserModeAsync(AppSettingsData saved, CancellationToken cancellationToken)

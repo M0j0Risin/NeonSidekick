@@ -55,7 +55,7 @@ public static class DockerServerText
     /// <c>/server</c>'s row ending the Docker section (2026-12-10, the user's ask, as <c>⚙️ Manage servers…</c> ends Self-hosted and <c>📦 Manage
     /// catalog…</c> Embedded): opens <i>Docker server containers</i>. Pinned.
     /// </summary>
-    public const string ManageContainersRow = DockerText.Glyph + " Manage containers…";
+    public const string ManageContainersRow = DockerText.Glyph + " Manage LLM containers…";
 
     /// <summary>The <see cref="ManageContainersRow"/>'s band. Pinned.</summary>
     public const string ManageContainersBand = "Choose which Docker containers are LLM servers";

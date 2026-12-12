@@ -80,7 +80,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_NoModel_IsNoAssistantError_WithNoNotice()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; });
         WriteCustomCommand("review", ReviewFile);
         PushLine("/review x");
         PushLine("/exit");
@@ -176,7 +176,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task ALoop_WithNoModel_SaysSoOnce()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; });
         WriteCustomCommand("review", ReviewFile);
         PushLine("/loop 3 /review x");
         PushLine("/loop 3 hello");
@@ -273,7 +273,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_TheHelpLines_ListItUnderCustom()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.LlmScanMode = "off"; d.LlmUrl = ""; });
+        _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; });
         _console.Profile.Width = 400;
         WriteCustomCommand("review", ReviewFile);
         PushLine("/help");

@@ -22,47 +22,33 @@ internal sealed partial class LlmSession : IDisposable
     private const string Category = "App";
 
     /// <summary>
-    /// The screen's line when discovery under <paramref name="scope"/> found nothing — or, under
-    /// <see cref="ScanScope.Disabled"/>, when nothing was looked for. One line, what happened and then the ways out, with no
-    /// hint under it (2026-09-30, the user's call: the line and a hint beneath it said the same thing twice, and named an
-    /// environment variable a TUI user never sets). The ports stay: they say why a server elsewhere was not found. Headless
-    /// has its own (<see cref="HeadlessNoServerLine"/>). Pinned by tests.
+    /// The screen's line when no server is set and none is saved (2026-12-11: one line, no scope, since no connect scans; a scope each until then).
+    /// One line, what happened and then the ways out, with no hint under it (2026-09-30, the user's call: the line and a hint beneath it said the
+    /// same thing twice, and named an environment variable a TUI user never sets). Headless has its own (<see cref="HeadlessNoServerLine"/>).
+    /// Pinned by tests.
     /// </summary>
-    public static string NoServerLine(ScanScope scope) => scope switch
-    {
-        ScanScope.Disabled => "LLM: no server set. Set LLM URL in /settings (or /server <url>), or turn on LLM server scan mode.",
-        ScanScope.Remote => $"LLM: no server found on the local network (ports {LlmEndpointProbe.CandidatePortList}). Start one, or set LLM URL in /settings.",
-        ScanScope.Both => $"LLM: no server found on this machine or the local network (ports {LlmEndpointProbe.CandidatePortList}). Start one, or set LLM URL in /settings.",
-        _ => $"LLM: no server found on this machine (ports {LlmEndpointProbe.CandidatePortList}). Start one, or set LLM URL in /settings.",
-    };
+    public const string NoServerLine = "LLM: no server set. Set LLM URL in /settings (or /server <url>), or add or scan for one in LLM servers.";
 
     /// <summary>
     /// <see cref="NoServerLine"/> for a headless run (2026-09-30): the same shape, the ways out a scripted run has — <c>--url</c>
     /// and <see cref="EnvironmentOverrides.LlmUrlVariable"/>; there is no <c>/settings</c> to open. Pinned by tests.
     /// </summary>
-    public static string HeadlessNoServerLine(ScanScope scope) => scope switch
-    {
-        ScanScope.Disabled => $"LLM: no server set. Pass --url or set {EnvironmentOverrides.LlmUrlVariable}, or turn on LLM server scan mode in the profile.",
-        ScanScope.Remote => $"LLM: no server found on the local network (ports {LlmEndpointProbe.CandidatePortList}). Pass --url or set {EnvironmentOverrides.LlmUrlVariable}.",
-        ScanScope.Both => $"LLM: no server found on this machine or the local network (ports {LlmEndpointProbe.CandidatePortList}). Pass --url or set {EnvironmentOverrides.LlmUrlVariable}.",
-        _ => $"LLM: no server found on this machine (ports {LlmEndpointProbe.CandidatePortList}). Pass --url or set {EnvironmentOverrides.LlmUrlVariable}.",
-    };
+    public static readonly string HeadlessNoServerLine = $"LLM: no server set. Pass --url or set {EnvironmentOverrides.LlmUrlVariable}.";
 
     /// <summary>
     /// The screen's line when its server picker listed the installed embedded models alone and was closed with none picked
-    /// (2026-09-30, the user's report: ESC there read "no URL is set and LLM server scan mode is disabled", which named
+    /// (2026-09-30, the user's report: ESC there read that no URL was set and the scan was off, which named
     /// neither the cause nor the models on offer, and a hint under it said the same again). One line, no hint. Pinned.
     /// </summary>
     public const string NoServerPickedLine =
-        "LLM: no server picked; /server lists the installed embedded models again, or set LLM URL or LLM server scan mode in /settings.";
+        "LLM: no server picked; /server lists the installed embedded models again, or set LLM URL in /settings or add one in LLM servers.";
 
     /// <summary>
-    /// <see cref="NoServerLine"/> for <see cref="ScanScope.Disabled"/> when the embedded models are offered and none is downloaded
-    /// (2026-09-30): the embedded catalog is the third way out. The screen's alone; headless keeps its own line. One line, no hint
-    /// (later that day, the user's call). Pinned.
+    /// <see cref="NoServerLine"/> when the embedded models are offered and none is downloaded (2026-09-30): the embedded catalog is the third way
+    /// out. The screen's alone; headless keeps its own line. One line, no hint (later that day, the user's call). Pinned.
     /// </summary>
     public const string NoEmbeddedLine =
-        "LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set LLM URL, or turn on LLM server scan mode.";
+        "LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set LLM URL, or add one in LLM servers.";
 
     private readonly LlmEndpointProbe _probe;
     private readonly ContextLengthProbe _contextProbe;
@@ -1270,18 +1256,35 @@ internal sealed partial class LlmSession : IDisposable
             // With LLM one local model off (2026-11-10) only this run's containers switched off or unticked stop here.
             _clearedAll = (await ClearGpuAsync(effective, embedded: false, server: null, spareNames: [], settle: false, phase: null, resume: null, cancellationToken, only: stops, switchedOff: stops ?? SwitchedOffRuns(effective)).ConfigureAwait(false)).All;
         }
-        return await WithExtraRowsAsync(effective, _probe.DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, LlmScanMode.Resolve(effective), cancellationToken, effective.LlmServers), cancellationToken).ConfigureAwait(false);
+        return await WithExtraRowsAsync(effective, _probe.DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, ScanScope.Disabled, cancellationToken, effective.LlmServers), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// <c>/server</c>'s look-around: the servers that answer under the settings' scan mode plus
-    /// <paramref name="extra"/> (the endpoint in use, when it is on a port the list does not name).
-    /// The session stays as it is until a pick lands.
+    /// <c>/server</c>'s look-around: the saved servers that answer, plus <paramref name="extra"/> (the endpoint in use, when the list doesn't name
+    /// it); no scan since 2026-12-11 (the user's call). The session stays as it is until a pick lands.
     /// </summary>
     public Task<IReadOnlyList<LlmServer>> ProbeServersAsync(AppSettingsData effective, Uri? extra, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        return WithExtraRowsAsync(effective, _probe.DiscoverAllAsync(url => ApiKeys.For(effective, url), extra, LlmScanMode.Resolve(effective), cancellationToken, effective.LlmServers), cancellationToken);
+        return WithExtraRowsAsync(effective, _probe.DiscoverAllAsync(url => ApiKeys.For(effective, url), extra, ScanScope.Disabled, cancellationToken, effective.LlmServers), cancellationToken);
+    }
+
+    /// <summary>
+    /// <c>LLM servers</c>' scan rows (2026-12-11, the user's ask: scanning is something you do there, never on its own): the usual ports under
+    /// <paramref name="scope"/>, every server that answered (a 401 or 403 one too), in scan order, less the ports a running chosen Docker container
+    /// answers on (<see cref="WithoutDockerPorts"/>: its own row is the one to use). No saved list goes in (the pane merges the finds itself), and
+    /// the session is untouched.
+    /// </summary>
+    public async Task<IReadOnlyList<LlmServer>> ScanServersAsync(AppSettingsData effective, ScanScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        var found = await _probe.DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, scope, cancellationToken, saved: null).ConfigureAwait(false);
+        if (DockerOffered(effective) && await _docker!.ListAsync(effective, cancellationToken).ConfigureAwait(false) is { Error: null } list)
+        {
+            found = WithoutDockerPorts(found, list);
+        }
+
+        return found;
     }
 
     /// <summary>
@@ -1289,7 +1292,7 @@ internal sealed partial class LlmSession : IDisposable
     /// API is offered (<see cref="ClaudeApi.Offered"/>, 2026-09-27) — its row: asked for its model list with its own
     /// key alongside the scan, never scanned for, and listed whatever it answered (the row's detail then says why), so
     /// the switch and the key are all it takes to see it; then the OpenAI API's the same way (<see cref="OpenAIApi.Offered"/>,
-    /// 2026-10-03); then the Claude CLI's (<see cref="ClaudeCliRows"/>, 2026-09-30) last. The scan mode governs none of them: <c>disabled</c> still lists them.
+    /// 2026-10-03); then the Claude CLI's (<see cref="ClaudeCliRows"/>, 2026-09-30) last.
     /// </summary>
     private async Task<IReadOnlyList<LlmServer>> WithExtraRowsAsync(AppSettingsData effective, Task<IReadOnlyList<LlmServer>> scan, CancellationToken cancellationToken)
     {
@@ -2116,9 +2119,7 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// The connected model's sampling defaults as the server reports them (2026-09-28, for the <c>/sampling</c> pane's
-    /// <c>(server)</c> values): asked once per endpoint, model and <c>LLM sampling from Hugging Face</c> value and kept
-    /// until a reconnect (<see cref="ServerSamplingProbe"/>) — so a flip of the setting asks again at the next pane. Setting or clearing the
-    /// <c>Hugging Face API key</c> asks again too (2026-12-05): a gated repo's "none found" from before the key would otherwise stick. Null
+    /// <c>(server)</c> values): asked once per endpoint and model and kept until a reconnect (<see cref="ServerSamplingProbe"/>). Null
     /// while nothing is connected, over the Anthropic API or the OpenAI API (no sampling goes there), with no probe, or when the server said
     /// nothing.
     /// </summary>
@@ -2130,17 +2131,13 @@ internal sealed partial class LlmSession : IDisposable
             return null;
         }
 
-        string? hfKey = HuggingFace.HfHub.Key(effective);
-        // Which key, not only whether one is set (2026-12-06, review #54: a corrected key kept the stale key's empty answer): a short hash, held
-        // in memory only.
-        string keyPart = hfKey is null ? "" : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(hfKey)))[..16];
-        string key = string.Join('|', endpoint.WireUrl.AbsoluteUri, endpoint.ModelId, effective.LlmSamplingFromHuggingFace ? "hf" : "", keyPart);
+        string key = string.Join('|', endpoint.WireUrl.AbsoluteUri, endpoint.ModelId);
         if (_serverSampling is { } cached && cached.Key == key)
         {
             return cached.Found;
         }
 
-        var found = await _samplingProbe.DetectAsync(endpoint.WireUrl, endpoint.ModelId, KeyFor(endpoint), effective.LlmSamplingFromHuggingFace, cancellationToken, hfKey).ConfigureAwait(false);
+        var found = await _samplingProbe.DetectAsync(endpoint.WireUrl, endpoint.ModelId, KeyFor(endpoint), cancellationToken).ConfigureAwait(false);
         if (!cancellationToken.IsCancellationRequested)
         {
             _serverSampling = (key, found);

@@ -554,17 +554,17 @@ public class ClaudeApiTests
             .Map("https://api.anthropic.com/v1/models", HttpStatusCode.OK, ModelsList);
         using var session = Session(stub, []);
 
-        var off = await session.ProbeServersAsync(new AppSettingsData { AnthropicApiKey = "sk-ant-test", LlmScanMode = "local" }, null, CancellationToken.None);
+        var off = await session.ProbeServersAsync(new AppSettingsData { AnthropicApiKey = "sk-ant-test", LlmServers = LocalServers.At(1234) }, null, CancellationToken.None);
         Assert.Equal(["LM Studio"], off.Select(s => s.Name));
 
-        var keyless = await session.ProbeServersAsync(new AppSettingsData { AnthropicApi = true, LlmScanMode = "local" }, null, CancellationToken.None);
+        var keyless = await session.ProbeServersAsync(new AppSettingsData { AnthropicApi = true, LlmServers = LocalServers.At(1234) }, null, CancellationToken.None);
         Assert.Equal(["LM Studio"], keyless.Select(s => s.Name));
 
-        var on = await session.ProbeServersAsync(new AppSettingsData { AnthropicApi = true, AnthropicApiKey = "sk-ant-test", LlmScanMode = "local" }, null, CancellationToken.None);
+        var on = await session.ProbeServersAsync(new AppSettingsData { AnthropicApi = true, AnthropicApiKey = "sk-ant-test", LlmServers = LocalServers.At(1234) }, null, CancellationToken.None);
         Assert.Equal(["LM Studio", ClaudeApi.ServerName], on.Select(s => s.Name));
 
-        // The scan disabled still lists it.
-        var alone = await session.ProbeServersAsync(new AppSettingsData { AnthropicApi = true, AnthropicApiKey = "sk-ant-test", LlmScanMode = "disabled" }, null, CancellationToken.None);
+        // Nothing saved still lists it.
+        var alone = await session.ProbeServersAsync(new AppSettingsData { AnthropicApi = true, AnthropicApiKey = "sk-ant-test" }, null, CancellationToken.None);
         Assert.Equal([ClaudeApi.ServerName], alone.Select(s => s.Name));
     }
 
@@ -590,7 +590,7 @@ public class ClaudeApiTests
         var endpoints = new List<LlmEndpoint>();
         using var session = Session(stub, endpoints);
 
-        Assert.True(await session.ConnectAsync(new AppSettingsData { AnthropicApiKey = "sk-ant-test", LlmUrl = "https://api.anthropic.com/v1", LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { AnthropicApiKey = "sk-ant-test", LlmUrl = "https://api.anthropic.com/v1", LlmServers = LocalServers.All }, CancellationToken.None));
 
         Assert.Equal("http://127.0.0.1:1234/v1", Assert.Single(endpoints).BaseUrl.AbsoluteUri);
         Assert.DoesNotContain(stub.Requests, r => r.Uri.Host == ClaudeApi.Host);

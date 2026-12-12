@@ -292,14 +292,14 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Whether Docker containers can be LLM servers here (2026-12-10, <c>/server</c>'s 🐳 Manage containers…): the host is there (Windows) and
+    /// Whether Docker containers can be LLM servers here (2026-12-10, <c>/server</c>'s 🐳 Manage LLM containers…): the host is there (Windows) and
     /// <i>Docker servers enabled</i> is on.
     /// </summary>
     private bool DockerServersOffered(AppSettingsData effective) => _session.DockerServers is not null && OperatingSystem.IsWindows() && effective.DockerServers;
 
     /// <summary>
     /// <c>/server docker</c> (2026-10-02): the chosen containers' rows alone, read from the engine under a spinner; a pick switches to it. Since
-    /// 2026-12-10 the list ends with 🐳 Manage containers… (with none chosen, the note and the row), which opens the checklist and lists again.
+    /// 2026-12-10 the list ends with 🐳 Manage LLM containers… (with none chosen, the note and the row), which opens the checklist and lists again.
     /// </summary>
     private async Task PickDockerServerAsync(AppSettingsData effective, CancellationToken cancellationToken)
     {

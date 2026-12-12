@@ -59,7 +59,7 @@ public partial class ChatScreenTests
         Assert.True(recent > 0, "the recent runs");
         Assert.Equal("", lines[recent - 1].Trim());
         Assert.Contains(BenchText.ModelLabel, string.Join('\n', lines.Take(recent)));   // under the facts
-        Assert.Matches(@"in\s+in tok\s+out\s+out tok$", lines[recent + 1].TrimEnd());   // the heading row (2026-12-06)
+        Assert.Matches(@"in t/s\s+in tok\s+out t/s\s+out tok$", lines[recent + 1].TrimEnd());   // the heading row (2026-12-06)
         Assert.Contains("llama", lines[recent + 2]);   // this run first
         Assert.All(lines.Skip(recent + 3).Take(9), l => Assert.Contains("qwen", l));
         Assert.Equal("", lines[recent + 12].Trim());

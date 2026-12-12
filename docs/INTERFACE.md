@@ -203,7 +203,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | An MCP call's approval | `d` deny · `o` once · `s` session · `v` the arguments · Esc denies |
 | The project file's approval | `d` deny · `o` once · `s` session · Esc denies: the model's change to `NEON.md`, `AGENTS.md` or `CLAUDE.md` |
 | **Servers and processes** | |
-| `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
+| `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage LLM containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
 | *Embedded models* | type to filter (name or alias, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X uncensored |
 | Model page (*Embedded models*, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download*, *Alias* (shown everywhere but /hf), *Vision*, *Drafter* (this build only), *Forget* (🤗 hf), the other view's link, *Copy file name* |
 | `/hf` install page | Enter changes a row (name, weights, vision, drafter, sampling) · I installs · Esc cancels, nothing written |
@@ -235,7 +235,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | A room's pane on the home bar | Space switches a device · Enter its actions |
 | **Monitors** | |
 | The monitors pane (`/monitor`, the 🖥️ chip) | ←/→ a tab · Enter switches an input or applies a layout row or setup · on Setups: `e` edit · `p` this profile's · `r` rename · Del delete · Shift+↑/↓ move · Esc closes |
-| A monitor's *Input names…* | Enter renames · `h` hides or shows · Del clears the name · Esc back to the monitor's tab |
+| A monitor's *Input names…* | Enter renames (empty clears it) · `h` hides or shows · Del clears the name · Esc back to the monitor's tab |
 | A monitor's *This PC's input…* | Enter picks · Esc back to the monitor's tab |
 | **MIDI** | |
 | The MIDI pane (`/midi`) | Enter edits a binding's command · `l` learns · `r` relearns the button · `o` turns *MIDI input* on or off · Del removes (asks) · Esc closes |

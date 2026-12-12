@@ -32,17 +32,53 @@ public static class LlmServerText
     /// <summary>The footer's word for a saved server.</summary>
     public const string Saved = "saved";
 
-    /// <summary>The footer's word for a server only the scan found.</summary>
-    public const string FoundByScan = "found by the scan";
+    /// <summary>
+    /// The footer's word for a server not on the list: the one in use, named by <c>--url</c>, a variable or a typed <c>/server &lt;url&gt;</c>
+    /// not yet joined (2026-12-11: "found by the scan" until no connect scanned any more).
+    /// </summary>
+    public const string NotSaved = "not saved";
 
     /// <summary>A server that answered 401 or 403, in the picker's detail column.</summary>
     public const string NeedsKeyDetail = "needs a key · Enter adds it";
 
-    /// <summary>A saved loopback server under scan mode <c>lan</c>, which leaves this machine's servers out.</summary>
-    public const string LoopbackOffUnderLan = "this machine's servers are left out under scan mode lan";
+    /// <summary>The manager pane's hint (no typed filter there, so plain keys); scan rows since 2026-12-11.</summary>
+    public const string ListHint = "Enter = add, scan, or change the server · u = use · Del = remove · Esc = back";
 
-    /// <summary>The manager pane's hint (no typed filter there, so plain keys).</summary>
-    public const string ListHint = "Enter = add, or change the server · u = use · Del = remove · Esc = back";
+    /// <summary>
+    /// The manager pane's scan rows under <see cref="AddRow"/> (2026-12-11, the user's ask: scanning is something you do here, never on its own;
+    /// what answers is added to the list). Pinned.
+    /// </summary>
+    public const string ScanLocalRow = "🔍 Scan localhost";
+
+    /// <summary>See <see cref="ScanLocalRow"/>. Pinned.</summary>
+    public const string ScanNetworkRow = "🔍 Scan local network";
+
+    /// <summary>See <see cref="ScanLocalRow"/>. Pinned.</summary>
+    public const string ScanBothRow = "🔍 Scan both";
+
+    /// <summary>Where a scan looks, as its spinner and notice say it: <c>localhost</c>, <c>the local network</c>, or both.</summary>
+    public static string ScanPlace(ScanScope scope) => scope switch
+    {
+        ScanScope.Remote => "the local network",
+        ScanScope.Both => "localhost and the local network",
+        _ => "localhost",
+    };
+
+    /// <summary>The spinner over a scan row's scan: <c>Scanning localhost for LLM servers…</c>. Pinned.</summary>
+    public static string Scanning(ScanScope scope) => $"Scanning {ScanPlace(scope)} for LLM servers…";
+
+    /// <summary>
+    /// The notice after a scan that added servers: <c>LLM servers: 2 added from localhost (LM Studio, vLLM); 1 already saved</c>. Pinned.
+    /// </summary>
+    public static string ScanAdded(ScanScope scope, IReadOnlyList<string> added, int alreadySaved)
+    {
+        ArgumentNullException.ThrowIfNull(added);
+        return $"{ListName}: {added.Count.ToString(CultureInfo.InvariantCulture)} added from {ScanPlace(scope)} ({string.Join(", ", added)})"
+            + (alreadySaved > 0 ? $"; {alreadySaved.ToString(CultureInfo.InvariantCulture)} already saved" : "");
+    }
+
+    /// <summary>The notice after a scan that added nothing: <c>LLM servers: nothing new on localhost (ports 1234, 8000, …)</c>. Pinned.</summary>
+    public static string ScanNothingNew(ScanScope scope) => $"{ListName}: nothing new on {ScanPlace(scope)} (ports {LlmEndpointProbe.CandidatePortList})";
 
     /// <summary>A server's page's hint.</summary>
     public const string PageHint = "Enter = change · Esc = back";
@@ -79,6 +115,12 @@ public static class LlmServerText
 
     /// <summary>The key slot's band.</summary>
     public const string KeyBand = "Sent only to this server, kept encrypted. Empty for none.";
+
+    /// <summary>
+    /// The 401 question's band (2026-12-11): there an empty line only asks again (Esc goes back), so it says nothing of "Empty for none",
+    /// which <see cref="KeyBand"/> says on a server's page, where an empty line clears the key.
+    /// </summary>
+    public const string KeyQuestionBand = "Sent only to this server, kept encrypted.";
 
     /// <summary>The key slot's crumb: whose key it asks for.</summary>
     public static string KeyPrompt(string name, string url) => $"API key for {name} ({url})";

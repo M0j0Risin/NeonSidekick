@@ -316,7 +316,8 @@ public static partial class BenchText
 
     /// <summary>
     /// The Bench grid's <c>in</c> and <c>out</c> cells (2026-12-06, the user's asks: the speeds a run reports, instead of the last run's date):
-    /// the prompt speed (<see cref="PromptSpeed(IEnumerable{BenchResult})"/>) compact and the decode speed (<see cref="OutputSpeed"/>) whole, as
+    /// the prompt speed (<see cref="PromptSpeed(IEnumerable{BenchResult})"/>) and the decode speed (<see cref="OutputSpeed"/>) both compact
+    /// (2026-12-11, the user's ask: one format, so a decode speed past 1,000 reads <c>1.2k</c> as a prompt speed does), as
     /// bare figures (no <c>tok/s</c>, no <c>~</c>: one column of figures, where <see cref="InputValue"/>'s stands alone and keeps its <c>~</c>);
     /// null for a figure the results hold none of. Over the results given: a grid row passes each test's latest result, the ones its marks
     /// read (2026-12-07, review #48), and a Recent runs line its own run's (<see cref="RunFigures"/>).
@@ -325,12 +326,12 @@ public static partial class BenchText
     {
         ArgumentNullException.ThrowIfNull(results);
         var list = results as IReadOnlyCollection<BenchResult> ?? results.ToList();
-        return (PromptSpeed(list) is { } prompt ? Compact(prompt) : null, OutputSpeed(list) is { } decode ? Whole(decode) : null);
+        return (PromptSpeed(list) is { } prompt ? Compact(prompt) : null, OutputSpeed(list) is { } decode ? Compact(decode) : null);
     }
 
     /// <summary>
     /// A Recent runs line's last four cells (2026-12-06, the user's ask and pick): the run's prompt speed compact, its prompt tokens compact, its
-    /// decode speed whole and its completion tokens compact, as the Input and Output rows count them; <see cref="NoFigure"/> for each missing.
+    /// decode speed compact (2026-12-11) and its completion tokens compact, as the Input and Output rows count them; <see cref="NoFigure"/> for each missing.
     /// </summary>
     public static (string In, string InTokens, string Out, string OutTokens) RunFigures(BenchRun run)
     {

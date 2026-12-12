@@ -35,7 +35,6 @@ public static class RetiredWords
         data.WebBrowserNetworkMode = Swap(data.WebBrowserNetworkMode, NetworkMode.Retired);
         data.WebBrowserMode = Swap(data.WebBrowserMode, BrowserMode.Retired);
         data.WebBrowserBotcheckWindow = Swap(data.WebBrowserBotcheckWindow, BotcheckWindow.Retired);
-        data.LlmScanMode = Swap(data.LlmScanMode, LlmScanMode.Retired);
         data.LlmToolCompactType = Swap(data.LlmToolCompactType, ToolCompactType.Retired);
         data.FileBrowserMode = Swap(data.FileBrowserMode, FileBrowserMode.Retired);
         data.FileMentionFolderMode = Swap(data.FileMentionFolderMode, MentionFolderMode.Retired);

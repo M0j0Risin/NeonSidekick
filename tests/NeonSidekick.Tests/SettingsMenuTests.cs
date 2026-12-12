@@ -238,6 +238,7 @@ public partial class SettingsMenuTests : IDisposable
     {
         // 2026-12-09 (Item #6): the LLM servers row in the key row's place; + Add a server… takes a URL with a port (no search), adds it at once and
         // opens its page, where the API key row's typed key is held until leaving, Save keeping it encrypted.
+        _settings.Update(d => d.LlmServers = null);   // none saved (the fixture saves the stub's since 2026-12-11)
         Down(4);
         Push(Keys.Enter);                       // LLM servers
         Push(Keys.Enter);                       // + Add a server…
@@ -269,7 +270,7 @@ public partial class SettingsMenuTests : IDisposable
         _settings.Update(d => d.LlmServers = [new SelfHostedServer("http://10.0.0.5:8000/v1", "vLLM box", "sk-old")]);
         var (menu, pane) = PaneMenu();
         GoTo(SettingsTab.SelfHosted);
-        Push(Keys.Down, Keys.Enter);            // LLM servers, under the scan mode
+        Push(Keys.Enter);                       // LLM servers, the tab's first row (under the scan setting until 2026-12-11)
         Push(Keys.Down, Keys.Delete);           // the server: Del asks
         Push(Keys.Char('y'), Keys.Enter);
         Push(Keys.Escape, Keys.Escape);
@@ -295,7 +296,7 @@ public partial class SettingsMenuTests : IDisposable
         });
         var (menu, pane) = PaneMenu();
         GoTo(SettingsTab.SelfHosted);
-        Push(Keys.Down, Keys.Enter);            // LLM servers
+        Push(Keys.Enter);                       // LLM servers, the tab's first row
         Push(Keys.Down, Keys.Delete);           // the server in use: Del asks, the second line saying what goes with it
         Push(Keys.Char('y'), Keys.Enter);
         Push(Keys.Escape, Keys.Escape);
@@ -318,7 +319,7 @@ public partial class SettingsMenuTests : IDisposable
         });
         var (menu, pane) = PaneMenu();
         GoTo(SettingsTab.SelfHosted);
-        Push(Keys.Down, Keys.Enter);            // LLM servers
+        Push(Keys.Enter);                       // LLM servers, the tab's first row
         Push(Keys.Down, Keys.Enter);            // the server's page, on URL
         Push(Keys.Enter, Keys.Ctrl(ConsoleKey.A), Keys.Backspace);
         _console.Input.PushText("http://10.0.0.6:8000/v1");
@@ -339,7 +340,7 @@ public partial class SettingsMenuTests : IDisposable
         _settings.Update(d => d.LlmServers = [new SelfHostedServer("http://10.0.0.5:8000/v1", "vLLM box", "dpapi:AQAA")]);
         var (menu, pane) = PaneMenu();
         GoTo(SettingsTab.SelfHosted);
-        Push(Keys.Down, Keys.Enter);            // LLM servers
+        Push(Keys.Enter);                       // LLM servers, the tab's first row
         Push(Keys.Down, Keys.Enter);            // the server's page, on URL
         Push(Keys.Enter, Keys.Ctrl(ConsoleKey.A), Keys.Backspace);
         _console.Input.PushText("http://10.0.0.6:8000/v1");
@@ -375,7 +376,7 @@ public partial class SettingsMenuTests : IDisposable
             return Task.FromResult(new ProbeResult(url.Port == 8000, url.Port == 8000 ? ["qwen"] : Array.Empty<string>(), ""));
         };
         GoTo(SettingsTab.SelfHosted);
-        Push(Keys.Down, Keys.Enter);            // LLM servers
+        Push(Keys.Enter);                       // LLM servers, the tab's first row
         Push(Keys.Down, Keys.Enter);            // the server's page, on URL
         Push(Keys.Enter, Keys.Ctrl(ConsoleKey.A), Keys.Backspace);
         _console.Input.PushText("10.0.0.5");     // no port: looked up, the same server found
@@ -418,7 +419,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal(SettingsChanges.Llm, await _menu.ShowAsync(CancellationToken.None));
         Assert.Equal("", _settings.Current.LlmUrl);
-        Assert.Contains("(probe local ports)", Output);
+        Assert.Contains("(not set; your saved servers)", Output);
     }
 
     [Fact]
@@ -919,9 +920,9 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task VoskModel_IsRow51_APicker_AndAVoiceChange()
+    public async Task VoskModel_IsRow50_APicker_AndAVoiceChange()
     {
-        Down(50);
+        Down(49);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                       // Vosk model (row 53, the last): the picker opens on the default
         Push(Keys.Down, Keys.Enter, Keys.Escape);   // the lgraph model
 
@@ -940,7 +941,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task VoskModel_OpensOnTheSavedName_UpPicksTheOneAbove()
     {
         _settings.Update(d => d.SttVoskModel = "VOSK-MODEL-EN-US-0.22-LGRAPH");   // any case
-        Down(50);
+        Down(49);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Escape);   // lgraph → the default
 
         Assert.Equal(SettingsChanges.Voice, await _menu.ShowAsync(CancellationToken.None));
@@ -951,7 +952,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task VoskModel_EscapeKeepsTheSavedName()
     {
         _settings.Update(d => d.SttVoskModel = "vosk-model-small-en-in-0.4");
-        Down(50);
+        Down(49);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Escape, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -963,7 +964,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task VoskModel_HandEditedName_OpensOnTheFirstRow()
     {
         _settings.Update(d => d.SttVoskModel = "vosk-model-en-us-0.22");   // a static-graph model, never offered: only a hand edit can hold it
-        Down(50);
+        Down(49);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.Voice, await _menu.ShowAsync(CancellationToken.None));
@@ -1057,8 +1058,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(longest + 2, SettingsMenu.LabelWidth);
         Assert.Equal("LLM request timeout (s)", SettingsMenu.FieldName(SettingsField.LlmRequestTimeoutSeconds));
         Assert.Equal("LLM turn timeout (s)", SettingsMenu.FieldName(SettingsField.LlmTurnTimeoutSeconds));
-        Assert.Equal("LLM URL                               [#EFE6FF](probe local ports)[/]", SettingsMenu.FieldLabel(SettingsField.LlmUrl, data, _settings.ProfileDirectory, null));
-        Assert.Equal("LLM servers                           [#EFE6FF]none[/][#9A8BB8]  (overridden by X)[/]", SettingsMenu.FieldLabel(SettingsField.LlmServers, data, _settings.ProfileDirectory, "X"));
+        Assert.Equal("LLM URL                               [#EFE6FF](not set; your saved servers)[/]", SettingsMenu.FieldLabel(SettingsField.LlmUrl, data, _settings.ProfileDirectory, null));
+        Assert.Equal("LLM servers                           [#EFE6FF]1: 127.0.0.1:1234[/][#9A8BB8]  (overridden by X)[/]", SettingsMenu.FieldLabel(SettingsField.LlmServers, data, _settings.ProfileDirectory, "X"));
         Assert.Equal("LLM request timeout (s)               [#EFE6FF]3600[/]", SettingsMenu.FieldLabel(SettingsField.LlmRequestTimeoutSeconds, data, _settings.ProfileDirectory, null));
         Assert.Equal("(none)", SettingsMenu.Mask(""));
         Assert.Equal("••••", SettingsMenu.Mask("abcd"));
@@ -1092,7 +1093,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.SttInterrupt, SettingsField.SttInterruptEchoGuard, SettingsField.SttInterruptConfirmMs, SettingsField.SttPushToTalkKey, SettingsField.SttWhisperModel,
                 SettingsField.WorkingDirectory, SettingsField.LlmContextLength,   // CopyUserPrompt and ShowImageThumbnails retired (2026-12-05)
                 SettingsField.LlmCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmAutoCompactPercent, SettingsField.LlmMaxTurns, SettingsField.LlmToolCompactType, SettingsField.LlmOfferTools, SettingsField.LlmMaxToolIterations, SettingsField.TranscriptThumbnails,   // ImageThumbnailSize until 2026-12-05
-                SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.LlmUseFunVerbs, SettingsField.LlmScanMode,
+                SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.LlmUseFunVerbs,   // LlmScanMode after it until 2026-12-11
                 SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearxngUrl, SettingsField.WebSearchMaxResults,
                 SettingsField.TtsVoicePreview, SettingsField.FileTools, SettingsField.WebSearchMethod,
                 SettingsField.AskUser, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices, SettingsField.TtsSource, SettingsField.SttVoskModel, SettingsField.FileMentionFolderMode,
@@ -1127,7 +1128,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.ReflectionEditsSupportingFiles,
                 SettingsField.BotChatImg2ImgMode,   // BotChatImg2ImgWorkflow before it until later on 2026-10-04
                 SettingsField.BotChatLimitedSkills,   // BotChatPreloadedSkills and BotChatSkillMode until 2026-10-04
-                SettingsField.LlmPreserveThinking, SettingsField.SessionSaveThinking, SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace,
+                SettingsField.LlmPreserveThinking, SettingsField.SessionSaveThinking, SettingsField.LlmSampling,   // LlmSamplingFromHuggingFace after it until 2026-12-11
                 SettingsField.HomeAssistantTools, SettingsField.HomeAssistantUrl, SettingsField.HomeAssistantToken, SettingsField.HomeAssistantTest, SettingsField.HomeAssistantActionPolicy, SettingsField.HomeAssistantAssistAgent, SettingsField.HomeAssistantTimeoutSeconds,
                 SettingsField.PrintTools, SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize,
                 SettingsField.EmbeddedModels, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVision,
@@ -1320,7 +1321,7 @@ public partial class SettingsMenuTests : IDisposable
         // Ralph loop since 2026-12-05 (the user's order).
         Assert.Equal(new[] { SettingsField.PlanSizeLimit, SettingsField.PlanGapPasses, SettingsField.PlanGapCleanPasses, SettingsField.PlanGapAskUser, SettingsField.PlanGapStopTone, SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone, SettingsField.ConfirmFocusByChange, SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone }, SettingsMenu.TabFields[(int)SettingsTab.Plans]);
         // The Http tab: those six, in the order they had on the LLM tab (the scan mode and the key, the thinking rows, the sampling door and its switch).
-        Assert.Equal(new[] { SettingsField.LlmScanMode, SettingsField.LlmServers, SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace, SettingsField.LlmSamplingCards }, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted]);   // LLM sampling cards last (2026-12-07)   // before that: LLM reasoning estimate under preserve thinking since 2026-09-29;   // LLM sampling last (2026-09-28)
+        Assert.Equal(new[] { SettingsField.LlmServers, SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards }, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted]);   // LLM sampling cards last (2026-12-07)   // before that: LLM reasoning estimate under preserve thinking since 2026-09-29;   // LLM sampling last (2026-09-28)
         // The tool-compact row (2026-09-15): a picker under LLM offer tools, no reconnect, read at each turn.
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmToolCompactType));
         Assert.False(SettingsMenu.IsToggle(SettingsField.LlmToolCompactType));
@@ -1857,12 +1858,11 @@ public partial class SettingsMenuTests : IDisposable
         Assert.DoesNotContain(SettingsField.LlmShowThinking, SettingsMenu.TabFields[(int)SettingsTab.Llm]);
         // Preserve thinking (2026-09-28): under show thinking (the LLM tab's last row that day), a toggle off by default, no reconnect.
         Assert.True(SettingsMenu.IsToggle(SettingsField.LlmPreserveThinking));
-        // The Http tab since 2026-10-10 (the user's call): the thinking run after the scan mode and the key, then the sampling run;
-        // under the LLM tab's reasoning and show thinking, in the same order, until then.
-        Assert.Equal(SettingsField.LlmPreserveThinking, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][2]);
-        Assert.Equal(SettingsField.LlmReasoningEstimate, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][3]);   // under preserve thinking since 2026-09-29
-        Assert.Equal(SettingsField.LlmSampling, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][4]);   // under the reasoning estimate (2026-10-01; the tab's tail from 2026-09-28)
-        Assert.Equal(SettingsField.LlmSamplingFromHuggingFace, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][5]);   // under LLM sampling, the Http tab's last row (how-it-answers' last from 2026-10-01; the LLM tab's last row from later on 2026-09-28)
+        // The Http tab since 2026-10-10 (the user's call): the thinking run after the saved servers (the scan setting before them until 2026-12-11),
+        // then the sampling run; under the LLM tab's reasoning and show thinking, in the same order, until then.
+        Assert.Equal(SettingsField.LlmPreserveThinking, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][1]);
+        Assert.Equal(SettingsField.LlmReasoningEstimate, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][2]);   // under preserve thinking since 2026-09-29
+        Assert.Equal(SettingsField.LlmSampling, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][3]);   // under the reasoning estimate (2026-10-01; the tab's tail from 2026-09-28)
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.LlmPreserveThinking, data, _settings.ProfileDirectory));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.LlmPreserveThinking, new AppSettingsData { LlmPreserveThinking = true }, _settings.ProfileDirectory));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmPreserveThinking));
@@ -1873,31 +1873,17 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("thinking not shown in chat", SettingsMenu.ToggleDescribe(SettingsField.LlmShowThinking, false));
         Assert.Equal("every turn's thinking goes back to the server", SettingsMenu.ToggleDescribe(SettingsField.LlmPreserveThinking, true));
         Assert.Equal("only the current turn's thinking goes back to the server", SettingsMenu.ToggleDescribe(SettingsField.LlmPreserveThinking, false));
-        // The Common tab opens on the URL, the Http tab on the scan mode (2026-10-10; the scan mode above the URL, the LLM tab's first row, until then); the reconnecting LLM fields keep their enum order among them.
+        // The Common tab opens on the URL, the Http tab on the saved servers (2026-12-11; on the scan setting from 2026-10-10 until it was retired, the scan above the URL, the LLM tab's first row, until then); the reconnecting LLM fields keep their enum order among them.
         Assert.Equal(SettingsField.LlmUrl, SettingsMenu.TabFields[(int)SettingsTab.Llm][0]);
-        Assert.Equal(SettingsField.LlmScanMode, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][0]);
+        Assert.Equal(SettingsField.LlmServers, SettingsMenu.TabFields[(int)SettingsTab.SelfHosted][0]);
         Assert.Equal([SettingsField.LlmServers], SettingsMenu.TabFields[(int)SettingsTab.SelfHosted].Where(SettingsMenu.IsLlmField));   // the Http tab's one reconnecting row
         // The reconnecting rows: the LLM tab's seven (the Common tab's six with the Http tab's key after the model, in the enum's order, since 2026-10-10; in three runs since 2026-10-01, rows 2 to 8 before), then the Anthropic API's four (2026-09-27; /settings' Claude tab's four above its last since 2026-10-03, below its first since 2026-10-10, below /claude's four later that day), then the
         // Embedded tab's, then the Claude Code server's switch (2026-09-30: the Claude tab's last row; its first since 2026-10-10, its second, under the executable, later that day), then Embedded VRAM only (2026-10-01), then Docker servers enabled (2026-10-02), then the OpenAI tab's five (2026-10-03).
         Assert.Equal(Enum.GetValues<SettingsField>().Where(SettingsMenu.IsLlmField), SettingsMenu.TabFields[(int)SettingsTab.Llm].Where(SettingsMenu.IsLlmField).Take(2).Append(SettingsField.LlmServers).Concat(SettingsMenu.TabFields[(int)SettingsTab.Llm].Where(SettingsMenu.IsLlmField).Skip(2)).Concat(SettingsMenu.TabFields[(int)SettingsTab.Anthropic].Skip(5)).Concat(SettingsMenu.TabFields[(int)SettingsTab.Embedded].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedVramOnly or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedKvCache or SettingsField.EmbeddedCpuLayers)).OrderBy(f => f)).Append(SettingsField.ClaudeCodeServer).Append(SettingsField.EmbeddedVramOnly).Append(SettingsField.DockerServers).Concat(SettingsMenu.TabFields[(int)SettingsTab.OpenAI]).Append(SettingsField.EmbeddedKvCache).Concat(SettingsMenu.TabFields[(int)SettingsTab.Gemini]).Concat(SettingsMenu.TabFields[(int)SettingsTab.OpenRouter]));   // Gemini's and OpenRouter's two each at the enum's end (2026-12-11)   // the KV cache last, a newcomer at the enum's end (2026-12-02)   // Docker servers enabled last (2026-10-02, the Docker tab's one reconnecting row); the Embedded LLM tab's rows all reconnect (2026-09-29) but the filter type, display only (later that day), and the HF download type (2026-09-30)
-        Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmScanMode) || SettingsMenu.IsTtsField(SettingsField.LlmScanMode) || SettingsMenu.IsVoiceField(SettingsField.LlmScanMode));
-        Assert.False(SettingsMenu.IsToggle(SettingsField.LlmScanMode));
-        Assert.Equal("LLM server scan mode", SettingsMenu.FieldName(SettingsField.LlmScanMode));
-        Assert.Equal("local", SettingsMenu.FieldValue(SettingsField.LlmScanMode, data, _settings.ProfileDirectory));
-        Assert.Equal("lan", SettingsMenu.FieldValue(SettingsField.LlmScanMode, new AppSettingsData { LlmScanMode = "lan" }, _settings.ProfileDirectory));
-        Assert.Equal("local [#9A8BB8]the usual ports on this machine (127.0.0.1)[/]", SettingsMenu.LlmScanModeLabel("local"));   // padded to six since the words changed (2026-10-13)
-        Assert.Equal("lan   [#9A8BB8]the usual ports on every other machine on the local network[/]", SettingsMenu.LlmScanModeLabel("lan"));
-        Assert.Equal("both  [#9A8BB8]this machine first, then the local network[/]", SettingsMenu.LlmScanModeLabel("both"));
-        Assert.Equal("off   [#9A8BB8]no scan; set LLM URL by hand[/]", SettingsMenu.LlmScanModeLabel("off"));
-        // The empty URL row says where the scan will look.
-        Assert.Equal("(probe local ports)", SettingsMenu.BlankUrlLabel(ScanScope.Local));
-        Assert.Equal("(scan the local network)", SettingsMenu.BlankUrlLabel(ScanScope.Remote));
-        Assert.Equal("(probe local ports and the network)", SettingsMenu.BlankUrlLabel(ScanScope.Both));
-        Assert.Equal("(not set; scan off)", SettingsMenu.BlankUrlLabel(ScanScope.Disabled));
-        Assert.Equal("(scan the local network)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmScanMode = "lan" }, _settings.ProfileDirectory));
-        Assert.Equal("(not set; scan off)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmScanMode = "network" }, _settings.ProfileDirectory));   // an unknown mode reads as the default, disabled since 2026-09-29
-        Assert.Equal("(not set; scan off)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData(), _settings.ProfileDirectory));   // a fresh profile
-        Assert.Equal("self-hosted (http://x/v1)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmScanMode = "lan", LlmUrl = "http://x/v1" }, _settings.ProfileDirectory));   // 2026-12-09, Item #6
+        // The empty URL row says where a connect will look: the saved servers (2026-12-11; one word per scan setting until then).
+        Assert.Equal("(not set; your saved servers)", SettingsMenu.BlankUrlLabel);
+        Assert.Equal(SettingsMenu.BlankUrlLabel, SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData(), _settings.ProfileDirectory));   // a fresh profile
+        Assert.Equal("self-hosted (http://x/v1)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmUrl = "http://x/v1" }, _settings.ProfileDirectory));   // 2026-12-09, Item #6
         Assert.Equal("self-hosted (http://x/v1)", SettingsMenu.FieldValue(SettingsField.LlmUrl, new AppSettingsData { LlmUrl = "http://X" }, _settings.ProfileDirectory));   // a URL typed before: its /v1, the host lowercased
         Assert.Equal("self-hosted: gaming PC (http://x:1234/v1)", SettingsMenu.FieldValue(SettingsField.LlmUrl,
             new AppSettingsData { LlmUrl = "http://x:1234/v1", LlmServers = [new("http://x:1234/v1", "gaming PC")] }, _settings.ProfileDirectory));
@@ -2029,7 +2015,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(29, SettingsMenu.TabLabelWidth(SettingsTab.Layout));   // "Working directory in header" (2026-12-05, Chat's Layout rows; "Performance bar", 15, before)
         Assert.Equal(26, SettingsMenu.TabLabelWidth(SettingsTab.Llm));       // "LLM compact show summary" again since 2026-10-21 (the plan, Ralph and audit rows moved to Automation); "LLM code audit pass tool calls", 32 (2026-10-18); "LLM plan gap clean passes", 27 (2026-10-17; "LLM compact show summary", 26, from 2026-10-10, the Http tab's rows gone; "LLM sampling from Hugging Face", 32, from 2026-09-28; "LLM compact show summary", 24, from 2026-09-21; "LLM request timeout (s)", 23, before)
         Assert.Equal(29, SettingsMenu.TabLabelWidth(SettingsTab.Plans));       // "Code audit low keeps streak" (2026-11-17); "Code audit pass tool calls" and "Ralph loop max step passes" (2026-10-21, their rows without "LLM "); "LLM code audit pass tool calls", 32, off Common earlier that day
-        Assert.Equal(32, SettingsMenu.TabLabelWidth(SettingsTab.SelfHosted));       // "LLM sampling from Hugging Face" (2026-10-10)
+        Assert.Equal(24, SettingsMenu.TabLabelWidth(SettingsTab.SelfHosted));       // "LLM reasoning estimate" since 2026-12-11 (the Hugging Face switch and the scan setting retired); "LLM sampling from Hugging Face", 32, from 2026-10-10
         Assert.Equal(19, SettingsMenu.TabLabelWidth(SettingsTab.Tts));       // "TTS voice preview"
         Assert.Equal(30, SettingsMenu.TabLabelWidth(SettingsTab.Stt));       // "STT interrupt echo guard (%)" (2026-10-13; 26 without the unit)
         Assert.Equal(28, SettingsMenu.TabLabelWidth(SettingsTab.BotChat));   // "Botchat stop extra servers" and "Botchat image mention mode" (2026-10-27, when "Botchat ComfyUI limited workflows", 35, became "Botchat limited workflows"; that one from later on 2026-10-04; "Botchat stop extra servers", 29, from later on 2026-09-29; "Botchat txt2img workflow" from 2026-09-27, "Botchat images enabled" before)
@@ -2472,56 +2458,12 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("  · 🖥️ LLM offer tools: on", Output);
     }
 
-    // ── LLM server scan mode ───────────────────────────────────────────────────────
+    // ── TTS source (flat row 51, under TTS output on the TTS tab) ───────────
 
     [Fact]
-    public async Task LlmScanMode_IsRow37_APicker_NoReconnect()
+    public async Task TtsSource_IsRow49_APicker_AndReconnectsSpeech()
     {
-        Down(36);
-        Push(Keys.Enter);                           // LLM server scan mode: the picker opens on local (the first row)
-        Push(Keys.Down, Keys.Enter);                // remote
-        Push(Keys.Escape);
-
-        Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
-
-        Assert.Equal("lan", _settings.Current.LlmScanMode);
-        Assert.Contains(Breadcrumb("LLM server scan mode"), Output);
-        Assert.Contains("  · 🖥️ LLM server scan mode: lan", Output);
-        Assert.Contains("the usual ports on every other machine on the local network", Output);
-        Assert.Equal(0, _synth.ListCalls);          // no server is consulted
-    }
-
-    [Fact]
-    public async Task LlmScanMode_OpensOnTheSavedMode_AndEscapeKeepsIt()
-    {
-        _settings.Update(d => d.LlmScanMode = "both");
-        Down(36);
-        Push(Keys.Enter, Keys.Escape, Keys.Escape);
-
-        Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
-
-        Assert.Equal("both", _settings.Current.LlmScanMode);
-        Assert.Contains(SettingsMenu.UnchangedNotice, Output);
-    }
-
-    [Fact]
-    public async Task LlmScanMode_UpFromBoth_PicksRemote_AndTheUrlRowFollows()
-    {
-        _settings.Update(d => d.LlmScanMode = "both");
-        Down(36);
-        Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Escape);   // both → remote
-
-        Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
-        Assert.Equal("lan", _settings.Current.LlmScanMode);
-        Assert.Contains("(probe local ports and the network)", Output);   // the list as it opened
-    }
-
-    // ── TTS source (flat row 52, under TTS output on the TTS tab) ───────────
-
-    [Fact]
-    public async Task TtsSource_IsRow50_APicker_AndReconnectsSpeech()
-    {
-        Down(49);
+        Down(48);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // TTS source: the picker opens on the fixture's http (the first row)
         Push(Keys.Down, Keys.Enter);                // in-process
         Push(Keys.Escape);
@@ -2539,7 +2481,7 @@ public partial class SettingsMenuTests : IDisposable
     [Fact]
     public async Task MentionFolderMode_IsAPicker_Row54()
     {
-        Down(51);
+        Down(50);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // @-mention folder mode: the picker opens on the default (folder-remain, the second row, since 2026-09-19)
         Push(Keys.Up, Keys.Enter);                  // folder-apply
         Push(Keys.Escape);
@@ -2556,7 +2498,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task MentionFolderMode_OpensOnTheSavedMode_AndEscapeKeepsIt()
     {
         _settings.Update(d => d.FileMentionFolderMode = "apply");
-        Down(51);
+        Down(50);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Escape, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -2568,7 +2510,7 @@ public partial class SettingsMenuTests : IDisposable
     [Fact]
     public async Task MentionFolderMode_MidTurn_IsAllowed()
     {
-        Down(51);
+        Down(50);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None, midTurn: true));
@@ -2579,7 +2521,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task TtsSource_OpensOnTheSavedSource_AndEscapeKeepsIt()
     {
         _settings.Update(d => d.TtsSource = "in-process");
-        Down(49);
+        Down(48);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Escape, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -2592,7 +2534,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task TtsSource_UpFromInProcess_PicksHttp()
     {
         _settings.Update(d => d.TtsSource = "in-process");   // the compiled default; the fixture saved http
-        Down(49);
+        Down(48);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Escape);   // in-process → http
 
         Assert.Equal(SettingsChanges.Tts, await _menu.ShowAsync(CancellationToken.None));
@@ -2610,7 +2552,7 @@ public partial class SettingsMenuTests : IDisposable
         using var reply = new CancellationTokenSource();
         reply.Cancel();
         _settings.Update(d => d.TtsSource = "in-process");
-        Down(49);
+        Down(48);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.Tts, await _menu.ShowAsync(CancellationToken.None, new ReplyRun(reply.Token)));
@@ -2626,7 +2568,7 @@ public partial class SettingsMenuTests : IDisposable
     [Fact]
     public async Task TtsSource_MidTurn_IsRefused()
     {
-        Down(50);
+        Down(49);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None, midTurn: true));
@@ -2699,10 +2641,10 @@ public partial class SettingsMenuTests : IDisposable
     // ── The web rows (flat rows 40–45; on the General tab under Memory) ─────
 
     [Fact]
-    public async Task Toggle_WebTools_IsRow38_PersistsAndNeedsNoReconnect()
+    public async Task Toggle_WebTools_IsRow37_PersistsAndNeedsNoReconnect()
     {
         Assert.True(_settings.Current.WebTools);
-        Down(37);
+        Down(36);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // the on/off picker (2026-09-17): the saved value under the cursor, the other row picked
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -2712,9 +2654,9 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task WebBrowserMode_IsRow39_APicker_NoReconnect()
+    public async Task WebBrowserMode_IsRow38_APicker_NoReconnect()
     {
-        Down(38);
+        Down(37);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // the picker opens on default (the first row)
         Push(Keys.Down, Keys.Down, Keys.Enter);     // chromium
         Push(Keys.Escape);
@@ -2733,7 +2675,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task WebBrowserMode_OpensOnTheSavedMode_AndEscapeKeepsIt()
     {
         _settings.Update(d => d.WebBrowserMode = "http");
-        Down(38);
+        Down(37);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Escape, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -2743,13 +2685,13 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [WindowsFact]
-    public async Task WebBrowserPath_IsRow40_Typed_AMissingFileIsRefused_AndEmptyMeansAuto()
+    public async Task WebBrowserPath_IsRow39_Typed_AMissingFileIsRefused_AndEmptyMeansAuto()
     {
         _console.Profile.Width = 240;
         string exe = Path.Combine(_dir, "chrome.exe");
         Directory.CreateDirectory(_dir);
         File.WriteAllText(exe, "");
-        Down(39);
+        Down(38);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // Browser path: empty
         _console.Input.PushText(Path.Combine(_dir, "nope.exe"));
         Push(Keys.Enter);                           // refused, the row stays open
@@ -2768,16 +2710,16 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("  · Web browser path: (auto: msedge.exe)", Output);
     }
 
-    /// <summary>The Unix twin of <see cref="WebBrowserPath_IsRow42_Typed_AMissingFileIsRefused_AndEmptyMeansAuto"/> (2026-10-06, the macOS build): a Unix executable, and the auto label of the fixture's Windows path read as one name.</summary>
+    /// <summary>The Unix twin of <see cref="WebBrowserPath_IsRow41_Typed_AMissingFileIsRefused_AndEmptyMeansAuto"/> (2026-10-06, the macOS build): a Unix executable, and the auto label of the fixture's Windows path read as one name.</summary>
     [UnixFact]
-    public async Task WebBrowserPath_IsRow40_Typed_AMissingFileIsRefused_AndEmptyMeansAuto_Unix()
+    public async Task WebBrowserPath_IsRow39_Typed_AMissingFileIsRefused_AndEmptyMeansAuto_Unix()
     {
         _console.Profile.Width = 240;
         string exe = Path.Combine(_dir, "chrome");
         string auto = SettingsMenu.AutoBrowserLabel(FakeBrowserPath);   // the fixture's locator; a Windows path reads as one name off Windows
         Directory.CreateDirectory(_dir);
         File.WriteAllText(exe, "");
-        Down(39);
+        Down(38);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // Browser path: empty
         _console.Input.PushText(Path.Combine(_dir, "nope"));
         Push(Keys.Enter);                           // refused, the row stays open
@@ -2797,11 +2739,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task WebBrowserNetworkMode_IsRow41_APicker_InternetByDefault_PersistsAndNeedsNoReconnect()
+    public async Task WebBrowserNetworkMode_IsRow40_APicker_InternetByDefault_PersistsAndNeedsNoReconnect()
     {
         // The on/off Browser allow LAN until 2026-09-18, this slot kept.
         Assert.Equal("internet", _settings.Current.WebBrowserNetworkMode);
-        Down(40);
+        Down(39);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // the picker opens on internet (the first row)
         Push(Keys.Down, Keys.Enter);                // lan
         Push(Keys.Escape);
@@ -2821,7 +2763,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task WebBrowserNetworkMode_OpensOnTheSavedMode_AndEscapeKeepsIt()
     {
         _settings.Update(d => d.WebBrowserNetworkMode = "both");
-        Down(40);
+        Down(39);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Escape, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -2831,10 +2773,10 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task SearxngUrl_IsRow42_Typed_NotAUrlIsRefused_AndEmptyMeansDuckDuckGo()
+    public async Task SearxngUrl_IsRow41_Typed_NotAUrlIsRefused_AndEmptyMeansDuckDuckGo()
     {
         _console.Profile.Width = 240;
-        Down(41);
+        Down(40);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // SearXNG URL: empty
         _console.Input.PushText("localhost:8080");
         Push(Keys.Enter);                           // refused (no scheme)
@@ -2854,9 +2796,9 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task WebSearchResults_IsRow43_Typed_NoReconnect_AndOutOfRangeIsRefused()
+    public async Task WebSearchResults_IsRow42_Typed_NoReconnect_AndOutOfRangeIsRefused()
     {
-        Down(42);
+        Down(41);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // Web search max results shows "20" (two Backspaces clear it)
         Push(Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("0");
@@ -2876,23 +2818,6 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("keeping 20", Output);
         Assert.Contains("  · Web search max results: 5 results", Output);
         Assert.Equal(0, _synth.ListCalls);
-    }
-
-    [Fact]
-    public async Task OnThePane_LlmScanMode_IsTheHttpTabsFirstRow()
-    {
-        var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.SelfHosted);                       // the Http tab, its first row (2026-10-10; the LLM tab's, above the URL, before)
-        Push(Keys.Enter, Keys.Down, Keys.Enter); // remote
-        Push(Keys.Escape);
-
-        Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
-
-        Assert.Equal("lan", _settings.Current.LlmScanMode);
-        Assert.Contains("\n" + Head(SettingsTab.SelfHosted) + "\n  · 🖥️ LLM server scan mode: lan\n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            lan\n  LLM servers ", Output);   // whole names, the label column 32
-        Assert.Equal("(scan the local network)", SettingsMenu.FieldValue(SettingsField.LlmUrl, _settings.Current, _settings.ProfileDirectory));   // what the Common tab's blank URL row reads
-        Assert.Equal(0, pane.FlowRow);
-        pane.Dispose();
     }
 
     // ── Reasoning ───────────────────────────────────────────────────────────
@@ -3108,7 +3033,7 @@ public partial class SettingsMenuTests : IDisposable
     {
         _http.Map("http://127.0.0.1:1234/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("a", "b"));
         using var session = Session();
-        await session.ConnectAsync(new AppSettingsData { LlmModel = "pinned", LlmScanMode = "local" }, CancellationToken.None);
+        await session.ConnectAsync(new AppSettingsData { LlmModel = "pinned", LlmServers = LocalServers.All }, CancellationToken.None);
         Push(Keys.Enter);   // the cursor opens on the current id, added in its A-to-Z place because the server did not list it
 
         Assert.True(await _menu.PickModelAsync(session, "", CancellationToken.None));
@@ -3993,9 +3918,9 @@ public partial class SettingsMenuTests : IDisposable
         // Header, Menus, Bars, Order, padded to Working directory in header (27) and the gap (Performance bar's 15 until then).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Header", 120) + "\n▸ Show header                  on\n  Working directory in header  off\n  \n" + MenuLayout.Heading("Menus", 120) + "\n  Menus max height             full\n  \n" + MenuLayout.Heading("Bars", 120) + "\n  Hints bar                    auto\n  Status bar                   default\n  Tool bar                     20 of 54\n  Performance bar              CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led\n  Home bar                     off\n  \n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order                default\n", 120);
         // The Common tab (2026-10-10, the user's call; the LLM tab before): whole names, no row starting "Common ", in the LLM tab's five runs (2026-10-01, the user's call).
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (probe local ports)\n  LLM model                 (first listed)\n  LLM reasoning             none\n  LLM one local model       on\n  \n" + MenuLayout.Heading("Tools and limits", 120) + "\n  LLM offer tools           on\n  LLM max tool iterations   10000 round trips\n  LLM request timeout (s)   3600\n  LLM turn timeout (s)      21600\n  \n" + MenuLayout.Heading("Context", 120) + "\n  LLM context length        (from the server)\n  LLM mid-turn usage        last-known\n  LLM max turns             auto\n  LLM auto compact (%)      90 %\n  LLM compact mode          summary\n  LLM compact keep recent   2 turns\n  LLM compact show summary  off\n  LLM tool compact mode     compact\n  \n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  LLM max images            20 pictures\n  LLM max images (MB)       24 MB\n  LLM fun verbs             off\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (not set; your saved servers)\n  LLM model                 (first listed)\n  LLM reasoning             none\n  LLM one local model       on\n  \n" + MenuLayout.Heading("Tools and limits", 120) + "\n  LLM offer tools           on\n  LLM max tool iterations   10000 round trips\n  LLM request timeout (s)   3600\n  LLM turn timeout (s)      21600\n  \n" + MenuLayout.Heading("Context", 120) + "\n  LLM context length        (from the server)\n  LLM mid-turn usage        last-known\n  LLM max turns             auto\n  LLM auto compact (%)      90 %\n  LLM compact mode          summary\n  LLM compact keep recent   2 turns\n  LLM compact show summary  off\n  LLM tool compact mode     compact\n  \n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  LLM max images            20 pictures\n  LLM max images (MB)       24 MB\n  LLM fun verbs             off\n", 120);
         // The Http tab (2026-10-10): the six rows only an OpenAI-compatible HTTP server reads, whole names too, in three runs.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            local\n  LLM servers                     none\n  \n" + MenuLayout.Heading("Thinking", 120) + "\n  LLM preserve thinking           off\n  LLM reasoning estimate          tokenize\n  \n" + MenuLayout.Heading("Sampling", 120) + "\n  LLM sampling                    (server defaults)\n  LLM sampling from Hugging Face  off\n  LLM sampling cards              on\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM servers             1: 127.0.0.1:1234\n  \n" + MenuLayout.Heading("Thinking", 120) + "\n  LLM preserve thinking   off\n  LLM reasoning estimate  tokenize\n  \n" + MenuLayout.Heading("Sampling", 120) + "\n  LLM sampling            (server defaults)\n  LLM sampling cards      on\n", 120);   // the scan setting and the Hugging Face switch retired 2026-12-11
         // The Plans tab (Automation from 2026-10-21, the user's ask, until 2026-12-05): the gap review, code audits, the shared row and the Ralph loop (the
         // user's order since 2026-12-05), off Common, padded to 29 (28 until Code audit low keeps streak, 2026-11-17; 32 until the rows lost "LLM " later on 2026-10-21).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Plan", 120) + "\n▸ Plan size limit              20,000 characters\n  \n" + MenuLayout.Heading("Gap review", 120) + "\n  Gap review max passes        5 passes\n  Gap review clean streak      1 pass\n  Gap review ask user          on\n  Gap review stop tone         silent\n  \n" + MenuLayout.Heading("Code audit", 120) + "\n  Code audit max passes        5 passes\n  Code audit clean streak      1 pass\n  Code audit low keeps streak  off\n  Code audit ask user          on\n  Code audit focus             all\n  Code audit web research      off\n  Code audit pass tool calls   40 tool calls\n  Code audit stop tone         silent\n  \n" + MenuLayout.Heading("Gap reviews and audits", 120) + "\n  Confirm focus by change      off\n  \n" + MenuLayout.Heading("Ralph loop", 120) + "\n  Ralph loop reviewer          any\n  Ralph loop checkpoint        off\n  Ralph loop max passes        auto (3 a step)\n  Ralph loop max step passes   4 passes\n  Ralph loop check timeout     600 s\n  Ralph loop token budget      no budget\n  Ralph loop stop tone         silent\n", 120);
@@ -4156,7 +4081,6 @@ public partial class SettingsMenuTests : IDisposable
         Assert.True(SettingsMenu.RefusedMidTurn(SettingsField.LlmUrl));
         Assert.True(SettingsMenu.RefusedMidTurn(SettingsField.TtsVoice));
         Assert.True(SettingsMenu.RefusedMidTurn(SettingsField.SttPushToTalkKey));
-        Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.LlmScanMode));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.LlmCompactType));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.LlmMaxToolIterations));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.TtsVoicePreview));
@@ -4239,7 +4163,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal("qwen3", _settings.Current.LlmModel);
         // The edit: the tab's list under its strip with the row marked, the slot under it, the edit keys in the hint row.
-        Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n  LLM URL                   (probe local ports)\n▸ LLM model                 (first listed)\n", Output);
+        Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n  LLM URL                   (not set; your saved servers)\n▸ LLM model                 (first listed)\n", Output);
         Assert.Contains("\n› \n" + Rule(120) + "\n" + SettingsMenu.EditKeys, Output);
         Assert.Contains("qwen3-typo", Output);
         // The results on the status line, never as a › line or a notice in the flow.
@@ -4831,9 +4755,9 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task Toggle_TtsVoicePreview_IsRow44_NotATtsChange()
+    public async Task Toggle_TtsVoicePreview_IsRow43_NotATtsChange()
     {
-        Down(43);
+        Down(42);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // the on/off picker (2026-09-17): the saved value under the cursor, the other row picked
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -4845,9 +4769,9 @@ public partial class SettingsMenuTests : IDisposable
     // ── File tools / Web search method (2026-09-15) ─────────────────────
 
     [Fact]
-    public async Task Toggle_FileTools_IsRow45_NoReconnect()
+    public async Task Toggle_FileTools_IsRow44_NoReconnect()
     {
-        Down(44);
+        Down(43);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // the on/off picker (2026-09-17): the saved value under the cursor, the other row picked
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -4858,9 +4782,9 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task WebSearchMethod_IsRow46_APicker_NoReconnect()
+    public async Task WebSearchMethod_IsRow45_APicker_NoReconnect()
     {
-        Down(45);
+        Down(44);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // the picker opens on metasearch (the first row)
         Push(Keys.Down, Keys.Enter);                // searxng, the second row since the DuckDuckGo scrape went (2026-11-07)
         Push(Keys.Escape);
@@ -4878,9 +4802,9 @@ public partial class SettingsMenuTests : IDisposable
     // ── The Ask tab (2026-09-15) ───────────────────────────────────────────
 
     [Fact]
-    public async Task Toggle_AskUser_IsRow47_NoReconnect()
+    public async Task Toggle_AskUser_IsRow46_NoReconnect()
     {
-        Down(46);
+        Down(45);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // the on/off picker (2026-09-17): the saved value under the cursor, the other row picked
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -4891,9 +4815,9 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task AskMaxQuestions_IsRow48_Typed_NoReconnect_AndOutOfRangeIsRefused()
+    public async Task AskMaxQuestions_IsRow47_Typed_NoReconnect_AndOutOfRangeIsRefused()
     {
-        Down(47);
+        Down(46);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // Ask max questions shows "10"
         Push(Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("0");
@@ -4915,9 +4839,9 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task AskMaxChoices_IsRow49_Typed_NoReconnect_AndOutOfRangeIsRefused()
+    public async Task AskMaxChoices_IsRow48_Typed_NoReconnect_AndOutOfRangeIsRefused()
     {
-        Down(48);
+        Down(47);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // Ask max choices per question shows "10"
         Push(Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("1");
@@ -4941,9 +4865,9 @@ public partial class SettingsMenuTests : IDisposable
     // ── The Skills tab (2026-09-16) ─────────────────────────────────────────
 
     [Fact]
-    public async Task Toggle_AgentSkills_IsRow53_NoReconnect()
+    public async Task Toggle_AgentSkills_IsRow52_NoReconnect()
     {
-        Down(52);
+        Down(51);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // the on/off picker (2026-09-17): the saved value under the cursor, the other row picked
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -4954,9 +4878,9 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task Toggle_ExternalSkills_IsRow54_OffByDefault_NoReconnect()
+    public async Task Toggle_ExternalSkills_IsRow53_OffByDefault_NoReconnect()
     {
-        Down(53);
+        Down(52);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Escape);   // the on/off picker (2026-09-17): the saved value under the cursor, the other row picked
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -4969,7 +4893,7 @@ public partial class SettingsMenuTests : IDisposable
     [Fact]
     public async Task SkillCompactMode_IsAPicker_TheLastRow()
     {
-        Down(54);
+        Down(53);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // Skill compact mode: the picker opens on the default (the first row)
         Push(Keys.Down, Keys.Enter);                // unprotected
         Push(Keys.Escape);
@@ -4984,9 +4908,9 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task Toggle_HashMention_IsRow58_TheLast_OnByDefault_NoReconnect()
+    public async Task Toggle_HashMention_IsRow57_TheLast_OnByDefault_NoReconnect()
     {
-        Down(57);
+        Down(56);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -4998,10 +4922,10 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task Toggle_DollarMention_IsRow77_TheLast_OnByDefault_NoReconnect()
+    public async Task Toggle_DollarMention_IsRow76_TheLast_OnByDefault_NoReconnect()
     {
         // The $-mention switch (2026-09-19): the enum's last member, /tools' Options tab on the pane.
-        Down(81);   // one row up since Allow skill delete went, 2026-09-23; one down for Show header, 2026-10-01; four down for the Private rows, 2026-11-25; one for Private deletes, 2026-12-03
+        Down(80);   // one row up since Allow skill delete went, 2026-09-23; one down for Show header, 2026-10-01; four down for the Private rows, 2026-11-25; one for Private deletes, 2026-12-03; one up for the scan setting, gone 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -5017,11 +4941,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task DraftEditor_IsRow81_TheLast_Typed_AnyTextIsKept_AndEmptyMeansTheShellsDefault()
+    public async Task DraftEditor_IsRow80_TheLast_Typed_AnyTextIsKept_AndEmptyMeansTheShellsDefault()
     {
         // 2026-09-19: the enum's last member, the General tab's last row on the pane; a command line, not a path, so nothing is checked here.
         _console.Profile.Width = 240;
-        Down(85);   // one row up since Allow skill delete went, 2026-09-23; one down for Show header, 2026-10-01; four down for the Private rows, 2026-11-25; one for Private deletes, 2026-12-03
+        Down(84);   // one row up since Allow skill delete went, 2026-09-23; one down for Show header, 2026-10-01; four down for the Private rows, 2026-11-25; one for Private deletes, 2026-12-03; one up for the scan setting, gone 2026-12-11
         Push(Keys.Enter);                           // Draft editor: empty
         _console.Input.PushText("code --wait");
         Push(Keys.Enter);                           // saved
@@ -5038,11 +4962,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task ReflectionMaxRequests_IsRow63_SavedRangeChecked_NoReconnect()
+    public async Task ReflectionMaxRequests_IsRow62_SavedRangeChecked_NoReconnect()
     {
         // Flat row 65 since Mouse in menus went on 2026-09-21 (66 since the stale line number guard went with edit_lines later still on 2026-09-19 (67 since Reflection verbose went earlier that day, 68 before); the enum's last member from 2026-09-17 until the two General switches of 2026-09-18: the Reflection tab's fifth row.
         _console.Profile.Width = 240;
-        Down(62);
+        Down(61);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                       // Reflection max requests "4"
         Push(Keys.Backspace);
         _console.Input.PushText("7");
@@ -5065,9 +4989,9 @@ public partial class SettingsMenuTests : IDisposable
     // ── Transcript markdown (2026-09-16) ────────────────────────────────────
 
     [Fact]
-    public async Task Toggle_TranscriptMarkdown_IsRow56_OnByDefault_NoReconnect()
+    public async Task Toggle_TranscriptMarkdown_IsRow55_OnByDefault_NoReconnect()
     {
-        Down(55);
+        Down(54);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // the on/off picker (2026-09-17): the saved value under the cursor, the other row picked
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -5080,7 +5004,7 @@ public partial class SettingsMenuTests : IDisposable
     [Fact]
     public async Task Toggle_TranscriptMarkdown_MidTurn_IsAllowed()
     {
-        Down(55);
+        Down(54);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // the on/off picker (2026-09-17): the saved value under the cursor, the other row picked
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None, midTurn: true));
@@ -5090,10 +5014,10 @@ public partial class SettingsMenuTests : IDisposable
     // ── Paste preview lines (2026-09-16) ────────────────────────────────────
 
     [Fact]
-    public async Task PastePreviewLines_IsRow57_Typed_ZeroIsOff_NoReconnect_AndOutOfRangeIsRefused()
+    public async Task PastePreviewLines_IsRow56_Typed_ZeroIsOff_NoReconnect_AndOutOfRangeIsRefused()
     {
         _console.Profile.Width = 240;
-        Down(56);
+        Down(55);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                       // Paste preview lines shows "25"
         Push(Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("-1");
@@ -5118,7 +5042,7 @@ public partial class SettingsMenuTests : IDisposable
     [Fact]
     public async Task PastePreviewLines_MidTurn_IsAllowed()
     {
-        Down(56);
+        Down(55);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);
         Push(Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("40");
@@ -5141,8 +5065,8 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (probe local ports)\n", Output);
-        Assert.Contains("\n" + Head(SettingsTab.SelfHosted) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            local\n", Output);
+        Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (not set; your saved servers)\n", Output);
+        Assert.Contains("\n" + Head(SettingsTab.SelfHosted) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM servers ", Output);   // the scan setting first until 2026-12-11
         Assert.Contains("\n▸ Servers enabled", Output);   // the Embedded tab's rows wear no "Embedded" since 2026-10-04
         Assert.Contains("\n▸ Session logging", Output);   // Sessions after LLM (2026-12-06)
         Assert.DoesNotContain("Agent skills", Output);
@@ -5254,11 +5178,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task Toggle_HideExitAutocomplete_IsRow64_OnByDefault_PersistsAndNeedsNoReconnect()
+    public async Task Toggle_HideExitAutocomplete_IsRow63_OnByDefault_PersistsAndNeedsNoReconnect()
     {
         // 2026-09-18: the first of the two General switches appended after Reflection max requests; the General tab's row after Paste preview lines.
         Assert.True(_settings.Current.HideExitAutocomplete);
-        Down(63);
+        Down(62);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Escape);   // the on/off picker: the shown value (off: the row asks "show?" since 2026-10-13) under the cursor, on picked
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -5288,11 +5212,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task Toggle_CommandTypoIntercept_IsRow65_OnByDefault_PersistsAndNeedsNoReconnect()
+    public async Task Toggle_CommandTypoIntercept_IsRow64_OnByDefault_PersistsAndNeedsNoReconnect()
     {
         // 2026-09-18: the General tab's row before Welcome splash (the last of both until it landed, later that day).
         Assert.True(_settings.Current.CommandTypoIntercept);
-        Down(64);
+        Down(63);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -5303,11 +5227,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task WelcomeSplash_IsRow66_APicker_ImageByDefault_PersistsAndNeedsNoReconnect()
+    public async Task WelcomeSplash_IsRow65_APicker_ImageByDefault_PersistsAndNeedsNoReconnect()
     {
         // 2026-09-18: the General tab's row before Show working directory (the user's order); a picker since 2026-09-24.
         Assert.Equal("image", _settings.Current.WelcomeSplashMode);
-        Down(65);
+        Down(64);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // the picker opens on image (the first row)
         Push(Keys.Down, Keys.Enter);                // robot (2026-10-20; tiled until then)
         Push(Keys.Escape);
@@ -5341,11 +5265,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task Toggle_ShowHeader_IsRow67_OnByDefault_PersistsAndNeedsNoReconnect()
+    public async Task Toggle_ShowHeader_IsRow66_OnByDefault_PersistsAndNeedsNoReconnect()
     {
         // 2026-10-01 (the user's ask): the General tab's row under Welcome splash; the banner reads it at its next draw. On by default, so the flip lands on off.
         Assert.True(_settings.Current.ShowHeader);
-        Down(66);
+        Down(65);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -5356,11 +5280,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task Toggle_ShowWorkingDirectory_IsRow68_OffByDefault_PersistsAndNeedsNoReconnect()
+    public async Task Toggle_ShowWorkingDirectory_IsRow67_OffByDefault_PersistsAndNeedsNoReconnect()
     {
         // 2026-09-18: the General tab's last row (the enum's last member until the queue's two, later that day); the banner reads it at its next draw. Off by default since 2026-09-21, so the flip lands on on.
         Assert.False(_settings.Current.ShowWorkingDirectory);
-        Down(67);   // one down for Show header, 2026-10-01
+        Down(66);   // one down for Show header, 2026-10-01; one up for the scan setting, gone 2026-12-11
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -6141,12 +6065,12 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task QueueMode_IsRow69_APicker_AutomaticByDefault_PersistsAndNeedsNoReconnect()
+    public async Task QueueMode_IsRow68_APicker_AutomaticByDefault_PersistsAndNeedsNoReconnect()
     {
         // 2026-09-18: the General tab's row under Working directory (the user's place); read at each Enter. A picker of three since
         // 2026-10-09 (the toggle Queue messages before, the user's call).
         Assert.Equal("automatic", _settings.Current.QueueMode);
-        Down(68);
+        Down(67);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // the picker opens on automatic (the first row)
         Push(Keys.Down, Keys.Enter);                // manual
         Push(Keys.Escape);
@@ -6163,11 +6087,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task QueueCancelMode_IsRow70_TheLast_APicker_EmptyByDefault_PersistsAndNeedsNoReconnect()
+    public async Task QueueCancelMode_IsRow69_TheLast_APicker_EmptyByDefault_PersistsAndNeedsNoReconnect()
     {
         // 2026-09-18: the enum's last member, the General tab's row under Queue mode; read when a turn ends. Empty by default since 2026-09-20 (hold before).
         Assert.Equal("empty", _settings.Current.QueueCancelMode);
-        Down(69);
+        Down(68);   // one up: the scan setting went, 2026-12-11
         Push(Keys.Enter);                           // the picker opens on empty (the last row)
         Push(Keys.Up, Keys.Up, Keys.Enter);         // hold
         Push(Keys.Escape);
@@ -6312,7 +6236,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsField.PlanSizeLimit, SettingsMenu.TabSections[SettingsTab.Plans][0].First);   // Plan over the tab's first row (Gap review until 2026-12-08)   // the LLM tab's runs, on Common since 2026-10-10; Plan mode since 2026-10-17; Ralph loop since 2026-10-18
         Assert.Equal(["Connection", "Thinking", "Sampling"], SettingsMenu.TabSections[SettingsTab.SelfHosted].Select(s => s.Title));   // 2026-10-10
         Assert.Equal(SettingsField.LlmUrl, SettingsMenu.TabSections[SettingsTab.Llm][0].First);   // Connection over the URL (over the scan mode until 2026-10-10)
-        Assert.Equal(SettingsField.LlmScanMode, SettingsMenu.TabSections[SettingsTab.SelfHosted][0].First);
+        Assert.Equal(SettingsField.LlmServers, SettingsMenu.TabSections[SettingsTab.SelfHosted][0].First);   // the scan setting's until 2026-12-11
         Assert.Equal(["Threads and servers", "Pictures", "Pace", "Tools and skills", "Memory", "Seeing", "Context"], SettingsMenu.TabSections[SettingsTab.BotChat].Select(s => s.Title));
         // Every other tab's, later on 2026-10-10 (the user's ask: the same look everywhere, and the Anthropic tab saying whose row is whose).
         Assert.Equal(["Server and models", "Loading", "Context", "GPU", "Vision and drafting"], SettingsMenu.TabSections[SettingsTab.Embedded].Select(s => s.Title));   // five since 2026-12-04 (the user's picks); GPU and memory held the middle three until then
@@ -6340,8 +6264,8 @@ public partial class SettingsMenuTests : IDisposable
         // The names: the tab's title off the front, the first letter raised; anything else whole.
         Assert.Equal("Servers", SettingsMenu.RowName(SettingsField.BotChatLlmMode, "Botchat"));   // "LLM mode" until 2026-12-05
         Assert.Equal("Output", SettingsMenu.RowName(SettingsField.TtsOutput, "TTS"));
-        Assert.Equal("Server scan mode", SettingsMenu.RowName(SettingsField.LlmScanMode, "LLM"));
-        Assert.Equal("LLM server scan mode", SettingsMenu.RowName(SettingsField.LlmScanMode, SettingsMenu.SelfHostedTabTitle));   // whole on the Http tab (2026-10-10)
+        Assert.Equal("Servers", SettingsMenu.RowName(SettingsField.LlmServers, "LLM"));
+        Assert.Equal("LLM servers", SettingsMenu.RowName(SettingsField.LlmServers, SettingsMenu.SelfHostedTabTitle));   // whole on the Http tab (2026-10-10)
         Assert.Equal("Session logging", SettingsMenu.RowName(SettingsField.SessionLogging, "Sessions"));
         Assert.Equal("Theme", SettingsMenu.RowName(SettingsField.Theme, SettingsMenu.ChatTabTitle));
         // The footer: the brief without its Markdown, the default on its own line.
@@ -6716,7 +6640,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains(SettingsMenu.PaneLabel("/settings") + SectionRule.CountSeparator + "2", Output);
         // No pane: the value whole (2026-12-07); the self-hosted form (2026-12-09) is long enough that its Default wraps to the next line.
         Assert.Contains(SettingsMenu.FieldValue(SettingsField.LlmUrl, _settings.Current, _settings.ProfileDirectory) + "  \n      Default: ", Output);
-        Assert.Matches(@"  Keep message history +off +Default: on +Client › Chat", Output);
+        Assert.Matches(@"  Keep message history +off +Default: on +Client ›\s+Chat", Output);   // the place may wrap: the URL's Default, (not set; your saved servers), is wide (2026-12-11)
         Assert.Matches(@"· Keep message history +off +/settings › Client › Chat", Output);
     }
 }

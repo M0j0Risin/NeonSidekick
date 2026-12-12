@@ -23,10 +23,10 @@ public readonly record struct ProbeResult(bool Exists, IReadOnlyList<string> Mod
 }
 
 /// <summary>
-/// Finds the OpenAI-compatible server: the configured URL if there is one, otherwise the usual
-/// ports — on this machine, on every other machine of the local network, or both, per the
-/// <c>LLM server scan mode</c> setting (<see cref="LlmScanMode"/>, <see cref="LanHosts"/>) — each asked
-/// for its model list.
+/// Finds the OpenAI-compatible server: the configured URL if there is one, otherwise the saved servers (<c>LLM servers</c>); and, for
+/// <c>LLM servers</c>' scan rows alone (2026-12-11, the user's call: no automatic scanning, the scan setting
+/// retired), the usual ports on this machine, on every other machine of the local network, or both (<see cref="ScanScope"/>,
+/// <see cref="LanHosts"/>) — each asked for its model list.
 ///
 /// <para><b>One HTTP request per candidate and deliberately no TCP pre-check.</b> A raw
 /// <c>TcpClient</c> connect to <c>localhost</c> resolves to both <c>::1</c> and <c>127.0.0.1</c>
@@ -108,12 +108,12 @@ public sealed class LlmEndpointProbe
     /// </summary>
     public (IReadOnlyList<Uri> Urls, LanHosts Network) Candidates(ScanScope scope)
     {
-        if (!LlmScanMode.Scans(scope))
+        if (scope == ScanScope.Disabled)
         {
             return ([], LanHosts.None);
         }
 
-        var network = LlmScanMode.IncludesNetwork(scope) ? _lanHosts() : LanHosts.None;
+        var network = ScanScopes.IncludesNetwork(scope) ? _lanHosts() : LanHosts.None;
         var urls = new List<Uri>();
         if (scope != ScanScope.Remote)
         {
@@ -387,10 +387,10 @@ public sealed class LlmEndpointProbe
     ///
     /// <para>The saved servers (<paramref name="saved"/>, 2026-12-09, Item #6: <c>LLM servers</c>, Docker entries left out) are asked under any
     /// scope, <c>disabled</c> too (servers the user named, not a scan), and come first, in the list's order, answering or not: a silent one is a
-    /// <see cref="ProbeResult.Missing"/> row with the probe's reason, a loopback one under <see cref="ScanScope.Remote"/> isn't asked and reads
-    /// <see cref="LlmServerText.LoopbackOffUnderLan"/>. The scan's finds and the extra merge with them by normalized URL
+    /// <see cref="ProbeResult.Missing"/> row with the probe's reason. The scan's finds and the extra merge with them by normalized URL
     /// (<see cref="SelfHostedServers.Normalize"/>), and a scanned loopback row on a saved loopback entry's port and path (<c>localhost</c> beside
-    /// the scan's <c>127.0.0.1</c>) is dropped for the saved one. Each server is asked with its own key (<paramref name="keyFor"/>): a saved
+    /// the scan's <c>127.0.0.1</c>, <see cref="SelfHostedServers.LoopbackTwin"/>) is dropped for the saved one. Since 2026-12-11 a connect passes
+    /// the saved list and never scans, and <c>LLM servers</c>' scan passes none (it merges its finds itself). Each server is asked with its own key (<paramref name="keyFor"/>): a saved
     /// server's, else the <c>empty</c> placeholder, never another server's.</para>
     ///
     /// <para>A network scan is one wave: a /24 is 253 hosts × six ports, every request in flight at
@@ -406,7 +406,7 @@ public sealed class LlmEndpointProbe
     public async Task<IReadOnlyList<LlmServer>> DiscoverAllAsync(Func<Uri, string> keyFor, Uri? extra, ScanScope scope, CancellationToken cancellationToken, IReadOnlyList<SelfHostedServer>? saved = null)
     {
         ArgumentNullException.ThrowIfNull(keyFor);
-        bool scans = LlmScanMode.Scans(scope);
+        bool scans = scope != ScanScope.Disabled;
         var savedUrls = new List<(Uri Url, string? Name)>();
         foreach (var entry in saved ?? [])
         {
@@ -426,17 +426,11 @@ public sealed class LlmEndpointProbe
         var urls = new List<Uri>(candidates);
         int scanned = urls.Count;
 
-        // The saved servers next, each asked unless it is this machine's under remote.
+        // The saved servers next, each asked.
         var savedAt = new int[savedUrls.Count];
         for (int i = 0; i < savedUrls.Count; i++)
         {
             var url = savedUrls[i].Url;
-            if (scope == ScanScope.Remote && url.IsLoopback)
-            {
-                savedAt[i] = -1;
-                continue;
-            }
-
             int at = urls.FindIndex(u => Same(u, url));
             if (at < 0)
             {
@@ -474,12 +468,9 @@ public sealed class LlmEndpointProbe
         for (int i = 0; i < savedUrls.Count; i++)
         {
             var (url, name) = savedUrls[i];
-            var result = savedAt[i] < 0 ? ProbeResult.Missing(LlmServerText.LoopbackOffUnderLan) : results[savedAt[i]];
-            if (savedAt[i] >= 0)
-            {
-                taken.Add(savedAt[i]);
-                Log(url, result, remote: false);
-            }
+            var result = results[savedAt[i]];
+            taken.Add(savedAt[i]);
+            Log(url, result, remote: false);
 
             found.Add(LlmServer.From(url, result, name));
         }
@@ -497,7 +488,7 @@ public sealed class LlmEndpointProbe
             if (results[i].Exists)
             {
                 if (remote) remoteAnswered++;
-                if (urls[i].IsLoopback && savedUrls.Any(s => s.Url.IsLoopback && s.Url.Port == urls[i].Port && string.Equals(s.Url.AbsolutePath.TrimEnd('/'), urls[i].AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)))
+                if (SelfHostedServers.LoopbackTwin(saved, urls[i]))
                 {
                     continue;   // the saved localhost entry stands for it
                 }
@@ -519,7 +510,7 @@ public sealed class LlmEndpointProbe
             }
         }
 
-        if (LlmScanMode.IncludesNetwork(scope))
+        if (ScanScopes.IncludesNetwork(scope))
         {
             DiagnosticLog.Info(Category, ScanSummary(network, remoteAnswered));
         }
@@ -581,8 +572,7 @@ public sealed class LlmEndpointProbe
     /// instruction: it is probed once for its model list and used even when it does not answer
     /// (the first turn then reports the failure honestly), and no other URL is tried — probing
     /// elsewhere after a configured server fails would connect to one the user did not ask for.
-    /// An empty URL means discover under the saved scan mode — null with no request when the mode is
-    /// <c>disabled</c>. A configured model id always wins over a listed one.
+    /// An empty URL asks the saved servers (no scan since 2026-12-11) — null with no request when none is saved. A configured model id always wins over a listed one.
     /// </summary>
     public async Task<LlmEndpoint?> ResolveAsync(AppSettingsData effective, CancellationToken cancellationToken)
     {
@@ -665,7 +655,7 @@ public sealed class LlmEndpointProbe
             return Endpoint(LlmServer.From(v1, result, SelfHostedServers.Find(effective.LlmServers, v1)?.Name), key, configuredModel, configured: true);
         }
 
-        var servers = await DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, LlmScanMode.Resolve(effective), cancellationToken, effective.LlmServers).ConfigureAwait(false);
+        var servers = await DiscoverAllAsync(url => ApiKeys.For(effective, url), extra: null, ScanScope.Disabled, cancellationToken, effective.LlmServers).ConfigureAwait(false);
         if (FirstUsable(servers, PrefersKeyed(effective), effective.LlmServers) is not { } first)
         {
             return null;

@@ -45,9 +45,11 @@ public static partial class UsageText
     /// <summary>The grid's last columns' headings: the score, then (2026-12-06, the user's ask, instead of <c>last run</c>) the input and output speeds.</summary>
     public const string BenchScoreHeading = "score";
 
-    public const string BenchInHeading = "in";
+    /// <summary>The prompt speed's heading, tokens a second (2026-12-11, the user's asks: <c>in t/s</c> in both grids, instead of <c>in</c>). Pinned.</summary>
+    public const string BenchInHeading = "in t/s";
 
-    public const string BenchOutHeading = "out";
+    /// <summary>The decode speed's heading, tokens a second (2026-12-11, the user's asks: <c>out t/s</c> in both grids, instead of <c>out</c>). Pinned.</summary>
+    public const string BenchOutHeading = "out t/s";
 
     /// <summary>Recent runs' token columns' headings (2026-12-06, the user's ask and pick), beside <see cref="BenchInHeading"/> and <see cref="BenchOutHeading"/>. Pinned.</summary>
     public const string BenchInTokensHeading = "in tok";
@@ -102,8 +104,21 @@ public static partial class UsageText
     /// <summary>The Bench tab's last section (2026-12-02, the user's ask: at the very bottom). Pinned.</summary>
     public const string BenchAboutHeading = "About the tests";
 
-    /// <summary>What a test's row is indented under its category in About the tests (2026-12-02, the user's ask: the categories stand out).</summary>
-    public const string BenchAboutIndent = "  ";
+    /// <summary>
+    /// What a test's row is indented under its category in About the tests (2026-12-02, the user's ask: the categories stand out); three cells
+    /// since 2026-12-11, so the tree's line stands under the category's name, past its glyph.
+    /// </summary>
+    public const string BenchAboutIndent = "   ";
+
+    /// <summary>The tree's glyphs before a test's row (2026-12-11, the user's ask: the section restyled): a category's last test ends it. Pinned.</summary>
+    public const string BenchAboutTreeMid = "├─ ";
+    public const string BenchAboutTreeLast = "└─ ";
+
+    /// <summary>The tree's line carried down an open test's explanation, under <see cref="BenchAboutTreeMid"/>. Pinned.</summary>
+    public const string BenchAboutTreeLine = "│  ";
+
+    /// <summary>The bar that leads each line of an open test's explanation, in the accent (2026-12-11). Pinned.</summary>
+    public const string BenchAboutBar = "▎";
 
     /// <summary>The hint on a test's row in About the tests. Pinned by the hint's fit test.</summary>
     public const string BenchAboutStopKeys = "Enter = open or close · " + BenchRunKeys;
@@ -201,25 +216,27 @@ public static partial class UsageText
         if (about)
         {
             rows.Add(new BenchRow("", new Text("")));
-            rows.AddRange(AboutRows(openTests ?? new HashSet<string>()));
+            rows.AddRange(AboutRows(openTests ?? new HashSet<string>(), width));
         }
 
         return rows;
     }
 
     /// <summary>
-    /// About the tests (2026-12-02, the user's asks): under its heading, each category's name (bold in <see cref="Theme.Body"/>, the page's bright
-    /// white, since 2026-12-04, the user's ask; in <see cref="Theme.SectionHeading"/> from later on 2026-12-02, dim before that; a blank row before
-    /// each but the first), then a row per test indented
-    /// <see cref="BenchAboutIndent"/>, a stop, drawn as a code block's label (its fold glyph, id and title in <see cref="Theme.MarkdownCodeLabel"/>);
-    /// an open test's explanation under it (<see cref="BenchText.About"/>) as a code block's body, one slab in <see cref="Theme.MarkdownCodeBlock"/>
-    /// indented under the title, the three parts wrapped, the second and third led by their bold label.
+    /// About the tests (2026-12-02, the user's asks; restyled 2026-12-11, the user's ask and OK of the mockup, style only): under its heading, each
+    /// category's glyph (<see cref="BenchText.GroupGlyph"/>) and name, bold in <see cref="Theme.Body"/>, what runs it (<see cref="BenchText.GroupRunWord"/>)
+    /// dim on the right edge, a blank row before each but the first; then a row per test, a stop: <see cref="BenchAboutIndent"/>, the tree's glyph
+    /// (dim; <see cref="BenchAboutTreeLast"/> for a category's last), the fold glyph and id in <see cref="Theme.Accent"/>, the title in
+    /// <see cref="Theme.Body"/> padded to the longest, and a dim teaser (<see cref="BenchText.AboutTeaser"/>). An open test's explanation
+    /// (<see cref="BenchText.About"/>) follows, the tree's line carried down beside it (blank under a category's last test), each line led by
+    /// <see cref="BenchAboutBar"/> in the accent: what it does, a bare bar, then <c>✓ Passes when</c> (bold, the good text's color) and
+    /// <c>→ Tells you</c> (bold, the accent) as a label column, their text wrapped under its own column. A code block's label and slab until then.
     /// </summary>
-    private static IEnumerable<BenchRow> AboutRows(IReadOnlySet<string> open)
+    private static IEnumerable<BenchRow> AboutRows(IReadOnlySet<string> open, int width)
     {
         yield return new BenchRow(SectionRule.Lead + " " + BenchAboutHeading, new SectionRule(SectionRule.Markup(BenchAboutHeading)));
         int idWidth = BenchCatalog.All.Max(t => t.Id.Length) + 2;
-        string under = new(' ', BenchAboutIndent.Length + BenchAboutClosed.Length + idWidth);
+        int titleWidth = BenchCatalog.All.Max(t => TextCells.Width(t.Title)) + 2;
         var category = Theme.Body.Combine(new Style(decoration: Decoration.Bold));   // the body's bright white (2026-12-04, the user's ask: the section heading's color until then)
         bool first = true;
         foreach (var group in BenchCatalog.All.GroupBy(t => t.Category))
@@ -230,30 +247,74 @@ public static partial class UsageText
             }
 
             first = false;
-            string name = BenchText.GroupName(group.Key);
-            yield return new BenchRow(name, new Text(name, category));
-            foreach (var test in group)
+            string name = BenchText.GroupGlyph(group.Key) + " " + BenchText.GroupName(group.Key);
+            string run = BenchText.GroupRunWord(group.Key) ?? "";
+            string gap = new(' ', Math.Max(1, width - TextCells.Width(name) - TextCells.Width(run)));
+            yield return new BenchRow(name + (run.Length > 0 ? gap + run : ""),
+                new Markup(Theme.StyleMarkup(category, name) + (run.Length > 0 ? gap + Theme.DimMarkup(run) : "")));
+            var tests = group.ToList();
+            for (int t = 0; t < tests.Count; t++)
             {
+                var test = tests[t];
+                bool last = t == tests.Count - 1;
                 bool isOpen = open.Contains(test.Id);
+                string tree = last ? BenchAboutTreeLast : BenchAboutTreeMid;
                 string mark = isOpen ? BenchAboutOpen : BenchAboutClosed;
-                string plain = BenchAboutIndent + mark + test.Id.PadRight(idWidth) + test.Title;
-                yield return new BenchRow(plain, new Markup(Theme.StyleMarkup(Theme.MarkdownCodeLabel, plain)), new BenchStop("", null, TestId: test.Id));
-                if (!isOpen)
+                string head = mark + test.Id.PadRight(idWidth);
+                string title = test.Title + new string(' ', Math.Max(0, titleWidth - TextCells.Width(test.Title)));
+                string teaser = BenchText.AboutTeaser(test.Id);
+                string plain = BenchAboutIndent + tree + head + title + teaser;
+                string shown = BenchAboutIndent + Theme.DimMarkup(tree) + Theme.StyleMarkup(Theme.Accent, head) + Theme.StyleMarkup(Theme.Body, title) + Theme.DimMarkup(teaser);
+                yield return new BenchRow(plain, new Markup(shown), new BenchStop("", null, TestId: test.Id));
+                if (isOpen)
                 {
-                    continue;
+                    yield return AboutBlock(test.Id, last, width);
                 }
-
-                var (what, passes, tells) = BenchText.About(test.Id);
-                var slab = Theme.MarkdownCodeBlock;
-                var bold = new Style(slab.Foreground, slab.Background, Decoration.Bold);
-                var body = new Rows(
-                    new Paragraph(what, slab),
-                    new Paragraph(BenchText.AboutPassesLabel, bold).Append(passes, slab),
-                    new Paragraph(BenchText.AboutTellsLabel, bold).Append(tells, slab));
-                string plainBody = string.Join("\n", under + what, under + BenchText.AboutPassesLabel + passes, under + BenchText.AboutTellsLabel + tells);
-                yield return new BenchRow(plainBody, new Indented(new UI.Markdown.PaddedSlab(body, slab), under.Length));
             }
         }
+    }
+
+    /// <summary>An open test's explanation under its row (<see cref="AboutRows"/>): every line wrapped here, so each carries the tree's line and the bar.</summary>
+    private static BenchRow AboutBlock(string id, bool last, int width)
+    {
+        var (what, passes, tells) = BenchText.About(id);
+        string lead = BenchAboutIndent + (last ? new string(' ', BenchAboutTreeLine.Length) : BenchAboutTreeLine) + new string(' ', BenchAboutClosed.Length);
+        string leadShown = BenchAboutIndent + (last ? new string(' ', BenchAboutTreeLine.Length) : Theme.DimMarkup(BenchAboutTreeLine)) + new string(' ', BenchAboutClosed.Length);
+        string bar = BenchAboutBar + " ";
+        int text = Math.Max(8, width - lead.Length - bar.Length);
+        string passesLabel = BenchText.AboutPassesGlyph + " " + BenchText.AboutPassesLabel;
+        string tellsLabel = BenchText.AboutTellsGlyph + " " + BenchText.AboutTellsLabel;
+        int labelWidth = Math.Max(TextCells.Width(passesLabel), TextCells.Width(tellsLabel)) + 2;
+        var good = new Style(Theme.GoodText.Foreground, decoration: Decoration.Bold);
+        var accent = new Style(Theme.Accent.Foreground, decoration: Decoration.Bold);
+        var plain = new List<string>();
+        var shown = new List<IRenderable>();
+        void Line(string content, string contentShown)
+        {
+            plain.Add(lead + bar + content);
+            shown.Add(new Markup(leadShown + Theme.StyleMarkup(Theme.Accent, BenchAboutBar) + " " + contentShown));
+        }
+
+        foreach (string line in TextCells.WrapWords(what, text))
+        {
+            Line(line, Theme.StyleMarkup(Theme.Body, line));
+        }
+
+        plain.Add(lead + BenchAboutBar);
+        shown.Add(new Markup(leadShown + Theme.StyleMarkup(Theme.Accent, BenchAboutBar)));
+        foreach (var (label, style, body) in new[] { (passesLabel, good, passes), (tellsLabel, accent, tells) })
+        {
+            var wrapped = TextCells.WrapWords(body, Math.Max(8, text - labelWidth));
+            string pad = new(' ', labelWidth - TextCells.Width(label));
+            Line(label + pad + wrapped[0], Theme.StyleMarkup(style, label) + pad + Theme.StyleMarkup(Theme.Body, wrapped[0]));
+            foreach (string more in wrapped.Skip(1))
+            {
+                string under = new(' ', labelWidth);
+                Line(under + more, under + Theme.StyleMarkup(Theme.Body, more));
+            }
+        }
+
+        return new BenchRow(string.Join("\n", plain), new Rows(shown));
     }
 
     /// <remarks>From 2026-11-29 (the user's ask) without In use, which was the Context tab's Models: the Tests rule first, over

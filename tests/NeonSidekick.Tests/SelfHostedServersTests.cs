@@ -164,7 +164,7 @@ public sealed class SelfHostedServersTests
         Assert.Contains(LlmServerText.NeedsKeyDetail, SettingsMenu.ServerLabel(server));
         var footer = SettingsMenu.ServerFooter(server, [new("http://10.0.0.5:8000/v1", ApiKey: "dpapi:k")]);
         Assert.Equal("401 on /v1/models; the server wants a key · key set · saved", footer.Last);
-        Assert.Equal("401 on /v1/models; the server wants a key · no key · found by the scan", SettingsMenu.ServerFooter(server, []).Last);
+        Assert.Equal("401 on /v1/models; the server wants a key · no key · not saved", SettingsMenu.ServerFooter(server, []).Last);
     }
 
     // ── keys ────────────────────────────────────────────────────────────────
@@ -358,14 +358,20 @@ public sealed class SelfHostedServersTests
         Assert.Equal("http://localhost:1234/v1", Assert.Single(servers).BaseUrl.AbsoluteUri);
     }
 
+    /// <summary>
+    /// A loopback find on a saved loopback entry's port and path is that entry (2026-12-11: one rule for the probe's merge and <c>LLM servers</c>' scan
+    /// rows); another port, another path, a host off this machine or a Docker entry is not. (A saved loopback server under the <c>lan</c> scan, left
+    /// unasked, went with the scan setting.)
+    /// </summary>
     [Fact]
-    public async Task Discover_ASavedLoopback_UnderRemote_IsNotAsked()
+    public void LoopbackTwin_IsTheSamePortAndPath_OnThisMachine()
     {
-        var (stub, probe) = Probe();
-        IReadOnlyList<SelfHostedServer> saved = [new("http://127.0.0.1:1234/v1")];
-        var servers = await probe.DiscoverAllAsync(_ => "empty", extra: null, ScanScope.Remote, CancellationToken.None, saved);
-        Assert.DoesNotContain(stub.Requests, r => r.Uri.IsLoopback);
-        Assert.Equal(LlmServerText.LoopbackOffUnderLan, servers.Single(s => s.BaseUrl.IsLoopback).Result.Detail);
+        IReadOnlyList<SelfHostedServer> saved = [new("http://localhost:1234/v1", "studio"), new("docker:vllm_b", ApiKey: "k")];
+        Assert.True(SelfHostedServers.LoopbackTwin(saved, new Uri("http://127.0.0.1:1234/v1")));
+        Assert.False(SelfHostedServers.LoopbackTwin(saved, new Uri("http://127.0.0.1:8000/v1")));
+        Assert.False(SelfHostedServers.LoopbackTwin(saved, new Uri("http://127.0.0.1:1234/api/v1")));
+        Assert.False(SelfHostedServers.LoopbackTwin(saved, new Uri("http://10.0.0.5:1234/v1")));
+        Assert.False(SelfHostedServers.LoopbackTwin(null, new Uri("http://127.0.0.1:1234/v1")));
     }
 
     [Fact]

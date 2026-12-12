@@ -38,8 +38,8 @@ public sealed partial class SidekickApp
     /// </summary>
     public const string HeadlessModeLine = "Headless mode";
 
-    /// <summary>Printed once when discovery under <paramref name="scope"/> found nothing. Pinned by tests; shared with the chat screen.</summary>
-    public static string HeadlessNoServerLine(ScanScope scope) => LlmSession.HeadlessNoServerLine(scope);
+    /// <summary>Printed once when no server is set and none answers. Pinned by tests; shared with the chat screen.</summary>
+    public static string HeadlessNoServerLine => LlmSession.HeadlessNoServerLine;
 
     /// <summary>The reply to every message when there is no assistant. Pinned by tests.</summary>
     public static readonly string HeadlessNoAssistantReply =
@@ -458,10 +458,7 @@ public sealed partial class SidekickApp
         // The web tools' client and browser, one for the app: the screen and headless share the page cache.
         _web = web ?? WebAccess.Create(() => Web.NetworkMode.Resolve(EffectiveSettings), _time);
         // The /sampling pane's server defaults (2026-09-28): a real HttpClient in the app, like the context probe; tests pass one over a stub.
-        // The model card's file over a hub of the app's own (2026-12-08, review #26): the gated client, so the network mode holds and the size is
-        // capped; built here, after the web client, and living as long as the app.
-        _samplingProbe = samplingProbe ?? new ServerSamplingProbe(new HttpClient(),
-            card: new HuggingFace.HfHub(_web.Http, () => HuggingFace.HfHub.Key(EffectiveSettings)).FileTextAsync);
+        _samplingProbe = samplingProbe ?? new ServerSamplingProbe(new HttpClient());
     }
 
     /// <summary>The models directory: <see cref="AppSettings.ModelsDirectory"/>, the folder <c>/about</c> names.</summary>
@@ -1638,7 +1635,7 @@ public sealed partial class SidekickApp
                 ReportHeadlessLeftover(session);
             }
 
-            await HeadlessInfoLineAsync(session.Endpoint is null ? HeadlessNoServerLine(LlmScanMode.Resolve(EffectiveSettings)) : LlmSession.ConnectedLine(session.Endpoint)).ConfigureAwait(false);
+            await HeadlessInfoLineAsync(session.Endpoint is null ? HeadlessNoServerLine : LlmSession.ConnectedLine(session.Endpoint)).ConfigureAwait(false);
             if (session.TakeFitNote() is { } fitNote)
             {
                 // Embedded VRAM budget fit's retries (2026-12-11, Item #3): bare, as headless's notices are.

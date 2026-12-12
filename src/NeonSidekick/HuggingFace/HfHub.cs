@@ -61,7 +61,7 @@ public sealed class HfHub : IDisposable
 {
     /// <summary>
     /// The Hub's <c>X-Error-Message</c> for a key it refuses (2026-12-07, review #8, as huggingface_hub's <c>hf_raise_for_status</c> reads it):
-    /// the one 401 that means the key, not the repo. Also read by <c>/sampling</c>'s card read before it asks again without the key.
+    /// the one 401 that means the key, not the repo.
     /// </summary>
     public const string InvalidCredentials = "Invalid credentials in Authorization header";
 
@@ -162,8 +162,13 @@ public sealed class HfHub : IDisposable
             || target.Host.EndsWith("." + Host, StringComparison.OrdinalIgnoreCase)
             || target.Host.EndsWith(".hf.co", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>One part of a repo id (<c>ServerSamplingProbe</c>'s rule, shared).</summary>
-    public static bool IsRepoPart(string part) => Llm.ServerSamplingProbe.IsRepoPart(part);
+    /// <summary>
+    /// One part of a repo id (owner or name): letters, digits, <c>.</c>, <c>_</c> and <c>-</c>, starting with a letter or digit, no <c>..</c>
+    /// (<c>ServerSamplingProbe</c>'s rule until 2026-12-11, when its Hugging Face read was retired); every id is checked before a URL is built.
+    /// </summary>
+    public static bool IsRepoPart(string part) =>
+        part.Length > 0 && char.IsAsciiLetterOrDigit(part[0]) && !part.Contains("..", StringComparison.Ordinal)
+        && part.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
 
     /// <summary>A whole repo id: two parts.</summary>
     public static bool IsRepoId(string? id) => (id ?? "").Split('/') is { Length: 2 } parts && parts.All(IsRepoPart);
@@ -400,8 +405,8 @@ public sealed class HfHub : IDisposable
     }
 
     /// <summary>
-    /// One file's text for <c>/sampling</c>'s card read (2026-12-08, review #26: it went over a plain client, past the network mode and with no
-    /// cap): over the gated client and its hops, out of the cookie jar, under <see cref="MaxResponseBytes"/>. <paramref name="withKey"/> sends the
+    /// One file's text (2026-12-08, review #26, for <c>/sampling</c>'s card read until 2026-12-11; <c>/hf</c>'s install reads a repository's
+    /// <c>generation_config.json</c> through it): over the gated client and its hops, out of the cookie jar, under <see cref="MaxResponseBytes"/>. <paramref name="withKey"/> sends the
     /// key in force, to huggingface.co alone. The text (null on any failure, a capped body included), the status and the Hub's
     /// <c>X-Error-Message</c>, so the caller can tell a refused key (<see cref="InvalidCredentials"/>) and ask again without it. Never throws.
     /// </summary>

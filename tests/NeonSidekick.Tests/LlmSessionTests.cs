@@ -10,8 +10,8 @@ namespace NeonSidekick.Tests;
 
 public class LlmSessionTests
 {
-    /// <summary>A blank URL under the <c>local</c> scan, which finds the stub: the default until 2026-09-29, when it became <c>disabled</c>.</summary>
-    private static AppSettingsData Scanning => new() { LlmScanMode = "local" };
+    /// <summary>A blank URL with this machine's usual ports saved, which finds the stub: the <c>local</c> scan's reach until 2026-12-11, when the scan setting was retired.</summary>
+    private static AppSettingsData Scanning => new() { LlmServers = LocalServers.All };
 
     private readonly StubHttpMessageHandler _http = new();
     private readonly List<FakeChatClient> _clients = new();
@@ -54,7 +54,7 @@ public class LlmSessionTests
     {
         ServerOn1234("llama");
         using var session = Session();
-        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmScanMode = "local", LlmApiKey = "sk-var" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmServers = LocalServers.All, LlmApiKey = "sk-var" }, CancellationToken.None));
         _http.Requests.Clear();
 
         var listed = await session.ListModelsAsync(CancellationToken.None);
@@ -69,7 +69,7 @@ public class LlmSessionTests
         ServerOn1234("llama");
         using var session = Session();
 
-        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmReasoning = "xhigh", LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmReasoning = "xhigh", LlmServers = LocalServers.All }, CancellationToken.None));
 
         Assert.Equal(ReasoningEffort.ExtraHigh, session.Assistant!.Reasoning);
     }
@@ -81,15 +81,11 @@ public class LlmSessionTests
         Assert.False(await session.ConnectAsync(Scanning, CancellationToken.None));
         Assert.Null(session.Endpoint);
         Assert.Null(session.Assistant);
-        // One line each, what happened then the ways out (2026-09-30, the user's call): the screen's name /settings, headless's --url and the variable.
-        Assert.Equal("LLM: no server found on this machine (ports 1234, 8000, 30000, 8080, 11434, 8888). Start one, or set LLM URL in /settings.", LlmSession.NoServerLine(ScanScope.Local));
-        Assert.Equal("LLM: no server found on the local network (ports 1234, 8000, 30000, 8080, 11434, 8888). Start one, or set LLM URL in /settings.", LlmSession.NoServerLine(ScanScope.Remote));
-        Assert.Equal("LLM: no server found on this machine or the local network (ports 1234, 8000, 30000, 8080, 11434, 8888). Start one, or set LLM URL in /settings.", LlmSession.NoServerLine(ScanScope.Both));
-        Assert.Equal("LLM: no server set. Set LLM URL in /settings (or /server <url>), or turn on LLM server scan mode.", LlmSession.NoServerLine(ScanScope.Disabled));
-        Assert.Equal("LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set LLM URL, or turn on LLM server scan mode.", LlmSession.NoEmbeddedLine);
-        Assert.Equal("LLM: no server set. Pass --url or set NEONSIDEKICK_LLM_URL, or turn on LLM server scan mode in the profile.", LlmSession.HeadlessNoServerLine(ScanScope.Disabled));
-        Assert.Equal("LLM: no server found on the local network (ports 1234, 8000, 30000, 8080, 11434, 8888). Pass --url or set NEONSIDEKICK_LLM_URL.", LlmSession.HeadlessNoServerLine(ScanScope.Remote));
-        Assert.Equal("LLM: no server found on this machine or the local network (ports 1234, 8000, 30000, 8080, 11434, 8888). Pass --url or set NEONSIDEKICK_LLM_URL.", LlmSession.HeadlessNoServerLine(ScanScope.Both));
+        // One line each since 2026-12-11 (no connect scans, so no scope): the screen's names /settings and LLM servers, headless's --url and the variable.
+        Assert.Equal("LLM: no server set. Set LLM URL in /settings (or /server <url>), or add or scan for one in LLM servers.", LlmSession.NoServerLine);
+        Assert.Equal("LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set LLM URL, or add one in LLM servers.", LlmSession.NoEmbeddedLine);
+        Assert.Equal("LLM: no server picked; /server lists the installed embedded models again, or set LLM URL in /settings or add one in LLM servers.", LlmSession.NoServerPickedLine);
+        Assert.Equal("LLM: no server set. Pass --url or set NEONSIDEKICK_LLM_URL.", LlmSession.HeadlessNoServerLine);
     }
 
     [Fact]
@@ -100,7 +96,7 @@ public class LlmSessionTests
         await session.ConnectAsync(Scanning, CancellationToken.None);
         session.History.AddUser("remember me");
 
-        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "b", LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "b", LlmServers = LocalServers.All }, CancellationToken.None));
 
         Assert.True(_clients[0].Disposed);
         Assert.False(_clients[1].Disposed);
@@ -200,7 +196,7 @@ public class LlmSessionTests
         using var session = Session();
         await session.ConnectAsync(Scanning, CancellationToken.None);
 
-        var effective = new AppSettingsData { LlmApiKey = "k", LlmRequestTimeoutSeconds = 5, LlmTurnTimeoutSeconds = 50, LlmScanMode = "local" };
+        var effective = new AppSettingsData { LlmApiKey = "k", LlmRequestTimeoutSeconds = 5, LlmTurnTimeoutSeconds = 50, LlmServers = LocalServers.At(1234, 11434) };
         var servers = await session.DiscoverAsync(effective, CancellationToken.None);
 
         Assert.Equal(new[] { "LM Studio", "Ollama" }, servers.Select(s => s.Name));
@@ -227,7 +223,7 @@ public class LlmSessionTests
         using var session = Session();
         await session.ConnectAsync(new AppSettingsData { LlmUrl = "http://127.0.0.1:7777" }, CancellationToken.None);
 
-        var servers = await session.ProbeServersAsync(Scanning, session.Endpoint!.BaseUrl, CancellationToken.None);
+        var servers = await session.ProbeServersAsync(new AppSettingsData { LlmServers = LocalServers.At(1234) }, session.Endpoint!.BaseUrl, CancellationToken.None);
 
         Assert.Equal(new[] { "http://127.0.0.1:1234/v1", "http://127.0.0.1:7777/v1" }, servers.Select(s => s.BaseUrl.AbsoluteUri));
         Assert.Equal("127.0.0.1:7777", servers[1].Name);
@@ -284,7 +280,7 @@ public class LlmSessionTests
         _http.Map("http://127.0.0.1:1234/v1/models", HttpStatusCode.OK, ModelsWithWindow);
         using var session = Session();
 
-        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmContextLength = 8_192, LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmContextLength = 8_192, LlmServers = LocalServers.All }, CancellationToken.None));
 
         Assert.Equal(ContextLength.Configured(8_192), session.ContextLength);
         // Discovery's own /v1/models once; the window probe would have asked it a second time.
@@ -322,18 +318,18 @@ public class LlmSessionTests
         string models = TwoModelsWithWindows;
         _http.Map("http://127.0.0.1:1234/v1/models", (_, _) => Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, models)));
         using var session = Session();
-        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "llama", LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "llama", LlmServers = LocalServers.All }, CancellationToken.None));
         Assert.True(session.NoteServerLimit(16_384));
 
-        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "other", LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "other", LlmServers = LocalServers.All }, CancellationToken.None));
         Assert.Equal("other", session.Endpoint!.ModelId);
         Assert.Equal(new ContextLength(32_768, ContextLengthProbe.MaxModelLenSource), session.ContextLength);
 
-        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "llama", LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "llama", LlmServers = LocalServers.All }, CancellationToken.None));
         Assert.Equal(new ContextLength(16_384, ContextLengthProbe.ServerLimitSource), session.ContextLength);
 
         models = TwoModelsWithWindows.Replace("32768}", "65536}", StringComparison.Ordinal);
-        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "llama", LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmModel = "llama", LlmServers = LocalServers.All }, CancellationToken.None));
         Assert.Equal(new ContextLength(65_536, ContextLengthProbe.MaxModelLenSource), session.ContextLength);
         Assert.False(session.NoteServerLimit(70_000));                                               // still never a larger one
     }
@@ -349,7 +345,7 @@ public class LlmSessionTests
         Assert.True(session.NoteServerLimit(4_096));
         Assert.Equal(new ContextLength(4_096, ContextLengthProbe.ServerLimitSource), session.ContextLength);
 
-        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmContextLength = 8_192, LlmScanMode = "local" }, CancellationToken.None));
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmContextLength = 8_192, LlmServers = LocalServers.All }, CancellationToken.None));
         Assert.Equal(ContextLength.Configured(8_192), session.ContextLength);
         Assert.True(session.NoteServerLimit(4_096));
         Assert.Equal(new ContextLength(4_096, ContextLengthProbe.ServerLimitSource), session.ContextLength);
@@ -535,7 +531,7 @@ public class LlmSessionTests
     {
         ServerOn1234("a", "b");
         using var session = Session();
-        await session.ConnectAsync(new AppSettingsData { LlmModel = "a", LlmScanMode = "local" }, CancellationToken.None);
+        await session.ConnectAsync(new AppSettingsData { LlmModel = "a", LlmServers = LocalServers.All }, CancellationToken.None);
         bool sees = session.SeesPictures;
 
         Assert.Equal(Assistant.PicturesRefusedNotice, session.NotePicturesRefused());
@@ -543,10 +539,10 @@ public class LlmSessionTests
         Assert.True(session.PicturesRefused);
         Assert.False(session.SeesPictures);
 
-        await session.ConnectAsync(new AppSettingsData { LlmModel = "a", LlmScanMode = "local" }, CancellationToken.None);
+        await session.ConnectAsync(new AppSettingsData { LlmModel = "a", LlmServers = LocalServers.All }, CancellationToken.None);
         Assert.True(session.PicturesRefused);
 
-        await session.ConnectAsync(new AppSettingsData { LlmModel = "b", LlmScanMode = "local" }, CancellationToken.None);
+        await session.ConnectAsync(new AppSettingsData { LlmModel = "b", LlmServers = LocalServers.All }, CancellationToken.None);
         Assert.False(session.PicturesRefused);
         Assert.Equal(sees, session.SeesPictures);
     }

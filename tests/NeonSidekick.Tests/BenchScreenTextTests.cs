@@ -221,6 +221,14 @@ public class BenchScreenTextTests
         Assert.Null(BenchText.OutputSpeed([new BenchResult { Test = "grid" }]));
     }
 
+    /// <summary>Both grid speeds in one format (2026-12-11, the user's ask): a decode speed past 1,000 compact, as a prompt speed is.</summary>
+    [Fact]
+    public void GridSpeeds_WriteTheDecodeSpeedCompact()
+    {
+        Assert.Equal("1.2k", BenchText.GridSpeeds([Timed("grid", 12_340, 1234)]).Out);
+        Assert.Equal("241", BenchText.GridSpeeds([Timed("grid", 2410, 241)]).Out);
+    }
+
     [Fact]
     public void TheInputAndOutputRows_SayTheTokensAndSpeeds_ANoFigureRunHasNeither()
     {
@@ -323,7 +331,7 @@ public class BenchScreenTextTests
         Assert.Equal(heading.Length, mine.Length);   // out tok's right edge
         Assert.Equal(RightEdge(heading, "in tok"), RightEdge(mine, figures.InTokens));
         Assert.EndsWith(figures.Out + "  " + figures.OutTokens.PadLeft(UsageText.BenchOutTokensHeading.Length), mine);   // out right-aligned under its word
-        Assert.Matches(@"^\s{20,}in  in tok  out  out tok$", heading);
+        Assert.Matches(@"^\s{20,}in t/s  in tok  out t/s  out tok$", heading);
         Assert.Null(UsageText.RecentHeading([], 160));
 
         var narrow = UsageText.RecentLines(runs, 70);

@@ -172,8 +172,7 @@ If the app has no model to connect to when it starts, or when you switch to such
 
 | Choice | When to pick it |
 |---|---|
-| Scan for local servers | You run LM Studio, Ollama, llama.cpp, vLLM or SGLang on the app's computer or your network. While *LLM server scan mode* is off, it asks where to look. |
-| Enter a server's URL | You know the address of an OpenAI-compatible server. |
+| Add a self-hosted server | You run LM Studio, Ollama, SGLang or vLLM here or on your network: add it by URL, or scan this machine or the network for it. |
 | Download an embedded model | You have no server: the app runs a model itself, best on a suitable graphics card or a Mac. |
 | Connect Docker container | You run vLLM or SGLang in Docker Desktop (Windows only). |
 | Use the Anthropic API / Use the OpenAI API / Use Gemini / Use OpenRouter | You have an API key (billed per message). |
