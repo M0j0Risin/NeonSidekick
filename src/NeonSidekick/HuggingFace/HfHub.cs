@@ -176,11 +176,37 @@ public sealed class HfHub : IDisposable
     /// <summary>The repo's page on huggingface.co, for an id that passed <see cref="IsRepoId"/>.</summary>
     public static Uri PageUrl(string id) => new(Root + id);
 
-    /// <summary>A search.</summary>
+    /// <summary>
+    /// A search. One by a drafter kind alone (<see cref="HfSearch.SearchesByKind"/>) asks twice at once, with the kind and without it, and merges
+    /// the two by id, the kind's answer first (2026-12-13, review #6: unsloth's Qwen4 35B A3B keeps its DFlash drafter under <c>MTP/</c>, no kind
+    /// in its id, so <c>/hf dflash</c> never fetched it); one failing, the other's answer stands; both failing, the first's failure.
+    /// </summary>
     public async Task<HfOutcome<IReadOnlyList<HfRepo>>> SearchAsync(HfQuery query, string sortWire, bool ggufOnly, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var got = await GetTextAsync(HfSearch.ServerQuery(query, sortWire, ggufOnly), api: true, cancellationToken).ConfigureAwait(false);
+        if (!HfSearch.SearchesByKind(query))
+        {
+            return await OneSearchAsync(HfSearch.ServerQuery(query, sortWire, ggufOnly), cancellationToken).ConfigureAwait(false);
+        }
+
+        var byKind = OneSearchAsync(HfSearch.ServerQuery(query, sortWire, ggufOnly), cancellationToken);
+        var unnarrowed = OneSearchAsync(HfSearch.ServerQuery(query, sortWire, ggufOnly, byKind: false), cancellationToken);
+        await Task.WhenAll(byKind, unnarrowed).ConfigureAwait(false);
+        var first = await byKind.ConfigureAwait(false);
+        var second = await unnarrowed.ConfigureAwait(false);
+        if (!first.Ok || !second.Ok)
+        {
+            return first.Ok ? first : second.Ok ? second : first;
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyList<HfRepo> merged = [.. first.Value!.Concat(second.Value!).Where(r => seen.Add(r.Id))];
+        return new HfOutcome<IReadOnlyList<HfRepo>>(merged, Cut: first.Cut || second.Cut);
+    }
+
+    private async Task<HfOutcome<IReadOnlyList<HfRepo>>> OneSearchAsync(Uri url, CancellationToken cancellationToken)
+    {
+        var got = await GetTextAsync(url, api: true, cancellationToken).ConfigureAwait(false);
         return got.Ok ? new HfOutcome<IReadOnlyList<HfRepo>>(HfParse.Search(got.Value)) : got.As<IReadOnlyList<HfRepo>>();
     }
 

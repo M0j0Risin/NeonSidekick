@@ -186,12 +186,16 @@ public sealed class GeminiChatClient : IChatClient
             }
 
             var failure = Failure(status, text);
+            // The body's RetryInfo wait when no header gave one (2026-12-13, review #8); past the cap it is a per-minute limit, not retried and not
+            // called a spent quota (a spent day comes as quota_exceeded from its QuotaFailure).
+            TimeSpan? bodyWait = after is null ? failure.RetryDelay : null;
             if (!state.RetriedBusy && status is 429 or 500 or 502 or 503 && failure.IsTransient
-                && !(after is { } wait && wait > AnthropicChatClient.MaxRetryDelay && status == 429))
+                && !(after is { } wait && wait > AnthropicChatClient.MaxRetryDelay && status == 429)
+                && !(bodyWait is { } said && said > AnthropicChatClient.MaxRetryDelay))
             {
                 state.RetriedBusy = true;
                 var delay = after is { } given ? (given < TimeSpan.Zero ? TimeSpan.Zero : given > AnthropicChatClient.MaxRetryDelay ? AnthropicChatClient.MaxRetryDelay : given)
-                    : AnthropicChatClient.DefaultRetryDelay;
+                    : bodyWait ?? AnthropicChatClient.DefaultRetryDelay;
                 DiagnosticLog.Warn(Category, GeminiApiText.Retrying(status, delay));
                 await Task.Delay(delay, _time, cancellationToken).ConfigureAwait(false);
                 continue;
@@ -248,8 +252,8 @@ public sealed class GeminiChatClient : IChatClient
             {
                 var read = GeminiStream.Error(error, status, Assistant.ServerMessage(text));
                 return text.Contains("API_KEY_INVALID", StringComparison.Ordinal)
-                    ? new GeminiApiException(status, "API_KEY_INVALID", read.Detail)
-                    : new GeminiApiException(status, read.ErrorType, read.Detail);
+                    ? new GeminiApiException(status, "API_KEY_INVALID", read.Detail) { RetryDelay = read.RetryDelay }
+                    : new GeminiApiException(status, read.ErrorType, read.Detail) { RetryDelay = read.RetryDelay };
             }
         }
         catch (System.Text.Json.JsonException)

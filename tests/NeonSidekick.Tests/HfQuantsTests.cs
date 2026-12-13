@@ -310,6 +310,8 @@ public sealed class HfQuantsTests
     [InlineData("Q8_0/Model-Q8_0.gguf", null, null)]
     [InlineData("GGUF/Model-Q8_0.gguf", null, null)]
     [InlineData("X-NVFP4-MTP-HIGH.gguf", null, null)]
+    [InlineData("dflash/config.json", null, null)]
+    [InlineData("eagle3/README.md", null, null)]
     public void DraftKind_TheNameFirst_ThenAKindFolder_AndOnlyTwoLaunch(string path, string? kind, string? launch)
     {
         Assert.Equal(kind, HfQuants.DraftKind(path));
@@ -347,6 +349,51 @@ public sealed class HfQuantsTests
         ]);
         Assert.Equal(["Q2LynnStyle", "Q4_K_M"], set.Quants.Select(q => q.Label));
         Assert.Equal(["Model-DFlash.gguf", "Model-FastMTP-32K.gguf", "vocab.gguf"], set.Other.Select(f => f.Path));
+    }
+
+    /// <summary>
+    /// A plain folder beside top-level weights keeps its own quants (2026-12-13, review #11): only a label the top level repeats, or none, is the
+    /// rest, so <c>quants/</c> beside a BF16 lists three.
+    /// </summary>
+    [Fact]
+    public void Group_APlainFolder_BesideTopLevelWeights_KeepsItsOwnLabels()
+    {
+        var set = HfQuants.Group(
+        [
+            new HfFile("Model-BF16.gguf", 60),
+            new HfFile("quants/Model-Q4_K_M.gguf", 20),
+            new HfFile("quants/Model-Q8_0.gguf", 30),
+            new HfFile("quants/Model-BF16.gguf", 60),
+            new HfFile("quants/notes.gguf", 1),
+        ]);
+        Assert.Equal(["Q4_K_M", "Q8_0", "BF16"], set.Quants.Select(q => q.Label));
+        Assert.Equal(["quants/Model-BF16.gguf", "quants/notes.gguf"], set.Other.Select(f => f.Path));
+    }
+
+    /// <summary>
+    /// A repo whose GGUFs give no quant offers each plain one as a custom quant (2026-12-13, review #2: <c>model.gguf</c> alone offered nothing),
+    /// never imatrix data or a vocabulary; <c>fp16</c> starts like a quant.
+    /// </summary>
+    [Fact]
+    public void Group_NoQuantAtAll_OffersThePlainGgufs()
+    {
+        var alone = HfQuants.Group([new HfFile("model.gguf", 10), new HfFile("imatrix.gguf", 1), new HfFile("vocab.gguf", 1), new HfFile("README.md", 1)]);
+        Assert.Equal(["model"], alone.Quants.Select(q => q.Label));
+        Assert.True(alone.Quants[0].Custom);
+        Assert.Equal(["imatrix.gguf", "vocab.gguf", "README.md"], alone.Other.Select(f => f.Path));
+
+        var both = HfQuants.Group([new HfFile("Model-fp16.gguf", 20), new HfFile("Model-Q4_K_M.gguf", 5)]);
+        Assert.Equal(["Q4_K_M", "fp16"], both.Quants.Select(q => q.Label));
+    }
+
+    /// <summary>A non-GGUF under a kind folder is no drafter (2026-12-13, review #12): the MTP heads in the weights are still counted.</summary>
+    [Fact]
+    public void AKindFoldersOtherFiles_LeaveTheBuiltInHeads()
+    {
+        var repo = HfTestData.Repo("a/X-MTP-GGUF", files: [new HfFile("X-Q4_K_M.gguf", 10), new HfFile("dflash/config.json", 1), new HfFile("dflash/model.safetensors", 5)]);
+        Assert.True(repo.BuiltInHeads);
+        Assert.Equal(["mtp"], repo.DraftKinds);
+        Assert.Empty(repo.Quants.Drafters);
     }
 
     /// <summary>

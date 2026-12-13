@@ -316,6 +316,29 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
+    /// A switch whose download faults in any way says the switch, then why the file didn't start, and the page stays (2026-12-13, review #5/#9:
+    /// a fault other than a file one left the pane after the choice was saved).
+    /// </summary>
+    [Fact]
+    public async Task Vision_AnInstallOnlyThatFaults_SaysSwitched_ThenTheError_AndThePageStays()
+    {
+        var (menu, pane, embedded) = ChoicePane();
+        menu.RepoAt = (_, _) => Task.FromResult<(NeonSidekick.HuggingFace.HfRepo?, string?)>((E2bRepo(), null));
+        menu.InstallOnly = (_, _) => throw new InvalidOperationException("the queue broke");
+
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Vision
+        Push(Keys.Down, Keys.Enter);                         // BF16
+        Push(Keys.Escape);
+        Assert.Equal(ModelPageEnd.Back, await menu.ModelPageAsync(embedded, E2b, ModelPageView.Catalog, "c", CancellationToken.None));
+
+        Assert.Equal(BfSha, EmbeddedBuildChoices.Read(ChoiceModels).For(E2b.Id)!.Vision!.Sha256);
+        Assert.Contains(EmbeddedLlmText.Switched(EmbeddedLlmText.VisionCrumb, E2b, new EmbeddedFile("mmproj-BF16.gguf", 928_000_000, BfSha),
+            EmbeddedLlmText.FateFreed(E2b.Mmproj!.Bytes), running: false, drafterOff: false), Output);
+        Assert.Contains(EmbeddedLlmText.InstallOnlyFailed("the queue broke"), Output);
+        pane.Dispose();
+    }
+
+    /// <summary>
     /// A switch on a model whose weights aren't whole saves the choice and downloads nothing (2026-12-13, review #29: Install only fetched the whole
     /// model, past the won't-fit and update questions); the notice says it downloads with the model. Absent, then outdated.
     /// </summary>

@@ -911,9 +911,6 @@ public static partial class CommandPrefix
             : null;
     }
 
-    /// <summary>Whether a switch <see cref="PowerShellSwitch"/> named takes a value after it (<c>-ExecutionPolicy Bypass</c>).</summary>
-    internal static bool IsPowerShellValueSwitch(string name) => PowerShellValueSwitches.Contains(name);
-
     private static NestedShell? PowerShellScript(List<string> words, bool pwsh)
     {
         for (int i = 0; i < words.Count; i++)

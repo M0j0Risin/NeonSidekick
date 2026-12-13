@@ -153,11 +153,32 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Empty(Missing("pwsh -CommandWithArgs x"));
         Assert.Empty(Missing("pwsh -Command:x"));
 
+        // pwsh's switches as pwsh matches them (2026-12-13, review #1): any start at least the switch's shortest, a /, -- or Unicode dash before it,
+        // the value stepped over; a word that names no switch is the script.
+        string value = OperatingSystem.IsWindows() ? @"C:\tmp" : "/tmp";
+        foreach (string options in (string[])["-workingdir " + value, "-settingsf x.json", "/wd " + value, "--workingdirectory " + value,
+            "\u2013wd " + value, "-custom pipe", "-config x", "-ex Bypass", "-o text", "/NoProfile"])
+        {
+            Assert.True(Missing("pwsh " + options + " " + dot + "db.ps1") is ["db.ps1"], options);
+        }
+
+        Assert.Empty(Missing("pwsh -e ZQBjAGgAbwA="));   // -e is -EncodedCommand
+
         // An unspaced $( or @( opens a command (2026-12-13, review #28): its script is found, as a spaced one's is.
         foreach (string line in (string[])["echo $(./a.sh)", "echo @(./a.sh)", "echo $(bash a.sh)"])
         {
             Assert.True(Missing(line) is ["a.sh"], line);
         }
+
+        // A substitution anywhere in a word is read as a statement of its own (2026-12-13, review #7), nested ones too.
+        foreach (string line in (string[])["out=$(./a.sh)", "\"$(./a.sh)\"", "x=\"$(./a.sh)\"", "\"$(./a.sh arg)\"", "echo \"$(echo $(./a.sh))\"",
+            "x=`./a.sh`"])
+        {
+            Assert.True(Missing(line) is ["a.sh"], line);
+        }
+
+        Assert.Equal(["dbtool"], Missing("echo $(./dbtool)"));
+        Assert.Empty(Missing("echo \"$(date)\""));
 
         // The narrowing of 2026-12-09 holds: a ./x word after an ordinary command is a word.
         Assert.Empty(Missing("Set-Content ./notes.txt hi"));
@@ -165,6 +186,67 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Empty(Missing("git log --format=%H -- ./x.sh"));
         Assert.Empty(Missing("echo X=1 ./x.sh"));
         Assert.Empty(Missing("sudo ls; echo ./x.sh"));   // a break ends what sudo runs
+    }
+
+    /// <summary>
+    /// The scripts found past pwsh's switches and in a substitution are read once they're there (2026-12-13, review #1, #7), as
+    /// <see cref="AScript_IsFoundAfterItsInterpreter_AndOneNotThereYet_IsNamed"/>'s are.
+    /// </summary>
+    [Fact]
+    public void AScript_PastPwshSwitchesOrInASubstitution_IsRead()
+    {
+        File.WriteAllText(Path.Combine(_root, "db.ps1"), "x");
+        File.WriteAllText(Path.Combine(_root, "db.sh"), "x");
+        File.WriteAllText(Path.Combine(_root, "dbtool"), "x");
+        string dot = OperatingSystem.IsWindows() ? ".\\" : "./";
+        string value = OperatingSystem.IsWindows() ? @"C:\tmp" : "/tmp";
+        IEnumerable<string> Read(string line) => SqlitePolice.ScriptFiles(line, _root, _root).Select(s => s.Name);
+
+        foreach (string options in (string[])["-workingdir " + value, "/wd " + value, "--workingdirectory " + value, "\u2013wd " + value, "-settingsf x.json"])
+        {
+            Assert.True(Read("pwsh " + options + " " + dot + "db.ps1").SequenceEqual(["db.ps1"]), options);
+        }
+
+        foreach (string line in (string[])["out=$(./db.sh)", "\"$(./db.sh)\"", "x=\"$(./db.sh)\"", "\"$(./db.sh arg)\""])
+        {
+            Assert.True(Read(line).SequenceEqual(["db.sh"]), line);
+        }
+
+        Assert.Equal(["dbtool"], Read("echo $(./dbtool)"));
+    }
+
+    /// <summary>A rooted script after pwsh is its script, not a <c>/</c> switch (2026-12-13, review #1): pwsh runs <c>/tmp/x.ps1</c>.</summary>
+    [UnixFact]
+    public void ARootedScript_AfterPwsh_IsTheScript()
+    {
+        Assert.Equal(["db.ps1"], SqlitePolice.MissingScripts("pwsh " + Path.Combine(_root, "db.ps1"), _root, _root));
+    }
+
+    /// <summary>pwsh's switches as its own parser matches them (2026-12-13, review #1): the first in its order a word starts, at least that switch's shortest.</summary>
+    [Theory]
+    [InlineData("-wo", "workingdirectory")]
+    [InlineData("-workingdir", "workingdirectory")]
+    [InlineData("/wd", "workingdirectory")]
+    [InlineData("--workingdirectory", "workingdirectory")]
+    [InlineData("\u2013wd", "workingdirectory")]
+    [InlineData("-w", "windowstyle")]
+    [InlineData("-e", "encodedcommand")]
+    [InlineData("-ec", "encodedcommand")]
+    [InlineData("-ex", "executionpolicy")]
+    [InlineData("-ep", "executionpolicy")]
+    [InlineData("-s", "servermode")]
+    [InlineData("-c", "command")]
+    [InlineData("-cwa", "commandwithargs")]
+    [InlineData("-Command:x", "command")]
+    [InlineData("-settings", "settingsfile")]
+    [InlineData("-config", "configurationname")]
+    [InlineData("-v", "version")]
+    [InlineData("/tmp/x.ps1", null)]
+    [InlineData("-conf", null)]
+    [InlineData("-", null)]
+    public void PowerShellSwitchName_MatchesAsPwshDoes(string word, string? name)
+    {
+        Assert.Equal(name, ShellLaunchers.PowerShellSwitchName(word));
     }
 
     [Fact]

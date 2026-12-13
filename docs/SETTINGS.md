@@ -623,7 +623,7 @@ The tools most profiles use, and the pane's own options.
   * **SQLite:** the word `sqlite` (or `apsw`), a database file by any of its extensions (wildcards too), or a file `sqlite.json` names.
   * **DuckDB:** the word `duckdb`, a `.duckdb` or `.ddb` file (its `.wal` too), or a file `duckdb.json` names.
   * **Server families:** their clients and drivers (`sqlcmd`, `sqlplus`, `mysql`, `psql`, ODBC and JDBC names…) and their connections' hosts. A one-word host (`db`) counts only where a host stands (`-h db`, `@db`, `db:5432`).
-* **Scripts:** the police reads a command's scripts too, past an interpreter's options, a `cmd` command's `.bat` or `.cmd`, and the scripts those name; so are those an `execute_code` script names.
+* **Scripts:** the police reads a command's scripts too, past an interpreter's options, a `cmd` command's `.bat` or `.cmd`, a script a `$( )`, `@( )` or backtick substitution runs, and the scripts those name; so are those an `execute_code` script names.
   * **Large scripts:** while the police is on, whatever its jurisdiction, a script file over 1 MB that a command runs is refused as too big to check.
 * **Package commands and lookups:** a command that only installs, removes or lists packages (`pip install …`, `npm install …`), a search (`grep`, `findstr`, `Select-String`) and a `git commit` message skip the database rules.
 * **Prefer native tools:** a lone command an offered tool replaces comes back once a turn naming it (`cat` → `read_file`, `curl` → `web_fetch`, `sqlcmd` → `sql_query`…). Sent again, it goes to the approval.

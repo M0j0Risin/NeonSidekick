@@ -156,6 +156,11 @@ public static partial class HfQuants
     public static string? DraftKind(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
+        if (!path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;   // a drafter is a GGUF: dflash/config.json or eagle3/README.md is none (2026-12-13, review #12)
+        }
+
         string name = FileName(path);
         if (name.StartsWith("mtp-", StringComparison.OrdinalIgnoreCase))
         {
@@ -267,15 +272,34 @@ public static partial class HfQuants
     /// Narrowed 2026-12-13 (review #4/#20): a plain folder holds quants only when the top level has no weights of its own (nerkyor's all-under-
     /// <c>GGUF/</c> layout), so <c>dflash/Model-Q8_0.gguf</c> or <c>original/</c> beside the real quants is the rest; and a label-less GGUF is a
     /// custom quant only when a word of its stem starts like one (<c>Q2LynnStyle</c>), so <c>Model-DFlash.gguf</c> or a vocabulary is the rest.
+    /// Since 2026-12-13 (review #11) a plain folder beside top-level weights is the rest only file by file, when the file repeats a label the top
+    /// level has (<c>original/</c>'s second Q8_0) or has none, so <c>quants/Model-Q4_K_M.gguf</c> beside <c>Model-BF16.gguf</c> is a quant; and
+    /// (review #2) a repo whose GGUFs give no quant at all (<c>model.gguf</c> alone) offers each plain one as a custom quant, never imatrix data, a
+    /// vocabulary or a file in another quant's folder.
     /// </summary>
     public static HfQuantSet Group(IReadOnlyList<HfFile> files)
     {
         ArgumentNullException.ThrowIfNull(files);
         bool topWeights = files.Any(f => Folder(f.Path) is null && IsWeights(f.Path));
+        var topLabels = files.Where(f => Folder(f.Path) is null && IsWeights(f.Path)).Select(f => Label(f.Path)).OfType<string>().Select(Bare)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var mmproj = new List<HfFile>();
         var drafters = new List<HfFile>();
         var other = new List<HfFile>();
+        var plain = new List<HfFile>();   // label-less GGUFs set aside only for having no quant word: the quants when there are none (review #2)
         var quants = new Dictionary<string, (string Label, List<HfFile> Parts, string? Folder, bool Custom)>(StringComparer.OrdinalIgnoreCase);
+        void Add(HfFile file, string? label, string? folder)
+        {
+            string key = SplitPattern().Replace(file.Path, "");
+            if (!quants.TryGetValue(key, out var entry))
+            {
+                entry = (label ?? CustomLabel(file.Path), [], folder, label is null);
+                quants[key] = entry;
+            }
+
+            entry.Parts.Add(file);
+        }
+
         foreach (var file in files)
         {
             if (!file.Path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
@@ -300,23 +324,32 @@ public static partial class HfQuants
             string? folder = Folder(file.Path);
             // A folder counts against the file only when its own name carries a quant label, another one (Q4_K_M/X-Q8_0.gguf); GGUF/ holds quants.
             bool quantFolder = folder is not null && LabelPattern().IsMatch(FileName(folder));
-            if (IsImatrixData(file.Path) || (quantFolder && (label is null || (!string.Equals(Bare(FileName(folder!)), Bare(label), StringComparison.OrdinalIgnoreCase)
-                && !folder!.Contains(Bare(label), StringComparison.OrdinalIgnoreCase))))
-                || (folder is not null && !quantFolder && topWeights)
-                || (label is null && !QuantLikeWord().IsMatch(Stem(file.Path))))
+            bool imatrix = IsImatrixData(file.Path);
+            bool otherQuantFolder = quantFolder && (label is null || (!string.Equals(Bare(FileName(folder!)), Bare(label), StringComparison.OrdinalIgnoreCase)
+                && !folder!.Contains(Bare(label), StringComparison.OrdinalIgnoreCase)));
+            bool besideTop = folder is not null && !quantFolder && topWeights && (label is null || topLabels.Contains(Bare(label)));
+            bool noQuantWord = label is null && !QuantLikeWord().IsMatch(Stem(file.Path));
+            if (imatrix || otherQuantFolder || besideTop || noQuantWord)
             {
                 other.Add(file);
+                if (!imatrix && !otherQuantFolder && !besideTop && !FileName(file.Path).Contains("vocab", StringComparison.OrdinalIgnoreCase))
+                {
+                    plain.Add(file);
+                }
+
                 continue;
             }
 
-            string key = SplitPattern().Replace(file.Path, "");
-            if (!quants.TryGetValue(key, out var entry))
-            {
-                entry = (label ?? CustomLabel(file.Path), [], quantFolder ? folder : null, label is null);
-                quants[key] = entry;
-            }
+            Add(file, label, quantFolder ? folder : null);
+        }
 
-            entry.Parts.Add(file);
+        if (quants.Count == 0)
+        {
+            foreach (var file in plain)
+            {
+                other.Remove(file);
+                Add(file, null, null);   // model.gguf alone: a custom quant, so the repo offers an install (review #2)
+            }
         }
 
         var list = quants.Select(pair =>
@@ -410,7 +443,8 @@ public static partial class HfQuants
         return QuantLikeWord().Match(stem) is { Success: true } m ? stem[m.Index..] : stem;
     }
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9])(?:I?Q\d|BF16|F16)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // FP8/FP16/FP32 and INT4/INT8 since 2026-12-13 (review #2: Model-fp16.gguf was the rest).
+    [GeneratedRegex(@"(?<![A-Za-z0-9])(?:I?Q\d|BF16|F16|FP(?:8|16|32)|INT[48])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QuantLikeWord();
 
     /// <summary>

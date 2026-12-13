@@ -115,7 +115,8 @@ public sealed class HostedShape
     /// on OpenRouter) and <c>provider</c> (merged); <c>top_k</c>, <c>min_p</c>, <c>repetition_penalty</c> only where the model's
     /// <c>supported_parameters</c> names them (never <c>repeat_penalty</c>); the JSON schema as it came when the model takes one; the
     /// <c>reasoning</c> object; the prompt-cache mark and <c>session_id</c> unless the extra body names them (the user's written once); the private
-    /// data policy. Never a chat template's switches.
+    /// data policy, and while private always the stretch's own <c>session_id</c>, never the extra body's (2026-12-13, review #3: the stored
+    /// conversation's id went out with a private stretch). Never a chat template's switches.
     /// </summary>
     public byte[] RawFieldsJson(string modelId, HostedModelFacts? facts, ReasoningEffort? asked, LlmSampling? sampling, ChatResponseFormatJson? format)
     {
@@ -126,10 +127,12 @@ public sealed class HostedShape
             writer.WriteStartObject();
             JsonElement? userProvider = null;
             var extra = sampling?.Extra ?? new Dictionary<string, JsonElement>();
+            bool isPrivate = Private;   // read once: the id and the policy agree (2026-12-13, review #12)
             foreach (var (name, value) in extra)
             {
                 if (name is OpenAICompatibleChatClient.TemplateKwargsField or "reasoning" or "enable_thinking" or "preserve_thinking" or "clear_thinking"
-                    || (format is not null && name == OpenAICompatibleChatClient.ResponseFormatField))
+                    || (format is not null && name == OpenAICompatibleChatClient.ResponseFormatField)
+                    || (isPrivate && name == "session_id"))   // a private stretch keeps its own id (2026-12-13, review #3)
                 {
                     continue;
                 }
@@ -194,8 +197,7 @@ public sealed class HostedShape
                 writer.WriteEndObject();
             }
 
-            bool isPrivate = Private;   // read once: the id and the policy agree (2026-12-13, review #12)
-            if (!extra.ContainsKey("session_id"))
+            if (isPrivate || !extra.ContainsKey("session_id"))
             {
                 writer.WriteString("session_id"u8, isPrivate ? PrivateSessionId(_stretch()) : SessionId);
             }

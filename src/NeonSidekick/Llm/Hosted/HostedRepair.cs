@@ -470,38 +470,105 @@ public sealed class HostedRepairStream : Stream
     /// <para>Since 2026-12-13 (review #7): a name-less delta whose argument text starts a new object (<c>{</c>) after the known call's whole one opens
     /// another too, two calls of one tool at one index (name, <c>{"q":1}</c>, the same name, <c>{"q":2}</c>), which merged into one broken call. The
     /// known call's name is copied into it first, so it opens as a named call with the app's own id.</para>
+    /// <para>Since 2026-12-13 (review #4) the cheap checks come first and the arguments so far are parsed only when they start with <c>{</c> and end
+    /// with <c>}</c>: a long call streamed in id-less chunks parsed (and threw on) everything so far at each one. And (review #13) a delta that only
+    /// says the known call's whole arguments again, with its name or none, opens nothing: its text is dropped, so <c>delete_file</c> never runs twice.</para>
     /// </summary>
     private bool OpensAnother(JsonObject call, int known)
     {
-        if (!_calls[known].HasArgs || !_streamed.TryGetValue(known, out var streamed) || !IsWholeObject(streamed.Args.ToString()))
+        if (!_calls[known].HasArgs || !_streamed.TryGetValue(known, out var streamed) || call["function"] is not JsonObject function)
         {
             return false;
         }
 
-        string? text = call["function"] is JsonObject function && function["arguments"] is JsonValue args && args.TryGetValue(out string? said) ? said : null;
+        string? text = function["arguments"] is JsonValue args && args.TryGetValue(out string? said) ? said : null;
         if (NameOf(call) is not { } name)
         {
-            if (streamed.Name is not { Length: > 0 } knownName || text is null || !text.TrimStart().StartsWith('{') || call["function"] is not JsonObject nameless)
+            if (streamed.Name is not { Length: > 0 } knownName || text is null || !text.TrimStart().StartsWith('{') || WholeObject(streamed.Args) is not { } sofar)
             {
                 return false;
             }
 
-            nameless["name"] = knownName;
+            if (SameArguments(text, sofar))
+            {
+                function["arguments"] = "";   // the whole arguments said again: nothing to add
+                return false;
+            }
+
+            function["name"] = knownName;
             return true;
         }
 
-        return text is { Length: > 0 } || !string.Equals(name, streamed.Name, StringComparison.Ordinal);
+        bool sameName = string.Equals(name, streamed.Name, StringComparison.Ordinal);
+        if (text is not { Length: > 0 })
+        {
+            return !sameName && WholeObject(streamed.Args) is not null;   // the same name with no text continues the call
+        }
+
+        if (WholeObject(streamed.Args) is not { } whole)
+        {
+            return false;
+        }
+
+        if (sameName && SameArguments(text, whole))
+        {
+            function["arguments"] = "";
+            return false;
+        }
+
+        return true;
     }
 
     private static string? NameOf(JsonObject call) =>
         call["function"] is JsonObject function && function["name"] is JsonValue value && value.TryGetValue(out string? name) && !string.IsNullOrEmpty(name) ? name : null;
 
-    private static bool IsWholeObject(string text)
+    /// <summary>
+    /// The arguments so far when they are one whole JSON object, else null; parsed only when their text starts with <c>{</c> and ends with
+    /// <c>}</c> (review #4), so a call still streaming costs no parse and no copy.
+    /// </summary>
+    private static string? WholeObject(StringBuilder args)
     {
+        int first = 0;
+        while (first < args.Length && char.IsWhiteSpace(args[first]))
+        {
+            first++;
+        }
+
+        int last = args.Length - 1;
+        while (last > first && char.IsWhiteSpace(args[last]))
+        {
+            last--;
+        }
+
+        if (last <= first || args[first] != '{' || args[last] != '}')
+        {
+            return null;
+        }
+
+        string text = args.ToString();
         try
         {
             using var document = JsonDocument.Parse(text);
-            return document.RootElement.ValueKind == JsonValueKind.Object;
+            return document.RootElement.ValueKind == JsonValueKind.Object ? text : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // Whether a delta's text is the call's whole arguments again: the same text, or the same JSON (review #13).
+    private static bool SameArguments(string text, string whole)
+    {
+        string said = text.Trim();
+        if (string.Equals(said, whole.Trim(), StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        try
+        {
+            return JsonNode.DeepEquals(JsonNode.Parse(said), JsonNode.Parse(whole));
         }
         catch (JsonException)
         {

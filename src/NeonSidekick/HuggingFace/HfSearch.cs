@@ -434,13 +434,14 @@ public static partial class HfSearch
     /// <summary>
     /// The search URL: the plain words as <c>search=</c>, the owner as <c>author=</c>, the size as <c>num_parameters</c> in plain integers (an
     /// <c>M</c> is misread on the server, checked live; no <c>fits</c> ceiling since 2026-12-07); GGUF only with <paramref name="ggufOnly"/>;
-    /// 100 repos when anything applies locally, else 50.
+    /// 100 repos when anything applies locally, else 50. <paramref name="byKind"/> false (2026-12-13, review #6) leaves a drafter kind out of
+    /// <c>search=</c>, for <see cref="HfHub.SearchAsync"/>'s second request.
     /// </summary>
-    public static Uri ServerQuery(HfQuery query, string sortWire, bool ggufOnly)
+    public static Uri ServerQuery(HfQuery query, string sortWire, bool ggufOnly, bool byKind = true)
     {
         ArgumentNullException.ThrowIfNull(query);
         var parts = new List<string>();
-        if (ServerWords(query) is { Length: > 0 } words)
+        if (ServerWords(query, byKind) is { Length: > 0 } words)
         {
             parts.Add("search=" + Uri.EscapeDataString(words));
         }
@@ -474,8 +475,18 @@ public static partial class HfSearch
     /// <summary>
     /// What the search sends as <c>search=</c>: the plain words, else the first drafter kind asked for (2026-12-13, review #6), else nothing.
     /// </summary>
-    private static string ServerWords(HfQuery query) =>
-        query.Words.Count > 0 ? string.Join(' ', query.Words) : query.DraftKinds.Count > 0 ? query.DraftKinds[0] : "";
+    private static string ServerWords(HfQuery query, bool byKind = true) =>
+        query.Words.Count > 0 ? string.Join(' ', query.Words) : byKind && query.DraftKinds.Count > 0 ? query.DraftKinds[0] : "";
+
+    /// <summary>
+    /// Whether a search sends a drafter kind as its words (no plain words, a kind asked for): then <see cref="HfHub.SearchAsync"/> also asks
+    /// without it (2026-12-13, review #6: a repo whose drafter sits in a folder, its id with no kind word, was never fetched).
+    /// </summary>
+    public static bool SearchesByKind(HfQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return query.Words.Count == 0 && query.DraftKinds.Count > 0;
+    }
 
     /// <summary>
     /// The server's part of a search, to tell whether a changed search needs a new request. It carries the catalog fill's words too (2026-12-08,

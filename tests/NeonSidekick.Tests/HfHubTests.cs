@@ -55,6 +55,43 @@ public sealed class HfHubTests
         Assert.StartsWith(Api + "?search=qwen&filter=gguf&sort=trendingScore", stub.Requests[0].Uri.AbsoluteUri);
     }
 
+    /// <summary>
+    /// A search by a drafter kind alone asks with the kind and without it, and merges the two (2026-12-13, review #6): a repo whose drafter sits in
+    /// a folder, no kind in its id, comes from the second answer and passes the local filter; one request failing, the other's repos stand.
+    /// </summary>
+    [Fact]
+    public async Task Search_ByAKindAlone_AsksTwice_AndMerges()
+    {
+        string folderDrafter = HfTestData.RepoJson("unsloth/Qwen4-35B-A3B-GGUF", ["Qwen4-35B-A3B-Q4_K_M.gguf", "MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf"]);
+        string named = HfTestData.RepoJson("a/Model-DFlash-GGUF", ["Model-Q4_K_M.gguf"]);
+        var stub = new StubHttpMessageHandler()
+            .Map(Api + "?search=dflash", HttpStatusCode.OK, "[" + named + "]")
+            .Map(Api, HttpStatusCode.OK, "[" + folderDrafter + "," + named + "]");
+        using var hub = Hub(stub);
+        var query = HfSearch.Parse("dflash");
+        Assert.True(HfSearch.SearchesByKind(query));
+        Assert.False(HfSearch.SearchesByKind(HfSearch.Parse("qwen dflash")));
+
+        var outcome = await hub.SearchAsync(query, "trendingScore", ggufOnly: true, CancellationToken.None);
+
+        Assert.True(outcome.Ok);
+        Assert.Equal(["a/Model-DFlash-GGUF", "unsloth/Qwen4-35B-A3B-GGUF"], outcome.Value!.Select(r => r.Id));
+        Assert.Equal(2, stub.Requests.Count);
+        Assert.Contains(stub.Requests, r => r.Uri.AbsoluteUri.StartsWith(Api + "?filter=gguf", StringComparison.Ordinal));
+        Assert.Contains("unsloth/Qwen4-35B-A3B-GGUF", outcome.Value!.Where(r => HfSearch.Matches(query, r)).Select(r => r.Id));
+
+        var halfDown = new StubHttpMessageHandler()
+            .Map(Api + "?search=dflash", HttpStatusCode.InternalServerError, "{}")
+            .Map(Api, HttpStatusCode.OK, "[" + folderDrafter + "]");
+        using var halfHub = Hub(halfDown);
+        var half = await halfHub.SearchAsync(query, "trendingScore", ggufOnly: true, CancellationToken.None);
+        Assert.True(half.Ok);
+        Assert.Equal(["unsloth/Qwen4-35B-A3B-GGUF"], half.Value!.Select(r => r.Id));
+
+        using var downHub = Hub(new StubHttpMessageHandler());
+        Assert.False((await downHub.SearchAsync(query, "trendingScore", ggufOnly: true, CancellationToken.None)).Ok);
+    }
+
     [Fact]
     public async Task TheKey_GoesToHuggingFace_NeverToTheCdnHop()
     {

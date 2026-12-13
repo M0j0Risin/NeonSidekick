@@ -218,6 +218,55 @@ public class HostedWireTests
         Assert.NotEqual(split[0].CallId, split[1].CallId);
     }
 
+    /// <summary>
+    /// A chunk that says the call's whole arguments again opens no second call (2026-12-13, review #13: <c>delete_file</c> ran twice), with the
+    /// name or without it; and a long call in id-less chunks streams as one (review #4: each chunk parsed everything so far).
+    /// </summary>
+    [Fact]
+    public async Task IdlessCalls_TheWholeArgumentsAgain_OpenNothing_AndALongCallStreamsAsOne()
+    {
+        string Call(string? name, string arguments) => Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{"
+            + (name is null ? "" : "\"name\":\"" + name + "\",") + "\"arguments\":\"" + JsonEncodedText.Encode(arguments).Value + "\"}}]},\"finish_reason\":null}");
+
+        foreach (string? again in (string?[])[null, "delete_file"])
+        {
+            string stream = Call("delete_file", "{\"path\":\"a\"}") + Call(again, "{\"path\":\"a\"}") + Call(again, " { \"path\" : \"a\" } ") + Finish("tool_calls") + Done;
+            var (client, _) = Client(_ => Sse(stream));
+            var one = Assert.Single((await Stream(client)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>());
+            Assert.Equal("a", ((JsonElement)one.Arguments!["path"]!).GetString());
+        }
+
+        var chunks = new System.Text.StringBuilder(Call("recall_memory", "{\"q\":\""));
+        for (int i = 0; i < 2000; i++)
+        {
+            chunks.Append(Call(null, "a"));
+        }
+
+        chunks.Append(Call(null, "\"}")).Append(Finish("tool_calls")).Append(Done);
+        var (longClient, _) = Client(_ => Sse(chunks.ToString()));
+        var single = Assert.Single((await Stream(longClient)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>());
+        Assert.Equal(2000, ((JsonElement)single.Arguments!["q"]!).GetString()!.Length);
+    }
+
+    /// <summary>A private stretch sends its own session id even when the extra body names one (2026-12-13, review #3); a normal request the user's.</summary>
+    [Fact]
+    public async Task APrivateStretch_KeepsItsOwnSessionId_OverTheExtraBodys()
+    {
+        var sampling = new LlmSampling { Extra = new Dictionary<string, JsonElement> { ["session_id"] = JsonDocument.Parse("\"mine\"").RootElement } };
+        var options = new ChatOptions { AdditionalProperties = new() { [OpenAICompatibleChatClient.SamplingKey] = sampling } };
+        bool isPrivate = true;
+        var (client, stub) = Client(_ => Sse(Text("ok") + Finish("stop") + Done), isPrivate: () => isPrivate, stretch: () => 3);
+
+        await Stream(client, options: options);
+        isPrivate = false;
+        await Stream(client, options: options);
+
+        string privateId = Body(stub, 0).GetProperty("session_id").GetString()!;
+        Assert.NotEqual("mine", privateId);
+        Assert.Equal(2, stub.Requests[0].Body!.Split("session_id").Length);   // written once
+        Assert.Equal("mine", Body(stub, 1).GetProperty("session_id").GetString());
+    }
+
     /// <summary>A result past a user's message (2026-12-12 review #5): its call answered by the placeholder in the run after it, the late result as text.</summary>
     [Fact]
     public async Task AResult_PastAUsersMessage_GoesAsText_ItsCallAnsweredByThePlaceholder()

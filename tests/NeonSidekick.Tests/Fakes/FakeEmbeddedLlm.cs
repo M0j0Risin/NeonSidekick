@@ -169,12 +169,15 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     /// <summary>The 1-based ask of <see cref="BytesToDownload"/> that throws an <see cref="IOException"/> (2026-12-13, review #19); null for none.</summary>
     public int? ThrowOnDownloadAsk { get; set; }
 
+    /// <summary>What <see cref="ThrowOnDownloadAsk"/>'s ask throws (2026-12-13, review #5/#9); an <see cref="IOException"/> unless a test says.</summary>
+    public Func<Exception> DownloadAskThrows { get; set; } = () => new IOException("the disk went away");
+
     public long BytesToDownload(EmbeddedModel model, bool drafter)
     {
         DrafterAsks.Add(drafter);
         if (DrafterAsks.Count == ThrowOnDownloadAsk)
         {
-            throw new IOException("the disk went away");
+            throw DownloadAskThrows();
         }
 
         return Download(model) - (drafter ? 0 : model.Drafter?.Bytes ?? 0);

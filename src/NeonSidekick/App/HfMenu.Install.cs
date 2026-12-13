@@ -379,7 +379,8 @@ internal sealed partial class HfMenu
 
     /// <summary>
     /// Install only through the screen's seam, said in the pane: started, or waiting for the idle line under a reply (2026-12-11, review #25); a
-    /// fault at its start an error, never "started" (2026-12-13, review #19).
+    /// fault at its start an error, never "started" (2026-12-13, review #19), any fault since the screen's seam stopped swallowing them (review
+    /// #5/#9); a cancel still ends the pane.
     /// </summary>
     private async Task InstallOnlyAsync(Func<EmbeddedModel, CancellationToken, Task<bool>> only, EmbeddedModel model, CancellationToken cancellationToken)
     {
@@ -388,7 +389,7 @@ internal sealed partial class HfMenu
         {
             now = await only(model, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             DiagnosticLog.Warn(KvFitPicker.Category, "install only of " + model.Id + " didn't start: " + ex.Message);
             _pane.Error(EmbeddedLlmText.InstallOnlyFailed(ex.Message));

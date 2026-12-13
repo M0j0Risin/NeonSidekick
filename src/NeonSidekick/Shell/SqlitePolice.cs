@@ -213,18 +213,83 @@ public static partial class SqlitePolice
 
     /// <summary>
     /// A word with a leading <c>$(</c> or <c>@(</c> taken off (2026-12-13, review #28): an unspaced <c>$(./db.sh)</c> kept its opener through the
-    /// trim, so its path never existed and the word held a <c>$</c>, and neither police read the script it ran. A quoted <c>"$(… arg)"</c> stays out
-    /// of reach. The opener is still read from the raw word.
+    /// trim, so its path never existed and the word held a <c>$</c>, and neither police read the script it ran. The opener is still read from the
+    /// raw word. A substitution anywhere else in a word (<c>out=$(./db.sh)</c>, <c>"$(./db.sh arg)"</c>) is read by <see cref="Substitutions"/>.
     /// </summary>
     private static string Unwrapped(string raw) =>
         raw.StartsWith("$(", StringComparison.Ordinal) || raw.StartsWith("@(", StringComparison.Ordinal) ? raw[2..] : raw;
 
     /// <summary>
+    /// The inner text of each <c>$( )</c>, <c>@( )</c> and backtick substitution in <paramref name="command"/>, wherever it stands in a word
+    /// (2026-12-13, review #7: <c>out=$(./db.sh)</c>, <c>"$(./db.sh)"</c> and <c>echo $(./dbtool)</c> ran a script neither police read). Only the
+    /// outermost spans; a span left open runs to the line's end. Each is read as a statement of its own, its own substitutions in turn.
+    /// </summary>
+    internal static List<string> Substitutions(string command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var spans = new List<string>();
+        int i = 0;
+        while (i < command.Length)
+        {
+            char c = command[i];
+            if (c is '$' or '@' && i + 1 < command.Length && command[i + 1] == '(')
+            {
+                int start = i + 2;
+                int depth = 1;
+                int j = start;
+                for (; j < command.Length; j++)
+                {
+                    if (command[j] == '(')
+                    {
+                        depth++;
+                    }
+                    else if (command[j] == ')' && --depth == 0)
+                    {
+                        break;
+                    }
+                }
+
+                spans.Add(command[start..j]);
+                i = j + 1;
+            }
+            else if (c == '`')
+            {
+                int close = command.IndexOf('`', i + 1);
+                int stop = close < 0 ? command.Length : close;
+                spans.Add(command[(i + 1)..stop]);
+                i = stop + 1;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return spans;
+    }
+
+    // The line, then each substitution's inner text as a statement of its own, nested ones too (review #7).
+    private static IEnumerable<string> WithSubstitutions(string command)
+    {
+        yield return command;
+        foreach (string inner in Substitutions(command))
+        {
+            foreach (string text in WithSubstitutions(inner))
+            {
+                yield return text;
+            }
+        }
+    }
+
+    /// <summary>
     /// The words of <paramref name="command"/> that name a script: by extension; the first word after an interpreter and its options (a value
     /// option's value stepped over, an inline-code option ending the search); and since 2026-10-24 (review Q2) a command named without an
-    /// extension at a statement's start, which cmd looks up as a <c>.bat</c> or <c>.cmd</c> beside it.
+    /// extension at a statement's start, which cmd looks up as a <c>.bat</c> or <c>.cmd</c> beside it. Since 2026-12-13 (review #7) each
+    /// substitution's inner text is read as a statement too.
     /// </summary>
-    private static IEnumerable<string> ScriptWords(string command)
+    private static IEnumerable<string> ScriptWords(string command) => WithSubstitutions(command).SelectMany(ScriptWordsOf);
+
+    private static IEnumerable<string> ScriptWordsOf(string command)
     {
         bool afterInterpreter = false;
         bool skipValue = false;
@@ -253,7 +318,7 @@ public static partial class SqlitePolice
                 continue;
             }
 
-            if (afterInterpreter && (word.StartsWith('-') || (word.StartsWith('/') && word.Length == 2)))
+            if (afterInterpreter && ShellLaunchers.IsOptionWord(word, runner))
             {
                 // An interpreter option: an inline command or a module ends the search (2026-10-22, the shell-review fixes: `bash -c echo hi`
                 // read `echo` as a script); a value option's value is stepped over; any other flag leaves the script still to come.
@@ -332,6 +397,10 @@ public static partial class SqlitePolice
     /// and after a prefix program's words (<see cref="CommandPrefix.PrefixWords"/>: <c>nohup</c>, <c>env X=1</c>, <c>timeout 5</c>, <c>sudo</c>),
     /// and an interpreter's flags leave its script still to come (<c>bash -x a.sh</c>, <c>powershell -File .\a.ps1</c>).
     /// </para>
+    /// <para>
+    /// Since 2026-12-13 (review #7) each substitution's inner text is read as a statement of its own (<c>out=$(./db.sh)</c>), and (review #1) a
+    /// PowerShell runner's options as pwsh reads them (<see cref="ShellLaunchers.IsOptionWord"/>: <c>/wd</c>, <c>–wd</c>).
+    /// </para>
     /// </summary>
     public static IReadOnlyList<string> MissingScripts(string command, string workdir, string root)
     {
@@ -339,6 +408,16 @@ public static partial class SqlitePolice
         ArgumentNullException.ThrowIfNull(workdir);
         ArgumentNullException.ThrowIfNull(root);
         var missing = new List<string>();
+        foreach (string text in WithSubstitutions(command))
+        {
+            MissingScriptsOf(text, workdir, root, missing);
+        }
+
+        return missing.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    private static void MissingScriptsOf(string command, string workdir, string root, List<string> missing)
+    {
         MatchCollection tokens = Token().Matches(command);
         var words = new List<string>(tokens.Count);
         foreach (Match token in tokens)
@@ -408,7 +487,8 @@ public static partial class SqlitePolice
 
             bool starts = atStart || opener;
             bool flag = word.StartsWith('-') || (word.StartsWith('/') && word.Length == 2);
-            if (afterInterpreter && flag)
+            bool option = afterInterpreter ? ShellLaunchers.IsOptionWord(word, runner) : flag;   // the runner's own options (review #1)
+            if (afterInterpreter && option)
             {
                 // An interpreter's option (2026-12-10, review #15: bash -x ./a.sh ran unread): inline code or a module ends the search, a
                 // value option's value is stepped over, any other flag leaves the script still to come, as ScriptWords reads them, each runner's
@@ -446,7 +526,7 @@ public static partial class SqlitePolice
             }
 
             bool dotPath = word.StartsWith("./", StringComparison.Ordinal) || word.StartsWith(".\\", StringComparison.Ordinal);
-            bool runs = (afterInterpreter && !flag) || (dotPath && (starts || runsRest));
+            bool runs = (afterInterpreter && !option) || (dotPath && (starts || runsRest));
             string program = Path.GetFileNameWithoutExtension(word.Replace('\\', '/').Split('/')[^1]);
             if (starts && !afterInterpreter && !runs)
             {
@@ -493,8 +573,6 @@ public static partial class SqlitePolice
                 // No path: nothing to say.
             }
         }
-
-        return missing;
     }
 
     /// <summary>The script files <paramref name="command"/> names that exist inside <paramref name="root"/>, each once, with their sizes.</summary>

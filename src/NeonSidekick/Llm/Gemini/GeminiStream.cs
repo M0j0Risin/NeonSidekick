@@ -311,6 +311,11 @@ public sealed class GeminiStream
     /// <summary>
     /// An error object as a <see cref="GeminiApiException"/>: its <c>code</c> a word (a URI's last segment) or a number, its <c>status</c> otherwise;
     /// <paramref name="fallback"/> when it has no words.
+    /// <para>
+    /// Since 2026-12-13 (review #8) its <c>details</c> are read as Google documents them (<c>google.rpc</c>): a <c>QuotaFailure</c> violation whose
+    /// <c>quotaId</c> names a day (<c>GenerateRequestsPerDayPerProjectPerModel-FreeTier</c>) makes it <c>quota_exceeded</c>, a spent quota never
+    /// retried; a <c>RetryInfo</c>'s <c>retryDelay</c> (<c>"41s"</c>) is kept as <see cref="GeminiApiException.RetryDelay"/>.
+    /// </para>
     /// </summary>
     internal static GeminiApiException Error(JsonElement error, int status, string fallback)
     {
@@ -327,8 +332,33 @@ public sealed class GeminiStream
 
         int number = Number(error, "code") is { } n ? (int)n : status;
         string type = code ?? Str(error, "status") ?? "error";
-        return new GeminiApiException(number, type, Str(error, "message") ?? fallback);
+        TimeSpan? retry = null;
+        if (error.TryGetProperty("details"u8, out var details) && details.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var detail in details.EnumerateArray())
+            {
+                if (Str(detail, "retryDelay") is { } delay && RetryDelayOf(delay) is { } wait)
+                {
+                    retry = wait;
+                }
+
+                if (detail.ValueKind == JsonValueKind.Object && detail.TryGetProperty("violations"u8, out var violations) && violations.ValueKind == JsonValueKind.Array
+                    && violations.EnumerateArray().Any(v => Str(v, "quotaId") is { } quota && quota.Contains("PerDay", StringComparison.Ordinal)))
+                {
+                    type = "quota_exceeded";
+                }
+            }
+        }
+
+        return new GeminiApiException(number, type, Str(error, "message") ?? fallback) { RetryDelay = retry };
     }
+
+    /// <summary>A <c>google.rpc.RetryInfo</c> wait: seconds with an <c>s</c>, decimals allowed (<c>"41s"</c>, <c>"0.5s"</c>); null for any other text.</summary>
+    internal static TimeSpan? RetryDelayOf(string text) =>
+        text.EndsWith('s') && double.TryParse(text.AsSpan(0, text.Length - 1), NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+            && seconds >= 0 && seconds < 86_400 * 7
+            ? TimeSpan.FromSeconds(seconds)
+            : null;
 
     private static string? Signature(JsonElement element) =>
         Str(element, "signature") is { Length: > 0 } signature ? signature : null;
@@ -417,6 +447,9 @@ public sealed class GeminiApiException : Exception
 
     /// <summary>Google's own words.</summary>
     public string Detail { get; }
+
+    /// <summary>The wait the error's <c>RetryInfo</c> asks for (2026-12-13, review #8), or null; the send loop's one retry takes it when no header gave one.</summary>
+    public TimeSpan? RetryDelay { get; init; }
 
     /// <summary>A bad key: Google's 400 <c>API_KEY_INVALID</c> ("API key not valid"), a 401, or <c>authentication</c>.</summary>
     public bool KeyRefused =>

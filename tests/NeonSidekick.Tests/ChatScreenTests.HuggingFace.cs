@@ -242,6 +242,36 @@ public partial class ChatScreenTests
         Assert.Empty(embedded.Installs);
     }
 
+    /// <summary>Any fault at Install only's start is said the same way, the pane kept (2026-12-13, review #5/#9: only a file fault was caught).</summary>
+    [Fact]
+    public async Task HuggingFace_InstallOnlyThatFaultsOtherwise_NeverSaysItStarted()
+    {
+        var model = EmbeddedModelCatalog.Models.First(m => m.Parts.Count <= 1);
+        string repoId = model.Repository, file = EmbeddedModelCatalog.DiskName(model.Model);
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+        _http.Map(HfApi + "/" + repoId, HttpStatusCode.OK, HfTestData.RepoJson(repoId, [file]));
+        _http.Map(HfApi + "?", HttpStatusCode.OK, "[" + HfTestData.RepoJson(repoId, [file]) + "]");
+        var embedded = UseEmbedded(new FakeEmbeddedLlm { ThrowOnDownloadAsk = 2, DownloadAskThrows = () => new InvalidOperationException("the queue broke") });
+        string started = HfText.InstallStarted(model.Display + " " + model.Quant);
+        HfStepsWhen(
+            (() => true, Line("/hf " + repoId[(repoId.IndexOf('/', StringComparison.Ordinal) + 1)..])),
+            (() => _console.Output.Contains(repoId + " ", StringComparison.Ordinal), Key(Keys.Enter)),
+            (() => _console.Output.Contains(file, StringComparison.Ordinal), Key(Keys.Alt(HfText.InstallKey))),
+            (() => embedded.DrafterAsks.Count >= 2, Key(Keys.Escape)),
+            (() => true, Key(Keys.Escape)),
+            (() => true, Key(Keys.Escape)),
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain(started, output);
+        Assert.Contains(EmbeddedLlmText.InstallOnlyFailed("the queue broke"), output);
+        Assert.Empty(embedded.Installs);
+    }
+
     /// <summary>
     /// Install only on a catalogued quant's page under a reply waits for the idle line (2026-12-11, review #25), as ▶ does: said in the pane,
     /// nothing installs under the reply, and it runs once the reply ends.

@@ -299,7 +299,7 @@ internal sealed partial class SettingsMenu
                                 Sink.Notice(Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(model.Display, model.Quant)));   // review #25
                             }
                         }
-                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)   // any fault (review #5/#9)
                         {
                             Diagnostics.DiagnosticLog.Warn("Settings", "install only of " + model.Id + " didn't start: " + ex.Message);
                             Sink.Error(EmbeddedLlmText.InstallOnlyFailed(ex.Message));   // never "started" (2026-12-13, review #19)
@@ -540,15 +540,29 @@ internal sealed partial class SettingsMenu
         bool missing = chosen.File is { } file && !File.Exists(EmbeddedModelCatalog.SharedPath(embedded.ModelsDirectory, file));
         bool drafterOn = EffectiveNow().EmbeddedDrafter;
         bool queued = true;
+        string? failed = null;
         if (missing && weightsWhole && (vision || drafterOn) && InstallOnly is { } install)
         {
-            queued = await install(switched, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                queued = await install(switched, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                // The choice is saved already: say so, then why its file didn't start (2026-12-13, review #5/#9: the fault left the pane).
+                Diagnostics.DiagnosticLog.Warn("Settings", "install only of " + model.Id + " didn't start: " + ex.Message);
+                failed = ex.Message;
+            }
         }
 
         bool running = string.Equals(embedded.Running?.ModelId, model.Id, StringComparison.OrdinalIgnoreCase)
             || embedded.Extras.Any(e => string.Equals(e.ModelId, model.Id, StringComparison.OrdinalIgnoreCase));
         Sink.Notice(EmbeddedLlmText.Switched(vision ? EmbeddedLlmText.VisionCrumb : EmbeddedLlmText.DrafterCrumb, switched, chosen.File, fate, running, drafterOff: !vision && missing && !drafterOn, withModel: missing && !weightsWhole));
-        if (!queued)
+        if (failed is not null)
+        {
+            Sink.Error(EmbeddedLlmText.InstallOnlyFailed(failed));
+        }
+        else if (!queued)
         {
             Sink.Notice(Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(switched.Display, switched.Quant)));
         }

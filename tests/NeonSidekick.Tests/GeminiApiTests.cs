@@ -307,6 +307,58 @@ public class GeminiApiTests
         Assert.Single(spentStub.Requests);
     }
 
+    // A 429's body as Google documents it (google.rpc details; the shapes are not proven live): a QuotaFailure and a RetryInfo.
+    private static string QuotaBody(string quotaId, string retryDelay) =>
+        "{\"error\":{\"code\":429,\"message\":\"You exceeded your current quota.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":["
+        + "{\"@type\":\"type.googleapis.com/google.rpc.QuotaFailure\",\"violations\":[{\"quotaMetric\":\"generativelanguage.googleapis.com/generate_requests\",\"quotaId\":\""
+        + quotaId + "\"}]},{\"@type\":\"type.googleapis.com/google.rpc.RetryInfo\",\"retryDelay\":\"" + retryDelay + "\"}]}}";
+
+    /// <summary>
+    /// A spent day read from the body (2026-12-13, review #8): a PerDay quota is never retried and reads as the spent-quota line, over HTTP and as a
+    /// stream's error event; a per-minute limit waits its RetryInfo when within 20 s, and past it isn't retried nor called spent.
+    /// </summary>
+    [Fact]
+    public async Task AQuotaInTheBody_PerDayIsSpent_PerMinuteWaitsItsRetryInfo()
+    {
+        var (daily, dailyStub, _) = Client(_ => StubHttpMessageHandler.Json((HttpStatusCode)429, QuotaBody("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "41s")));
+        var spent = await Assert.ThrowsAsync<GeminiApiException>(() => Stream(daily));
+        Assert.Equal("quota_exceeded", spent.ErrorType);
+        Assert.Single(dailyStub.Requests);
+        Assert.Equal(GeminiApiText.QuotaSpent("You exceeded your current quota."), ModelErrorText.Readable(spent));
+
+        string body = QuotaBody("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "41s");
+        var (streamed, streamedStub, _) = Client(_ => Sse(Created + Event("error", body[..^1] + ",\"event_type\":\"error\"}")));
+        Assert.Equal("quota_exceeded", (await Assert.ThrowsAsync<GeminiApiException>(() => Stream(streamed))).ErrorType);
+        Assert.Single(streamedStub.Requests);
+
+        var time = new ManualTimeProvider();
+        var (minute, minuteStub, _) = Client(n => n > 0
+            ? Sse(Created + Text(0, "ok") + Completed("completed"))
+            : StubHttpMessageHandler.Json((HttpStatusCode)429, QuotaBody("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "3s")), time: time);
+        var task = Stream(minute);
+        for (int i = 0; i < 100 && minuteStub.Requests.Count < 1; i++)
+        {
+            await Task.Delay(10);
+        }
+
+        time.Advance(TimeSpan.FromSeconds(2));
+        await Task.Delay(50);
+        Assert.Single(minuteStub.Requests);   // the 3 s aren't up
+        for (int i = 0; i < 100 && minuteStub.Requests.Count < 2; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(10);
+        }
+
+        Assert.Equal("ok", (await task).ToChatResponse().Text);
+
+        var (pastCap, longStub, _) = Client(_ => StubHttpMessageHandler.Json((HttpStatusCode)429, QuotaBody("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "41s")));
+        var busy = await Assert.ThrowsAsync<GeminiApiException>(() => Stream(pastCap));
+        Assert.NotEqual("quota_exceeded", busy.ErrorType);
+        Assert.Equal(TimeSpan.FromSeconds(41), busy.RetryDelay);
+        Assert.Single(longStub.Requests);
+    }
+
     [Fact]
     public async Task ARefusedLevel_AndARefusedSignature_EachResendOnce()
     {
