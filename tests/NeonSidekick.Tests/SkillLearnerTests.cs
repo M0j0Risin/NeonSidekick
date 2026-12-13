@@ -101,7 +101,7 @@ public class SkillLearnerTests : IDisposable
     [InlineData(1, 1, false, false, 5, false)]
     [InlineData(6, 0, false, true, 5, false)]    // the turn kept its own lesson
     [InlineData(3, 1, true, true, 5, false)]
-    [InlineData(3, 0, false, false, 3, true)]    // the threshold lowered (Reflection tool-call threshold)
+    [InlineData(3, 0, false, false, 3, true)]    // the threshold lowered (Reflection › Tool-call threshold)
     [InlineData(19, 0, false, false, 20, false)] // and raised
     [InlineData(2, 1, true, false, 20, true)]    // the error door is not the setting's
     public void ShouldLearn_IsTheTriggerRule(int calls, int errors, bool recovered, bool wroteSkill, int minCalls, bool expected)
@@ -330,7 +330,7 @@ public class SkillLearnerTests : IDisposable
     [Fact]
     public async Task TheCapIsTheArgument_TheSettingsValue_NeverBelowOne()
     {
-        // Reflection max requests (2026-09-17): the host passes the setting; two requests, then exhausted.
+        // Reflection › Max requests (2026-09-17): the host passes the setting; two requests, then exhausted.
         Put(_roots.Profile, "deploy-x", "Deploys X.", "1. Old.");
         for (int i = 0; i < 3; i++)
         {
@@ -591,7 +591,7 @@ public class SkillLearnerTests : IDisposable
         Assert.Same(_roots, SkillLearner.Live(_roots, null)());
     }
 
-    // ── Reflection writes update-only (2026-10-16) ────────────────────────────
+    // ── Reflection › Writes update-only (2026-10-16) ────────────────────────────
 
     /// <summary>The update-only request: its own instruction and ask, no create and no companion skill anywhere; the default unchanged.</summary>
     [Fact]

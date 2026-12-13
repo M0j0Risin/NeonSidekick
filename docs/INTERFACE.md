@@ -80,6 +80,7 @@ From top to bottom:
 
 ## The input line
 
+* **Empty line:** dim text names `/help`, `/settings`, `/tools`, `/usage`, `/about` and up to three more commands, others each time it shows.
 * **Editing**, even during a reply: ←/→, Home/End (again for the whole message), Ctrl+←/→ by word (Option+←/→ on a Mac, [MAC.md](MAC.md#keys--mouse)), Shift to select. Ctrl+Backspace and Ctrl+Delete delete a word. Ctrl+Z undoes the line's last edit, a word at a time, and Ctrl+Y redoes (not in a password field); `/undo` puts back files a turn changed.
 * **Enter** sends; Ctrl+Enter or Shift+Enter starts a new line (Ctrl+Enter alone on a Mac, [MAC.md](MAC.md#keys--mouse)). ↑/↓ step through earlier messages and move through a wrapped draft.
 * **Copy and paste:** Ctrl+A or a drag selects, Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes text. A right-click on the line, or Alt+V, pastes pictures too.
@@ -217,7 +218,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/skills` › `project` | Enter on a folder's `trust` row reviews its skills · `untrust` (asks) · on a trusted skill: edit, copy to profile or global (asks), clone as command (asks), disable/enable, delete (asks) |
 | Its trust question | Enter on `trust` trusts what is shown · Enter on a skill views its `SKILL.md`, or the change since its trust · Esc cancels |
 | `/commands` | ←/→ the scopes (`all` only while there is more than one), then the Options tab · **+ New command…** asks a name and where, then opens the template · type to filter |
-| `/commands` › a command | Enter: use (to the draft line), view (rendered and source), move, copy, rename, edit, convert or clone as a skill (profile or global), clone as a prompt (its text only), delete; changes ask · a Shadowed file: view, rename, edit, delete (a hidden global one: move) · a Skipped file: view, edit, delete |
+| `/commands` › a command | Enter: use (to the draft line), view (rendered and source), move, copy, rename, edit, arguments, convert or clone as a skill (profile or global), clone as a prompt (its text only), delete; changes ask · a Shadowed file: view, rename, edit, arguments, delete (a hidden global one: move) · a Skipped file: view, edit, delete |
+| `/commands` › a command › arguments | `a` adds · `n` or Enter renames · `r` or Space marks required · `q` marks quoted · `d` or Del removes · Shift+↑/↓ moves · `s` saves both keys · Esc with changes asks first |
 | **Shopping** | |
 | `/shopping` | Enter or Space ticks · `i` add · `p` place at an aisle or section · `r` rename · Del remove · `a` tick all · `c` clear ticked · `s` stores · `+` / `-` quantity |
 | Its add page (`i`) | Enter on the first row types new items · Enter on a past item adds it · `x` or Del forgets it · type to filter |
@@ -255,7 +257,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 
 `/hf` lists Hugging Face repos: GGUF chat models only. Nothing is downloaded.
 
-* **A row:** the id, parameters (`A3B` for a mixture of experts' active ones) and context, 📦 in the embedded catalog, ✓ installed, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then 🔒 gated.
+* **A row:** the id, parameters (the file's count; the details line names the name's size when it differs; `A3B` for a mixture of experts' active ones) and context, 📦 in the embedded catalog, ✓ installed, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then 🔒 gated.
 * **Hidden:** speech, image, video and embedding models are left out.
 * **The legend's items are filters** over `Search:`: 📦 catalog, ✓ installed and the capabilities each add or take out their word. On a wide window they share one row.
 * **A repo's page:** Files lists each quant's size, fit mark and the context it would get, from the real file sizes; a quant that needs a llama.cpp fork says so. Card shows the model card.

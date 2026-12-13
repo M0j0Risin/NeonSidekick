@@ -24,6 +24,12 @@ public sealed record CustomCommandFileText(
 {
     /// <summary>Whether a declared argument name was dropped (not a name, or a repeat), its slot kept empty.</summary>
     public bool ArgumentDropped => Arguments.Any(name => name.Length == 0);
+
+    /// <summary>
+    /// The declared names as written, before any is judged (2026-12-12, the <c>/commands</c> argument editor: a dropped name's text is gone from
+    /// <see cref="Arguments"/>, and the editor shows it as a row to rename); empty with no <c>arguments</c> key.
+    /// </summary>
+    public IReadOnlyList<string> RawArguments { get; init; } = [];
 }
 
 /// <summary>
@@ -90,6 +96,7 @@ public static class CustomCommandFile
         string? description = null;
         string? hint = null;
         IReadOnlyList<string> arguments = [];
+        IReadOnlyList<string> raw = [];
         bool invocable = true;
         var ignored = new List<string>();
         var other = new List<string>();
@@ -118,6 +125,7 @@ public static class CustomCommandFile
                     hint = SkillFrontmatter.Flatten(entry.Value) is { Length: > 0 } h ? h : null;
                     break;
                 case ArgumentsKey:
+                    raw = RawArgumentNames(entry.Value, entry.Items);
                     arguments = ArgumentNames(entry.Value, entry.Items);
                     break;
                 case UserInvocableKey:
@@ -127,7 +135,7 @@ public static class CustomCommandFile
         }
 
         string cleaned = CleanBody(body);
-        return new CustomCommandFileText(description, hint, arguments, invocable, null, cleaned, HasShellLine(cleaned), ignored, other);
+        return new CustomCommandFileText(description, hint, arguments, invocable, null, cleaned, HasShellLine(cleaned), ignored, other) { RawArguments = raw };
     }
 
     /// <summary>
@@ -136,6 +144,21 @@ public static class CustomCommandFile
     /// after it moved up a word, so <c>[file-name, style]</c> gave <c>$style</c> the first word), and the scan warns. Pure.
     /// </summary>
     public static IReadOnlyList<string> ArgumentNames(string value, IReadOnlyList<string>? items)
+    {
+        var names = new List<string>();
+        foreach (string name in RawArgumentNames(value, items))
+        {
+            names.Add(IsArgumentName(name) && !names.Contains(name, StringComparer.Ordinal) ? name : "");
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// The declared names split as <see cref="ArgumentNames"/> splits them, each trimmed and kept as written, a bad name or a repeat too
+    /// (2026-12-12, the <c>/commands</c> argument editor: its rows show what the file says). Pure.
+    /// </summary>
+    public static IReadOnlyList<string> RawArgumentNames(string value, IReadOnlyList<string>? items)
     {
         ArgumentNullException.ThrowIfNull(value);
         IEnumerable<string> raw;
@@ -153,13 +176,7 @@ public static class CustomCommandFile
             raw = trimmed.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         }
 
-        var names = new List<string>();
-        foreach (string name in raw.Select(r => r.Trim()))
-        {
-            names.Add(IsArgumentName(name) && !names.Contains(name, StringComparer.Ordinal) ? name : "");
-        }
-
-        return names;
+        return [.. raw.Select(r => r.Trim())];
     }
 
     /// <summary>Whether <paramref name="name"/> may be a declared argument: <c>[A-Za-z_][A-Za-z0-9_]*</c>.</summary>

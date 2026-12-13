@@ -4,7 +4,7 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.Skills;
 
 /// <summary>
-/// The <c>Reflection window</c> setting: how many of the last turns the skill-learning reflection
+/// The <c>Reflection › Window</c> setting: how many of the last turns the skill-learning reflection
 /// (<see cref="SkillLearner"/>) reads — the last in full, the earlier ones as its lead-up — and
 /// over how many the trigger may add up (the tally since the last reflection, <c>TurnTrace.Absorb</c>).
 /// One is the last turn alone. <see cref="Resolve"/> is the one place the saved number is read: a

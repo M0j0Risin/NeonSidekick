@@ -3,7 +3,7 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Skills;
 
-/// <summary>What the reflection cooldown holds back (<c>Reflection cooldown mode</c>, 2026-09-19).</summary>
+/// <summary>What the reflection cooldown holds back (<c>Reflection › Cooldown mode</c>, 2026-09-19).</summary>
 public enum ReflectionCooldownScope
 {
     /// <summary>After any skill is written, every automatic reflection waits out the cooldown.</summary>

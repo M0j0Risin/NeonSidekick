@@ -248,6 +248,7 @@ internal sealed partial class ChatScreen
     /// <c>/pasted</c> is; every other <c>/ha</c> stays a pane on the watcher. <c>/usage sysprompt</c> (2026-11-23) waits for the reply, its
     /// <c>to=</c> too: under a reply the history is the turn's own list, appended to without a lock; the bare <c>/usage</c> and its tabs stay panes.
     /// </summary>
+    /// <remarks><c>/comfy offered</c> (2026-12-12) is a pane: the workflow manager over the reply.</remarks>
     public static MidTurnClass MidTurnPolicy(SlashCommand command, string args) => command switch
     {
         // 2026-11-25 (the private-conversations plan): /private waits for the reply. Since 2026-11-30 (on|off, bare toggles, new gone) every form does,
@@ -271,6 +272,7 @@ internal sealed partial class ChatScreen
         SlashCommand.Camera when Camera.CameraCommand.Parse(args).Verb == Camera.CameraVerb.List => MidTurnClass.Pane,
         SlashCommand.Camera when Camera.CameraCommand.Parse(args).Verb is not (Camera.CameraVerb.Shutter or Camera.CameraVerb.Snap) => MidTurnClass.Quick,
         SlashCommand.Comfy when args.Trim().Length == 0 => MidTurnClass.Pane,   // 2026-10-18: the bare word is /tools comfy, a page over the reply as that is
+        SlashCommand.Comfy when IsComfyOffered(args) => MidTurnClass.Pane,   // 2026-12-12: the workflow manager over the reply (the Web UI's list card)
         SlashCommand.Comfy when string.Equals(args.Trim(), Viewer.ViewerText.ViewWord, StringComparison.OrdinalIgnoreCase) => MidTurnClass.Quick,
         SlashCommand.Comfy when string.Equals(args.Trim(), Viewer.ThumbsText.ThumbsWord, StringComparison.OrdinalIgnoreCase) => MidTurnClass.Quick,
         // A video path (2026-11-12): a play can wait on a sink's earlier close, so it runs on the watcher as /video does, and so does one with a
@@ -625,6 +627,20 @@ internal sealed partial class ChatScreen
             case SlashCommand.Skills:
                 // A bare /skills: the list shows; a scope pick is refused under the reply (a move could race load_skill).
                 await _skillsMenu.ShowAsync(cancellationToken, Reply).ConfigureAwait(false);
+                break;
+            case SlashCommand.Comfy when IsComfyOffered(args):
+                // /comfy offered (2026-12-12, the user's ask): the workflow manager over the reply; before the bare word's case, which never reads
+                // the arguments. From the Web UI or without the pane, the list as before.
+                if (FromWebNow || !_pane.Enabled)
+                {
+                    await ListComfyOfferedAsync(cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    var reply = Reply;
+                    HandOver(reply, await _toolsMenu.OpenAsync(SettingsField.ComfyWorkflowsOffered, cancellationToken, reply).ConfigureAwait(false));
+                }
+
                 break;
             case SlashCommand.Comfy when ToolsText.SwitchField(ToolbarItems.Comfy) is { } comfyField:
                 // The bare /comfy (2026-10-18, the user's ask): /tools comfy's page, as below.
@@ -1070,10 +1086,13 @@ internal sealed partial class ChatScreen
         }
     }
 
+    /// <summary>Whether <paramref name="args"/> is <c>/comfy offered</c>'s word (2026-12-12: the workflow manager, a pane under a reply).</summary>
+    private static bool IsComfyOffered(string args) => string.Equals(args.Trim(), ComfyOfferedWord, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// A read-only list on the info pane, one tab under <paramref name="label"/> (later on 2026-09-27 for <c>/tree</c> and <c>/vault</c>
     /// under a reply; 2026-10-04, the user's pick, for every list one reads and dismisses: the trees at the idle line too,
-    /// <c>/docker logs</c>, <c>/ha states</c>, <c>/comfy</c>, <c>/comfy offered</c>, <c>/print printers</c>, <c>/plan open</c> (a picker of its own
+    /// <c>/docker logs</c>, <c>/ha states</c>, <c>/comfy</c>, <c>/comfy offered</c> (the Web UI's and the no-pane form since 2026-12-12), <c>/print printers</c>, <c>/plan open</c> (a picker of its own
     /// since 2026-10-18, <see cref="PlansMenu"/>), <c>/camera list</c>, <c>/screen list</c>); one tab, so the strip is the label alone (<see cref="InfoPane.SingleTabHintText"/>).
     /// Without the pane (a redirected console) the lines as notices through
     /// <paramref name="sink"/>, as before. A failure never comes here: it stays an error line in the chat.

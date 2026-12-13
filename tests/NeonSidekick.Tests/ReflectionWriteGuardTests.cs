@@ -71,7 +71,7 @@ public class ReflectionWriteGuardTests : IDisposable
     }
 
     /// <summary>
-    /// Under Reflection confirm mode the ask may wait through a whole reply (2026-10-13, the code review): a change made to the skill
+    /// Under Reflection › Confirm mode the ask may wait through a whole reply (2026-10-13, the code review): a change made to the skill
     /// meanwhile is caught after the user's Keep, so the reflection's stale copy never overwrites it — the update's and a file write's.
     /// </summary>
     [Fact]
@@ -134,7 +134,7 @@ public class ReflectionWriteGuardTests : IDisposable
         Assert.Contains("Learned.", File.ReadAllText(Path.Combine(_roots.Profile, "haiku", SkillCatalog.FileName)), StringComparison.Ordinal);
     }
 
-    // ── Reflection writes update-only (2026-10-16) ────────────────────────────
+    // ── Reflection › Writes update-only (2026-10-16) ────────────────────────────
 
     /// <summary>Under update-only the locked refusal points to no companion skill (the installed one went on 2026-12-06); its words are pinned.</summary>
     [Fact]

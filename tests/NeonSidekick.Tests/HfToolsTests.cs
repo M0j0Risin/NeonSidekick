@@ -94,6 +94,26 @@ public sealed class HfToolsTests
         Assert.DoesNotContain("nofit", schema);
     }
 
+    /// <summary>
+    /// <c>hf_search</c> takes the drafter kinds (2026-12-12, the user's ask): <c>dflash</c> keeps the repo with a DFlash file, its line reads
+    /// <c>drafter (dflash)</c>, and the schema names the kinds.
+    /// </summary>
+    [Fact]
+    public async Task Search_ADrafterKind_Filters_AndTheLineNamesIt()
+    {
+        string json = "[" + HfTestData.RepoJson("a/Qwen-27B-GGUF", ["Qwen-Q4_K_M.gguf", "dflash-Qwen.gguf"]) + ","
+            + HfTestData.RepoJson("b/Qwen-27B-GGUF", ["Qwen-Q4_K_M.gguf", "mtp-Qwen.gguf"]) + "]";
+        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, json);
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+        var tool = new HfSearchTool(hub, () => HfTestData.NoService());
+        string answer = await RunAsync(tool, (HfSearchTool.QueryArgument, "qwen dflash"));
+        Assert.Contains("a/Qwen-27B-GGUF", answer);
+        Assert.Contains("drafter (dflash)", answer);
+        Assert.DoesNotContain("b/Qwen-27B-GGUF", answer);
+        Assert.Contains("a drafter kind (mtp, dflash, eagle3, dspark)", tool.JsonSchema.GetRawText());
+        Assert.Equal("drafter (mtp, dflash), tools", HfReport.CapabilityWords(HfTestData.Repo("c/X-MTP-GGUF", [new HfFile("X-Q4_K_M.gguf", 1), new HfFile("dflash-X.gguf", 1)])));
+    }
+
     [Fact]
     public async Task Repo_ListsEveryQuant_WithExactSizes_AndFencesTheFileNames()
     {
@@ -212,6 +232,18 @@ public sealed class HfToolsTests
 
         string[] mtp = ["X-mtp-Q4_K_M.gguf"];
         Assert.Null(HfReport.QuantTag(new HfQuant("Q4_K_M", mtp, 1, mtp[0]), mtp));
+    }
+
+    /// <summary>hf_repo's head names the name's size beside the file's count when the header runs well past it (2026-12-12, the user's ask).</summary>
+    [Fact]
+    public void RepoAnswer_SaysTheNamesSize_WhenTheFilesCountRunsPastIt()
+    {
+        var big = HfTestData.Repo("OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF", parameters: 55_518_065_792);
+        Assert.Contains(" · 56B parameters (the name says 35B) · ", HfReport.RepoAnswer(big, HfTestData.NoService(), null, null, null));
+        var matching = HfTestData.Repo("unsloth/Qwen4-35B-A3B-GGUF", parameters: 35_000_000_000);
+        string answer = HfReport.RepoAnswer(matching, HfTestData.NoService(), null, null, null);
+        Assert.Contains("35B parameters", answer);
+        Assert.DoesNotContain("the name says", answer);
     }
 
     /// <summary>A refused key on the header read is its own line after the head (2026-12-07, review #33).</summary>

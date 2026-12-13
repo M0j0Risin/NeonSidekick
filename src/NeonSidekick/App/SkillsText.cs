@@ -75,7 +75,7 @@ public static class SkillsText
     public const string OffLine = "Agent skills is off (/tools › Core › Skills): no skill is listed and no skill tool offered.";
 
     /// <summary>
-    /// Where Agent skills and Skill editor are (2026-11-30, the Skills menu on <c>/tools</c> › Core); Reflection auto-run was there too until
+    /// Where Agent skills and Skill editor are (2026-11-30, the Skills menu on <c>/tools</c> › Core); Reflection › Auto-run was there too until
     /// 2026-12-02, when it went back to the Reflection tab (the user's ask).
     /// </summary>
     public const string MovedPlace = "/tools › Core › Skills";
@@ -90,10 +90,13 @@ public static class SkillsText
         : "Agent skills is off (" + MovedPlace + "): no skills reach the model.";
 
     /// <summary>
-    /// The dim note after <c>Skill editor</c>'s value on <c>/tools</c> › Core › Skills and <c>Reflection auto-run</c>'s on <c>/skills</c> › Reflection
+    /// The dim note after <c>Skill editor</c>'s value on <c>/tools</c> › Core › Skills and <c>Reflection › Auto-run</c>'s on <c>/skills</c> › Reflection
     /// (2026-11-30, the user's pick; both on <c>/tools</c> until 2026-12-02, when the auto-run went back, its note with it):
     /// who writes skills now, read from <paramref name="effective"/>: off with Agent skills or Model › Offer tools; held back while private without
-    /// Private learning (<paramref name="heldBack"/>); else what the switch means. Null for any other field. Pure.
+    /// Private learning (<paramref name="heldBack"/>); else, for Skill editor alone, what the switch means. The auto-run's plain-meaning notes
+    /// ("after enough tool calls; asks first", "…; writes without asking", "only on /learn") went on 2026-12-12 (the user's ask): its band says
+    /// what the switch does and Confirm mode sits on the same tab, so it keeps only the notes that say the switch does nothing right now. Null
+    /// for any other field. Pure.
     /// </summary>
     public static string? WhoWritesNote(SettingsField field, Settings.AppSettingsData effective, bool heldBack)
     {
@@ -118,18 +121,9 @@ public static class SkillsText
             return "held back while private";
         }
 
-        if (field == SettingsField.SkillEditor)
-        {
-            return SettingsMenu.IsOn(field, effective) ? "the model writes skills as it works" : "the model reads skills only";
-        }
-
-        if (!effective.ReflectionAutoLearn)
-        {
-            return "only on /learn";
-        }
-
-        return ReflectionConfirmMode.TryParse(effective.ReflectionConfirmMode, out var scope) && scope == ReflectionConfirmScope.None
-            ? "after enough tool calls; writes without asking" : "after enough tool calls; asks first";
+        return field == SettingsField.SkillEditor
+            ? SettingsMenu.IsOn(field, effective) ? "the model writes skills as it works" : "the model reads skills only"
+            : null;
     }
 
     public const string NoneLine = "(no skills installed: add a folder with a SKILL.md under one of the roots, or ask the model to write one)";

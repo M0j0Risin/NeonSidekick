@@ -1019,6 +1019,27 @@ public partial class ChatScreenTests
         Assert.Empty(Web.Asks.OpenAsks());
     }
 
+    /// <summary>
+    /// <c>/comfy offered</c> from the page stays a list card (2026-12-12): the page can't drive the workflow manager the PC opens, so the offered
+    /// workflows come as lines and no pane opens at the PC alone.
+    /// </summary>
+    [Fact]
+    public async Task ComfyOfferedFromThePage_IsAListCard_NotTheWorkflowManager()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.WebUiCommands = true; d.ComfyTools = true; d.ComfyWorkflowsOffered = ["pony-txt2img"]; });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        File.WriteAllText(Path.Combine(_settings.ProfileComfyDirectory, "pony-txt2img.json"), "{\"6\":{\"class_type\":\"CLIPTextEncode\",\"inputs\":{\"text\":\"{{prompt}}\"}}}");
+        var input = WebSteps(_ => "close", _ => SendFromPage("/comfy offered"), i => PushLine(i, "/exit"));
+
+        await RunAsync(input);
+
+        var card = Assert.Single(_pageAsks);
+        Assert.Equal("info", card.Kind);
+        Assert.Contains(card.Lines!, line => line.Contains("pony-txt2img", StringComparison.Ordinal));
+        Assert.Empty(_pcOnlyPanes);
+    }
+
     [Fact]
     public async Task AListFromThePage_IsAnInfoCard_ThePageClosesIt_AndNothingIsSaidOfIt()
     {

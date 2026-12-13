@@ -6,7 +6,7 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.Skills;
 
 /// <summary>
-/// The <c>Reflection reasoning</c> setting: the reasoning level of the skill-learning reflection
+/// The <c>Reflection › Reasoning</c> setting: the reasoning level of the skill-learning reflection
 /// (<see cref="SkillLearner"/>) — <c>profile</c>, the profile's own <c>Model › Reasoning</c> level
 /// (<c>profile-default</c> until later on 2026-09-19, no old spelling kept), or one of the five
 /// levels outright; <c>none</c> the default from 2026-09-19 to 2026-11-30 (the profile's level before), and <c>profile</c> again since
@@ -47,13 +47,13 @@ public static class ReflectionReasoning
     /// <summary>The menu hint next to a word. Pinned.</summary>
     public static string Describe(string name) => name switch
     {
-        Profile => "the profile's LLM reasoning level, or the Reflection profile's",
+        Profile => "the profile's LLM reasoning level, or Profile's when one is set",
         _ => ReasoningLevel.Describe(name),
     };
 
     /// <summary>
     /// The effort the reflection runs at for <paramref name="effective"/>: the profile's level under <see cref="Profile"/> — since 2026-12-11 the
-    /// <c>Reflection profile</c>'s (<paramref name="reflectionProfile"/>, its saved settings) when one is set; an unknown saved value warns and
+    /// <c>Reflection › Profile</c>'s (<paramref name="reflectionProfile"/>, its saved settings) when one is set; an unknown saved value warns and
     /// uses <see cref="Default"/>, the profile's level since 2026-11-30 (thinking off until then).
     /// </summary>
     public static ReasoningEffort Resolve(AppSettingsData effective, AppSettingsData? reflectionProfile = null)

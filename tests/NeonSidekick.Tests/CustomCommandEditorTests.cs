@@ -328,4 +328,116 @@ public sealed class CustomCommandEditorTests : IDisposable
         Assert.Contains("description: " + description + "\n", file);
         Assert.Contains("description: Body line.\n", CustomCommandEditor.SavedFile("Body line.", out _));
     }
+
+    // ── The argument editor's splice (2026-12-12, the user's ask) ──────────
+
+    private static readonly IReadOnlyList<CommandArgument> SubjectStyle = [new("subject", Required: true, Quoted: true), new("style", Quoted: true)];
+
+    [Theory]
+    // Both keys there: each replaced in place.
+    [InlineData("---\ndescription: Review\nargument-hint: [pr]\narguments: [pr]\n---\nBody $pr\n",
+        "---\ndescription: Review\nargument-hint: <\"subject\"> [\"style\"]\narguments: [subject, style]\n---\nBody $pr\n")]
+    // A "- item" list: its items go, the blank line and the indented comment it took stay.
+    [InlineData("---\ndescription: D\narguments:\n  - a\n  - b\n\n  # the names\nargument-hint: <a> <b>\n---\nB\n",
+        "---\ndescription: D\narguments: [subject, style]\n\n  # the names\nargument-hint: <\"subject\"> [\"style\"]\n---\nB\n")]
+    // The hint alone: arguments right after it.
+    [InlineData("---\ndescription: D\nargument-hint: whatever words\n# a comment\n---\nB\n",
+        "---\ndescription: D\nargument-hint: <\"subject\"> [\"style\"]\narguments: [subject, style]\n# a comment\n---\nB\n")]
+    // The arguments alone: the hint before them.
+    [InlineData("---\narguments: [a]\ndescription: D\n---\nB\n",
+        "---\nargument-hint: <\"subject\"> [\"style\"]\narguments: [subject, style]\ndescription: D\n---\nB\n")]
+    // Neither: after the description.
+    [InlineData("---\ndescription: D\nmodel: x\n---\nB\n",
+        "---\ndescription: D\nargument-hint: <\"subject\"> [\"style\"]\narguments: [subject, style]\nmodel: x\n---\nB\n")]
+    // Neither and no description: before the closing fence.
+    [InlineData("---\nmodel: x\n---\nB\n",
+        "---\nmodel: x\nargument-hint: <\"subject\"> [\"style\"]\narguments: [subject, style]\n---\nB\n")]
+    // No frontmatter: a new block on top.
+    [InlineData("Just a body.\n", "---\nargument-hint: <\"subject\"> [\"style\"]\narguments: [subject, style]\n---\nJust a body.\n")]
+    public void SplicedFile_RewritesOnlyTheTwoKeys(string text, string expected)
+    {
+        Assert.Equal(expected, CustomCommandEditor.SplicedFile(text, SubjectStyle));
+        var read = CustomCommandFile.Read(expected);
+        Assert.Equal(["subject", "style"], read.RawArguments);   // the round trip: what was written reads back exactly
+        Assert.Equal("<\"subject\"> [\"style\"]", read.ArgumentHint);
+    }
+
+    [Fact]
+    public void SplicedFile_AnEmptyList_RemovesBothKeys_AndRefusesAFrontmatterThatDoesntRead()
+    {
+        Assert.Equal("---\ndescription: D\n---\nB\n", CustomCommandEditor.SplicedFile("---\ndescription: D\nargument-hint: [a]\narguments: [a]\n---\nB\n", []));
+        Assert.Equal("Body.\n", CustomCommandEditor.SplicedFile("Body.\n", []));
+        Assert.Null(CustomCommandEditor.SplicedFile("---\nnot a pair\n---\nB\n", SubjectStyle));
+        Assert.Null(CustomCommandEditor.SplicedFile("---\ndescription: never closed\nB\n", SubjectStyle));
+    }
+
+    /// <summary>SetArguments keeps a file's mark and line endings, its other lines byte for byte.</summary>
+    [Fact]
+    public void SetArguments_KeepsTheBom_AndCrlf()
+    {
+        string file = Path.Combine(_roots.Profile, "review.md");
+        File.WriteAllBytes(file, [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("---\r\ndescription: D\r\n---\r\nReview $subject.\r\n")]);
+
+        var result = CustomCommandEditor.SetArguments(_roots, CustomCommandScope.Profile, file, [new("subject", Required: true)]);
+
+        Assert.Equal(CustomCommandEditOutcome.Saved, result.Outcome);
+        byte[] bytes = File.ReadAllBytes(file);
+        Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
+        Assert.Equal("---\r\ndescription: D\r\nargument-hint: <subject>\r\narguments: [subject]\r\n---\r\nReview $subject.\r\n", Encoding.UTF8.GetString(bytes[3..]));
+    }
+
+    /// <summary>
+    /// The new command's template: its free-text hint replaced, <c>arguments</c> after it, the how-to lines in place; with its body and
+    /// description edited too, the scan's still-the-template warning goes (it fires on any of the three).
+    /// </summary>
+    [Fact]
+    public void SetArguments_OnTheTemplate_ReplacesItsHint_AndLeavesNoTemplateWarning()
+    {
+        string file = CustomCommandEditor.Create(_roots, CustomCommandScope.Profile, "poem").Path;
+        string before = File.ReadAllText(file);
+
+        Assert.Equal(CustomCommandEditOutcome.Saved, CustomCommandEditor.SetArguments(_roots, CustomCommandScope.Profile, file, [new("subject")]).Outcome);
+
+        string after = File.ReadAllText(file);
+        Assert.Contains("argument-hint: [subject]\narguments: [subject]\n", after);
+        Assert.DoesNotContain(CustomCommandText.TemplateHint, after);
+        foreach (string howTo in before.Split('\n').Where(l => l.StartsWith('#')))
+        {
+            Assert.Contains(howTo + "\n", after);
+        }
+
+        File.WriteAllText(file, after.Replace(CustomCommandText.TemplateBody("poem"), "Write a poem about $subject.", StringComparison.Ordinal)
+            .Replace(CustomCommandText.TemplateDescription("poem"), "A poem", StringComparison.Ordinal));
+        var command = Assert.Single(Scan().Commands);
+        Assert.Null(command.Warning);
+        Assert.Equal(["subject"], command.Arguments);
+    }
+
+    [Fact]
+    public void SetArguments_RefusesAMissingFile_ALink_AndAnUnreadFrontmatter()
+    {
+        Assert.Equal(CustomCommandEditOutcome.Missing, CustomCommandEditor.SetArguments(_roots, CustomCommandScope.Profile, Path.Combine(_roots.Profile, "gone.md"), SubjectStyle).Outcome);
+
+        string broken = Path.Combine(_roots.Profile, "broken.md");
+        File.WriteAllText(broken, "---\nnot a pair\n---\nB\n");
+        var refused = CustomCommandEditor.SetArguments(_roots, CustomCommandScope.Profile, broken, SubjectStyle);
+        Assert.Equal(CustomCommandEditOutcome.Failed, refused.Outcome);
+        Assert.Equal(CustomCommandText.FixFrontmatterFirst, refused.Detail);
+        Assert.Equal("---\nnot a pair\n---\nB\n", File.ReadAllText(broken));
+
+        string real = Path.Combine(_dir, "real.md");
+        File.WriteAllText(real, "x");
+        string link = Path.Combine(_roots.Profile, "linked.md");
+        try
+        {
+            File.CreateSymbolicLink(link, real);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;   // no symlink right on this machine
+        }
+
+        Assert.Equal(CustomCommandEditOutcome.Linked, CustomCommandEditor.SetArguments(_roots, CustomCommandScope.Profile, link, SubjectStyle).Outcome);
+        Assert.Equal("x", File.ReadAllText(real));
+    }
 }

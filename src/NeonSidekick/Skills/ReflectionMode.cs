@@ -3,13 +3,13 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Skills;
 
-/// <summary>What a reflection may write (<c>Reflection writes</c>, 2026-10-16).</summary>
+/// <summary>What a reflection may write (<c>Reflection › Writes</c>, 2026-10-16).</summary>
 public enum ReflectionWriteMode
 {
     /// <summary>A new skill, or an improvement to one that exists: the reflection as it always was.</summary>
     CreateUpdate,
 
-    /// <summary>Only an improvement to a skill that exists (its supporting files too under <c>Reflection edit supporting files</c>); never a new one.</summary>
+    /// <summary>Only an improvement to a skill that exists (its supporting files too under <c>Reflection › Edit supporting files</c>); never a new one.</summary>
     UpdateOnly,
 }
 

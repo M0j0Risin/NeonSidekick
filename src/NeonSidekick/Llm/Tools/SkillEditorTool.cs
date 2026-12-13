@@ -29,7 +29,7 @@ namespace NeonSidekick.Llm.Tools;
 /// <c>edit_file</c> since 2026-10-17 (the toki-pona session: a one-line change was refused and the model resent the whole body through
 /// <c>update</c>): part of its instructions, through <see cref="SkillEditor.EditBody"/> and update's rules (<see cref="IsSkillMd"/>);
 /// never by <c>write_file</c>, which would bypass the frontmatter. Offered only with a <see cref="SkillFileAccess"/>: the main chat always,
-/// a reflection when <c>Reflection edit supporting files</c> is on; without it the schema names create and update alone.</para>
+/// a reflection when <c>Reflection › Edit supporting files</c> is on; without it the schema names create and update alone.</para>
 /// </summary>
 public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsArguments
 {
@@ -130,7 +130,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
         }
         """);
 
-    // The two schemas of a reflection under Reflection writes update-only (2026-10-16): no create in the action's enum, no scope (it only
+    // The two schemas of a reflection under Reflection › Writes update-only (2026-10-16): no create in the action's enum, no scope (it only
     // ever placed a new skill), and no word anywhere that invites a create. Read before the Global skills split: with no scope there is
     // no profile twin to pick.
     private static readonly JsonElement UpdateSchema = ToolSchema.Parse(
@@ -185,13 +185,13 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     /// </param>
     /// <param name="guard">A reflection's rules on what it may write (2026-10-02, <see cref="ReflectionWriteGuard"/>): a change it refuses never reaches the editor. Null in the main chat.</param>
     /// <param name="confirm">
-    /// A reflection's ask (2026-10-12, <c>Reflection confirm mode</c>): told every write the guard let through, before the editor makes it — a
+    /// A reflection's ask (2026-10-12, <c>Reflection › Confirm mode</c>): told every write the guard let through, before the editor makes it — a
     /// create for a name no root holds, an update or a file action on a skill that is there — and awaited; false writes nothing and answers
     /// <see cref="SkillEditOutcome.Declined"/>. The host decides which kinds it asks the user about and says yes to the rest at once. The
     /// guard's checks come first and its load hash is read again at the write, after the wait. Null in the main chat.
     /// </param>
     /// <param name="create">
-    /// Whether <c>create</c> is offered (2026-10-16, <c>Reflection writes</c>): false for a reflection under <c>update-only</c>, whose schema,
+    /// Whether <c>create</c> is offered (2026-10-16, <c>Reflection › Writes</c>): false for a reflection under <c>update-only</c>, whose schema,
     /// description and errors never name it and whose create, sent anyway, is refused (<see cref="SkillText.CreateRefused"/>) before any ask.
     /// The main chat's editor always offers it.
     /// </param>
@@ -210,7 +210,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     /// <summary>Whether <c>write_file</c> and <c>edit_file</c> are offered.</summary>
     public bool OffersFiles => _files is not null;
 
-    /// <summary>Whether <c>create</c> is offered (2026-10-16): false for a reflection under <c>Reflection writes</c> <c>update-only</c>.</summary>
+    /// <summary>Whether <c>create</c> is offered (2026-10-16): false for a reflection under <c>Reflection › Writes</c> <c>update-only</c>.</summary>
     public bool OffersCreate => _create;
 
     /// <summary>
@@ -231,7 +231,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
 
     public override string Description => _create ? CreateUpdateDescription : UpdateOnlyDescription;
 
-    /// <summary>The description under <c>Reflection writes</c> <c>update-only</c> (2026-10-16): updates alone, the files sentence's own close.</summary>
+    /// <summary>The description under <c>Reflection › Writes</c> <c>update-only</c> (2026-10-16): updates alone, the files sentence's own close.</summary>
     private string UpdateOnlyDescription =>
         "Updates a skill that exists: a named folder of instructions kept for later sessions, listed in the system prompt and loaded with " + LoadSkillTool.ToolName + ". " +
         "Use it to improve a listed skill with a procedure worked out since. " +
@@ -249,7 +249,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     public const string FilesSentence =
         "A skill's supporting files (the ones load_skill lists beside its instructions) are kept current with write_file (the whole file) or edit_file (old_text to new_text), paths relative to the skill folder; the SKILL.md itself through create and update, or edit_file for part of its instructions.";
 
-    /// <summary><see cref="FilesSentence"/> for an editor that offers no create (2026-10-16, <c>Reflection writes</c> <c>update-only</c>). Pinned.</summary>
+    /// <summary><see cref="FilesSentence"/> for an editor that offers no create (2026-10-16, <c>Reflection › Writes</c> <c>update-only</c>). Pinned.</summary>
     public const string UpdateOnlyFilesSentence =
         "A skill's supporting files (the ones load_skill lists beside its instructions) are kept current with write_file (the whole file) or edit_file (old_text to new_text), paths relative to the skill folder; the SKILL.md itself through update, or edit_file for part of its instructions.";
 
@@ -287,7 +287,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
             default: return SkillText.BadAction(action, _files is not null, _create);
         }
 
-        // Reflection writes update-only (2026-10-16): a create the schema never offered is refused first, before the scope, the guard and
+        // Reflection › Writes update-only (2026-10-16): a create the schema never offered is refused first, before the scope, the guard and
         // any ask.
         if (create && !_create)
         {

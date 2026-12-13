@@ -14,7 +14,7 @@ namespace NeonSidekick.Skills;
 /// the load check with the editor's own sentence, the disable's first when both.</item>
 /// </list>
 /// A description-only update passes the first two (the catalog shows the description). Each refusal is an <c>Error:</c> sentence the
-/// model reads and may act on within <c>Reflection max requests</c>; the load counts by the SKILL.md's SHA-256. The installed-skill rule
+/// model reads and may act on within <c>Reflection › Max requests</c>; the load counts by the SKILL.md's SHA-256. The installed-skill rule
 /// (<c>Reflection edit installed skills</c>) went with <c>/skills add</c> on 2026-12-06 (the user's call): an old install is a plain skill.
 /// </summary>
 public sealed class ReflectionWriteGuard
@@ -27,7 +27,7 @@ public sealed class ReflectionWriteGuard
     /// <param name="roots">The roots the reflection writes under (fixed at its decision).</param>
     /// <param name="external">Whether the external root is read, as the editor reads it.</param>
     /// <param name="create">
-    /// Whether the reflection may create (<c>Reflection writes</c>, 2026-10-16): false under <c>update-only</c>, where the locked
+    /// Whether the reflection may create (<c>Reflection › Writes</c>, 2026-10-16): false under <c>update-only</c>, where the locked
     /// refusal never points to a companion skill (a create the editor would refuse) and say to leave the skill as it is instead.
     /// </param>
     public ReflectionWriteGuard(Func<SkillRoots> roots, bool external, bool create = true)
@@ -38,7 +38,7 @@ public sealed class ReflectionWriteGuard
     }
 
     /// <summary>
-    /// Whether a reflection could update <paramref name="skill"/> at all (2026-10-16, <c>Reflection writes</c> <c>update-only</c>: with none, no
+    /// Whether a reflection could update <paramref name="skill"/> at all (2026-10-16, <c>Reflection › Writes</c> <c>update-only</c>: with none, no
     /// reflection is started): not an external skill (the app never writes one), not locked when the catalog scanned (the guard checks the
     /// disk again at the write). Callers pass the catalog's
     /// offered skills (<see cref="SkillCatalog.Skills"/>): a disabled or shadowed one is not among them, nor a global one while the profile has

@@ -1506,7 +1506,7 @@ internal sealed partial class LlmSession : IDisposable
     /// user's ask): <paramref name="embeddedMode"/> says what a bot naming another embedded model than the running one gets —
     /// the running one, with <see cref="BotLink.SharedEmbedded"/> set for the warning, or an extra server of its own, held for
     /// <paramref name="owner"/> (2026-10-16: a botchat's end lets go of the bots' extras only, never an advisor's).
-    /// <para>A reflection's link (2026-12-11, <c>Reflection profile</c>) sets two more. <paramref name="loadedModel"/>: on the chat's own local
+    /// <para>A reflection's link (2026-12-11, <c>Reflection › Profile</c>) sets two more. <paramref name="loadedModel"/>: on the chat's own local
     /// server (neither hosted nor Claude Code) the link takes the loaded model whatever the profile names — reflection never swaps models — and
     /// with the chat on the embedded server it asks for the chat's model, so a parked server reloads that one. <paramref name="ephemeral"/>:
     /// the client keeps no conversation (<see cref="ChatClientFor.Ephemeral"/>: on the Claude Code server a private process).</para>

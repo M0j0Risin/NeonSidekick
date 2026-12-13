@@ -185,9 +185,9 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
     [Fact]
     public void TheCommandPagesRows_SayWhatEachActDoes()
     {
-        var groups = CustomCommandsMenu.CommandActs(Roots, bin: true, view: true, skills: true, prompts: true);
+        var groups = CustomCommandsMenu.CommandActs(Roots, bin: true, view: true, skills: true, prompts: true, hint: "<\"subject\"> [\"style\"]");
         Assert.Equal(
-            [["use"], ["view", "move", "copy", "rename", "edit"], ["convert to skill", "clone as skill", "clone as prompt"], ["delete"]],
+            [["use"], ["view", "move", "copy", "rename", "edit", "arguments"], ["convert to skill", "clone as skill", "clone as prompt"], ["delete"]],
             groups.Select(g => g.Select(a => a.Word).ToList()).ToList());
         var does = groups.SelectMany(g => g).ToDictionary(a => a.Word, a => a.Does);
         Assert.Equal("put it on the input line to send", does["use"]);
@@ -196,6 +196,7 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         Assert.Equal("copy it into another profile's commands", does["copy"]);
         Assert.Equal("give it a new name (a-z, 0-9, _ and -)", does["rename"]);
         Assert.Equal("open its .md file in your editor", does["edit"]);
+        Assert.Equal("<\"subject\"> [\"style\"]: set them and their order", does["arguments"]);   // 2026-12-12: the command's usage
         Assert.Equal("make it a skill; the command goes to the " + FileText.RecycleBinName, does["convert to skill"]);
         Assert.Equal("clone it as a skill; the command stays", does["clone as skill"]);
         Assert.Equal("add its text to /prompts; the command stays", does["clone as prompt"]);
@@ -204,11 +205,140 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         Assert.Equal("convert to skill".PadRight(CustomCommandText.WordColumn) + "[#9A8BB8]make it a skill; the command goes to the " + FileText.RecycleBinName + "[/]", CustomCommandsMenu.PageRow("convert to skill", does["convert to skill"]));
         Assert.Equal(CustomCommandText.WordColumn, "convert to skill".Length + 2);   // the longest word plus two
 
-        var noBin = CustomCommandsMenu.CommandActs(Roots, bin: false, view: false, skills: true, prompts: false).SelectMany(g => g).ToDictionary(a => a.Word, a => a.Does);
+        var noBin = CustomCommandsMenu.CommandActs(Roots, bin: false, view: false, skills: true, prompts: false, hint: null).SelectMany(g => g).ToDictionary(a => a.Word, a => a.Does);
+        Assert.Equal("none yet: name what it takes", noBin["arguments"]);
         Assert.Equal("make it a skill; the command is deleted", noBin["convert to skill"]);
         Assert.Equal("delete its file for good", noBin["delete"]);
         Assert.False(noBin.ContainsKey("view"));   // no row without the seam
         Assert.False(noBin.ContainsKey("clone as prompt"));
+    }
+
+    // ── The argument editor (2026-12-12, the user's ask) ───────────────────
+
+    private void Type(string text)
+    {
+        foreach (char c in text)
+        {
+            Push(Keys.Char(c));
+        }
+
+        Push(Keys.Enter);
+    }
+
+    // From the list: /review's page, then its arguments row (view, move, copy, rename, edit, arguments).
+    private void OpenArguments() => Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);
+
+    /// <summary>
+    /// Add, mark, move, remove and save: both keys written to match, the body untouched, the file still there (the arguments word never reaches
+    /// the page's delete arm), and the page again with the new usage on its row.
+    /// </summary>
+    [Fact]
+    public async Task TheArgumentEditor_Adds_Marks_Moves_Removes_AndSavesBothKeys()
+    {
+        string path = Put(CustomCommandScope.Profile, "review.md", "---\ndescription: Review a pull request\n---\nReview $subject in $style.\n");
+        var (menu, pane) = Menu();
+        OpenArguments();
+        Push(Keys.Char('a'));
+        Type("style");
+        Push(Keys.Char('q'));                          // style quoted
+        Push(Keys.Char('a'));
+        Type("subject");                               // after style
+        Push(Keys.Char(' '), Keys.Char('q'));          // subject required (Space) and quoted
+        Push(Keys.Shift(ConsoleKey.UpArrow));          // subject first
+        Push(Keys.Char('a'));
+        Type("extra");
+        Push(Keys.Char('d'));                          // and gone again
+        Push(Keys.Char('s'));                          // saved: the page again, on arguments
+        Push(Keys.Escape, Keys.Escape);
+
+        Assert.Null(await menu.ShowAsync(CancellationToken.None));
+
+        Assert.Equal("---\ndescription: Review a pull request\nargument-hint: <\"subject\"> [\"style\"]\narguments: [subject, style]\n---\nReview $subject in $style.\n", File.ReadAllText(path));
+        Assert.Contains(CustomCommandText.ArgumentsSavedNotice("/review", "<\"subject\"> [\"style\"]"), _console.Output);
+        Assert.Contains("arguments".PadRight(CustomCommandText.WordColumn) + "<\"subject\"> [\"style\"]: set them and their order", _console.Output);
+        Assert.Contains("$subject gets the 1st word typed · used 1× in the body", _console.Output);
+        pane.Dispose();
+    }
+
+    /// <summary>Esc with changes asks the app's question: Esc there keeps editing, Discard leaves the file as it was.</summary>
+    [Fact]
+    public async Task TheArgumentEditor_EscWithChanges_Asks_KeepEditingThenDiscard()
+    {
+        const string Text = "---\ndescription: Review\n---\nBody\n";
+        string path = Put(CustomCommandScope.Profile, "review.md", Text);
+        var (menu, pane) = Menu();
+        OpenArguments();
+        Push(Keys.Char('a'));
+        Type("x");
+        Push(Keys.Escape, Keys.Escape);                        // the question, then Keep editing
+        Push(Keys.Escape, Keys.Down, Keys.Down, Keys.Enter);   // the question again: Discard
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(Text, File.ReadAllText(path));
+        Assert.Contains(SettingsMenu.LeaveQuestion("/review arguments"), _console.Output);
+        Assert.Contains(CustomCommandText.ArgumentsTitle("/review", unsaved: true), _console.Output);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// A name the app can't use blocks a save until it is renamed or removed; a hint that didn't match shows as the one Save replaces.
+    /// </summary>
+    [Fact]
+    public async Task TheArgumentEditor_ABadName_BlocksTheSave_AndAMismatchedHint_IsReplaced()
+    {
+        string path = Put(CustomCommandScope.Profile, "review.md", "---\ndescription: R\nargument-hint: free words\narguments: [file-name, style]\n---\nUse $style.\n");
+        var (menu, pane) = Menu();
+        OpenArguments();
+        Push(Keys.Char('s'));                          // refused: file-name first
+        Push(Keys.Char('d'));                          // file-name removed
+        Push(Keys.Char('s'));
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(CustomCommandText.ArgumentsSaveBlocked("file-name"), _console.Output);
+        Assert.Contains(CustomCommandText.NotANameRow, _console.Output);
+        Assert.Contains(CustomCommandText.ArgumentsHintMismatch("free words"), _console.Output);
+        Assert.Equal("---\ndescription: R\nargument-hint: [style]\narguments: [style]\n---\nUse $style.\n", File.ReadAllText(path));
+        pane.Dispose();
+    }
+
+    /// <summary>Under a reply the editor works as the page's other acts do: no turn reads the file.</summary>
+    [Fact]
+    public async Task TheArgumentEditor_WorksUnderAReply()
+    {
+        string path = Put(CustomCommandScope.Profile, "review.md", "Review it.\n");
+        var (menu, pane) = Menu();
+        OpenArguments();
+        Push(Keys.Char('a'));
+        Type("pr");
+        Push(Keys.Char('s'), Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None, ReplyRun.Of(true));
+
+        Assert.Equal("---\nargument-hint: [pr]\narguments: [pr]\n---\nReview it.\n", File.ReadAllText(path));
+        pane.Dispose();
+    }
+
+    /// <summary>A Shadowed file's page has the arguments row after edit, and a save there returns to the list.</summary>
+    [Fact]
+    public async Task AShadowedFilesPage_OffersArguments_ASaveReturnsToTheList()
+    {
+        Put(CustomCommandScope.Profile, "review.md", "Mine.");
+        string shadowed = Put(CustomCommandScope.Global, "review.md", "The home's review.\n");
+        var (menu, pane) = Menu();
+        Push(Keys.Down, Keys.Down, Keys.Enter,   // the Shadowed row
+            Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // view, move, rename, edit, arguments
+        Push(Keys.Char('a'));
+        Type("pr");
+        Push(Keys.Char('s'), Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal("---\nargument-hint: [pr]\narguments: [pr]\n---\nThe home's review.\n", File.ReadAllText(shadowed));
+        pane.Dispose();
     }
 
     [Fact]

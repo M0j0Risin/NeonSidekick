@@ -6,7 +6,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>Reflection confirm mode</c> on the screen (2026-10-12, the user's ask: whether a reflection asks before it adds or changes a skill).
+/// <c>Reflection › Confirm mode</c> on the screen (2026-10-12, the user's ask: whether a reflection asks before it adds or changes a skill).
 /// A reflection runs on the pool, so its <c>skill_editor</c> cannot take the keys: its ask (<see cref="LearnConfirm"/>) goes into
 /// <see cref="_learnAsks"/> with an alert, the idle read is cut short as for a learn notice (the draft kept), and the loop top shows each
 /// ask on the pane (<see cref="AnswerLearnAsksAsync"/>) — Keep, View, Discard — while the reflection waits. Under a reply or a botchat the
@@ -108,7 +108,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>The log line when a reflection's write had no one to confirm it (no pane). Pinned.</summary>
     public static string LearnNoOneToAskLogLine(SkillProposal proposal) =>
-        "Reflection confirm mode: no pane to ask on, so the " + (proposal.Kind == SkillChangeKind.New ? "new skill '" : "change to skill '") + proposal.Name + "' is declined.";
+        "Reflection › Confirm mode: no pane to ask on, so the " + (proposal.Kind == SkillChangeKind.New ? "new skill '" : "change to skill '") + proposal.Name + "' is declined.";
 
     /// <summary>
     /// The editor's ask for a reflection decided under <paramref name="scope"/>: null for <see cref="ReflectionConfirmScope.None"/> (no ask

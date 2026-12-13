@@ -135,6 +135,7 @@ public partial class ChatScreenTests
         Assert.Equal(PlanText.RefineResult(PlanPath, "Mention tests"), PlanResultOf(_chat.Requests[1], "p1"));
         Assert.Contains(PlanText.FeedbackNotice("Mention tests"), output);
         Assert.Contains(InputLine.PromptGlyph + PlanText.Placeholder, output);
+        Assert.DoesNotContain(InputLine.PromptGlyph + PlanText.Placeholder + " · /", output);   // plan mode's ghost has no tail (2026-12-12)
         Assert.Contains(PlanText.Glyph + " Planning: Add a guide", output);
         Assert.Contains($"Plan: {PlanPath} (revision 1)", output);
         Assert.Contains(PlanText.CancelledNotice(PlanPath), output);

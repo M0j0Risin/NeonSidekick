@@ -207,4 +207,30 @@ public sealed class HfParseTests
         Assert.Null(Trending("\"trendingScore\":-3"));
         Assert.Null(Trending("\"trendingScore\":\"hot\""));
     }
+
+    /// <summary>
+    /// A header's count well past the name's size (2026-12-12, the user's ask: OpenUncensored's Qwen4-35B-A3B reads 55.5B, an n-gram embedding
+    /// table Qwen's "35B" leaves out): the count stays the header's, and <see cref="HfRepo.NamedParams"/> gives the name's past 1.25×, else null.
+    /// </summary>
+    [Fact]
+    public void NamedParams_IsTheNamesSize_OnlyWhenTheHeaderRunsWellPastIt()
+    {
+        static HfRepo Read(string id, long total) => HfParse.Repo(HfTestData.RepoJson(id, ["x-Q4_K_M.gguf"], total: total))!;
+        var qwen = Read("OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF", 55_518_065_792);
+        Assert.Equal(55_518_065_792, qwen.Params);
+        Assert.Equal(35_000_000_000, qwen.NamedParams);
+        Assert.Null(Read("a/X-27B-GGUF", 30_000_000_000).NamedParams);        // under 25% past
+        Assert.Null(Read("a/X-27B-GGUF", 33_750_000_000).NamedParams);        // exactly 1.25×: not past it
+        Assert.Equal(27_000_000_000, Read("a/X-27B-GGUF", 33_750_000_001).NamedParams);
+        Assert.Null(Read("a/Plain-GGUF", 55_000_000_000).NamedParams);        // no size in the name
+        Assert.Null(Read("a/X-35B-GGUF", 20_000_000_000).NamedParams);        // under the name's
+
+        // A count already the name's (a drafter's small header) says nothing more.
+        var drafter = HfParse.Repo(HfTestData.RepoJson("a/X-27B-MTP-GGUF", ["X-27B-FastMTP.gguf", "X-27B-Q4_K_M.gguf"], total: 1_863_907_840))!;
+        Assert.True(drafter.ParamsFromName);
+        Assert.Null(drafter.NamedParams);
+
+        Assert.Equal("56B parameters (the name says 35B)", HfText.ParamsPart(55_518_065_792, fromName: false, 35_000_000_000));
+        Assert.Equal("56B parameters", HfText.ParamsPart(55_518_065_792, fromName: false));
+    }
 }

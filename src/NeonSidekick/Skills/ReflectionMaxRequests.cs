@@ -4,7 +4,7 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.Skills;
 
 /// <summary>
-/// The <c>Reflection max requests</c> setting: how many model requests one reflection may make
+/// The <c>Reflection › Max requests</c> setting: how many model requests one reflection may make
 /// before it is given up as <see cref="SkillLearnOutcome.Exhausted"/> — a load or two, then the
 /// write, out of the box (2026-09-17, the user's call; a constant until then). The reflection's
 /// own cap, nothing to do with <c>Model › Max tool iterations</c> (the conversation turn's).

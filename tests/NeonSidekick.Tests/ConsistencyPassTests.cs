@@ -57,6 +57,8 @@ public class ConsistencyPassTests
         SettingsMenu.AdvisorListKeys, SettingsMenu.AdvisorTemplateKeys,   // the advisor list and its template pages (2026-11-22)
         SettingsMenu.AdvisorListCloseKeys,   // the advisor list under /advisor list (2026-11-23)
         SettingsMenu.LeaveKeys,   // the unsaved-changes question (2026-11-26)
+        NeonSidekick.CustomCommands.CustomCommandText.ArgumentsKeys, NeonSidekick.CustomCommands.CustomCommandText.ArgumentsEmptyKeys,   // /commands' argument editor (2026-12-12)
+        CustomCommandsMenu.Keys, CustomCommandsMenu.KeysNoSkills,   // /commands' list, arguments in its Enter words since 2026-12-12
         ThemeText.EditHint, ThemeText.PickerHint,   // the theme editor and its picker (2026-11-26)
         SamplingText.Keys,   // /sampling, with its Space = on/off (2026-11-27)
         InfoPane.StopsHintText,   // /usage › Context with its row cursor (2026-11-27), the fallback for a tab without StopKeys since 2026-11-28

@@ -221,6 +221,12 @@ public static class HfText
     /// <summary>An exclusion: <c>not abliterated</c>.</summary>
     public static string ReadingNot(string word) => word.Contains(' ', StringComparison.Ordinal) ? "not \"" + word + "\"" : "not " + word;   // a phrase quoted (review #21)
 
+    /// <summary>A drafter kind (2026-12-12): <c>⚡ dflash</c>, beside the <c>⚡ drafter</c> the legend's word reads as.</summary>
+    public static string ReadingDraftKind(string kind) => EmbeddedLlm.EmbeddedLlmText.DrafterGlyph + " " + kind;
+
+    /// <summary>A repo's drafter kinds on the band and its page (2026-12-12): <c>drafter: mtp, dflash</c>.</summary>
+    public static string DraftKindsPart(IEnumerable<string> kinds) => "drafter: " + string.Join(", ", kinds);
+
     /// <summary>The owner: <c>owner unsloth</c>.</summary>
     public static string ReadingOwner(string owner) => "owner " + owner;
 
@@ -261,6 +267,10 @@ public static class HfText
         ("tools", "calls tools"),
         ("uncensored", "abliterated or uncensored"),
         ("drafter", "drafts for itself"),
+        ("mtp", "an MTP drafter"),          // the drafter kinds (2026-12-12, the user's ask), HfQuants.DraftKinds' order
+        ("dflash", "a DFlash drafter"),
+        ("eagle3", "an EAGLE-3 drafter"),
+        ("dspark", "a DSpark drafter"),
         ("open", "an open license"),
         ("gated", "🔒 gated repos"),
         ("catalog", "📦 in the embedded catalog"),
@@ -473,8 +483,12 @@ public static class HfText
     /// <summary>The row under the table when some size is an estimate (2026-12-06; the end of the legend's line until then). Pinned.</summary>
     public const string EstimateNote = "~ is an estimate from the parameters";
 
-    /// <summary>The page's parameters part: <c>27B parameters</c>, <c>(from the name)</c> after a count read off the repo's name (review #7).</summary>
-    public static string ParamsPart(long count, bool fromName) => HfRepo.ParamsLabel(count) + " parameters" + (fromName ? " (from the name)" : "");
+    /// <summary>
+    /// The page's parameters part: <c>27B parameters</c>, <c>(from the name)</c> after a count read off the repo's name (review #7), <c>(the name
+    /// says 35B)</c> after a header's count well past the name's (<see cref="HfRepo.NamedParams"/>, 2026-12-12).
+    /// </summary>
+    public static string ParamsPart(long count, bool fromName, long? named = null) =>
+        HfRepo.ParamsLabel(count) + " parameters" + (fromName ? " (from the name)" : "") + (named is { } n ? " (the name says " + HfRepo.ParamsLabel(n) + ")" : "");
 
     /// <summary><c>hf_search</c>'s and the footer's quant range part: <c>quants Q4_K_M–Q8_0</c> (2026-12-08, review fix #78: inline until then).</summary>
     public static string QuantsPart(string range) => "quants " + range;

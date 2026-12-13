@@ -6,7 +6,7 @@ using NeonSidekick.Skills;
 
 namespace NeonSidekick.Tests;
 
-/// <summary><c>Reflection confirm mode</c> (2026-10-12, the user's ask): the setting's words, and <c>skill_editor</c>'s ask before a reflection's write.</summary>
+/// <summary><c>Reflection › Confirm mode</c> (2026-10-12, the user's ask): the setting's words, and <c>skill_editor</c>'s ask before a reflection's write.</summary>
 public sealed class ReflectionConfirmModeTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));

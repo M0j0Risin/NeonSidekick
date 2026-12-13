@@ -26,6 +26,19 @@ public sealed class HfCompleteTests
         Assert.DoesNotContain(HfComplete.For("fi", Rows)?.Matches ?? [], m => m.Word == "fits");
     }
 
+    /// <summary>The drafter kinds complete with their notes (2026-12-12, the user's ask).</summary>
+    [Fact]
+    public void TheDrafterKinds_Complete_WithTheirNotes()
+    {
+        foreach (var (stem, word, note) in new[] { ("df", "dflash", "a DFlash drafter"), ("mt", "mtp", "an MTP drafter"), ("eag", "eagle3", "an EAGLE-3 drafter"),
+            ("dsp", "dspark", "a DSpark drafter") })
+        {
+            var offer = HfComplete.For("qwen " + stem, Rows);
+            Assert.NotNull(offer);
+            Assert.Contains(offer.Matches, m => m.Word == word && m.Note == note);
+        }
+    }
+
     [Fact]
     public void Quants_RankedByHowManyRepos()
     {

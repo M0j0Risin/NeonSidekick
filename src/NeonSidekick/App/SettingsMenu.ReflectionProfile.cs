@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// What the Skills menu's Reflection rows read about the chat for the <c>Reflection profile</c> setting (2026-12-11, the user's ask): the chat's live
+/// What the Skills menu's Reflection rows read about the chat for the <c>Reflection › Profile</c> setting (2026-12-11, the user's ask): the chat's live
 /// endpoint, the loaded profile's effective settings, and the model a profile's link would answer on without asking a server
 /// (<see cref="LlmSession.LinkedModelOf"/>).
 /// </summary>
@@ -16,7 +16,7 @@ internal sealed record ReflectionProfileFacts(LlmEndpoint? Chat, AppSettingsData
 
 internal sealed partial class SettingsMenu
 {
-    /// <summary>The chat's facts for the <c>Reflection profile</c> notes and picker; null (the tests) names no server.</summary>
+    /// <summary>The chat's facts for the <c>Reflection › Profile</c> notes and picker; null (the tests) names no server.</summary>
     public Func<ReflectionProfileFacts>? ReflectionFacts { get; set; }
 
     /// <summary>The reflection profile <paramref name="saved"/> names, with its settings on disk (null when it is gone), or null for this profile.</summary>
@@ -54,7 +54,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// <paramref name="footer"/> with the <c>Reflection profile</c> row's lines while one is set: that its persona isn't used, and the privacy line
+    /// <paramref name="footer"/> with the <c>Reflection › Profile</c> row's lines while one is set: that its persona isn't used, and the privacy line
     /// when it sends the turns to a provider the chat doesn't (<see cref="ReflectionProfile.PrivacyNote"/>).
     /// </summary>
     private MenuFooter WithReflectionProfile(SettingsField field, AppSettingsData saved, MenuFooter footer)
@@ -74,7 +74,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The <c>Reflection profile</c> picker (2026-12-11): <see cref="ReflectionProfile.ThisProfile"/> first, then every other profile as the advisors'
+    /// The <c>Reflection › Profile</c> picker (2026-12-11): <see cref="ReflectionProfile.ThisProfile"/> first, then every other profile as the advisors'
     /// picker lists them (avatars first, <see cref="PickerNames"/> less the loaded one), the ones the GPU rule would skip tagged dim
     /// (<see cref="ReflectionProfile.AnotherServerOnThisPc"/>: listed all, marked, skipped — the user's pick). The saved one under the cursor.
     /// </summary>

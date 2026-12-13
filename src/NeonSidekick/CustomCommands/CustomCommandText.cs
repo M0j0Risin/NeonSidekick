@@ -336,6 +336,9 @@ public static class CustomCommandText
     public const string EditWord = "edit";
     public const string DeleteWord = "delete";
 
+    /// <summary>The command page's arguments row (2026-12-12, the user's ask: edit the arguments from the TUI), after edit. Pinned.</summary>
+    public const string ArgumentsWord = "arguments";
+
     /// <summary>
     /// The column a command page's words are padded to before their description (2026-12-08, the user's ask: the skill page's shape): the longest
     /// word (<c>convert to skill</c>, <c>clone as prompt</c>) plus two. The skill page pads to nine, its words being short.
@@ -353,6 +356,104 @@ public static class CustomCommandText
     public const string CopyDoes = "copy it into another profile's commands";
     public const string RenameDoes = "give it a new name (a-z, 0-9, _ and -)";
     public const string EditDoes = "open its .md file in your editor";
+
+    /// <summary>
+    /// The arguments row's line (2026-12-12): the command's usage, <c>&lt;"subject"&gt; ["style"]: set them and their order</c>, or, with no hint,
+    /// that none is named yet. Pinned.
+    /// </summary>
+    public static string ArgumentsDoes(string? hint) => hint is null ? "none yet: name what it takes" : hint + ": set them and their order";
+
+    // ── The argument editor (2026-12-12, the user's ask; the mockups agreed that day) ──────────────────────────────────────────────
+
+    /// <summary>The editor's title: <c>🪄 Commands › /test-command › Arguments</c>, a <c>●</c> after it while changes are unsaved. Pinned.</summary>
+    public static string ArgumentsTitle(string word, bool unsaved) => PageTitle(word) + " › Arguments" + (unsaved ? " ●" : "");
+
+    /// <summary>The unsaved-changes question's name: <c>/test-command arguments</c> (<c>SettingsMenu.LeaveQuestion</c>).</summary>
+    public static string ArgumentsLeaveName(string word) => word + " " + ArgumentsWord;
+
+    // The editor's buttons, each with its bare letter (the page has no filter). Pinned.
+    public const string AddArgumentButton = "⊕ add";
+    public const char AddArgumentKey = 'a';
+    public const string NameArgumentButton = "✎ name";
+    public const char NameArgumentKey = 'n';
+    public const string RequiredButton = "required";
+    public const char RequiredKey = 'r';
+    public const string QuotedButton = "quoted";
+    public const char QuotedKey = 'q';
+    public const string RemoveArgumentButton = "✕ remove";
+    public const char RemoveArgumentKey = 'd';
+    public const string SaveArgumentsButton = "💾 save";
+    public const char SaveArgumentsKey = 's';
+
+    /// <summary>The editor's hint (≤119 cells, the bare letters as <c>DownloadText</c>'s). Pinned.</summary>
+    public const string ArgumentsKeys = "a = add · n = name · r or Space = required · q = quoted · d = remove · s = save · Shift+↑↓ = move · Esc = back";
+
+    /// <summary>The editor's hint with no arguments yet. Pinned.</summary>
+    public const string ArgumentsEmptyKeys = "a = add · Esc = back";
+
+    /// <summary>The editor's caption: the live usage, <c>/test-command &lt;"subject"&gt; ["style"]</c>. Pinned.</summary>
+    public static string ArgumentsUsage(string word, string? hint) => hint is null ? word : word + " " + hint;
+
+    /// <summary>The caption's second line when the file's hint didn't match its names: Save writes a new one. Pinned.</summary>
+    public static string ArgumentsHintMismatch(string hint) => "Now: " + hint + " · it doesn't match the arguments, so Save replaces it";
+
+    /// <summary>The one row with no arguments. Pinned.</summary>
+    public static string NoArgumentsRow(string word) => "No arguments: what you type after " + word + " goes to $ARGUMENTS, or an ARGUMENTS: line at the end";
+
+    public const string RequiredWord = "required";
+    public const string OptionalWord = "optional";
+    public const string QuotedWord = "quoted";
+
+    /// <summary>A row the app can't use: a bad name or a repeat, its slot kept. Pinned.</summary>
+    public const string NotANameRow = "not a name: rename it (letters, digits and _)";
+
+    /// <summary>The name slot's title under the list. Pinned.</summary>
+    public const string ArgumentNameTitle = "A name: letters, digits and _, not starting with a digit";
+
+    /// <summary>The 1st, 2nd, 3rd, 4th… word.</summary>
+    public static string Ordinal(int n)
+    {
+        string number = n.ToString(CultureInfo.InvariantCulture);
+        return number + ((n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+    }
+
+    /// <summary>A row's band: which word it gets and how often the body uses it. Pinned.</summary>
+    public static string ArgumentWordBand(string name, int position, int uses) =>
+        "$" + name + " gets the " + Ordinal(position) + " word typed · "
+        + (uses > 0 ? "used " + uses.ToString(CultureInfo.InvariantCulture) + "× in the body" : "not used in the body yet: add $" + name + " where it goes");
+
+    /// <summary>A quoted row's band line. Pinned.</summary>
+    public static string QuotedBand(string word) => "Quoted: wrap a value of several words in quotes, as " + word + " \"…\"";
+
+    /// <summary>A required row after an optional one (the order warning, agreed 2026-12-12; no automatic reorder). Pinned.</summary>
+    public const string OrderBand = "an optional argument comes first, so this one needs that one typed too";
+
+    /// <summary>An unusable row's band: its slot still takes its word, so the names after it keep theirs until it is fixed. Pinned.</summary>
+    public static string UnusableBand(int position) =>
+        "this slot still takes the " + Ordinal(position) + " word typed, so the names after it keep theirs; rename or remove it before saving";
+
+    /// <summary>The band over the name slot when the body uses the old name: it stays as written there. Pinned.</summary>
+    public static string RenameUsesWarning(string old, int uses) =>
+        "$" + old + " stays as written in the body (" + uses.ToString(CultureInfo.InvariantCulture) + "×) and would stop filling in";
+
+    public static string ArgumentNotANameError(string name) => "\"" + name + "\" isn't a name: letters, digits and _, not starting with a digit";
+
+    public static string ArgumentRepeatError(string name) => name + " is an argument already";
+
+    /// <summary>Save while a row the app can't use remains. Pinned.</summary>
+    public static string ArgumentsSaveBlocked(string name) => "rename or remove \"" + name + "\" first";
+
+    /// <summary>After a save. Pinned.</summary>
+    public static string ArgumentsSavedNotice(string word, string? hint) => "Saved " + word + "'s arguments: " + (hint ?? "none");
+
+    /// <summary>A frontmatter that doesn't read: the editor won't guess at it. Pinned.</summary>
+    public const string FixFrontmatterFirst = "its frontmatter doesn't read: fix the frontmatter in your editor first";
+
+    /// <summary>A file whose legacy code page can't hold the new text (<c>FileText.CannotEncode</c>'s case). Pinned.</summary>
+    public const string ArgumentsCannotEncode = "its encoding can't hold the new text";
+
+    /// <summary>Save when the file changed on disk since the editor opened (the theme editor's question). Pinned.</summary>
+    public static string ArgumentsChangedPrompt(string word) => word + "'s file changed since the editor opened. Save the arguments into it?";
 
     /// <summary>The delete's line: <paramref name="bin"/> false while deletes go for good (<c>File › Delete to Recycle bin</c> off). A Mac reads "Trash".</summary>
     public static string DeleteDoes(bool bin) => bin ? "send its file to the " + Files.FileText.RecycleBinName : "delete its file for good";

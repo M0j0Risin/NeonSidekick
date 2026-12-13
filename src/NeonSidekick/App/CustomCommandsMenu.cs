@@ -36,19 +36,19 @@ internal sealed record CommandsRow(string Markup, CommandsRowKind Kind, CustomCo
 /// Shadowed and a Skipped block, each heading shown only over a row the filter keeps. The band under the list: the file's path and the body's
 /// first lines, cleaned the diff view's way (a tab four cells, a control character <c>·</c>) and escaped by the pane.
 /// <para>Enter on a command: use (the word on the draft line, the pane closed), view (since 2026-12-08: the file rendered or as source in the info
-/// pane, the page again after), move (the other scope first, then the other profiles), copy (to another profile), rename, edit, delete, each with
-/// what it does dim beside it (2026-12-08). A Shadowed row: view, rename, edit, delete, and move to another profile for a global one the profile's
-/// hides; a Skipped row: view, edit, delete. Acts run under a reply too: no turn reads the files. No pane: <see cref="CustomCommandText.Lines"/>.</para>
+/// pane, the page again after), move (the other scope first, then the other profiles), copy (to another profile), rename, edit, arguments (since
+/// 2026-12-12: the argument editor, <c>CustomCommandsMenu.Arguments.cs</c>), delete, each with what it does dim beside it (2026-12-08). A Shadowed
+/// row: view, rename, edit, arguments, delete, and move to another profile for a global one the profile's hides; a Skipped row: view, edit, delete. Acts run under a reply too: no turn reads the files. No pane: <see cref="CustomCommandText.Lines"/>.</para>
 /// <para>Since 2026-11-29 (the user's ask, <c>/skills</c>' shape) an Options tab follows, <see cref="SettingsMenu.CommandsTabFields"/> through the
 /// settings menu's seams: <c>Global commands</c>. Off, the global sub-tab, the move to global and the scope question go.</para>
 /// </summary>
 internal sealed partial class CustomCommandsMenu
 {
     /// <summary>The list's hint (≤119 cells). Pinned.</summary>
-    public const string Keys = "Enter = use, move, copy, rename, edit, convert, clone, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;   // convert, clone since 2026-11-28
+    public const string Keys = "Enter = use, move, copy, rename, edit, arguments, convert, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;   // convert, clone since 2026-11-28; arguments since 2026-12-12, clone left to the page then (the filtering hint ran to 124 cells)
 
     /// <summary>The hint without the skill seams (2026-11-29, the review of 48472034's #10): no convert or clone is offered then.</summary>
-    public const string KeysNoSkills = "Enter = use, move, copy, rename, edit, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
+    public const string KeysNoSkills = "Enter = use, move, copy, rename, edit, arguments, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
 
     // The hint the page shows: convert and clone only when they are offered.
     private static string KeysFor(bool skills) => skills ? Keys : KeysNoSkills;
@@ -455,9 +455,10 @@ internal sealed partial class CustomCommandsMenu
 
     /// <summary>
     /// A command page's acts in groups, each a word and what it does (2026-12-08: the descriptions), for <see cref="CommandPageAsync"/>: use;
-    /// view (with the <paramref name="view"/> seam), move, copy, rename, edit; the conversions offered; delete. Pure.
+    /// view (with the <paramref name="view"/> seam), move, copy, rename, edit, arguments (2026-12-12: its line the command's usage,
+    /// <paramref name="hint"/>, or none yet); the conversions offered; delete. Pure.
     /// </summary>
-    public static IReadOnlyList<IReadOnlyList<(string Word, string Does)>> CommandActs(CustomCommandRoots roots, bool bin, bool view, bool skills, bool prompts)
+    public static IReadOnlyList<IReadOnlyList<(string Word, string Does)>> CommandActs(CustomCommandRoots roots, bool bin, bool view, bool skills, bool prompts, string? hint)
     {
         ArgumentNullException.ThrowIfNull(roots);
         var changes = new List<(string, string)>();
@@ -467,7 +468,8 @@ internal sealed partial class CustomCommandsMenu
         }
 
         changes.AddRange([(CustomCommandText.MoveWord, MoveDoes(roots, otherScope: true)), (CustomCommandText.CopyWord, CustomCommandText.CopyDoes),
-            (CustomCommandText.RenameWord, CustomCommandText.RenameDoes), (CustomCommandText.EditWord, CustomCommandText.EditDoes)]);
+            (CustomCommandText.RenameWord, CustomCommandText.RenameDoes), (CustomCommandText.EditWord, CustomCommandText.EditDoes),
+            (CustomCommandText.ArgumentsWord, CustomCommandText.ArgumentsDoes(hint))]);
         List<IReadOnlyList<(string Word, string Does)>> groups = [[(CustomCommandText.UseWord, CustomCommandText.UseDoes)], changes];
         var conversions = new List<(string, string)>();
         if (skills)
@@ -491,20 +493,23 @@ internal sealed partial class CustomCommandsMenu
 
     // A command's page: use; view (2026-12-08), move, copy, rename, edit; convert to skill, clone as skill (2026-11-28, with the skill seams), clone
     // as prompt (2026-11-30, the user's ask, with the prompts seam); delete. The word to use, or whether the files changed. View alone shows the
-    // page again, its cursor on view, as the trust question's View does; every other act returns.
+    // page again, its cursor on view, as the trust question's View does, and so do the arguments (2026-12-12): after a save the command is found
+    // again by its file in a fresh scan, so the row and the caption show the new usage, and a command gone since goes back to the list. Every
+    // other act returns.
     private async Task<(string? Use, bool Changed)> CommandPageAsync(CustomCommand command, ReplyRun reply, CancellationToken cancellationToken)
     {
-        // Rules between use, the file's changes, the conversions and delete (2026-11-24, the user's ask); the pick maps back to the word.
-        var groups = CommandActs(_roots(), _bin() is not null, _view is not null, _skillRoots is not null, _prompts is not null);
-        var words = groups.SelectMany(g => g).Select(a => a.Word).ToList();
-        var ruled = RuledRows.Of(groups.Select(g => (IReadOnlyList<string>)g.Select(a => PageRow(a.Word, a.Does)).ToList()).ToList());
-        var page = new MenuPage(CustomCommandText.PageTitle(command.Word), ruled.Rows, SettingsMenu.PickKeys) { Caption = command.Description, Headings = ruled.Headings };
         int cursor = 0;
+        bool changed = false;
         while (true)
         {
+            // Rules between use, the file's changes, the conversions and delete (2026-11-24, the user's ask); the pick maps back to the word.
+            var groups = CommandActs(_roots(), _bin() is not null, _view is not null, _skillRoots is not null, _prompts is not null, command.ArgumentHint);
+            var words = groups.SelectMany(g => g).Select(a => a.Word).ToList();
+            var ruled = RuledRows.Of(groups.Select(g => (IReadOnlyList<string>)g.Select(a => PageRow(a.Word, a.Does)).ToList()).ToList());
+            var page = new MenuPage(CustomCommandText.PageTitle(command.Word), ruled.Rows, SettingsMenu.PickKeys) { Caption = command.Description, Headings = ruled.Headings };
             if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { Row: var row } || ruled.ItemOf(row) is var item && (item < 0 || item >= words.Count))
             {
-                return (null, false);
+                return (null, changed);
             }
 
             if (words[item] == CustomCommandText.ViewWord)
@@ -514,17 +519,37 @@ internal sealed partial class CustomCommandsMenu
                 continue;
             }
 
+            if (words[item] == CustomCommandText.ArgumentsWord)
+            {
+                // In its own branch, never the switch below, whose last arm is delete.
+                cursor = row;
+                if (!await ArgumentsAsync(command, cancellationToken).ConfigureAwait(false))
+                {
+                    continue;
+                }
+
+                changed = true;
+                string path = Path.GetFullPath(command.FilePath);
+                if (_scan().Commands.FirstOrDefault(c => string.Equals(Path.GetFullPath(c.FilePath), path, StringComparison.Ordinal)) is not { } fresh)
+                {
+                    return (null, true);
+                }
+
+                command = fresh;
+                continue;
+            }
+
             return words[item] switch
             {
-                CustomCommandText.UseWord => (command.Word + " ", false),
-                CustomCommandText.MoveWord => (null, await MoveAsync(command, command.Scope, otherScope: true, cancellationToken).ConfigureAwait(false)),
-                CustomCommandText.CopyWord => (null, await CopyAsync(command, cancellationToken).ConfigureAwait(false)),
-                CustomCommandText.RenameWord => (null, await RenameAsync(page, row, command.FilePath, command.Scope, command.Name, cancellationToken).ConfigureAwait(false)),
-                CustomCommandText.EditWord => (null, Edit(command.FilePath)),
-                ConvertText.ConvertToSkillWord => (null, await ToSkillAsync(command, convert: true, page, row, reply, cancellationToken).ConfigureAwait(false)),
-                ConvertText.CloneAsSkillWord => (null, await ToSkillAsync(command, convert: false, page, row, reply, cancellationToken).ConfigureAwait(false)),
-                ConvertText.CloneAsPromptWord => (null, await ToPromptAsync(command, cancellationToken).ConfigureAwait(false)),
-                _ => (null, await DeleteAsync(command.FilePath, command.Scope, command.Word, cancellationToken).ConfigureAwait(false)),
+                CustomCommandText.UseWord => (command.Word + " ", changed),
+                CustomCommandText.MoveWord => (null, await MoveAsync(command, command.Scope, otherScope: true, cancellationToken).ConfigureAwait(false) || changed),
+                CustomCommandText.CopyWord => (null, await CopyAsync(command, cancellationToken).ConfigureAwait(false) || changed),
+                CustomCommandText.RenameWord => (null, await RenameAsync(page, row, command.FilePath, command.Scope, command.Name, cancellationToken).ConfigureAwait(false) || changed),
+                CustomCommandText.EditWord => (null, Edit(command.FilePath) || changed),
+                ConvertText.ConvertToSkillWord => (null, await ToSkillAsync(command, convert: true, page, row, reply, cancellationToken).ConfigureAwait(false) || changed),
+                ConvertText.CloneAsSkillWord => (null, await ToSkillAsync(command, convert: false, page, row, reply, cancellationToken).ConfigureAwait(false) || changed),
+                ConvertText.CloneAsPromptWord => (null, await ToPromptAsync(command, cancellationToken).ConfigureAwait(false) || changed),
+                _ => (null, await DeleteAsync(command.FilePath, command.Scope, command.Word, cancellationToken).ConfigureAwait(false) || changed),
             };
         }
     }
@@ -537,7 +562,9 @@ internal sealed partial class CustomCommandsMenu
         bool bin = _bin() is not null;
         var acts = new List<(string Word, string Does)>
         {
-            (CustomCommandText.RenameWord, CustomCommandText.RenameDoes), (CustomCommandText.EditWord, CustomCommandText.EditDoes), (CustomCommandText.DeleteWord, CustomCommandText.DeleteDoes(bin)),
+            (CustomCommandText.RenameWord, CustomCommandText.RenameDoes), (CustomCommandText.EditWord, CustomCommandText.EditDoes),
+            (CustomCommandText.ArgumentsWord, CustomCommandText.ArgumentsDoes(command.ArgumentHint)),   // 2026-12-12: it edits that file too
+            (CustomCommandText.DeleteWord, CustomCommandText.DeleteDoes(bin)),
         };
         if (shadow.Winner is not null)
         {
@@ -570,6 +597,15 @@ internal sealed partial class CustomCommandsMenu
                     return await RenameAsync(page, row, command.FilePath, command.Scope, command.Name, cancellationToken).ConfigureAwait(false);
                 case CustomCommandText.EditWord:
                     return Edit(command.FilePath);
+                case CustomCommandText.ArgumentsWord:
+                    // A case of its own (2026-12-12): the default is delete. A save returns to the list, as this page's other acts do.
+                    if (await ArgumentsAsync(command, cancellationToken).ConfigureAwait(false))
+                    {
+                        return true;
+                    }
+
+                    cursor = row;
+                    continue;
                 default:
                     return await DeleteAsync(command.FilePath, command.Scope, command.Word, cancellationToken).ConfigureAwait(false);
             }

@@ -667,4 +667,28 @@ public sealed class HfMenuTests
         Assert.Contains("· updated 2026-11-25 · trending 1,210 · ", with);
         Assert.DoesNotContain("trending", HfReport.Footer(repo, HfLocal.None));
     }
+
+    /// <summary>The band names a repo's drafter kinds (2026-12-12, the user's ask): <c>drafter: mtp, dflash</c>; none without a drafter.</summary>
+    [Fact]
+    public void TheBand_NamesTheDrafterKinds()
+    {
+        var both = HfTestData.Repo("a/X-27B-MTP-GGUF", [new HfFile("X-Q4_K_M.gguf", 5_000_000_000), new HfFile("dflash-X.gguf", 1_000_000_000)]);
+        Assert.Contains(" · drafter: mtp, dflash", HfReport.Footer(both, HfLocal.None));
+        Assert.DoesNotContain("drafter", HfReport.Footer(HfTestData.Repo("a/X-27B-GGUF"), HfLocal.None));
+    }
+
+    /// <summary>
+    /// The band's second line leads with the file's count and the name's when the header runs well past it (2026-12-12, the user's ask), and
+    /// says nothing of the parameters when they agree.
+    /// </summary>
+    [Fact]
+    public void TheBand_SaysTheNamesSize_WhenTheFilesCountRunsPastIt()
+    {
+        var big = HfTestData.Repo("OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF", parameters: 55_518_065_792);
+        string second = HfReport.Footer(big, HfLocal.None).Split('\n')[1];
+        Assert.StartsWith("56B parameters (the name says 35B) · ", second, StringComparison.Ordinal);
+
+        var matching = HfTestData.Repo("unsloth/Qwen4-35B-A3B-GGUF", parameters: 35_000_000_000);
+        Assert.DoesNotContain("parameters", HfReport.Footer(matching, HfLocal.None));
+    }
 }

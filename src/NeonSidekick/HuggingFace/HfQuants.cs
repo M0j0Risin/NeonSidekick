@@ -19,6 +19,13 @@ public sealed record HfQuant(string Label, IReadOnlyList<string> Paths, long? By
     /// </summary>
     public string? Tier { get; init; }
 
+    /// <summary>
+    /// The author's own name for the quant, not one the label pattern knows (2026-12-12, the user's find: nerkyor's <c>Q2LynnStyle-MTP</c>):
+    /// <see cref="Label"/> is <see cref="HfQuants.CustomLabel"/>'s, the row shows size and fit as any quant's, and Tab completion leaves it out
+    /// (<see cref="HfQuants.Labels"/>), since the search can't type it.
+    /// </summary>
+    public bool Custom { get; init; }
+
     /// <summary>The Quant column's text: the label, then the tier when there is one (<c>NVFP4 VERY-LOW</c>).</summary>
     public string Title => Tier is null ? Label : Label + " " + Tier;
 }
@@ -127,6 +134,28 @@ public static partial class HfQuants
         path.StartsWith("MTP/", StringComparison.OrdinalIgnoreCase) || FileName(path).StartsWith("mtp-", StringComparison.OrdinalIgnoreCase)
         || Sidecars.Any(s => FileName(path).Contains(s, StringComparison.Ordinal));
 
+    /// <summary>
+    /// The drafter kinds, one per <see cref="Sidecars"/> entry in its order (2026-12-12, the user's ask: search for DFlash as opposed to MTP):
+    /// the search words <c>mtp</c>, <c>dflash</c>, <c>eagle3</c> and <c>dspark</c>, and the names a repo's kinds are shown by. Pinned.
+    /// </summary>
+    public static IReadOnlyList<string> DraftKinds => [.. Sidecars.Select(s => s.TrimEnd('-'))];
+
+    /// <summary>
+    /// The kind of drafter <paramref name="path"/> is (2026-12-12): <c>mtp</c> under an <c>MTP/</c> folder or for an <c>mtp-*</c> file, else
+    /// the first of <see cref="Sidecars"/> the name holds (case-sensitive, as <see cref="IsDrafter"/>), without its dash; null for no drafter.
+    /// </summary>
+    public static string? DraftKind(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        string name = FileName(path);
+        if (path.StartsWith("MTP/", StringComparison.OrdinalIgnoreCase) || name.StartsWith("mtp-", StringComparison.OrdinalIgnoreCase))
+        {
+            return "mtp";
+        }
+
+        return Sidecars.FirstOrDefault(s => name.Contains(s, StringComparison.Ordinal)) is { } sidecar ? sidecar.TrimEnd('-') : null;
+    }
+
     /// <summary>Importance-matrix data (<c>imatrix_unsloth.gguf</c>, <c>X.imatrix</c>), never a quant.</summary>
     public static bool IsImatrixData(string path) => FileName(path).Contains("imatrix", StringComparison.OrdinalIgnoreCase);
 
@@ -160,7 +189,9 @@ public static partial class HfQuants
 
     /// <summary>
     /// Sorts a repo's files out: weight quants (split parts joined under one, smallest first), projectors, drafters, and the rest (non-GGUF
-    /// files, importance-matrix data, and GGUFs with no label or under a folder that isn't a quant's).
+    /// files, importance-matrix data, and GGUFs under a folder named after another quant). Since 2026-12-12 (the user's find: nerkyor's
+    /// <c>…-MTP-DFlash2</c> keeps its GGUFs under <c>GGUF/</c>, some named <c>Q2LynnStyle</c>), a folder with no quant label in its name holds
+    /// quants as the top level does, and a GGUF with no known label is a <see cref="HfQuant.Custom"/> quant labeled by <see cref="CustomLabel"/>.
     /// </summary>
     public static HfQuantSet Group(IReadOnlyList<HfFile> files)
     {
@@ -168,7 +199,7 @@ public static partial class HfQuants
         var mmproj = new List<HfFile>();
         var drafters = new List<HfFile>();
         var other = new List<HfFile>();
-        var quants = new Dictionary<string, (string Label, List<HfFile> Parts, string? Folder)>(StringComparer.OrdinalIgnoreCase);
+        var quants = new Dictionary<string, (string Label, List<HfFile> Parts, string? Folder, bool Custom)>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in files)
         {
             if (!file.Path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
@@ -191,8 +222,10 @@ public static partial class HfQuants
 
             string? label = Label(file.Path);
             string? folder = Folder(file.Path);
-            if (IsImatrixData(file.Path) || label is null || (folder is not null && !string.Equals(Bare(folder), Bare(label), StringComparison.OrdinalIgnoreCase)
-                && !folder.Contains(Bare(label), StringComparison.OrdinalIgnoreCase)))
+            // A folder counts against the file only when its own name carries a quant label, another one (Q4_K_M/X-Q8_0.gguf); GGUF/ holds quants.
+            bool quantFolder = folder is not null && LabelPattern().IsMatch(FileName(folder));
+            if (IsImatrixData(file.Path) || (quantFolder && (label is null || (!string.Equals(Bare(FileName(folder!)), Bare(label), StringComparison.OrdinalIgnoreCase)
+                && !folder!.Contains(Bare(label), StringComparison.OrdinalIgnoreCase)))))
             {
                 other.Add(file);
                 continue;
@@ -201,7 +234,7 @@ public static partial class HfQuants
             string key = SplitPattern().Replace(file.Path, "");
             if (!quants.TryGetValue(key, out var entry))
             {
-                entry = (label, [], folder);
+                entry = (label ?? CustomLabel(file.Path), [], quantFolder ? folder : null, label is null);
                 quants[key] = entry;
             }
 
@@ -215,7 +248,7 @@ public static partial class HfQuants
             string shown = parts.Count == 1
                 ? FileName(parts[0].Path)
                 : pair.Value.Folder is { } folder ? folder + "/ (" + Parts(parts.Count) + ")" : FileName(pair.Key) + " (" + Parts(parts.Count) + ")";
-            return new HfQuant(pair.Value.Label, parts.Select(p => p.Path).ToList(), bytes, shown);
+            return new HfQuant(pair.Value.Label, parts.Select(p => p.Path).ToList(), bytes, shown) { Custom = pair.Value.Custom };
         })
             .OrderBy(q => q.Bytes ?? (long)((Bits(q.Label) ?? 99) * 1e9))
             .ThenBy(q => q.Label, StringComparer.Ordinal)
@@ -281,8 +314,26 @@ public static partial class HfQuants
             text.StartsWith("MTP", StringComparison.OrdinalIgnoreCase) && (text.Length == 3 || text[3] is '-' or '_' or '.') ? text[3..].TrimStart('-', '_', '.') : text;
     }
 
-    /// <summary>The labels a repo's files carry, as the completion counts them (bare, <c>UD-</c> kept apart).</summary>
-    public static IEnumerable<string> Labels(HfRepo repo) => repo.Quants.Quants.Select(q => q.Label).Distinct(StringComparer.Ordinal);
+    /// <summary>
+    /// The labels a repo's files carry, as the completion counts them (bare, <c>UD-</c> kept apart); never a <see cref="HfQuant.Custom"/> one
+    /// (2026-12-12), which the search can't type.
+    /// </summary>
+    public static IEnumerable<string> Labels(HfRepo repo) => repo.Quants.Quants.Where(q => !q.Custom).Select(q => q.Label).Distinct(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A custom quant's label (2026-12-12, the user's find): the file's <see cref="Stem"/> from its first word that starts like a quant
+    /// (<c>Q</c> or <c>IQ</c> and a digit, <c>BF16</c>, <c>F16</c>) to the end, <c>X-EfficientThink-Q2LynnStyle-MTP.gguf</c> giving
+    /// <c>Q2LynnStyle-MTP</c>; the whole stem when no word does. Pure.
+    /// </summary>
+    public static string CustomLabel(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        string stem = Stem(path);
+        return QuantLikeWord().Match(stem) is { Success: true } m ? stem[m.Index..] : stem;
+    }
+
+    [GeneratedRegex(@"(?<![A-Za-z0-9])(?:I?Q\d|BF16|F16)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex QuantLikeWord();
 
     /// <summary>
     /// The range a footer shows: <c>Q2_K–Q8_0 · BF16</c> (the low and high weight quants, then the full-precision ones). The low labels are taken
@@ -321,7 +372,7 @@ public static partial class HfQuants
     public static IEnumerable<string> Families(HfQuantSet set)
     {
         ArgumentNullException.ThrowIfNull(set);
-        var labels = set.Quants.Select(q => Bare(q.Label)).ToList();
+        var labels = set.Quants.Where(q => !q.Custom).Select(q => Bare(q.Label)).ToList();   // a custom label names no family (2026-12-12)
         if (labels.Any(l => l.StartsWith('Q') && l.Contains("_K", StringComparison.Ordinal)))
         {
             yield return "K";

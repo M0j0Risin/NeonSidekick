@@ -30,7 +30,7 @@ public static class HelpCommands
 
     /// <summary>The <c>/commands</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
     internal static string CommandsForm(bool mac) =>
-        "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. A tab per scope (`all` only while there is more than one); **+ New command…** starts one, and Enter on a command offers use, view (rendered or as source), move, copy, rename, edit, convert to skill, clone as skill (each asks profile or global while *Global skills* is on), clone as prompt (its text alone) and delete (" + ConvertDeletes("the file", mac) + "). Type to filter. The Options tab holds *Global commands*: off, the home's commands are hidden and nothing is written there. Works while a reply runs.";
+        "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. A tab per scope (`all` only while there is more than one); **+ New command…** starts one, and Enter on a command offers use, view (rendered or as source), move, copy, rename, edit, arguments (name them, mark each required or quoted, reorder; both frontmatter keys written to match), convert to skill, clone as skill (each asks profile or global while *Global skills* is on), clone as prompt (its text alone) and delete (" + ConvertDeletes("the file", mac) + "). Type to filter. The Options tab holds *Global commands*: off, the home's commands are hidden and nothing is written there. Works while a reply runs.";
 
     /// <summary>The <c>/skills</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
     internal static string SkillsForm(bool mac) =>
@@ -141,7 +141,7 @@ public static class HelpCommands
         [
             new("/comfy", "Open the ComfyUI tools' page, as `/tools comfy` does: the switch and its offered button. Opens over a reply too."),
             new("/comfy status", "Show the ComfyUI server's status in a pane: the workflows found (family, input, size, placeholders), the skipped files and where workflows go. A server that does not answer is an error line in the chat."),
-            new("/comfy offered", "List the workflows offered to the model in a pane, one bullet each (name, family, input, size, description), without asking the server."),
+            new("/comfy offered", "Open the workflow manager, *Tools › Apps › ComfyUI › Workflows*: offer or hide each workflow, edit, test, rename, move or delete one, or add a new one. On the Web UI or without the pane, the offered workflows as a list."),
             new("/comfy edit json|markdown|md <workflow>", "Open a workflow's graph, or its `.md`, in your editor; a missing `.md` is created with the family filled in."),
             new("/comfy view", "Open the picture viewer on the output folder. Ctrl+Alt+U opens it behind the terminal, which keeps the keyboard, or closes it. Works while a reply runs."),
             new("/comfy thumbs", "Open the thumbnail browser on the output folder. Works while a reply runs."),
@@ -269,7 +269,7 @@ public static class HelpCommands
         new("/hf",
         [
             new("/hf", "Open the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this GPU. Type to search, F6 (or a click on sorted by …) for the sort, ←/→ to move in the search, F5 to refresh, click a legend item to filter by it, Enter to open a repo's page (files, card). Browse only: nothing is downloaded."),
-            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `catalog`, `installed`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `drafter`, `128k+`, `open`, `gated` and `-word`. On a repo's page Enter copies `owner/repo:QUANT` for llama.cpp's `-hf` (a longer tag when the quant shares its label, none when no tag picks it alone), `a` drafts a question about it."),
+            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `catalog`, `installed`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `drafter`, a drafter kind (`mtp`, `dflash`, `eagle3`, `dspark`), `128k+`, `open`, `gated` and `-word`. On a repo's page Enter copies `owner/repo:QUANT` for llama.cpp's `-hf` (a longer tag when the quant shares its label, none when no tag picks it alone), `a` drafts a question about it."),
         ]),
         new("/homebar",
         [
@@ -292,7 +292,7 @@ public static class HelpCommands
         ]),
         new("/learn",
         [
-            new("/learn [<note>]", "Write or improve a skill in the background from the last turn (Ctrl+Alt+L), a note steering what to keep; under *Reflection writes* `update-only` it only improves an existing skill. Needs *Agent skills* and *Model › Offer tools* on."),
+            new("/learn [<note>]", "Write or improve a skill in the background from the last turn (Ctrl+Alt+L), a note steering what to keep; under *Reflection › Writes* `update-only` it only improves an existing skill. Needs *Agent skills* and *Model › Offer tools* on."),
             new("/learn sessions [<n>|<search>]", "Do the same from stored sessions: the newest 5, the newest n (1–20), or those a search finds."),
         ]),
         new("/log",

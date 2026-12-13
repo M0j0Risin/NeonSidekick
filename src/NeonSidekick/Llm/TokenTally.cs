@@ -484,7 +484,7 @@ public sealed class TokenTally
     }
 
     /// <summary>
-    /// A reflection ran on its <c>Reflection profile</c>'s other server or model (2026-12-11, the user's ask): <see cref="AddAdvisors"/>'s shape,
+    /// A reflection ran on its <c>Reflection › Profile</c>'s other server or model (2026-12-11, the user's ask): <see cref="AddAdvisors"/>'s shape,
     /// for the same reasons — another profile's server and model, so summed into the conversation it would mislead the context figures. A
     /// reflection on the chat's own server and model goes to <see cref="AddLearning"/> as ever. Safe from any thread.
     /// </summary>

@@ -959,7 +959,7 @@ public sealed class ConversationHistory
     /// A copy of the last <paramref name="count"/> turns: from the <paramref name="count"/>-th-last
     /// <see cref="IsTurnStart"/> message to the end, fewer when the list holds fewer (a compact's
     /// summary message is user-role, so it is a turn here). Empty with no turn held. The
-    /// <c>Reflection window</c> a reflection reads (<c>SkillLearner</c>).
+    /// <c>Reflection › Window</c> a reflection reads (<c>SkillLearner</c>).
     /// </summary>
     public List<ChatMessage> LastTurns(int count)
     {

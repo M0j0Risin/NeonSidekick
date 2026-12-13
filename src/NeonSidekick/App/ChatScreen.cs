@@ -471,7 +471,15 @@ internal sealed partial class ChatScreen
     public const string ThinkingLabel = "thinking";
 
     /// <summary>The ghost text on the empty idle input row (<see cref="ScreenPane.Placeholder"/>): dim, gone with the first key, never under the spinner. Pinned.</summary>
-    public const string InputPlaceholder = "Type a message, or /help · /settings · /tools · /usage";   // "Type a message or /help for more info" until 2026-12-02 (the user's pick: the panes people look for)
+    public const string InputPlaceholder = "Type a message, or /help · /settings · /tools · /usage · /about";   // "Type a message or /help for more info" until 2026-12-02 (the user's pick: the panes people look for); /about at its end since 2026-12-12 (the user's ask)
+
+    /// <summary>
+    /// The ghost's rotating tail after <see cref="InputPlaceholder"/> (2026-12-12, the user's ask, in place of a hint system: more commands in the
+    /// empty row's room, others each time it shows, <see cref="ScreenPane.PlaceholderTail"/>): <c>/help</c>'s Basic list
+    /// (<see cref="SlashCommands.BasicCommands"/>, the user's curated everyday commands) less the lead's five and <c>/exit</c>, A to Z. Pinned.
+    /// </summary>
+    public static readonly IReadOnlyList<string> PlaceholderPool =
+        [.. SlashCommands.BasicCommands.Except(["/help", "/settings", "/tools", "/usage", "/about", "/exit"], StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     public const string ConnectingLabel = ConnectText.Connecting;
     public const string ServerSearchLabel = "looking for LLM servers";
@@ -1491,7 +1499,8 @@ internal sealed partial class ChatScreen
         Updates.IUpdater? updater = null,
         Midi.IMidiSystem? midiSystem = null,
         Shell.ShellContainer? shellContainer = null,
-        Func<string?, string?>? locateClaude = null)
+        Func<string?, string?>? locateClaude = null,
+        Func<int, int>? ghostStart = null)
     {
         // The updater (2026-11-04, self-update): the app's over the install folder, a fake in tests, none by default, so no test can reach GitHub.
         _updater = updater;
@@ -1899,7 +1908,13 @@ internal sealed partial class ChatScreen
             // Both show on a reply's live row too (2026-12-05, the user's ask).
             LiveRow = () => _keys.LiveRow,
             Placeholder = InputPlaceholder,
+            PlaceholderTail = PlaceholderPool,   // 2026-12-12: the rotating commands after the lead
         };
+        if (ghostStart is not null)
+        {
+            _pane.GhostStart = ghostStart;   // tests pin the first showing's start
+        }
+
         _keys.Mirror = _pane;
         _keys.TakeRowWork = TakeRowWork;   // a window's attach or ComfyUI input under a reply, onto the live row (2026-12-07)
         // A resize with an overlay open (2026-11-02, review P7-3): the pane's reader lays it out again with no key.
@@ -2107,7 +2122,7 @@ internal sealed partial class ChatScreen
         _menu.Effective = _effective;
         _menu.RunningContext = () => RunningEmbeddedContext(_session);   // /server's running row reads its real context (2026-12-06)
         _menu.HoldsLearningBack = () => !LearnsNow(_effective());   // the Skills menu's notes (2026-11-30)
-        _menu.ReflectionFacts = () => new ReflectionProfileFacts(_session.Endpoint, _effective(), _session.LinkedModelOf);   // Reflection profile's notes (2026-12-11)
+        _menu.ReflectionFacts = () => new ReflectionProfileFacts(_session.Endpoint, _effective(), _session.LinkedModelOf);   // Reflection › Profile's notes (2026-12-11)
         _menu.SessionAllows = _allowList;   // the allowed-commands list's This session group (2026-11-23)
         // The shopping stores' manager (2026-10-11): /tools › Home › Shopping's row and the /shopping pane's store button.
         _menu.Shopping = _shopping;
@@ -4706,19 +4721,19 @@ internal sealed partial class ChatScreen
     public const string LearnCancelledNotice = "(" + LearnGlyph + "learning canceled)";
 
     /// <summary>
-    /// The refusal for <c>/learn</c> and <c>/learn sessions</c> under <c>Reflection writes</c> <c>update-only</c> with no skill a reflection could
+    /// The refusal for <c>/learn</c> and <c>/learn sessions</c> under <c>Reflection › Writes</c> <c>update-only</c> with no skill a reflection could
     /// update (2026-10-16, <see cref="ReflectionWriteGuard.Updatable"/>): nothing is asked of the model. Pinned.
     /// </summary>
-    public const string LearnNothingToUpdateError = "Reflection writes is set to update-only (/skills › Reflection), and there is no skill to update yet.";   // "Reflection mode is …" until 2026-11-28
+    public const string LearnNothingToUpdateError = "Reflection › Writes is set to update-only (/skills), and there is no skill to update yet.";   // "Reflection mode is …" until 2026-11-28, "Reflection writes is …" until 2026-12-12
 
     /// <summary>The refusal for <c>/learn</c> with no turn to learn from. Pinned.</summary>
     public const string LearnNoTurnError = "Nothing to learn from yet; send a message first.";
 
     /// <summary>
-    /// The refusal for <c>/learn</c> and <c>/learn sessions</c> under <c>Reflection confirm mode</c> <c>all</c> with no bottom pane (2026-11-29,
+    /// The refusal for <c>/learn</c> and <c>/learn sessions</c> under <c>Reflection › Confirm mode</c> <c>all</c> with no bottom pane (2026-11-29,
     /// the review of 48472034's #56): every write would be declined, so nothing is asked of the model. Pinned.
     /// </summary>
-    public const string LearnNoOneToAskError = "Reflection confirm mode is all, and with no pane there is no one to ask: nothing was written.";
+    public const string LearnNoOneToAskError = "Reflection › Confirm mode is all, and with no pane there is no one to ask: nothing was written.";
 
     /// <summary>The word after <c>/learn</c> that makes a pass over the stored sessions (2026-09-19). Pinned.</summary>
     public const string LearnSessionsWord = "sessions";
@@ -4747,13 +4762,13 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>No reflection: 3 tool calls, 0 errors (below 4 calls, no recovered error).</c> — the Debug line when the trigger skips one, with its
     /// real reason (2026-10-17, the toki-pona session's log: a turn that wrote a skill itself was logged as "below 4 calls" after 14 of them):
-    /// the turn wrote a skill, Reflection auto-run is off (read from its label since 2026-11-28, so it can't drift: "Skills auto learn", the
+    /// the turn wrote a skill, Reflection › Auto-run is off (read from its label since 2026-11-28, so it can't drift: "Skills auto learn", the
     /// name until 2026-09-17, until then), or the tally is short. Pinned.
     /// </summary>
     public static string NoReflectionLogLine(TurnTrace tally, int minCalls, bool autoLearn)
     {
         ArgumentNullException.ThrowIfNull(tally);
-        string reason = !autoLearn ? "; " + SettingsMenu.FieldName(SettingsField.ReflectionAutoLearn) + " is off."
+        string reason = !autoLearn ? "; " + SettingsMenu.QualifiedName(SettingsField.ReflectionAutoLearn) + " is off."   // the path off the tab (2026-12-12)
             : tally.WroteSkill ? "; the turn wrote a skill itself."
             : " (below " + minCalls.ToString(CultureInfo.InvariantCulture) + " calls, no recovered error).";
         return "No reflection: " + tally + reason;
@@ -4841,7 +4856,7 @@ internal sealed partial class ChatScreen
         };
     }
 
-    /// <summary>The supporting-file actions a reflection decided now is offered: with <c>Reflection edit supporting files</c> on (2026-09-27); null otherwise.</summary>
+    /// <summary>The supporting-file actions a reflection decided now is offered: with <c>Reflection › Edit supporting files</c> on (2026-09-27); null otherwise.</summary>
     private SkillFileAccess? ReflectionFiles(AppSettingsData effective) =>
         effective.ReflectionEditsSupportingFiles ? new SkillFileAccess(_time) : null;
 
@@ -4851,14 +4866,14 @@ internal sealed partial class ChatScreen
     /// of that moment (a profile switch later still writes the old profile, the rule a running
     /// reflection follows too), the external flag, the level, the request cap. The one pending slot holds one of these
     /// while a reflection runs (<see cref="_pendingLearn"/>). <c>Files</c>: the supporting-file actions when
-    /// <c>Reflection edit supporting files</c> was on at the decision (2026-09-27), null otherwise. <c>Confirm</c>: <c>Reflection confirm mode</c>
-    /// at the decision (2026-10-12), which of its writes wait for the user (<see cref="LearnConfirm"/>). <c>Mode</c>: <c>Reflection writes</c> at the
+    /// <c>Reflection › Edit supporting files</c> was on at the decision (2026-09-27), null otherwise. <c>Confirm</c>: <c>Reflection › Confirm mode</c>
+    /// at the decision (2026-10-12), which of its writes wait for the user (<see cref="LearnConfirm"/>). <c>Mode</c>: <c>Reflection › Writes</c> at the
     /// decision (2026-10-16), whether it may create a skill or only update one; a queued or paused-and-rerun reflection keeps it. <c>Target</c>: what it
-    /// runs on (2026-12-11, <c>Reflection profile</c>, <see cref="ReflectionTargetNow"/>), decided here too, so it links exactly that.
+    /// runs on (2026-12-11, <c>Reflection › Profile</c>, <see cref="ReflectionTargetNow"/>), decided here too, so it links exactly that.
     /// </summary>
     private sealed record PendingLearn(ReflectionMaterial Material, bool Forced, SkillRoots Roots, bool External, ReasoningEffort Effort, int MaxRequests, CancellationToken Token, SessionEvidence? Sessions, SessionStore? Store, long? SessionId, int TurnOrdinal, SkillFileAccess? Files = null, ReflectionConfirmScope Confirm = ReflectionConfirmScope.None, ReflectionWriteMode Mode = ReflectionWriteMode.CreateUpdate, ReflectionTarget? Target = null)
     {
-        /// <summary>Whether it runs on the chat's own server: <c>Reflection yield to turns</c> applies only then (2026-12-11).</summary>
+        /// <summary>Whether it runs on the chat's own server: <c>Reflection › Yield to turns</c> applies only then (2026-12-11).</summary>
         public bool OnChatServer => Target?.OnChatServer ?? true;
 
         /// <summary>The queued line: the turn's or the pass's — the one progress line (a start prints nothing since later still on 2026-09-19).</summary>
@@ -4950,7 +4965,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Reflection writes update-only with no skill to update (2026-10-16): no reflection, no request. /learn says so; an automatic one
+        // Reflection › Writes update-only with no skill to update (2026-10-16): no reflection, no request. /learn says so; an automatic one
         // logs it and keeps the tally, as the cooldown does, so the next qualifying turn after a skill appears reflects on it all.
         if (NothingToUpdate(effective))
         {
@@ -5013,7 +5028,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Whether <c>Reflection writes</c> is <c>update-only</c> and no offered skill is one a reflection could update (2026-10-16,
+    /// Whether <c>Reflection › Writes</c> is <c>update-only</c> and no offered skill is one a reflection could update (2026-10-16,
     /// <see cref="ReflectionWriteGuard.Updatable"/>): then none is started.
     /// </summary>
     private bool NothingToUpdate(AppSettingsData effective)
@@ -5027,24 +5042,24 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Whether no reflection could write (#56): no pane to ask on and <c>Reflection confirm mode</c> <c>all</c>, which <see cref="LearnConfirm"/>
+    /// Whether no reflection could write (#56): no pane to ask on and <c>Reflection › Confirm mode</c> <c>all</c>, which <see cref="LearnConfirm"/>
     /// declines before the Web UI's ask.
     /// </summary>
     private bool NoOneToAsk(AppSettingsData effective) =>
         !_pane.Enabled && ReflectionConfirmMode.Resolve(effective) == ReflectionConfirmScope.All;
 
-    /// <summary><c>No reflection: 4 calls, 0 errors; Reflection confirm mode is all and there is no pane to ask on.</c> — the Debug line when an automatic one is skipped for it (#56). Pinned.</summary>
+    /// <summary><c>No reflection: 4 calls, 0 errors; Reflection › Confirm mode is all and there is no pane to ask on.</c> — the Debug line when an automatic one is skipped for it (#56). Pinned.</summary>
     public static string NoOneToAskSkippedLogLine(TurnTrace tally)
     {
         ArgumentNullException.ThrowIfNull(tally);
-        return "No reflection: " + tally + "; Reflection confirm mode is all and there is no pane to ask on.";
+        return "No reflection: " + tally + "; Reflection › Confirm mode is all and there is no pane to ask on.";
     }
 
-    /// <summary><c>No reflection: 4 calls, 0 errors; Reflection writes is set to update-only and no skill can be updated.</c> — the Debug line when an automatic one is skipped for it (2026-10-16). Pinned.</summary>
+    /// <summary><c>No reflection: 4 calls, 0 errors; Reflection › Writes is set to update-only and no skill can be updated.</c> — the Debug line when an automatic one is skipped for it (2026-10-16). Pinned.</summary>
     public static string NothingToUpdateLogLine(TurnTrace tally)
     {
         ArgumentNullException.ThrowIfNull(tally);
-        return "No reflection: " + tally + "; Reflection writes is set to update-only and no skill can be updated.";
+        return "No reflection: " + tally + "; Reflection › Writes is set to update-only and no skill can be updated.";
     }
 
     /// <summary>
@@ -5076,7 +5091,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether the newest reflection that wrote a skill is younger than <c>Reflection cooldown (minutes)</c>
-    /// and <c>Reflection cooldown mode</c> says that holds this one back: <c>all-skills</c> always,
+    /// and <c>Reflection › Cooldown mode</c> says that holds this one back: <c>all-skills</c> always,
     /// <c>last-written-skill</c> only when <paramref name="tally"/> (the turns since the last
     /// reflection) loaded that skill. Nothing at 0. The mark is the skill records' since 2026-10-02 (the session store's until then,
     /// so <c>Session logging</c> off meant no cooldown and a session purge forgot it); the skill's name is its name now, a rename followed.
@@ -5196,7 +5211,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void YieldLearn(AppSettingsData effective)
     {
-        // Only a reflection on the chat's own server yields (2026-12-11, Reflection profile): on another there is nothing to make room on.
+        // Only a reflection on the chat's own server yields (2026-12-11, Reflection › Profile): on another there is nothing to make room on.
         if (!effective.ReflectionYieldsToTurns || !_session.IsLearning || _runningLearn is not { OnChatServer: true } running)
         {
             return;
@@ -5332,10 +5347,10 @@ internal sealed partial class ChatScreen
         };
         // A guard of its own each run (2026-10-02): a paused reflection run again loads afresh before it may rewrite. Over the same live
         // roots as the pass (2026-10-13), so after a flip it never asks for a load of a skill load_skill no longer serves.
-        // Reflection writes at the decision (2026-10-16): update-only offers no create, in the guard's words as in the editor's.
+        // Reflection › Writes at the decision (2026-10-16): update-only offers no create, in the guard's words as in the editor's.
         bool create = pending.Mode == ReflectionWriteMode.CreateUpdate;
         var guard = new ReflectionWriteGuard(SkillLearner.Live(pending.Roots, globalOn), pending.External, create);
-        // Its ask (2026-10-12, Reflection confirm mode): null under confirm-none, so a reflection writes as it always has.
+        // Its ask (2026-10-12, Reflection › Confirm mode): null under confirm-none, so a reflection writes as it always has.
         var confirm = LearnConfirm(pending.Confirm);
         var project = ProjectSourceFor(_effective());
         var billing = new ReflectionBilling();
@@ -5373,7 +5388,7 @@ internal sealed partial class ChatScreen
             }
 
             // The notice first, the figures second: once /usage counts the request, the line is queued. A reflection on another profile's server or
-            // model is billed apart, as an advisor's run is (2026-12-11, Reflection profile).
+            // model is billed apart, as an advisor's run is (2026-12-11, Reflection › Profile).
             if (billing.Apart is { } apart)
             {
                 _session.Usage.AddLearningApart(result.Usage, result.Requests, apart.Name, apart.Model, apart.Reasoning);
@@ -5465,7 +5480,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Reflection writes update-only with no skill to update (2026-10-16): no pass, before the sessions are read.
+        // Reflection › Writes update-only with no skill to update (2026-10-16): no pass, before the sessions are read.
         if (NothingToUpdate(effective))
         {
             _transcript.Error(LearnNothingToUpdateError);
@@ -5515,7 +5530,7 @@ internal sealed partial class ChatScreen
         ReconcileSkills();
         var material = new ReflectionMaterial.Sessions(records, action.Query);
         var evidence = new SessionEvidence(_sessions, _effective, _sessionId, _time);
-        var target = ReflectionTargetNow(effective);   // a /learn sessions pass links the Reflection profile too (2026-12-11)
+        var target = ReflectionTargetNow(effective);   // a /learn sessions pass links the Reflection › Profile too (2026-12-11)
         var pending = new PendingLearn(material, true, _catalog.Roots, effective.ExternalSkills, ReflectionReasoning.Resolve(effective, target.Saved), ReflectionMaxRequests.Resolve(effective), cancellationToken, evidence, _sessions, null, 0, ReflectionFiles(effective), ReflectionConfirmMode.Resolve(effective),
             ReflectionMode.Resolve(effective), target);
         QueueOrStart(pending, action.Query is null ? "the last " + SessionText.Sessions(records.Count) : SessionText.Sessions(records.Count) + " matching " + LogText.Quoted(action.Query));
@@ -5554,7 +5569,7 @@ internal sealed partial class ChatScreen
     private bool LearnPending =>
         !_learnNotices.IsEmpty
         || _session.PlanLimits.HasWarnings   // a Claude Code plan warning (2026-12-11)
-        || !_learnAsks.IsEmpty   // a reflection's write waiting for the user (2026-10-12, Reflection confirm mode)
+        || !_learnAsks.IsEmpty   // a reflection's write waiting for the user (2026-10-12, Reflection › Confirm mode)
         || (!_session.IsLearning && !_learnAwaitsQueue && (Volatile.Read(ref _pausedLearn) is not null || _pendingLearn is { } waiting && !LearnHeld(waiting)));
 
     /// <summary>
@@ -12856,7 +12871,10 @@ internal sealed partial class ChatScreen
     public const string ComfyPurgeWord = "purge";
     public const string ComfyPurgeNote = "delete every picture in the ComfyUI output folder";
 
-    /// <summary><c>/comfy offered</c> (2026-10-04, the user's ask): the offered workflows as a bulleted list (<see cref="ComfyText.OfferedLines"/>). Pinned.</summary>
+    /// <summary>
+    /// <c>/comfy offered</c> (2026-10-04, the user's ask): the workflow manager since 2026-12-12 (<i>Tools › Apps › ComfyUI › Workflows</i>, the
+    /// user's ask); the offered workflows as a bulleted list (<see cref="ComfyText.OfferedLines"/>) on the Web UI and without the pane. Pinned.
+    /// </summary>
     public const string ComfyOfferedWord = "offered";
 
     /// <summary>
@@ -12868,7 +12886,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>The line a bare <c>/comfy</c> runs (2026-10-18, the user's ask): the ComfyUI tools' page. Pinned.</summary>
     public const string ComfyToolsLine = "/tools " + ToolbarItems.Comfy;
-    public const string ComfyOfferedNote = "list the currently offered ComfyUI workflows";
+    public const string ComfyOfferedNote = "open the workflow manager: offer, hide, edit, test";   // "list the currently offered ComfyUI workflows" until 2026-12-12
 
     /// <summary>The two kinds of file <c>/comfy edit</c> opens (the user's call, later still that day: the graph too, not only the settings). Pinned.</summary>
     public const string ComfyJsonWord = "json";
@@ -13259,8 +13277,9 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/comfy offered</c> (2026-10-04, the user's ask): the workflows the model is offered as a bulleted list, nothing asked
-    /// of the server — a fresh scan, so a workflow added or removed on disk since shows at once.
+    /// <c>/comfy offered</c>'s list (2026-10-04, the user's ask): the workflows the model is offered as a bulleted list, nothing asked of the
+    /// server — a fresh scan, so a workflow added or removed on disk since shows at once. The Web UI's and the no-pane form since 2026-12-12,
+    /// when the command at the PC opened the workflow manager (the user's ask).
     /// </summary>
     private Task ListComfyOfferedAsync(CancellationToken cancellationToken)
     {
@@ -14834,7 +14853,7 @@ internal sealed partial class ChatScreen
         DrainLearn();
         DrainIdleUnload();
         await TakeOutsideChangesAsync(cancellationToken).ConfigureAwait(false);
-        // A reflection's write waiting for the user (2026-10-12, Reflection confirm mode): asked on the pane before anything else.
+        // A reflection's write waiting for the user (2026-10-12, Reflection › Confirm mode): asked on the pane before anything else.
         // The reflection writes (or not) on its own task after the answer; its line comes with its own alert.
         await AnswerLearnAsksAsync(cancellationToken).ConfigureAwait(false);
         // The /imagine pictures that ended behind the line (2026-10-04).
@@ -17353,7 +17372,24 @@ internal sealed partial class ChatScreen
 
                 if (string.Equals(args.Trim(), ComfyOfferedWord, StringComparison.OrdinalIgnoreCase))
                 {
-                    await ListComfyOfferedAsync(cancellationToken).ConfigureAwait(false);
+                    // The workflow manager since 2026-12-12 (the user's ask: the list was "basically useless"): Tools › Apps › ComfyUI ›
+                    // Workflows opened, Esc back to the Tools pane on its row; the list stays the Web UI's and the no-pane form.
+                    if (FromWebNow || !_pane.Enabled)
+                    {
+                        await ListComfyOfferedAsync(cancellationToken).ConfigureAwait(false);
+                        return false;
+                    }
+
+                    var offeredChanges = await _toolsMenu.OpenAsync(SettingsField.ComfyWorkflowsOffered, cancellationToken).ConfigureAwait(false);
+                    if (offeredChanges.HasFlag(SettingsChanges.Profile))
+                    {
+                        await AfterProfileSwitchAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await ApplySettingsChangesAsync(offeredChanges, cancellationToken).ConfigureAwait(false);
+                    }
+
                     return false;
                 }
 

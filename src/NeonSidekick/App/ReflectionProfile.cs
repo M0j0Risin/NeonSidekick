@@ -9,11 +9,11 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// What a reflection was decided to run on (2026-12-11, the user's ask: <c>Reflection profile</c>), read once at the decision and kept on the
+/// What a reflection was decided to run on (2026-12-11, the user's ask: <c>Reflection › Profile</c>), read once at the decision and kept on the
 /// pending reflection, so a queued or paused one links exactly what it decided: <see cref="Name"/> blank for this profile (the chat's own
 /// server and model, as before); else the profile as it is on disk, the saved settings it links with (<see cref="Saved"/>, null when it is
 /// missing), why it is skipped (<see cref="Skip"/>: missing, or another server on this PC), and whether its link reaches the chat's own server
-/// (<see cref="OnChatServer"/>: <c>Reflection yield to turns</c> applies only there).
+/// (<see cref="OnChatServer"/>: <c>Reflection › Yield to turns</c> applies only there).
 /// </summary>
 internal sealed record ReflectionTarget(string Name, AppSettingsData? Saved, string? Skip, bool OnChatServer)
 {
@@ -25,7 +25,7 @@ internal sealed record ReflectionTarget(string Name, AppSettingsData? Saved, str
 }
 
 /// <summary>
-/// The <c>Reflection profile</c> setting's rules (2026-12-11, the user's ask and picks), pure: which profile it names, whether its link would load
+/// The <c>Reflection › Profile</c> setting's rules (2026-12-11, the user's ask and picks), pure: which profile it names, whether its link would load
 /// a second model on this PC's GPU (skipped then, never a fallback), whether it reaches the chat's own server, and the words the Skills menu's
 /// Reflection tab shows for it.
 /// </summary>
@@ -151,7 +151,7 @@ internal static class ReflectionProfile
     // ── the words ───────────────────────────────────────────────────────────
 
     /// <summary>A failed reflection's detail when the profile is gone. Pinned.</summary>
-    public static string MissingReason(string name) => $"the Reflection profile {name} no longer exists";
+    public static string MissingReason(string name) => $"the Reflection › Profile {name} no longer exists";
 
     /// <summary>A failed reflection's detail when the GPU rule skipped it. Pinned.</summary>
     public static string SharesGpuReason(string name) => $"{name}'s server shares this PC's GPU with the chat";
@@ -235,10 +235,10 @@ internal static class ReflectionProfile
         && a.FrequencyPenalty == b.FrequencyPenalty && a.RepetitionPenalty == b.RepetitionPenalty
         && a.Extra.Count == b.Extra.Count && a.Extra.All(e => b.Extra.TryGetValue(e.Key, out var other) && e.Value.GetRawText() == other.GetRawText());
 
-    /// <summary>The <c>Reflection reasoning</c> row's note under <c>profile</c> while one is set: <c>ada's: low</c>. Pinned.</summary>
+    /// <summary>The <c>Reflection › Reasoning</c> row's note under <c>profile</c> while one is set: <c>ada's: low</c>. Pinned.</summary>
     public static string ReasoningNote(string name, AppSettingsData saved) => $"{name}'s: {AdvisorServer.Reasoning(saved).Level}";
 
-    /// <summary>The <c>Reflection yield to turns</c> row's note when the profile runs elsewhere. Pinned.</summary>
+    /// <summary>The <c>Reflection › Yield to turns</c> row's note when the profile runs elsewhere. Pinned.</summary>
     public static string YieldNote(string name) => $"not needed: {name} runs on another server";
 
     /// <summary>

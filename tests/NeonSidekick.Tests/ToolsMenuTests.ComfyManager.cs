@@ -43,6 +43,44 @@ public partial class ToolsMenuTests
 
     private static void Back(List<ConsoleKeyInfo> keys, int count) => keys.AddRange(Enumerable.Repeat(Keys.Escape, count));
 
+    /// <summary>
+    /// <see cref="ToolsMenu.OpenAsync"/> (2026-12-12, <c>/comfy offered</c>): the workflow manager is the first thing shown, under the Tools
+    /// crumb; Esc leaves the Tools pane on its row and a second Esc closes it.
+    /// </summary>
+    [Fact]
+    public async Task OpenAsync_ShowsTheWorkflowManagerFirst_EscBackToItsRow_ThenClosed()
+    {
+        ComfyWorkflowFile(_settings.ProfileComfyDirectory, "portrait");
+        var (menu, pane, _) = PaneMenu();
+        Push(Keys.Char(' '));                  // portrait offered: the manager is open, on its first workflow
+        Push(Keys.Escape, Keys.Escape);        // the manager, then the Tools pane
+
+        await menu.OpenAsync(SettingsField.ComfyWorkflowsOffered, CancellationToken.None);
+
+        Assert.Equal(["portrait"], _settings.Current.ComfyWorkflowsOffered);
+        var place = ToolsText.TabAndSubOf(SettingsField.ComfyWorkflowsOffered)!.Value;
+        Assert.Contains(ToolsMenu.GroupCrumb(place.Tab) + " › " + SettingsMenu.QualifiedName(SettingsField.ComfyWorkflowsOffered), Output);
+        Assert.False(pane.OverlayOpen);
+    }
+
+    /// <summary><see cref="ToolsMenu.OpenAsync"/> without the pane: the row's line, as a landing's (2026-12-12).</summary>
+    [Fact]
+    public async Task OpenAsync_WithoutThePane_PrintsTheRowsLine()
+    {
+        _paneOn = false;
+        var pane = new ScreenPane(_console, geometry: null, _time);
+        var keys = new KeySource(_console.Input, TimeSpan.FromMilliseconds(1));
+        var menuPane = new MenuPane(pane, keys);
+        var settings = new SettingsMenu(_console, _settings, _ => null, new InputLine(_console, keys), new TranscriptRenderer(_console), _speech, menuPane, _ => FakeBrowserPath);
+        var menu = new ToolsMenu(Facts, _settings, settings, new TranscriptRenderer(_console), menuPane);
+
+        await menu.OpenAsync(SettingsField.ComfyWorkflowsOffered, CancellationToken.None);
+
+        Assert.Contains("  · " + SettingsMenu.FieldName(SettingsField.ComfyWorkflowsOffered) + ": ", Output);
+        Assert.False(pane.OverlayOpen);
+        pane.Dispose();
+    }
+
     [Fact]
     public async Task OnThePane_TheComfyList_SelectAll_SavesTodaysList_SelectNone_AnEmptyOne()
     {

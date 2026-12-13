@@ -451,6 +451,32 @@ public sealed partial class ChatScreenTests
         Assert.Equal("my draft", UserText(Assert.Single(_chat.Requests)));
     }
 
+    /// <summary>
+    /// The argument editor's save reaches the <c>/</c> list (2026-12-12): the pane's close calls <c>CommandsChanged()</c>, so typing the command
+    /// after it shows the new hint in its note, no other wiring.
+    /// </summary>
+    [Fact]
+    public async Task CustomCommand_ArgumentsSaved_TheSlashListShowsTheNewHint()
+    {
+        CommandsPane();
+        string path = WriteCustomCommand("poem", "---\ndescription: write a poem\n---\nWrite a poem about $subject.");
+        StepsWhenIdle([Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
+            .. Enumerable.Repeat(Key(Keys.Down), 6), Key(Keys.Enter),   // arguments
+            Key(Keys.Char('a')), .. "subject".Select(c => Key(Keys.Char(c))), Key(Keys.Enter),
+            Key(Keys.Char(' ')), Key(Keys.Char('s')),                   // required, saved
+            Key(Keys.Escape), Key(Keys.Escape),                         // the page, the list
+            Key(Keys.Char('/')), Key(Keys.Char('p')), Key(Keys.Char('o')), Key(Keys.Char('e')),
+            Key(Keys.Escape), Key(Keys.Escape), Line("/exit")]);
+
+        string output = await RunAsync();
+
+        Assert.Contains("argument-hint: <subject>\narguments: [subject]\n", File.ReadAllText(path));
+        string saved = CustomCommandText.ArgumentsSavedNotice("/poem", "<subject>");
+        string note = CustomCommandText.CompletionNote(new CustomCommand("poem", CustomCommandScope.Profile, path, "write a poem", "<subject>", ["subject"], null, ""));
+        Assert.Contains(saved, output);
+        Assert.True(output.LastIndexOf(note, StringComparison.Ordinal) > output.IndexOf(saved, StringComparison.Ordinal));
+    }
+
     // ── Convert and clone as a skill (2026-11-28, Item #14 of the /usage cleanup) ─────────────
 
     private void CommandsPane()
@@ -473,7 +499,7 @@ public sealed partial class ChatScreenTests
         CommandsPane();
         string path = WriteCustomCommand("frontend:component", "---\ndescription: make a component\nargument-hint: <name>\nmodel: opus\n---\nBuild $ARGUMENTS as a component; keep \\$1 literal.");
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
-            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // clone as skill
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // clone as skill
             Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Down), Key(Keys.Enter),   // Yes
             Key(Keys.Escape), Line("/exit"));
@@ -503,7 +529,7 @@ public sealed partial class ChatScreenTests
         _recycleBin = bin;
         string path = WriteCustomCommand("review", ReviewFile);
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
-            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
             Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
 
@@ -528,7 +554,7 @@ public sealed partial class ChatScreenTests
         _recycleBin = bin;
         string path = WriteCustomCommand("review", ReviewFile);
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
-            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
             Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
 
@@ -551,7 +577,7 @@ public sealed partial class ChatScreenTests
         CommandsPane();
         string path = WriteCustomCommand("broken", "---\ndescription: half a header\nCheck the build.\n");
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
-            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
             Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
@@ -570,7 +596,7 @@ public sealed partial class ChatScreenTests
         _settings.Update(d => d.AgentSkills = false);
         WriteCustomCommand("review", ReviewFile);
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
-            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
             Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
 
@@ -590,7 +616,7 @@ public sealed partial class ChatScreenTests
         CommandsPane();
         WriteCustomCommand("empty", "---\ndescription: a long one\n---\n" + new string('a', NeonSidekick.Skills.SkillEditor.MaxInstructionChars + 500) + "\n");
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
-            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
             Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
@@ -614,7 +640,7 @@ public sealed partial class ChatScreenTests
         File.WriteAllText(Path.Combine(external, NeonSidekick.Skills.SkillCatalog.FileName), "---\nname: review\ndescription: d\n---\n\nbody\n");
         WriteCustomCommand("review", ReviewFile);
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
-            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
             Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
 

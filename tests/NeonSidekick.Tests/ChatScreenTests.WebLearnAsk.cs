@@ -9,7 +9,7 @@ using NeonSidekick.WebUi;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// A reflection's ask on the Web UI's page (2026-10-17, the user's question whether <i>Reflection confirm mode</i> reaches the page; it has
+/// A reflection's ask on the Web UI's page (2026-10-17, the user's question whether <i>Reflection › Confirm mode</i> reaches the page; it has
 /// since 2026-10-14, untested until now): the page gets a <c>learn</c> ask with the PC's title, the summary as its body and the whole proposal
 /// folded behind View; Keep from the page writes the skill and closes the PC's pane, Discard writes nothing; a mode that leaves the kind be
 /// asks on neither side.

@@ -161,4 +161,22 @@ public class CustomCommandFileTests
         Assert.DoesNotContain("$", file.Body);
         Assert.Equal(CustomCommandText.TemplateBody("triage"), CustomCommandTemplate.Expand(file.Body, "", file.Arguments));
     }
+
+    /// <summary>
+    /// The raw names (2026-12-12, the argument editor's rows): split as <see cref="CustomCommandFile.ArgumentNames"/> splits them, a bad name and
+    /// a repeat kept as written, while <see cref="CustomCommandFile.ArgumentNames"/> still gives each an empty slot.
+    /// </summary>
+    [Fact]
+    public void RawArgumentNames_KeepABadNamesText_WhereArgumentNamesKeepsAnEmptySlot()
+    {
+        Assert.Equal(["file-name", "style", "style"], CustomCommandFile.RawArgumentNames("[file-name, style, style]", null));
+        Assert.Equal(["", "style", ""], CustomCommandFile.ArgumentNames("[file-name, style, style]", null));
+        Assert.Equal(["a", "b"], CustomCommandFile.RawArgumentNames("  a   b ", null));
+        Assert.Equal(["x-y", "z"], CustomCommandFile.RawArgumentNames("", ["x-y", "z"]));
+
+        var file = CustomCommandFile.Read("---\narguments: [file-name, style]\n---\nBody\n");
+        Assert.Equal(["file-name", "style"], file.RawArguments);
+        Assert.Equal(["", "style"], file.Arguments);
+        Assert.Empty(CustomCommandFile.Read("Body only.").RawArguments);
+    }
 }

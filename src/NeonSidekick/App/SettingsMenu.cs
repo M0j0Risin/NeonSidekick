@@ -248,7 +248,7 @@ public enum SettingsField
     /// <summary>A toggle: whether <c>$</c> and part of a name lists the tools the next turn offers on the chat line (<see cref="Settings.AppSettingsData.ToolsDollarMention"/>). The Options tab of <c>/tools</c>' one row (2026-09-19); no reconnect (read at each keystroke).</summary>
     ToolsDollarMention,
 
-    /// <summary>Typed: the minutes an automatic reflection waits after one wrote a skill, 0 (off) to 1440 (<see cref="Settings.AppSettingsData.ReflectionCooldownMinutes"/>, <c>Skills.ReflectionCooldown</c>). The Options tab of <c>/skills</c>' row after Reflection max requests (2026-09-19); no reconnect (read at each reply's end).</summary>
+    /// <summary>Typed: the minutes an automatic reflection waits after one wrote a skill, 0 (off) to 1440 (<see cref="Settings.AppSettingsData.ReflectionCooldownMinutes"/>, <c>Skills.ReflectionCooldown</c>). The Options tab of <c>/skills</c>' row after Reflection › Max requests (2026-09-19); no reconnect (read at each reply's end).</summary>
     ReflectionCooldownMinutes,
 
     /// <summary>A toggle: whether a reflection is handed the earlier sessions that match the turn and <c>session_manager</c> (<see cref="Settings.AppSettingsData.ReflectionIncludesSessions"/>). The Options tab of <c>/skills</c>' last row (2026-09-19); no reconnect (read when a reflection is decided).</summary>
@@ -3221,19 +3221,19 @@ internal sealed partial class SettingsMenu
         SettingsField.ShowFileDiffs => "Show file diffs",
         SettingsField.DiffMaxLines => "Edit diff max lines",   // "Diff max lines" until 2026-12-12 (the user's ask)
         SettingsField.DiffCollapseCount => "Diff collapse count",
-        SettingsField.ReflectionAutoLearn => "Reflection auto-run",   // the user's call (2026-11-28): off, /learn still runs one; "Reflection (auto-learn)" until then, "Skills auto learn" before
-        SettingsField.ReflectionReasoning => "Reflection reasoning",
-        SettingsField.ReflectionProfile => "Reflection profile",   // 2026-12-11
-        SettingsField.ReflectionWindow => "Reflection window",
-        SettingsField.ReflectionMinToolCalls => "Reflection tool-call threshold",   // 2026-11-28 ("Reflection min tool calls" until then: "min" read as minutes beside the cooldown)
-        SettingsField.ReflectionMaxRequests => "Reflection max requests",
-        SettingsField.ReflectionCooldownMinutes => "Reflection cooldown (min)",
-        SettingsField.ReflectionCooldownMode => "Reflection cooldown mode",
-        SettingsField.ReflectionMode => "Reflection writes",   // 2026-11-28, the user's pick ("Reflection mode", the user's name, from 2026-10-16)
-        SettingsField.ReflectionConfirmMode => "Reflection confirm mode",   // the user's name (2026-10-12)
-        SettingsField.ReflectionIncludesSessions => "Reflection include sessions",
-        SettingsField.ReflectionYieldsToTurns => "Reflection yield to turns",
-        SettingsField.ReflectionEditsSupportingFiles => "Reflection edit supporting files",   // the user's name (2026-09-27)
+        SettingsField.ReflectionAutoLearn => "Auto-run",   // "Reflection auto-run" until 2026-12-12 (the user's ask); the user's call (2026-11-28): off, /learn still runs one; "Reflection (auto-learn)" until then, "Skills auto learn" before
+        SettingsField.ReflectionReasoning => "Reasoning",   // "Reflection reasoning" until 2026-12-12 (the user's ask)
+        SettingsField.ReflectionProfile => "Profile",   // 2026-12-11; "Reflection profile" until 2026-12-12 (the user's ask)
+        SettingsField.ReflectionWindow => "Window",   // "Reflection window" until 2026-12-12 (the user's ask)
+        SettingsField.ReflectionMinToolCalls => "Tool-call threshold",   // "Reflection tool-call threshold" until 2026-12-12 (the user's ask); 2026-11-28 ("Reflection min tool calls" until then: "min" read as minutes beside the cooldown)
+        SettingsField.ReflectionMaxRequests => "Max requests",   // "Reflection max requests" until 2026-12-12 (the user's ask)
+        SettingsField.ReflectionCooldownMinutes => "Cooldown (min)",   // "Reflection cooldown (min)" until 2026-12-12 (the user's ask)
+        SettingsField.ReflectionCooldownMode => "Cooldown mode",   // "Reflection cooldown mode" until 2026-12-12 (the user's ask)
+        SettingsField.ReflectionMode => "Writes",   // "Reflection writes" until 2026-12-12 (the user's ask); 2026-11-28, the user's pick ("Reflection mode", the user's name, from 2026-10-16)
+        SettingsField.ReflectionConfirmMode => "Confirm mode",   // "Reflection confirm mode" until 2026-12-12 (the user's ask), the user's name (2026-10-12)
+        SettingsField.ReflectionIncludesSessions => "Include sessions",   // "Reflection include sessions" until 2026-12-12 (the user's ask)
+        SettingsField.ReflectionYieldsToTurns => "Yield to turns",   // "Reflection yield to turns" until 2026-12-12 (the user's ask)
+        SettingsField.ReflectionEditsSupportingFiles => "Edit supporting files",   // "Reflection edit supporting files" until 2026-12-12 (the user's ask), the user's name (2026-09-27)
         SettingsField.HideExitAutocomplete => "Show /exit in autocomplete",
         SettingsField.EmojiPicker => "Emoji picker",
         SettingsField.ClearButton => "Clear button",
@@ -5519,7 +5519,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// A dim note after a row's value on the pane (2026-11-30), never part of <see cref="FieldValue"/>, so <see cref="IsChanged"/> and R never read it:
-    /// <c>Profile monitor setup</c> with nothing saved says where a setup is made; <c>Skill editor</c> and <c>Reflection auto-run</c> say who writes
+    /// <c>Profile monitor setup</c> with nothing saved says where a setup is made; <c>Skill editor</c> and <c>Reflection › Auto-run</c> say who writes
     /// skills now (<see cref="SkillsText.WhoWritesNote"/>). <c>Embedded GPU layers</c> (2026-12-02, the user's ask) says when <c>Embedded VRAM only</c>
     /// overrides it. Null for none.
     /// </summary>
@@ -9389,7 +9389,7 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>A <c>Reflection writes</c> choice and its hint (2026-10-16; <c>Reflection mode</c> until 2026-11-28), the confirm mode's shape. Pinned.</summary>
+    /// <summary>A <c>Reflection › Writes</c> choice and its hint (2026-10-16; <c>Reflection mode</c> until 2026-11-28), the confirm mode's shape. Pinned.</summary>
     public static string ReflectionModeLabel(string name) =>
         Markup.Escape(name.PadRight(14)) + Theme.DimMarkup(Skills.ReflectionMode.Describe(name));
 
@@ -9408,7 +9408,7 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>A <c>Reflection confirm mode</c> choice and its hint (2026-10-12), the cooldown mode's shape. Pinned.</summary>
+    /// <summary>A <c>Reflection › Confirm mode</c> choice and its hint (2026-10-12), the cooldown mode's shape. Pinned.</summary>
     public static string ReflectionConfirmModeLabel(string name) =>
         Markup.Escape(name.PadRight(6)) + Theme.DimMarkup(Skills.ReflectionConfirmMode.Describe(name));   // fourteen until the confirm- prefix went (2026-10-13)
 

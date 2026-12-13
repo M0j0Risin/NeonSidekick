@@ -337,4 +337,56 @@ public sealed class HfSearchTests
         Assert.Contains("trendingScore", HfSearch.Expand);
         Assert.Contains("expand%5B%5D=trendingScore", HfSearch.ServerQuery(HfQuery.Empty, "downloads", true).AbsoluteUri);
     }
+
+    /// <summary>
+    /// The drafter kinds (2026-12-12, the user's ask: DFlash as opposed to MTP): each word keeps repos with that kind's file or the kind as a
+    /// word of the name; <c>mtp</c> keeps built-in heads and an <c>MTP/</c> folder; several need all; <c>-dflash</c> leaves them out;
+    /// <c>"dflash"</c> stays an id word; none is sent to the server.
+    /// </summary>
+    [Fact]
+    public void DraftKinds_FilterByTheDraftersKind_LocallyOnly()
+    {
+        var dflashFile = HfTestData.Repo("a/Qwen-27B-GGUF", [new HfFile("Qwen-Q4_K_M.gguf", 1), new HfFile("dflash-Qwen.gguf", 1)]);
+        var dflashName = HfTestData.Repo("b/Qwen-27B-DFlash-GGUF", [new HfFile("Qwen-Q4_K_M.gguf", 1)]);
+        var versioned = HfTestData.Repo("c/Qwen-27B-MTP-DFlash2", [new HfFile("Qwen-Q4_K_M.gguf", 1)]);
+        var builtIn = HfTestData.Repo("d/Qwen-27B-MTP-GGUF", [new HfFile("Qwen-Q4_K_M.gguf", 1)]);
+        var folder = HfTestData.Repo("e/Qwen-27B-GGUF", [new HfFile("Qwen-Q4_K_M.gguf", 1), new HfFile("MTP/Qwen-mtp.gguf", 1)]);
+        var none = HfTestData.Repo("f/Qwen-27B-GGUF", [new HfFile("Qwen-Q4_K_M.gguf", 1)]);
+
+        Assert.Equal(["dflash"], dflashFile.DraftKinds);
+        Assert.Equal(["mtp", "dflash"], versioned.DraftKinds);
+        Assert.Equal(["mtp"], builtIn.DraftKinds);
+        Assert.Equal(["mtp"], folder.DraftKinds);
+        Assert.Empty(none.DraftKinds);
+        Assert.True(dflashName.Drafter);   // a kind is a drafter: "drafter dflash" reads as "dflash"
+
+        var dflash = HfSearch.Parse("dflash");
+        Assert.Equal(["dflash"], dflash.DraftKinds);
+        Assert.Empty(dflash.Words);
+        Assert.True(HfSearch.Matches(dflash, dflashFile));
+        Assert.True(HfSearch.Matches(dflash, dflashName));
+        Assert.True(HfSearch.Matches(dflash, versioned));
+        Assert.False(HfSearch.Matches(dflash, builtIn));
+        Assert.False(HfSearch.Matches(HfSearch.Parse("mtp"), dflashFile));
+        Assert.True(HfSearch.Matches(HfSearch.Parse("mtp"), builtIn));
+        Assert.True(HfSearch.Matches(HfSearch.Parse("mtp"), folder));
+        Assert.True(HfSearch.Matches(HfSearch.Parse("dflash mtp"), versioned));
+        Assert.False(HfSearch.Matches(HfSearch.Parse("dflash mtp"), dflashFile));
+        Assert.True(HfSearch.Matches(HfSearch.Parse("drafter dflash"), dflashName));
+
+        var notDflash = HfSearch.Parse("-dflash");
+        Assert.Equal(["dflash"], notDflash.ExcludedDraftKinds);
+        Assert.Empty(notDflash.Excludes);
+        Assert.False(HfSearch.Matches(notDflash, dflashFile));
+        Assert.True(HfSearch.Matches(notDflash, builtIn));
+
+        var quoted = HfSearch.Parse("\"dflash\"");
+        Assert.Equal(["dflash"], quoted.Words);
+        Assert.Empty(quoted.DraftKinds);
+
+        Assert.True(dflash.AppliesLocally);
+        Assert.Equal(HfSearch.ServerKey(HfSearch.Parse("qwen drafter")), HfSearch.ServerKey(HfSearch.Parse("qwen dflash")));
+        Assert.DoesNotContain("dflash", HfSearch.ServerQuery(HfSearch.Parse("qwen dflash"), "downloads", true).AbsoluteUri);
+        Assert.Equal("words qwen · ⚡ dflash · not mtp", HfSearch.Reading(HfSearch.Parse("qwen dflash -mtp")));
+    }
 }

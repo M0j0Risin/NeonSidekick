@@ -472,6 +472,168 @@ public static class CustomCommandEditor
         }
     }
 
+    /// <summary>
+    /// A command's <c>arguments</c> and <c>argument-hint</c> set to <paramref name="arguments"/> (2026-12-12, the user's ask: the <c>/commands</c>
+    /// argument editor), the rest of the file kept byte for byte (<see cref="SplicedFile"/>): read as the other acts check a file (missing, a
+    /// link, over <see cref="CustomCommandFile.MaxBytes"/>), decoded with its codec (<see cref="TextFile.Decode"/>) and written back in it, its
+    /// mark and line endings kept, through the one replace (<see cref="WorkingDirectory.WriteAtomically(string, byte[], bool)"/>). A frontmatter
+    /// that doesn't read is refused, never guessed at, as is a text the file's code page can't hold.
+    /// </summary>
+    public static CustomCommandEditResult SetArguments(CustomCommandRoots roots, CustomCommandScope scope, string file, IReadOnlyList<CommandArgument> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(roots);
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(arguments);
+        string root = roots.Of(scope);
+        string name = NameOf(root, file);
+        if (Refusal(root, scope, file, name) is { } refused)
+        {
+            return refused;
+        }
+
+        try
+        {
+            if (RegularFiles.ReadAtMost(Path.GetFullPath(file), CustomCommandFile.MaxBytes) is not { } bytes)
+            {
+                return new CustomCommandEditResult(CustomCommandEditOutcome.TooLarge, name, scope, file);
+            }
+
+            string text = TextFile.Decode(bytes, out var codec);
+            if (SplicedFile(text, arguments) is not { } spliced)
+            {
+                return new CustomCommandEditResult(CustomCommandEditOutcome.Failed, name, scope, file, CustomCommandText.FixFrontmatterFirst);
+            }
+
+            if (codec.Encode(spliced) is not { } encoded)
+            {
+                return new CustomCommandEditResult(CustomCommandEditOutcome.Failed, name, scope, file, CustomCommandText.ArgumentsCannotEncode);
+            }
+
+            if (encoded.Length > CustomCommandFile.MaxBytes)
+            {
+                return new CustomCommandEditResult(CustomCommandEditOutcome.TooLarge, name, scope, file);
+            }
+
+            if (!string.Equals(spliced, text, StringComparison.Ordinal))
+            {
+                WorkingDirectory.WriteAtomically(Path.GetFullPath(file), encoded);
+            }
+
+            return new CustomCommandEditResult(CustomCommandEditOutcome.Saved, name, scope, file);
+        }
+        catch (Exception ex) when (IsFileFailure(ex))
+        {
+            return new CustomCommandEditResult(CustomCommandEditOutcome.Failed, name, scope, file, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> (a whole command file, decoded) with only its <c>argument-hint</c> and <c>arguments</c> lines rewritten for
+    /// <paramref name="arguments"/> (2026-12-12): each entry there replaced in place by one line (a <c>- item</c> list's lines going, the blank lines
+    /// and indented <c># comments</c> it took written back after it); a missing key beside its partner, the hint first (after the hint, before
+    /// <c>arguments</c>), else after <c>description</c>, else before the closing fence; with no frontmatter a new block on top; an empty list
+    /// removes both. Every other line keeps its text and order, the file's line ending and a leading mark kept. Null for a frontmatter that
+    /// doesn't read or has no closing fence. Pure.
+    /// </summary>
+    public static string? SplicedFile(string text, IReadOnlyList<CommandArgument> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(arguments);
+        string nl = WorkingDirectory.DetectLineEnding(text);
+        string mark = text.StartsWith('\uFEFF') ? "\uFEFF" : "";
+        string folded = text[mark.Length..].Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        string[] lines = folded.Split('\n');
+        string? hint = CommandArguments.Hint(arguments);
+        string? hintLine = hint is null ? null : CustomCommandFile.ArgumentHintKey + ": " + HintValue(hint);
+        string? argumentsLine = arguments.Count == 0 ? null : CustomCommandFile.ArgumentsKey + ": [" + string.Join(", ", arguments.Select(a => a.Name)) + "]";
+        if (lines[0].TrimEnd() != Skills.SkillFrontmatter.Fence)
+        {
+            if (hintLine is null || argumentsLine is null)
+            {
+                return text;   // nothing to write and no block to take it from
+            }
+
+            return mark + string.Join(nl, [Skills.SkillFrontmatter.Fence, hintLine, argumentsLine, Skills.SkillFrontmatter.Fence, .. lines]);
+        }
+
+        int close = Array.FindIndex(lines, 1, l => l.TrimEnd() is "---" or "...");
+        if (close < 0 || !Skills.SkillFrontmatter.TryReadBlock(lines, close, out var entries, out _))
+        {
+            return null;
+        }
+
+        bool IsKey(Skills.SkillFrontmatter.Entry e, string key) => e.Key.Equals(key, StringComparison.OrdinalIgnoreCase);
+        var hintEntries = entries.Where(e => IsKey(e, CustomCommandFile.ArgumentHintKey)).ToList();
+        var argumentEntries = entries.Where(e => IsKey(e, CustomCommandFile.ArgumentsKey)).ToList();
+        var description = entries.FirstOrDefault(e => IsKey(e, CustomCommandFile.DescriptionKey));
+
+        // What replaces each entry of the two keys (its first line; a repeat goes), and what goes in before a line.
+        var replaced = new Dictionary<int, (int End, string? Line)>();
+        var before = new Dictionary<int, List<string>>();
+        void Insert(int at, string line) => (before.TryGetValue(at, out var list) ? list : before[at] = []).Add(line);
+        foreach (var entry in hintEntries.Concat(argumentEntries))
+        {
+            string? line = entry == hintEntries.FirstOrDefault() ? hintLine : entry == argumentEntries.FirstOrDefault() ? argumentsLine : null;
+            replaced[entry.Start] = (entry.End, line);
+        }
+
+        if (hintEntries.Count == 0 && hintLine is not null)
+        {
+            if (argumentEntries.Count > 0)
+            {
+                Insert(argumentEntries[0].Start, hintLine);
+            }
+            else
+            {
+                Insert(description is null ? close : description.End, hintLine);
+            }
+        }
+
+        bool argumentsAfterHint = argumentEntries.Count == 0 && argumentsLine is not null && hintEntries.Count > 0;
+        if (argumentEntries.Count == 0 && argumentsLine is not null && !argumentsAfterHint)
+        {
+            Insert(description is null ? close : description.End, argumentsLine);
+        }
+
+        var output = new List<string>(lines.Length + 2);
+        for (int i = 0; i < lines.Length;)
+        {
+            if (before.TryGetValue(i, out var inserted))
+            {
+                output.AddRange(inserted);
+            }
+
+            if (!replaced.TryGetValue(i, out var swap))
+            {
+                output.Add(lines[i]);
+                i++;
+                continue;
+            }
+
+            if (swap.Line is not null)
+            {
+                output.Add(swap.Line);
+            }
+
+            if (argumentsAfterHint && i == hintEntries[0].Start)
+            {
+                output.Add(argumentsLine!);   // beside its partner, right after the hint
+            }
+
+            // The entry's own lines past its first go; the blank lines and indented comments it took are written back.
+            output.AddRange(lines[(i + 1)..swap.End].Where(l => l.Trim().Length == 0 || l.TrimStart().StartsWith('#')));
+            i = swap.End;
+        }
+
+        return mark + string.Join(nl, output);
+    }
+
+    /// <summary>A hint as a frontmatter value: plain, as Claude's docs write hints, or double-quoted when the reader wouldn't read it back as written.</summary>
+    private static string HintValue(string hint) =>
+        string.Equals(Skills.SkillFrontmatter.Unquote(hint), hint, StringComparison.Ordinal) && !hint.Contains(": ", StringComparison.Ordinal)
+            ? hint
+            : "\"" + hint.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
+
     /// <summary>The command name <paramref name="file"/> has under <paramref name="root"/> (its raw name when it's no valid one).</summary>
     public static string NameOf(string root, string file)
     {

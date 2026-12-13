@@ -7,7 +7,7 @@ using NeonSidekick.Skills;
 
 namespace NeonSidekick.App;
 
-// ── Reflection profile (2026-12-11, the user's ask): where a reflection runs ─────────────────────────────────
+// ── Reflection › Profile (2026-12-11, the user's ask): where a reflection runs ─────────────────────────────────
 
 internal sealed partial class ChatScreen
 {
@@ -31,7 +31,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// One reflection's run (2026-12-11), on the pool under <see cref="LlmSession.StartLearning"/>: the assistant and conversation id it asks
     /// through, then <paramref name="learn"/> over them. This profile: the chat's own assistant, or on the Claude Code server a private process of
-    /// its own (<see cref="LlmSession.CreateSideAssistant"/>), so its tools are offered there. A Reflection profile: a link made for this one
+    /// its own (<see cref="LlmSession.CreateSideAssistant"/>), so its tools are offered there. A Reflection › Profile: a link made for this one
     /// reflection as an advisor's is (<see cref="LlmSession.LinkAsync(AppSettingsData, BotEmbeddedMode, ExtraOwner, CancellationToken, bool, bool)"/>,
     /// sharing a running embedded model, the loaded model on the chat's own local server, a private process on Claude Code) and disposed at its end.
     /// A skip or a failed link answers <see cref="SkillLearnOutcome.Failed"/> with the reason, never a fallback to the chat's model. Never faults.

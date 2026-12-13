@@ -61,7 +61,8 @@ public static class HfReport
         var words = new List<string>();
         if (repo.Drafter)
         {
-            words.Add("drafter");
+            // The kinds beside it (2026-12-12, the user's ask): drafter (mtp, dflash).
+            words.Add(repo.DraftKinds.Count > 0 ? "drafter (" + string.Join(", ", repo.DraftKinds) + ")" : "drafter");
         }
 
         if (repo.Vision)
@@ -109,9 +110,19 @@ public static class HfReport
 
         first.Add(HfText.LicenseWords(repo, UntrustedText.OneLine));
         var second = new List<string>();
+        if (repo.NamedParams is { } named && repo.Params is { } read)
+        {
+            second.Add(HfText.ParamsPart(read, fromName: false, named));   // 2026-12-12, the user's ask: the column keeps the file's count
+        }
+
         if (HfQuants.Range(repo.Quants) is { Length: > 0 } range)
         {
             second.Add(HfText.QuantsPart(range));
+        }
+
+        if (repo.DraftKinds.Count > 0)
+        {
+            second.Add(HfText.DraftKindsPart(repo.DraftKinds));   // 2026-12-12, the user's ask: which drafters, not only ⚡
         }
 
         if (local.InCatalog(repo))
@@ -237,7 +248,7 @@ public static class HfReport
 
         if (repo.Params is { } p)
         {
-            head.Add(HfText.ParamsPart(p, repo.ParamsFromName));
+            head.Add(HfText.ParamsPart(p, repo.ParamsFromName, repo.NamedParams));
         }
 
         if (repo.ActiveParams is { } a)

@@ -218,7 +218,7 @@ public class NeonHelpTests
         Assert.Equal("/settings › Client › Chat › Profile", HelpLocation.Of(SettingsField.Profile).Path);   // General's until later on 2026-10-10
         Assert.Equal("/settings › Agents › Botchat › Botchat camera", HelpLocation.Of(SettingsField.BotChatCamera).Path);   // under Agents since 2026-12-12; a root tab from 2026-12-07 (› Client › Botchat until then)
         Assert.Equal("/settings › Agents › Advisors › Advisor list", HelpLocation.Of(SettingsField.AdvisorList).Path);   // under the Agents group since 2026-12-06 (a plain tab, naming no menu, until then)
-        Assert.Equal("/skills › Reflection › Reflection auto-run", HelpLocation.Of(SettingsField.ReflectionAutoLearn).Path);   // /tools › Core › Skills from 2026-11-30 to 2026-12-02 (the user's ask: back)
+        Assert.Equal("/skills › Reflection › Auto-run", HelpLocation.Of(SettingsField.ReflectionAutoLearn).Path);   // /tools › Core › Skills from 2026-11-30 to 2026-12-02 (the user's ask: back)
         Assert.Equal("/tools › Core › Skills › Skill editor", HelpLocation.Of(SettingsField.SkillEditor).Path);
         Assert.Equal("/tools › Core › Skills › Agent skills", HelpLocation.Of(SettingsField.AgentSkills).Path);   // /skills › Options until 2026-11-30
         Assert.Equal("/skills › Reflection", HelpLocation.Of(SettingsField.ReflectionMinToolCalls).Pane + HelpText.PathSeparator + HelpLocation.Of(SettingsField.ReflectionMinToolCalls).Tab);

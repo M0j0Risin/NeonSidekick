@@ -22,7 +22,7 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
         {
           "type": "object",
           "properties": {
-            "query": { "type": "string", "description": "Words in the repo id, plus any of: catalog (in this app's embedded catalog), installed (installed here), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a context (128k+), open (an open license), gated, @owner, -word to leave out, \"quoted\" for a plain word. Empty for the most downloaded repos." },
+            "query": { "type": "string", "description": "Words in the repo id, plus any of: catalog (in this app's embedded catalog), installed (installed here), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a drafter kind (mtp, dflash, eagle3, dspark), a context (128k+), open (an open license), gated, @owner, -word to leave out, \"quoted\" for a plain word. Empty for the most downloaded repos." },
             "sort": { "type": "string", "enum": ["downloads", "trending", "likes", "new", "updated", "repo", "model"], "description": "The order (repo is A→Z by owner/name, model A→Z by the name after the slash); downloads when left out." },
             "all": { "type": "boolean", "description": "true lists every model, not only GGUF chat models." }
           }

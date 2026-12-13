@@ -1674,11 +1674,11 @@ public sealed class AppSettingsData
     public bool ProjectFile { get; set; } = true;
 
     /// <summary>
-    /// Whether a turn that was work — <c>Reflection tool-call threshold</c> (4) or more of the model's own tool calls, or an error it
+    /// Whether a turn that was work — <c>Reflection › Tool-call threshold</c> (4) or more of the model's own tool calls, or an error it
     /// recovered from (<c>Skills.SkillLearner.ShouldLearn</c>) — is followed by a background
     /// reflection that writes or improves a skill (2026-09-17, the user's call). No effect while
     /// <see cref="AgentSkills"/> or <see cref="LlmOfferTools"/> is off; <c>/learn</c> runs the reflection
-    /// whatever this says. Read at each turn's end, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19; <c>/tools</c> › Core › Skills from 2026-11-30 until 2026-12-02, the user's ask), the first row of When it runs, labeled <c>Reflection auto-run</c> since 2026-11-28 (the user's call: off, <c>/learn</c> still runs one; <c>Reflection (auto-learn)</c> until then, <c>Skills auto learn</c> until 2026-09-17; the key followed later that day). No variable.
+    /// whatever this says. Read at each turn's end, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19; <c>/tools</c> › Core › Skills from 2026-11-30 until 2026-12-02, the user's ask), the first row of When it runs, labeled <c>Reflection › Auto-run</c> since 2026-11-28 (the user's call: off, <c>/learn</c> still runs one; <c>Reflection (auto-learn)</c> until then, <c>Skills auto learn</c> until 2026-09-17; the key followed later that day). No variable.
     /// </summary>
     public bool ReflectionAutoLearn { get; set; } = true;
 
@@ -1692,7 +1692,7 @@ public sealed class AppSettingsData
     /// (the session store's <c>reflections</c> table until then). <see cref="MinReflectionCooldownMinutes"/>
     /// to <see cref="MaxReflectionCooldownMinutes"/>, a value outside warned and replaced by the default,
     /// never clamped. Read at each reply's end, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19), When it runs'
-    /// third row since 2026-11-28 (after <c>Reflection max requests</c> until then), labeled <c>Reflection cooldown (min)</c>. No variable.
+    /// third row since 2026-11-28 (after <c>Reflection › Max requests</c> until then), labeled <c>Reflection › Cooldown (min)</c>. No variable.
     /// </summary>
     public int ReflectionCooldownMinutes { get; set; } = DefaultReflectionCooldownMinutes;
 
@@ -1705,7 +1705,7 @@ public sealed class AppSettingsData
     /// lesson reflects at once; <c>all-skills</c> holds every automatic reflection back while the
     /// cooldown runs. Under both, an error after a load of the skill just written lets the reflection through
     /// (later on 2026-10-02). Read at each reply's end, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19),
-    /// the row after <c>Reflection cooldown (min)</c> in When it runs, labeled <c>Reflection cooldown mode</c>. No variable.
+    /// the row after <c>Reflection › Cooldown (min)</c> in When it runs, labeled <c>Reflection › Cooldown mode</c>. No variable.
     /// </summary>
     public string ReflectionCooldownMode { get; set; } = Skills.ReflectionCooldownMode.Default;
 
@@ -1720,7 +1720,7 @@ public sealed class AppSettingsData
     /// turns, and <c>session_manager</c> is its third tool. Off = the reflection reads the
     /// conversation on screen alone. Nothing while <c>Session logging</c> is off. Read when a
     /// reflection is decided, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19), the last row of What it reads
-    /// since 2026-11-28, labeled <c>Reflection include sessions</c>. No variable.
+    /// since 2026-11-28, labeled <c>Reflection › Include sessions</c>. No variable.
     /// </summary>
     public bool ReflectionIncludesSessions { get; set; } = true;
 
@@ -1731,7 +1731,7 @@ public sealed class AppSettingsData
     /// queued behind it — is done; the cancelled requests' tokens are spent. Off = the reflection
     /// runs on beside the turn, as before (a server with parallel slots loses nothing to it). Read
     /// at each turn's start, no reconnect; the Reflection tab of <c>/skills</c>, the last row of When it runs since
-    /// 2026-11-28, labeled <c>Reflection yield to turns</c>. No variable.
+    /// 2026-11-28, labeled <c>Reflection › Yield to turns</c>. No variable.
     /// </summary>
     public bool ReflectionYieldsToTurns { get; set; } = true;
 
@@ -1741,7 +1741,7 @@ public sealed class AppSettingsData
     /// the main chat always may; a background pass rewriting a skill's data only when asked). On = the
     /// reflection is offered them too, and a file written ends its pass as a SKILL.md write does. Off (the
     /// default for now) = the reflection writes the SKILL.md alone. Read when a reflection is decided, no
-    /// reconnect; the Reflection tab of <c>/skills</c>, the third row of What it may change, labeled <c>Reflection edit supporting files</c>. No variable.
+    /// reconnect; the Reflection tab of <c>/skills</c>, the third row of What it may change, labeled <c>Reflection › Edit supporting files</c>. No variable.
     /// </summary>
     public bool ReflectionEditsSupportingFiles { get; set; }
 
@@ -1750,16 +1750,16 @@ public sealed class AppSettingsData
     /// <c>none</c> (it never asks), <c>all</c> (a new skill and an edit; the default since 2026-11-28, the user's call), <c>new</c> (a new
     /// skill only; the default from 2026-10-18, <c>none</c> until then; a profile keeps the word it saved), <c>edit</c> (an update or a supporting file only). An ask is a Keep / View / Discard pane at the idle line while the
     /// reflection waits; without the pane the write is declined. Read when a reflection is decided, no reconnect; the Reflection tab of
-    /// <c>/skills</c>, the second row of What it may change, labeled <c>Reflection confirm mode</c>. No variable.
+    /// <c>/skills</c>, the second row of What it may change, labeled <c>Reflection › Confirm mode</c>. No variable.
     /// </summary>
     public string ReflectionConfirmMode { get; set; } = Skills.ReflectionConfirmMode.Default;
 
     /// <summary>
     /// What a reflection may write (<c>Skills.ReflectionMode</c>, 2026-10-16, the user's ask and words): <c>create-update</c> (the default,
     /// a reflection as it always was: a new skill or an improvement to one that exists) or <c>update-only</c> (only an improvement to a
-    /// skill that exists, its supporting files too under <c>Reflection edit supporting files</c>; never a new one, and with no skill it
+    /// skill that exists, its supporting files too under <c>Reflection › Edit supporting files</c>; never a new one, and with no skill it
     /// could update no reflection is started). Read when a reflection is decided, no reconnect; the Reflection tab of <c>/skills</c>, the
-    /// first row of What it may change, labeled <c>Reflection writes</c> since 2026-11-28 (the user's call: "mode" said nothing beside the
+    /// first row of What it may change, labeled <c>Reflection › Writes</c> since 2026-11-28 (the user's call: "mode" said nothing beside the
     /// confirm and cooldown modes; <c>Reflection mode</c>, the user's name, from 2026-10-16). No variable.
     /// </summary>
     public string ReflectionMode { get; set; } = Skills.ReflectionMode.Default;
@@ -1770,7 +1770,7 @@ public sealed class AppSettingsData
     /// cap, never <see cref="LlmMaxToolIterations"/>, the turn's). <see cref="MinReflectionMaxRequests"/>
     /// to <see cref="MaxReflectionMaxRequests"/>, a value outside warned and replaced by the default,
     /// never clamped. Read when a reflection starts, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19), the second row of Effort
-    /// since 2026-11-28, labeled <c>Reflection max requests</c> (2026-09-17, the user's call; a constant until then). No variable.
+    /// since 2026-11-28, labeled <c>Reflection › Max requests</c> (2026-09-17, the user's call; a constant until then). No variable.
     /// </summary>
     public int ReflectionMaxRequests { get; set; } = DefaultReflectionMaxRequests;
 
@@ -1785,7 +1785,7 @@ public sealed class AppSettingsData
     /// make a task worth a skill (<c>Skills.ReflectionMinToolCalls</c>; the other door, an error recovered
     /// from, is not a setting — one recovered error is the lesson). <see cref="MinReflectionMinToolCalls"/>
     /// to <see cref="MaxReflectionMinToolCalls"/>, a value outside warned and replaced by the default,
-    /// never clamped. Read at each reply's end, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19), the second row of When it runs since 2026-11-28, labeled <c>Reflection tool-call threshold</c> (<c>Reflection min tool calls</c> until then: "min" read as minutes beside the cooldown) (2026-09-17). No variable.
+    /// never clamped. Read at each reply's end, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19), the second row of When it runs since 2026-11-28, labeled <c>Reflection › Tool-call threshold</c> (<c>Reflection min tool calls</c> until then: "min" read as minutes beside the cooldown) (2026-09-17). No variable.
     /// </summary>
     public int ReflectionMinToolCalls { get; set; } = DefaultReflectionMinToolCalls;
 

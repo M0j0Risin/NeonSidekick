@@ -253,7 +253,14 @@ internal sealed class ToolsMenu
     /// </summary>
     public Action<string>? RunTyped { get; set; }
 
-    public async Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SettingsField? at = null)
+    public Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SettingsField? at = null) =>
+        ShowCoreAsync(cancellationToken, reply, at, open: false);
+
+    /// <summary>
+    /// The pane, landed on <paramref name="at"/>'s row when given; with <paramref name="open"/> (2026-12-12, <c>/comfy offered</c>) that row's
+    /// Enter runs at once, through the loop's own path, so its page is the first thing shown and Esc from it leaves the pane on the row.
+    /// </summary>
+    private async Task<SettingsChanges> ShowCoreAsync(CancellationToken cancellationToken, ReplyRun reply, SettingsField? at, bool open)
     {
         var changes = SettingsChanges.None;
         ClosedOn = null;
@@ -273,11 +280,13 @@ internal sealed class ToolsMenu
         IReadOnlyList<int>? subs = null;   // each group's menu on show (2026-10-10)
         Opened?.Invoke();
         ToolsFacts? kept = null;   // the last facts, reused after a filter keystroke and the reply-ended redraw (2026-12-02): nothing they show changed
+        SettingsField? openFirst = null;   // the row whose Enter runs before the first pick (OpenAsync)
         if (at is { } landing && ToolsText.TabAndSubOf(landing) is { } place)
         {
             tab = place.Tab;
             cursor = place.Row;
             subs = WithSub(null, place.Tab, place.Sub);
+            openFirst = open ? landing : null;
         }
         _menu.Root = ToolsText.Label;
         // The reply under the settings rows edited here (2026-11-22): the Advisor list's Switch to profile is refused under it.
@@ -297,6 +306,28 @@ internal sealed class ToolsMenu
                 if (cursor < 0)
                 {
                     cursor = ToolsText.FirstToolRow(offered);
+                }
+
+                if (openFirst is { } opened)
+                {
+                    // OpenAsync (2026-12-12): the landed row's Enter, as a pick of it runs below, then the pane on that row.
+                    openFirst = null;
+                    _menu.Root = ToolsText.IsGroupTab(tab) ? GroupCrumb(tab) : ToolsText.Label;
+                    try
+                    {
+                        changes |= await RowAsync(opened, false, saved, page, cursor, reply.Running, cancellationToken).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        _menu.Root = ToolsText.Label;
+                    }
+
+                    if (_menu.TakeProfileSwitched())
+                    {
+                        return changes | SettingsChanges.Profile;
+                    }
+
+                    continue;
                 }
 
                 if (await _pane.PickAsync(page, cursor, cancellationToken, stale: reply.Stale).ConfigureAwait(false) is not { } pick)
@@ -631,5 +662,25 @@ internal sealed class ToolsMenu
         }
 
         return await ShowAsync(cancellationToken, reply, field).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// An opening (2026-12-12, the user's ask: <c>/comfy offered</c> opens the workflow manager): the pane landed on <paramref name="field"/>'s
+    /// row with its Enter run at once, so the row's page is shown first; Esc from it leaves the pane on the row, its value read again, and a second
+    /// Esc closes it. Without the pane, <see cref="LandingLines"/>, as <see cref="LandAsync"/>.
+    /// </summary>
+    public async Task<SettingsChanges> OpenAsync(SettingsField field, CancellationToken cancellationToken, ReplyRun reply = default)
+    {
+        if (!_pane.Enabled)
+        {
+            foreach (var line in LandingLines(field, _settings.Current, _settings.ProfileDirectory, _menu.SessionAllows?.SessionOnly()))
+            {
+                _transcript.Notice(line);
+            }
+
+            return SettingsChanges.None;
+        }
+
+        return await ShowCoreAsync(cancellationToken, reply, field, open: true).ConfigureAwait(false);
     }
 }

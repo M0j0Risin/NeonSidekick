@@ -233,4 +233,63 @@ public sealed class HfQuantsTests
         Assert.Equal("Q8_0", set.Quants[0].Label);   // the list's own order: the exact byte first
         Assert.Equal("Q2_K–Q8_0", HfQuants.Range(set));
     }
+
+    /// <summary>
+    /// A folder with no quant label in its name holds quants as the top level does (2026-12-12, the user's find: nerkyor's <c>GGUF/</c>); one
+    /// named after another quant still files the GGUF under the rest, and a split quant folder stays one quant.
+    /// </summary>
+    [Fact]
+    public void Group_APlainFolder_HoldsQuants_AnotherQuantsFolderDoesNot()
+    {
+        var set = HfQuants.Group(
+        [
+            new HfFile("GGUF/X-Q6_K-MTP.gguf", 22),
+            new HfFile("gguf/X-Q8_0.gguf", 28),
+            new HfFile("Q4_K_M/X-Q8_0.gguf", 28),
+            new HfFile("BF16/X-BF16-00001-of-00002.gguf", 30),
+            new HfFile("BF16/X-BF16-00002-of-00002.gguf", 24),
+        ]);
+        Assert.Equal(["Q6_K", "Q8_0", "BF16"], set.Quants.Select(q => q.Label));
+        Assert.All(set.Quants, q => Assert.False(q.Custom));
+        Assert.Equal("BF16/ (2 parts)", set.Quants[2].Shown);
+        Assert.Equal(["Q4_K_M/X-Q8_0.gguf"], set.Other.Select(f => f.Path));
+    }
+
+    /// <summary>
+    /// A GGUF with no known label is a quant of its own (2026-12-12, the user's find: <c>Q2LynnStyle</c>): labeled from its first quant-like
+    /// word, sized and sorted as any, never a range end while a label has bits, never offered by the completion; side files go where they went.
+    /// </summary>
+    [Fact]
+    public void Group_ACustomQuantName_IsAQuantOfItsOwn()
+    {
+        Assert.Equal("Q2LynnStyle-MTP", HfQuants.CustomLabel("GGUF/Qwen3.8-27B-Coder390-EfficientThink-Q2LynnStyle-MTP.gguf"));
+        Assert.Equal("Q4LynnStyle-Q8MTP", HfQuants.CustomLabel("GGUF/Qwen3.8-27B-Coder390-Q4LynnStyle-Q8MTP.gguf"));
+        Assert.Equal("my-model", HfQuants.CustomLabel("my-model.gguf"));
+
+        var set = HfQuants.Group(
+        [
+            new HfFile("GGUF/X-EfficientThink-Q2LynnStyle-MTP.gguf", 11),
+            new HfFile("GGUF/X-Q4LynnStyle-Q8MTP.gguf", 17),
+            new HfFile("GGUF/X-Q6_K-MTP.gguf", 22),
+            new HfFile("GGUF/X-Q8_0-MTP.gguf", 28),
+            new HfFile("mmproj-X-F16.gguf", 1),
+            new HfFile("mtp-X.gguf", 1),
+            new HfFile("imatrix.gguf", 1),
+            new HfFile("X.ninfer", 5),
+        ]);
+        Assert.Equal(["Q2LynnStyle-MTP", "Q4LynnStyle-Q8MTP", "Q6_K", "Q8_0"], set.Quants.Select(q => q.Label));
+        Assert.Equal([true, true, false, false], set.Quants.Select(q => q.Custom));
+        Assert.Equal(11, set.Quants[0].Bytes);
+        Assert.Single(set.Mmproj);
+        Assert.Single(set.Drafters);
+        Assert.Equal(["imatrix.gguf", "X.ninfer"], set.Other.Select(f => f.Path));
+        Assert.Equal("Q6_K–Q8_0", HfQuants.Range(set));
+        Assert.Equal(["K", "0"], HfQuants.Families(set));
+
+        var repo = HfTestData.Repo("nerkyor/X-GGUF", files: [new HfFile("GGUF/X-Q2LynnStyle-MTP.gguf", 11), new HfFile("GGUF/X-Q6_K.gguf", 22)]);
+        Assert.Equal(["Q6_K"], HfQuants.Labels(repo));
+
+        // Customs alone: the range still says something.
+        Assert.Equal("Q2LynnStyle-MTP", HfQuants.Range(HfQuants.Group([new HfFile("X-Q2LynnStyle-MTP.gguf", 11)])));
+    }
 }

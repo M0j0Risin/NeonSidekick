@@ -261,7 +261,7 @@ public static partial class UsageText
             rows.AddRange(tally.AdvisorRuns.Select(run => (SubRowIndent + run.Name, OtherRunValue(run))));
         }
 
-        // Reflections on another profile's server or model (2026-12-11, Reflection profile): apart, the profile a row under them.
+        // Reflections on another profile's server or model (2026-12-11, Reflection › Profile): apart, the profile a row under them.
         if (tally.LearningApartRequests > 0)
         {
             rows.Add((LearningApartLabel, ApartValue(tally.LearningApartRequests, tally.LearningApart)));
@@ -368,7 +368,7 @@ public static partial class UsageText
     /// <summary>The Side runs row that says what the skill-learning reflections cost, shown only once one ran. Pinned.</summary>
     public const string LearningLabel = "Skill learning";
 
-    /// <summary>The apart row of the reflections run on another profile's server or model (2026-12-11, Reflection profile). Pinned.</summary>
+    /// <summary>The apart row of the reflections run on another profile's server or model (2026-12-11, Reflection › Profile). Pinned.</summary>
     public const string LearningApartLabel = "Reflection profile";
 
     /// <summary>

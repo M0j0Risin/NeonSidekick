@@ -1836,7 +1836,11 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>The input row's placeholder as plan mode stands.</summary>
-    private void SyncPlanChrome() => _pane.Placeholder = !_plan.Active ? InputPlaceholder : _plan.Talking ? PlanText.TalkingPlaceholder : PlanText.Placeholder;
+    private void SyncPlanChrome()
+    {
+        _pane.Placeholder = !_plan.Active ? InputPlaceholder : _plan.Talking ? PlanText.TalkingPlaceholder : PlanText.Placeholder;
+        _pane.PlaceholderTail = !_plan.Active ? PlaceholderPool : [];   // plan mode's ghosts have no tail (2026-12-12)
+    }
 
     /// <summary>Plan mode into the session row at once (an enter, a cancel, an approval), not only at the turn's end; nothing without a row.</summary>
     private void SavePlanState() => SaveSessionHistory();   // unloaded too (2026-11-16, the review's #109)

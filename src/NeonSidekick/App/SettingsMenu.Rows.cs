@@ -188,12 +188,12 @@ internal sealed partial class SettingsMenu
     /// /usage cleanup, the user's pick) Reflection reads When it runs, What it reads, Effort, What it may change; Learning, What it reads,
     /// Pace and What it may change until then. Since 2026-11-30 Sources starts at Global skills (Agent skills went to <c>/tools</c> › Core › Skills),
     /// and Project file has its own Project notes heading (it reads the notes whatever Agent skills says). When it runs started at the tool-call
-    /// threshold from 2026-11-30, while Reflection auto-run sat on <c>/tools</c>, and at Reflection auto-run again since 2026-12-02 (the user's ask). Pinned.
+    /// threshold from 2026-11-30, while Reflection › Auto-run sat on <c>/tools</c>, and at Reflection › Auto-run again since 2026-12-02 (the user's ask). Pinned.
     /// </summary>
     public static readonly IReadOnlyList<IReadOnlyList<(SettingsField First, string Title)>> SkillsMenuSections =
     [
         [(SettingsField.GlobalSkills, "Sources"), (SettingsField.ProjectFile, "Project notes"), (SettingsField.SkillCompactMode, "Prompt and mentions")],
-        [(SettingsField.ReflectionAutoLearn, "When it runs"), (SettingsField.ReflectionWindow, "What it reads"), (SettingsField.ReflectionProfile, "Where it runs"), (SettingsField.ReflectionReasoning, "Effort"), (SettingsField.ReflectionMode, "What it may change")],   // What it may change: Reflection writes, then the confirm mode (2026-10-12, the user's place; Reflection writes above it since 2026-10-16)
+        [(SettingsField.ReflectionAutoLearn, "When it runs"), (SettingsField.ReflectionWindow, "What it reads"), (SettingsField.ReflectionProfile, "Where it runs"), (SettingsField.ReflectionReasoning, "Effort"), (SettingsField.ReflectionMode, "What it may change")],   // What it may change: Reflection › Writes, then the confirm mode (2026-10-12, the user's place; Reflection › Writes above it since 2026-10-16)
     ];
 
     /// <summary>The section headings of <c>/mcp</c>' Options tab, indexed like <see cref="McpTabFields"/> (2026-10-10, the user's ask). Pinned.</summary>
@@ -383,6 +383,11 @@ internal sealed partial class SettingsMenu
         SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone,
         SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds,
         SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone,
+        // /skills › Reflection
+        SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode,
+        SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionProfile,
+        SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode,
+        SettingsField.ReflectionEditsSupportingFiles,
     ];
 
     /// <summary>
@@ -408,6 +413,15 @@ internal sealed partial class SettingsMenu
             foreach (var field in ToolsTabFields[menu])
             {
                 homes[field] = (ToolsText.MenuTitles[menu], ToolsTabFields[menu], menu < ToolsMenuSections.Count ? ToolsMenuSections[menu] : null);
+            }
+        }
+
+        // /skills' Options and Reflection (2026-12-12, the Reflection rows shortened): titled as their tabs, SkillsMenu.SettingsTabTitles.
+        for (int tab = 0; tab < SkillsTabFields.Count; tab++)
+        {
+            foreach (var field in SkillsTabFields[tab])
+            {
+                homes[field] = (SkillsMenu.SettingsTabTitles[tab], SkillsTabFields[tab], tab < SkillsMenuSections.Count ? SkillsMenuSections[tab] : null);
             }
         }
 

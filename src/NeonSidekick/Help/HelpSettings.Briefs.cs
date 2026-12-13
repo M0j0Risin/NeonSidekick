@@ -507,7 +507,7 @@ public static partial class HelpSettings
 
         // /skills › Reflection
         SettingsField.ReflectionAutoLearn => "Lets the app learn from your work: after enough tool calls, or a tool error the model recovered from, a background reflection writes or improves a skill. Off, /learn still does it when you ask.",
-        SettingsField.ReflectionReasoning => "The reasoning effort for reflections alone, or profile for the profile's own level (the Reflection profile's when one is set).",
+        SettingsField.ReflectionReasoning => "The reasoning effort for reflections alone, or profile for the profile's own level (Profile's when one is set).",
         SettingsField.ReflectionProfile => NeonSidekick.App.ReflectionProfile.Footer,
         SettingsField.ReflectionWindow => "The last turns a reflection reads (1–5): the latest in full, the earlier ones trimmed.",
         SettingsField.ReflectionMinToolCalls => "How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; /learn ignores it.",

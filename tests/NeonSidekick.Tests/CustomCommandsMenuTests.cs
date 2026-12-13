@@ -102,4 +102,54 @@ public class CustomCommandsMenuTests
         Assert.DoesNotContain("convert", CustomCommandsMenu.KeysNoSkills, StringComparison.Ordinal);   // 2026-11-29, #10: not offered without the skill seams
         Assert.DoesNotContain("convert", CustomCommandsMenu.Page(new CustomCommandScan([], [], []), "", 0, skills: false).Page.Tabs![0].SubTabs![0].Hint!, StringComparison.Ordinal);
     }
+
+    // ── The argument editor's pure parts (2026-12-12, the user's ask) ──────
+
+    [Fact]
+    public void TheArgumentRows_LineUp_AndMarkANameTheAppCantUse()
+    {
+        var rows = CustomCommandsMenu.ArgumentRows([new("subject", true, true), new("words", true), new("style", Quoted: true)]);
+        Assert.Equal(3, rows.Count);
+        Assert.StartsWith(Spectre.Console.Markup.Escape("1  subject  <\"subject\">  "), rows[0]);
+        Assert.Contains("required · quoted", rows[0]);
+        Assert.StartsWith(Spectre.Console.Markup.Escape("2  words    <words>      "), rows[1]);
+        Assert.Contains("optional · quoted", rows[2]);
+
+        var bad = CustomCommandsMenu.ArgumentRows([new("file-name"), new("style")]);
+        Assert.Contains("⚠ file-name", bad[0]);
+        Assert.Contains(CustomCommandText.NotANameRow, bad[0]);
+    }
+
+    [Fact]
+    public void TheArgumentBand_SaysTheWord_TheUses_TheQuoting_AndTheOrder()
+    {
+        IReadOnlyList<CommandArgument> list = [new("a"), new("b", Required: true, Quoted: true)];
+        const string Body = "Use $b and $b, not \\$b or $bb.";
+
+        Assert.Equal("$a gets the 1st word typed · not used in the body yet: add $a where it goes", CustomCommandsMenu.ArgumentBand("/r", list, 0, Body)!.Text);
+        Assert.Equal(
+            "$b gets the 2nd word typed · used 2× in the body\n" + CustomCommandText.QuotedBand("/r") + "\n" + CustomCommandText.OrderBand,
+            CustomCommandsMenu.ArgumentBand("/r", list, 1, Body)!.Text);
+        Assert.Equal(CustomCommandText.UnusableBand(1), CustomCommandsMenu.ArgumentBand("/r", [new("file-name"), new("b")], 0, Body)!.Text);
+        Assert.Null(CustomCommandsMenu.ArgumentBand("/r", list, 2, Body));
+        Assert.Equal("1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 101st", string.Join(' ', new[] { 1, 2, 3, 4, 11, 12, 13, 21, 22, 101 }.Select(CustomCommandText.Ordinal)));
+    }
+
+    [Fact]
+    public void TheArgumentsPage_TheUsage_TheOldHint_AndTheEmptyRow()
+    {
+        var page = CustomCommandsMenu.ArgumentsPage("/r", [new("subject", Required: true)], "free words", "Body", unsaved: true);
+        Assert.Equal("🪄 Commands › /r › Arguments ●", page.Title);
+        Assert.Equal("/r <subject>\n" + CustomCommandText.ArgumentsHintMismatch("free words"), page.Caption);
+        Assert.Equal(CustomCommandText.ArgumentsKeys, page.Hint);
+        Assert.True(page.Moves);
+        Assert.True(page.SpaceToggles);
+
+        var empty = CustomCommandsMenu.ArgumentsPage("/r", [], null, "Body", unsaved: false);
+        Assert.Equal("🪄 Commands › /r › Arguments", empty.Title);
+        Assert.Equal("/r", empty.Caption);
+        Assert.Equal(CustomCommandText.ArgumentsEmptyKeys, empty.Hint);
+        Assert.Contains(Spectre.Console.Markup.Escape(CustomCommandText.NoArgumentsRow("/r")), empty.Rows[0]);
+        Assert.False(empty.Moves);
+    }
 }

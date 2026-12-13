@@ -22,8 +22,9 @@ public class SkillsTextTests
     }
 
     /// <summary>
-    /// The dim notes on Core › Skills' Skill editor and Reflection auto-run rows (2026-11-30): who writes skills now. A switch above them
-    /// (Agent skills, Model › Offer tools for the editor) or a private chat holding learning back wins; no note for any other row.
+    /// The dim notes on Core › Skills' Skill editor and Reflection › Auto-run rows (2026-11-30): who writes skills now. A switch above them
+    /// (Agent skills, Model › Offer tools for the editor) or a private chat holding learning back wins; no note for any other row. The auto-run
+    /// keeps only those (2026-12-12, the user's ask): its plain-meaning notes are gone.
     /// </summary>
     [Fact]
     public void WhoWritesNote_SaysWhoWritesSkillsNow()
@@ -43,12 +44,9 @@ public class SkillsTextTests
         Assert.Contains("writes", writes);
         Assert.Contains("reads skills only", reads);
 
-        string asks = Note(SettingsField.ReflectionAutoLearn)!;
-        string unasked = Note(SettingsField.ReflectionAutoLearn, d => d.ReflectionConfirmMode = "none")!;
-        string learnOnly = Note(SettingsField.ReflectionAutoLearn, d => d.ReflectionAutoLearn = false)!;
-        Assert.Contains("asks first", asks);
-        Assert.Contains("without asking", unasked);
-        Assert.Contains("/learn", learnOnly);
+        Assert.Null(Note(SettingsField.ReflectionAutoLearn));
+        Assert.Null(Note(SettingsField.ReflectionAutoLearn, d => d.ReflectionConfirmMode = "none"));
+        Assert.Null(Note(SettingsField.ReflectionAutoLearn, d => d.ReflectionAutoLearn = false));
 
         // What wins, in order: Agent skills off, then Model › Offer tools off (the editor only), then held back while private.
         string skillsOff = Note(SettingsField.SkillEditor, d => d.AgentSkills = false)!;
@@ -56,10 +54,10 @@ public class SkillsTextTests
         Assert.Equal(skillsOff, Note(SettingsField.SkillEditor, d => { d.AgentSkills = false; d.LlmOfferTools = false; }, heldBack: true));
         string toolsOff = Note(SettingsField.SkillEditor, d => d.LlmOfferTools = false)!;
         Assert.NotEqual(skillsOff, toolsOff);
-        Assert.Equal(asks, Note(SettingsField.ReflectionAutoLearn, d => d.LlmOfferTools = false));   // reflection has its own editor
+        Assert.Null(Note(SettingsField.ReflectionAutoLearn, d => d.LlmOfferTools = false));   // reflection has its own editor
         string held = Note(SettingsField.SkillEditor, heldBack: true)!;
         Assert.Equal(held, Note(SettingsField.ReflectionAutoLearn, heldBack: true));
-        Assert.Equal(8, new[] { writes, reads, asks, unasked, learnOnly, skillsOff, toolsOff, held }.Distinct().Count());   // each case its own note
+        Assert.Equal(5, new[] { writes, reads, skillsOff, toolsOff, held }.Distinct().Count());   // each case its own note
     }
 
     [Fact]

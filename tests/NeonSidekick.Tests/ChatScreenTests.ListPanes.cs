@@ -52,18 +52,59 @@ public partial class ChatScreenTests
         OnThePaneOnly(output, "pane-notes.txt");
     }
 
+    /// <summary>The workflow manager's title: <i>Tools › Apps › ComfyUI › Workflows</i>.</summary>
+    private static string WorkflowManagerTitle =>
+        ToolsMenu.GroupCrumb(ToolsText.TabAndSubOf(SettingsField.ComfyWorkflowsOffered)!.Value.Tab) + " › " + SettingsMenu.QualifiedName(SettingsField.ComfyWorkflowsOffered);
+
+    /// <summary>
+    /// <c>/comfy offered</c> opens the workflow manager (2026-12-12, the user's ask: the list was "basically useless"): its title and the
+    /// workflow on the pane, Space hiding it there; Esc leaves the Tools pane on the row, and a second Esc closes it. No list is drawn.
+    /// </summary>
     [Fact]
-    public async Task ComfyOffered_IsOnThePane()
+    public async Task ComfyOffered_OpensTheWorkflowManager_EscBackToTheToolsPane()
     {
         ListPaneScreen();
         _settings.Update(d => { d.ComfyTools = true; d.ComfyWorkflowsOffered = ["pony-txt2img"]; });
         File.WriteAllText(Path.Combine(_settings.ProfileComfyDirectory, "pony-txt2img.json"), "{\"6\":{\"class_type\":\"CLIPTextEncode\",\"inputs\":{\"text\":\"{{prompt}}\"}}}");
+        PushLine("/comfy offered");
+        _console.Input.PushKey(Keys.Char(' '));   // pony-txt2img hidden: the manager opens on it
+        _console.Input.PushKey(Keys.Escape);      // the manager: the Tools pane on its row
+        _console.Input.PushKey(Keys.Escape);      // the Tools pane closes
+        PushLine("/exit");
 
-        string output = await RunListPaneAsync("/comfy offered");
+        string output = await RunAsync();
 
-        Assert.Contains("/comfy " + ChatScreen.ComfyOfferedWord, output);
-        OnThePaneOnly(output, "1 workflow offered to the model:");
-        OnThePaneOnly(output, "• pony-txt2img");
+        Assert.Contains(WorkflowManagerTitle, output);
+        Assert.Contains("pony-txt2img", output);
+        Assert.Contains(ToolsText.Label + " │ ", output);   // the Tools pane after the manager
+        Assert.DoesNotContain("1 workflow offered to the model:", output);
+        Assert.Equal([], _settings.Current.ComfyWorkflowsOffered);
+    }
+
+    /// <summary><c>/comfy offered</c> under a reply (2026-12-12): the workflow manager over it, the reply running on.</summary>
+    [Fact]
+    public async Task MidTurn_ComfyOffered_OpensTheWorkflowManager_TheReplyRunsOn()
+    {
+        _settings.Update(d => { d.ComfyTools = true; d.ComfyWorkflowsOffered = ["pony-txt2img"]; });
+        File.WriteAllText(Path.Combine(_settings.ProfileComfyDirectory, "pony-txt2img.json"), "{\"6\":{\"class_type\":\"CLIPTextEncode\",\"inputs\":{\"text\":\"{{prompt}}\"}}}");
+        MidTurnFixture(i =>
+        {
+            if (i == 1)
+            {
+                PushLine("/comfy offered");
+            }
+            else if (i == 2)
+            {
+                Scripted().Push(Keys.Escape, Keys.Escape);   // the manager, then the Tools pane
+            }
+        });
+
+        string output = await RunAsync();
+
+        Assert.Contains(WorkflowManagerTitle, output);
+        Assert.DoesNotContain(ChatScreen.MidTurnDeferredNotice("/comfy"), output);
+        Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
+        Assert.Single(_chat.Requests);
     }
 
     [Fact]   // every system since 2026-10-11, when /docker came to a Mac

@@ -1373,7 +1373,7 @@ internal sealed partial class HfMenu
 
         if (repo.Params is { } p)
         {
-            what.Add(HfText.ParamsPart(p, repo.ParamsFromName));
+            what.Add(HfText.ParamsPart(p, repo.ParamsFromName, repo.NamedParams));
         }
 
         if (repo.ActiveParams is { } a)
@@ -1384,6 +1384,11 @@ internal sealed partial class HfMenu
         if ((state.HeaderContext ?? repo.Context) is { } c)
         {
             what.Add(HfText.ContextPart(c));
+        }
+
+        if (repo.DraftKinds.Count > 0)
+        {
+            what.Add(HfText.DraftKindsPart(repo.DraftKinds));   // 2026-12-12, the user's ask
         }
 
         what.Add(HfText.LicenseWords(repo, UntrustedText.OneLine));

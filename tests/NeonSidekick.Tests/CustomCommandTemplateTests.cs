@@ -163,4 +163,19 @@ public class CustomCommandTemplateTests
         Assert.Equal("Send $name and $1; \\$other stays.", CustomCommandTemplate.Unescape("Send \\$name and \\$1; \\$other stays.", ["name"]));
         Assert.Equal("Send \\$name and $1", CustomCommandTemplate.Unescape("Send \\$name and \\$1"));
     }
+
+    /// <summary>
+    /// The argument editor's counts (2026-12-12): each declared name's live uses, the whole identifier read (<c>$subjects</c> is no use of
+    /// <c>subject</c>) and an escaped <c>\$subject</c> left out, as <see cref="CustomCommandTemplate.Expand"/> would fill them.
+    /// </summary>
+    [Fact]
+    public void NamedUses_CountsEachDeclaredNamesLiveUses()
+    {
+        var uses = CustomCommandTemplate.NamedUses("Write about $subject, then $subject again; \\$subject stays, $subjects is another, $style.", ["subject", "style", "mood", ""]);
+
+        Assert.Equal(2, uses["subject"]);
+        Assert.Equal(1, uses["style"]);
+        Assert.Equal(0, uses["mood"]);
+        Assert.False(uses.ContainsKey(""));
+    }
 }

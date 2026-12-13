@@ -12,7 +12,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The Claude Code support batch (2026-12-11, the user's asks): the plan's limits read off the stream into one store, the window the CLI
-/// reports, titles on haiku, private side loops with their tools, the Reflection profile's rules and its apart billing, and the
+/// reports, titles on haiku, private side loops with their tools, the Reflection › Profile's rules and its apart billing, and the
 /// <c>/botchat</c> helpers for a Claude Code bot with tools.
 /// </summary>
 public class ClaudeCodeSupportTests
@@ -257,7 +257,7 @@ public class ClaudeCodeSupportTests
         Assert.True(own.Client.Disposed);   // its process goes with it
     }
 
-    // ── the Reflection profile (Item #7) ────────────────────────────────────
+    // ── the Reflection › Profile (Item #7) ────────────────────────────────────
 
     private static readonly LlmEndpoint Embedded = new(EmbeddedLlm.EmbeddedEndpoint.BaseUrl, "gemma-a", "", "test");
     private static readonly LlmEndpoint Local = new(new Uri("http://localhost:1234/v1"), "qwen3", "", "test");
@@ -306,11 +306,11 @@ public class ClaudeCodeSupportTests
         Assert.Same(ada, target.Saved);
         var gone = ReflectionProfile.Decide("ghost", "neon", Read, Local);
         Assert.Equal(ReflectionProfile.MissingReason("ghost"), gone.Skip);
-        Assert.Equal("the Reflection profile ghost no longer exists", gone.Skip);
+        Assert.Equal("the Reflection › Profile ghost no longer exists", gone.Skip);
         var shares = ReflectionProfile.Decide("ada", "neon", _ => new AppSettingsData { LlmUrl = "embedded" }, Local);
         Assert.Equal("ada's server shares this PC's GPU with the chat", shares.Skip);
 
-        // Reflection reasoning profile reads the Reflection profile's level when one is set.
+        // Reflection › Reasoning profile reads the Reflection › Profile's level when one is set.
         var chat = new AppSettingsData { LlmReasoning = "high" };
         Assert.Equal(ReasoningEffort.Low, ReflectionReasoning.Resolve(chat, ada));
         Assert.Equal(ReasoningEffort.High, ReflectionReasoning.Resolve(chat));

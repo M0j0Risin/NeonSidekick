@@ -317,7 +317,7 @@ public static class ToolsText
 
     /// <summary>
     /// The Skills menu on <c>/tools</c> › Core (2026-11-30, the user's pick: who writes skills, all here): Agent skills and Skill editor under one heading
-    /// since 2026-12-02 (the user's ask), when Reflection auto-run went back to <c>/skills</c> › Reflection. Pinned.
+    /// since 2026-12-02 (the user's ask), when Reflection › Auto-run went back to <c>/skills</c> › Reflection. Pinned.
     /// </summary>
     public const string SkillsMenuTitle = "Skills";
 

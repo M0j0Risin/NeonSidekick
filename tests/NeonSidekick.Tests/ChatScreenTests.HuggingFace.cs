@@ -785,6 +785,54 @@ public partial class ChatScreenTests
         Assert.Contains(_http.Requests, r => r.Uri.AbsoluteUri.Contains("expand%5B%5D=trendingScore", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// The repo page's header names the name's size beside the file's count when the header runs well past it (2026-12-12, the user's ask): the
+    /// page's own read gives a 20B header for the 8B-named repo.
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_TheRepoPage_SaysTheNamesSize_WhenTheFilesCountRunsPastIt()
+    {
+        HfFixture(repoJson: HfTestData.RepoJson(HfRepoId, ["Qwen3-8B-Q4_K_M.gguf"], total: 20_000_000_000));
+        HfSteps(
+            (null, Line("/hf qwen")),
+            (HfRepoId + " ", Key(Keys.Enter)),
+            ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains("20B parameters (the name says 8B)", output);
+    }
+
+    /// <summary>
+    /// GGUFs under a plain <c>GGUF/</c> folder, one with the author's own quant name, show as quant rows with their sizes, never "No GGUF files
+    /// here" (2026-12-12, the user's find: nerkyor's <c>…-MTP-DFlash2</c>).
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_APlainFolder_AndACustomQuant_ShowAsQuants()
+    {
+        string repo = "{\"id\":\"" + HfRepoId + "\",\"downloads\":1200,\"likes\":30,\"cardData\":{\"license\":\"apache-2.0\"},\"siblings\":["
+            + "{\"rfilename\":\"GGUF/Qwen3-8B-Q2LynnStyle-MTP.gguf\",\"size\":3000000000},{\"rfilename\":\"GGUF/Qwen3-8B-Q6_K.gguf\",\"size\":6600000000},"
+            + "{\"rfilename\":\"README.md\",\"size\":2000}]}";
+        HfFixture(repoJson: repo);
+        HfSteps(
+            (null, Line("/hf qwen")),
+            (HfRepoId + " ", Key(Keys.Enter)),
+            ("Qwen3-8B-Q6_K.gguf", Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains("Q2LynnStyle-MTP", output);
+        Assert.Contains("Qwen3-8B-Q2LynnStyle-MTP.gguf", output);
+        Assert.Contains("3.0 GB", output);
+        Assert.DoesNotContain(HfText.NoGguf, output);
+    }
+
     /// <summary>A repo the loaded list gives no score: the band and the page leave the part out, never 0.</summary>
     [Fact]
     public async Task HuggingFace_NoScore_NoTrendingPart()

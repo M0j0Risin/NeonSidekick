@@ -469,19 +469,19 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 | Setting | What it does | Default |
 |---|---|---|
-| Reflection auto-run | After enough tool calls, or a recovered tool error, a background reflection writes or improves a skill; off, only `/learn` does. Loop passes (gap review, audit, Ralph, `/project-init`) never feed one. | on |
-| Reflection tool-call threshold | How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; `/learn` ignores it. | 4 |
-| Reflection cooldown (min) | How long automatic reflections wait after one wrote a skill (0–1440; 0 is off). | 5 |
-| Reflection cooldown mode | `last-written-skill`: only turns that used the skill just written wait. `all-skills`: every automatic reflection waits. | `last-written-skill` |
-| Reflection yield to turns | A message sent during a reflection pauses it, so the reply gets the server. Only when reflection runs on the chat's server. Off if your server handles parallel requests. | on |
-| Reflection window | Recent turns a reflection reads (1–5). | 3 |
-| Reflection include sessions | Starts from earlier sessions matching the turn, and can search them. | on |
-| Reflection profile | Runs reflections on another profile's server, model, key and reasoning, never its persona. A missing profile, a failed link or another server on this PC means no reflection; on the chat's own local server it uses the loaded model. | this profile |
-| Reflection reasoning | Its reasoning effort: `none`, `low`, `medium`, `high`, `xhigh`, or `profile` (the profile's level, or the Reflection profile's when set). | `profile` |
-| Reflection max requests | Model requests one reflection may spend (1–20). | 4 |
-| Reflection writes | `create-update`: a new skill or an improvement. `update-only`: improvements only; with none to improve, no reflection runs and `/learn` says so. | `create-update` |
-| Reflection confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`, as **Keep**, **View** or **Discard** at the idle line or a Web UI page. With no bottom pane, `all` runs no reflection. | `all` |
-| Reflection edit supporting files | Lets a reflection change a skill's supporting files, not just its `SKILL.md`. | off |
+| Auto-run | After enough tool calls, or a recovered tool error, a background reflection writes or improves a skill; off, only `/learn` does. Loop passes (gap review, audit, Ralph, `/project-init`) never feed one. | on |
+| Tool-call threshold | How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; `/learn` ignores it. | 4 |
+| Cooldown (min) | How long automatic reflections wait after one wrote a skill (0–1440; 0 is off). | 5 |
+| Cooldown mode | `last-written-skill`: only turns that used the skill just written wait. `all-skills`: every automatic reflection waits. | `last-written-skill` |
+| Yield to turns | A message sent during a reflection pauses it, so the reply gets the server. Only when reflection runs on the chat's server. Off if your server handles parallel requests. | on |
+| Window | Recent turns a reflection reads (1–5). | 3 |
+| Include sessions | Starts from earlier sessions matching the turn, and can search them. | on |
+| Profile | Runs reflections on another profile's server, model, key and reasoning, never its persona. A missing profile, a failed link or another server on this PC means no reflection; on the chat's own local server it uses the loaded model. | this profile |
+| Reasoning | Its reasoning effort: `none`, `low`, `medium`, `high`, `xhigh`, or `profile` (the profile's level, or *Profile*'s when set). | `profile` |
+| Max requests | Model requests one reflection may spend (1–20). | 4 |
+| Writes | `create-update`: a new skill or an improvement. `update-only`: improvements only; with none to improve, no reflection runs and `/learn` says so. | `create-update` |
+| Confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`, as **Keep**, **View** or **Discard** at the idle line or a Web UI page. With no bottom pane, `all` runs no reflection. | `all` |
+| Edit supporting files | Lets a reflection change a skill's supporting files, not just its `SKILL.md`. | off |
 
 ### Options
 
@@ -512,7 +512,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 Enter on a skill, then `lock`, keeps it as it is until `unlock`. While locked:
 
-* The model and reflection can load it but not change it; a reflection writes a companion skill instead (unless *Reflection writes* is `update-only`).
+* The model and reflection can load it but not change it; a reflection writes a companion skill instead (unless *Reflection › Writes* is `update-only`).
 * Rename, move, delete and revert refuse with "unlock it first"; `edit` still opens it, a copy arrives locked, and `/skills purge` leaves it out.
 * The lock is a `.neon-lock` file in the skill's folder: the app's refusal, not a file-system guard, so a shell command can still reach it.
 

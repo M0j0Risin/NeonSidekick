@@ -548,7 +548,7 @@ public partial class ToolsMenuTests : IDisposable
     /// </summary>
     /// <summary>
     /// Core › Skills (2026-11-30, the user's pick: who writes skills, all in one place): Agent skills and Skill editor under one Skills heading
-    /// since 2026-12-02 (the user's ask; Reflection auto-run went back to /skills › Reflection). Skill editor's pick sets the same switch as the
+    /// since 2026-12-02 (the user's ask; Reflection › Auto-run went back to /skills › Reflection). Skill editor's pick sets the same switch as the
     /// Offered tab's <c>skill_editor</c> row (<c>ToolsDisabled</c>), the other tools left as they were, and its note says the model now only reads skills.
     /// </summary>
     [Fact]

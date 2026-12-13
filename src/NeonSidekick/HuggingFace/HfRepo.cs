@@ -67,8 +67,41 @@ public sealed partial record HfRepo(
     /// <summary>👁️: any file whose name contains <c>mmproj</c>, both naming styles (<c>mmproj-X-f16.gguf</c>, <c>X.mmproj-Q8_0.gguf</c>).</summary>
     public bool Vision => Files.Any(f => HfQuants.IsMmproj(f.Path));
 
-    /// <summary>⚡: an <c>MTP/</c> folder or an <c>mtp-*</c> file, or <c>MTP</c> as a whole word in the id (heads built into every weight file).</summary>
-    public bool Drafter => Files.Any(f => HfQuants.IsDrafter(f.Path)) || BuiltInHeads;
+    /// <summary>
+    /// ⚡: an <c>MTP/</c> folder or an <c>mtp-*</c> file, or <c>MTP</c> as a whole word in the id (heads built into every weight file); any
+    /// <see cref="DraftKinds"/> too (2026-12-12), so <c>drafter dflash</c> reads as <c>dflash</c>.
+    /// </summary>
+    public bool Drafter => Files.Any(f => HfQuants.IsDrafter(f.Path)) || BuiltInHeads || DraftKinds.Count > 0;
+
+    /// <summary>
+    /// The drafter kinds the repo has, in <see cref="HfQuants.DraftKinds"/>' order (2026-12-12, the user's ask: search for DFlash as opposed
+    /// to MTP): a file of that kind (<see cref="HfQuants.DraftKind"/>), or the kind as a word of the name, case ignored, a version's digits
+    /// allowed after it (<c>-DFlash-</c>, <c>-MTP-DFlash2</c>); <c>mtp</c> also for heads built into the weights (<see cref="BuiltInHeads"/>).
+    /// </summary>
+    public IReadOnlyList<string> DraftKinds => _draftKinds ??= [.. HfQuants.DraftKinds.Where(kind =>
+        Files.Any(f => HfQuants.DraftKind(f.Path) == kind) || KindInName(Name, kind) || (kind == "mtp" && BuiltInHeads))];
+
+    private IReadOnlyList<string>? _draftKinds;
+
+    /// <summary><paramref name="kind"/> as a word of <paramref name="name"/>: case ignored, digits allowed after it (a version: <c>DFlash2</c>).</summary>
+    private static bool KindInName(string name, string kind)
+    {
+        for (int at = name.IndexOf(kind, StringComparison.OrdinalIgnoreCase); at >= 0; at = name.IndexOf(kind, at + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            int end = at + kind.Length;
+            while (end < name.Length && char.IsAsciiDigit(name[end]))
+            {
+                end++;
+            }
+
+            if ((at == 0 || !char.IsAsciiLetterOrDigit(name[at - 1])) && (end == name.Length || !char.IsAsciiLetterOrDigit(name[end])))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>MTP heads inside the weights: <c>MTP</c> as a whole word of the id (<c>-MTP-</c>, <c>_MTP_</c>, <c>MTP-GGUF</c>), no separate file.</summary>
     public bool BuiltInHeads => MtpWord().IsMatch(Name) && !Files.Any(f => HfQuants.IsDrafter(f.Path));
@@ -82,6 +115,21 @@ public sealed partial record HfRepo(
 
     /// <summary>Unsloth's <c>UD-</c> quants: the <c>dynamic</c> note.</summary>
     public bool Dynamic => Files.Any(f => HfQuants.Label(f.Path) is { } label && label.StartsWith("UD-", StringComparison.Ordinal));
+
+    /// <summary>
+    /// How far a header's count may run past the name's size before <see cref="NamedParams"/> says so (2026-12-12, the user's ask: OpenUncensored's
+    /// Qwen4-35B-A3B reads 55.5B in its header, an n-gram embedding table Qwen's "35B" leaves out).
+    /// </summary>
+    public const double NameGapRatio = 1.25;
+
+    /// <summary>
+    /// The name's size when the header's count runs more than <see cref="NameGapRatio"/> past it (2026-12-12, the user's pick: the column keeps
+    /// the file's count, which decides the fit, and the details line, the repo's page and <c>hf_repo</c> add "(the name says 35B)"); null when
+    /// the name gives no size, the count is the name's already (<see cref="ParamsFromName"/>) or the header reads at or under the name's (a
+    /// drafter's header, a distill named after its source). Pure.
+    /// </summary>
+    public long? NamedParams =>
+        !ParamsFromName && Params is { } read && HfParse.ParamsFromName(Name) is { } named and > 0 && read > named * NameGapRatio ? named : null;
 
     /// <summary>The quants, side files and the rest (<see cref="HfQuants.Group"/>), worked out once.</summary>
     public HfQuantSet Quants => _quants ??= HfQuants.Group(Files);

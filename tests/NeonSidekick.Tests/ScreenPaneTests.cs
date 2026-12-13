@@ -5314,6 +5314,91 @@ public partial class ScreenPaneTests : IDisposable
         Assert.EndsWith(Rule(30) + "\n" + InputLine.PromptGlyph + "Type a message or /help fo…\n" + Rule(30) + "\n", Output);
     }
 
+    // ── The ghost's rotating tail (2026-12-12, the user's ask) ──────────────
+
+    private static readonly string[] Tail = ["/a1", "/b22", "/c333", "/d4444"];
+
+    /// <summary>The width whose input row has <paramref name="room"/> cells.</summary>
+    private static int WidthFor(int room) => Enumerable.Range(1, 400).First(w => InputLine.AvailableCells(w) == room);
+
+    /// <summary>
+    /// The lead, then whole entries while they fit, at most three, from the start on and wrapping; the emoji button's room left; a lead too
+    /// wide cut as before, with no tail; never an entry cut.
+    /// </summary>
+    [Fact]
+    public void PlaceholderRow_WithATail_WholeEntries_AtMostThree_Wrapping()
+    {
+        const string Lead = "Lead";
+        const string Three = "Lead · /a1 · /b22 · /c333";   // 25 cells
+        Assert.Equal(Three, ScreenPane.PlaceholderRow(Lead, Tail, 0, WidthFor(25), emojiButton: false));
+        Assert.Equal("Lead · /a1 · /b22", ScreenPane.PlaceholderRow(Lead, Tail, 0, WidthFor(24), emojiButton: false));   // one cell short: whole ones only
+        Assert.Equal(Three, ScreenPane.PlaceholderRow(Lead, Tail, 0, 200, emojiButton: false));                            // never a fourth
+        Assert.Equal("Lead · /d4444 · /a1 · /b22", ScreenPane.PlaceholderRow(Lead, Tail, 3, 200, emojiButton: false));    // wraps
+        Assert.Equal(Three, ScreenPane.PlaceholderRow(Lead, Tail, 4, 200, emojiButton: false));
+        Assert.Equal(Three, ScreenPane.PlaceholderRow(Lead, Tail, 0, WidthFor(25 + ScreenPane.EmojiButtonCells), emojiButton: true));
+        Assert.Equal("Lead · /a1 · /b22", ScreenPane.PlaceholderRow(Lead, Tail, 0, WidthFor(24 + ScreenPane.EmojiButtonCells), emojiButton: true));
+        Assert.Equal("Lead", ScreenPane.PlaceholderRow(Lead, Tail, 0, WidthFor(9), emojiButton: false));                  // no room for "/a1"
+        Assert.Equal("Lead", ScreenPane.PlaceholderRow(Lead, [], 0, 200, emojiButton: false));
+        Assert.Equal("Type a message or /help fo…", ScreenPane.PlaceholderRow(Ghost, Tail, 0, 30, emojiButton: false));    // the narrow cut, as today
+    }
+
+    /// <summary>The pool: /help's Basic list less the lead's five and /exit, A to Z (33 commands).</summary>
+    [Fact]
+    public void ThePlaceholderPool_IsTheBasicListLessTheLeadAndExit()
+    {
+        var pool = NeonSidekick.App.ChatScreen.PlaceholderPool;
+        Assert.Equal(33, pool.Count);
+        Assert.Equal(pool.Order(StringComparer.Ordinal), pool);
+        foreach (string lead in new[] { "/help", "/settings", "/tools", "/usage", "/about" })
+        {
+            Assert.Contains(lead, NeonSidekick.App.ChatScreen.InputPlaceholder);
+            Assert.DoesNotContain(lead, pool);
+        }
+
+        Assert.DoesNotContain("/exit", pool);
+
+        Assert.All(pool, command => Assert.Contains(command, NeonSidekick.App.SlashCommands.BasicCommands));
+    }
+
+    /// <summary>
+    /// Each showing of the ghost starts where the last stopped (a key then a Backspace to nothing, the spinner's end, an overlay's close); a
+    /// tick and a resize redraw from the same start, never advancing it.
+    /// </summary>
+    [Fact]
+    public void PlaceholderTail_AdvancesOncePerShowing_NotPerRedrawOrResize()
+    {
+        using var pane = Pane();
+        pane.Placeholder = "L";
+        pane.PlaceholderTail = ["/a", "/b", "/c", "/d", "/e"];
+        pane.GhostStart = _ => 0;
+        pane.Show();
+        Assert.EndsWith(InputLine.PromptGlyph + "L · /a · /b · /c\n" + Rule(40) + "\n", Output);   // the first showing at 0
+
+        _time.Advance(ScreenPane.Tick);
+        _console.Profile.Width = 60;
+        _time.Advance(ScreenPane.Tick);   // a resize: the same start
+        Assert.EndsWith(InputLine.PromptGlyph + "L · /a · /b · /c\n" + Rule(60) + "\n", Output);
+
+        pane.ShowInput("x", 1);
+        pane.ShowInput("", 0);            // a Backspace to nothing: the next three
+        Assert.EndsWith("L · /d · /e · /a", Output);
+
+        int mark = Output.Length;
+        using (pane.BeginBusy("thinking"))
+        {
+            mark = Output.Length;
+        }
+
+        Assert.EndsWith("L · /b · /c · /d", Output[mark..]);   // the spinner's end
+
+        pane.ShowOverlay(new Markup("a\nb"), "hint", input: true);
+        pane.CloseOverlay();
+        Assert.EndsWith(InputLine.PromptGlyph + "L · /e · /a · /b\n" + Rule(60) + "\n", Output);   // an overlay's close
+        _console.Profile.Width = 40;
+        _time.Advance(ScreenPane.Tick);
+        Assert.EndsWith(InputLine.PromptGlyph + "L · /e · /a · /b\n" + Rule(40) + "\n", Output);   // both draws, one showing
+    }
+
     // ── The live slot ───────────────────────────────────────────────────────
 
     private static RawText LinesOf(int count, string prefix = "l") =>

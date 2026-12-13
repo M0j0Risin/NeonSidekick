@@ -50,6 +50,7 @@ internal sealed partial class ChatScreen
         {
             SlashCommand.Tools when args.Trim().Length > 0 => ToolsText.SwitchFieldHere(args),
             SlashCommand.Comfy when args.Trim().Length == 0 => ToolsText.SwitchField(ToolbarItems.Comfy),
+            SlashCommand.Comfy when IsComfyOffered(args) => SettingsField.ComfyWorkflowsOffered,   // 2026-12-12: the workflow manager's row
             SlashCommand.Shell when ShellCommand.Parse(args) is { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.ReadFoldersLand } landing => landing.Field,
             _ => null,
         };

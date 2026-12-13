@@ -3,7 +3,7 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Skills;
 
-/// <summary>Which of a reflection's writes wait for the user (<c>Reflection confirm mode</c>, 2026-10-12).</summary>
+/// <summary>Which of a reflection's writes wait for the user (<c>Reflection › Confirm mode</c>, 2026-10-12).</summary>
 public enum ReflectionConfirmScope
 {
     /// <summary>None: a reflection writes as it always has.</summary>

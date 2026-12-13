@@ -30,12 +30,21 @@ public sealed record HfQuery(
     bool Catalog = false,
     bool Installed = false)
 {
+    /// <summary>
+    /// The drafter kinds asked for (2026-12-12, the user's ask): <c>mtp</c>, <c>dflash</c>, <c>eagle3</c>, <c>dspark</c>, each a repo must
+    /// have (<see cref="HfRepo.DraftKinds"/>). A local filter, as <c>drafter</c> is, never sent as <c>search=</c>.
+    /// </summary>
+    public IReadOnlyList<string> DraftKinds { get; init; } = [];
+
+    /// <summary>The drafter kinds left out (<c>-dflash</c>): a repo with any of them goes (2026-12-12).</summary>
+    public IReadOnlyList<string> ExcludedDraftKinds { get; init; } = [];
+
     /// <summary>The empty search: the top repos.</summary>
     public static readonly HfQuery Empty = new([], [], null, [], null, null, false, false, false, false, null, false);
 
     /// <summary>Anything that only the local filter applies: the list then asks for 100 repos, so it stays full.</summary>
     public bool AppliesLocally => Excludes.Count > 0 || Quants.Count > 0 || Vision || Tools || Uncensored || Drafter || MinContext is not null || Open || Gated
-        || Catalog || Installed;
+        || Catalog || Installed || DraftKinds.Count > 0 || ExcludedDraftKinds.Count > 0;
 
     /// <summary>Anything beyond plain words: the reading line shows.</summary>
     public bool HasKeywords => AppliesLocally || Owner is not null || MinParams is not null || MaxParams is not null;
@@ -200,6 +209,8 @@ public static partial class HfSearch
         var words = new List<string>();
         var excludes = new List<string>();
         var quants = new List<string>();
+        var kinds = new List<string>();
+        var notKinds = new List<string>();
         string? owner = null;
         bool vision = false, tools = false, uncensored = false, drafter = false, open = false;
         bool gated = false, catalog = false, installed = false;
@@ -226,6 +237,14 @@ public static partial class HfSearch
                     excludes.Add(group);
                 }
             }
+            else if (lower.Length > 1 && lower[0] == '-' && HfQuants.DraftKinds.Contains(lower[1..]))
+            {
+                // -dflash leaves out repos with a DFlash drafter (2026-12-12), by the kind's test, not the id alone.
+                if (!notKinds.Contains(lower[1..]))
+                {
+                    notKinds.Add(lower[1..]);
+                }
+            }
             else if (lower.Length > 1 && lower[0] == '-')
             {
                 excludes.Add(lower[1..]);
@@ -250,6 +269,13 @@ public static partial class HfSearch
             else if (lower == "drafter")
             {
                 drafter = true;
+            }
+            else if (HfQuants.DraftKinds.Contains(lower))
+            {
+                if (!kinds.Contains(lower))
+                {
+                    kinds.Add(lower);
+                }
             }
             else if (lower == "open")
             {
@@ -311,7 +337,7 @@ public static partial class HfSearch
         }
 
         return new HfQuery(words, excludes, owner, quants, min, max, vision, tools, uncensored, drafter, context, open, sizeWord, contextWord,
-            gated, catalog, installed);
+            gated, catalog, installed) { DraftKinds = kinds, ExcludedDraftKinds = notKinds };
 
         static long Count(string number, string unit) =>
             HfParse.Count(double.Parse(number, CultureInfo.InvariantCulture), unit.Equals("m", StringComparison.OrdinalIgnoreCase) ? 1e6 : 1e9);
@@ -350,6 +376,8 @@ public static partial class HfSearch
             && (!query.Tools || repo.Tools == true)
             && (!query.Uncensored || repo.Uncensored)
             && (!query.Drafter || repo.Drafter)
+            && query.DraftKinds.All(kind => repo.DraftKinds.Contains(kind))
+            && !query.ExcludedDraftKinds.Any(kind => repo.DraftKinds.Contains(kind))
             && (query.MinContext is not { } context || repo.Context >= context)
             && (!query.Open || repo.OpenLicense)
             && (!query.Gated || repo.Gated)
@@ -515,6 +543,9 @@ public static partial class HfSearch
         {
             parts.Add(HfText.CapabilityTitle("drafter"));
         }
+
+        parts.AddRange(query.DraftKinds.Select(HfText.ReadingDraftKind));
+        parts.AddRange(query.ExcludedDraftKinds.Select(HfText.ReadingNot));
 
         if (query.ContextWord is { } context)
         {

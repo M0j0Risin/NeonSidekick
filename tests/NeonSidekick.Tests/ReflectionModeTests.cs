@@ -4,7 +4,7 @@ using NeonSidekick.Skills;
 
 namespace NeonSidekick.Tests;
 
-/// <summary><c>Reflection writes</c> (2026-10-16, the user's ask): the retired installed-skills setting's tests' shape (<see cref="ReflectionConfirmModeTests"/>' too).</summary>
+/// <summary><c>Reflection › Writes</c> (2026-10-16, the user's ask): the retired installed-skills setting's tests' shape (<see cref="ReflectionConfirmModeTests"/>' too).</summary>
 public class ReflectionModeTests
 {
     [Fact]

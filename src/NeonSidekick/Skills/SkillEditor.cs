@@ -56,7 +56,7 @@ public enum SkillEditOutcome
     Disabled,
 
     /// <summary>
-    /// The user said no to a reflection's write (2026-10-12, <c>Reflection confirm mode</c>, <see cref="SkillProposal"/>): nothing was written,
+    /// The user said no to a reflection's write (2026-10-12, <c>Reflection › Confirm mode</c>, <see cref="SkillProposal"/>): nothing was written,
     /// and the reflection ends there.
     /// </summary>
     Declined,

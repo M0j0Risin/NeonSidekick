@@ -180,6 +180,28 @@ public static class CustomCommandTemplate
     }
 
     /// <summary>
+    /// How often each declared name in <paramref name="names"/> is used live in <paramref name="body"/> (2026-12-12, the <c>/commands</c> argument
+    /// editor's band and its rename warning): <see cref="LivePlaceholders"/>' walk, so an escaped <c>\$name</c> is left out and <c>$names</c> is
+    /// never <c>$name</c>; every usable name keyed, 0 when unused. Pure.
+    /// </summary>
+    public static IReadOnlyDictionary<string, int> NamedUses(string body, IReadOnlyList<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(names);
+        var declared = new HashSet<string>(names.Where(n => n.Length > 0), StringComparer.Ordinal);
+        var counts = declared.ToDictionary(n => n, _ => 0, StringComparer.Ordinal);
+        foreach (var segment in Segments(body, declared))
+        {
+            if (segment.Kind == SegmentKind.Live && segment.Placeholder.Kind == PlaceholderKind.Named && counts.TryGetValue(segment.Placeholder.Name, out int seen))
+            {
+                counts[segment.Placeholder.Name] = seen + 1;
+            }
+        }
+
+        return counts;
+    }
+
+    /// <summary>
     /// <see cref="Escape"/>'s inverse (2026-11-28, Item #14: a saved command made a skill reads as it was sent): the <c>\</c> right before a
     /// <c>$N</c>, <c>$ARGUMENTS</c> or <c>$ARGUMENTS[N]</c> taken off, and nothing else; a <c>\\$1</c> (which still expands) as written.
     /// <c>Unescape(Escape(x)) == x</c> for a text with no <c>\$</c> of its own. Pure.

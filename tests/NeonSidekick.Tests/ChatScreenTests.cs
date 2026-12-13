@@ -135,7 +135,7 @@ public partial class ChatScreenTests : IDisposable
         // Speech output is off by default; these scripts were written with it on (the TTS: ready line, spoken turns), so the fixture opts in —
         // over the server (the fake is HTTP-shaped and the lines pinned here are the server's; in-process is the default since 2026-09-16).
         _settings.Update(d => { d.TtsOutput = true; d.TtsSource = "http"; d.TtsHttpUrl = TtsHttpUrl; });   // the URL is empty by default since 2026-10-05
-        // Reflection auto-run is on by default (2026-09-17); a script of five tool calls would then dequeue a reflection it never
+        // Reflection › Auto-run is on by default (2026-09-17); a script of five tool calls would then dequeue a reflection it never
         // enqueued, so the fixture opts out and the learning tests opt in.
         _settings.Update(d => d.ReflectionAutoLearn = false);
         // Embedded warm-up is on by default (2026-12-02): an embedded connect would then send a request no script enqueued, so the fixture opts out
@@ -162,7 +162,7 @@ public partial class ChatScreenTests : IDisposable
         // A turn pauses a running reflection by default (Reflection yields to turns, 2026-09-24): the slot tests hold a reflection
         // across the next turn on purpose, so the fixture opts out and the yield tests opt in.
         _settings.Update(d => d.ReflectionYieldsToTurns = false);
-        // Reflection confirm mode is new by default (2026-10-18, the user's call): a learned skill would wait on the pane at the idle
+        // Reflection › Confirm mode is new by default (2026-10-18, the user's call): a learned skill would wait on the pane at the idle
         // line, so the fixture opts out as it does of the other reflection defaults and the confirm tests opt in.
         _settings.Update(d => d.ReflectionConfirmMode = "none");
         // The model-written session title is the default (2026-09-18, the user's call); the same shape — the title request
@@ -339,7 +339,7 @@ public partial class ChatScreenTests : IDisposable
     private async Task<string> RunAsync(IAnsiConsoleInput input, CancellationToken cancellationToken = default)
     {
         _keys = new KeySource(input, TimeSpan.FromMilliseconds(1));
-        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, tailscaleServe: _tailscaleServe, updater: _updater, midiSystem: _midiSystem);
+        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, tailscaleServe: _tailscaleServe, updater: _updater, midiSystem: _midiSystem, ghostStart: _ => 0);
         screen.UserProfileFolder = _userProfile;
         screen.ToolbarItemHere = _toolbarHere;
         screen.SessionLoadForTests = _sessionLoad;
@@ -1865,7 +1865,7 @@ public partial class ChatScreenTests : IDisposable
         _settings.Update(d => { d.LlmUrl = ""; d.LlmServers = []; });   // none saved (a silent saved one is a row to fix, the picker's)
         var http = new StubHttpMessageHandler();   // nothing mapped: every port refuses
         using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), (_, _) => _chat);
-        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time);
+        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time, ghostStart: _ => 0);
         PushLine("/exit");
 
         Assert.Equal(0, await screen.RunAsync(CancellationToken.None));
@@ -1881,7 +1881,7 @@ public partial class ChatScreenTests : IDisposable
         ServerOn(11434, "phi", "gemma");
         var clients = new List<FakeChatClient>();
         using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), (_, _) => { var c = new FakeChatClient(); clients.Add(c); return c; });
-        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time);
+        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time, ghostStart: _ => 0);
         _console.Input.PushKey(Keys.Enter);     // startup: keep LM Studio
         PushLine("/server");
         _console.Input.PushKey(Keys.Down);      // Ollama
@@ -2013,7 +2013,7 @@ public partial class ChatScreenTests : IDisposable
             ? Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("llama")))
             : throw new HttpRequestException("No connection could be made because the target machine actively refused it"));
         using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), (_, _) => _chat);
-        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time);
+        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time, ghostStart: _ => 0);
         PushLine("/server");
         _console.Input.PushKey(Keys.Escape);   // the saved server is listed, dim, with why it didn't answer (2026-12-09, Item #6): it joined at the start
         PushLine("/exit");
@@ -11875,7 +11875,21 @@ public partial class ChatScreenTests : IDisposable
     // ── The bottom pane ─────────────────────────────────────────────────────
 
     [Fact]
-    public void InputPlaceholder_IsPinned() => Assert.Equal("Type a message, or /help · /settings · /tools · /usage", ChatScreen.InputPlaceholder);
+    public void InputPlaceholder_IsPinned() => Assert.Equal("Type a message, or /help · /settings · /tools · /usage · /about", ChatScreen.InputPlaceholder);   // /about since 2026-12-12
+
+    /// <summary>
+    /// <paramref name="output"/> ends with <paramref name="before"/>, the ghost row and <paramref name="after"/> (2026-12-12): the lead and its
+    /// rotating tail at the console's width from any start, since each showing moves the start on.
+    /// </summary>
+    private void EndsWithGhost(string before, string after, string output)
+    {
+        int width = _console.Profile.Width;
+        string Ghost(int start) => before + InputLine.PromptGlyph + ScreenPane.PlaceholderRow(ChatScreen.InputPlaceholder, ChatScreen.PlaceholderPool, start, width, emojiButton: false) + after;
+        if (!Enumerable.Range(0, ChatScreen.PlaceholderPool.Count).Any(start => output.EndsWith(Ghost(start), StringComparison.Ordinal)))
+        {
+            Assert.EndsWith(Ghost(0), output);   // fails, showing the difference
+        }
+    }
 
     [Fact]
     public async Task WithGeometry_TheInputRowIsPinnedToTheLastRows_AndTheTranscriptFlowsAbove()
@@ -11895,7 +11909,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(typed >= 0);
         Assert.True(typed < output.IndexOf("Hello there.", StringComparison.Ordinal));
         // The last thing drawn is the pane after "/exit", then the cursor is put under it — the upper rule naming the session after its first turn (2026-09-18).
-        Assert.EndsWith(TitledRule("hi") + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);   // the upper rule names the session after its first turn (2026-09-18)
+        EndsWithGhost(TitledRule("hi") + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);   // the upper rule names the session after its first turn (2026-09-18)
         // The screen was padded down to the pane at least once: 40 rows, a short transcript.
         Assert.Contains("\n\n\n\n\n" + rule, output);
         // No Spectre Status spinner: the thinking label went to the hint row.
@@ -12101,7 +12115,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Matches(@"\nCtrl\+L {" + (width - 6) + @"}cancel a background learning turn\s*\n", keys);
         Assert.DoesNotContain("F4", output[output.IndexOf("Help │ Basic · Advanced · Custom · Keys", StringComparison.Ordinal)..]);
         // ESC: the normal pane again, and the next line is read as usual.
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
+        EndsWithGhost(rule + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
     }
 
     [Fact]
@@ -12151,7 +12165,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(20, _settings.Current.LlmMaxToolIterations);
         Assert.Equal("read-only", _settings.Current.MemoryMode);
         // ESC: the normal pane again, and the next line is read as usual.
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
+        EndsWithGhost(rule + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
     }
 
     [Fact]
@@ -12215,7 +12229,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("not offered", output);
         // Nothing in the transcript; ESC brings the input row back.
         Assert.DoesNotContain("  · Persona", output);
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
+        EndsWithGhost(rule + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
     }
 
     /// <summary>The Unix twin of <see cref="WithGeometry_UsagePromptOpensTheInfoPane_PromptToolsSkills_AndEscClosesIt"/> (2026-10-06, the macOS build): three file tools fewer where there are no picture codecs (`Pictures`; a Mac has them since 2026-10-07); zsh the default shell.</summary>
@@ -12263,7 +12277,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("not offered", output);
         // Nothing in the transcript; ESC brings the input row back.
         Assert.DoesNotContain("  · Persona", output);
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
+        EndsWithGhost(rule + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
     }
 
     [Fact]
@@ -12429,7 +12443,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(strip.TrimEnd() + "\n\n" + AboutText.AgplLicenseText.Split('\n')[0].TrimEnd() + "\n", output);   // → the metasearch's
         // Nothing in the transcript; ESC brings the input row back.
         Assert.DoesNotContain("  · NeonSidekick", output);
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", raw);
+        EndsWithGhost(rule + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", raw);
     }
 
     [Fact]
@@ -14197,7 +14211,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        Assert.EndsWith(TitledRule("hi") + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine("25 tokens · 3 tok/s")) + "\n", output);
+        EndsWithGhost(TitledRule("hi") + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine("25 tokens · 3 tok/s")) + "\n", output);
         // Before the reply the row was the trailer alone (the pane drawn whole under the sent line; the
         // spinner holds the row from there to the reply's end, so no later draw carries the bare row).
         Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine()), output);
@@ -14538,7 +14552,7 @@ public partial class ChatScreenTests : IDisposable
         _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = ""; d.LlmServers = []; });   // no server saved: nothing to look through
         var http = new StubHttpMessageHandler();   // nothing mapped: every port refuses
         using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(http), TimeSpan.FromMilliseconds(500)), (_, _) => _chat);
-        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time);
+        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, session, _speech, new KeySource(_console.Input, TimeSpan.FromMilliseconds(1)), _voice, _openedFiles.Add, RenderScreen, _time, ghostStart: _ => 0);
         PushLine("/compact");
         PushLine("/exit");
 
@@ -15128,6 +15142,7 @@ public partial class ChatScreenTests : IDisposable
     [InlineData(SlashCommand.Comfy, " VIEW ", MidTurnClass.Quick)]
     [InlineData(SlashCommand.Comfy, "", MidTurnClass.Pane)]   // 2026-10-18: /tools comfy's page (the status, Deferred, until then)
     [InlineData(SlashCommand.Comfy, "status", MidTurnClass.Deferred)]
+    [InlineData(SlashCommand.Comfy, "offered", MidTurnClass.Pane)]   // 2026-12-12: the workflow manager over the reply (Deferred until then)
     [InlineData(SlashCommand.Comfy, "purge", MidTurnClass.Deferred)]
     [InlineData(SlashCommand.Comfy, "edit json x", MidTurnClass.Deferred)]
     [InlineData(SlashCommand.Tools, "", MidTurnClass.Pane)]
@@ -23656,7 +23671,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Matches(@"  · Offered\n  ·   haiku  profile  v1  " + SkillChanged + @"Writes haiku\. Use when asked for one\.\n  · " + Regex.Escape(SkillsText.LoadedTitle) + @"\n  ·   " + Regex.Escape(SkillsText.NoneLoadedLine) + @"\n  · Reflection\n", output);   // Reflection right after Offered since 2026-09-22; the loaded skills between them since 2026-10-12
         Assert.Contains("  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n", output);   // Global skills under Agent skills since 2026-10-13   // the Options section last (2026-09-22; between Offered and Reflection from 2026-09-19), the Project file row among it since 2026-10-01
-        Assert.Contains("  · Reflection\n  ·   Reflection auto-run: off\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection profile: this profile\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
+        Assert.Contains("  · Reflection\n  ·   Auto-run: off\n  ·   Tool-call threshold: 4 tool calls\n  ·   Cooldown (min): off\n  ·   Cooldown mode: last-written-skill\n  ·   Yield to turns: off\n  ·   Window: 3 turns\n  ·   Include sessions: off\n  ·   Profile: this profile\n  ·   Reasoning: profile\n  ·   Max requests: 4 requests\n  ·   Writes: create-update\n  ·   Confirm mode: none\n  ·   Edit supporting files: off\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
         Assert.DoesNotContain("  · Project\n", output);   // the Project section, the toggle row alone from later on 2026-09-19, went on 2026-10-01
         Assert.DoesNotContain("Roots", output);
         Assert.DoesNotContain("Working directory", output);
@@ -23688,8 +23703,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SkillsText.Label + " │ Offered · Reflection · Options ", output);
         Assert.DoesNotContain("Roots", output);
         Assert.False(_settings.Current.ProjectFile);
-        Assert.DoesNotContain("/learn runs one any time", output);   // the Reflection tab's caption went 2026-12-02 (the user's call)   // Reflection auto-run on Core › Skills since 2026-11-30, named in the caption (the fixture turns it off)
-        Assert.Contains("\n▸ Reflection auto-run               off  only on /learn\n  Reflection tool-call threshold    4 tool calls\n", output);   // auto-run back first since 2026-12-02 (the fixture turns it off)   // the Reflection tab, padded to its own column (34 since 2026-11-28, the supporting-files row's name (the installed row's too until 2026-12-06); 35 from 2026-10-12) (the fixture turns the auto-learn off)
+        Assert.DoesNotContain("/learn runs one any time", output);   // the Reflection tab's caption went 2026-12-02 (the user's call)   // Reflection › Auto-run on Core › Skills since 2026-11-30, named in the caption (the fixture turns it off)
+        Assert.Contains("\n▸ Auto-run               off\n  Tool-call threshold    4 tool calls\n", output);   // auto-run back first since 2026-12-02 (the fixture turns it off)   // the Reflection tab, padded to its own column (34 since 2026-11-28, the supporting-files row's name (the installed row's too until 2026-12-06); 35 from 2026-10-12) (the fixture turns the auto-learn off)
         Assert.Contains("\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n", output);   // Agent skills on Core › Skills since 2026-11-30
         Assert.Contains("\n  Project file                      on\n", output);   // under its Project notes heading   // the Options tab, the rows padded to its own column
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
@@ -23784,7 +23799,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(command, args.Length > 0));
     }
 
-    // ── Reflection auto-run + /learn (2026-09-17) ─────────────────────────────
+    // ── Reflection › Auto-run + /learn (2026-09-17) ─────────────────────────────
 
     private static Dictionary<string, object?> CreateSkillArgs(string name, string? summary = null)
     {
@@ -23866,7 +23881,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task AutoLearn_TheRequestCapIsTheSetting_OneRequestThenStopped()
     {
-        // Reflection max requests (2026-09-17): at 1 a reflection that reads a skill first is exhausted before it can write.
+        // Reflection › Max requests (2026-09-17): at 1 a reflection that reads a skill first is exhausted before it can write.
         _settings.Update(d => { d.TtsOutput = false; d.ReflectionAutoLearn = true; d.ReflectionMaxRequests = 1; });
         PutSkill(ProfileSkills, "haiku");
         EnqueueFiveCallTurn();
@@ -23886,7 +23901,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task AutoLearn_Off_OrAShortTurn_ReflectsNothing()
     {
-        _settings.Update(d => d.TtsOutput = false);   // Reflection auto-run off (the fixture's default)
+        _settings.Update(d => d.TtsOutput = false);   // Reflection › Auto-run off (the fixture's default)
         EnqueueFiveCallTurn();
         LinesWhenIdle("what time is it, twice", "/exit");
 
@@ -23998,7 +24013,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task Learn_ForcesAReflection_WhateverTheSwitchSays_TheNoteInTheAsk()
     {
-        _settings.Update(d => d.TtsOutput = false);   // Reflection auto-run off: /learn works regardless
+        _settings.Update(d => d.TtsOutput = false);   // Reflection › Auto-run off: /learn works regardless
         _chat.EnqueueText("Hello.");
         _chat.Enqueue(FakeChatClient.Call("r1", SkillEditorTool.ToolName, CreateSkillArgs("greeting")));
         var input = Scripted();
@@ -24038,7 +24053,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// Reflection writes update-only (2026-10-16, the user's ask): an automatic reflection over a qualifying turn gets the update-only
+    /// Reflection › Writes update-only (2026-10-16, the user's ask): an automatic reflection over a qualifying turn gets the update-only
     /// instruction and an editor with no create; a create it sends anyway is refused and writes no folder, and its "nothing" ends it.
     /// </summary>
     [Fact]
@@ -24080,7 +24095,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// Reflection writes update-only with no skill to update (2026-10-16): <c>/learn</c> says so and asks nothing, and an automatic
+    /// Reflection › Writes update-only with no skill to update (2026-10-16): <c>/learn</c> says so and asks nothing, and an automatic
     /// reflection over a qualifying turn is never started.
     /// </summary>
     [Fact]
@@ -24093,15 +24108,15 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("  ✗ " + ChatScreen.LearnNothingToUpdateError, output);
-        Assert.Equal("Reflection writes is set to update-only (/skills › Reflection), and there is no skill to update yet.", ChatScreen.LearnNothingToUpdateError);
+        Assert.Equal("Reflection › Writes is set to update-only (/skills), and there is no skill to update yet.", ChatScreen.LearnNothingToUpdateError);
         Assert.Equal(2, _chat.Requests.Count);   // the turn's two; no reflection request, automatic or forced
         Assert.Null(_session.Learning);
         Assert.Empty(Directory.EnumerateDirectories(ProfileSkills));
-        Assert.Equal("No reflection: " + new TurnTrace() + "; Reflection writes is set to update-only and no skill can be updated.", ChatScreen.NothingToUpdateLogLine(new TurnTrace()));
+        Assert.Equal("No reflection: " + new TurnTrace() + "; Reflection › Writes is set to update-only and no skill can be updated.", ChatScreen.NothingToUpdateLogLine(new TurnTrace()));
     }
 
     /// <summary>
-    /// Reflection confirm mode all with no pane (2026-11-29, the review of 48472034's #56): every write would be declined, so an automatic
+    /// Reflection › Confirm mode all with no pane (2026-11-29, the review of 48472034's #56): every write would be declined, so an automatic
     /// reflection over a qualifying turn is never started, and <c>/learn</c> and <c>/learn sessions</c> say why, with no request.
     /// </summary>
     [Fact]
@@ -24116,11 +24131,11 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(2, CountOf(output, "  ✗ " + ChatScreen.LearnNoOneToAskError));
         Assert.Equal(2, _chat.Requests.Count);   // the turn's two; no reflection request, automatic or forced
         Assert.Null(_session.Learning);
-        Assert.Equal("No reflection: " + new TurnTrace() + "; Reflection confirm mode is all and there is no pane to ask on.", ChatScreen.NoOneToAskSkippedLogLine(new TurnTrace()));
+        Assert.Equal("No reflection: " + new TurnTrace() + "; Reflection › Confirm mode is all and there is no pane to ask on.", ChatScreen.NoOneToAskSkippedLogLine(new TurnTrace()));
     }
 
     /// <summary>
-    /// Reflection confirm mode (2026-10-12, the user's ask): under <c>confirm-new</c> a reflection's new skill waits for the user — the idle
+    /// Reflection › Confirm mode (2026-10-12, the user's ask): under <c>confirm-new</c> a reflection's new skill waits for the user — the idle
     /// read is cut short and the pane asks, Keep / View / Discard. Keep writes it and says learned; Discard writes nothing and says so.
     /// </summary>
     [Theory]
@@ -24455,7 +24470,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains(TitledRule("Vosk model wiring") + "\n" + InputLine.PromptGlyph, output);   // the restored session's title, its slug as words
-        Assert.EndsWith(TitledRule("Wiring notes") + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + new string(ScreenPane.RuleGlyph, 240) + "\n" + Row(ChatScreen.HintLine()) + "\n", output);   // the typed one in its place
+        EndsWithGhost(TitledRule("Wiring notes") + "\n", "\n" + new string(ScreenPane.RuleGlyph, 240) + "\n" + Row(ChatScreen.HintLine()) + "\n", output);   // the typed one in its place
     }
 
     private static void PushText(ScriptedInput input, string text)
@@ -25465,7 +25480,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task AutoLearn_TheCooldownScopedToTheLastWrittenSkill_HoldsOnlyATurnThatLoadedIt()
     {
-        // Reflection cooldown mode = last-written-skill (the default, 2026-09-19, the user's call): another lesson reflects at
+        // Reflection › Cooldown mode = last-written-skill (the default, 2026-09-19, the user's call): another lesson reflects at
         // once inside the cooldown; only a turn that loaded the skill just written waits, and fires once the cooldown has passed.
         _settings.Update(d => { d.TtsOutput = false; d.ReflectionAutoLearn = true; d.ReflectionCooldownMinutes = 5; });
         EnqueueFiveCallTurn();                                                                          // 0, 1: a
@@ -25844,7 +25859,7 @@ public partial class ChatScreenTests : IDisposable
         // The trigger's skip line names its real reason (2026-10-17): a turn that wrote a skill was logged as "below 4 calls" after 14.
         var short_ = new TurnTrace();
         Assert.Equal("No reflection: " + short_ + " (below 4 calls, no recovered error).", ChatScreen.NoReflectionLogLine(short_, 4, autoLearn: true));
-        Assert.Equal("No reflection: " + short_ + "; Reflection auto-run is off.", ChatScreen.NoReflectionLogLine(short_, 4, autoLearn: false));   // "Skills auto learn" until 2026-11-28
+        Assert.Equal("No reflection: " + short_ + "; Reflection › Auto-run is off.", ChatScreen.NoReflectionLogLine(short_, 4, autoLearn: false));   // "Skills auto learn" until 2026-11-28
         var wrote = new TurnTrace();
         wrote.Observe(new TurnEvent.ToolCall(SkillEditorTool.ToolName, "c1", "{}"));
         wrote.Observe(new TurnEvent.ToolResult(SkillEditorTool.ToolName, "c1", "created skill 'x' (profile, 10 bytes)"));

@@ -68,7 +68,7 @@ Elsewhere:
 | `/prompts <n>`, `/prompts save <text>`, `/prompts remove <n>` | Sends prompt *n* as if typed, saves the rest of the line (a pasted block too), or removes prompt *n*. |
 | `/prompts list [--clear]` | Prints the prompts, numbered; `--clear` removes them all after a yes. |
 | `/<name> [<words>]` | Sends one of your [custom commands](#custom-commands)' prompt, filled from the words. A built-in command's name always wins. |
-| `/commands` | Lists your custom commands, to use, view, move, copy, rename, edit, convert or clone as a skill, clone as a prompt, or delete; **+ New command…** starts one. |
+| `/commands` | Lists your custom commands, to use, view, move, copy, rename, edit, set its arguments, convert or clone as a skill, clone as a prompt, or delete; **+ New command…** starts one. |
 | `/commands new <name> [--global]` | Writes the template into the profile's `commands` folder (or the global one) and opens it in your editor. `--global` needs [*Global commands*](SETTINGS.md#custom-commands-commands). |
 | `/commands save <name> [--global]` | Saves the last message you typed (during a reply, the one it answers) as `/<name>`. A custom command's or the app's own message is refused. `--global` needs *Global commands*. |
 | `/sessions [<id>]` | Opens `/usage` on its Sessions tab, or restores a session with its pictures (`#12` works too). A session from another folder offers to switch to it, which becomes this profile's working folder. `/sessions` is the shortcut for `/usage sessions`, every form. |
@@ -287,7 +287,8 @@ Which commands the Web UI's page may send, and how each shows there: [Commands f
 | `/imagine [<workflow>] <prompt> [-- <negative>\|--no-negative]` | Makes a picture on ComfyUI from your prompt as typed, the workflow's LoRA trigger words in front. See [Imagine options](#imagine-options). |
 | `/imagine <prompt> [--seed <n>] [--size <w>x<h>] [--steps <n>] [--count <n>]`, `/imagine <prompt> [--cfg <x>] [--denoise <x>] [--image <path>] [--image2 <path>] [--image3 <path>]` | Sets the seed, size, steps, count, guidance, denoise strength and up to three input pictures. |
 | `/comfy` | Opens the ComfyUI tools' page, as `/tools comfy` does. |
-| `/comfy status`, `/comfy offered` | The ComfyUI server's status and workflows, or the workflows offered to the model. See [ComfyUI](TOOLS.md#comfyui). |
+| `/comfy status` | The ComfyUI server's status and workflows. See [ComfyUI](TOOLS.md#comfyui). |
+| `/comfy offered` | Opens the workflow manager (*Tools › Apps › ComfyUI › Workflows*): offer, hide, edit or test each workflow. On the Web UI, the offered workflows as a list. |
 | `/comfy edit json\|markdown\|md <workflow>` | Opens a workflow's graph, or its `.md` (made if missing), in your editor. |
 | `/comfy view`, `/comfy thumbs`, `/comfy purge` | The picture viewer or thumbnail browser on the output folder, or deletes everything in it after a yes (per *File › Delete to Recycle bin*). |
 | `/print <file> [printer=<name>] [copies=<n>] [pages=<range>] [landscape]` | Prints a file (*Print › Policy* never applies). See [Printing](TOOLS.md#printing); a Mac's differences: [MAC.md](MAC.md#what-differs). |
@@ -405,7 +406,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/loop <count>\|infinite [<delay>] <message>`, `/loop <count>\|infinite [<delay>] /imagine\|/read <arguments>` | Sends a message, or runs `/imagine` or `/read`, that many times or until Esc. See [Loops](#loops). |
 | `/bench [<id>\|reasoning\|structured\|long\|all]` | Runs benchmark tests against the connected model. See [Benchmark tests](#benchmark-tests). |
 | `/bench forget all\|last\|<model> [<level>]` | Deletes saved runs: all, the newest, or one model's (at one level if given; `-` for none). A model name may hold spaces; one named `all` or `last` needs its level. Asks first, except headless. |
-| `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection writes* `update-only` only improves one. Needs *Agent skills* and *Model › Offer tools*. |
+| `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection › Writes* `update-only` only improves one. Needs *Agent skills* and *Model › Offer tools*. |
 | `/timer [<duration> [<name>]]`, `/timer stopwatch [<name>]`, `/timer stop <name>\|all` | Lists or starts timers (`10m`, `1h30m`; a bare number is minutes; up to 24 hours), starts a stopwatch (again, it says its time), or stops one or all. A timer rings *Timer tone*, a stopwatch never; works with *Timer tools* off. |
 | `/timer <duration> [<name>] -- <prompt>` | When it ends, sends the prompt (one line; a `/` runs a command). See *Timers › Command priority* and *Timers › Loop priority*. |
 
@@ -577,6 +578,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 | `installed` | installed here (✓), every installed catalog repo listed |
 | `27b`, `<32b`, `>7b`, `20-40b`, `500m` | of that parameter count (`27b` is within 10 %) |
 | `vision`, `tools`, `uncensored`, `drafter` | with that capability |
+| `mtp`, `dflash`, `eagle3`, `dspark` | with a drafter of that kind (a file or the name); `-dflash` leaves them out |
 | `128k+`, `32k+`, `1m+` | with at least that context |
 | `open` | under an open license (Apache-2.0, MIT, BSD…) |
 | `gated` | gated: accept the terms on huggingface.co first (🔒) |
@@ -620,7 +622,7 @@ A custom command is a Markdown file holding a prompt you send often: `/review sr
 * **Folders:** the profile's `commands` folder and the home's (global, read only under [*Global commands*](SETTINGS.md#custom-commands-commands)), made when a profile loads; the profile's file wins over a global one of the same name.
   * `commands` may be a link (to `~/.claude/commands`, say). The model can't write in either folder or where it points; `/commands` changes them.
 * **Names:** the file's name, lowercased: letters, digits, `-` and `_`. A subfolder adds a prefix (`frontend/test.md` is `/frontend:test`), up to 4 folders deep.
-* **Frontmatter** (optional): `description`, `argument-hint` (shown as you type), `arguments` (names for `$name`) and `user-invocable: false` (can't be typed). `allowed-tools`, `model` and `disable-model-invocation` aren't honored (a note says so); other fields are ignored.
+* **Frontmatter** (optional): `description`, `argument-hint` (shown as you type), `arguments` (names for `$name`) and `user-invocable: false` (can't be typed); `/commands` › a command › arguments sets both. `allowed-tools`, `model` and `disable-model-invocation` aren't honored (a note says so); other fields are ignored.
 * **Placeholders:** `$ARGUMENTS` is all the words; `$0`, `$1`… (or `$ARGUMENTS[0]`…) one word each, a quoted group counting as one. A `\` right before a placeholder keeps it as written; with none, the words go on an `ARGUMENTS:` line.
   * `arguments: [subject, style]` makes `$subject` the first word and `$style` the second, empty when not typed; `""` skips one. An invalid or repeated name keeps its place, with a warning.
 * **Nothing runs:** a `!` shell line is sent as written, with a note; a command never runs a program or reads a file. Pasted pictures go with the message; under a reply, it waits for the end.

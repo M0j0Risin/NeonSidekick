@@ -199,6 +199,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // in-place rewrite blanks them like a draft's, so the first key takes the ghost text away.
     private int _shownGhostCells;
     private string _placeholder = "";
+    // The ghost's rotating tail (2026-12-12, the user's ask): the commands after the lead, where this showing starts in them, how many it
+    // drew, and whether the row shows the ghost now (both draw sites set it), so a showing advances the start once, never per redraw.
+    private IReadOnlyList<string> _placeholderTail = [];
+    private int _ghostStart = -1;
+    private int _ghostDrawn;
+    private bool _ghostShowing;
 
     // The single row of the disabled pane (drawn where the cursor is): the cells it used.
     private int _renderedCells;
@@ -1914,6 +1920,24 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         get => _placeholder;
         set => _placeholder = value ?? throw new ArgumentNullException(nameof(value));
     }
+
+    /// <summary>
+    /// The commands after <see cref="Placeholder"/>'s lead (2026-12-12, the user's ask: fill the empty row with more of them, others each time):
+    /// at most <see cref="GhostTailMax"/>, whole ones that fit, drawn as <c> · /cmd</c> (<see cref="PlaceholderRow(string, IReadOnlyList{string}, int, int, bool)"/>).
+    /// Each showing of the ghost (the row going from not showing it to showing it) starts where the last one stopped and wraps; a redraw or a
+    /// resize refits from the same start. Empty = the lead alone (plan mode's ghosts).
+    /// </summary>
+    public IReadOnlyList<string> PlaceholderTail
+    {
+        get => _placeholderTail;
+        set => _placeholderTail = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>Where the first showing of a run starts in <see cref="PlaceholderTail"/>, given its count (2026-12-12): a random place; tests pin 0.</summary>
+    public Func<int, int> GhostStart { get; set; } = count => Random.Shared.Next(count);
+
+    /// <summary>The most commands the ghost's tail shows (2026-12-12, the user's cap: a full row felt like a lot). Pinned.</summary>
+    public const int GhostTailMax = 3;
 
     /// <summary>
     /// Whether the draft the pane draws is empty (2026-09-20): the text of the last
@@ -5053,6 +5077,64 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         return Fit(placeholder, InputLine.AvailableCells(width) - (emojiButton ? EmojiButtonCells : 0));
     }
 
+    /// <summary>
+    /// The ghost with its tail (2026-12-12, the user's ask): <paramref name="lead"/>, then <c> · /cmd</c> for each of <paramref name="tail"/>
+    /// from <paramref name="start"/> on, wrapping, at most <see cref="GhostTailMax"/>, whole ones only while the row has room (the room
+    /// <see cref="PlaceholderRow(string, int, bool)"/> cuts the lead to); never an ellipsis on an entry. A lead too wide is cut as before. Pure.
+    /// </summary>
+    public static string PlaceholderRow(string lead, IReadOnlyList<string> tail, int start, int width, bool emojiButton) =>
+        PlaceholderFit(lead, tail, start, width, emojiButton).Row;
+
+    /// <summary><see cref="PlaceholderRow(string, IReadOnlyList{string}, int, int, bool)"/> and how many entries of the tail it drew. Pure.</summary>
+    internal static (string Row, int Count) PlaceholderFit(string lead, IReadOnlyList<string> tail, int start, int width, bool emojiButton)
+    {
+        ArgumentNullException.ThrowIfNull(lead);
+        ArgumentNullException.ThrowIfNull(tail);
+        int room = InputLine.AvailableCells(width) - (emojiButton ? EmojiButtonCells : 0);
+        if (TextCells.Width(lead) > room || tail.Count == 0)
+        {
+            return (Fit(lead, room), 0);
+        }
+
+        string row = lead;
+        int count = 0;
+        int first = ((start % tail.Count) + tail.Count) % tail.Count;
+        while (count < Math.Min(GhostTailMax, tail.Count))
+        {
+            string next = row + HintSeparator + tail[(first + count) % tail.Count];
+            if (TextCells.Width(next) > room)
+            {
+                break;
+            }
+
+            row = next;
+            count++;
+        }
+
+        return (row, count);
+    }
+
+    /// <summary>
+    /// The ghost a draw writes now (called under the pane's lock by both draw sites while <see cref="GhostApplies"/>): a new showing moves the
+    /// tail's start past what the last one drew (the first showing of a run at <see cref="GhostStart"/>'s place); a redraw keeps it.
+    /// </summary>
+    private string GhostRow(int width)
+    {
+        if (!_ghostShowing)
+        {
+            _ghostShowing = true;
+            if (_placeholderTail.Count > 0)
+            {
+                _ghostStart = _ghostStart < 0 ? Math.Clamp(GhostStart(_placeholderTail.Count), 0, _placeholderTail.Count - 1)
+                    : (_ghostStart + _ghostDrawn) % _placeholderTail.Count;
+            }
+        }
+
+        var (row, drawn) = PlaceholderFit(_placeholder, _placeholderTail, Math.Max(0, _ghostStart), width, _emojiShown);
+        _ghostDrawn = drawn;
+        return row;
+    }
+
     /// <summary>The spinner's label beside its elapsed time: <c>thinking 00:12</c>, <c>01:02:03</c> past an hour (<see cref="ElapsedText.Countdown"/>, the timer line's shape). Pinned.</summary>
     public static string BusyText(string label, TimeSpan elapsed)
     {
@@ -5632,7 +5714,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             // text; the cells the last draw gave the ghost count as the row's previous cells,
             // so the first key blanks them and a Backspace to nothing writes the ghost again.
             string row = rows[i];
-            string? ghost = i == 0 && row.Length == 0 && GhostApplies() ? PlaceholderRow(_placeholder, Width, _emojiShown) : null;
+            string? ghost = i == 0 && row.Length == 0 && GhostApplies() ? GhostRow(Width) : null;
+            if (i == 0 && ghost is null)
+            {
+                _ghostShowing = false;   // a draft, the spinner or an overlay: the next ghost is a new showing (2026-12-12)
+            }
+
             int cells = ghost is null ? TextCells.Width(row) : TextCells.Width(ghost);
             int previous = (i < _shownRows.Count ? TextCells.Width(_shownRows[i]) : 0) + (i == 0 ? _shownGhostCells : 0);
             int pad = Math.Clamp(previous - cells, 0, Math.Max(0, available - cells));
@@ -6904,7 +6991,11 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
 
         int ghostCells = 0;
-        if (shown is not null)
+        if (shown is null)
+        {
+            _ghostShowing = false;   // no input rows drawn: the next ghost is a new showing (2026-12-12)
+        }
+        else
         {
             for (int i = 0; i < shown.Rows.Count; i++)
             {
@@ -6913,13 +7004,18 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 if (i == 0 && shown.Rows[i].Length == 0 && GhostApplies())
                 {
                     // The empty idle row: the placeholder after the glyph, in place of the draft.
-                    string ghost = PlaceholderRow(_placeholder, w, _emojiShown);
+                    string ghost = GhostRow(w);
                     _inner.Write(new RawText(ghost, Theme.Placeholder));
                     ghostCells = TextCells.Width(ghost);
                     rowCells = ghostCells;
                 }
                 else
                 {
+                    if (i == 0)
+                    {
+                        _ghostShowing = false;   // a draft, the spinner or an overlay: the next ghost is a new showing (2026-12-12)
+                    }
+
                     WriteRowText(shown.Rows[i], shown.Starts[i], 0);
                     rowCells = TextCells.Width(shown.Rows[i]);
                 }

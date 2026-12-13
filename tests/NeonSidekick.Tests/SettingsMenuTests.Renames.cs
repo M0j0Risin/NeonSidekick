@@ -38,6 +38,9 @@ public partial class SettingsMenuTests
     [InlineData(SettingsField.RalphLoopCheckpoint, "Checkpoint", "Plans › Checkpoint")]
     [InlineData(SettingsField.ClaudeCodeModel, "Model", "Anthropic › /claude command › Model")]   // SectionNamed: never the API's model
     [InlineData(SettingsField.AdvisorMaxToolIterations, "Max tool iterations", "Advisors › Max tool iterations")]
+    [InlineData(SettingsField.ReflectionMode, "Writes", "Reflection › Writes")]   // /skills › Reflection (2026-12-12, the user's ask)
+    [InlineData(SettingsField.ReflectionProfile, "Profile", "Reflection › Profile")]
+    [InlineData(SettingsField.ReflectionEditsSupportingFiles, "Edit supporting files", "Reflection › Edit supporting files")]
     [InlineData(SettingsField.TtsHttpUrl, "TTS URL", "TTS URL")]   // the TTS tab trims its title itself: no tab added
     [InlineData(SettingsField.WebTools, "Web tools", "Web tools")]   // untouched: its FieldName
     [InlineData(SettingsField.ShellCommandPolicy, "Shell policy", "Shell policy")]

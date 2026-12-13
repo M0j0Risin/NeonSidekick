@@ -593,7 +593,8 @@ public static class ComfyText
     /// <c>/comfy offered</c>'s lines (2026-10-04, the user's ask: the offered workflows as a bulleted list, without the server's
     /// status and the rest of <c>/comfy</c>): <see cref="ToolsOffLine"/> first while the switch is off, then a count and one
     /// <c>  • </c> line per offered workflow (<see cref="WorkflowLine"/>), in the catalog's order; <see cref="NoWorkflowInstalled"/>
-    /// or <see cref="NoneOfferedLine"/> in place of the list when it is empty. Pure; pinned.
+    /// or <see cref="NoneOfferedLine"/> in place of the list when it is empty. The Web UI's and the no-pane form since 2026-12-12, when the
+    /// command at the PC opened the workflow manager (the user's ask). Pure; pinned.
     /// </summary>
     public static IReadOnlyList<string> OfferedLines(IReadOnlyList<ComfyWorkflow> workflows, IReadOnlyList<string>? offered, bool enabled)
     {

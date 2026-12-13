@@ -144,7 +144,7 @@ public partial class ChatScreenTests
         Assert.All(_chat.Options.Where(o => o?.ModelId == ClaudeCliEndpoint.TitleModel), o => Assert.Null(o!.ConversationId));
     }
 
-    /// <summary>A Reflection profile that is gone (2026-12-11): the reflection isn't run, never falling back to the chat's model, and says why.</summary>
+    /// <summary>A Reflection › Profile that is gone (2026-12-11): the reflection isn't run, never falling back to the chat's model, and says why.</summary>
     [Fact]
     public async Task Learn_WithAMissingReflectionProfile_SaysWhy_AndAsksNothing()
     {

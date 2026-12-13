@@ -48,7 +48,7 @@ public class ReflectionReasoningTests
     [Fact]
     public void EveryWord_HasAHint()
     {
-        Assert.Equal("the profile's LLM reasoning level, or the Reflection profile's", ReflectionReasoning.Describe("profile"));   // the Reflection profile's since 2026-12-11
+        Assert.Equal("the profile's LLM reasoning level, or Profile's when one is set", ReflectionReasoning.Describe("profile"));   // the Reflection › Profile's since 2026-12-11
         Assert.Equal("thinking off", ReflectionReasoning.Describe("none"));
         Assert.Equal("maximum thinking, slowest", ReflectionReasoning.Describe("xhigh"));
         Assert.Equal("", ReflectionReasoning.Describe("default"));

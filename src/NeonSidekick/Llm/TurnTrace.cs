@@ -131,7 +131,7 @@ public sealed class TurnTrace
 
     /// <summary>
     /// Folds a finished turn's trace into this one, the running tally across the turns since the
-    /// last reflection (the <c>Reflection window</c>'s trigger): the calls add up; a turn with
+    /// last reflection (the <c>Reflection › Window</c>'s trigger): the calls add up; a turn with
     /// errors brings its own count and its own verdict on recovery (its last error's); a clean turn
     /// with calls after an unrecovered error is the recovery; a written skill sticks; the loaded
     /// names follow in order.
