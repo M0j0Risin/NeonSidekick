@@ -292,9 +292,17 @@ internal sealed partial class SettingsMenu
                 case ModelAct.InstallOnly:
                     if (await InstallAnywayAsync(embedded, model, fit.Value.Mark?.Invoke(model), effective, cancellationToken).ConfigureAwait(false))
                     {
-                        if (!await InstallOnly!(model, cancellationToken).ConfigureAwait(false))
+                        try
                         {
-                            Sink.Notice(Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(model.Display, model.Quant)));   // review #25
+                            if (!await InstallOnly!(model, cancellationToken).ConfigureAwait(false))
+                            {
+                                Sink.Notice(Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(model.Display, model.Quant)));   // review #25
+                            }
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            Diagnostics.DiagnosticLog.Warn("Settings", "install only of " + model.Id + " didn't start: " + ex.Message);
+                            Sink.Error(EmbeddedLlmText.InstallOnlyFailed(ex.Message));   // never "started" (2026-12-13, review #19)
                         }
                     }
 
@@ -458,8 +466,8 @@ internal sealed partial class SettingsMenu
         var catalogued = model.Catalogued ?? model;
         EmbeddedFile? catalogPick = vision ? catalogued.Mmproj : catalogued.Drafter;
         EmbeddedFile? current = vision ? model.Mmproj : model.Drafter;
-        var listed = (vision ? repo.Quants.Mmproj : repo.Quants.Drafters).Where(HfInstall.Checkable)
-            .Select(f => new FileChoice(new EmbeddedFile(f.Path, f.Bytes!.Value, f.Sha256!.ToLowerInvariant()), HfInstall.IsDFlash(f.Path) ? DraftKind.DFlash : DraftKind.Mtp, false))
+        var listed = (vision ? repo.Quants.Mmproj : repo.Quants.Loadable).Where(HfInstall.Checkable)
+            .Select(f => new FileChoice(new EmbeddedFile(f.Path, f.Bytes!.Value, f.Sha256!.ToLowerInvariant()), HfQuants.LaunchKind(f.Path) ?? DraftKind.Mtp, false))
             .Where(c => catalogPick is null || !SameFile(c.File, catalogPick))
             .ToList();
         var none = new FileChoice(null, DraftKind.Mtp, catalogPick is null);
@@ -486,6 +494,10 @@ internal sealed partial class SettingsMenu
         }
 
         var chosen = choices[picked];
+        // Read before the switch (2026-12-13, review #29): only a model whose weights are whole fetches the side file now; one absent, part-way or
+        // outdated just saves the choice, which its own install brings, never an unasked multi-GB download past the won't-fit and update questions.
+        var before = embedded.State(model);
+        bool weightsWhole = before.IsInstalled || (before.Kind == EmbeddedModelStateKind.Partial && before.WeightsWhole);
         try
         {
             if (chosen.CatalogPick)
@@ -528,14 +540,14 @@ internal sealed partial class SettingsMenu
         bool missing = chosen.File is { } file && !File.Exists(EmbeddedModelCatalog.SharedPath(embedded.ModelsDirectory, file));
         bool drafterOn = EffectiveNow().EmbeddedDrafter;
         bool queued = true;
-        if (missing && (vision || drafterOn) && InstallOnly is { } install)
+        if (missing && weightsWhole && (vision || drafterOn) && InstallOnly is { } install)
         {
             queued = await install(switched, cancellationToken).ConfigureAwait(false);
         }
 
         bool running = string.Equals(embedded.Running?.ModelId, model.Id, StringComparison.OrdinalIgnoreCase)
             || embedded.Extras.Any(e => string.Equals(e.ModelId, model.Id, StringComparison.OrdinalIgnoreCase));
-        Sink.Notice(EmbeddedLlmText.Switched(vision ? EmbeddedLlmText.VisionCrumb : EmbeddedLlmText.DrafterCrumb, switched, chosen.File, fate, running, drafterOff: !vision && missing && !drafterOn));
+        Sink.Notice(EmbeddedLlmText.Switched(vision ? EmbeddedLlmText.VisionCrumb : EmbeddedLlmText.DrafterCrumb, switched, chosen.File, fate, running, drafterOff: !vision && missing && !drafterOn, withModel: missing && !weightsWhole));
         if (!queued)
         {
             Sink.Notice(Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(switched.Display, switched.Quant)));

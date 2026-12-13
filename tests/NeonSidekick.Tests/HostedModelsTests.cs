@@ -35,6 +35,23 @@ public class HostedModelsTests
         ] }
         """;
 
+    /// <summary><c>created</c> is read through UnixTime, a non-number or out-of-range one skipped (2026-12-13, Item #1); AllFacts and Notes agree.</summary>
+    [Fact]
+    public void Created_IsRead_AndAllFactsAndNotesAgree()
+    {
+        const string List = """{ "data": [ { "id": "a/new", "created": 1790000000 }, { "id": "a/text", "created": "soon" }, { "id": "a/huge", "created": 99999999999999 } ] }""";
+        var facts = HostedModels.AllFacts(HostedProviders.OpenRouter, List);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_790_000_000), facts["a/new"].Created);
+        Assert.Null(facts["a/text"].Created);
+        Assert.Null(facts["a/huge"].Created);
+
+        var all = HostedModels.AllFacts(HostedProviders.OpenRouter, OpenRouterList);
+        var notes = HostedModels.Notes(HostedProviders.OpenRouter, OpenRouterList);
+        Assert.All(all, pair => Assert.Equal(HostedText.ModelNote(HostedProviders.OpenRouter, pair.Value), notes(pair.Key)));
+        Assert.Null(notes("not/listed"));
+        Assert.Empty(HostedModels.AllFacts(HostedProviders.OpenRouter, "not json"));
+    }
+
     private static string GeminiPage(string? next, params string[] names) =>
         "{ \"models\": [" + string.Join(", ", names.Select(n =>
             $$"""{ "name": "models/{{n}}", "inputTokenLimit": 1048576, "thinking": true, "supportedGenerationMethods": ["generateContent", "countTokens"] }""")) + "]"
@@ -117,6 +134,22 @@ public class HostedModelsTests
         Assert.Null(HostedModels.NextPageToken(GeminiPage(null)));
         Assert.Equal("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&pageToken=a%2Bb",
             HostedModels.ListUrl(HostedProviders.Gemini, new Uri("https://generativelanguage.googleapis.com/v1beta"), "a+b").AbsoluteUri);
+    }
+
+    /// <summary>A later Gemini page that throws keeps the pages read (2026-12-13, review #18): Exists, with page one's models, never Missing.</summary>
+    [Fact]
+    public async Task TheProbe_AGeminiPageThatThrows_KeepsThePagesRead()
+    {
+        var http = new StubHttpMessageHandler()
+            .Map("https://generativelanguage.googleapis.com/v1/models", (request, _) => request.RequestUri!.Query.Contains("pageToken=p2", StringComparison.Ordinal)
+                ? throw new HttpRequestException("reset")
+                : Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, GeminiPage("p2", "gemini-3.5-flash-lite"))));
+        var probe = new LlmEndpointProbe(new HttpClient(http), TimeSpan.FromSeconds(5));
+
+        var gemini = await probe.ProbeAsync(HostedProviders.Gemini.BaseUrl, "gm-key", CancellationToken.None);
+
+        Assert.True(gemini.Exists);
+        Assert.Equal(["gemini-3.5-flash-lite"], gemini.ModelIds);
     }
 
     [Fact]

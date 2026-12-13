@@ -388,5 +388,10 @@ public sealed class HfSearchTests
         Assert.Equal(HfSearch.ServerKey(HfSearch.Parse("qwen drafter")), HfSearch.ServerKey(HfSearch.Parse("qwen dflash")));
         Assert.DoesNotContain("dflash", HfSearch.ServerQuery(HfSearch.Parse("qwen dflash"), "downloads", true).AbsoluteUri);
         Assert.Equal("words qwen · ⚡ dflash · not mtp", HfSearch.Reading(HfSearch.Parse("qwen dflash -mtp")));
+
+        // A kind alone is sent as the search (2026-12-13, review #6): the 50 most downloaded repos filtered by it gave nothing; -dflash isn't.
+        Assert.Contains("search=dflash", HfSearch.ServerQuery(dflash, "downloads", true).AbsoluteUri, StringComparison.Ordinal);
+        Assert.NotEqual(HfSearch.ServerKey(HfSearch.Parse("drafter")), HfSearch.ServerKey(dflash));
+        Assert.DoesNotContain("search=", HfSearch.ServerQuery(notDflash, "downloads", true).AbsoluteUri, StringComparison.Ordinal);
     }
 }

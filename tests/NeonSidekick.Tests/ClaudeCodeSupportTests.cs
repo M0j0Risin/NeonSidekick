@@ -35,6 +35,16 @@ public class ClaudeCodeSupportTests
         }
     }
 
+    /// <summary>A <c>resetsAt</c> in milliseconds, past FromUnixTimeSeconds' range, reads as none (2026-12-13, review #5), never a failed turn.</summary>
+    [Fact]
+    public void AMillisecondResetsAt_ReadsAsNone()
+    {
+        var limit = ClaudePlanLimit.Read(JsonDocument.Parse(LimitLine("allowed_warning", reset: 1_790_788_800_000_000)).RootElement)!;
+        Assert.Null(limit.ResetsAt);
+        Assert.All(limit.Windows.Where(w => w.Key == "five_hour"), w => Assert.Null(w.ResetsAt));
+        Assert.NotNull(ClaudePlanLimit.Read(JsonDocument.Parse(LimitLine("allowed")).RootElement)!.ResetsAt);
+    }
+
     private static string ResultLine(int window) =>
         "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"session_id\":\"" + Session + "\",\"total_cost_usd\":0.01" +
         (window > 0 ? ",\"modelUsage\":{\"claude-opus\":{\"contextWindow\":" + window + "}}" : "") + "}";

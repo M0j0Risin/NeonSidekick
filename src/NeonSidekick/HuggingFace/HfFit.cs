@@ -182,7 +182,7 @@ public sealed class HfFit
     public long LoadBytes(HfRepo repo, long quantBytes, long inputBytes = 0)
     {
         ArgumentNullException.ThrowIfNull(repo);
-        long? drafter = repo.Drafter ? repo.Quants.DrafterBytes : null;
+        long? drafter = repo.LoadsDrafter ? repo.Quants.DrafterBytes : null;   // a loadable file or built-in heads, never a kind from the name alone (2026-12-13)
         return EmbeddedFit.LoadBytes(quantBytes - Math.Clamp(inputBytes, 0, quantBytes), repo.Vision ? repo.Quants.MmprojBytes : 0, drafter, Effective, repo.Quants.DrafterKind);
     }
 

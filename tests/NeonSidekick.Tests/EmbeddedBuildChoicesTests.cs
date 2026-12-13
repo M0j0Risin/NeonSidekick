@@ -323,6 +323,10 @@ public sealed class EmbeddedBuildChoicesTests : IDisposable
         Assert.Equal(new string('b', 16), setup.Vision);
         Assert.Equal(new string('c', 16), setup.Drafter);
         Assert.NotEqual(setup.Key, EmbeddedFitSetup.Of(model with { Mmproj = Bf16 }, settings, LlamaBackend.Cuda, 32L << 30).Key);
+        // Other weights under the same id (2026-12-13, review #23: an Outdated model reinstalled) are a fresh measure too.
+        var repinned = model with { Model = model.Model with { Sha256 = new string('e', 64) } };
+        Assert.NotEqual(setup.Key, EmbeddedFitSetup.Of(repinned, settings, LlamaBackend.Cuda, 32L << 30).Key);
+        Assert.StartsWith("m|w ", setup.Key, StringComparison.Ordinal);
         Assert.Equal(EmbeddedFitSetup.Head, EmbeddedFitSetup.Of(Built("h", "H", head: true), settings, LlamaBackend.Cuda, 32L << 30).Drafter);
         Assert.Equal(EmbeddedFitSetup.Off, EmbeddedFitSetup.Of(model, new AppSettingsData { EmbeddedVision = false, EmbeddedDrafter = false }, LlamaBackend.Cuda, 32L << 30).Vision);
     }

@@ -141,6 +141,13 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
         return this;
     }
 
+    /// <summary>A copy the catalog has since replaced (2026-12-13, review #29's test).</summary>
+    public FakeEmbeddedLlm Outdated(string id)
+    {
+        _states[id] = new EmbeddedModelState(EmbeddedModelStateKind.Outdated);
+        return this;
+    }
+
     /// <summary>Whole weights and only the projector missing (2026-12-11: a vision switch whose download stopped).</summary>
     public FakeEmbeddedLlm VisionMissing(string id, int percent = 97)
     {
@@ -159,9 +166,17 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     /// <summary>The drafter flags each download size was asked with (2026-12-08, review fix #23: <c>Embedded drafter</c> passed through).</summary>
     public List<bool> DrafterAsks { get; } = new();
 
+    /// <summary>The 1-based ask of <see cref="BytesToDownload"/> that throws an <see cref="IOException"/> (2026-12-13, review #19); null for none.</summary>
+    public int? ThrowOnDownloadAsk { get; set; }
+
     public long BytesToDownload(EmbeddedModel model, bool drafter)
     {
         DrafterAsks.Add(drafter);
+        if (DrafterAsks.Count == ThrowOnDownloadAsk)
+        {
+            throw new IOException("the disk went away");
+        }
+
         return Download(model) - (drafter ? 0 : model.Drafter?.Bytes ?? 0);
     }
 

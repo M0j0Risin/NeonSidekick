@@ -435,7 +435,8 @@ public sealed class AppSettingsData
     /// <c>/usage</c> (📊, since 2026-09-29), then 💾 <c>/memory</c> while <see cref="Memory"/> is on, the lock
     /// <c>/tools shell allowed</c> (<c>/cmdlist</c> until 2026-10-09) that follows <see cref="ShellCommandPolicy"/>, and 👮 while <see cref="ShellPolice"/>
     /// is on, 🥷 while it is off (2026-10-02) — the lock since later that day, the disk and the officer since 2026-09-22), the working directory in force
-    /// (<c>/cwd browse</c>) at its right. Null is <see cref="App.ToolbarItems.Defaults"/> — the neon profile's checklist since 2026-11-23 (the user's ask):
+    /// (<c>/cwd browse</c>) at its right. Null is <see cref="App.ToolbarItems.Defaults"/> — the neon profile's checklist again since 2026-12-13 (the user's
+    /// ask: Ask, UNC and HuggingFace in; Themes, Sessions and Queue out); the neon profile's of 2026-11-23 before it:
     /// Settings, Profile, Themes, the Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Saved prompts, Queue, Shell › Allowed commands, Shell police,
     /// the Shell, Files, Web and Advisors switches and the path; Settings, the Web UI, Tools, Skills, Commands, Usage, Memory, Saved prompts, Queue, Ask,
     /// Shell › Allowed commands, Shell police, the Shell, Files, Image and Web switches and the path from 2026-11-07 (the user's ask: Commands,
@@ -478,7 +479,7 @@ public sealed class AppSettingsData
     /// The Status bar's sections pinned right (the hint bar's until 2026-10-14) (2026-10-13, the user's ask: any section pinned left or right, the sort free within each
     /// side): ids of <see cref="App.StatusBarItems.Names"/>, checked or not; every other one is pinned left. The standing row and the busy
     /// row both draw the left group from the left edge and the right group at the right edge, each in <see cref="StatusBarOrder"/>'s order.
-    /// Null (the default) is <see cref="App.StatusBarItems.RightDefaults"/> — the KV cache (2026-12-05), the model and the working directory —
+    /// Null (the default) is <see cref="App.StatusBarItems.RightDefaults"/> — Usage (2026-12-13, the neon profile's), the KV cache (2026-12-05), the model and the working directory —
     /// which the checklist's <c>⊡ default</c> puts back; an empty list pins nothing right. No settings row of its own, no variable.
     /// </summary>
     public List<string>? StatusBarRight { get; set; }
@@ -494,7 +495,7 @@ public sealed class AppSettingsData
     /// <summary>
     /// The toolbar's order (2026-10-12, the user's ask: the home bar picker's move keys on the <c>Show toolbar</c> checklist):
     /// every id of <see cref="App.ToolbarItems.Names"/>, checked or not, in the order the strip draws them (the path always last until
-    /// 2026-10-13; each side's order since, <see cref="ToolbarRight"/>) (<see cref="App.ToolbarItems.Order"/>). Null (the default) is <see cref="App.ToolbarItems.DefaultOrder"/> (the neon profile's order with its dividers since 2026-11-23), which the
+    /// 2026-10-13; each side's order since, <see cref="ToolbarRight"/>) (<see cref="App.ToolbarItems.Order"/>). Null (the default) is <see cref="App.ToolbarItems.DefaultOrder"/> (the neon profile's order with its dividers since 2026-11-23, again since 2026-12-13), which the
     /// checklist's <c>⊡ default</c> puts back with the checks; an id it leaves out goes in after the one before it there. Apart
     /// from <see cref="ToolbarItems"/>, so <c>/toolbar</c> and the checks never touch it. No settings row of its own, no variable.
     /// </summary>
@@ -515,7 +516,8 @@ public sealed class AppSettingsData
     /// the switch and the look; that key is retired, so a profile saved with it shows no bar until a meter is checked): the
     /// ids of <see cref="App.PerfBarItems.Names"/> — CPU, RAM, GPU, VRAM, the network's NET, NET↓ and NET↑, CTX (the context window
     /// in use, 2026-11-21), TOKS, TTFT and PROC — in that order.
-    /// Null (the default) is <see cref="App.PerfBarItems.Defaults"/>, CPU, RAM, GPU, VRAM and, since 2026-11-30 (the user's ask), CTX (2026-10-02,
+    /// Null (the default) is <see cref="App.PerfBarItems.Defaults"/>, CPU, RAM, GPU, VRAM and, since 2026-11-30 (the user's ask), CTX, and since
+    /// 2026-12-13 (the neon profile's) TOKS and TTFT (2026-10-02,
     /// the user's ask: the bar shown by default; none until then, so a profile that saved null shows them from then on); an empty list is
     /// none: no row, nothing sampled. The GPU meters read NVIDIA's NVML where an NVIDIA GPU answers, else
     /// Windows' own counters (PDH) for the adapter with the most dedicated memory (DXGI); the network's, .NET's own counters of
@@ -527,7 +529,7 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// The meters a bare <c>/perfbar</c> (or Ctrl+F until 2026-10-18) brings back after it hid the bar (2026-09-30): what was checked when
-    /// it hid it; null until then, when <see cref="App.PerfBarItems.Defaults"/> (CPU, RAM, GPU, VRAM and CTX) come back. No settings
+    /// it hid it; null until then, when <see cref="App.PerfBarItems.Defaults"/> (CPU, RAM, GPU, VRAM, CTX, TOKS and TTFT) come back. No settings
     /// row, no variable.
     /// </summary>
     public List<string>? PerformanceBarLastItems { get; set; }

@@ -14,13 +14,35 @@ public sealed class HostedShape
 {
     /// <param name="row">The provider.</param>
     /// <param name="isPrivate">Whether a private conversation is on, read per request (<see cref="Diagnostics.PrivateMode.Active"/>); null reads it.</param>
-    public HostedShape(HostedProvider row, Func<bool>? isPrivate = null)
+    /// <param name="stretch">The private stretch's number (<see cref="Diagnostics.PrivateMode.Stretch"/>); null reads it.</param>
+    public HostedShape(HostedProvider row, Func<bool>? isPrivate = null, Func<int>? stretch = null)
     {
         Row = row ?? throw new ArgumentNullException(nameof(row));
         _private = isPrivate ?? (() => Diagnostics.PrivateMode.Active);
+        _stretch = stretch ?? (() => Diagnostics.PrivateMode.Stretch);
     }
 
     private readonly Func<bool> _private;
+    private readonly Func<int> _stretch;
+    private readonly object _privateGate = new();
+    private (int Stretch, string Id)? _privateSession;
+
+    /// <summary>
+    /// The <c>session_id</c> of private stretch <paramref name="stretch"/> (2026-12-13, review #12): random per stretch and never <see cref="SessionId"/>,
+    /// so OpenRouter can't tie a private stretch to the stored conversation or to another stretch; the same id for the stretch's every request.
+    /// </summary>
+    public string PrivateSessionId(int stretch)
+    {
+        lock (_privateGate)
+        {
+            if (_privateSession is not { } known || known.Stretch != stretch)
+            {
+                _privateSession = (stretch, "neon-" + Guid.NewGuid().ToString("N"));
+            }
+
+            return _privateSession.Value.Id;
+        }
+    }
 
     /// <summary>The provider.</summary>
     public HostedProvider Row { get; }
@@ -172,12 +194,12 @@ public sealed class HostedShape
                 writer.WriteEndObject();
             }
 
+            bool isPrivate = Private;   // read once: the id and the policy agree (2026-12-13, review #12)
             if (!extra.ContainsKey("session_id"))
             {
-                writer.WriteString("session_id"u8, SessionId);
+                writer.WriteString("session_id"u8, isPrivate ? PrivateSessionId(_stretch()) : SessionId);
             }
 
-            bool isPrivate = Private;
             if (isPrivate || userProvider is not null)
             {
                 writer.WriteStartObject("provider"u8);

@@ -91,6 +91,9 @@ public static class SamplingCards
     /// <summary>Qwen3.8's card. Pinned.</summary>
     public static SamplingCard Qwen38 => ByName("Qwen3.8")!;
 
+    /// <summary>Qwen4's card (2026-12-13, Qwen4 35B A3B joins the built-in catalog). Pinned.</summary>
+    public static SamplingCard Qwen4 => ByName("Qwen4")!;
+
     /// <summary>Qwen3's card (the 2025 series, the hybrid models that think or not by the prompt). Pinned.</summary>
     public static SamplingCard Qwen3 => ByName("Qwen3")!;
 

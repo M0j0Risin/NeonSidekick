@@ -424,7 +424,7 @@ internal sealed partial class ChatScreen
         string word = args.Trim();
         return word.Length == 0 ? 0
             : string.Equals(word, UsageText.ContextWord, StringComparison.OrdinalIgnoreCase) ? UsageText.ContextTabIndex
-            : string.Equals(word, UsageText.AutomataWord, StringComparison.OrdinalIgnoreCase) ? UsageText.PromptTabIndex   // its first sub-tab (2026-11-28)
+            : string.Equals(word, UsageText.SystemWord, StringComparison.OrdinalIgnoreCase) ? UsageText.PromptTabIndex   // its first sub-tab (2026-11-28)
             : string.Equals(word, UsageText.PromptWord, StringComparison.OrdinalIgnoreCase) ? UsageText.PromptTabIndex
             : string.Equals(word, UsageText.ToolsWord, StringComparison.OrdinalIgnoreCase) ? UsageText.ToolsTabIndex
             : string.Equals(word, UsageText.SkillsWord, StringComparison.OrdinalIgnoreCase) ? UsageText.SkillsTabIndex

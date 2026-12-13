@@ -28,6 +28,9 @@ public sealed class SamplingCardsTests
     [InlineData("Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced-Q4_K_P.gguf", "Gemma 4")]   // not a QAT build: Gemma 4's own values
     [InlineData("HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced", "Gemma 4")]   // its own card went with the uncensored builds (2026-12-12): Gemma 4's rule now
     [InlineData("unsloth/Muse-Glimmer-30B-GGUF", "Muse Glimmer")]
+    [InlineData("unsloth/Qwen4-35B-A3B-GGUF", "Qwen4")]          // Qwen4's card (2026-12-13)
+    [InlineData("qwen4-35b-a3b-q2", "Qwen4")]
+    [InlineData("qwen3.6-35b-a3b-uncensored", "Qwen3.6")]       // still Qwen3.6's
     public void EachFamily_ReadsFromEveryServersSpelling(string id, string card) =>
         Assert.Equal(card, SamplingCards.For(id)?.Name);
 
@@ -46,6 +49,8 @@ public sealed class SamplingCardsTests
     {
         Assert.Equal((1.0, 0.95, 20, 0.0), Four(SamplingCards.Qwen38.Thinking));
         Assert.Equal((0.7, 0.8, 20, 0.0), Four(SamplingCards.Qwen38.NoThinking));
+        Assert.Equal((1.0, 0.95, 20, 0.0), Four(SamplingCards.Qwen4.Thinking));   // Qwen/Qwen4-35B-A3B, read 2026-12-13
+        Assert.Equal((0.7, 0.8, 20, 0.0), Four(SamplingCards.Qwen4.NoThinking));
         Assert.Equal((0.6, 0.95, 20, 0.0), Four(SamplingCards.Qwen3.Thinking));
         Assert.Equal((0.7, 0.8, 20, 0.0), Four(SamplingCards.Qwen3.NoThinking));
         Assert.Null(SamplingCards.ByName("HauhauCS Balanced"));   // gone with the uncensored builds (2026-12-12)

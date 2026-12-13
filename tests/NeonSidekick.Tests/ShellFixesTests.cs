@@ -141,6 +141,24 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Equal(["a.py"], Missing("python -E a.py"));   // python's -E is a flag
         Assert.Equal(["a.ps1"], Missing("pwsh -ex Bypass -f " + dot + "a.ps1"));
 
+        // An unknown PowerShell switch is a plain flag, never inline code (2026-12-13, review #2); the value switches only pwsh knows skip their value.
+        foreach (string options in (string[])["-Login", "-l", "-ConfigurationName x", "-wd sub", "-SettingsFile s.json", "-NoProfileLoadTime", "-Login -File",
+            "-ExecutionPolicy:Bypass"])
+        {
+            Assert.True(Missing("pwsh " + options + " " + dot + "a.ps1") is ["a.ps1"], options);
+        }
+
+        Assert.Empty(Missing("pwsh -Version 5.1 -Command x"));
+        Assert.Empty(Missing("pwsh -cwa x"));
+        Assert.Empty(Missing("pwsh -CommandWithArgs x"));
+        Assert.Empty(Missing("pwsh -Command:x"));
+
+        // An unspaced $( or @( opens a command (2026-12-13, review #28): its script is found, as a spaced one's is.
+        foreach (string line in (string[])["echo $(./a.sh)", "echo @(./a.sh)", "echo $(bash a.sh)"])
+        {
+            Assert.True(Missing(line) is ["a.sh"], line);
+        }
+
         // The narrowing of 2026-12-09 holds: a ./x word after an ordinary command is a word.
         Assert.Empty(Missing("Set-Content ./notes.txt hi"));
         Assert.Empty(Missing("echo then ./x.sh"));

@@ -35,12 +35,13 @@ public class HostedWireTests
         Parameters = parameters?.ToHashSet(StringComparer.Ordinal),
     };
 
-    private static (OpenAICompatibleChatClient Client, StubHttpMessageHandler Stub) Client(Func<int, HttpResponseMessage> answer, string model = "x/model", HostedModelFacts? facts = null, Func<bool>? isPrivate = null)
+    private static (OpenAICompatibleChatClient Client, StubHttpMessageHandler Stub) Client(Func<int, HttpResponseMessage> answer, string model = "x/model", HostedModelFacts? facts = null, Func<bool>? isPrivate = null,
+        Func<int>? stretch = null)
     {
         int n = 0;
         var stub = new StubHttpMessageHandler().Map("https://openrouter.ai/api/v1/chat/completions", (_, _) => Task.FromResult(answer(n++)));
         var endpoint = new LlmEndpoint(HostedProviders.OpenRouter.BaseUrl, model, "sk-or", "configured") { HostedFacts = facts ?? Facts() };
-        var client = new OpenAICompatibleChatClient(endpoint, TimeSpan.FromSeconds(30), new HttpClient(stub), hosted: new HostedShape(HostedProviders.OpenRouter, isPrivate ?? (() => false)));
+        var client = new OpenAICompatibleChatClient(endpoint, TimeSpan.FromSeconds(30), new HttpClient(stub), hosted: new HostedShape(HostedProviders.OpenRouter, isPrivate ?? (() => false), stretch ?? (() => 0)));
         return (client, stub);
     }
 
@@ -202,6 +203,19 @@ public class HostedWireTests
         var (again, _) = Client(_ => Sse(repeated));
         var one = Assert.Single((await Stream(again)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>());
         Assert.Equal(2L, ((JsonElement)one.Arguments!["q"]!).GetInt64());
+
+        // One tool twice, its name and arguments in separate chunks (2026-12-13, review #7): a name-less {...} after a whole object is another call.
+        string twice =
+            Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"recall_memory\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"q\\\":1}\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"recall_memory\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"q\\\":2}\"}}]},\"finish_reason\":null}")
+            + Finish("tool_calls") + Done;
+        var (both, _) = Client(_ => Sse(twice));
+        var split = (await Stream(both)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().ToList();
+        Assert.Equal(["recall_memory", "recall_memory"], split.Select(c => c.Name));
+        Assert.Equal([1L, 2L], split.Select(c => ((JsonElement)c.Arguments!["q"]!).GetInt64()));
+        Assert.NotEqual(split[0].CallId, split[1].CallId);
     }
 
     /// <summary>A result past a user's message (2026-12-12 review #5): its call answered by the placeholder in the run after it, the late result as text.</summary>
@@ -361,6 +375,52 @@ public class HostedWireTests
         Assert.True(HostedRetry.Decide(pool, now, TimeSpan.FromSeconds(20)));
         Assert.True(HostedRetry.Decide(HostedRefusal.Parse(402, "{\"error\":{\"metadata\":{\"error_type\":\"in_flight_budget_exhausted\"}}}", null, null), now, TimeSpan.Zero));
         Assert.False(HostedRetry.Decide(HostedRefusal.Parse(429, "{\"error\":{\"type\":\"insufficient_quota\"}}", null, null), now, TimeSpan.Zero));
+    }
+
+    /// <summary>
+    /// Out-of-range numbers never throw out of a refusal or a retry (2026-12-13, review #10, #14): a reset past DateTimeOffset's range reads as none,
+    /// a NaN or 1e30 Retry-After on a 402 is one request and the server's own error.
+    /// </summary>
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("1e30")]
+    [InlineData("Infinity")]
+    public async Task AnOutOfRangeReset_OrRetryAfter_NeverThrows(string after)
+    {
+        Assert.Null(HostedRefusal.Parse(429, "{\"error\":{\"metadata\":{\"headers\":{\"X-RateLimit-Reset\":\"99999999999999999\"}}}}", null, null).Reset);
+        Assert.Null(HostedRefusal.Parse(429, "{}", "99999999999999999", null).Reset);
+
+        var (credit, stub) = Client(_ => WithHeader(StubHttpMessageHandler.Json(HttpStatusCode.PaymentRequired, "{\"error\":{\"code\":402,\"message\":\"Insufficient credits\"}}"), "Retry-After", after));
+        var thrown = await Assert.ThrowsAnyAsync<Exception>(() => Stream(credit));
+        Assert.IsNotAssignableFrom<ArgumentException>(thrown);
+        Assert.IsNotType<OverflowException>(thrown);
+        Assert.Single(stub.Requests);
+    }
+
+    /// <summary>
+    /// A private stretch has a session_id of its own (2026-12-13, review #12): never the stored conversation's, the same across the stretch, new for
+    /// the next stretch, and the stored conversation's again after.
+    /// </summary>
+    [Fact]
+    public async Task APrivateStretch_HasASessionIdOfItsOwn()
+    {
+        bool isPrivate = false;
+        int stretch = 0;
+        var (client, stub) = Client(_ => Sse(Text("ok") + Finish("stop") + Done), isPrivate: () => isPrivate, stretch: () => stretch);
+        var steps = new (bool Private, int Stretch)[] { (false, 0), (true, 1), (true, 1), (true, 2), (false, 2) };
+        foreach (var (p, n) in steps)
+        {
+            (isPrivate, stretch) = (p, n);
+            await Stream(client);
+        }
+
+        var ids = Enumerable.Range(0, steps.Length).Select(i => Body(stub, i).GetProperty("session_id").GetString()).ToList();
+        Assert.NotEqual(ids[0], ids[1]);
+        Assert.Equal(ids[1], ids[2]);
+        Assert.NotEqual(ids[1], ids[3]);
+        Assert.NotEqual(ids[0], ids[3]);
+        Assert.Equal(ids[0], ids[4]);
+        Assert.Equal("deny", Body(stub, 1).GetProperty("provider").GetProperty("data_collection").GetString());
     }
 
     /// <summary>The free tier's day inside a 200 (2026-12-12 review #9) is a spent quota: raised, never sent again.</summary>

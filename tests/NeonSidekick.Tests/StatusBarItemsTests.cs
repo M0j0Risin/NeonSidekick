@@ -52,8 +52,8 @@ public sealed class StatusBarItemsTests
     public void TheSides_AreTheModelAndTheWorkingDirectoryRight_ByDefault_AnySectionEitherSide()
     {
         var sides = StatusBarItems.Sides(null, null);
-        Assert.Equal(["status", "spinner", "reading", "usage"], sides.Left);
-        Assert.Equal(["kv", "model", "cwd"], sides.Right);   // the KV cache before the model since 2026-12-05
+        Assert.Equal(["status", "spinner", "reading"], sides.Left);
+        Assert.Equal(["usage", "kv", "model", "cwd"], sides.Right);   // Usage pinned right since 2026-12-13 (neon's defaults)   // the KV cache before the model since 2026-12-05
         Assert.Null(StatusBarItems.SaveRight(sides.Right));
         var moved = StatusBarItems.Sides(["model", "status", "usage"], ["usage", "status"]);
         Assert.Equal(["status", "usage"], moved.Right);   // the order's order, not the saved list's
@@ -69,10 +69,10 @@ public sealed class StatusBarItemsTests
         Assert.Equal("none", StatusBarItems.Value([], null));   // the spinner alone, always on, is none
         Assert.Equal("none", StatusBarItems.Value(["spinner"], null));
         Assert.Equal("Status", StatusBarItems.Value(["status"], ["status", "spinner"]));   // after Status, its own place: unnamed
-        Assert.Equal("Spinner, Status", StatusBarItems.Value(["status"], ["usage", "spinner", "status"]));   // named away from it (2026-10-13; behind queued until 2026-11-26)
+        Assert.Equal("Spinner, Status", StatusBarItems.Value(["status"], ["reading", "spinner", "status"]));   // Reading ahead of it since 2026-12-13 (Usage went right, neon's defaults)   // named away from it (2026-10-13; behind queued until 2026-11-26)
         Assert.Equal("Status | Spinner", StatusBarItems.Value(["status"], null, ["spinner"]));
-        Assert.Equal("Status, Usage", StatusBarItems.Value(["usage", "status"], null));
-        Assert.Equal("Status, Reading, Usage | Model, KV cache", StatusBarItems.Value(null, ["model", "status", "timers", "reading", "usage", "cwd"]));   // an order from before the KV cache: it lands after Usage (KvItemUpgrade puts a profile's before the model)   // a saved timers dropped (2026-11-29)   // the defaults, moved: named, each side (2026-10-13)
+        Assert.Equal("Status | Usage", StatusBarItems.Value(["usage", "status"], null));   // Usage pinned right since 2026-12-13 (neon's defaults)
+        Assert.Equal("Status, Reading | Model, Usage, KV cache", StatusBarItems.Value(null, ["model", "status", "timers", "reading", "usage", "cwd"]));   // Usage on the right since 2026-12-13 (neon's defaults)   // an order from before the KV cache: it lands after Usage (KvItemUpgrade puts a profile's before the model)   // a saved timers dropped (2026-11-29)   // the defaults, moved: named, each side (2026-10-13)
         Assert.Equal("Status, Reading, KV cache, Model | Usage", StatusBarItems.Value(null, null, ["usage"]));
         Assert.Equal("| Status, Usage", StatusBarItems.Value(["usage", "status"], null, ["usage", "status"]));
         Assert.Equal("[[x]] Status             " + Theme.DimMarkup("status icons: 🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥"), StatusBarItems.Label("status", true));

@@ -2320,6 +2320,18 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public INoticeSink Flow { get; set; }
 
+    /// <summary>A notice on the pane while it is open, else the transcript (2026-12-13: Model ID's picker after a Server change).</summary>
+    internal void Notice(string text) => Sink.Notice(text);
+
+    /// <summary>The server in use as this visit opened (<see cref="ServerInUse"/>, 2026-12-13, review #9).</summary>
+    private (string Url, string Key) _serverAtVisit;
+
+    /// <summary>
+    /// Whether <c>Model › Server</c> moved during this visit (2026-12-13, review #9): a server pick only saves and the reconnect waits for the
+    /// pane's close, so the session still lists the old server's models.
+    /// </summary>
+    internal bool ServerMovedThisVisit => ServerInUse() != _serverAtVisit;
+
     /// <summary>When the server lists nothing the voice row falls back to a typed name.</summary>
     public static string VoicesUnavailableNotice(string detail) => $"{NoticeGlyphs.Tts}The TTS server did not list voices ({detail}); type a voice name.";
 
@@ -5097,6 +5109,7 @@ internal sealed partial class SettingsMenu
         _profileSwitched = false;   // an advisor's Switch to profile never carries over from another visit (2026-11-22)
         _profileCreatedNotices.Clear();   // nor the picker's created notices (2026-11-24)
         _stripSubs = new int[StripTabs.Count];   // every visit finds each group on its first tab
+        _serverAtVisit = ServerInUse();   // Model ID's picker asks a server saved this visit itself (2026-12-13, review #9)
         _claudeFound = null;   // a fresh visit looks for claude again (2026-12-05): one installed meanwhile shows
         try
         {
@@ -5724,7 +5737,8 @@ internal sealed partial class SettingsMenu
     /// A first row <see cref="FirstListedLabel"/> that clears the saved id (2026-12-12, the user's ask: <c>Model › Model ID</c>'s Enter opens this picker,
     /// and the blank the typed edit allowed stays a choice there); <c>/model</c>'s own list has none.
     /// </param>
-    public async Task<bool> PickModelAsync(LlmSession session, string requestedId, CancellationToken cancellationToken, bool firstListedRow = false)
+    /// <param name="close">False keeps the pane open for the visit it came from (2026-12-13, review #1: <c>Model › Model ID</c>'s Enter).</param>
+    public async Task<bool> PickModelAsync(LlmSession session, string requestedId, CancellationToken cancellationToken, bool firstListedRow = false, bool close = true)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (!string.IsNullOrWhiteSpace(requestedId))
@@ -5746,7 +5760,7 @@ internal sealed partial class SettingsMenu
         }
 
         string current = session.ShownModelId ?? _settings.Current.LlmModel;   // the unloaded model too (2026-11-16, the review's #19)
-        return await PickModelFromListAsync(listed.Value, current, cancellationToken, session.Endpoint?.BaseUrl, firstListedRow).ConfigureAwait(false);
+        return await PickModelFromListAsync(listed.Value, current, cancellationToken, session.Endpoint?.BaseUrl, firstListedRow, close).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -5760,7 +5774,9 @@ internal sealed partial class SettingsMenu
     /// server does not list it; with no model in use (a server just picked) the cursor opens on the one the server lists first,
     /// so Enter still takes its default. On the pane the list filters as it is typed (<see cref="PickFilteredModelAsync"/>).</para>
     /// </summary>
-    public async Task<bool> PickModelFromListAsync(ProbeResult listed, string current, CancellationToken cancellationToken, Uri? baseUrl = null, bool firstListedRow = false)
+    /// <param name="close">False keeps the pane open for the visit it came from (2026-12-13, review #1), as <see cref="ChooseModelFromListAsync"/>'s.</param>
+    public async Task<bool> PickModelFromListAsync(ProbeResult listed, string current, CancellationToken cancellationToken, Uri? baseUrl = null, bool firstListedRow = false,
+        bool close = true)
     {
         ArgumentNullException.ThrowIfNull(current);
         if (!CanShowMenus())
@@ -5777,9 +5793,10 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
+        var openRouter = OpenRouterFacts(listed, baseUrl);   // the filter buttons on OpenRouter's list (2026-12-13, Item #1)
         if (!firstListedRow)
         {
-            return SaveModelChoice(await ChooseModelFromListAsync(ids, cursor, cancellationToken, notes: ModelNotes(listed, baseUrl)).ConfigureAwait(false));
+            return SaveModelChoice(await ChooseModelFromListAsync(ids, cursor, cancellationToken, close: close, notes: ModelNotes(listed, baseUrl), openRouter: openRouter).ConfigureAwait(false));
         }
 
         // The settings row's picker (2026-12-12): (first listed) first, the blank saved id's row; its pick clears the id, a change only when one was saved.
@@ -5787,7 +5804,7 @@ internal sealed partial class SettingsMenu
         List<string> rows = [FirstListedLabel, .. ids];
         bool blank = string.IsNullOrWhiteSpace(_settings.Current.LlmModel);
         int at = blank ? 0 : cursor + 1;
-        string? picked = await ChooseModelFromListAsync(rows, at, cancellationToken, notes: id => id == FirstListedLabel ? null : notes?.Invoke(id)).ConfigureAwait(false);
+        string? picked = await ChooseModelFromListAsync(rows, at, cancellationToken, close: close, notes: id => id == FirstListedLabel ? null : notes?.Invoke(id), openRouter: openRouter).ConfigureAwait(false);
         return picked == FirstListedLabel ? (blank ? Unchanged() : SaveModel("")) : SaveModelChoice(picked);
     }
 
@@ -5833,13 +5850,16 @@ internal sealed partial class SettingsMenu
     /// <param name="title">The page's title, <see cref="ModelTitle"/> when null (2026-11-22: an advisor's Change the server crumbs its own).</param>
     /// <param name="close">False keeps the pane open for the visit it came from (2026-11-22, an advisor's Change the server), as <see cref="ConfirmAsync"/>'s.</param>
     /// <param name="notes">Each model's line under its id (<see cref="ModelNotes"/>, 2026-12-11); null for none.</param>
+    /// <param name="openRouter">OpenRouter's facts (<see cref="OpenRouterFacts"/>, 2026-12-13, Item #1): the picker with its filter buttons; null for the plain one.</param>
     public async Task<string?> ChooseModelFromListAsync(IReadOnlyList<string> ids, int cursor, CancellationToken cancellationToken, string? title = null, bool close = true,
-        Func<string, string?>? notes = null)
+        Func<string, string?>? notes = null, IReadOnlyDictionary<string, Llm.Hosted.HostedModelFacts>? openRouter = null)
     {
         ArgumentNullException.ThrowIfNull(ids);
         if (_pane.Enabled)
         {
-            return await PickFilteredModelAsync(ids, cursor, cancellationToken, title ?? ModelTitle, close, notes).ConfigureAwait(false);
+            return openRouter is { } facts
+                ? await PickOpenRouterModelAsync(ids, cursor, title ?? ModelTitle, close, notes, facts, cancellationToken).ConfigureAwait(false)
+                : await PickFilteredModelAsync(ids, cursor, cancellationToken, title ?? ModelTitle, close, notes).ConfigureAwait(false);
         }
 
         var page = new MenuPage(title ?? ModelTitle, ids.Select(Markup.Escape).ToList(), KeepKeys);
@@ -8894,7 +8914,8 @@ internal sealed partial class SettingsMenu
     /// force, like <c>/model</c> opens on the model in use). Returns true when the saved level changed;
     /// ESC keeps it (<see cref="UnchangedNotice"/>). Without menus the guard prints.
     /// </summary>
-    public async Task<bool> PickReasoningAsync(string requestedLevel, string current, CancellationToken cancellationToken)
+    /// <param name="close">False keeps the pane open for the visit it came from (2026-12-13, review #1: <c>Model › Server</c>'s follow-ups).</param>
+    public async Task<bool> PickReasoningAsync(string requestedLevel, string current, CancellationToken cancellationToken, bool close = true)
     {
         ArgumentNullException.ThrowIfNull(requestedLevel);
         ArgumentNullException.ThrowIfNull(current);
@@ -8915,7 +8936,7 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        return SaveReasoningChoice(await ChooseReasoningAsync(current, cancellationToken).ConfigureAwait(false));
+        return SaveReasoningChoice(await ChooseReasoningAsync(current, cancellationToken, close: close).ConfigureAwait(false));
     }
 
     /// <summary>The reasoning picker alone (later on 2026-10-14): the level chosen, or null on ESC. Saves nothing (<see cref="SaveReasoningChoice"/>).</summary>
@@ -10856,8 +10877,9 @@ internal sealed partial class SettingsMenu
             {
                 // The bytes llama.cpp keeps in system memory, read from the file on disk (2026-12-11, Item #6), else the catalog's.
                 long? cpuBytes = embedded.CpuBytes(model);
+                int? saved = why is null ? SavedFitBudget(embedded, model, effective, gpu, backend) : null;   // the start's own percent (2026-12-13, review #24)
                 row = why is null
-                    ? FitRow(embedded, model, effective, NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(model, effective, gpu, backend, cpuBytes), gpu, backend, running, cpuBytes)
+                    ? FitRow(embedded, model, effective, NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(model, effective, gpu, backend, cpuBytes, saved), gpu, backend, running, cpuBytes, saved)
                     : FitRow(embedded, model, effective, null, null, backend, running, cpuBytes);
                 rows[key] = row;
             }
@@ -10936,7 +10958,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     private static (NeonSidekick.EmbeddedLlm.FitMark? Mark, string? Cell) FitRow(NeonSidekick.EmbeddedLlm.IEmbeddedLlm embedded, NeonSidekick.EmbeddedLlm.EmbeddedModel model,
         AppSettingsData effective, NeonSidekick.EmbeddedLlm.FitMark? mark, long? gpu, NeonSidekick.EmbeddedLlm.LlamaBackend backend, (string ModelId, long Tokens)? running,
-        long? cpuBytes = null)
+        long? cpuBytes = null, int? savedBudget = null)
     {
         if (running is { } live && string.Equals(live.ModelId, model.Id, StringComparison.OrdinalIgnoreCase))
         {
@@ -10957,7 +10979,7 @@ internal sealed partial class SettingsMenu
             return (mark, null);
         }
 
-        var raw = NeonSidekick.EmbeddedLlm.EmbeddedFit.Room(model, effective, gpu, backend, cpuBytes) is { } room
+        var raw = NeonSidekick.EmbeddedLlm.EmbeddedFit.Room(model, effective, gpu, backend, cpuBytes, savedBudget) is { } room
             ? NeonSidekick.HuggingFace.HfKv.Pick(shape, room, window, effective)
             : null;
         var reconciled = NeonSidekick.HuggingFace.HfKv.Reconcile(mark, raw, NeonSidekick.EmbeddedLlm.EmbeddedFit.CanBePartlyCpu(effective));
@@ -10979,9 +11001,19 @@ internal sealed partial class SettingsMenu
 
         var setup = NeonSidekick.EmbeddedLlm.EmbeddedFitSetup.Of(model, effective, backend, gpu);
         int setting = NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Effective(effective.EmbeddedVramBudget);
-        int percent = NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.StartPercent(setting, setting == NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Fit ? memory.Budget(setup) : null);
+        int percent = NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.StartPercent(setting, SavedFitBudget(embedded, model, effective, gpu, backend));
         return memory.Context(setup, setting, percent);
     }
+
+    /// <summary>
+    /// The model's measured <c>fit</c> budget for the setup in force (2026-12-13, review #24), the percent its start begins at; null when the budget
+    /// isn't <c>fit</c> or none is saved. One read for <see cref="MeasuredContext"/> and the fallback mark.
+    /// </summary>
+    internal static int? SavedFitBudget(NeonSidekick.EmbeddedLlm.IEmbeddedLlm embedded, NeonSidekick.EmbeddedLlm.EmbeddedModel model, AppSettingsData effective, long? gpu,
+        NeonSidekick.EmbeddedLlm.LlamaBackend backend) =>
+        embedded.FitMemory is { } memory && NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Effective(effective.EmbeddedVramBudget) == NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Fit
+            ? memory.Budget(NeonSidekick.EmbeddedLlm.EmbeddedFitSetup.Of(model, effective, backend, gpu))
+            : null;
 
     /// <summary>
     /// The rows a filtered list shows (later on 2026-09-29): the labels at <paramref name="shown"/>, or the one dim

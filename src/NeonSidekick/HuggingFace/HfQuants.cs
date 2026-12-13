@@ -36,15 +36,23 @@ public sealed record HfQuantSet(IReadOnlyList<HfQuant> Quants, IReadOnlyList<HfF
     /// <summary>The smallest projector's size, the one a start would take (0 with none or no size).</summary>
     public long MmprojBytes => Mmproj.Where(f => f.Bytes is not null).Select(f => f.Bytes!.Value).DefaultIfEmpty(0).Min();
 
-    /// <summary>The smallest drafter's size (0 with none or no size).</summary>
-    public long DrafterBytes => Drafters.Where(f => f.Bytes is not null).Select(f => f.Bytes!.Value).DefaultIfEmpty(0).Min();
+    /// <summary>
+    /// The drafters the app can launch (2026-12-13, review #17): those with a <see cref="HfQuants.LaunchKind"/>, MTP or DFlash. EAGLE3 and
+    /// DSpark files stay in <see cref="Drafters"/> (shown, searched) but are never offered, counted or started as an MTP drafter.
+    /// </summary>
+    public IReadOnlyList<HfFile> Loadable => _loadable ??= [.. Drafters.Where(f => HfQuants.LaunchKind(f.Path) is not null)];
+
+    private IReadOnlyList<HfFile>? _loadable;
+
+    /// <summary>The smallest loadable drafter's size (0 with none or no size).</summary>
+    public long DrafterBytes => Loadable.Where(f => f.Bytes is not null).Select(f => f.Bytes!.Value).DefaultIfEmpty(0).Min();
 
     /// <summary>
-    /// The kind of the smallest drafter, the one <see cref="DrafterBytes"/> counts (2026-12-11, plan Item #6): DFlash by its name
-    /// (<see cref="HfInstall.IsDFlash"/>), else MTP; its draft context follows it (<see cref="EmbeddedLlm.LlamaArguments.DraftContextMiB(EmbeddedLlm.DraftKind)"/>).
+    /// The kind of the smallest loadable drafter, the one <see cref="DrafterBytes"/> counts (2026-12-11, plan Item #6; by
+    /// <see cref="HfQuants.LaunchKind"/> since 2026-12-13); its draft context follows it (<see cref="EmbeddedLlm.LlamaArguments.DraftContextMiB(EmbeddedLlm.DraftKind)"/>).
     /// </summary>
-    public EmbeddedLlm.DraftKind DrafterKind => Drafters.Where(f => f.Bytes is not null).MinBy(f => f.Bytes!.Value) is { } smallest && HfInstall.IsDFlash(smallest.Path)
-        ? EmbeddedLlm.DraftKind.DFlash
+    public EmbeddedLlm.DraftKind DrafterKind => Loadable.Where(f => f.Bytes is not null).MinBy(f => f.Bytes!.Value) is { } smallest
+        ? HfQuants.LaunchKind(smallest.Path) ?? EmbeddedLlm.DraftKind.Mtp
         : EmbeddedLlm.DraftKind.Mtp;
 }
 
@@ -126,13 +134,12 @@ public static partial class HfQuants
     public static bool IsMmproj(string path) => FileName(path).Contains("mmproj", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// A drafter: under an <c>MTP/</c> folder, an <c>mtp-*</c> file, or a file whose name holds one of llama.cpp's <see cref="Sidecars"/> anywhere,
-    /// case-sensitive as llama.cpp's own check (2026-12-07, the user's find: <c>X-dspark-Q4_1.gguf</c> read as a Q4_1 quant), so a quant's
-    /// <c>NVFP4-MTP-HIGH</c> tier stays a quant.
+    /// A drafter: an <c>mtp-*</c> file, a file whose name holds one of llama.cpp's <see cref="Sidecars"/> anywhere, case-sensitive as llama.cpp's
+    /// own check (2026-12-07, the user's find: <c>X-dspark-Q4_1.gguf</c> read as a Q4_1 quant), so a quant's <c>NVFP4-MTP-HIGH</c> tier stays a
+    /// quant; or a file under a folder named for a kind (<see cref="FolderKind"/>: <c>MTP/</c>, and since 2026-12-13, review #4, <c>dflash/</c>,
+    /// <c>eagle3/</c>…).
     /// </summary>
-    public static bool IsDrafter(string path) =>
-        path.StartsWith("MTP/", StringComparison.OrdinalIgnoreCase) || FileName(path).StartsWith("mtp-", StringComparison.OrdinalIgnoreCase)
-        || Sidecars.Any(s => FileName(path).Contains(s, StringComparison.Ordinal));
+    public static bool IsDrafter(string path) => DraftKind(path) is not null;
 
     /// <summary>
     /// The drafter kinds, one per <see cref="Sidecars"/> entry in its order (2026-12-12, the user's ask: search for DFlash as opposed to MTP):
@@ -141,19 +148,84 @@ public static partial class HfQuants
     public static IReadOnlyList<string> DraftKinds => [.. Sidecars.Select(s => s.TrimEnd('-'))];
 
     /// <summary>
-    /// The kind of drafter <paramref name="path"/> is (2026-12-12): <c>mtp</c> under an <c>MTP/</c> folder or for an <c>mtp-*</c> file, else
-    /// the first of <see cref="Sidecars"/> the name holds (case-sensitive, as <see cref="IsDrafter"/>), without its dash; null for no drafter.
+    /// The kind of drafter <paramref name="path"/> is (2026-12-12): the file name's own first, <c>mtp</c> for an <c>mtp-*</c> file, else the first of
+    /// <see cref="Sidecars"/> the name holds (case-sensitive, as llama.cpp's check), without its dash; only a name with none takes its folder's
+    /// (<see cref="FolderKind"/>). Name before folder since 2026-12-13: Qwen4 35B A3B's drafter is <c>MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf</c>, a
+    /// DFlash drafter under an <c>MTP/</c> folder. Null for no drafter.
     /// </summary>
     public static string? DraftKind(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
         string name = FileName(path);
-        if (path.StartsWith("MTP/", StringComparison.OrdinalIgnoreCase) || name.StartsWith("mtp-", StringComparison.OrdinalIgnoreCase))
+        if (name.StartsWith("mtp-", StringComparison.OrdinalIgnoreCase))
         {
             return "mtp";
         }
 
-        return Sidecars.FirstOrDefault(s => name.Contains(s, StringComparison.Ordinal)) is { } sidecar ? sidecar.TrimEnd('-') : null;
+        return Sidecars.FirstOrDefault(s => name.Contains(s, StringComparison.Ordinal)) is { } sidecar ? sidecar.TrimEnd('-') : FolderKind(path);
+    }
+
+    /// <summary>
+    /// The kind a file's folder names (2026-12-13, review #4): a folder of the path that is a kind word alone, case ignored, a version's digits
+    /// allowed (<c>MTP/</c>, <c>dflash/</c>, <c>EAGLE3/</c>, <c>DFlash2/</c>); a folder named after a quant never counts. Null for none.
+    /// </summary>
+    public static string? FolderKind(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        string[] parts = path.Split('/');
+        for (int i = 0; i < parts.Length - 1; i++)
+        {
+            string folder = parts[i];
+            if (LabelPattern().IsMatch(folder))
+            {
+                continue;
+            }
+
+            string bare = folder.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+            if (DraftKinds.FirstOrDefault(k => string.Equals(folder, k, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(bare, k, StringComparison.OrdinalIgnoreCase)) is { } kind)
+            {
+                return kind;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The kind the app can launch <paramref name="path"/> as (2026-12-13, review #3/#17): <see cref="DraftKind"/>'s <c>mtp</c> or <c>dflash</c>;
+    /// null for EAGLE3, DSpark or no drafter, which llama.cpp's MTP path can't run.
+    /// </summary>
+    public static EmbeddedLlm.DraftKind? LaunchKind(string path) => DraftKind(path) switch
+    {
+        "mtp" => EmbeddedLlm.DraftKind.Mtp,
+        "dflash" => EmbeddedLlm.DraftKind.DFlash,
+        _ => null,
+    };
+
+    /// <summary>
+    /// <paramref name="kind"/> as a word of <paramref name="name"/>: case ignored, digits allowed after it (a version: <c>DFlash2</c>). Moved from
+    /// <see cref="HfRepo"/> on 2026-12-13.
+    /// </summary>
+    public static bool KindWord(string name, string kind)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(kind);
+        for (int at = name.IndexOf(kind, StringComparison.OrdinalIgnoreCase); at >= 0; at = name.IndexOf(kind, at + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            int end = at + kind.Length;
+            while (end < name.Length && char.IsAsciiDigit(name[end]))
+            {
+                end++;
+            }
+
+            if ((at == 0 || !char.IsAsciiLetterOrDigit(name[at - 1])) && (end == name.Length || !char.IsAsciiLetterOrDigit(name[end])))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Importance-matrix data (<c>imatrix_unsloth.gguf</c>, <c>X.imatrix</c>), never a quant.</summary>
@@ -192,10 +264,14 @@ public static partial class HfQuants
     /// files, importance-matrix data, and GGUFs under a folder named after another quant). Since 2026-12-12 (the user's find: nerkyor's
     /// <c>…-MTP-DFlash2</c> keeps its GGUFs under <c>GGUF/</c>, some named <c>Q2LynnStyle</c>), a folder with no quant label in its name holds
     /// quants as the top level does, and a GGUF with no known label is a <see cref="HfQuant.Custom"/> quant labeled by <see cref="CustomLabel"/>.
+    /// Narrowed 2026-12-13 (review #4/#20): a plain folder holds quants only when the top level has no weights of its own (nerkyor's all-under-
+    /// <c>GGUF/</c> layout), so <c>dflash/Model-Q8_0.gguf</c> or <c>original/</c> beside the real quants is the rest; and a label-less GGUF is a
+    /// custom quant only when a word of its stem starts like one (<c>Q2LynnStyle</c>), so <c>Model-DFlash.gguf</c> or a vocabulary is the rest.
     /// </summary>
     public static HfQuantSet Group(IReadOnlyList<HfFile> files)
     {
         ArgumentNullException.ThrowIfNull(files);
+        bool topWeights = files.Any(f => Folder(f.Path) is null && IsWeights(f.Path));
         var mmproj = new List<HfFile>();
         var drafters = new List<HfFile>();
         var other = new List<HfFile>();
@@ -225,7 +301,9 @@ public static partial class HfQuants
             // A folder counts against the file only when its own name carries a quant label, another one (Q4_K_M/X-Q8_0.gguf); GGUF/ holds quants.
             bool quantFolder = folder is not null && LabelPattern().IsMatch(FileName(folder));
             if (IsImatrixData(file.Path) || (quantFolder && (label is null || (!string.Equals(Bare(FileName(folder!)), Bare(label), StringComparison.OrdinalIgnoreCase)
-                && !folder!.Contains(Bare(label), StringComparison.OrdinalIgnoreCase)))))
+                && !folder!.Contains(Bare(label), StringComparison.OrdinalIgnoreCase))))
+                || (folder is not null && !quantFolder && topWeights)
+                || (label is null && !QuantLikeWord().IsMatch(Stem(file.Path))))
             {
                 other.Add(file);
                 continue;
@@ -406,6 +484,11 @@ public static partial class HfQuants
     }
 
     private static bool TwoBitPack(string bare) => bare is "Q2_0" or "PQ2_0" or "Q2_G64";
+
+    /// <summary>A weights GGUF by its name (2026-12-13): not a projector, drafter or imatrix, with a quant label or a word that starts like one.</summary>
+    private static bool IsWeights(string path) =>
+        path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) && !IsMmproj(path) && !IsDrafter(path) && !IsImatrixData(path)
+        && (Label(path) is not null || QuantLikeWord().IsMatch(Stem(path)));
 
     internal static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
 

@@ -212,6 +212,14 @@ public static partial class SqlitePolice
         ScriptPaths(command, workdir, root).Where(file => file.Length > MaxScriptBytes).Select(file => Path.GetFileName(file.Full)).FirstOrDefault();
 
     /// <summary>
+    /// A word with a leading <c>$(</c> or <c>@(</c> taken off (2026-12-13, review #28): an unspaced <c>$(./db.sh)</c> kept its opener through the
+    /// trim, so its path never existed and the word held a <c>$</c>, and neither police read the script it ran. A quoted <c>"$(… arg)"</c> stays out
+    /// of reach. The opener is still read from the raw word.
+    /// </summary>
+    private static string Unwrapped(string raw) =>
+        raw.StartsWith("$(", StringComparison.Ordinal) || raw.StartsWith("@(", StringComparison.Ordinal) ? raw[2..] : raw;
+
+    /// <summary>
     /// The words of <paramref name="command"/> that name a script: by extension; the first word after an interpreter and its options (a value
     /// option's value stepped over, an inline-code option ending the search); and since 2026-10-24 (review Q2) a command named without an
     /// extension at a statement's start, which cmd looks up as a <c>.bat</c> or <c>.cmd</c> beside it.
@@ -225,7 +233,7 @@ public static partial class SqlitePolice
         foreach (Match token in Token().Matches(command))
         {
             string raw = token.Value;
-            string word = raw.Trim('"', '\'', '`', '(', ')', ';', ',', '&', '|', '[', ']', '{', '}');
+            string word = Unwrapped(raw).Trim('"', '\'', '`', '(', ')', ';', ',', '&', '|', '[', ']', '{', '}');
             bool breaks = raw is "&&" or "||" or ";" or "|" or "&" || raw.EndsWith(';') || raw.EndsWith('|') || raw.EndsWith('&');
             if (word.Length == 0)
             {
@@ -335,7 +343,7 @@ public static partial class SqlitePolice
         var words = new List<string>(tokens.Count);
         foreach (Match token in tokens)
         {
-            words.Add(token.Value.Trim('"', '\'', '`', '(', ')', ';', ',', '&', '|', '{', '}'));
+            words.Add(Unwrapped(token.Value).Trim('"', '\'', '`', '(', ')', ';', ',', '&', '|', '{', '}'));
         }
 
         bool afterInterpreter = false;

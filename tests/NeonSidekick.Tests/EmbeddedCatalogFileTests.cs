@@ -27,9 +27,9 @@ public sealed class EmbeddedCatalogFileTests
 
         Assert.Empty(problems);
         Assert.Equal(EmbeddedModelCatalog.Models.Select(m => m.Id), models.Select(m => m.Id));
-        Assert.Equal(38, models.Count);   // 50 until the uncensored builds left (2026-12-12)
+        Assert.Equal(39, models.Count);   // 50 until the uncensored builds left (2026-12-12); Qwen4 35B A3B's three in, Qwen3.6 35B A3B's two out (2026-12-13)
         Assert.Equal("gemma-4-12b", models[0].Id);
-        Assert.Equal("qwen3.8-27b-nvfp4-highest", models[^1].Id);   // the uncensored Qwen3.8 Q5 until 2026-12-12
+        Assert.Equal("qwen4-35b-a3b", models[^1].Id);   // the uncensored Qwen3.8 Q5 until 2026-12-12, Qwen3.8's NVFP4 HIGHEST until 2026-12-13
         Assert.Equal(models.Count, models.Select(m => m.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(models, m => Assert.NotNull(m.Card));
         // Each name's builds together, smallest first.
@@ -40,7 +40,7 @@ public sealed class EmbeddedCatalogFileTests
         }
 
         Assert.Equal(8, models.Count(m => m.Nvfp4));
-        Assert.Equal(30, models.Count(m => !m.Nvfp4));   // a Mac's list (42 until the uncensored builds left, 2026-12-12)
+        Assert.Equal(31, models.Count(m => !m.Nvfp4));   // a Mac's list (42 until the uncensored builds left, 2026-12-12; 30 until Qwen4, 2026-12-13)
     }
 
     [Fact]
@@ -64,7 +64,10 @@ public sealed class EmbeddedCatalogFileTests
         Assert.True(qwen.MtpHead);
         Assert.Null(qwen.Drafter);
         Assert.Equal(SamplingCards.Qwen38, qwen.Card);
-        Assert.Equal(SamplingCards.Qwen36, EmbeddedModelCatalog.Find("qwen3.6-35b-a3b")!.Card);
+        Assert.Null(EmbeddedModelCatalog.Find("qwen3.6-35b-a3b"));   // retired 2026-12-13 (the user's call): Qwen4 35B A3B takes its place
+        var qwen4 = EmbeddedModelCatalog.Find("qwen4-35b-a3b")!;
+        Assert.Equal(SamplingCards.Qwen4, qwen4.Card);
+        Assert.Equal(("UD-Q4_K_XL", DraftKind.DFlash, "MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf"), (qwen4.Quant, qwen4.Draft, qwen4.Drafter!.Name));
         var tier = EmbeddedModelCatalog.Find("qwen3.8-27b-nvfp4-highest")!;
         Assert.True(tier.Nvfp4);
         Assert.Equal("HIGHEST", tier.Quant);
@@ -196,9 +199,9 @@ public sealed class EmbeddedCatalogFileTests
     // ── The sampling cards file (Item #17) ──
 
     [Fact]
-    public void TheShippedCards_LoadClean_EightInTheRulesOrder()
+    public void TheShippedCards_LoadClean_NineInTheRulesOrder()
     {
-        Assert.Equal(["Gemma 4", "Muse Glimmer", "Qwen3.5", "Qwen3.6", "Qwen3.8", "Qwen3 Thinking", "Qwen3 Instruct", "Qwen3"],
+        Assert.Equal(["Gemma 4", "Muse Glimmer", "Qwen3.5", "Qwen3.6", "Qwen3.8", "Qwen4", "Qwen3 Thinking", "Qwen3 Instruct", "Qwen3"],
             SamplingCards.All.Select(c => c.Name));
         Assert.Same(SamplingCards.Qwen38, SamplingCards.ByName("qwen3.8"));
         Assert.Null(SamplingCards.ByName("Nobody"));

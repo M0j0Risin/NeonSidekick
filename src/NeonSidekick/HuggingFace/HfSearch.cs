@@ -32,7 +32,8 @@ public sealed record HfQuery(
 {
     /// <summary>
     /// The drafter kinds asked for (2026-12-12, the user's ask): <c>mtp</c>, <c>dflash</c>, <c>eagle3</c>, <c>dspark</c>, each a repo must
-    /// have (<see cref="HfRepo.DraftKinds"/>). A local filter, as <c>drafter</c> is, never sent as <c>search=</c>.
+    /// have (<see cref="HfRepo.DraftKinds"/>). A local filter, as <c>drafter</c> is; sent as <c>search=</c> only when the search has no plain words
+    /// (2026-12-13, review #6: <c>/hf dflash</c> alone asked for the 50 most downloaded repos and filtered them to nothing), the first kind then.
     /// </summary>
     public IReadOnlyList<string> DraftKinds { get; init; } = [];
 
@@ -439,9 +440,9 @@ public static partial class HfSearch
     {
         ArgumentNullException.ThrowIfNull(query);
         var parts = new List<string>();
-        if (query.Words.Count > 0)
+        if (ServerWords(query) is { Length: > 0 } words)
         {
-            parts.Add("search=" + Uri.EscapeDataString(string.Join(' ', query.Words)));
+            parts.Add("search=" + Uri.EscapeDataString(words));
         }
 
         if (query.Owner is { } owner)
@@ -471,12 +472,18 @@ public static partial class HfSearch
     }
 
     /// <summary>
+    /// What the search sends as <c>search=</c>: the plain words, else the first drafter kind asked for (2026-12-13, review #6), else nothing.
+    /// </summary>
+    private static string ServerWords(HfQuery query) =>
+        query.Words.Count > 0 ? string.Join(' ', query.Words) : query.DraftKinds.Count > 0 ? query.DraftKinds[0] : "";
+
+    /// <summary>
     /// The server's part of a search, to tell whether a changed search needs a new request. It carries the catalog fill's words too (2026-12-08,
     /// P8 Item #1): <c>catalog</c> and <c>installed</c> fetch repos the loaded page lacks, so turning one on while another local word already
     /// asks for 100 repos still runs a new search.
     /// </summary>
     public static string ServerKey(HfQuery query) =>
-        string.Join('|', string.Join(' ', query.Words), query.Owner ?? "", query.MinParams?.ToString(CultureInfo.InvariantCulture) ?? "",
+        string.Join('|', ServerWords(query), query.Owner ?? "", query.MinParams?.ToString(CultureInfo.InvariantCulture) ?? "",
             query.MaxParams?.ToString(CultureInfo.InvariantCulture) ?? "", query.AppliesLocally ? "100" : "50",
             (query.Catalog ? "c" : "") + (query.Installed ? "i" : ""));
 

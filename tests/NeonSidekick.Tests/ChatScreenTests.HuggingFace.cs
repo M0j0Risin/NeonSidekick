@@ -9,7 +9,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// <c>/hf</c> on the screen (2026-12-05, the Hugging Face plan): the list from a stubbed API, the repo page and its keys (Enter copies the quant,
-/// open, ask; the id's copy went 2026-12-06), the tab's <c>filter=gguf</c>, F5, the no-pane notices and the cut search.
+/// open, ask; the id's copy went 2026-12-06), the tab's <c>filter=gguf</c>, Alt+R, the no-pane notices and the cut search.
 /// </summary>
 public partial class ChatScreenTests
 {
@@ -208,6 +208,38 @@ public partial class ChatScreenTests
         Assert.Contains(started, output);
         Assert.DoesNotContain("Won't fit on this GPU", output);
         Assert.Equal([model.Id], embedded.Installs);
+    }
+
+    /// <summary>
+    /// Install only whose start fails never says it started (2026-12-13, review #19: a continuation turned the fault into true).
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_InstallOnlyThatFails_NeverSaysItStarted()
+    {
+        var model = EmbeddedModelCatalog.Models.First(m => m.Parts.Count <= 1);
+        string repoId = model.Repository, file = EmbeddedModelCatalog.DiskName(model.Model);
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+        _http.Map(HfApi + "/" + repoId, HttpStatusCode.OK, HfTestData.RepoJson(repoId, [file]));
+        _http.Map(HfApi + "?", HttpStatusCode.OK, "[" + HfTestData.RepoJson(repoId, [file]) + "]");
+        var embedded = UseEmbedded(new FakeEmbeddedLlm { ThrowOnDownloadAsk = 2 });   // the page's own ask passes, Install only's throws
+        string started = HfText.InstallStarted(model.Display + " " + model.Quant);
+        HfStepsWhen(
+            (() => true, Line("/hf " + repoId[(repoId.IndexOf('/', StringComparison.Ordinal) + 1)..])),
+            (() => _console.Output.Contains(repoId + " ", StringComparison.Ordinal), Key(Keys.Enter)),
+            (() => _console.Output.Contains(file, StringComparison.Ordinal), Key(Keys.Alt(HfText.InstallKey))),
+            (() => embedded.DrafterAsks.Count >= 2, Key(Keys.Escape)),
+            (() => true, Key(Keys.Escape)),
+            (() => true, Key(Keys.Escape)),
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain(started, output);
+        Assert.Contains(EmbeddedLlmText.InstallOnlyFailed("the disk went away"), output);
+        Assert.Empty(embedded.Installs);
     }
 
     /// <summary>
@@ -441,9 +473,9 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task HuggingFace_ArrowsMoveTheCaret_F6StepsTheSort_SevenTimesBackToDownloads()
+    public async Task HuggingFace_ArrowsMoveTheCaret_AltOStepsTheSort_SevenTimesBackToDownloads()
     {
-        // 2026-12-06, the user's asks: ←/→ move in the search (no longer the sort), F6 steps the sort and wraps; repo and model after updated
+        // 2026-12-06, the user's asks: ←/→ move in the search (no longer the sort), Alt+O steps the sort (F6 until 2026-12-13) and wraps; repo and model after updated
         // since 2026-12-08 (P8 Items #4 and #5).
         HfFixture();
         HfSteps(
@@ -451,13 +483,13 @@ public partial class ChatScreenTests
             (HfRepoId + " ", Key(Keys.Left)),
             (null, Key(Keys.Left)),
             ("Search: qw▏en", Key(Keys.Char('x'))),
-            ("Search: qwx▏en", Key(Keys.Key(ConsoleKey.F6))),
-            ("sorted by trending", Key(Keys.Key(ConsoleKey.F6))),
-            ("sorted by likes", Key(Keys.Key(ConsoleKey.F6))),
-            ("sorted by new", Key(Keys.Key(ConsoleKey.F6))),
-            ("sorted by updated", Key(Keys.Key(ConsoleKey.F6))),
-            ("sorted by repo", Key(Keys.Key(ConsoleKey.F6))),
-            ("sorted by model", Key(Keys.Key(ConsoleKey.F6))),   // back to downloads
+            ("Search: qwx▏en", Key(Keys.Alt('o'))),
+            ("sorted by trending", Key(Keys.Alt('o'))),
+            ("sorted by likes", Key(Keys.Alt('o'))),
+            ("sorted by new", Key(Keys.Alt('o'))),
+            ("sorted by updated", Key(Keys.Alt('o'))),
+            ("sorted by repo", Key(Keys.Alt('o'))),
+            ("sorted by model", Key(Keys.Alt('o'))),   // back to downloads
             (null, Key(Keys.Escape)),   // the search
             (null, Key(Keys.Escape)),   // the list
             (null, Line("/exit")));
@@ -511,10 +543,10 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task HuggingFace_Tab_DoesNothing_AndF5SearchesAgain()
+    public async Task HuggingFace_Tab_DoesNothing_AndAltRSearchesAgain()
     {
         HfFixture();
-        var f5 = new ConsoleKeyInfo('\0', ConsoleKey.F5, shift: false, alt: false, control: false);
+        var f5 = Keys.Alt('r');
         HfSteps(
             (null, Line("/hf")),
             (HfRepoId + " ", Key(Keys.Tab)),
@@ -525,9 +557,28 @@ public partial class ChatScreenTests
         await RunAsync();
 
         var searches = _http.Requests.Where(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal)).Select(r => r.Uri.AbsoluteUri).ToList();
-        // One tab since 2026-12-06 (the user's call: GGUF chat models only): Tab with no ghost asks nothing, F5 searches again.
+        // One tab since 2026-12-06 (the user's call: GGUF chat models only): Tab with no ghost asks nothing, Alt+R searches again (F5 until 2026-12-13).
         Assert.Equal(2, searches.Count);
         Assert.All(searches, s => Assert.Contains("filter=gguf", s));
+    }
+
+    /// <summary>A bare r or o types into the search (2026-12-13): the buttons are Alt+R and Alt+O, as on every pane that filters.</summary>
+    [Fact]
+    public async Task HuggingFace_ABareROrO_TypesIntoTheSearch()
+    {
+        HfFixture();
+        HfSteps(
+            (null, Line("/hf")),
+            (HfRepoId + " ", Key(Keys.Char('r'))),
+            (null, Key(Keys.Char('o'))),
+            ("Search: ro", Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains("Search: ro", output);
+        Assert.DoesNotContain("sorted by trending", output);
     }
 
     [Fact]
@@ -619,12 +670,12 @@ public partial class ChatScreenTests
         _http.Map(HfApi + "/" + HfMuseId, HttpStatusCode.OK, HfTestData.RepoJson(HfMuseId, ["Muse-Glimmer-30B-Q4_K_M.gguf"], total: 30_000_000_000));
     }
 
-    /// <summary><c>catalog</c> lists a catalog repo the loaded page lacks (P8 Item #1, the user's find), read once; F5 reads it again.</summary>
+    /// <summary><c>catalog</c> lists a catalog repo the loaded page lacks (P8 Item #1, the user's find), read once; Alt+R reads it again.</summary>
     [Fact]
-    public async Task HuggingFace_Catalog_ListsACatalogRepoOffThePage_AndF5ReadsItAgain()
+    public async Task HuggingFace_Catalog_ListsACatalogRepoOffThePage_AndAltRReadsItAgain()
     {
         HfCatalogFixture();
-        var f5 = new ConsoleKeyInfo('\0', ConsoleKey.F5, shift: false, alt: false, control: false);
+        var f5 = Keys.Alt('r');
         HfStepsWhen(
             (() => true, Line("/hf catalog")),
             (() => _console.Output.Contains(HfName(HfMuseId) + " ", StringComparison.Ordinal), Key(f5)),
@@ -680,11 +731,11 @@ public partial class ChatScreenTests
         HfFixture();
         HfStepsWhen(
             (() => true, Line("/hf")),
-            (() => _console.Output.Contains(HfName(HfRepoId) + " ", StringComparison.Ordinal), Key(Keys.Key(ConsoleKey.F6))),
-            (() => HfSearches == 2, Key(Keys.Key(ConsoleKey.F6))),
-            (() => HfSearches == 3, Key(Keys.Key(ConsoleKey.F6))),
-            (() => HfSearches == 4, Key(Keys.Key(ConsoleKey.F6))),
-            (() => HfSearches == 5, Key(Keys.Key(ConsoleKey.F6))),   // updated → repo
+            (() => _console.Output.Contains(HfName(HfRepoId) + " ", StringComparison.Ordinal), Key(Keys.Alt('o'))),
+            (() => HfSearches == 2, Key(Keys.Alt('o'))),
+            (() => HfSearches == 3, Key(Keys.Alt('o'))),
+            (() => HfSearches == 4, Key(Keys.Alt('o'))),
+            (() => HfSearches == 5, Key(Keys.Alt('o'))),   // updated → repo
             (() => RepoOrdered(_console.Output), Key(Keys.Escape)),
             (() => true, Line("/exit")));
 

@@ -89,7 +89,8 @@ public partial class SettingsMenuTests
         // Its MTP drafter counts and shows as the drafter column (2026-09-29); the quantisation column fits COMPACT-LOW.
         Assert.Equal("Gemma 4 E2B                     [#9A8BB8]UD-Q4_K_XL   installed · 4.3 GB[/]" + Marks, SettingsMenu.EmbeddedModelLabel(e2b, EmbeddedModelState.Installed));
         Assert.Equal("Gemma 4 12B                     [#9A8BB8]BF16         download  · 24.5 GB[/]" + Marks, SettingsMenu.EmbeddedModelLabel(EmbeddedModelCatalog.Find("gemma-4-12b-bf16")!, EmbeddedModelState.Absent));   // the · under the installed rows' (2026-09-29)
-        Assert.Equal("Qwen3.6 35B A3B                 [#9A8BB8]UD-Q4_K_XL   download  · 23.3 GB[/]" + NoDrafter, SettingsMenu.EmbeddedModelLabel(EmbeddedModelCatalog.Find("qwen3.6-35b-a3b")!, EmbeddedModelState.Absent));   // no drafter: its slot is blank, vision and tools keep their columns
+        // No drafter: its slot is blank, vision and tools keep their columns (a fixture since 2026-12-13: every built-in has a drafter now).
+        Assert.Equal("Qwen3.6 35B A3B Uncensored      [#9A8BB8]Q4_K_P       download  · 24.3 GB[/]" + NoDrafter + "  ⛓️‍💥", SettingsMenu.EmbeddedModelLabel(FixtureCatalog.Model("qwen3.6-35b-a3b-uncensored"), EmbeddedModelState.Absent));
         Assert.Equal("Qwen3.8 27B NVFP4               [#9A8BB8]COMPACT-LOW  download  · 16.1 GB[/]" + Marks, SettingsMenu.EmbeddedModelLabel(EmbeddedModelCatalog.Find("qwen3.8-27b-nvfp4-compact-low")!, EmbeddedModelState.Absent));   // the head in its weights
         // The list pads every detail to the widest, so the drafter column is one column down the list.
         var labels = SettingsMenu.EmbeddedModelLabels([e2b, EmbeddedModelCatalog.Find("gemma-4-e4b-qat")!], m => m == e2b ? EmbeddedModelState.Installed : new EmbeddedModelState(EmbeddedModelStateKind.Partial, 42));
@@ -229,7 +230,7 @@ public partial class SettingsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("1 of 50 installed (4.3 GB)", Output);
+        Assert.Contains("1 of 51 installed (4.3 GB)", Output);
         Assert.Contains("auto (cuda: fake driver)", Output);
         pane.Dispose();
     }

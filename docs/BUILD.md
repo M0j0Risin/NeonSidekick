@@ -179,7 +179,7 @@ It then checks the signatures against the keys of every published version since 
 The models the app can download and run are files in `assets/models/llm/<owner>/<repo>.json`, one per Hugging Face repository, built into the exe; their sampling cards are `assets/models/sampling-cards.json`. A new family adds its card there first. The format and rules are in [assets/models/llm/README.md](../assets/models/llm/README.md).
 
 ```powershell
-dotnet run tools/ModelCatalog.cs -- add <owner/repo> --quant UD-Q4_K_XL [--quant …] [--display "…"] [--card "…"]
+dotnet run tools/ModelCatalog.cs -- add <owner/repo> --quant UD-Q4_K_XL [--quant …] [--display "…"] [--card "…"] [--drafter <path in repo>]
 dotnet run tools/ModelCatalog.cs -- update <owner/repo> [--dry-run]   # move to the latest commit
 dotnet run tools/ModelCatalog.cs -- check                             # every file against Hugging Face, no writes
 ```

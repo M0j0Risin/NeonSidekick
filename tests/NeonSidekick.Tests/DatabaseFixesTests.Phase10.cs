@@ -66,6 +66,12 @@ public sealed class DatabasePoliceTests : IDisposable
         Assert.Equal(["outer.py", "inner.py"], SqlitePolice.ScriptFiles("python outer.py", _dir, _dir).Select(s => s.Name));
         Assert.Equal(("sqlite3", "inner.py"), SqlitePolice.Judge("python outer.py", _dir, _dir, DatabaseGuard.ByExtension));
         Assert.Empty(SqlitePolice.ScriptFiles("python -c \"print(1)\" job", _dir, _dir));   // an inline command ends the search
+
+        // An unspaced $( or @( opener is read past (2026-12-13, review #28): the script it runs is read too.
+        File.WriteAllText(Path.Combine(_dir, "db.sh"), "sqlite3 x.db");
+        File.WriteAllText(Path.Combine(_dir, "db.ps1"), "sqlite3 x.db");
+        Assert.Equal("db.sh", Assert.Single(SqlitePolice.ScriptFiles("echo $(./db.sh)", _dir, _dir)).Name);
+        Assert.Equal("db.ps1", Assert.Single(SqlitePolice.ScriptFiles("echo @(./db.ps1)", _dir, _dir)).Name);
     }
 
     // ── The server-database police ──────────────────────────────────────────

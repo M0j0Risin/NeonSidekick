@@ -43,6 +43,60 @@ public static class HostedText
     /// automatic router's <c>price set by the model it picks</c>; Gemini's window alone (<c>1M context</c>). Tiered, cache, picture and search prices
     /// aren't shown.
     /// </summary>
+    // ── The OpenRouter picker's buttons (2026-12-13, Item #1) ──
+
+    /// <summary>The maker button: <c>🏢 maker: all</c>, or the maker set, cut to <see cref="OpenRouterModelFilter.MakerCells"/>. Pinned.</summary>
+    public static string MakerButton(string? maker) =>
+        "🏢 " + (maker is null ? "maker: all" : UI.TextCells.Cut(maker, OpenRouterModelFilter.MakerCells));
+
+    /// <summary>The price button at stop <paramref name="stop"/>: <c>💲 price: any</c>, <c>free</c>, <c>≤ $1</c>, <c>≤ $5</c>. Pinned.</summary>
+    public static string PriceButton(int stop) => "💲 price: " + stop switch { 1 => "free", 2 => "≤ $1", 3 => "≤ $5", _ => "any" };
+
+    /// <summary>The window button at stop <paramref name="stop"/>: <c>📐 context: any</c>, <c>128k+</c>, <c>256k+</c>, <c>1M+</c>. Pinned.</summary>
+    public static string WindowButton(int stop) => "📐 context: " + stop switch { 1 => "128k+", 2 => "256k+", 3 => "1M+", _ => "any" };
+
+    /// <summary>The reasoning switch. Pinned.</summary>
+    public const string ReasoningButton = "🧠 reasoning";
+
+    /// <summary>The pictures switch. Pinned.</summary>
+    public const string PicturesButton = "🖼️ pictures";
+
+    /// <summary>The sort button, naming the order shown: <c>⇅ sort (name)</c>. Pinned.</summary>
+    public static string SortButton(OpenRouterModelSort sort) => "⇅ sort (" + sort switch
+    {
+        OpenRouterModelSort.Newest => "newest",
+        OpenRouterModelSort.Price => "price",
+        OpenRouterModelSort.Context => "context",
+        _ => "name",
+    } + ")";
+
+    /// <summary>The picker's Alt keys, one piece of its hint. Pinned.</summary>
+    public const string OpenRouterAltKeys = "Alt + m maker · p price · c context · r reasons · i pictures · o sort";
+
+    /// <summary>The picker's hint before the filter's piece (<c>MenuFilter.HintBeforeEsc</c> puts <c>type = filter</c> before Esc). Pinned.</summary>
+    public const string OpenRouterPickerKeys = "Enter = choose · " + OpenRouterAltKeys + " · Esc = keep";
+
+    /// <summary>The one dim row when the buttons pass no model. Pinned.</summary>
+    public const string NoFilterMatch = "No model passes these filters";
+
+    /// <summary>The maker list's first row: every maker. Pinned.</summary>
+    public const string AllMakers = "(all makers)";
+
+    /// <summary>The maker list's crumb after the picker's title. Pinned.</summary>
+    public const string MakerCrumb = "Maker";
+
+    /// <summary>
+    /// The picker's caption: <c>Filter: sonnet · 3 of 304</c> with text typed, <c>6 of 304</c> with buttons alone, null when nothing thins the list
+    /// (<c>MenuFilter.CaptionOrNull</c> is null with nothing typed). Pinned.
+    /// </summary>
+    public static string? FilterCaption(string text, int shown, int total, bool buttons)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Length > 0 ? UI.MenuFilter.Caption(text, shown, total)
+            : buttons ? shown.ToString(System.Globalization.CultureInfo.InvariantCulture) + " of " + total.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : null;
+    }
+
     public static string ModelNote(HostedProvider row, HostedModelFacts facts)
     {
         ArgumentNullException.ThrowIfNull(row);

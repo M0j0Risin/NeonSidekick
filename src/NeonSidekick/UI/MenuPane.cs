@@ -2053,7 +2053,7 @@ public sealed class MenuPane : INoticeSink
 
     /// <summary>
     /// <see cref="StepLeaf(IReadOnlyList{MenuTab}, int, int, bool)"/> over each tab's sub-tab count (0 for none) and the sub-tab it shows
-    /// (2026-11-28: shared with the <see cref="InfoPane"/>'s sub-tabs, <c>/usage</c>' Automata). Pure.
+    /// (2026-11-28: shared with the <see cref="InfoPane"/>'s sub-tabs, <c>/usage</c>' System). Pure.
     /// </summary>
     public static (int Tab, int? Sub) StepLeaf(IReadOnlyList<int> subCounts, IReadOnlyList<int> kept, int tab, int step, bool whole)
     {

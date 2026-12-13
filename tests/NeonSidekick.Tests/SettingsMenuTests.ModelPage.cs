@@ -315,6 +315,38 @@ public partial class SettingsMenuTests
         pane.Dispose();
     }
 
+    /// <summary>
+    /// A switch on a model whose weights aren't whole saves the choice and downloads nothing (2026-12-13, review #29: Install only fetched the whole
+    /// model, past the won't-fit and update questions); the notice says it downloads with the model. Absent, then outdated.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AVisionSwitch_OnAModelNotInstalled_SavesTheChoice_AndDownloadsNothing(bool outdated)
+    {
+        var only = new List<EmbeddedModel>();
+        var fake = new FakeEmbeddedLlm { ModelsDirectory = ChoiceModels };
+        var (menu, pane, embedded) = ChoicePane(outdated ? fake.Outdated("gemma-4-e2b") : fake);
+        menu.InstallOnly = (model, _) => { only.Add(model); return Task.FromResult(true); };
+
+        Push(Keys.Down, Keys.Down, Keys.Down);
+        if (outdated)
+        {
+            Push(Keys.Down);   // its Remove row first
+        }
+
+        Push(Keys.Enter);                 // Vision
+        Push(Keys.Down, Keys.Enter);      // BF16
+        Push(Keys.Escape);
+        await menu.ModelPageAsync(embedded, E2b, ModelPageView.Catalog, "c", CancellationToken.None);
+
+        Assert.Empty(only);
+        Assert.Equal(BfSha, EmbeddedBuildChoices.Read(ChoiceModels).For(E2b.Id)!.Vision!.Sha256);
+        Assert.Contains(EmbeddedLlmText.Switched(EmbeddedLlmText.VisionCrumb, E2b, new EmbeddedFile("mmproj-BF16.gguf", 928_000_000, BfSha),
+            EmbeddedLlmText.FateFreed(E2b.Mmproj!.Bytes), running: false, drafterOff: false, withModel: true), Output);
+        pane.Dispose();
+    }
+
     [Fact]
     public async Task ADrafterSwitch_WithEmbeddedDrafterOff_DownloadsNothing_AndSaysSo_AndRunningSaysNextLoad()
     {

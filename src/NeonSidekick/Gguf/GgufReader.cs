@@ -199,7 +199,7 @@ public static class GgufReader
 
         public long Position { get; private set; }
 
-        private bool Has(long count) => count >= 0 && Position + count <= cap;
+        private bool Has(long count) => count >= 0 && count <= cap - Position;   // never Position + count, which a huge count overflows (2026-12-13, review #16)
 
         private int Buffered => _end - _start;
 
@@ -268,7 +268,7 @@ public static class GgufReader
             // Past the block: seek where the stream can (it stands at the block's end, so at Position now), else read through.
             if (stream.CanSeek)
             {
-                if (stream.Position + count > stream.Length)
+                if (count > stream.Length - stream.Position)   // the overflow-free form (2026-12-13, review #16)
                 {
                     return false;
                 }

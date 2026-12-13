@@ -193,8 +193,11 @@ public sealed class EmbeddedFitMemory
 /// <para>Vision and drafter name their files since 2026-12-11 (the per-build choice, <see cref="EmbeddedBuildChoices"/>): the first 16 hex of the
 /// projector's and the drafter's SHA-256, <see cref="Head"/> for the weights' own head, <see cref="Off"/> for none or switched off, so an F16-to-F32
 /// projector or a Q8_0-to-Q4_0 drafter is a fresh measure too, not a fit measured with the other file.</para>
+/// <para>The weights name theirs too since 2026-12-13 (review #23): an Outdated model reinstalled at a new commit, or a hand-edited re-pin, is a fresh
+/// measure, never the old weights' budget, which only ever goes down. Right after the id, so <see cref="EmbeddedFitMemory.Forget"/>'s
+/// <c>id|</c> prefix still finds it; the keys written before it are left behind (the file is from 2026-12-11).</para>
 /// </summary>
-public sealed record EmbeddedFitSetup(string ModelId, long GpuMiB, LlamaBackend Backend, string KvCache, int ContextSize, int FitContext, string Vision, string Drafter)
+public sealed record EmbeddedFitSetup(string ModelId, string Weights, long GpuMiB, LlamaBackend Backend, string KvCache, int ContextSize, int FitContext, string Vision, string Drafter)
 {
     /// <summary>Vision or drafter not in the load.</summary>
     public const string Off = "off";
@@ -212,6 +215,7 @@ public sealed record EmbeddedFitSetup(string ModelId, long GpuMiB, LlamaBackend 
         ArgumentNullException.ThrowIfNull(effective);
         return new EmbeddedFitSetup(
             model.Id,
+            FilePart(model.Model),   // the first part's hash for split weights
             totalBytes is > 0 and var total ? total >> 20 : 0,
             backend,
             EmbeddedKvCache.Effective(effective.EmbeddedKvCache),
@@ -226,7 +230,7 @@ public sealed record EmbeddedFitSetup(string ModelId, long GpuMiB, LlamaBackend 
 
     /// <summary>The budget's key.</summary>
     public string Key => string.Create(CultureInfo.InvariantCulture,
-        $"{IdPart(ModelId)}|{GpuMiB}|{LlamaRelease.Name(Backend)}|kv {KvCache}|ctx {ContextSize}|fit {FitContext}|vision {Vision}|drafter {Drafter}");
+        $"{IdPart(ModelId)}|w {Weights}|{GpuMiB}|{LlamaRelease.Name(Backend)}|kv {KvCache}|ctx {ContextSize}|fit {FitContext}|vision {Vision}|drafter {Drafter}");
 
     /// <summary>The context's key: <see cref="Key"/> and the budget as set and as it resolved.</summary>
     public string ContextKey(int budgetSetting, int percent) => string.Create(CultureInfo.InvariantCulture,

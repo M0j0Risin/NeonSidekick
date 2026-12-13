@@ -165,9 +165,9 @@ The banner at the top, under **Header**, the menus' height, under **Menus**, the
 | Working directory in header | Shows the working directory at the right of the banner's title line. | off |
 | Menus max height | How much of the window a pane may take: `half`, `three-quarters` or `full`. Longer lists scroll. | `full` |
 | Hints bar | `auto` (its own bar over the status bar while there is a hint, held until the next send), `always`, or `off` (hints share the status bar). See [The hints bar](INTERFACE.md#the-hints-bar). | `auto` |
-| Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; KV cache, Model and Working directory pinned right |
-| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell policy, Shell police, Shell isolation, Shell isolation network, Files, Web, Advisors, path (20 of 54), with five dividers |
-| Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (`l`) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (`h`) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, `led` |
+| Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; Usage, KV cache, Model and Working directory pinned right |
+| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Web UI, Tools, Skills, Commands, Usage, Memory, Prompts, Ask, Shell policy, Shell police, Shell isolation, Shell isolation network, Files, Web, Advisors, UNC, HuggingFace, path (20 of 54), with five dividers |
+| Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (`l`) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (`h`) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, TOKS, TTFT, `led` |
 | Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
 | Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |
 
@@ -191,7 +191,7 @@ A model the app downloads and runs itself on llama.cpp's `llama-server`, on Wind
 
 The catalog, one row per model; the pane lists each build with its size.
 
-* **An id's suffix** is the quantization: none is UD-Q4_K_XL; `-q5`, `-q6`, `-q8` are UD-Q5_K_XL, UD-Q6_K_XL, UD-Q8_K_XL; `-bf16` is BF16; `-qat` is a QAT build at UD-Q4_K_XL.
+* **An id's suffix** is the quantization: none is UD-Q4_K_XL; `-q2`, `-q3`, `-q5`, `-q6`, `-q8` are UD-Q2_K_XL, UD-Q3_K_XL, UD-Q5_K_XL, UD-Q6_K_XL, UD-Q8_K_XL; `-bf16` is BF16; `-qat` is a QAT build at UD-Q4_K_XL.
 * **Builds:** the quantized ones are Unsloth's, the NVFP4 one esatapedico's. Uncensored builds come from `/hf`.
 
 | Model | Ids | Download | Drafter |
@@ -202,11 +202,11 @@ The catalog, one row per model; the pane lists each build with its size.
 | Gemma 4 26B A4B | `gemma-4-26b-a4b`, `-q5`, `-q6`, `-qat` | 15.7–25 GB | MTP (file) |
 | Gemma 4 31B | `gemma-4-31b`, `-q5`, `-qat` | 18.8–23.6 GB | MTP (file) |
 | Muse Glimmer 30B | `muse-glimmer-30b`, `-q5` | 19.6–25.5 GB | DFlash (file) |
-| Qwen3.6 35B A3B | `qwen3.6-35b-a3b`, `-q5` | 23.3–27.5 GB | — |
 | Qwen3.8 27B | `qwen3.8-27b`, `-q5`, `-q6` | 18.5–26.2 GB | MTP (built in) |
 | Qwen3.8 27B NVFP4 (esatapedico) | `qwen3.8-27b-nvfp4-` and `very-low`, `compact-low`, `low`, `medium`, `mid-high`, `high`, `very-high` or `highest` | 15.8–24.1 GB | MTP (built in) |
+| Qwen4 35B A3B | `qwen4-35b-a3b`, `-q2`, `-q3` | 29–37.6 GB | DFlash (file) |
 
-**Drafter:** **MTP (file)** is a small file downloaded with the model; **MTP (built in)** is in the model's weights; **DFlash (file)** is a separate 1.6 GB drafter; **—** has none.
+**Drafter:** **MTP (file)** is a small file downloaded with the model; **MTP (built in)** is in the model's weights; **DFlash (file)** is a separate drafter file.
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -231,7 +231,7 @@ The catalog, one row per model; the pane lists each build with its size.
 * **The server** listens on `127.0.0.1` only, with a fresh key, and stops when you pick another server ([Model › One local model](#model)) or quit. One runs at a time, besides a `multi-server` botchat's or advisor's extras.
 * **Files** (under the home folder): weights in `models\llm\<id>\`, shared projectors and drafters in `models\llm\_shared\`, llama.cpp in `llama\`. `/about` shows them.
 * **Sampling** follows each model card: its thinking or no-thinking values, by `/reasoning`; `/sampling` overrides it.
-* **Memory:** a model needs roughly its download size in VRAM, plus the context, less the input embeddings llama.cpp keeps in system memory (large for Gemma 4 E2B and E4B and Qwen4). The 26B A4B and Qwen3.6 35B A3B (mixture-of-experts) run faster than their size suggests; E2B and E4B call tools less reliably.
+* **Memory:** a model needs roughly its download size in VRAM, plus the context, less the input embeddings llama.cpp keeps in system memory (large for Gemma 4 E2B and E4B and Qwen4). The 26B A4B and Qwen4 35B A3B (mixture-of-experts) run faster than their size suggests; E2B and E4B call tools less reliably.
 * **Never in system RAM (Windows, NVIDIA):** in NVIDIA Control Panel › *Manage 3D settings* › *Program Settings*, add `llama-server.exe` (under `llama\`) and set *CUDA - Sysmem Fallback Policy* to *Prefer No Sysmem Fallback*.
 
 #### Self-hosted
@@ -259,7 +259,7 @@ Until you set something, sampling is left to the server and the model.
   4. `*`'s Both
   5. the model card's values for the mode, while *LLM sampling cards* is on and the server is local (embedded, Docker or llama.cpp)
 * A blank row shows dim what would be sent and where from (`(from Both)`, `(from *)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
-* **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Gemma 4 and Muse Glimmer are known. *apply card values* copies the card into Thinking and No thinking, asking first when it replaces yours.
+* **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Qwen4, Gemma 4 and Muse Glimmer are known. *apply card values* copies the card into Thinking and No thinking, asking first when it replaces yours.
 * **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off `*` lends nothing, and your values are kept.
 
 | Field | Accepts | Sent as | Servers that honor it |
@@ -367,7 +367,7 @@ OpenRouter as a `/server` choice: one key for many providers' models.
 | OpenRouter API enabled | Offers OpenRouter on `/server` while a key is set. Variable `NEONSIDEKICK_OPENROUTER_API`. | off |
 | OpenRouter API key | Your OpenRouter key (`sk-or-…`), saved encrypted; an empty entry clears it. A first key also switches OpenRouter on. Variable `NEONSIDEKICK_OPENROUTER_API_KEY`. | empty |
 
-**OpenRouter** is the **OpenRouter** row in `/server`, with the models that take tools; `openrouter/auto` first. `/model` shows each model's price and window.
+**OpenRouter** is the **OpenRouter** row in `/server`, with the models that take tools; `openrouter/auto` first. `/model` shows each model's price and window, with buttons to narrow the list.
 * Every message is billed to the key's account; the key goes only to openrouter.ai. OpenRouter keeps no prompt or reply unless your account turns logging on; the model's provider gets the messages.
 * While private, only providers that keep no data are used. *Model › Reasoning* is sent as the reasoning effort.
 * *LLM sampling* sends only the model's own `/sampling` tab, never the all-models one. `/usage`'s *Cost* row is the account's own figure.

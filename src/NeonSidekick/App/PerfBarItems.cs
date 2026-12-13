@@ -45,11 +45,12 @@ public static class PerfBarItems
 
     /// <summary>
     /// The default meters: what a bare <c>/perfbar</c> (or Ctrl+F until 2026-10-18) shows when nothing was ever picked — the bar as it
-    /// was before the checklist, CPU, RAM, GPU and VRAM, with CTX since 2026-11-30 (the user's ask) — and, since 2026-10-02 (the user's ask, Show
+    /// was before the checklist, CPU, RAM, GPU and VRAM, with CTX since 2026-11-30 (the user's ask), TOKS and TTFT since 2026-12-13 (the user's ask: the
+    /// neon profile's) — and, since 2026-10-02 (the user's ask, Show
     /// toolbar's shape), what the checklist's <c>⊡ default</c> button checks. <c>Restored</c> until then. What a profile that never chose shows since
     /// later that day (null). In <see cref="Names"/> order, as <see cref="Save"/> writes. Pinned.
     /// </summary>
-    public static readonly string[] Defaults = [Cpu, Ram, Gpu, Vram, Ctx];
+    public static readonly string[] Defaults = [Cpu, Ram, Gpu, Vram, Ctx, Toks, Ttft];
 
     /// <summary>The meter's label, the bar's own. Pinned.</summary>
     public static string Title(string id) => id switch

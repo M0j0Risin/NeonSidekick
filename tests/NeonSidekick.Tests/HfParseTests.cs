@@ -169,6 +169,13 @@ public sealed class HfParseTests
         Assert.False(distill.Drafter);
         Assert.Equal(600_000_000, distill.Params);
         Assert.False(distill.ParamsFromName);
+
+        // A kind only in the name (2026-12-13, review #3): a DFlash drafter repo of 1.7B named after its 27B target keeps its own count.
+        var drafterRepo = HfParse.Repo(HfTestData.RepoJson("z/Qwen3.5-27B-DFlash-GGUF", ["Qwen3.5-27B-DFlash-Q8_0.gguf"], total: 1_700_000_000, arch: "qwen3"))!;
+        Assert.True(drafterRepo.Drafter);   // ⚡ and the search still read the name's kind
+        Assert.False(drafterRepo.LoadsDrafter);
+        Assert.Equal(1_700_000_000, drafterRepo.Params);
+        Assert.False(drafterRepo.ParamsFromName);
     }
 
     /// <summary>

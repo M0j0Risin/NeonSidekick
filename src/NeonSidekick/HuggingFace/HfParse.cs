@@ -123,7 +123,9 @@ public static partial class HfParse
         repo = repo with { Revision = Text(e, "sha") is { Length: 40 } commit && commit.All(char.IsAsciiHexDigit) ? commit.ToLowerInvariant() : null };
         // The trending score (2026-12-11): a search's, finite and not negative, else none.
         repo = repo with { Trending = Double(e, "trendingScore") is { } trending && double.IsFinite(trending) && trending >= 0 ? trending : null };
-        return repo.Drafter && fromName is { } named && total is { } read && read < named / 2
+        // Since 2026-12-13 (review #3): only with drafter files or built-in heads beside weight quants, never a kind in the name alone (a
+        // 1.7B DFlash drafter repo named after its 27B target keeps its own header's count).
+        return (repo.Quants.Drafters.Count > 0 || repo.BuiltInHeads) && repo.Quants.Quants.Count > 0 && fromName is { } named && total is { } read && read < named / 2
             ? repo with { Params = named, ParamsFromName = true }
             : repo;
     }

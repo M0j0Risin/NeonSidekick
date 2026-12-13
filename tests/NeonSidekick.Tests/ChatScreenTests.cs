@@ -263,6 +263,13 @@ public partial class ChatScreenTests : IDisposable
     private string Row(string rest, string reasoning = "none", string model = "llama", string strip = "") =>
         ScreenPane.PinRight(ScreenPane.HintRow(strip, rest), ChatScreen.ModelLabel(model), ChatScreen.ModelMark(model, reasoning), _console.Profile.Width - 1);
 
+    /// <summary>
+    /// <see cref="Row"/> with the tally pinned right (Status bar's Usage on the right by default since 2026-12-13, neon's defaults): the
+    /// <paramref name="usage"/> leading the right group, <see cref="ScreenPane.HintSeparator"/> before the model's label and mark.
+    /// </summary>
+    private string TallyRow(string usage, string reasoning = "none", string model = "llama", string strip = "") =>
+        ScreenPane.PinRight(strip, usage + ScreenPane.HintSeparator + ChatScreen.ModelLabel(model), ChatScreen.ModelMark(model, reasoning), _console.Profile.Width - 1);
+
     private void PushLine(string text)
     {
         if (_scripted is { } scripted)
@@ -2101,6 +2108,45 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(LlmServerText.ManageRow, output);
         Assert.Equal("http://127.0.0.1:1234", _settings.Current.LlmUrl);
         Assert.NotNull(_session.Endpoint);
+    }
+
+    /// <summary>
+    /// Model ID after a Server change in the same visit (2026-12-13, review #9): the saved server's models are listed, never the old one's, and the
+    /// pick is saved; the pane stays open throughout (review #1).
+    /// </summary>
+    [Fact]
+    public async Task Settings_ModelIdAfterServerChange_ListsTheSavedServersModels()
+    {
+        _http.Map("http://10.0.0.5:8000/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("qwen", "zeta"));
+        _settings.Update(d =>
+        {
+            d.LlmUrl = "http://127.0.0.1:1234"; d.LlmModel = "llama";
+            d.LlmServers = [new SelfHostedServer("http://10.0.0.5:8000/v1", "lab")];
+        });
+        _geometry = new ScreenGeometry(() => null);
+        PushLine("/settings");
+        _console.Input.PushKey(Keys.Right);   // the Model tab
+        _console.Input.PushKey(Keys.Down);    // Server
+        _console.Input.PushKey(Keys.Enter);   // the picker
+        foreach (char c in "lab")
+        {
+            _console.Input.PushKey(Keys.Char(c));
+        }
+
+        _console.Input.PushKey(Keys.Enter);   // lab
+        _console.Input.PushKey(Keys.Escape);  // its model picker
+        _console.Input.PushKey(Keys.Escape);  // the reasoning
+        _console.Input.PushKey(Keys.Down);    // Model ID
+        _console.Input.PushKey(Keys.Enter);   // lab's models: (first listed), qwen, zeta
+        _console.Input.PushKey(Keys.End);
+        _console.Input.PushKey(Keys.Enter);   // zeta
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal("http://10.0.0.5:8000/v1", _settings.Current.LlmUrl);
+        Assert.Equal("zeta", _settings.Current.LlmModel);
     }
 
     /// <summary>A server at 10.0.0.5:8000 that lists "qwen" only for <c>Bearer sk-good</c>, a 401 otherwise.</summary>
@@ -11215,12 +11261,12 @@ public partial class ChatScreenTests : IDisposable
         var items = ToolbarItems.Resolve(["settings", "cmdlist", "police", "shell", "web", "sql", "log"]);
         var shown = new AppSettingsData { WebTools = true, SqlTools = false, ShellCommandPolicy = "off" };
         var (strip, off) = ChatScreen.ToolbarStripFor(items, shown);
-        Assert.Equal("⚙️ 🌐 🚫 👮 📄 🛢️", strip);   // 🚫 bright and the officer on the slab under off (2026-12-01; the closed lock on it too from 2026-11-23); the default order neon's since that day; a saved "shell" dropped
+        Assert.Equal("⚙️ 🌐 📄 🛢️ 🚫 👮", strip);   // the shell switches after the log and SQL in the default order since 2026-12-13 (neon's defaults)   // 🚫 bright and the officer on the slab under off (2026-12-01; the closed lock on it too from 2026-11-23); the default order neon's since that day; a saved "shell" dropped
         Assert.Equal([3, 5], off);
         shown.ShellCommandPolicy = "ask";
         (strip, off) = ChatScreen.ToolbarStripFor(items, shown);
-        Assert.Equal("⚙️ 🌐 🔒 👮 📄 🛢️", strip);
-        Assert.Equal([5], off);
+        Assert.Equal("⚙️ 🌐 📄 🛢️ 🔒 👮", strip);
+        Assert.Equal([3], off);
         Assert.Equal("⚙️ 🔒 👮 🌐 🛢️ 📄", ChatScreen.ToolbarStripFor(items, CommandPolicyMode.Ask, shown.ShellPolice));   // the pure strip in Names' order (the same text as the settings' until the default order became neon's, 2026-11-23)
         Assert.True(ChatScreen.ToolbarItemOff("advisors", new AppSettingsData { Advisors = false }));
         Assert.False(ChatScreen.ToolbarItemOff("advisors", new AppSettingsData { Advisors = true }));
@@ -12202,7 +12248,7 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The /usage Prompt tab: the default persona, the rules, memory on with nothing stored — and nothing after the memory (2026-09-26; the skills on their own tab since 2026-11-07): no voice heading on a silent turn, no Also sent part.
-        Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under Automata's second strip since 2026-11-28
+        Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under System's second strip since 2026-11-28
         Assert.Contains("\n" + Indent(Assistant.DefaultPersona.Split('\n')[^1]) + "\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
         Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         // The skills catalog on a tab of its own since 2026-11-07: never on the Prompt tab, so its heading is first drawn after the Tools tab.
@@ -12250,7 +12296,7 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The /usage Prompt tab: the default persona, the rules, memory on with nothing stored — and nothing after the memory (2026-09-26; the skills on their own tab since 2026-11-07): no voice heading on a silent turn, no Also sent part.
-        Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under Automata's second strip since 2026-11-28
+        Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under System's second strip since 2026-11-28
         Assert.Contains("\n" + Indent(Assistant.DefaultPersona.Split('\n')[^1]) + "\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
         Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         // The skills catalog on a tab of its own since 2026-11-07: never on the Prompt tab, so its heading is first drawn after the Tools tab.
@@ -12330,7 +12376,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        // 12 rows, 7 of them the pane's under the strip: less the spacer, Automata's second strip (2026-11-28, Item #19 of the /usage cleanup)
+        // 12 rows, 7 of them the pane's under the strip: less the spacer, System's second strip (2026-11-28, Item #19 of the /usage cleanup)
         // and the more row, the first page is three lines (four until the second strip).
         Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n ▼ 1–3 of ", output);
         Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.PromptEditKeys) + "\n" + Row(ChatScreen.HintLine(), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
@@ -12576,14 +12622,15 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Height = 40;
         _console.Profile.Width = 240;
         _geometry = new ScreenGeometry(() => null, () => 100);   // an empty line: row 100, the rule 101, the hint row 102
+        int tally = TallyRow("25 tokens · 3 tok/s").IndexOf("25 tokens", StringComparison.Ordinal);   // pinned right since 2026-12-13 (neon's defaults; from column 0 until then)
         ReplyWithUsage();
         StepsWhenIdle(
             Line("hi"),
             input =>
             {
                 input.Push(Keys.Char('o'), Keys.Char('k'));
-                input.PushClick(3, 102);                         // "25 tokens · 3 tok/s" from column 0
-                input.PushClick(3, 102);
+                input.PushClick(tally + 3, 102);                 // "25 tokens · 3 tok/s", the right group's first
+                input.PushClick(tally + 3, 102);
             },
             Key(Keys.Escape),                                    // the Usage pane closed
             input =>
@@ -14119,7 +14166,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine("25 tokens · 3 tok/s")), output);
+        Assert.Contains(rule + "\n" + TallyRow("25 tokens · 3 tok/s"), output);   // pinned right since 2026-12-13 (neon's defaults)
         Assert.EndsWith(rule + "\n" + Row(ChatScreen.HintLine(), reasoning: "high") + "\n", output);
         Assert.Null(UsageText.HintPart(_session.Usage, _session.ContextLength));
         Assert.Equal(25, _session.Usage.LastRequest.Total);
@@ -14211,7 +14258,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        EndsWithGhost(TitledRule("hi") + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine("25 tokens · 3 tok/s")) + "\n", output);
+        EndsWithGhost(TitledRule("hi") + "\n", "\n" + rule + "\n" + TallyRow("25 tokens · 3 tok/s") + "\n", output);   // pinned right since 2026-12-13 (neon's defaults)
         // Before the reply the row was the trailer alone (the pane drawn whole under the sent line; the
         // spinner holds the row from there to the reply's end, so no later draw carries the bare row).
         Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine()), output);
@@ -14236,7 +14283,7 @@ public partial class ChatScreenTests : IDisposable
         int first = output.IndexOf("One moment.", StringComparison.Ordinal);
         int call = output.IndexOf("🛠️ Friday 11 September 2026", first, StringComparison.Ordinal);
         int second = output.IndexOf("Done.", StringComparison.Ordinal);
-        int tally = output.IndexOf(rule + "\n" + Row(ChatScreen.HintLine("25 tokens")), StringComparison.Ordinal);
+        int tally = output.IndexOf(rule + "\n" + TallyRow("25 tokens"), StringComparison.Ordinal);   // pinned right since 2026-12-13 (neon's defaults)
         Assert.True(busy > 0 && first > busy && call > first && second > call && tally > second);
 
         // Every whole draw between the spinner's start and the tally row carried the busy row: a
@@ -14257,7 +14304,7 @@ public partial class ChatScreenTests : IDisposable
             [ChatScreen.ThinkingLabel, TurnStages.WritingLabel, GetCurrentTimeTool.ToolName, ChatScreen.ThinkingLabel, TurnStages.WritingLabel],
             BusyLabels(output[busy..tally]));
         // The row after the reply is drawn in place, the placeholder with it, before the next line is read.
-        Assert.Contains(Row(ChatScreen.HintLine("25 tokens")) + ChatScreen.InputPlaceholder, output);
+        Assert.Contains(TallyRow("25 tokens") + ChatScreen.InputPlaceholder, output);
     }
 
     /// <summary>The spinner labels drawn in <paramref name="output"/> in order, a run of one label folded to one entry.</summary>
@@ -14302,7 +14349,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Matches(Regex.Escape(strip + "\n  llama · " + UsageText.ServerSelfHosted + "\n  ") + "\\S+ +~[\\d,]+ of 100 · \\d+%\n", output);   // the cells (▰, or a shade with no color), then the headline
         Assert.Contains("\n  " + UsageText.NothingCounted + "\n", output);
         // The hint row after the reply: the share between the size and the speed.
-        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine("25 / 100 · 25% · 3 tok/s")), output);
+        Assert.Contains(rule + "\n" + TallyRow("25 / 100 · 25% · 3 tok/s"), output);   // pinned right since 2026-12-13 (neon's defaults)
         // After /clear: the meter still; This run and This session start over (2026-11-30, Item #10: Since launch gone), so nothing counted;
         // the hint row's share went with the history.
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
@@ -14969,7 +15016,7 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         output = string.Join("\n", output.Split('\n').Select(l => l.TrimEnd()));
-        string idle(string? part) => rule + "\n" + Row(ChatScreen.HintLine(part));
+        string idle(string? part) => rule + "\n" + (part is null ? Row(ChatScreen.HintLine()) : TallyRow(part));   // the tally pinned right since 2026-12-13 (neon's defaults)
         // After a and b: the share on the hint row.
         Assert.Contains(idle("25 / 100 · 25% · 3 tok/s"), output);
         Assert.Contains(idle("15 / 100 · 15% · 1 tok/s"), output);
@@ -16277,16 +16324,18 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        // The stop hint right after the spinner since 2026-10-13 (the user's pick), the tally after it.
-        Assert.Contains(" " + ScreenPane.BusyRow(TurnStages.WritingLabel, TimeSpan.Zero, ScreenPane.StopHint) + ScreenPane.HintSeparator + UsageText.BusyHintPart(Tally(990), _session.ContextLength, MidTurnUsage.LastKnown, StreamMeter.Reading.Idle)!, output);
+        // The stop hint right after the spinner since 2026-10-13 (the user's pick), the tally after it; pinned right since 2026-12-13 (neon's
+        // defaults): the gap, then the tally leading the right group, the model after it.
+        string gap = new(' ', ScreenPane.TrailerGap);
+        Assert.Matches(Regex.Escape(" " + ScreenPane.BusyRow(TurnStages.WritingLabel, TimeSpan.Zero, ScreenPane.StopHint) + gap) + " *" + Regex.Escape(UsageText.BusyHintPart(Tally(990), _session.ContextLength, MidTurnUsage.LastKnown, StreamMeter.Reading.Idle)! + ScreenPane.HintSeparator + ChatScreen.ModelLabel("llama")), output);
         Assert.Equal("992", UsageText.CompactNumber(992));
         if (mode == "estimate")
         {
-            Assert.Contains(ScreenPane.HintSeparator + "992", output);
+            Assert.Contains(gap + "992", output);
         }
         else
         {
-            Assert.DoesNotContain(ScreenPane.HintSeparator + "992", output);
+            Assert.DoesNotContain(gap + "992", output);
         }
     }
 

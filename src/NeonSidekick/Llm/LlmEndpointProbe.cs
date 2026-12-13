@@ -259,8 +259,21 @@ public sealed class LlmEndpointProbe
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, Hosted.HostedModels.ListUrl(row, v1, token));
                 Hosted.HostedModels.AddKey(request, row, apiKey);
-                using var response = await _hostedHttp.SendAsync(request, HttpCompletionOption.ResponseContentRead, budget.Token).ConfigureAwait(false);
-                string body = await response.Content.ReadAsStringAsync(budget.Token).ConfigureAwait(false);
+                HttpResponseMessage? sent = null;
+                string body;
+                try
+                {
+                    sent = await _hostedHttp.SendAsync(request, HttpCompletionOption.ResponseContentRead, budget.Token).ConfigureAwait(false);
+                    body = await sent.Content.ReadAsStringAsync(budget.Token).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (pages.Count > 0 && !cancellationToken.IsCancellationRequested
+                    && ex is HttpRequestException or IOException or OperationCanceledException)
+                {
+                    sent?.Dispose();
+                    break;   // a later page that throws keeps what came too (2026-12-13, review #18), as one that answers an error does
+                }
+
+                using var response = sent;
                 if (!response.IsSuccessStatusCode)
                 {
                     if (pages.Count > 0)

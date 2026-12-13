@@ -252,7 +252,12 @@ public sealed class WebFetcher
                 && headers.TryGetValues(reset, out var resets)
                 && long.TryParse(resets.FirstOrDefault()?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long value))
             {
-                var wait = value >= EpochResetFloor ? DateTimeOffset.FromUnixTimeSeconds(value) - now : TimeSpan.FromSeconds(value);
+                if (value >= EpochResetFloor && Platform.UnixTime.FromSeconds(value) is null)
+                {
+                    continue;   // past DateTimeOffset's range: no reset to wait for (2026-12-13, the review's #5 class)
+                }
+
+                var wait = value >= EpochResetFloor ? Platform.UnixTime.FromSeconds(value)!.Value - now : TimeSpan.FromSeconds(value);
                 return wait < TimeSpan.Zero ? TimeSpan.Zero : wait;
             }
         }

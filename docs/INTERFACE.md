@@ -119,7 +119,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 ## Panes
 
 * **Keys:** ←/→ switch tabs, ↑/↓ move, Enter edits or toggles, Space flips an on/off row, Esc closes or goes back a page.
-* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' Automata, `/sampling`): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab.
+* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' System, `/sampling`): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab.
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
 * **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
@@ -157,7 +157,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | Info panes (`/help`, `/usage`, `/about`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
 | `/usage` › Sessions | ↑/↓ the sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
-| `/usage` › Automata › Prompt, Project | Rendered as Markdown · Alt+S shows the exact text sent, and back · Alt+P (Prompt) opens `persona.md` in your editor |
+| `/usage` › System › Prompt, Project | Rendered as Markdown · Alt+S shows the exact text sent, and back · Alt+P (Prompt) opens `persona.md` in your editor |
 | `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
@@ -175,7 +175,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
-| `/hf` | type to search, ←/→ move in it · F6 sort (or click `sorted by …`) · Tab completes while a word is offered · F5 refresh · Esc or the search row's ✕ clears the search, Esc then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
+| `/hf` | type to search, ←/→ move in it · Alt+O sort (or click `sorted by …`) · Tab completes while a word is offered · Alt+R refresh · Esc or the search row's ✕ clears the search, Esc then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
 | `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the set buttons (Alt+letter) act on All or a category's tab only · Shift+Del clears it (asks) · type to filter |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · Alt+A add · Alt+E edit (a long one in the draft editor) · Alt+R or Del removes, Alt+C or Shift+Del clears all (both ask) · Alt+F adds the draft · Alt+T to the draft line · Alt+M save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
@@ -205,6 +205,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | The project file's approval | `d` deny · `o` once · `s` session · Esc denies: the model's change to `NEON.md`, `AGENTS.md` or `CLAUDE.md` |
 | **Servers and processes** | |
 | `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage LLM containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
+| `/model` on OpenRouter | Alt+M maker · Alt+P price · Alt+C context · Alt+R reasoning · Alt+I pictures · Alt+O sort · the maker list's Esc goes back; the buttons stay set until the app closes |
 | *Embedded models* | type to filter (name or alias, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X uncensored |
 | Model page (*Embedded models*, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download*, *Alias* (shown everywhere but /hf), *Vision*, *Drafter* (this build only), *Forget* (🤗 hf), the other view's link, *Copy file name* |
 | `/hf` install page | Enter changes a row (name, weights, vision, drafter, sampling) · I installs · Esc cancels, nothing written |
@@ -399,8 +400,8 @@ The keys that apply right now, on a row of their own over the status bar (*Hints
 
 The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) moves and pins its sections.
 
-* **Left by default:** **Status** (🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥), **Spinner** (during a reply, with its clock and **Esc to stop**; always on), **Reading** (`/read`, `/echo`) and **Usage** (context and tokens).
-* **Right by default:** **KV cache** (an embedded model's KV precision, like `8-bit`; nothing on other servers), **Model** (name and reasoning icon, 💤 while [unloaded when idle](SETTINGS.md#embedded)) and **Working directory** (off by default). The busy row keeps the same sides.
+* **Left by default:** **Status** (🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥), **Spinner** (during a reply, with its clock and **Esc to stop**; always on), **Reading** (`/read`, `/echo`).
+* **Right by default:** **Usage** (context and tokens), **KV cache** (an embedded model's KV precision, like `8-bit`; nothing on other servers), **Model** (name and reasoning icon, 💤 while [unloaded when idle](SETTINGS.md#embedded)) and **Working directory** (off by default). The busy row keeps the same sides.
 * **The spinner's word:** `thinking`, `writing` for the text, `writing present_audit` while the model writes a tool call, then the tool's name while it runs.
 * **A call's size**, `(41.0k chars)`, shows past 1,000 characters where the server sends the call as it's written; elsewhere nothing shows until it's done.
 * **A runaway `present_audit` call** (the model repeating itself) is stopped, and the reply ends on an error.

@@ -132,7 +132,7 @@ public sealed class HfHub : IDisposable
         return _catalogRepos;
     }
 
-    /// <summary>The catalog repos' cache emptied (the pane's ⟳ and F5): the next fill reads them again.</summary>
+    /// <summary>The catalog repos' cache emptied (the pane's ⟳, Alt+R): the next fill reads them again.</summary>
     public void ClearCatalogCache()
     {
         lock (_catalogGate)

@@ -70,9 +70,7 @@ internal sealed partial class HfMenu
                 embedded.BytesToDownload(catalogued, effective.EmbeddedDrafter) + embedded.RuntimeBytesToDownload(effective), cancellationToken).ConfigureAwait(false) && models.InstallOnly is { } only)
             {
                 // Under a reply it waits for the idle line, said here in the pane (2026-12-11, review #25).
-                _pane.Notice(await only(catalogued, cancellationToken).ConfigureAwait(false)
-                    ? HfText.InstallStarted(catalogued.Display + " " + catalogued.Quant)
-                    : Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(catalogued.Display, catalogued.Quant)));
+                await InstallOnlyAsync(only, catalogued, cancellationToken).ConfigureAwait(false);
             }
 
             return;
@@ -107,7 +105,7 @@ internal sealed partial class HfMenu
         string name = HfInstall.DefaultName(repo.Id);
         // Only side files a download can be checked against are offered (2026-12-10, review #10), as the Weights picker leaves out fork-only quants.
         var projectors = repo.Quants.Mmproj.Where(HfInstall.Checkable).ToList();
-        var drafters = repo.Quants.Drafters.Where(HfInstall.Checkable).ToList();
+        var drafters = repo.Quants.Loadable.Where(HfInstall.Checkable).ToList();   // the launchable ones only (2026-12-13, review #17)
         var plan = new HfInstallPlan(repo, quant, name, HfInstall.UniqueId(HfInstall.IdOf(name, quant.Label), embedded.Catalog),
             HfInstall.SuggestedVision(projectors), HfInstall.SuggestedDrafter(drafters, quant), sampling);
 
@@ -187,7 +185,7 @@ internal sealed partial class HfMenu
 
                     break;
                 case InstallRow.Drafter:
-                    plan = plan with { Drafter = await PickFileAsync(title + " › " + HfText.DrafterRow, HfText.DrafterNone, drafters, plan.Drafter, f => HfInstall.IsDFlash(f.Path) ? "DFlash" : "MTP", cancellationToken).ConfigureAwait(false) ?? plan.Drafter };
+                    plan = plan with { Drafter = await PickFileAsync(title + " › " + HfText.DrafterRow, HfText.DrafterNone, drafters, plan.Drafter, f => EmbeddedLlmText.DraftName(HfQuants.LaunchKind(f.Path) ?? DraftKind.Mtp), cancellationToken).ConfigureAwait(false) ?? plan.Drafter };
                     if (_noneChosen)
                     {
                         plan = plan with { Drafter = null };
@@ -367,10 +365,38 @@ internal sealed partial class HfMenu
             return false;
         }
 
-        bool now = models.InstallOnly is not { } only || await only(model, cancellationToken).ConfigureAwait(false);
-        _pane.Notice(now ? HfText.InstallStarted(model.Display + " " + model.Quant)
-            : Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(model.Display, model.Quant)));   // review #25
+        if (models.InstallOnly is { } only)
+        {
+            await InstallOnlyAsync(only, model, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            _pane.Notice(HfText.InstallStarted(model.Display + " " + model.Quant));
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// Install only through the screen's seam, said in the pane: started, or waiting for the idle line under a reply (2026-12-11, review #25); a
+    /// fault at its start an error, never "started" (2026-12-13, review #19).
+    /// </summary>
+    private async Task InstallOnlyAsync(Func<EmbeddedModel, CancellationToken, Task<bool>> only, EmbeddedModel model, CancellationToken cancellationToken)
+    {
+        bool now;
+        try
+        {
+            now = await only(model, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Warn(KvFitPicker.Category, "install only of " + model.Id + " didn't start: " + ex.Message);
+            _pane.Error(EmbeddedLlmText.InstallOnlyFailed(ex.Message));
+            return;
+        }
+
+        _pane.Notice(now ? HfText.InstallStarted(model.Display + " " + model.Quant)
+            : Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(model.Display, model.Quant)));
     }
 
     /// <summary>The Weights picker: the repo's quants in no catalog, their sizes; null for Esc.</summary>

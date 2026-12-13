@@ -227,7 +227,8 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// The tool bar's default order (2026-10-13, the user's ask): the neon profile's since 2026-11-23 (the user's ask), five dividers drawn, each between
-    /// two drawn glyphs (three until then) (the fixture saves a bare order for the column pins; this test takes the default again).
+    /// two drawn glyphs (three until then) (the fixture saves a bare order for the column pins; this test takes the default again). Neon's again since
+    /// 2026-12-13 (neon's defaults): still five drawn, the two empty groups' dividers drawn as one.
     /// </summary>
     [WindowsFact]
     public async Task Toolbar_TheDefaultOrder_DrawsItsDividers()
@@ -240,8 +241,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        string[] drawn = ["settings", "tools", "sessions", "|", "profile", "themes", "usage", "|", "memory", "skills", "advisors", "|", "commands", "prompts", "queue", "|", "files", "web", "webui", "|", "cmdlist", "police", "isolation"];   // 🫧/🦋 after the officer since 2026-12-02 (🐚 until it went)
-        Assert.Contains("\n" + string.Join(" ", drawn.Select(id => id == "|" ? ScreenPane.DividerGlyph : id == "isolation" ? NeonSidekick.Shell.ShellText.IsolationOffGlyph : ToolbarItems.Glyph(id))) + " ", output);   // ⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮 🐚
+        string[] drawn = ["settings", "tools", "usage", "|", "prompts", "commands", "skills", "|", "profile", "advisors", "ask", "|", "web", "files", "unc", "|", "memory", "webui", "huggingface", "|", "cmdlist", "police", "isolation"];   // neon's defaults since 2026-12-13   // 🫧/🦋 after the officer since 2026-12-02 (🐚 until it went)
+        Assert.Contains("\n" + string.Join(" ", drawn.Select(id => id == "|" ? ScreenPane.DividerGlyph : id == "isolation" ? NeonSidekick.Shell.ShellText.IsolationOffGlyph : ToolbarItems.Glyph(id))) + " ", output);   // ⚙️ 🛠️ 📊 │ 📣 🪄 🎓 │ 🪪 🦉 🙋 │ 🌐 📁 🔗 │ 💾 📱 🤗 │ 🔒 👮 🫧 (⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮 🐚 until 2026-12-13)
     }
 
     /// <summary>

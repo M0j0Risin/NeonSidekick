@@ -53,6 +53,14 @@ public sealed class CustomCommandCatalogTests : IDisposable
         Assert.Equal(CustomCommandText.ArgumentDroppedWarning, scan.Find("args")!.Warning);
     }
 
+    /// <summary>An empty flow list declares no arguments and warns of nothing (2026-12-13, review #13).</summary>
+    [Fact]
+    public void AnEmptyArgumentsList_WarnsOfNothing()
+    {
+        Write(_profile, "none.md", "---\narguments: []\n---\nPlain.");
+        Assert.Null(Catalog().Scan().Find("none")!.Warning);
+    }
+
     /// <summary>The scan's reuse window is on the monotonic clock (2026-11-02, review P4-6): the wall clock stepped back keeps no stale scan fresh.</summary>
     [Fact]
     public void Recent_AcrossABackwardClockStep_ScansAgain()

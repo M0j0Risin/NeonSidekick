@@ -181,14 +181,17 @@ internal sealed partial class CustomCommandsMenu
                     continue;
                 }
 
-                if (list.Count == 0 || cursor >= list.Count)
+                if (pick.Button == SaveArguments)
+                {
+                    save = true;   // before the no-arguments guard (2026-12-13, review #22): removing every argument, then s, saves none
+                }
+                else if (list.Count == 0 || cursor >= list.Count)
                 {
                     continue;   // the no-arguments row: only add
                 }
-
-                var at = list[cursor];
-                if (pick.Move != 0)
+                else if (pick.Move != 0)
                 {
+                    var at = list[cursor];
                     int to = pick.Move == int.MinValue ? 0 : pick.Move == int.MaxValue ? list.Count - 1 : Math.Clamp(cursor + pick.Move, 0, list.Count - 1);
                     list.RemoveAt(cursor);
                     list.Insert(to, at);
@@ -196,24 +199,21 @@ internal sealed partial class CustomCommandsMenu
                 }
                 else if (pick.Button == RequiredArgument || pick.Toggle)
                 {
-                    list[cursor] = at with { Required = !at.Required };
+                    list[cursor] = list[cursor] with { Required = !list[cursor].Required };
                 }
                 else if (pick.Button == QuotedArgument)
                 {
-                    list[cursor] = at with { Quoted = !at.Quoted };
+                    list[cursor] = list[cursor] with { Quoted = !list[cursor].Quoted };
                 }
                 else if (pick.Button == RemoveArgument || pick.Remove)
                 {
                     list.RemoveAt(cursor);
                     cursor = Math.Min(cursor, Math.Max(0, list.Count - 1));
                 }
-                else if (pick.Button == SaveArguments)
-                {
-                    save = true;
-                }
                 else
                 {
                     // n, or Enter on a row: a new name for it, warned when the body uses the old one.
+                    var at = list[cursor];
                     int uses = CommandArguments.Usable(list, cursor) ? CustomCommandTemplate.NamedUses(file.Body, [at.Name]).GetValueOrDefault(at.Name) : 0;
                     string? warning = uses > 0 ? CustomCommandText.RenameUsesWarning(at.Name, uses) : null;
                     if (await TypeArgumentNameAsync(page, cursor, at.Name, warning, cancellationToken).ConfigureAwait(false) is { } renamed && renamed != at.Name)

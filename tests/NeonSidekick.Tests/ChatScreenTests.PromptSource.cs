@@ -4,7 +4,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/usage</c> › Automata › Prompt rendered as Markdown with an <c>s</c> toggle to the exact text sent (2026-11-29, Item #25, the
+/// <c>/usage</c> › System › Prompt rendered as Markdown with an <c>s</c> toggle to the exact text sent (2026-11-29, Item #25, the
 /// user's pick): rendered first, the source on <c>s</c>, the hint naming the key.
 /// </summary>
 public partial class ChatScreenTests

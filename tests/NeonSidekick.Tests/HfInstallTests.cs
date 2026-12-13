@@ -69,6 +69,12 @@ public sealed class HfInstallTests
         Assert.Equal("mtp-Acme-7B-Q8_0.gguf", HfInstall.SuggestedDrafter(repo.Quants.Drafters, Quant(repo, "Q4_K_M"))!.Path);
         Assert.Equal("dflash-Acme-7B.gguf", HfInstall.SuggestedDrafter([new HfFile("dflash-Acme-7B.gguf", 150)], Quant(repo, "Q4_K_M"))!.Path);
         Assert.Null(HfInstall.SuggestedDrafter([], Quant(repo, "Q4_K_M")));
+        // Only the kinds the app launches (2026-12-13, review #17): EAGLE3 never; a mid-name dflash and Qwen4's MTP/dflash-… are DFlash.
+        Assert.Null(HfInstall.SuggestedDrafter([new HfFile("eagle3-Acme-7B.gguf", 150)], Quant(repo, "Q4_K_M")));
+        Assert.True(HfInstall.IsDFlash("Acme-7B-dflash-Q8_0.gguf"));
+        Assert.True(HfInstall.IsDFlash("MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf"));
+        Assert.False(HfInstall.IsDFlash("MTP/Acme-7B-Q8_0.gguf"));
+        Assert.Equal(DraftKind.DFlash, (new HfInstallPlan(repo, Quant(repo, "Q4_K_M"), "x", "x", null, new HfFile("MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf", 1), HfInstall.Defaults())).DraftKind);
     }
 
     [Fact]

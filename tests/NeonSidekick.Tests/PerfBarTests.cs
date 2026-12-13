@@ -48,7 +48,7 @@ public class PerfBarTests
     {
         Assert.Equal(["cpu", "ram", "gpu", "vram", "net", "netdown", "netup", "ctx", "toks", "ttft", "proc"], PerfBarItems.Names);   // PROC last, 2026-10-05; CTX before it, 2026-11-21; TOKS between them, 2026-12-05; TTFT after TOKS, 2026-12-06
         Assert.Equal(["CPU", "RAM", "GPU", OperatingSystem.IsMacOS() ? "GMEM" : "VRAM", "NET", "NET↓", "NET↑", "CTX", "TOKS", "TTFT", "PROC"], PerfBarItems.Names.Select(PerfBarItems.Title));   // GMEM on a Mac, 2026-10-07
-        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx"], PerfBarItems.Defaults);   // CTX since 2026-11-30, the user's ask
+        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx", "toks", "ttft"], PerfBarItems.Defaults);   // TOKS and TTFT since 2026-12-13 (neon's defaults)   // CTX since 2026-11-30, the user's ask
         Assert.Null(new AppSettingsData().PerformanceBarItems);
         Assert.Equal(PerfBarItems.Defaults, PerfBarItems.Names.Where(PerfBarItems.Resolve(null).Contains));   // null: the defaults (2026-10-02; none before)
         Assert.Empty(PerfBarItems.Resolve([]));                                                               // empty: no bar
@@ -56,10 +56,10 @@ public class PerfBarTests
         Assert.Equal(["ram", "netup"], PerfBarItems.Names.Where(resolved.Contains));
         Assert.Equal(["cpu"], PerfBarItems.Names.Where(PerfBarItems.Resolve(["cpu", null!]).Contains));   // a hand-edited null: skipped
         Assert.Empty(PerfBarItems.Save(Only()));   // none saves as the empty list, never null (the four since 2026-10-02)
-        Assert.Equal(PerfBarItems.Defaults, PerfBarItems.Save(Only("ctx", "vram", "gpu", "ram", "cpu")));   // the defaults as the list
+        Assert.Equal(PerfBarItems.Defaults, PerfBarItems.Save(Only("ttft", "toks", "ctx", "vram", "gpu", "ram", "cpu")));   // the defaults as the list
         Assert.Equal(["cpu", "netdown"], PerfBarItems.Save(Only("netdown", "cpu")));   // the bar's order
         Assert.Equal("off", PerfBarItems.Value([], "gauge"));
-        Assert.Equal("CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · gauge", PerfBarItems.Value(null, "gauge"));
+        Assert.Equal("CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · gauge", PerfBarItems.Value(null, "gauge"));
         Assert.Equal("CPU, RAM, NET↓ · gauge", PerfBarItems.Value(["netdown", "ram", "cpu"], "gauge"));
         Assert.Equal("all · led", PerfBarItems.Value([.. PerfBarItems.Names], "bars"));   // an unknown look reads as the default, led since 2026-10-02
         Assert.Equal("[[x]] CPU     " + Theme.DimMarkup("processor load"), PerfBarItems.Label("cpu", true));   // markup: the brackets escaped
@@ -88,11 +88,11 @@ public class PerfBarTests
         // Never picked: the four show (2026-10-02, the user's ask), so a bare /perfbar hides them and keeps them to come back.
         var never = PerfBarMode.Toggle("", null, null, "text")!;
         Assert.Empty(never.Items!);
-        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx"], never.LastItems);
+        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx", "toks", "ttft"], never.LastItems);   // TOKS and TTFT since 2026-12-13 (neon's defaults)
 
         // Hidden with nothing to bring back: the bar as it was before the checklist; a hand-edited look reads as the default (led since 2026-10-02).
         var first = PerfBarMode.Toggle("", [], null, "bogus")!;
-        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx"], first.Items);
+        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx", "toks", "ttft"], first.Items);
         Assert.Equal("led", first.Look);
     }
 
@@ -391,10 +391,10 @@ public class PerfBarTests
     [Fact]
     public void Toks_IsTheModelsSpeed_AWholeNumberAlone_ADashWithNone()
     {
-        // 2026-12-05, the user's ask: the Status bar's tok/s on the bar; the screen supplies it, no reader samples it, off by default.
+        // 2026-12-05, the user's ask: the Status bar's tok/s on the bar; the screen supplies it, no reader samples it, off by default (on since 2026-12-13, neon's defaults).
         Assert.Equal(PerfReads.None, PerfBarItems.Reads(Only("toks")));
         Assert.Equal(PerfBarItems.Ttft, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Toks) + 1]);   // TTFT after it since 2026-12-06
-        Assert.DoesNotContain(PerfBarItems.Toks, PerfBarItems.Defaults);
+        Assert.Contains(PerfBarItems.Toks, PerfBarItems.Defaults);   // among the defaults since 2026-12-13 (neon's defaults); off until then
         Assert.Equal("TOKS", PerfText.ToksLabel);
         Assert.Equal("tokens per second", PerfBarItems.Describe(PerfBarItems.Toks));   // "the model's" gone 2026-12-06, the user's ask
 
@@ -419,10 +419,10 @@ public class PerfBarTests
     [Fact]
     public void Ttft_IsTheLatestWait_InSeconds_ADashWithNone()
     {
-        // 2026-12-06, the user's ask: TOKS' partner; the screen supplies it, no reader samples it, off by default, PROC after it.
+        // 2026-12-06, the user's ask: TOKS' partner; the screen supplies it, no reader samples it, off by default (on since 2026-12-13, neon's defaults), PROC after it.
         Assert.Equal(PerfReads.None, PerfBarItems.Reads(Only("ttft")));
         Assert.Equal(PerfBarItems.Proc, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Ttft) + 1]);
-        Assert.DoesNotContain(PerfBarItems.Ttft, PerfBarItems.Defaults);
+        Assert.Contains(PerfBarItems.Ttft, PerfBarItems.Defaults);   // among the defaults since 2026-12-13 (neon's defaults); off until then
         Assert.Equal(("TTFT", "time to first token"), (PerfText.TtftLabel, PerfBarItems.Describe(PerfBarItems.Ttft)));
 
         foreach (var style in new[] { PerfBarStyle.Text, PerfBarStyle.Gauge, PerfBarStyle.Led })

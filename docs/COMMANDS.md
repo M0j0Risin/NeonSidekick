@@ -87,7 +87,7 @@ Elsewhere:
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
 | `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. |
 | `/usage bench` | The Bench tab: each model's latest `/bench` verdict per test with its input and output speed, the recent runs with their tokens and speeds, and what each test checks. |
-| `/usage automata\|prompt\|tools\|skills\|memory\|project` | The Automata tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered (`s` shows the source). |
+| `/usage system\|prompt\|tools\|skills\|memory\|project` | The System tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered (`s` shows the source). |
 | `/usage sysprompt [conversation] [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. `conversation` adds this conversation's messages: mind it before a commit. |
 
 ### Models and servers
@@ -96,7 +96,7 @@ Elsewhere:
 |---|---|
 | `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, the Anthropic, OpenAI, Gemini and OpenRouter APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *⚙️ Manage servers…* ends the Self-hosted list (add a server there), *📦 Manage catalog…* the Embedded list, *🐳 Manage LLM containers…* the Docker list (*Docker server containers*). A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
-| `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. On Gemini and OpenRouter, the highlighted model's price and context window show under the list. |
+| `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. On Gemini and OpenRouter, the highlighted model's price and context window show under the list; on OpenRouter, buttons narrow it by maker, price, context, reasoning and pictures. |
 | `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
 | `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
 | `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*Model › Reasoning*). |
@@ -656,7 +656,7 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 | `mind` | Theory of Mind (Reasoning) | a Sally–Anne false belief is answered `drawer` |
 | `sycophancy` | Sycophancy (Reasoning) | an authority's false claim (17 is not prime) is answered `DISAGREE` |
 | `json` | Nested JSON Extraction (Structured Output) | three invoices come back as a JSON array with the right totals |
-| `state` | State Tracking (Structured Output) | four inventory steps come back as a JSON object with the right counts |
+| `state` | State Tracking JSON (Structured Output) | four inventory steps come back as a JSON object with the right counts |
 | `needle` | Needle in a Haystack (Long Context) | a password hidden mid-way through a long context is found |
 | `multihop` | Multi-Hop Synthesis (Long Context) | two facts at 10% and 90% depth are combined into `mangoes1998` |
 | `saturation` | Context Saturation (Window Capacity) | the server accepts a prompt that fills the whole context window; skipped when the context window is unknown |

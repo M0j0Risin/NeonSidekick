@@ -158,7 +158,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// One of the Prompt tab's edit buttons (2026-12-12, the user's ask: <c>/sys</c> folded into <c>/usage</c>): its key or a click closes the pane, the visit
     /// loop opens <paramref name="word"/>'s file in the editor (<see cref="HandlePromptFilesAsync"/>, as <c>/usage &lt;word&gt;</c>), and the pane comes back
-    /// on Automata › Prompt, built from the files again. A press is synchronous, so it goes the Bench run button's way.
+    /// on System › Prompt, built from the files again. A press is synchronous, so it goes the Bench run button's way.
     /// </summary>
     private InfoButton UsagePromptEditButton(string title, char key, string word) => new(
         title,

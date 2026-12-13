@@ -62,15 +62,18 @@ public static class OnLinkNetworks
             address = address.MapToIPv4();
         }
 
-        if (IPAddress.IsLoopback(address))
+        // The unspecified addresses reach this machine too (2026-12-13, review #34: a name resolving to 0.0.0.0 or :: on the Web UI's port).
+        if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any))
         {
             return true;
         }
 
+        // By bytes, so a zone-less fe80::1 is the adapter's fe80::1%7 (IPAddress.Equals compares the scope too).
         int full = address.AddressFamily == AddressFamily.InterNetwork ? 32 : 128;
+        byte[] bytes = address.GetAddressBytes();
         foreach (var prefix in Current)
         {
-            if (prefix.Length == full && prefix.Address.Equals(address))
+            if (prefix.Length == full && prefix.Address.AddressFamily == address.AddressFamily && prefix.Address.GetAddressBytes().AsSpan().SequenceEqual(bytes))
             {
                 return true;
             }

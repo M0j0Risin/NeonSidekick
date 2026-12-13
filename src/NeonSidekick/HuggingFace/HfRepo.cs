@@ -69,9 +69,16 @@ public sealed partial record HfRepo(
 
     /// <summary>
     /// ⚡: an <c>MTP/</c> folder or an <c>mtp-*</c> file, or <c>MTP</c> as a whole word in the id (heads built into every weight file); any
-    /// <see cref="DraftKinds"/> too (2026-12-12), so <c>drafter dflash</c> reads as <c>dflash</c>.
+    /// <see cref="DraftKinds"/> too (2026-12-12), so <c>drafter dflash</c> reads as <c>dflash</c>. What the search and the mark go by; the
+    /// fit and the size read <see cref="LoadsDrafter"/>.
     /// </summary>
     public bool Drafter => Files.Any(f => HfQuants.IsDrafter(f.Path)) || BuiltInHeads || DraftKinds.Count > 0;
+
+    /// <summary>
+    /// A drafter a start would load (2026-12-13, review #15/#17): a file the app can launch (<see cref="HfQuantSet.Loadable"/>) or heads built
+    /// into the weights; never a kind only the repo's name gives (a DFlash drafter repo of 1.7B has no drafter of its own to load).
+    /// </summary>
+    public bool LoadsDrafter => Quants.Loadable.Count > 0 || BuiltInHeads;
 
     /// <summary>
     /// The drafter kinds the repo has, in <see cref="HfQuants.DraftKinds"/>' order (2026-12-12, the user's ask: search for DFlash as opposed
@@ -79,29 +86,9 @@ public sealed partial record HfRepo(
     /// allowed after it (<c>-DFlash-</c>, <c>-MTP-DFlash2</c>); <c>mtp</c> also for heads built into the weights (<see cref="BuiltInHeads"/>).
     /// </summary>
     public IReadOnlyList<string> DraftKinds => _draftKinds ??= [.. HfQuants.DraftKinds.Where(kind =>
-        Files.Any(f => HfQuants.DraftKind(f.Path) == kind) || KindInName(Name, kind) || (kind == "mtp" && BuiltInHeads))];
+        Files.Any(f => HfQuants.DraftKind(f.Path) == kind) || HfQuants.KindWord(Name, kind) || (kind == "mtp" && BuiltInHeads))];
 
     private IReadOnlyList<string>? _draftKinds;
-
-    /// <summary><paramref name="kind"/> as a word of <paramref name="name"/>: case ignored, digits allowed after it (a version: <c>DFlash2</c>).</summary>
-    private static bool KindInName(string name, string kind)
-    {
-        for (int at = name.IndexOf(kind, StringComparison.OrdinalIgnoreCase); at >= 0; at = name.IndexOf(kind, at + 1, StringComparison.OrdinalIgnoreCase))
-        {
-            int end = at + kind.Length;
-            while (end < name.Length && char.IsAsciiDigit(name[end]))
-            {
-                end++;
-            }
-
-            if ((at == 0 || !char.IsAsciiLetterOrDigit(name[at - 1])) && (end == name.Length || !char.IsAsciiLetterOrDigit(name[end])))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     /// <summary>MTP heads inside the weights: <c>MTP</c> as a whole word of the id (<c>-MTP-</c>, <c>_MTP_</c>, <c>MTP-GGUF</c>), no separate file.</summary>
     public bool BuiltInHeads => MtpWord().IsMatch(Name) && !Files.Any(f => HfQuants.IsDrafter(f.Path));

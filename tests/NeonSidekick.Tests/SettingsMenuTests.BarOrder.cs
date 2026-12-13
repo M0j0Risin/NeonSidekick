@@ -58,7 +58,8 @@ public partial class SettingsMenuTests
 
     /// <summary>
     /// The Tool bar checklist with a Mac's answer (2026-10-22, the user's ask): no 🧩 or 📅 row, so Network a place down lands after Directory;
-    /// the hidden two keep their checks and stay right after Network, where they were.
+    /// the hidden two keep their checks and stay right after Network, where they were. EventLog since 2026-12-13 (neon's defaults: the two follow it
+    /// now), a place down past Directory.
     /// </summary>
     [Fact]
     public async Task OnThePane_ShowToolbar_WithTheMacsAnswer_ListsNoServicesOrTasks_AndAMoveKeepsThemInPlace()
@@ -67,19 +68,19 @@ public partial class SettingsMenuTests
         var (menu, pane) = PaneMenu();
         menu.ToolbarItemHere = id => ToolbarItems.IsHere(id, windows: false);
         bool mac(string id) => ItemOrder.IsDivider(id) || ToolbarItems.IsHere(id, windows: false);
-        int network = ItemOrder.Only(ToolbarItems.Sides(null, null), mac).Left.ToList().IndexOf(ToolbarItems.Network);
+        int eventLog = ItemOrder.Only(ToolbarItems.Sides(null, null), mac).Left.ToList().IndexOf(ToolbarItems.EventLog);
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
-        Push([.. Enumerable.Repeat(Keys.Down, network)]);
-        Push(ShiftDown);                        // Network a place down: past Directory, the next row here
+        Push([.. Enumerable.Repeat(Keys.Down, eventLog)]);
+        Push(ShiftDown);                        // EventLog a place down: past Directory, the next row here
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
         var order = _settings.Current.ToolbarOrder!.ToList();
-        Assert.Equal(order.IndexOf(ToolbarItems.Directory) + 1, order.IndexOf(ToolbarItems.Network));
-        Assert.Equal(order.IndexOf(ToolbarItems.Network) + 1, order.IndexOf(ToolbarItems.Services));
+        Assert.Equal(order.IndexOf(ToolbarItems.Directory) + 1, order.IndexOf(ToolbarItems.EventLog));
+        Assert.Equal(order.IndexOf(ToolbarItems.EventLog) + 1, order.IndexOf(ToolbarItems.Services));
         Assert.Equal(order.IndexOf(ToolbarItems.Services) + 1, order.IndexOf(ToolbarItems.Tasks));
         Assert.Contains(ToolbarItems.Services, _settings.Current.ToolbarItems!);   // its check kept
         Assert.DoesNotContain(NeonSidekick.Services.ServiceText.Glyph, Output);
@@ -102,10 +103,10 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["ram", "cpu", "gpu", "vram", "net", "netdown", "netup", "ctx", "toks", "ttft", "proc"], _settings.Current.PerformanceBarOrder);
-        Assert.Equal(["ram", "gpu", "vram", "ctx"], _settings.Current.PerformanceBarItems);
+        Assert.Equal(["ram", "gpu", "vram", "ctx", "toks", "ttft"], _settings.Current.PerformanceBarItems);   // TOKS and TTFT since 2026-12-13 (neon's defaults)
         Assert.Equal("gauge", _settings.Current.PerformanceBarLook);
         Assert.Contains(SettingsMenu.PerfBarToggleKeys, Output);
-        Assert.Contains("  · Performance bar: RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · gauge", Output);   // the look set before the page opened; GMEM on a Mac (2026-10-17, the Mac pass)
+        Assert.Contains("  · Performance bar: RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · gauge", Output);   // the look set before the page opened; GMEM on a Mac (2026-10-17, the Mac pass)
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
@@ -271,7 +272,7 @@ public partial class SettingsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["spinner", "reading", "usage", "status", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);   // the left group's bottom (2026-10-13); the KV cache before the model (2026-12-05)
+        Assert.Equal(["spinner", "reading", "status", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);   // the left group's bottom (2026-10-13), Usage pinned right since 2026-12-13 (neon's defaults); the KV cache before the model (2026-12-05)
         Assert.Equal(["spinner", "reading", "usage", "kv", "model"], _settings.Current.StatusBarItems);
         Assert.Null(_settings.Current.StatusBarRight);
         Assert.Contains("[x] Status    ", Output);
@@ -280,7 +281,7 @@ public partial class SettingsMenuTests
         Assert.Contains(SettingsMenu.PinnedRightHeading, Output);
         Assert.Contains(SettingsMenu.StatusBarToggleKeys, Output);
         Assert.Contains(GroupBreadcrumb(SettingsTab.Layout, "Status bar") + " ", Output);
-        Assert.Contains("  · Status bar: Reading, Usage | KV cache, Model", Output);
+        Assert.Contains("  · Status bar: Reading | Usage, KV cache, Model", Output);
         pane.Dispose();
 
         // Shift+→ pins the cursor's section right, at the right group's start; Shift+← back to the left group's end (2026-10-13).
@@ -294,23 +295,23 @@ public partial class SettingsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["reading", "kv", "model", "cwd"], _settings.Current.StatusBarRight);
-        Assert.Equal(["spinner", "usage", "status", "reading", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);
-        Assert.Contains("  · Status bar: Usage | Reading, KV cache, Model", Output);
+        Assert.Equal(["reading", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarRight);   // Usage there by default since 2026-12-13 (neon's defaults)
+        Assert.Equal(["spinner", "status", "reading", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);
+        Assert.Contains("  · Status bar: | Reading, Usage, KV cache, Model", Output);   // Status unchecked, the spinner at home: the left names none
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.StatusBarItems));
         Push(Keys.Enter);                       // on Spinner
-        Push(Keys.Down);                        // Usage
+        Push(Keys.Down);                        // Status (Usage until 2026-12-13: pinned right since, neon's defaults)
         Push(ShiftEnd, ShiftDown);              // the left group's bottom, then over the gap: the right group's first
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["reading", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarRight);   // saved in the sections' own order
-        Assert.Equal(["spinner", "status", "usage", "reading", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);
+        Assert.Equal(["status", "reading", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarRight);   // saved in the sections' own order
+        Assert.Equal(["spinner", "status", "reading", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
@@ -349,7 +350,7 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["spinner"], _settings.Current.StatusBarItems);
-        Assert.Equal(["spinner", "kv", "model", "cwd"], _settings.Current.StatusBarRight);
+        Assert.Equal(["spinner", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarRight);   // Usage there by default since 2026-12-13 (neon's defaults)
         Assert.Equal(3, Output.Split(StatusBarItems.SpinnerFixedNotice).Length - 1);
         Assert.Contains("[x] Spinner   ", Output);
         Assert.DoesNotContain("[ ] Spinner", Output);
@@ -441,7 +442,7 @@ public partial class SettingsMenuTests
         Assert.Contains(SettingsMenu.PinnedLeftHeading, Output);
         Assert.Contains(SettingsMenu.PinnedCenterHeading, Output);
         Assert.Contains(SettingsMenu.PinnedRightHeading, Output);
-        Assert.Contains("  · Performance bar: CPU, GPU, " + Perf.PerfText.VramLabel + ", CTX, RAM · ", Output);
+        Assert.Contains("  · Performance bar: CPU, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT, RAM · ", Output);   // TOKS and TTFT since 2026-12-13 (neon's defaults)
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
@@ -475,7 +476,7 @@ public partial class SettingsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["settings", "divider:15", "tools"], _settings.Current.ToolbarOrder!.Take(3));   // 1 to 14 are the default's since 2026-11-23 (1 to 3 until then; 1 and 2 until later still on 2026-10-13)
+        Assert.Equal(["settings", "divider:8", "tools"], _settings.Current.ToolbarOrder!.Take(3));   // 1 to 7 are the default's since 2026-12-13 (neon's defaults); 1 to 14 from 2026-11-23 (1 to 3 until then; 1 and 2 until later still on 2026-10-13)
         Assert.Contains(SettingsMenu.DividerButton, Output);
         Assert.Contains("    │   Divider", Output);
         pane.Dispose();

@@ -55,9 +55,10 @@ public static class StatusBarItems
 
     /// <summary>
     /// The sections pinned right by default (2026-10-13): the model and the working directory, the row as it was; the KV cache before
-    /// the model since 2026-12-05 (the user's ask), so a default row still reads <c>8-bit · qwen3 🧠</c>. Pinned.
+    /// the model since 2026-12-05 (the user's ask), so a default row still reads <c>8-bit · qwen3 🧠</c>; Usage ahead of them since 2026-12-13 (the
+    /// user's ask: the neon profile's). Pinned.
     /// </summary>
-    public static readonly string[] RightDefaults = [Kv, Model, WorkingDirectory];
+    public static readonly string[] RightDefaults = [Usage, Kv, Model, WorkingDirectory];
 
     /// <summary>A section's name on the checklist and in the row's value. Pinned.</summary>
     public static string Title(string id) => id switch

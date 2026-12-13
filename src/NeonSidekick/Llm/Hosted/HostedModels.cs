@@ -35,6 +35,9 @@ public sealed record HostedModelFacts
     /// <summary>The model's <c>supported_parameters</c>, or null when the list gives none (Gemini, a borrowed id).</summary>
     public IReadOnlySet<string>? Parameters { get; init; }
 
+    /// <summary>When the model was listed (OpenRouter's <c>created</c>, Unix seconds; 2026-12-13, Item #1's newest order), or null.</summary>
+    public DateTimeOffset? Created { get; init; }
+
     /// <summary>Whether a parameter is known to be taken: a listed one, never one of an unknown list.</summary>
     public bool Takes(string parameter) => Parameters?.Contains(parameter) == true;
 }
@@ -269,9 +272,19 @@ public static class HostedModels
     /// </summary>
     public static Func<string, string?> Notes(HostedProvider row, string body)
     {
+        var facts = AllFacts(row, body);   // one parse (2026-12-13: a projection over AllFacts)
+        return id => facts.TryGetValue(id, out var found) ? HostedText.ModelNote(row, found) : null;
+    }
+
+    /// <summary>
+    /// Every model <paramref name="row"/>'s list (<paramref name="body"/>) names with what its entry says (2026-12-13, Item #1: the OpenRouter picker's
+    /// buttons read them), keyed as the picker lists the ids; one parse. A body that isn't JSON gives none.
+    /// </summary>
+    public static IReadOnlyDictionary<string, HostedModelFacts> AllFacts(HostedProvider row, string body)
+    {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(body);
-        var notes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var facts = new Dictionary<string, HostedModelFacts>(StringComparer.Ordinal);
         try
         {
             using var document = JsonDocument.Parse(body);
@@ -284,7 +297,7 @@ public static class HostedModels
                     if (entry.ValueKind == JsonValueKind.Object && Text(entry, gemini ? "name" : "id") is { Length: > 0 } id)
                     {
                         string key = gemini && id.StartsWith(GeminiPrefix, StringComparison.Ordinal) ? id[GeminiPrefix.Length..] : id;
-                        notes.TryAdd(key, HostedText.ModelNote(row, Read(row, entry, fallback)));
+                        facts.TryAdd(key, Read(row, entry, fallback));
                     }
                 }
             }
@@ -293,7 +306,7 @@ public static class HostedModels
         {
         }
 
-        return id => notes.TryGetValue(id, out string? note) ? note : null;
+        return facts;
     }
 
     /// <summary>
@@ -399,6 +412,10 @@ public static class HostedModels
             Pictures = pictures,
             PromptPrice = prompt,
             CompletionPrice = completion,
+            // created through UnixTime (Part 1's D1): an out-of-range number is no date, never a throw.
+            Created = entry.TryGetProperty("created"u8, out var created) && created.ValueKind == JsonValueKind.Number && created.TryGetInt64(out long seconds)
+                ? Platform.UnixTime.FromSeconds(seconds)
+                : null,
             Parameters = entry.TryGetProperty("supported_parameters"u8, out var parameters) && parameters.ValueKind == JsonValueKind.Array
                 ? Strings(entry, "supported_parameters").ToHashSet(StringComparer.Ordinal)
                 : null,

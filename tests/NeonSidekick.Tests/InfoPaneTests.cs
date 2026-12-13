@@ -1712,7 +1712,7 @@ public class InfoPaneTests : IDisposable
         Assert.EndsWith("first", lines[status + 1].TrimEnd(), StringComparison.Ordinal);   // the content right under the one row
     }
 
-    // ── Sub-tabs (2026-11-28, Item #19 of the /usage cleanup: /usage' Automata) ─────────────
+    // ── Sub-tabs (2026-11-28, Item #19 of the /usage cleanup: /usage' System) ─────────────
 
     private IReadOnlyList<InfoTab> GroupedTabs() => [Tab("One", "first"), InfoTab.Group("Two", [Tab("A", "alpha"), Tab("B", "beta")]), Tab("Three", "third")];
 

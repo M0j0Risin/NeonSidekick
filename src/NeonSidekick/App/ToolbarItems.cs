@@ -117,7 +117,8 @@ public static class ToolbarItems
     ];
 
     /// <summary>
-    /// What a profile that never chose shows: since 2026-11-23 (the user's ask) the neon profile's checklist, <c>⚙️ 🪪 🧮 📱 🛠️ 🎓 🪄 💬 📊 💾 📣 ⏳
+    /// What a profile that never chose shows: since 2026-12-13 (the user's ask) the neon profile's checklist again, 20 of 54: Ask, UNC and HuggingFace
+    /// in, Themes, Sessions and Queue out; existing profiles keep what they saved. From 2026-11-23 (the user's ask) to 2026-12-13 the neon profile's checklist then, <c>⚙️ 🪪 🧮 📱 🛠️ 🎓 🪄 💬 📊 💾 📣 ⏳
     /// 🔒 👮 🐚 📁 🌐 🦉</c> and the path (Profile, Themes, Sessions and Advisors joined; Ask and Image left). Before it (2026-10-05, the user's pick): Settings, the Web UI (2026-10-17, the user's ask; drawn after Web,
     /// <see cref="DefaultOrder"/>), Tools, Skills, Commands, Usage (2026-11-07, the user's ask, with Ask), Memory, Saved prompts (2026-10-14, the user's ask),
     /// Queue (2026-10-13, the user's pick), Ask, Shell allowed
@@ -127,7 +128,7 @@ public static class ToolbarItems
     /// 2026-09-29, every item before; a profile that saved the defaults as null follows. In <see cref="Names"/> order, which
     /// <see cref="Save"/> compares by. Pinned.
     /// </summary>
-    public static readonly string[] Defaults = [Settings, Profile, Themes, WebUi, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, CmdList, Police, Isolation, IsolationNetwork, Files, Web, Advisors, Path];   // Isolation since 2026-12-02, IsolationNetwork 2026-12-09
+    public static readonly string[] Defaults = [Settings, Profile, WebUi, Tools, Skills, Commands, Usage, Memory, Prompts, Ask, CmdList, Police, Isolation, IsolationNetwork, Files, Web, Advisors, Unc, HuggingFace, Path];   // neon's of 2026-12-13
 
     /// <summary>
     /// The glyph an item draws on the checklist (the lock's closed one for <see cref="CmdList"/>; the folder for the path
@@ -371,11 +372,16 @@ public static class ToolbarItems
     }
 
     /// <summary>
-    /// The default order since 2026-11-23 (the user's ask): the neon profile's, every item in fifteen groups, the fourteen dividers numbered from the left
-    /// (neon's two back to back after Advisors as one), so a new profile draws <c>⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮 🐚</c>
-    /// and the path. A divider whose neighbours are hidden is not drawn (<see cref="ItemOrder.ShownDividers"/>). Pinned.
+    /// The default order since 2026-12-13 (the user's ask): the neon profile's again, eight groups, the seven dividers numbered from the left (neon's own
+    /// numbers differ, so neon is untouched): Settings, Tools and Usage; Saved prompts, Commands and Skills; Profile, Advisors and Ask; Web, Files and UNC;
+    /// Memory, the Web UI and HuggingFace; the links, favorites and YouTube; ComfyUI, Image and the camera; then every other item, the shell switches and the
+    /// path at the end, so a new profile draws <c>⚙️ 🛠️ 📊 │ … │ 💾 📱 🤗 │ 🔒 👮 🫧 🧱</c> and the path. A divider whose neighbours are hidden is not drawn, so a
+    /// new profile shows five (<see cref="ItemOrder.ShownDividers"/>). Pinned.
     /// </summary>
     /// <remarks>
+    /// 2026-11-23 to 2026-12-13: the neon profile's then, every item in fifteen groups, the fourteen dividers numbered from the left
+    /// (neon's two back to back after Advisors as one), so a new profile draws <c>⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮 🐚</c>
+    /// and the path.
     /// 2026-11-07 to 2026-11-23: <c>⚙️ 🛠️ 🎓 🪄 │ 📊 💾 📣 ⏳ │ 🙋 🔒 👮 🐚 │ 📁 🖼️ 🌐 📱</c>, <see cref="Names"/> with a divider ahead of Usage, one after
     /// Queue (ahead of Ask) and one after Shell, the Web UI moved behind Web.
     /// 2026-10-13 (the user's ask): <c>⚙️ 🛠️ 🎓 | 💾 📣 ⏳ | 🔒 👮 🐚 | 📁 🖼️ 🌐 📱</c>, the first divider ahead of Memory and after Usage, so
@@ -385,21 +391,15 @@ public static class ToolbarItems
     /// </remarks>
     public static readonly string[] DefaultOrder = DefaultOrderOf(
     [
-        [Settings, Tools, Sessions],
-        [Profile, Themes, Usage],
-        [Memory, Skills, Advisors],
-        [Commands, Prompts, Queue],
-        [Files, Web, WebUi],
-        [CmdList, Police, Isolation, IsolationNetwork],   // 🫧 with the shell group since 2026-12-02, its network right after (2026-12-09)
-        [Process, Log],
-        [Comfy, ComfyView, ComfyThumbs, Favorites],
-        [Midi, Camera, Print],
-        [Mcp, Ha],
-        [Ask, Image, Unc],
-        [Docker, Obsidian, YouTube],
-        [EventLog, Network, Services, Tasks, Directory],
-        [Sql, Oracle, MySql, Sqlite, DuckDb, Postgres],
-        [BrowserLinks, ShoppingList, HuggingFace, Downloads, Path, Kv, Model],   // the KV cache before the model's name since 2026-12-05; 🤗 after 🛒 (later that day); 📥 after 🤗 (2026-12-08, the user's ask), the last unpinned item: the right side is pinned, and the saved strip order matches this one
+        [Settings, Tools, Usage],
+        [Prompts, Commands, Skills],
+        [Profile, Advisors, Ask],
+        [Web, Files, Unc],
+        [Memory, WebUi, HuggingFace],
+        [BrowserLinks, Favorites, YouTube],
+        [Comfy, Image, Camera],
+        [Process, Log, Sessions, Queue, Mcp, Themes, ComfyView, ComfyThumbs, Midi, Print, Ha, Docker, Obsidian, Network, EventLog, Services, Tasks, Directory,
+            Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, ShoppingList, Downloads, CmdList, Police, Isolation, IsolationNetwork, Path, Kv, Model],
     ]);
 
     /// <summary>The groups as one order, a divider between each two, numbered from the left (2026-11-23).</summary>

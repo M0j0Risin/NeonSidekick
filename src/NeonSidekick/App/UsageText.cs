@@ -416,7 +416,7 @@ public static partial class UsageText
     /// <summary>
     /// The Prompt tab's index among <c>/usage</c>'s tabs (2026-11-07): the system message, <c>/sys</c>' first tab until then. The third from
     /// 2026-11-28 (Item #6 of the /usage cleanup, the user's ask: the two usage tabs together, Bench second), 1 until then; the fourth since
-    /// 2026-12-04 (the Sessions tab after Context), as every Automata leaf moved one on; the fifth since 2026-12-06, the Database tab before it.
+    /// 2026-12-04 (the Sessions tab after Context), as every System leaf moved one on; the fifth since 2026-12-06, the Database tab before it.
     /// </summary>
     public const int PromptTabIndex = 4;
 
@@ -428,13 +428,13 @@ public static partial class UsageText
 
     /// <summary>
     /// The Memory tab's index (2026-11-28, Item #9 of the /usage cleanup, the user's call): what memory sends and costs, read-only; a section of
-    /// the Prompt tab until then. Automata's fourth sub-tab; one on since 2026-12-06 (the Database tab).
+    /// the Prompt tab until then. System's fourth sub-tab; one on since 2026-12-06 (the Database tab).
     /// </summary>
     public const int MemoryTabIndex = 7;
 
     /// <summary>
     /// The Project tab's index (2026-11-28, Item #18 of the /usage cleanup, the user's ask): the working folder's notes file, read-only; a
-    /// section of the Prompt tab until then. Automata's fifth sub-tab; one on since 2026-12-06 (the Database tab).
+    /// section of the Prompt tab until then. System's fifth sub-tab; one on since 2026-12-06 (the Database tab).
     /// </summary>
     public const int ProjectTabIndex = 8;
 
@@ -442,21 +442,21 @@ public static partial class UsageText
     /// The root tab that holds Prompt, Tools, Skills, Memory and Project as sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's
     /// call): the root strip reads <c>Context · Bench · Automata</c>, what this conversation uses, what each model scored, and what makes up the
     /// request the model gets (<c>Context · Sessions · Bench · Automata</c> since 2026-12-04, <c>Context · Sessions · Database · Bench · Automata</c>
-    /// since 2026-12-06). Pinned.
+    /// since 2026-12-06). <c>System</c> since 2026-12-13 (the user's ask), <c>Automata</c> until then, no alias. Pinned.
     /// </summary>
-    public const string AutomataTabTitle = "Automata";
+    public const string SystemTabTitle = "System";
 
-    /// <summary>A part's heading on the Automata tab without the pane (2026-11-29, the review of 48472034's #34): <c>Automata › Memory</c>.</summary>
-    public static string AutomataPartTitle(string title) => AutomataTabTitle + " › " + title;
+    /// <summary>A part's heading on the System tab without the pane (2026-11-29, the review of 48472034's #34): <c>System › Memory</c>.</summary>
+    public static string SystemPartTitle(string title) => SystemTabTitle + " › " + title;
 
-    /// <summary>The word <c>/usage automata</c> takes (2026-11-28): the Automata tab on its first sub-tab. Pinned.</summary>
-    public const string AutomataWord = "automata";
+    /// <summary>The word <c>/usage system</c> takes (2026-11-28; <c>automata</c> until 2026-12-13, no alias): the System tab on its first sub-tab. Pinned.</summary>
+    public const string SystemWord = "system";
 
-    /// <summary>The argument list's note beside <see cref="AutomataWord"/>.</summary>
-    public const string AutomataWordNote = "what makes up the request: prompt, tools, skills, memory, project";
+    /// <summary>The argument list's note beside <see cref="SystemWord"/>.</summary>
+    public const string SystemWordNote = "what makes up the request: prompt, tools, skills, memory, project";
 
-    /// <summary>Whether <c>/usage</c>'s words are <see cref="AutomataWord"/> alone: without the pane it prints every sub-tab's lines.</summary>
-    public static bool IsAutomataWord(string args) => string.Equals((args ?? "").Trim(), AutomataWord, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether <c>/usage</c>'s words are <see cref="SystemWord"/> alone: without the pane it prints every sub-tab's lines.</summary>
+    public static bool IsSystemWord(string args) => string.Equals((args ?? "").Trim(), SystemWord, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The word <c>/usage prompt</c> takes (2026-11-07). Pinned.</summary>
     public const string PromptWord = "prompt";
@@ -502,7 +502,7 @@ public static partial class UsageText
     public const string ProjectHint = "/project-init to draft";
 
     /// <summary>The refusal of any other argument (the three words from <c>/sys</c> since 2026-11-07; its three files' words since 2026-12-12, when <c>/sys</c> went). Pinned.</summary>
-    public const string UsageError = "/usage takes context, sessions, database, bench, automata (or its prompt, tools, skills, memory or project), sysprompt, persona, operata or vocalia, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04, database since 2026-12-06
+    public const string UsageError = "/usage takes context, sessions, database, bench, system (or its prompt, tools, skills, memory or project), sysprompt, persona, operata or vocalia, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04, database since 2026-12-06
 
     /// <summary>
     /// Whether <paramref name="args"/> starts with one of the system prompt's three files' words (2026-12-12, the user's ask: <c>/sys</c> folded into

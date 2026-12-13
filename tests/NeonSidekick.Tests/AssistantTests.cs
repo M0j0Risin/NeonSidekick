@@ -2195,6 +2195,27 @@ public class AssistantTests
         Assert.Equal(1, PicturesIn(history.Messages));                             // out of the history itself
     }
 
+    /// <summary>
+    /// The assistant's own wire caps its picture megabytes (2026-12-13, review #30): a bot on Gemini is held to Gemini's 16 MB whatever the chat's server,
+    /// and a bot on a local server keeps the setting under a Gemini chat.
+    /// </summary>
+    [Fact]
+    public void TheWiresOwnLimit_CapsThePictureMegabytes()
+    {
+        var (_, _, assistant) = Build();
+        assistant.PictureBudget = new PictureBudget(20, 24);
+        assistant.SetWire(NeonSidekick.Llm.Hosted.HostedProviders.Gemini.BaseUrl, "gemini-3.8-flash");
+        Assert.Equal(16, assistant.WireBudget.Megabytes);
+        Assert.Equal(16, assistant.HistoryBudget().Megabytes);
+        assistant.PictureBudget = new PictureBudget(20, 0);
+        Assert.Equal(16, assistant.WireBudget.Megabytes);   // no cap set: the provider's own
+
+        assistant.SetWire(new Uri("http://127.0.0.1:1234/v1"), "llama");
+        Assert.Equal(0, assistant.WireBudget.Megabytes);
+        assistant.PictureBudget = new PictureBudget(20, 24);
+        Assert.Equal(24, assistant.HistoryBudget().Megabytes);
+    }
+
     [Fact]
     public async Task ADefaultBudget_UnderItsCaps_TakesNothingOut()
     {

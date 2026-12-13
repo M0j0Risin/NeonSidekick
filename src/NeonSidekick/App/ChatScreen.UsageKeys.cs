@@ -266,7 +266,7 @@ internal sealed partial class ChatScreen
                     continue;
                 }
 
-                // The Prompt tab's edit buttons (2026-12-12): the file in the editor, then back on Automata › Prompt (its sub-tab kept), built afresh.
+                // The Prompt tab's edit buttons (2026-12-12): the file in the editor, then back on System › Prompt (its sub-tab kept), built afresh.
                 if (_usagePromptEdit is { } edit)
                 {
                     _usagePromptEdit = null;

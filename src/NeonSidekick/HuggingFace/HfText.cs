@@ -25,7 +25,7 @@ public static class HfText
     public const string ListTab = "Models";
 
     /// <summary>
-    /// The sorts, in the order F6 and a click on <c>sorted by …</c> step them (the user's OK, 2026-12-05; hidden sub-tabs on ←/→ until
+    /// The sorts, in the order Alt+O (F6 until 2026-12-13) and a click on <c>sorted by …</c> step them (the user's OK, 2026-12-05; hidden sub-tabs on ←/→ until
     /// 2026-12-06), and their names on the wire. The first is the default: downloads since 2026-12-07 (the user's call: the rows show the
     /// downloads count, so the order matches the figure; trending until then). <see cref="RepoSort"/> and <see cref="ModelSort"/> came last on
     /// 2026-12-08 (P8 Items #4 and #5, the user's asks): A→Z by the id and by the name after the slash, both asking the server by downloads and
@@ -130,7 +130,7 @@ public static class HfText
     /// <summary><c>hf_search</c>'s sort outside the seven (review #7: inline in the tool until 2026-12-06). Pinned.</summary>
     public static string BadSort => "sort must be one of: " + string.Join(", ", Sorts.Select(s => s.Title)) + ".";
 
-    /// <summary>The list's ⟳ button (a click; F5 its key).</summary>
+    /// <summary>The list's ⟳ button (a click; Alt+R its key since 2026-12-13, F5 until then).</summary>
     public const string RefreshButton = "⟳ refresh";
 
     /// <summary>The ghost while a second Tab would swap in the next match (2026-12-05): dim after the caret.</summary>
@@ -147,7 +147,7 @@ public static class HfText
 
     // ── Failures ───────────────────────────────────────────────────────────
 
-    public const string TimedOut = "Hugging Face didn't answer in time; F5 tries again.";
+    public const string TimedOut = "Hugging Face didn't answer in time; Alt+R tries again.";
 
     public static string Failed(string detail) => "Hugging Face couldn't be reached" + (detail.Length > 0 ? ": " + detail : "") + ".";
 
@@ -356,13 +356,13 @@ public static class HfText
     // ── The hints ──────────────────────────────────────────────────────────
 
     /// <summary>The list's hint with nothing typed. Pinned.</summary>
-    public const string HintIdle = "Enter = open · type = search · F6 = sort · F5 = refresh · Esc = close";
+    public const string HintIdle = "Enter = open · type = search · Alt + o sort · r refresh · Esc = close";
 
     /// <summary>The list's hint with a search typed. Pinned.</summary>
-    public const string HintTyped = "Enter = open · F6 = sort · F5 = refresh · Backspace = erase · Esc = clear search";
+    public const string HintTyped = "Enter = open · Alt + o sort · r refresh · Backspace = erase · Esc = clear search";
 
     /// <summary>The list's hint while a completion is offered. Pinned.</summary>
-    public const string HintOffer = "Enter = open · Tab = complete · F6 = sort · F5 = refresh · Backspace = erase · Esc = clear search";
+    public const string HintOffer = "Enter = open · Tab = complete · Alt + o sort · r refresh · Backspace = erase · Esc = clear search";
 
     /// <summary>The list's hint in its state.</summary>
     public static string ListHint(bool typed, bool offer) => offer ? HintOffer : typed ? HintTyped : HintIdle;
@@ -374,6 +374,12 @@ public static class HfText
     public const string CardTab = "Card";
 
     public const string OpenAction = "open";
+
+    /// <summary>
+    /// The repo page's open button (2026-12-13, the user's ask: every action but open had a glyph): <c>/plan</c>'s ↗ (<see cref="Plans.PlanText.OpenButton"/>),
+    /// one cell; the hint's word stays <see cref="OpenAction"/>. Pinned.
+    /// </summary>
+    public const string OpenButton = "↗ open";
 
     /// <summary>
     /// The Files tab's copy button (2026-12-06, the user's ask: <c>⧉  quant</c> renamed, <c>⧉  id</c> gone): copies the quant under the cursor,

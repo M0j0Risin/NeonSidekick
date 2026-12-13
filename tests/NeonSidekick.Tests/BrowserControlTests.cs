@@ -143,6 +143,19 @@ public sealed class BrowserControlTests
         var elsewhere = Gate(NetworkReach.Both, webUiPort: 8765, resolvesTo: "93.184.216.34");
         Assert.Equal(NavigationVerdict.Go, (await elsewhere.AdmitAsync(url, CancellationToken.None)).Verdict);
         Assert.Equal(NavigationVerdict.Go, elsewhere.JudgeNow(url));
+
+        // A name that resolves to the unspecified addresses, or to an adapter's link-local address without its zone (2026-12-13, review #34).
+        foreach (string reaches in (string[])["0.0.0.0", "::"])
+        {
+            Assert.Equal(NavigationVerdict.Refuse, (await Gate(NetworkReach.Both, webUiPort: 8765, resolvesTo: reaches).AdmitAsync(url, CancellationToken.None)).Verdict);
+        }
+
+        using (OnLinkNetworks.Use([new OnLinkPrefix(IPAddress.Parse("fe80::1%7"), 128)]))
+        {
+            Assert.True(OnLinkNetworks.IsOwn(IPAddress.Parse("fe80::1")));
+            Assert.False(OnLinkNetworks.IsOwn(IPAddress.Parse("fe80::2")));
+            Assert.Equal(NavigationVerdict.Refuse, (await Gate(NetworkReach.Both, webUiPort: 8765, resolvesTo: "fe80::1").AdmitAsync(url, CancellationToken.None)).Verdict);
+        }
     }
 
     [Theory]
@@ -509,6 +522,39 @@ public sealed class BrowserControlTests
         Assert.Equal(BrowserControlText.ShotNotSaved, await Call(new BrowserScreenshotTool(shots)));
         Assert.Equal(BrowserControlText.NoShot, await Call(new BrowserClickTool(shots), ("x", 10.0), ("y", 10.0)));
         Assert.Empty(shotDriver.Inputs);
+    }
+
+    /// <summary>
+    /// What a click would hit is read again once its question is answered (2026-12-13, review #33): an element now another link or a file field, or
+    /// a point now over something else or a file field, clicks nothing.
+    /// </summary>
+    [Fact]
+    public async Task Click_TheTargetChangedDuringTheQuestion_ClicksNothing()
+    {
+        const string Other = """{"ok":true,"x":0.5,"y":0.25,"v":true,"c":false,"f":"","r":"link","n":"More information","h":"https://example.com/other","a":"","m":"","d":false}""";
+        const string File = """{"ok":true,"x":0.5,"y":0.25,"v":true,"c":false,"f":"file","r":"button","n":"More information","h":"","a":"","m":"","d":false}""";
+        foreach (string later in (string[])[Other, File])
+        {
+            var (control, driver, _) = Control();
+            await Call(new BrowserReadTool(control));
+            int resolves = 0;
+            driver.Answer = script => script.Contains("A.index - 1", StringComparison.Ordinal) && ++resolves > 1 ? later : null;
+            string answer = (string)(await Call(new BrowserClickTool(control), ("element", 1)))!;
+            Assert.StartsWith(later == File ? BrowserControlText.FileField : BrowserControlText.Changed, answer, StringComparison.Ordinal);
+            Assert.Empty(driver.Inputs);
+        }
+
+        foreach (string later in (string[])["""{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"","r":"link","n":"Admin","h":"https://example.com/admin","a":"","m":"","d":false}""",
+            """{"ok":true,"x":0.5,"y":0.5,"v":true,"c":false,"f":"file","r":"input:file","n":"Upload","h":"","a":"","m":"","d":false}"""])
+        {
+            var (control, driver, _) = Control();
+            await Call(new BrowserScreenshotTool(control));
+            int points = 0;
+            driver.Answer = script => script.Contains("A.px * vw", StringComparison.Ordinal) ? (++points > 1 ? later : """{"ok":false,"why":"none"}""") : null;
+            string answer = (string)(await Call(new BrowserClickTool(control), ("x", 640.0), ("y", 360.0)))!;
+            Assert.Equal(later.Contains("\"file\"", StringComparison.Ordinal) ? BrowserControlText.FileField : BrowserControlText.PointChanged, answer);
+            Assert.Empty(driver.Inputs);
+        }
     }
 
     [Fact]

@@ -79,6 +79,25 @@ public sealed class GgufReaderTests
     }
 
     /// <summary>
+    /// A string length near <see cref="long.MaxValue"/> stops the read as past the cap (2026-12-13, review #16: <c>Position + count</c> overflowed to a
+    /// negative and passed the check); the keys read as incomplete, never a throw or a skip into nowhere. Seekable and forward-only.
+    /// </summary>
+    [Fact]
+    public void AHugeStringLength_StopsAtTheCap()
+    {
+        byte[] head = [(byte)'G', (byte)'G', (byte)'U', (byte)'F', .. BitConverter.GetBytes(3u), .. BitConverter.GetBytes(0L), .. BitConverter.GetBytes(1L),
+            .. BitConverter.GetBytes(4L), (byte)'k', (byte)'e', (byte)'y', (byte)'s', .. BitConverter.GetBytes(8u), .. BitConverter.GetBytes(long.MaxValue - 8),
+            .. new byte[64]];
+        using (var seekable = new MemoryStream(head))
+        {
+            Assert.False(GgufReader.Read(seekable)!.KeysComplete);
+        }
+
+        using var forward = new ForwardOnly(head);
+        Assert.False(GgufReader.Read(forward)!.KeysComplete);
+    }
+
+    /// <summary>
     /// A stream that can't seek (the streamed GET) is read forward, skipping by reading; the read ends at the table's end, the stream taken at most
     /// one read-ahead block past it (2026-12-12: the reader's own 256 KiB blocks; to the byte until then), never the weights after it.
     /// </summary>

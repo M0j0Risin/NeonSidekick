@@ -173,6 +173,7 @@ public sealed class PrivateConversation
         string id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
         var state = new StretchState(id, reason, PrivatePictures.Resolve(effective), PrivateLogText.Resolve(effective), PrivateDeletes.Resolve(effective));
         _state = state;
+        PrivateMode.BeginStretch();   // a hosted provider's session_id is new for each stretch (2026-12-13, review #12)
         PrivateMode.Active = true;
         if (state.HideLog)
         {

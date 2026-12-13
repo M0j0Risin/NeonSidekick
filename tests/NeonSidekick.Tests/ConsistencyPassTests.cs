@@ -66,9 +66,9 @@ public class ConsistencyPassTests
         .. new[] { "Space = on/off · Enter = expand", "Space = on/off · Enter = collapse", "Enter = expand · - = collapse all", "Enter = collapse · - = collapse all",
             "Space = on/off · - = collapse all", "Enter = read · - = collapse all", "Enter = Tools tab · - = collapse all", "Enter = compact · - = collapse all",
             "Space = on/off · Enter = choose" }.Select(keys => InfoPane.StopsHint(keys)),
-        InfoPane.PlainHint(true, UsageText.MemoryManageHint),   // /usage › Automata › Memory, read-only (2026-11-28, Item #9 of the /usage cleanup)
-        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.ProjectHint),   // /usage › Automata › Project, read-only (2026-11-28, Item #18), its source toggle since 2026-11-29
-        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord),   // /usage › Automata › Prompt's source toggle (2026-11-29)
+        InfoPane.PlainHint(true, UsageText.MemoryManageHint),   // /usage › System › Memory, read-only (2026-11-28, Item #9 of the /usage cleanup)
+        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.ProjectHint),   // /usage › System › Project, read-only (2026-11-28, Item #18), its source toggle since 2026-11-29
+        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord),   // /usage › System › Prompt's source toggle (2026-11-29)
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.PromptEditKeys),   // the Prompt tab's, its edit button's key (2026-12-12)
         ToolsText.ShellTabKeys,   // Core › Shell's d and e (2026-12-02)
         EmbeddedLlmText.AliasKeys,   // the model page's alias edit (2026-12-11)

@@ -220,7 +220,6 @@ public readonly record struct PictureBudget(int Pictures, int Megabytes, bool Do
         return new PictureTrim(result, taken, takenBytes) { Documents = documents };
     }
 
-    /// <summary>A size for the operator: <c>31 MB</c> (decimal megabytes, rounded; <c>0.4 MB</c> under one). Pinned.</summary>
     /// <summary>
     /// <c>LLM picture megabytes</c> for a request to <paramref name="baseUrl"/> (2026-12-11, the hosted-providers plan's section 7): lowered to the
     /// provider's own limit where it has one (Gemini's 16), its 0 (no limit) becoming that limit; every other server the setting as it is.
@@ -240,6 +239,14 @@ public readonly record struct PictureBudget(int Pictures, int Megabytes, bool Do
 
     private static int Capped(int setting, int? cap) => cap is not { } limit ? setting : setting <= 0 ? limit : Math.Min(setting, limit);
 
+    /// <summary>
+    /// This budget held to a wire's own megabyte limit (2026-12-13, review #30: a bot on Gemini under a local chat sent past Gemini's 16 MB, and a local
+    /// bot under a Gemini chat was held to it): the provider's <paramref name="limit"/> as <see cref="MegabytesFor(Settings.AppSettingsData, Uri?)"/>
+    /// applies it, unchanged with none.
+    /// </summary>
+    public PictureBudget CappedTo(int? limit) => limit is null ? this : this with { Megabytes = Capped(Megabytes, limit) };
+
+    /// <summary>A size for the operator: <c>31 MB</c> (decimal megabytes, rounded; <c>0.4 MB</c> under one). Pinned.</summary>
     public static string FormatMegabytes(long bytes)
     {
         double megabytes = bytes / 1_000_000d;

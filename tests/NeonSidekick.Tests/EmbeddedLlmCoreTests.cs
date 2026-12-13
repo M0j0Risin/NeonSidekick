@@ -67,7 +67,7 @@ public class EmbeddedLlmCoreTests
         // The eleven of the morning, then the 26B A4B and 31B builds and the Qwens of later that day (the user's picks), then
         // esatapedico's NVFP4 tiers, in their size order (which is their tiers' order); Unsloth's Muse Glimmer 30B pair on 2026-09-30;
         // the E2B's and E4B's Q5/Q6/Q8/BF16 builds on 2026-10-05. The uncensored builds (HauhauCS's, TrevorJS's Muse Glimmer) left on 2026-12-12
-        // (the user's ask: /hf installs them); the fifty until then.
+        // (the user's ask: /hf installs them); the fifty until then. Qwen4 35B A3B's three replaced Qwen3.6 35B A3B's two on 2026-12-13 (the user's call).
         Assert.Equal(
             ["gemma-4-12b", "gemma-4-12b-q5", "gemma-4-12b-q6", "gemma-4-12b-bf16", "gemma-4-12b-qat",
              "gemma-4-26b-a4b", "gemma-4-26b-a4b-q5", "gemma-4-26b-a4b-q6", "gemma-4-26b-a4b-qat",
@@ -75,9 +75,9 @@ public class EmbeddedLlmCoreTests
              "gemma-4-e2b", "gemma-4-e2b-q5", "gemma-4-e2b-q6", "gemma-4-e2b-q8", "gemma-4-e2b-bf16",
              "gemma-4-e4b", "gemma-4-e4b-q5", "gemma-4-e4b-q6", "gemma-4-e4b-q8", "gemma-4-e4b-bf16", "gemma-4-e4b-qat",
              "muse-glimmer-30b", "muse-glimmer-30b-q5",
-             "qwen3.6-35b-a3b", "qwen3.6-35b-a3b-q5",
              "qwen3.8-27b", "qwen3.8-27b-q5", "qwen3.8-27b-q6",
-             "qwen3.8-27b-nvfp4-very-low", "qwen3.8-27b-nvfp4-compact-low", "qwen3.8-27b-nvfp4-low", "qwen3.8-27b-nvfp4-medium", "qwen3.8-27b-nvfp4-mid-high", "qwen3.8-27b-nvfp4-high", "qwen3.8-27b-nvfp4-very-high", "qwen3.8-27b-nvfp4-highest"],
+             "qwen3.8-27b-nvfp4-very-low", "qwen3.8-27b-nvfp4-compact-low", "qwen3.8-27b-nvfp4-low", "qwen3.8-27b-nvfp4-medium", "qwen3.8-27b-nvfp4-mid-high", "qwen3.8-27b-nvfp4-high", "qwen3.8-27b-nvfp4-very-high", "qwen3.8-27b-nvfp4-highest",
+             "qwen4-35b-a3b-q2", "qwen4-35b-a3b-q3", "qwen4-35b-a3b"],
             EmbeddedModelCatalog.Models.Select(m => m.Id));
         foreach (var name in EmbeddedModelCatalog.Models.GroupBy(m => m.Display))
         {
@@ -107,8 +107,8 @@ public class EmbeddedLlmCoreTests
         Assert.Null(EmbeddedModelCatalog.Find("qwen3.8-9b"));   // left the catalog (2026-09-29, the user's call); the 27B came back later that day
 
         // MTP (2026-09-29, "using the drafters where available"): a drafter per Gemma 4 repository that ships one, the
-        // Qwen3.8 builds' head in their weights, nothing for Qwen3.6 (nor, until they left on 2026-12-12, the uncensored ones without).
-        Assert.Equal(["qwen3.6-35b-a3b", "qwen3.6-35b-a3b-q5"], EmbeddedModelCatalog.Models.Where(m => !m.HasMtp).Select(m => m.Id));
+        // Qwen3.8 builds' head in their weights; every built-in has one since Qwen3.6 35B A3B, which had none, retired on 2026-12-13.
+        Assert.DoesNotContain(EmbeddedModelCatalog.Models, m => !m.HasMtp);
         Assert.Equal(["qwen3.8-27b", "qwen3.8-27b-q5", "qwen3.8-27b-q6", "qwen3.8-27b-nvfp4-very-low", "qwen3.8-27b-nvfp4-compact-low", "qwen3.8-27b-nvfp4-low", "qwen3.8-27b-nvfp4-medium", "qwen3.8-27b-nvfp4-mid-high", "qwen3.8-27b-nvfp4-high", "qwen3.8-27b-nvfp4-very-high", "qwen3.8-27b-nvfp4-highest"], EmbeddedModelCatalog.Models.Where(m => m.MtpHead).Select(m => m.Id));
         Assert.All(EmbeddedModelCatalog.Models.Where(m => m.MtpHead), m => Assert.Null(m.Drafter));   // one or the other
         foreach (var model in EmbeddedModelCatalog.Models.Where(m => m.Drafter is not null && m.Draft == DraftKind.Mtp))
@@ -118,14 +118,14 @@ public class EmbeddedLlmCoreTests
             Assert.InRange(model.Drafter.Bytes, 50_000_000, 600_000_000);
         }
 
-        // DFlash (2026-09-30): Muse Glimmer's block-diffusion drafter, a file of its own, never a head.
-        Assert.Equal(["muse-glimmer-30b", "muse-glimmer-30b-q5"], EmbeddedModelCatalog.Models.Where(m => m.Draft == DraftKind.DFlash).Select(m => m.Id));
+        // DFlash (2026-09-30): Muse Glimmer's block-diffusion drafter, a file of its own, never a head; Qwen4 35B A3B's under MTP/ (2026-12-13).
+        Assert.Equal(["muse-glimmer-30b", "muse-glimmer-30b-q5", "qwen4-35b-a3b-q2", "qwen4-35b-a3b-q3", "qwen4-35b-a3b"], EmbeddedModelCatalog.Models.Where(m => m.Draft == DraftKind.DFlash).Select(m => m.Id));
         foreach (var model in EmbeddedModelCatalog.Models.Where(m => m.Draft == DraftKind.DFlash))
         {
             Assert.False(model.MtpHead);
-            Assert.StartsWith("dflash-", model.Drafter!.Name, StringComparison.Ordinal);
-            Assert.Matches("^[0-9a-f]{64}$", model.Drafter.Sha256);
-            Assert.InRange(model.Drafter.Bytes, 1_000_000_000, 2_000_000_000);
+            Assert.StartsWith("dflash-", EmbeddedModelCatalog.DiskName(model.Drafter!), StringComparison.Ordinal);
+            Assert.Matches("^[0-9a-f]{64}$", model.Drafter!.Sha256);
+            Assert.InRange(model.Drafter.Bytes, 100_000_000, 2_000_000_000);   // Qwen4's is 431 MB
         }
 
         Assert.Null(EmbeddedModelCatalog.Find("gemma-3"));
@@ -151,8 +151,8 @@ public class EmbeddedLlmCoreTests
         Assert.Equal(["6.2 GB", "8 GB", "7.1 GB", "7.8 GB", "9.2 GB", "11.3 GB", "24.5 GB"],
             new[] { "gemma-4-e4b", "gemma-4-12b", "gemma-4-12b-qat", "gemma-4-12b-qat-uncensored", "gemma-4-12b-q5", "gemma-4-12b-q6", "gemma-4-12b-bf16" }.Select(id => ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(EmbeddedModelCatalog.Find(id, FixtureCatalog.WithBuiltIns)!))));
         // The big ones of later still: the 26B A4B and 31B with drafters, the 26B A4B Balanced and the Qwens without a file.
-        Assert.Equal(["18.7 GB", "15.7 GB", "18.2 GB", "18.1 GB", "20.5 GB", "20.2 GB", "23.3 GB", "24.3 GB", "18.5 GB", "18.9 GB"],
-            new[] { "gemma-4-26b-a4b", "gemma-4-26b-a4b-qat", "gemma-4-26b-a4b-qat-uncensored", "gemma-4-26b-a4b-uncensored", "gemma-4-31b", "gemma-4-31b-qat-uncensored", "qwen3.6-35b-a3b", "qwen3.6-35b-a3b-uncensored", "qwen3.8-27b", "qwen3.8-27b-uncensored" }.Select(id => ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(EmbeddedModelCatalog.Find(id, FixtureCatalog.WithBuiltIns)!))));
+        Assert.Equal(["18.7 GB", "15.7 GB", "18.2 GB", "18.1 GB", "20.5 GB", "20.2 GB", "24.3 GB", "18.5 GB", "18.9 GB"],
+            new[] { "gemma-4-26b-a4b", "gemma-4-26b-a4b-qat", "gemma-4-26b-a4b-qat-uncensored", "gemma-4-26b-a4b-uncensored", "gemma-4-31b", "gemma-4-31b-qat-uncensored", "qwen3.6-35b-a3b-uncensored", "qwen3.8-27b", "qwen3.8-27b-uncensored" }.Select(id => ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(EmbeddedModelCatalog.Find(id, FixtureCatalog.WithBuiltIns)!))));
         var qwen = FixtureCatalog.Model("qwen3.8-27b-uncensored");
         Assert.Equal("https://huggingface.co/HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF/resolve/993a5971fda8f30dd1b7eb2654792ba4415c7460/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf", EmbeddedModelCatalog.Url(qwen, qwen.Model).AbsoluteUri);
         // esatapedico's NVFP4 tiers (later still): the repository's tier word as the quant, one shared BF16 projector.
@@ -221,13 +221,13 @@ public class EmbeddedLlmCoreTests
     {
         string dir = Path.Combine("C:", "home", "models", "llm");
         var weightsPaths = EmbeddedModelCatalog.Models.Select(m => EmbeddedModelCatalog.WeightsSpec(dir, m).Path).ToList();
-        Assert.Equal(38, weightsPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());   // 50 until the uncensored builds left (2026-12-12)
+        Assert.Equal(39, weightsPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());   // 50 until the uncensored builds left (2026-12-12); 38 until Qwen4 (2026-12-13)
         var shared = EmbeddedModelCatalog.Models
             .SelectMany(m => new[] { (m.Mmproj!, EmbeddedModelCatalog.MmprojSpec(dir, m)!.Path), (m.Drafter, EmbeddedModelCatalog.DrafterSpec(dir, m)?.Path) })
             .Where(f => f.Item1 is not null)
             .Select(f => (Sha: f.Item1!.Sha256, Path: f.Item2!))
             .ToList();
-        Assert.Equal(38 + 25, shared.Count);   // the projectors and the 25 drafters (50 + 28 until the uncensored builds left, 2026-12-12) (Muse Glimmer's two DFlash ones since 2026-09-30, the E2B's and E4B's eight more builds' since 2026-10-05)
+        Assert.Equal(39 + 28, shared.Count);   // the projectors and the 28 drafters (50 + 28 until the uncensored builds left, 2026-12-12; Qwen4's three in, 2026-12-13) (Muse Glimmer's two DFlash ones since 2026-09-30, the E2B's and E4B's eight more builds' since 2026-10-05)
         Assert.All(shared, f => Assert.StartsWith(EmbeddedModelCatalog.SharedFolder(dir) + Path.DirectorySeparatorChar, f.Path, StringComparison.Ordinal));
         int files = shared.Select(f => f.Sha).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         Assert.Equal(files, shared.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());   // a path per file, and a file per path

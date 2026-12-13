@@ -241,8 +241,8 @@ public static class HfInstall
         return projectors.OrderBy(f => f.Bytes ?? long.MaxValue).FirstOrDefault();
     }
 
-    /// <summary>Whether a drafter file is DFlash's (<c>dflash-…</c>), not MTP's.</summary>
-    public static bool IsDFlash(string path) => HfQuants.FileName(path).StartsWith("dflash-", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether a drafter file launches as DFlash (<see cref="HfQuants.LaunchKind"/>, 2026-12-13: <c>X-dflash-Q8_0.gguf</c> and <c>MTP/dflash-…</c> too), not MTP.</summary>
+    public static bool IsDFlash(string path) => HfQuants.LaunchKind(path) == DraftKind.DFlash;
 
     /// <summary>
     /// The drafter the page suggests: the MTP file whose quant matches the weights' (<c>Q8_0</c> for any weights at or under 8 bits), else the
@@ -252,7 +252,7 @@ public static class HfInstall
     {
         ArgumentNullException.ThrowIfNull(drafters);
         ArgumentNullException.ThrowIfNull(quant);
-        var mtp = drafters.Where(f => !IsDFlash(f.Path)).ToList();
+        var mtp = drafters.Where(f => HfQuants.LaunchKind(f.Path) == DraftKind.Mtp).ToList();   // EAGLE3 and DSpark never (2026-12-13)
         if (mtp.Count > 0)
         {
             string label = quant.Bare.ToUpperInvariant();

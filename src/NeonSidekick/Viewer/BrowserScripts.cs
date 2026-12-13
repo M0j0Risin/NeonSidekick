@@ -143,6 +143,26 @@ public static class BrowserScripts
           return false;
         };
         const ours = () => !!document.querySelector('meta[name="__MARKER__"]');
+        const viaLabel = n => {
+          if (!n || !n.closest || (n.matches && n.matches(NATIVE))) return null;
+          const l = n.closest('label');
+          return l && l.control ? l.control : null;
+        };
+        const fieldVia = el => { const c = viaLabel(el); return c && fieldOf(c) === 'file' ? 'file' : fieldOf(el); };
+        const deepAt = (x, y) => {
+          let at = document.elementFromPoint(x, y);
+          while (at && at.shadowRoot) { const inner = at.shadowRoot.elementFromPoint(x, y); if (!inner || inner === at) break; at = inner; }
+          return at;
+        };
+        const closestDeep = (n, s) => {
+          for (let x = n; x; ) {
+            const c = x.closest ? x.closest(s) : null;
+            if (c) return c;
+            const root = x.getRootNode ? x.getRootNode() : null;
+            x = root && root.host ? root.host : null;
+          }
+          return null;
+        };
         """;
 
     private const string ListBody = """
@@ -165,7 +185,7 @@ public static class BrowserScripts
         const role = roleOf(el), name = nameOf(el);
         if (A.k && keyOf(el, role, name) !== A.k) return JSON.stringify({ ok: false, why: 'changed' });
         if (A.touch) el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-        const f = fieldOf(el);
+        const f = fieldVia(el);
         if (A.touch && A.focus && f !== 'file') {
           el.focus();
           if (A.clear) {
@@ -194,12 +214,12 @@ public static class BrowserScripts
         """;
 
     private const string AtPointBody = """
-        const at = document.elementFromPoint(A.px * vw + ox, A.py * vh + oy);
-        const el = at && at.closest ? at.closest(SEL) : null;
+        const at = deepAt(A.px * vw + ox, A.py * vh + oy);
+        const el = closestDeep(at, SEL) || viaLabel(at);
         if (!el) return JSON.stringify({ ok: false, why: 'none' });
         const role = roleOf(el), name = nameOf(el), to = targetOf(el);
         return JSON.stringify({
-          ok: true, x: A.px, y: A.py, v: true, c: false, f: fieldOf(el), r: role, n: name, h: to.h, a: to.a, m: to.m, s: to.s,
+          ok: true, x: A.px, y: A.py, v: true, c: false, f: fieldVia(el), r: role, n: name, h: to.h, a: to.a, m: to.m, s: to.s,
           d: !!(el.disabled || el.getAttribute('aria-disabled') === 'true')
         });
         """;
@@ -249,7 +269,9 @@ public static class BrowserScripts
     /// <summary>
     /// The element at the point (<paramref name="x"/>, <paramref name="y"/>, fractions of the visual viewport) as <see cref="Resolve"/> reads one,
     /// the page left untouched (2026-12-11, review #18: a point click is judged by where it leads, as an element's is); <c>ok</c> false when no
-    /// interactive element is there (a frame's inside is left to the gate).
+    /// interactive element is there (a frame's inside is left to the gate). Since 2026-12-13 (review #21, #26) it reads into open shadow roots, and a
+    /// label (or a non-native control inside one) whose control is a file input reads <c>file</c>, as <see cref="Resolve"/>'s element does; a closed
+    /// shadow root stays out of reach.
     /// </summary>
     public static string AtPoint(double x, double y) => Build(AtPointBody, w =>
     {

@@ -1,3 +1,4 @@
+using NeonSidekick.Claude;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.Docker;
 using NeonSidekick.Llm;
@@ -22,7 +23,32 @@ internal sealed partial class ChatScreen
         _menu.LlmServerProbe = (url, key, token) => _session.ProbeWithKeyAsync(url, key ?? ApiKeys.For(_effective(), url), token);
         _menu.LlmServerScan = (scope, token) => _session.ScanServersAsync(_effective(), scope, token);   // the list's scan rows (2026-12-11)
         _menu.ServerPickerRun = ServerFromSettingsAsync;
-        _menu.ModelPickerRun = token => _menu.PickModelAsync(_session, "", token, firstListedRow: true);   // Model › Model ID's Enter (2026-12-12)
+        _menu.ModelPickerRun = ModelFromSettingsAsync;   // Model › Model ID's Enter (2026-12-12)
+    }
+
+    /// <summary>
+    /// <c>Model › Model ID</c>'s Enter (2026-12-12), over the pane, which stays open (2026-12-13, review #1). After a Server change in the same visit
+    /// (review #9) the session still holds the old server, so a self-hosted or hosted URL saved is asked itself; any other (an embedded model, a
+    /// container, the Claude CLI) says its models list once the pane closes.
+    /// </summary>
+    private async Task<bool> ModelFromSettingsAsync(CancellationToken cancellationToken)
+    {
+        if (!_menu.ServerMovedThisVisit)
+        {
+            return await _menu.PickModelAsync(_session, "", cancellationToken, firstListedRow: true, close: false).ConfigureAwait(false);
+        }
+
+        var effective = _effective();
+        if (Uri.TryCreate((effective.LlmUrl ?? "").Trim(), UriKind.Absolute, out var saved) && (saved.Scheme == Uri.UriSchemeHttp || saved.Scheme == Uri.UriSchemeHttps)
+            && !EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(saved) && DockerEndpoint.ContainerOf(saved) is null && !ClaudeCliEndpoint.IsClaudeCli(saved))
+        {
+            Uri target = saved;
+            var probed = await _transcript.WithSpinnerAsync(SettingsMenu.ListingModelsLabel, () => _session.ProbeServerAsync(target, effective, cancellationToken)).ConfigureAwait(false);
+            return await _menu.PickModelFromListAsync(probed.Result, _settings.Current.LlmModel, cancellationToken, probed.BaseUrl, firstListedRow: true, close: false).ConfigureAwait(false);
+        }
+
+        _menu.Notice(LlmServerText.ModelListAfterClose);
+        return false;
     }
 
     /// <summary>
@@ -93,8 +119,8 @@ internal sealed partial class ChatScreen
             if (_overriddenBy(SettingsField.LlmUrl) is null)
             {
                 // The model and reasoning asked only when the saved URL is the one in force (review #53), as /server does.
-                await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken, picked.BaseUrl).ConfigureAwait(false);
-                await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
+                await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken, picked.BaseUrl, close: false).ConfigureAwait(false);
+                await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken, close: false).ConfigureAwait(false);   // the pane stays (review #1)
             }
 
             return Done(true);

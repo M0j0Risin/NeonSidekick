@@ -13,6 +13,7 @@ public static class PrivateMode
     public const string Placeholder = "[private]";
 
     private static volatile bool _hideLog;
+    private static int _stretch;
     private static volatile bool _active;
     private static volatile bool _hidAtExit;
 
@@ -42,6 +43,15 @@ public static class PrivateMode
         get => _hideLog;
         set => _hideLog = value;
     }
+
+    /// <summary>
+    /// The private stretch's number (2026-12-13, review #12): one more at each entry (<see cref="BeginStretch"/>), so what keys a hosted provider's
+    /// session (<see cref="Llm.Hosted.HostedShape"/>'s <c>session_id</c>) is new for each, never shared with the stored conversation's or another's.
+    /// </summary>
+    public static int Stretch => Volatile.Read(ref _stretch);
+
+    /// <summary>A private stretch begins: <see cref="Stretch"/> moves on. Called beside <see cref="Active"/> going on.</summary>
+    public static void BeginStretch() => Interlocked.Increment(ref _stretch);
 
     /// <summary>Whether a private conversation is on.</summary>
     public static bool Active

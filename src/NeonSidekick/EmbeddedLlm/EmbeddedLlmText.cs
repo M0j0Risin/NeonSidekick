@@ -624,6 +624,9 @@ public static class EmbeddedLlmText
     /// <summary>Downloads and stays: <c>/downloads</c> shows it, nothing switches. Pinned.</summary>
     public const string InstallOnlyRow = "Install only";
 
+    /// <summary>Install only that couldn't start (2026-12-13, review #19: a fault read as started): the reason, nothing queued. Pinned.</summary>
+    public static string InstallOnlyFailed(string reason) => "The download didn't start: " + reason;
+
     /// <summary>Pauses a running download or takes a queued one out of the line; the partial stays for a later resume. Pinned.</summary>
     public const string StopDownloadRow = "Stop the download (the partial is kept)";
 
@@ -761,11 +764,11 @@ public static class EmbeddedLlmText
     public const string ReadingHf = "reading Hugging Face…";
 
     /// <summary>The switch's notice: <c>Vision for Qwen4 35B A3B UD-Q2_K_XL: mmproj-BF16.gguf; old file stays</c>, the extras after. Pinned.</summary>
-    public static string Switched(string kind, EmbeddedModel model, EmbeddedFile? file, string? fate, bool running, bool drafterOff) =>
+    public static string Switched(string kind, EmbeddedModel model, EmbeddedFile? file, string? fate, bool running, bool drafterOff, bool withModel = false) =>
         $"{kind} for {model.Display} {model.Quant}: " + (file is null ? "none" : EmbeddedModelCatalog.DiskName(file))
         + (fate is null ? "" : "; " + fate)
         + (running ? "; applies at its next load" : "")
-        + (drafterOff ? "; downloads when Embedded drafter is on" : "");
+        + (withModel ? "; downloads with the model" : drafterOff ? "; downloads when Embedded drafter is on" : "");   // withModel: 2026-12-13, review #29
 
     /// <summary>The old file's fate in the switch's notice (section 5's short words). Pinned.</summary>
     public static string FateFreed(long bytes) => "freed " + ModelStore.SizeLabel(bytes);

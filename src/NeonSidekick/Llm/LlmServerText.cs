@@ -8,6 +8,12 @@ public static class LlmServerText
     /// <summary>The display word for a server that isn't a sentinel or a hosted API (reserved as a name).</summary>
     public const string SelfHostedWord = "self-hosted";
 
+    /// <summary>
+    /// Model ID's picker after a Server change it can't ask (2026-12-13, review #9: an embedded model, a Docker container or the Claude CLI): its
+    /// models list once the pane closes and the app connects. Pinned.
+    /// </summary>
+    public const string ModelListAfterClose = "Model › Server changed: its models list once the pane closes.";
+
     /// <summary>The setting's and the manager pane's name.</summary>
     public const string ListName = "LLM servers";
 

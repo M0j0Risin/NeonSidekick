@@ -38,6 +38,16 @@ public class PictureBudgetTests
         Assert.Equal("🖼️ 1 older picture taken out (0.3 MB) to keep the request small", PictureBudget.TakenOutNotice(1, 300_000));
     }
 
+    /// <summary>A wire's limit lowers the megabytes, its 0 (no cap) becoming the limit; no limit leaves the budget as it is (2026-12-13, review #30).</summary>
+    [Fact]
+    public void CappedTo_HoldsTheMegabytesToAWiresLimit()
+    {
+        Assert.Equal(new PictureBudget(20, 16), new PictureBudget(20, 24).CappedTo(16));
+        Assert.Equal(new PictureBudget(20, 10), new PictureBudget(20, 10).CappedTo(16));
+        Assert.Equal(new PictureBudget(20, 16), new PictureBudget(20, 0).CappedTo(16));
+        Assert.Equal(new PictureBudget(20, 24, true), new PictureBudget(20, 24, true).CappedTo(null));
+    }
+
     [Fact]
     public void WireBytes_AreTheBase64Length()
     {

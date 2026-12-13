@@ -67,21 +67,22 @@ internal sealed partial class ChatScreen
     /// makes one. Under a reply it waits for the idle line, as ▶ does (2026-12-11, review #25: it wrote to the transcript under the reply), and says
     /// nothing itself: true when it started now (or runs next, the reply over), false when it waits, so the caller says it in its own pane.
     /// </summary>
-    private Task<bool> InstallOnlyAsync(EmbeddedModel model, CancellationToken cancellationToken)
+    private async Task<bool> InstallOnlyAsync(EmbeddedModel model, CancellationToken cancellationToken)
     {
         if (!_turnRunning)
         {
-            return InstallOnlyNowAsync(model).ContinueWith(_ => true, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            await InstallOnlyNowAsync(model).ConfigureAwait(false);   // a fault is the caller's, never "started" (2026-12-13, review #19)
+            return true;
         }
 
         _downloadActs.Enqueue(() => InstallOnlyNowAsync(model));
         if (ReplyOver)
         {
             Post(DrainDownloadActsAsync);   // the reply ended under the pane: the turn task runs it next (review #66's rule)
-            return Task.FromResult(true);
+            return true;
         }
 
-        return Task.FromResult(false);
+        return false;
     }
 
     /// <summary>Install only at the idle line: the same model downloading or queued says so and starts nothing (<see cref="StartEmbeddedDownloadAsync"/>'s guard).</summary>

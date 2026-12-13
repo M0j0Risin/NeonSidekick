@@ -347,9 +347,9 @@ public class LlmSessionEmbeddedTests
              "installed · 4.3 GB", "download  · 5.4 GB", "download  · 5.8 GB", "download  · 6.4 GB", "download  · 10.4 GB", "download  · 4.4 GB",
              "download  · 6.2 GB", "download  · 7.7 GB", "download  · 8.5 GB", "download  · 9.8 GB", "download  · 16.1 GB", "partial   · 5.3 GB · 42%", "download  · 6.4 GB",
              "download  · 19.6 GB", "download  · 25.5 GB", "download  · 20.8 GB",
-             "download  · 23.3 GB", "download  · 27.5 GB", "download  · 24.3 GB", "download  · 18.5 GB", "download  · 21.8 GB", "download  · 26.2 GB",
+             "download  · 24.3 GB", "download  · 18.5 GB", "download  · 21.8 GB", "download  · 26.2 GB",
              "download  · 15.8 GB", "download  · 16.1 GB", "download  · 16.5 GB", "download  · 17.3 GB", "download  · 17.8 GB", "download  · 18.5 GB", "download  · 20.6 GB", "download  · 24.1 GB",
-             "download  · 18.9 GB", "download  · 21.1 GB"],
+             "download  · 18.9 GB", "download  · 21.1 GB", "download  · 29 GB", "download  · 32.2 GB", "download  · 37.6 GB"],   // Qwen4 35B A3B in Qwen3.6 35B A3B's place (2026-12-13)
             _embedded.Catalog.Select(m => EmbeddedLlmText.ModelDetail(m, _embedded.State(m))));   // the fake's catalog: the built-ins and the uncensored fixtures (2026-12-12); each with its MTP drafter since 2026-09-29, Muse Glimmer's DFlash one since 2026-09-30
         Assert.DoesNotContain(_http.Requests, r => r.Uri.Host == EmbeddedEndpoint.Host);   // the sentinel as the extra URL is never asked
     }

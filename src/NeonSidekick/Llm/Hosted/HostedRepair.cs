@@ -467,16 +467,30 @@ public sealed class HostedRepairStream : Stream
     /// Whether an id-less delta at <paramref name="known"/>'s index opens another call (2026-12-12 review #2): it names a tool, the known call's
     /// arguments so far are a whole JSON object, and the name differs or arguments come with it. Some providers repeat the name in every chunk of
     /// one call, so a name alone mid-arguments, or the same name with none, continues it.
+    /// <para>Since 2026-12-13 (review #7): a name-less delta whose argument text starts a new object (<c>{</c>) after the known call's whole one opens
+    /// another too, two calls of one tool at one index (name, <c>{"q":1}</c>, the same name, <c>{"q":2}</c>), which merged into one broken call. The
+    /// known call's name is copied into it first, so it opens as a named call with the app's own id.</para>
     /// </summary>
     private bool OpensAnother(JsonObject call, int known)
     {
-        if (NameOf(call) is not { } name || !_calls[known].HasArgs || !_streamed.TryGetValue(known, out var streamed) || !IsWholeObject(streamed.Args.ToString()))
+        if (!_calls[known].HasArgs || !_streamed.TryGetValue(known, out var streamed) || !IsWholeObject(streamed.Args.ToString()))
         {
             return false;
         }
 
-        bool withArgs = call["function"] is JsonObject function && function["arguments"] is JsonValue args && args.TryGetValue(out string? text) && text.Length > 0;
-        return withArgs || !string.Equals(name, streamed.Name, StringComparison.Ordinal);
+        string? text = call["function"] is JsonObject function && function["arguments"] is JsonValue args && args.TryGetValue(out string? said) ? said : null;
+        if (NameOf(call) is not { } name)
+        {
+            if (streamed.Name is not { Length: > 0 } knownName || text is null || !text.TrimStart().StartsWith('{') || call["function"] is not JsonObject nameless)
+            {
+                return false;
+            }
+
+            nameless["name"] = knownName;
+            return true;
+        }
+
+        return text is { Length: > 0 } || !string.Equals(name, streamed.Name, StringComparison.Ordinal);
     }
 
     private static string? NameOf(JsonObject call) =>

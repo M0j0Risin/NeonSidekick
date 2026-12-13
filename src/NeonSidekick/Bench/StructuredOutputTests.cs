@@ -195,7 +195,7 @@ public sealed class StateTrackingTest : BenchTest
 
     public override string Id => "state";
 
-    public override string Title => "State Tracking";
+    public override string Title => "State Tracking JSON";   // "JSON" since 2026-12-13 (the user's ask)
 
     public override BenchCategory Category => BenchCategory.StructuredOutput;
 

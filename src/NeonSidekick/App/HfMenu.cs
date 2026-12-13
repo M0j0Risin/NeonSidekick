@@ -115,23 +115,25 @@ internal sealed partial class HfMenu
     /// <summary>The shortest the owner and name columns get together (their two spaces counted) before ♥, then ⬇, then the capability columns give way.</summary>
     public const int MinIdCells = 28;
 
-    /// <summary>The ⟳ button's index and the hidden F5's, on the list page; the legend's buttons follow from <see cref="LegendIndex"/>.</summary>
+    /// <summary>
+    /// The ⟳ button's index on the list page, Alt+R its key since 2026-12-13 (the user's ask: every other pane presses its buttons with Alt+letter;
+    /// F5 until then, no alias). The legend's buttons follow from <see cref="LegendIndex"/>.
+    /// </summary>
     public const int RefreshIndex = 0;
 
-    public const int F5Index = 1;
-
     /// <summary>
-    /// The hidden sort button (2026-12-06, the user's asks): F6 presses it and so does a click on the counts row's <c>sorted by …</c>
-    /// (<see cref="MenuPage.CaptionLink"/>); it steps to the next sort. The sorts were hidden sub-tabs on ←/→ until then; the arrows now move
-    /// the search's caret.
+    /// The hidden sort button (2026-12-06, the user's asks): Alt+O presses it since 2026-12-13 (F6 until then, no alias; <c>/server</c>'s, the embedded
+    /// catalog's and the OpenRouter picker's sort key), and so does a click on the counts row's <c>sorted by …</c> (<see cref="MenuPage.CaptionLink"/>);
+    /// it steps to the next sort. On a page that filters an Alt+letter is read before any no-placeholder check, so Alt+R still refreshes an error or
+    /// "nothing found" page, as F5 did.
     /// </summary>
-    public const int SortIndex = 2;
+    public const int SortIndex = 1;
 
-    /// <summary>The first legend button's index: after ⟳, F5 and the sort button (3 since 2026-12-06, the sort button before it).</summary>
-    public const int LegendIndex = 3;
+    /// <summary>The first legend button's index: after ⟳ and the sort button (3 from 2026-12-06 until F5's hidden button went on 2026-12-13).</summary>
+    public const int LegendIndex = 2;
 
     // The page's pane-wide action: o opens the repo on huggingface.co (c's ⧉  id went on 2026-12-06, the user's ask).
-    private static readonly InfoAction OpenAction = new(HfText.OpenAction, 'o', HfText.OpenAction);
+    private static readonly InfoAction OpenAction = new(HfText.OpenButton, 'o', HfText.OpenAction);   // ↗ since 2026-12-13
 
     private readonly HfHub _hub;
     private readonly Func<AppSettingsData> _effective;
@@ -161,7 +163,7 @@ internal sealed partial class HfMenu
     private CancellationToken _outer;
 
     // The catalog fill's single-repo reads for the pane's life (2026-12-08, P8 Item #1), so a search that turns catalog or installed back on reads
-    // none again; F5 and ⟳ forget them. Concurrent: a superseded search's fill may still be writing while a newer one reads (Search cancels it
+    // none again; ⟳ (Alt+R) forgets them. Concurrent: a superseded search's fill may still be writing while a newer one reads (Search cancels it
     // but doesn't await it).
 
     // A Tab's completion, while a second Tab would swap in the next match: the text before the word, the offer, the match put in.
@@ -220,7 +222,7 @@ internal sealed partial class HfMenu
 
     /// <summary>
     /// The list page for <paramref name="view"/>, and the repos behind its rows (none while a placeholder shows). One tab; the legend, the ghost,
-    /// the buttons (⟳, the hidden F5 and F6) and the search's caret sit on the page. The caption (2026-12-06, the user's layout): the filter
+    /// the buttons (⟳ on Alt+R, the hidden sort on Alt+O) and the search's caret sit on the page. The caption (2026-12-06, the user's layout): the filter
     /// legends as the note, each item a button, then a rule, <c>Search:</c> with its caret, a rule (the blanks drawn as rules, the user's ask) and
     /// the counts, whose <c>sorted by …</c> a click steps. No fit marks, cycle or list note since 2026-12-07 (the user's call: the list's fit was an
     /// estimate from the parameters, and a repo marked ✅ could have no quant that fits; fit lives on a repo's Files tab). Pure.
@@ -254,9 +256,8 @@ internal sealed partial class HfMenu
         {
             Buttons =
             [
-                new MenuButton(HfText.RefreshButton, null),
-                new MenuButton("F5", null) { Hidden = true, NamedKey = ConsoleKey.F5, OnAnyPage = true },
-                new MenuButton("F6", null) { Hidden = true, NamedKey = ConsoleKey.F6, OnAnyPage = true },
+                new MenuButton(HfText.RefreshButton, 'r'),
+                new MenuButton("sort", 'o') { Hidden = true },
             ],
             CaptionBlanksRuled = true,   // rules above and below Search: (2026-12-06, the user's ask)
             CaptionLink = (HfText.SortedBy(sortTitle), SortIndex),
@@ -439,7 +440,7 @@ internal sealed partial class HfMenu
                 return null;
             }
 
-            // Where the pane left the cursor (2026-12-08, review #42: a caret move, a landing search or F5 put it back on the row it had at the
+            // Where the pane left the cursor (2026-12-08, review #42: a caret move, a landing search or a refresh put it back on the row it had at the
             // page's build); PickAsync clamps it, and the resets below stay.
             cursor = pick.Row;
             if (pick.Refresh)
@@ -479,7 +480,7 @@ internal sealed partial class HfMenu
                 continue;
             }
 
-            if (pick.Button is RefreshIndex or F5Index)
+            if (pick.Button == RefreshIndex)
             {
                 _hub.ClearCatalogCache();   // a refresh reads the catalog's repos again too (P8 Item #1; the hub's cache since review #29)
                 Search(TimeSpan.Zero);
@@ -488,7 +489,7 @@ internal sealed partial class HfMenu
 
             if (pick.Button == SortIndex)
             {
-                // F6 or a click on "sorted by …" (2026-12-06, the user's asks): the next sort, wrapping, searched at once from the top row.
+                // Alt+O or a click on "sorted by …" (2026-12-06, the user's asks; F6 until 2026-12-13): the next sort, wrapping, searched at once from the top row.
                 _sort = (_sort + 1) % HfText.Sorts.Count;
                 cursor = 0;
                 Search(TimeSpan.Zero);

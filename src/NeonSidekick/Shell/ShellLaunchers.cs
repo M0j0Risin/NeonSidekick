@@ -44,24 +44,55 @@ public static class ShellLaunchers
     /// </summary>
     /// <para>
     /// Since 2026-12-11 (review #26) by <paramref name="runner"/> when it is known: PowerShell's switches as it matches them, a start or an alias
-    /// (<c>-Comm</c>, <c>-ec</c>; an unknown one or one with a colon ends the search too, as it makes the line unreadable), and perl's <c>-E</c>.
+    /// (<c>-Comm</c>, <c>-ec</c>), and perl's <c>-E</c>. Since 2026-12-13 (review #2) PowerShell's switch is judged by its name before any colon, and
+    /// only <c>-Command</c>, <c>-EncodedCommand</c> and pwsh's <c>-CommandWithArgs</c> (<c>-cwa</c>) are inline: an unknown switch (<c>-Login</c>,
+    /// <c>-NoProfileLoadTime</c>) is a plain flag, so the search goes on to the script after it (<c>pwsh -Login ./w.ps1</c> ran a file no police read).
     /// </para>
     public static bool IsInlineOption(string option, string? runner = null) => Runner(runner) switch
     {
-        "powershell" or "pwsh" => CommandPrefix.PowerShellSwitch(option) is null or "command" or "encodedcommand",
+        "powershell" or "pwsh" => PowerShellInline(option),
         "perl" when option == "-E" => true,
         _ => Holds(InlineOptions, option),
     };
 
     /// <summary>
     /// Whether <paramref name="option"/> is one of <see cref="ValueOptions"/>, one-letter ones by exact case (python's <c>-X utf8</c>, bash's <c>-x</c>
-    /// flag); by <paramref name="runner"/> since 2026-12-11 (review #26): PowerShell's value switches by any start (<c>-ex Bypass</c>).
+    /// flag); by <paramref name="runner"/> since 2026-12-11 (review #26): PowerShell's value switches by any start (<c>-ex Bypass</c>), and since
+    /// 2026-12-13 (review #2) the ones only pwsh or powershell.exe knows (<see cref="PowerShellValueSwitches"/>); a word with a colon never is.
     /// </summary>
     public static bool IsValueOption(string option, string? runner = null) => Runner(runner) switch
     {
-        "powershell" or "pwsh" => CommandPrefix.PowerShellSwitch(option) is { } known && CommandPrefix.IsPowerShellValueSwitch(known),
+        "powershell" or "pwsh" => !option.Contains(':', StringComparison.Ordinal)
+            && ((CommandPrefix.PowerShellSwitch(option) is { } known && CommandPrefix.IsPowerShellValueSwitch(known))
+                || (option.Length > 1 && option[0] == '-' && PowerShellValueSwitches.Contains(option[1..]))),
         _ => Holds(ValueOptions, option),
     };
+
+    /// <summary>
+    /// pwsh's and powershell.exe's switches that take a value before the script, beyond <see cref="CommandPrefix"/>'s (2026-12-13, review #2): by their
+    /// whole name or alias, any case. Pinned.
+    /// </summary>
+    public static readonly IReadOnlySet<string> PowerShellValueSwitches = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "configurationname", "config", "workingdirectory", "wd", "settingsfile", "settings", "custompipename", "configurationfile", "version", "v",
+        "psconsolefile",
+    };
+
+    // A PowerShell switch that runs the words after it as code: by its name before any colon (-Command:… too), a start or an alias.
+    private static bool PowerShellInline(string option)
+    {
+        ArgumentNullException.ThrowIfNull(option);
+        int colon = option.IndexOf(':', StringComparison.Ordinal);
+        string word = colon > 0 ? option[..colon] : option;
+        if (word.Length < 2 || word[0] != '-')
+        {
+            return false;
+        }
+
+        string name = word[1..].ToLowerInvariant();
+        return CommandPrefix.PowerShellSwitch(word) is "command" or "encodedcommand"
+            || name == "cwa" || (name.Length > "command".Length && "commandwithargs".StartsWith(name, StringComparison.Ordinal));
+    }
 
     // A runner's name as the switch rules know it: its folder and .exe off, lower case.
     private static string? Runner(string? runner)

@@ -391,7 +391,7 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// The Prompt tab's edit buttons (2026-12-12, the user's ask: /sys folded into /usage): ✏️ persona, ✏️ rules and ✏️ voice on its strip, the hint naming
-    /// their keys; Alt+P opens persona.md in the editor (its created line through the visit's sink) and the pane comes back on Automata › Prompt.
+    /// their keys; Alt+P opens persona.md in the editor (its created line through the visit's sink) and the pane comes back on System › Prompt.
     /// </summary>
     [Fact]
     public async Task PromptTab_EditButtons_OpenTheFile_AndThePaneComesBack()

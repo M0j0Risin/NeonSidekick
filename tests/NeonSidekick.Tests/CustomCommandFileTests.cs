@@ -178,5 +178,14 @@ public class CustomCommandFileTests
         Assert.Equal(["file-name", "style"], file.RawArguments);
         Assert.Equal(["", "style"], file.Arguments);
         Assert.Empty(CustomCommandFile.Read("Body only.").RawArguments);
+
+        // An empty last piece is no name (2026-12-13, review #13): [] and [ ] declare none, [a, b,] two; a middle empty slot keeps its place.
+        Assert.Empty(CustomCommandFile.RawArgumentNames("[]", null));
+        Assert.Empty(CustomCommandFile.RawArgumentNames("[ ]", null));
+        Assert.Equal(["a", "b"], CustomCommandFile.RawArgumentNames("[a, b,]", null));
+        Assert.Equal(["a", "", "b"], CustomCommandFile.RawArgumentNames("[a,,b]", null));
+        Assert.Equal(["a", "b"], CustomCommandFile.RawArgumentNames("[\"a\", 'b' ]", null));
+        Assert.False(CustomCommandFile.Read("---\narguments: []\n---\nbody").ArgumentDropped);
+        Assert.False(CustomCommandFile.Read("---\narguments: [a, b,]\n---\nbody").ArgumentDropped);
     }
 }

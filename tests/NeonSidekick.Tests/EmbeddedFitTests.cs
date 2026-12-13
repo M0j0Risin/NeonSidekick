@@ -104,6 +104,24 @@ public class EmbeddedFitTests
         Assert.Equal(23 * GiB, EmbeddedFit.Usable(Gpu, budget));
     }
 
+    /// <summary>Under fit a saved budget is where the start begins, so the mark reads it (2026-12-13, review #24); a numeric budget or off ignores it.</summary>
+    [Fact]
+    public void Usable_UnderFit_ReadsTheSavedBudget()
+    {
+        var fit = Plain();
+        fit.EmbeddedVramBudget = EmbeddedVramBudget.Fit;
+        Assert.Equal((24576 - EmbeddedVramBudget.FitTargetMiB(Gpu, 86)) * MiB, EmbeddedFit.Usable(Gpu, fit, savedBudget: 86));
+        Assert.True(EmbeddedFit.Usable(Gpu, fit, savedBudget: 86) < EmbeddedFit.Usable(Gpu, fit));
+        long load = EmbeddedFit.Usable(Gpu, fit) - EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Sixteen);
+        Assert.Equal(FitMark.Fits, EmbeddedFit.Mark(load, fit, Gpu, LlamaBackend.Cuda));
+        Assert.NotEqual(FitMark.Fits, EmbeddedFit.Mark(load, fit, Gpu, LlamaBackend.Cuda, savedBudget: 86));
+
+        var numeric = Plain();
+        numeric.EmbeddedVramBudget = 89;
+        Assert.Equal(EmbeddedFit.Usable(Gpu, numeric), EmbeddedFit.Usable(Gpu, numeric, savedBudget: 86));
+        Assert.Equal(EmbeddedFit.Usable(Gpu, Plain()), EmbeddedFit.Usable(Gpu, Plain(), savedBudget: 86));   // off
+    }
+
     [Fact]
     public void VisionAndTheDrafter_CountOnlyWhenOn()
     {

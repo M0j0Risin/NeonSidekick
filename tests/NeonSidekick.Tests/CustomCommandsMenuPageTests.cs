@@ -260,6 +260,40 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         pane.Dispose();
     }
 
+    /// <summary>
+    /// Removing every argument, then s, saves none (2026-12-13, review #22: the no-arguments guard ate the save); an <c>arguments: []</c> file
+    /// opens on the no-arguments row, never a ⚠ row (review #13).
+    /// </summary>
+    [Fact]
+    public async Task TheArgumentEditor_RemovingEveryArgument_ThenS_SavesNone()
+    {
+        string path = Put(CustomCommandScope.Profile, "review.md", "---\ndescription: R\nargument-hint: [style]\narguments: [style]\n---\nUse it.\n");
+        var (menu, pane) = Menu();
+        OpenArguments();
+        Push(Keys.Char('d'));
+        Push(Keys.Char('s'));
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        string text = File.ReadAllText(path);
+        Assert.DoesNotContain("arguments:", text);
+        Assert.DoesNotContain("argument-hint:", text);
+        Assert.EndsWith("Use it.\n", text);
+        Assert.Contains(CustomCommandText.ArgumentsSavedNotice("/review", null), _console.Output);
+        pane.Dispose();
+
+        string empty = Put(CustomCommandScope.Profile, "review.md", "---\ndescription: R\narguments: []\n---\nUse it.\n");
+        (menu, pane) = Menu();
+        OpenArguments();
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+        await menu.ShowAsync(CancellationToken.None);
+        Assert.Contains(CustomCommandText.NoArgumentsRow("/review")[..20], _console.Output);
+        Assert.DoesNotContain(CustomCommandText.NotANameRow, _console.Output);
+        Assert.Equal("---\ndescription: R\narguments: []\n---\nUse it.\n", File.ReadAllText(empty));
+        pane.Dispose();
+    }
+
     /// <summary>Esc with changes asks the app's question: Esc there keeps editing, Discard leaves the file as it was.</summary>
     [Fact]
     public async Task TheArgumentEditor_EscWithChanges_Asks_KeepEditingThenDiscard()

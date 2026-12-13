@@ -262,7 +262,7 @@ internal sealed partial class ChatScreen
         // A hosted provider's price and window as each row's note (2026-12-11), "the model in use" after it.
         var notes = SettingsMenu.ModelNotes(models, _session.Endpoint?.BaseUrl);
         var options = ids.Select(id => new PickOption(id, id, WebModelNote(notes?.Invoke(id), id == current))).ToList();
-        string? chosen = await PickBothAsync(SettingsMenu.ModelTitle, options, current, token => _menu.ChooseModelFromListAsync(ids, cursor, token, notes: notes), cancellationToken).ConfigureAwait(false);
+        string? chosen = await PickBothAsync(SettingsMenu.ModelTitle, options, current, token => _menu.ChooseModelFromListAsync(ids, cursor, token, notes: notes, openRouter: SettingsMenu.OpenRouterFacts(models, _session.Endpoint?.BaseUrl)), cancellationToken).ConfigureAwait(false);
         if (_menu.SaveModelChoice(chosen))
         {
             await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);

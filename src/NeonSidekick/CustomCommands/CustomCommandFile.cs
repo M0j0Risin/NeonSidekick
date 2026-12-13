@@ -169,7 +169,14 @@ public static class CustomCommandFile
         }
         else if (trimmed.StartsWith('[') && trimmed.EndsWith(']'))
         {
-            raw = trimmed[1..^1].Split(',').Select(s => SkillFrontmatter.Unquote(s.Trim()));
+            // An empty last piece is no name (2026-12-13, review #13): [] and [ ] declare none, [a, b,] two; a middle one ([a,,b]) keeps its place.
+            var pieces = trimmed[1..^1].Split(',').Select(s => s.Trim()).ToList();
+            if (pieces.Count > 0 && pieces[^1].Length == 0)
+            {
+                pieces.RemoveAt(pieces.Count - 1);
+            }
+
+            raw = pieces.Select(SkillFrontmatter.Unquote);
         }
         else
         {

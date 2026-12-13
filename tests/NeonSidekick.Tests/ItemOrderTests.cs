@@ -127,7 +127,7 @@ public class ItemOrderTests
         Assert.Equal([], ItemOrder.SaveRight([], Names, ["d"]));
 
         Assert.True(ToolbarItems.ResolveRight(null).SetEquals([ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model]));   // the row as it was, the KV cache with the name since 2026-12-05
-        Assert.True(StatusBarItems.ResolveRight(null).SetEquals([StatusBarItems.Kv, StatusBarItems.Model, StatusBarItems.WorkingDirectory]));
+        Assert.True(StatusBarItems.ResolveRight(null).SetEquals([StatusBarItems.Usage, StatusBarItems.Kv, StatusBarItems.Model, StatusBarItems.WorkingDirectory]));   // Usage since 2026-12-13 (neon's defaults)
     }
 
     private static void AssertSides(string[] left, string[] right, int index, (ItemOrder.Sided Groups, int Index) moved)
@@ -185,12 +185,12 @@ public class ItemOrderTests
         Assert.Equal(1, at);
 
         // The neon profile's order since 2026-11-23 (the user's ask): fifteen groups, the dividers numbered from the left; three dividers
-        // from 2026-10-13 until then, the first ahead of 📊 since 2026-11-07.
-        Assert.Equal([ToolbarItems.Settings, ToolbarItems.Tools, ToolbarItems.Sessions, "divider:1", ToolbarItems.Profile, ToolbarItems.Themes, ToolbarItems.Usage, "divider:2"], ToolbarItems.DefaultOrder.Take(8));
-        Assert.Equal([ToolbarItems.Advisors, "divider:3", ToolbarItems.Commands], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Advisors).Take(3));   // neon's two dividers here are one
-        Assert.Equal([ToolbarItems.Police, ToolbarItems.Isolation, ToolbarItems.IsolationNetwork, "divider:6", ToolbarItems.Process], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Police).Take(5));   // its network after 🫧 (2026-12-09)   // 🫧 after the officer since 2026-12-02 (🐚 until 2026-12-01)
-        Assert.Equal([ToolbarItems.Postgres, "divider:14", ToolbarItems.BrowserLinks, ToolbarItems.ShoppingList, ToolbarItems.HuggingFace, ToolbarItems.Downloads, ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model], ToolbarItems.DefaultOrder[^9..]);   // 📥 after 🤗 (2026-12-08); the KV cache before the name since 2026-12-05; 🤗 after 🛒 later that day
-        Assert.Equal(ToolbarItems.Names.Length + 14, ToolbarItems.DefaultOrder.Length);
+        // from 2026-10-13 until then, the first ahead of 📊 since 2026-11-07. Eight groups, seven dividers since 2026-12-13 (neon's defaults).
+        Assert.Equal([ToolbarItems.Settings, ToolbarItems.Tools, ToolbarItems.Usage, "divider:1", ToolbarItems.Prompts, ToolbarItems.Commands, ToolbarItems.Skills, "divider:2"], ToolbarItems.DefaultOrder.Take(8));
+        Assert.Equal([ToolbarItems.Ask, "divider:3", ToolbarItems.Web], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Ask).Take(3));
+        Assert.Equal([ToolbarItems.Camera, "divider:7", ToolbarItems.Process], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Camera).Take(3));
+        Assert.Equal([ToolbarItems.CmdList, ToolbarItems.Police, ToolbarItems.Isolation, ToolbarItems.IsolationNetwork, ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model], ToolbarItems.DefaultOrder[^7..]);   // the shell switches and the path at the end (2026-12-13); the KV cache before the name since 2026-12-05
+        Assert.Equal(ToolbarItems.Names.Length + 7, ToolbarItems.DefaultOrder.Length);
         Assert.Equal(ToolbarItems.Names.Order(StringComparer.Ordinal), ToolbarItems.DefaultOrder.Where(id => !ItemOrder.IsDivider(id)).Order(StringComparer.Ordinal));   // every item once
         Assert.Null(ToolbarItems.SaveOrder(ToolbarItems.DefaultOrder));
         Assert.Equal(ToolbarItems.Names, ToolbarItems.Order([.. ToolbarItems.Names]));   // a saved order without them stays without

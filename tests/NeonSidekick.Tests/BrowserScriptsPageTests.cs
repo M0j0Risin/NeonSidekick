@@ -189,6 +189,40 @@ public sealed class BrowserScriptsPageTests
         Assert.Equal("frame", BrowserElements.ParseFocus(await page.TextAsync(BrowserScripts.Focused(clear: false)))!.Field);
     }
 
+    /// <summary>
+    /// A file input behind its label, or inside an open shadow root, is still a file field to a point or an index (2026-12-13, review #21, #26): the
+    /// label at the point, a role span inside one, the shadow root's link and file input; a checkbox's label stays no field.
+    /// </summary>
+    [Fact]
+    public async Task APointOrAnIndex_ReadsAFileInputBehindItsLabel_AndIntoAnOpenShadowRoot()
+    {
+        await using var page = await HeadlessPage.StartAsync(offline: true);
+        if (page is null)
+        {
+            return;
+        }
+
+        await GoAsync(page, "<!doctype html><html><head><title>x</title></head><body><input type=file id=f style='display:none'>"
+            + "<label for=f style='position:fixed;left:0;top:0;width:100%;height:100%;display:block'>Choose</label></body></html>");
+        Assert.Equal("file", BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.AtPoint(0.5, 0.5)))!.Field);
+
+        await GoAsync(page, "<!doctype html><html><head><title>x</title></head><body><input type=file id=f style='display:none'>"
+            + "<label for=f><span role=button>Upload</span></label></body></html>");
+        var list = BrowserElements.ParseList(await page.TextAsync(BrowserScripts.List(all: true)))!;
+        var span = list.Items.Single(e => e.Role == "button");
+        Assert.Equal("file", BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.Resolve(span.Index, span.Key)))!.Field);
+
+        await GoAsync(page, "<!doctype html><html><head><title>x</title></head><body><input type=checkbox id=c>"
+            + "<label for=c style='position:fixed;left:0;top:0;width:100%;height:100%;display:block'>Agree</label></body></html>");
+        Assert.Equal("", BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.AtPoint(0.5, 0.5)))!.Field);
+
+        await GoAsync(page, "<!doctype html><html><head><title>x</title></head><body><div id=host style='position:fixed;left:0;top:0;width:100%;height:100%'></div></body></html>");
+        await page.EvalAsync("const r = document.getElementById('host').attachShadow({ mode: 'open' }); "
+            + "r.innerHTML = \"<a href='https://other.test/in' style='display:block;width:100%;height:50vh'>In</a><input type=file style='display:block;width:100%;height:50vh'>\"; 1");
+        Assert.Equal("https://other.test/in", BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.AtPoint(0.5, 0.25)))!.Href);
+        Assert.Equal("file", BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.AtPoint(0.5, 0.75)))!.Field);
+    }
+
     // The fixture written into the blank page (a data: address would be judged by GoAsync's own address check).
     private static async Task GoAsync(HeadlessPage page, string html)
     {

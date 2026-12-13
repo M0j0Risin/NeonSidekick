@@ -259,6 +259,18 @@ public sealed class BrowserControl
                 return BrowserControlText.Disabled(n);
             }
 
+            // The same target the question was about (2026-12-13, review #33): a file field now never opens its chooser, and another link or
+            // form than the one admitted is listed again, never clicked.
+            if (now.Field == "file")
+            {
+                return BrowserControlText.FileField;
+            }
+
+            if (!SameTarget(t, now))
+            {
+                return UntrustedText.WithNote(BrowserControlText.Changed + "\n" + await ListTextAsync(all: false, 0, cancellationToken).ConfigureAwait(false));
+            }
+
             if (now.Covered)
             {
                 return BrowserControlText.Covered(n);
@@ -311,6 +323,22 @@ public sealed class BrowserControl
             if (await _hooks.Act(page, "click", cancellationToken).ConfigureAwait(false) is { } denied)
             {
                 return denied;
+            }
+
+            // Read again now the question is answered (2026-12-13, review #33): what is at the point then is what gets clicked.
+            if (BrowserElements.ParseTarget(await _hooks.Driver.EvaluateAsync(BrowserScripts.AtPoint(fx, fy), cancellationToken).ConfigureAwait(false)) is not { } after)
+            {
+                return BrowserControlText.DialogMaybe;
+            }
+
+            if (after.Ok && after.Field == "file")
+            {
+                return BrowserControlText.FileField;
+            }
+
+            if (!SameTarget(there, after))
+            {
+                return BrowserControlText.PointChanged;
             }
         }
         else
@@ -752,6 +780,13 @@ public sealed class BrowserControl
             _hooks.Driver.AdmitOnce(lead);
         }
     }
+
+    /// <summary>
+    /// The same target as before the question (2026-12-13, review #33): found or not alike, and found, the same field kind, link, submit and form.
+    /// </summary>
+    private static bool SameTarget(BrowserTarget before, BrowserTarget now) =>
+        before.Ok == now.Ok
+        && (!before.Ok || (before.Field == now.Field && before.Href == now.Href && before.Submits == now.Submits && before.Action == now.Action && before.Method == now.Method));
 
     /// <summary>The same focused field as before the questions: still focused, of the same kind and role, in the same form.</summary>
     private static bool SameFocus(BrowserTarget? before, BrowserTarget? now) =>

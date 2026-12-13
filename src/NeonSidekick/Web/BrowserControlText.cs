@@ -47,6 +47,12 @@ public static class BrowserControlText
 
     public const string FileField = "That is a file upload field, which the model can't fill.";
 
+    /// <summary>
+    /// A point click whose target changed while its question was open (2026-12-13, review #33): nothing clicked, as an element's changed target
+    /// says <see cref="Changed"/>. Pinned.
+    /// </summary>
+    public const string PointChanged = "What is at that point changed while the question was open, so nothing was clicked: take a screenshot again.";
+
     public const string NoShot = "x and y are pixels of a browser_screenshot: take one first.";
 
     public static string OffShot(int width, int height) =>

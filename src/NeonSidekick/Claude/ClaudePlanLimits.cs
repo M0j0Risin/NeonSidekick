@@ -55,9 +55,10 @@ public sealed record ClaudePlanLimit(string Status, string? Type, DateTimeOffset
         return new ClaudePlanLimit(status, type, Epoch(info, "resetsAt"), windows);
     }
 
+    // Through UnixTime (2026-12-13, review #5): a millisecond resetsAt past FromUnixTimeSeconds' range failed the turn, the parsers catching JsonException only.
     private static DateTimeOffset? Epoch(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long seconds) && seconds > 0
-            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long seconds)
+            ? Platform.UnixTime.FromSeconds(seconds)
             : null;
 }
 

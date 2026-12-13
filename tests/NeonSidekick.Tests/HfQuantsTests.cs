@@ -292,4 +292,80 @@ public sealed class HfQuantsTests
         // Customs alone: the range still says something.
         Assert.Equal("Q2LynnStyle-MTP", HfQuants.Range(HfQuants.Group([new HfFile("X-Q2LynnStyle-MTP.gguf", 11)])));
     }
+
+    /// <summary>
+    /// The drafter's kind reads the file name before its folder (2026-12-13: Qwen4 35B A3B's <c>MTP/dflash-…</c> is DFlash); a folder named
+    /// for a kind marks its files (review #4); only MTP and DFlash launch (review #17).
+    /// </summary>
+    [Theory]
+    [InlineData("MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf", "dflash", "DFlash")]
+    [InlineData("MTP/Model-Q8_0.gguf", "mtp", "Mtp")]
+    [InlineData("mtp-X.gguf", "mtp", "Mtp")]
+    [InlineData("X-dflash-Q8_0.gguf", "dflash", "DFlash")]
+    [InlineData("dflash/Model-Q8_0.gguf", "dflash", "DFlash")]
+    [InlineData("DFlash2/Model-Q8_0.gguf", "dflash", "DFlash")]
+    [InlineData("EAGLE3/Model-Q8_0.gguf", "eagle3", null)]
+    [InlineData("eagle3-X.gguf", "eagle3", null)]
+    [InlineData("X-dspark-Q4_1.gguf", "dspark", null)]
+    [InlineData("Q8_0/Model-Q8_0.gguf", null, null)]
+    [InlineData("GGUF/Model-Q8_0.gguf", null, null)]
+    [InlineData("X-NVFP4-MTP-HIGH.gguf", null, null)]
+    public void DraftKind_TheNameFirst_ThenAKindFolder_AndOnlyTwoLaunch(string path, string? kind, string? launch)
+    {
+        Assert.Equal(kind, HfQuants.DraftKind(path));
+        Assert.Equal(kind is not null, HfQuants.IsDrafter(path));
+        Assert.Equal(launch, HfQuants.LaunchKind(path)?.ToString());
+    }
+
+    /// <summary>A plain folder beside top-level weights is the rest (2026-12-13, review #4): <c>original/</c> never makes a second Q8_0.</summary>
+    [Fact]
+    public void Group_APlainFolder_BesideTopLevelWeights_IsTheRest()
+    {
+        var set = HfQuants.Group(
+        [
+            new HfFile("Model-Q4_K_M.gguf", 20),
+            new HfFile("Model-Q8_0.gguf", 30),
+            new HfFile("original/Model-Q8_0.gguf", 30),
+            new HfFile("dflash/Model-Q8_0.gguf", 2),
+        ]);
+        Assert.Equal(["Model-Q4_K_M.gguf", "Model-Q8_0.gguf"], set.Quants.Select(q => q.Paths[0]));
+        Assert.Equal(["dflash/Model-Q8_0.gguf"], set.Drafters.Select(f => f.Path));
+        Assert.Equal(["original/Model-Q8_0.gguf"], set.Other.Select(f => f.Path));
+    }
+
+    /// <summary>A label-less GGUF with no word that starts like a quant is the rest (2026-12-13, review #20); <c>Q2LynnStyle</c> stays custom.</summary>
+    [Fact]
+    public void Group_ALabelLessGguf_WithNoQuantWord_IsTheRest()
+    {
+        var set = HfQuants.Group(
+        [
+            new HfFile("Model-Q4_K_M.gguf", 20),
+            new HfFile("Model-DFlash.gguf", 2),
+            new HfFile("Model-FastMTP-32K.gguf", 2),
+            new HfFile("vocab.gguf", 1),
+            new HfFile("Model-Q2LynnStyle.gguf", 9),
+        ]);
+        Assert.Equal(["Q2LynnStyle", "Q4_K_M"], set.Quants.Select(q => q.Label));
+        Assert.Equal(["Model-DFlash.gguf", "Model-FastMTP-32K.gguf", "vocab.gguf"], set.Other.Select(f => f.Path));
+    }
+
+    /// <summary>
+    /// The fit counts a drafter only when a start would load one (2026-12-13, review #15/#17): a kind in the name alone adds nothing, nor an
+    /// EAGLE3/DSpark file; an MTP file adds its size and draft context.
+    /// </summary>
+    [Fact]
+    public void LoadBytes_CountsOnlyALoadableDrafter()
+    {
+        var fit = new HfFit(HfTestData.Effective(), null, EmbeddedLlm.LlamaBackend.Cuda, service: true);
+        long Load(HfRepo repo) => fit.LoadBytes(repo, 10_000_000_000);
+        var plain = HfTestData.Repo("a/Model-GGUF", files: [new HfFile("Model-Q4_K_M.gguf", 10_000_000_000)]);
+        var named = HfTestData.Repo("a/Model-DFlash-GGUF", files: [new HfFile("Model-Q4_K_M.gguf", 10_000_000_000)]);
+        var dspark = HfTestData.Repo("a/Bonsai-GGUF", files: [new HfFile("Model-Q4_K_M.gguf", 10_000_000_000), new HfFile("Model-dspark-Q4_1.gguf", 500_000_000)]);
+        var mtp = HfTestData.Repo("a/Gemma-GGUF", files: [new HfFile("Model-Q4_K_M.gguf", 10_000_000_000), new HfFile("mtp-Model.gguf", 100_000_000)]);
+        Assert.True(named.Drafter);
+        Assert.Equal(Load(plain), Load(named));
+        Assert.Equal(Load(plain), Load(dspark));
+        Assert.Empty(dspark.Quants.Loadable);
+        Assert.Equal(Load(plain) + 100_000_000 + ((long)EmbeddedLlm.LlamaArguments.MtpDraftContextMiB << 20), Load(mtp));
+    }
 }

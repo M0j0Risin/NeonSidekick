@@ -72,8 +72,9 @@ public sealed record HostedRefusal(int Status, string? Type, string Message, str
         return new HostedRefusal(status, type, message ?? "", source, reset, remaining);
     }
 
+    // Through UnixTime (2026-12-13, review #10): a reset past DateTimeOffset's range threw out of the parse and ModelErrorText.FreeLimit.
     private static DateTimeOffset? Epoch(string? ms) =>
-        long.TryParse(ms, NumberStyles.Integer, CultureInfo.InvariantCulture, out long value) && value > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(value) : null;
+        long.TryParse(ms, NumberStyles.Integer, CultureInfo.InvariantCulture, out long value) ? Platform.UnixTime.FromMilliseconds(value) : null;
 
     private static string? Str(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) ? value.ValueKind switch
@@ -170,10 +171,10 @@ public sealed class HostedRetry : ClientRetryPolicy
         var cap = Anthropic.AnthropicChatClient.MaxRetryDelay;
         if (response.Headers.TryGetValue("Retry-After", out string? after) && after is not null)
         {
-            if (double.TryParse(after, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds))
+            // NaN, Infinity or 1e30 never throw out of the retry (2026-12-13, review #14): a non-finite value falls through to the date and the default.
+            if (double.TryParse(after, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) && Platform.UnixTime.Seconds(seconds) is { } told)
             {
-                var wait = TimeSpan.FromSeconds(Math.Max(0, seconds));
-                return wait > cap ? (refusal.FreeMinute ? null : cap) : wait;
+                return told > cap ? (refusal.FreeMinute ? null : cap) : told;
             }
 
             if (DateTimeOffset.TryParse(after, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))

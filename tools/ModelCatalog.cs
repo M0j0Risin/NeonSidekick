@@ -5,9 +5,11 @@
 // Hugging Face). It writes through the app's own records (EmbeddedCatalogFile) and checks with its loader, never a second copy of the format.
 // Hugging Face's public API, no token: a gated repository is refused (the app downloads without one).
 //
-//     dotnet run tools/ModelCatalog.cs -- add <owner/repo> --quant <q> [--quant …] [--display "…"] [--card "…"] [--id <prefix>] [--revision <sha>]
+//     dotnet run tools/ModelCatalog.cs -- add <owner/repo> --quant <q> [--quant …] [--display "…"] [--card "…"] [--id <prefix>] [--revision <sha>] [--drafter <path in repo>]
 //         reads the repository at its latest commit (or --revision), prints the GGUF architecture (check the pinned llama.cpp knows it), picks
-//         the projector (F16, else BF16, else Q8_0) and a root mtp-*.gguf or dflash*.gguf drafter, and writes or merges
+//         the projector (F16, else BF16, else Q8_0) and a root mtp-*.gguf or dflash*.gguf drafter (--drafter names one anywhere in the repository,
+//         such as MTP/dflash-….gguf, its kind read from its file name; 2026-12-13, Qwen4 35B A3B keeps its drafters under MTP/; without it a file
+//         already written keeps its drafter), and writes or merges
 //         assets/models/llm/<owner>/<repo>.json (ids <prefix>, <prefix>-q5, …). A new family adds its card to assets/models/sampling-cards.json first.
 //     dotnet run tools/ModelCatalog.cs -- update <owner/repo> [--dry-run]
 //         moves the file to the repository's latest commit and reads every listed file again, printing what changed.
@@ -52,7 +54,7 @@ catch (CatalogToolException ex)
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: dotnet run tools/ModelCatalog.cs -- add <owner/repo> --quant <q> [--quant …] [--display \"…\"] [--card \"…\"] [--id <prefix>] [--revision <sha>]");
+    Console.Error.WriteLine("usage: dotnet run tools/ModelCatalog.cs -- add <owner/repo> --quant <q> [--quant …] [--display \"…\"] [--card \"…\"] [--id <prefix>] [--revision <sha>] [--drafter <path in repo>]");
     Console.Error.WriteLine("       dotnet run tools/ModelCatalog.cs -- update <owner/repo> [--dry-run] | measure <owner/repo>|--all | check | --self-test");
     return 2;
 }
@@ -79,7 +81,7 @@ static async Task<int> AddAsync(string[] rest)
 
     string repository = rest[0];
     var quants = new List<string>();
-    string? display = null, card = null, prefix = null, revision = null;
+    string? display = null, card = null, prefix = null, revision = null, drafter = null;
     for (int i = 1; i < rest.Length; i++)
     {
         string Next() => i + 1 < rest.Length ? rest[++i] : throw new CatalogToolException(rest[i] + " needs a value");
@@ -90,6 +92,7 @@ static async Task<int> AddAsync(string[] rest)
             case "--card": card = Next(); break;
             case "--id": prefix = Next(); break;
             case "--revision": revision = Next(); break;
+            case "--drafter": drafter = Next(); break;
             default: throw new CatalogToolException("unknown option " + rest[i]);
         }
     }
@@ -109,7 +112,7 @@ static async Task<int> AddAsync(string[] rest)
         throw new CatalogToolException($"the file is pinned to {existing.Revision}; run update first, or --revision {existing.Revision}");
     }
 
-    var file = Build(listing, quants, display ?? existing?.Display, card ?? existing?.Card, prefix, existing);
+    var file = Build(listing, quants, display ?? existing?.Display, card ?? existing?.Card, prefix, existing, drafter);
     await MeasureAsync(http, file, onlyMissing: true);
     Save(path, file);
     Console.WriteLine($"wrote {path}: {file.Builds.Count} builds, card {file.Card}, projector {file.Mmproj!.Name}, drafter {file.Drafter?.Name ?? "none"}");
@@ -363,12 +366,15 @@ static Listing Parse(string json)
     return new Listing(sha, architecture, files);
 }
 
-static CatalogRepoFile Build(Listing listing, IReadOnlyList<string> quants, string? display, string? cardName, string? prefix, CatalogRepoFile? existing)
+static CatalogRepoFile Build(Listing listing, IReadOnlyList<string> quants, string? display, string? cardName, string? prefix, CatalogRepoFile? existing,
+    string? drafterPath = null)
 {
     string repository = existing?.Repository ?? listing.Repository ?? throw new CatalogToolException("no repository");
     var root = listing.Files.Where(f => !f.Name.Contains('/') && f.Name.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)).ToList();
     var mmproj = PickProjector(root) ?? throw new CatalogToolException("the repository has no projector (mmproj-*.gguf); a built-in model needs one");
-    var drafter = PickDrafter(root);
+    // --drafter names one anywhere in the listing (2026-12-13); without it an existing file keeps its own, as display and card do, so a later
+    // add of another quant never drops a drafter the root pick can't see.
+    var drafter = drafterPath is null ? existing?.Drafter ?? PickDrafter(root) : NamedDrafter(listing.Files, drafterPath);
     string name = display ?? DisplayOf(repository);
     var card = (cardName is null ? SamplingCards.For(repository.Split('/')[1]) : SamplingCards.ByName(cardName))
         ?? throw new CatalogToolException(cardName is null ? "no card's rule matches the repository: name one with --card" : "no sampling card named " + cardName);
@@ -403,6 +409,18 @@ static CatalogFileEntry? PickProjector(IReadOnlyList<CatalogFileEntry> root)
     return projectors.FirstOrDefault(f => Regex.IsMatch(f.Name, @"(?<!b)f16", RegexOptions.IgnoreCase))
         ?? projectors.FirstOrDefault(f => f.Name.Contains("bf16", StringComparison.OrdinalIgnoreCase))
         ?? projectors.FirstOrDefault(f => f.Name.Contains("q8_0", StringComparison.OrdinalIgnoreCase));
+}
+
+// The kind from the file's own name, never its folder (2026-12-13: MTP/dflash-Qwen4-….gguf is a DFlash drafter): dflash…, else mtp.
+static CatalogDrafterEntry NamedDrafter(IReadOnlyList<CatalogFileEntry> all, string path)
+{
+    var found = all.FirstOrDefault(f => f.Name == path) ?? throw new CatalogToolException("--drafter " + path + " is not in the repository's listing");
+    string name = found.Name[(found.Name.LastIndexOf('/') + 1)..];
+    return new CatalogDrafterEntry
+    {
+        Name = found.Name, Bytes = found.Bytes, Sha256 = found.Sha256,
+        Kind = name.StartsWith("dflash", StringComparison.OrdinalIgnoreCase) ? "dflash" : null,
+    };
 }
 
 static CatalogDrafterEntry? PickDrafter(IReadOnlyList<CatalogFileEntry> root)
@@ -476,7 +494,7 @@ static int SelfTest()
         {
             ("x-Q4_K_M.gguf", 100L, 'a'), ("x-UD-Q5_K_XL.gguf", 120L, 'b'), ("mmproj-BF16.gguf", 10L, 'c'), ("mmproj-F16.gguf", 10L, 'd'),
             ("mmproj-F32.gguf", 20L, 'e'), ("mtp-x.gguf", 5L, 'f'), ("README.md", 1L, '0'),
-            ("Q8_0/x-Q8_0-00001-of-00002.gguf", 150L, '1'), ("Q8_0/x-Q8_0-00002-of-00002.gguf", 50L, '2'),
+            ("Q8_0/x-Q8_0-00001-of-00002.gguf", 150L, '1'), ("Q8_0/x-Q8_0-00002-of-00002.gguf", 50L, '2'), ("MTP/dflash-x-Q8_0.gguf", 7L, '3'),
         }.Select(f => "{ \"rfilename\": \"" + f.Item1 + "\"" + (f.Item1.EndsWith(".md", StringComparison.Ordinal) ? "" : ", \"lfs\": { \"size\": " + f.Item2.ToString(CultureInfo.InvariantCulture) + ", \"sha256\": \"" + Hash(f.Item3) + "\" }") + " }"))
         + "] }";
     var listing = Parse(json) with { Repository = "owner/Gemma-4-X-GGUF" };
@@ -488,7 +506,7 @@ static int SelfTest()
     }
 
     Expect(listing.Architecture == "gemma4", "the architecture is read");
-    Expect(listing.Files.Count == 8, "the README (no lfs) is left out");
+    Expect(listing.Files.Count == 9, "the README (no lfs) is left out");
     var file = Build(listing, ["Q4_K_M"], null, "Gemma 4", null, null);
     Expect(file.Mmproj!.Name == "mmproj-F16.gguf", "F16 is the projector, over BF16 and F32");
     Expect(file.Drafter?.Name == "mtp-x.gguf" && file.Drafter.Kind is null, "the root mtp file is the drafter");
@@ -499,6 +517,13 @@ static int SelfTest()
     var split = Build(listing, ["Q8_0"], null, null, null, merged);
     Expect(split.Builds.Count == 3 && split.Builds[2].File is null && split.Builds[2].Parts!.Select(p => p.Name).SequenceEqual(["Q8_0/x-Q8_0-00001-of-00002.gguf", "Q8_0/x-Q8_0-00002-of-00002.gguf"]),
         "a split quant's parts, in order, with their folder");
+    var named = Build(listing, ["Q4_K_M"], null, "Gemma 4", null, null, "MTP/dflash-x-Q8_0.gguf");
+    Expect(named.Drafter?.Name == "MTP/dflash-x-Q8_0.gguf" && named.Drafter.Kind == "dflash" && named.Drafter.Bytes == 7, "--drafter in a folder, its kind from its name");
+    var kept = Build(listing, ["UD-Q5_K_XL"], null, null, null, named);
+    Expect(kept.Drafter?.Name == "MTP/dflash-x-Q8_0.gguf" && kept.Drafter.Kind == "dflash", "a later add without --drafter keeps the file's drafter");
+    bool refused = false;
+    try { Build(listing, ["Q4_K_M"], null, "Gemma 4", null, null, "MTP/none.gguf"); } catch (CatalogToolException) { refused = true; }
+    Expect(refused, "--drafter a path not listed is an error");
     var (models, problems) = EmbeddedCatalogFile.Load(new Dictionary<string, string> { [split.Repository + ".json"] = EmbeddedCatalogFile.Write(split) });
     Expect(problems.Count == 0 && models.Count == 3 && models.Any(m => m.Parts.Count == 2 && m.Model.Bytes == 200), "the app's loader takes it, the split whole");
     // The input layer split across parts (2026-12-11): token_embd in part 1 counted because part 1 has output.weight; per_layer_token_embd in part 2.

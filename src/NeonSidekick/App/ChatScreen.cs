@@ -3880,7 +3880,7 @@ internal sealed partial class ChatScreen
             // What makes up the request, one root tab with its sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's call): the leaves
             // are numbered on from Bench (Prompt 3 … since the Sessions tab, 2026-12-04; Prompt 4 … since the Database tab, 2026-12-06), every caller
             // reading them through UsageText's indices.
-            InfoTab.Group(UsageText.AutomataTabTitle,
+            InfoTab.Group(UsageText.SystemTabTitle,
             [
                 // Rendered as Markdown, the exact text on the s toggle (2026-11-29, the user's pick).
                 new(SystemPromptSummary.PromptTabTitle, () => SystemPromptSummary.PromptTab(SystemPromptFacts()))
@@ -3925,7 +3925,7 @@ internal sealed partial class ChatScreen
     /// the Models lines alone; since 2026-11-30 (the user's ask) the word is gone, Models being Bench's again.</para>
     /// <para><paramref name="sessionsHere"/> (2026-12-04, <c>/sessions here</c>): the Sessions tab's 📁 here as the pane opens; without the pane the
     /// folder's sessions alone, under its title.</para>
-    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false, bool automata = false, bool sessionsHere = false)
+    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false, bool system = false, bool sessionsHere = false)
     {
         if (_pane.Enabled)
         {
@@ -3935,8 +3935,8 @@ internal sealed partial class ChatScreen
 
         IEnumerable<string> lines = tab switch
         {
-            // automata with no pane (2026-11-28, Item #19 of the /usage cleanup, review 11's pass 6): every sub-tab's lines in strip order, each under its title.
-            UsageText.PromptTabIndex when automata => UsageAutomataLines(),
+            // system with no pane (2026-11-28, Item #19 of the /usage cleanup, review 11's pass 6): every sub-tab's lines in strip order, each under its title.
+            UsageText.PromptTabIndex when system => UsageSystemLines(),
             UsageText.PromptTabIndex => SystemPromptSummary.PromptLines(SystemPromptFacts()),
             UsageText.ToolsTabIndex => SystemPromptSummary.ToolLines(ToolGroups(), _effective().LlmOfferTools),
             UsageText.SkillsTabIndex => SystemPromptSummary.SkillsLines(SystemPromptFacts()),
@@ -3982,10 +3982,10 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/usage automata</c> without the pane (2026-11-28, Item #19 of the /usage cleanup): each sub-tab's lines in the strip's order, each
+    /// <c>/usage system</c> without the pane (2026-11-28, Item #19 of the /usage cleanup): each sub-tab's lines in the strip's order, each
     /// under its title, as the pane would show them one after another.
     /// </summary>
-    private IEnumerable<string> UsageAutomataLines()
+    private IEnumerable<string> UsageSystemLines()
     {
         var facts = SystemPromptFacts();
         var parts = new (string Title, IEnumerable<string> Lines)[]
@@ -3998,7 +3998,7 @@ internal sealed partial class ChatScreen
         };
         foreach (var (title, lines) in parts)
         {
-            yield return UsageText.AutomataPartTitle(title);
+            yield return UsageText.SystemPartTitle(title);
             foreach (string line in lines)
             {
                 yield return line;
@@ -6649,7 +6649,7 @@ internal sealed partial class ChatScreen
                     new CompletionItem(UsageText.SessionsWord, UsageText.SessionsWordNote),   // 2026-12-04, the Sessions tab
                     new CompletionItem(UsageText.DatabaseWord, UsageText.DatabaseWordNote),   // 2026-12-06, the Database tab
                     new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (the Models tab's models since 2026-11-21, feature idea #7); second since 2026-11-28
-                    new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // 2026-11-28, Item #19
+                    new CompletionItem(UsageText.SystemWord, UsageText.SystemWordNote),   // 2026-11-28, Item #19
                     new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),
                     new CompletionItem(UsageText.ToolsWord, UsageText.ToolsWordNote),
                     new CompletionItem(UsageText.SkillsWord, UsageText.SkillsWordNote),
@@ -17556,7 +17556,7 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.Usage when UsageTab(args) is { } usageTab:
-                await ShowUsageAsync(usageTab, cancellationToken, contextOnly: UsageText.IsContextWord(args), automata: UsageText.IsAutomataWord(args)).ConfigureAwait(false);
+                await ShowUsageAsync(usageTab, cancellationToken, contextOnly: UsageText.IsContextWord(args), system: UsageText.IsSystemWord(args)).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Usage:
@@ -21040,7 +21040,9 @@ internal sealed partial class ChatScreen
         // walked again (Interpreters.Revalidate); /tools opening walks the PATH afresh, so an install during the session still shows.
         // The picture budget (2026-10-03), a bot's turn too: read at each turn, so an edit lands at the next request.
         // An attached PDF weighs its text where the endpoint gets text (2026-10-14, the PDF plan's gap 82); a bot's turn carries none.
-        assistant.PictureBudget = new PictureBudget(effective.LlmPictureKeep, PictureMegabytes(effective), DocumentsAsText: bot is null && !ApiKeys.TakesDocuments(_session.Endpoint?.BaseUrl));   // TakesDocuments since 2026-12-11 (OpenRouter is hosted but sends text)
+        // A bot's own wire caps its megabytes (2026-12-13, review #30: Assistant.WireBudget), never the chat's endpoint.
+        assistant.PictureBudget = new PictureBudget(effective.LlmPictureKeep, bot is null ? PictureMegabytes(effective) : effective.LlmPictureMegabytes,
+            DocumentsAsText: bot is null && !ApiKeys.TakesDocuments(_session.Endpoint?.BaseUrl));   // TakesDocuments since 2026-12-11 (OpenRouter is hosted but sends text)
         // A pinned favorites set (2026-11-29, G15, T2): the main conversation's turn alone; the Claude Code server takes it once (G33).
         assistant.Pinned = bot is null ? PinnedParts() : null;
         assistant.PinnedLabel = bot is null && _pinned is { } pinnedSet ? FavoritesText.PinnedCount(pinnedSet.Category, pinnedSet.Paths.Count) : null;

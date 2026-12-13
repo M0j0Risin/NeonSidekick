@@ -38,7 +38,7 @@ public sealed class ToolbarItemsTests
         // Settings, Tools, Skills, Memory, the lock, the officer, Files and Web switches and the path since 2026-10-05 (the Shell's too until 🐚 left, 2026-12-01)
         // (the user's pick; the last seven alone from 2026-10-03; the lock, the officer and the path from 2026-10-02; Settings, Tools, Skills, Sessions and the path from later on 2026-09-29, every
         // item before).
-        Assert.Equal(["settings", "profile", "themes", "webui", "tools", "skills", "commands", "sessions", "usage", "memory", "prompts", "queue", "cmdlist", "police", "isolation", "isolationnet", "files", "web", "advisors", "path"], ToolbarItems.Defaults);   // isolationnet since 2026-12-09 (Item #13)   // the neon profile's since 2026-11-23 (the user's ask: 🪪 🧮 💬 🦉 in, 🙋 🖼️ out); 🌄 since 2026-10-10, ⏳ since 2026-10-13, 📣 since 2026-10-14, 📱 since 2026-10-17 (drawn after 🌐), 🪄 📊 🙋 since 2026-11-07
+        Assert.Equal(["settings", "profile", "webui", "tools", "skills", "commands", "usage", "memory", "prompts", "ask", "cmdlist", "police", "isolation", "isolationnet", "files", "web", "advisors", "unc", "huggingface", "path"], ToolbarItems.Defaults);   // neon's defaults since 2026-12-13 (🙋 🔗 🤗 in, 🧮 💬 ⏳ out)   // isolationnet since 2026-12-09 (Item #13)   // the neon profile's since 2026-11-23 (the user's ask: 🪪 🧮 💬 🦉 in, 🙋 🖼️ out); 🌄 since 2026-10-10, ⏳ since 2026-10-13, 📣 since 2026-10-14, 📱 since 2026-10-17 (drawn after 🌐), 🪄 📊 🙋 since 2026-11-07
         Assert.Equal(ToolbarItems.Defaults, ToolbarItems.Names.Where(ToolbarItems.Resolve(null).Contains));
         Assert.Equal(ToolbarItems.Names, ToolbarItems.Names.Where(ToolbarItems.Resolve([.. ToolbarItems.Names]).Contains));
         Assert.Empty(ToolbarItems.Resolve([]));
@@ -74,7 +74,7 @@ public sealed class ToolbarItemsTests
     [Fact]
     public void Save_TheDefaultsAreNull_ElseStripOrder_EveryItemAFullList()
     {
-        Assert.Null(ToolbarItems.Save(new HashSet<string> { "path", "advisors", "web", "files", "isolationnet", "isolation", "police", "cmdlist", "queue", "prompts", "memory", "usage", "sessions", "commands", "skills", "tools", "webui", "themes", "profile", "settings" }));   // neon's since 2026-11-23; ask, usage and commands from 2026-11-07
+        Assert.Null(ToolbarItems.Save(new HashSet<string> { "path", "huggingface", "unc", "advisors", "web", "files", "isolationnet", "isolation", "police", "cmdlist", "ask", "prompts", "memory", "usage", "commands", "skills", "tools", "webui", "profile", "settings" }));   // neon's defaults since 2026-12-13; neon's since 2026-11-23; ask, usage and commands from 2026-11-07
         Assert.Equal(ToolbarItems.Names, ToolbarItems.Save(ToolbarItems.Names.ToHashSet()));
         Assert.Equal([], ToolbarItems.Save(new HashSet<string>()));
         Assert.Equal(["usage", "path"], ToolbarItems.Save(new HashSet<string> { "path", "usage" }));

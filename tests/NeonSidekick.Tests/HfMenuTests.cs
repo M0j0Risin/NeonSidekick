@@ -25,17 +25,18 @@ public sealed class HfMenuTests
         new(text, sort, loaded, failure, pending, fit ?? HfTestData.Fit(), offer, ghost, width, caret);
 
     [Fact]
-    public void TheStrip_OneTab_NoSorts_F6TheSortButton_TheLinkSortedBy()
+    public void TheStrip_OneTab_NoSorts_AltOTheSortButton_TheLinkSortedBy()
     {
-        // 2026-12-06 (the user's asks): GGUF chat models only, the tab's title left off the strip; the sort on F6 and the "sorted by …" link.
+        // 2026-12-06 (the user's asks): GGUF chat models only, the tab's title left off the strip; the sort on Alt+O (F6 until 2026-12-13) and the "sorted by …" link.
         var (page, _) = HfMenu.ListPage(View(loaded: Loaded, sort: 3));
         var tab = Assert.Single(page.Tabs!);
         Assert.Null(tab.SubTabs);
         // downloads first since 2026-12-07; repo and model last since 2026-12-08 (P8 Items #4 and #5)
         Assert.Equal(["downloads", "trending", "likes", "new", "updated", "repo", "model"], HfText.Sorts.Select(s => s.Title));
         var sort = page.Buttons![HfMenu.SortIndex];
-        Assert.True(sort.Hidden && sort.OnAnyPage);
-        Assert.Equal(ConsoleKey.F6, sort.NamedKey);
+        Assert.True(sort.Hidden);
+        Assert.Equal('o', sort.Key);
+        Assert.Null(sort.NamedKey);
         Assert.Equal(("sorted by new", HfMenu.SortIndex), page.CaptionLink);
         Assert.Equal(("sorted by downloads", HfMenu.SortIndex), HfMenu.ListPage(View(loaded: Loaded)).Page.CaptionLink);
         Assert.True(page.CaptionClear);   // the search row's ✕ (2026-12-10, the user's ask)
@@ -43,10 +44,8 @@ public sealed class HfMenuTests
         Assert.True(page.CaptionBlanksRuled);
         Assert.True(page.TabButtons && page.HideLoneTab);
         Assert.Equal(HfMenu.FilterMaxLength, page.FilterMaxLength);
-        var f5 = page.Buttons![HfMenu.F5Index];
-        Assert.True(f5.Hidden && f5.OnAnyPage);
-        Assert.Equal(ConsoleKey.F5, f5.NamedKey);
-        Assert.Null(page.Buttons[HfMenu.RefreshIndex].Key);   // no letters on the list
+        Assert.Equal('r', page.Buttons![HfMenu.RefreshIndex].Key);   // Alt+R since 2026-12-13 (F5 until then, no alias)
+        Assert.DoesNotContain(page.Buttons, b => b.NamedKey is not null);
         Assert.Single(MenuPane.TopRows(page, 160));
         Assert.DoesNotContain(HfText.ListTab, MenuPane.TopMarkup(page));
         Assert.Contains(HfText.RefreshButton, MenuPane.TopMarkup(page));
@@ -200,7 +199,7 @@ public sealed class HfMenuTests
         Assert.Equal(HfText.HintIdle, HfMenu.ListPage(View(loaded: Loaded)).Page.Hint);
         Assert.Equal(HfText.HintTyped, HfMenu.ListPage(View(text: "q", loaded: Loaded)).Page.Hint);
         Assert.Null(HfMenu.ListPage(View(text: "q", loaded: Loaded)).Page.CaptionGhost);
-        Assert.Equal("Enter = open · type = search · F6 = sort · F5 = refresh · Esc = close", HfText.HintIdle);
+        Assert.Equal("Enter = open · type = search · Alt + o sort · r refresh · Esc = close", HfText.HintIdle);
         Assert.DoesNotContain("←/→", HfText.HintTyped + HfText.HintOffer);
     }
 
@@ -218,7 +217,7 @@ public sealed class HfMenuTests
 
     [Theory]
     [InlineData(null, false, HfText.Searching)]
-    [InlineData("Hugging Face didn't answer in time; F5 tries again.", false, HfText.TimedOut)]
+    [InlineData("Hugging Face didn't answer in time; Alt+R tries again.", false, HfText.TimedOut)]
     public void APlaceholder_BeforeAnAnswer_OrAfterAFailure(string? failure, bool pending, string line)
     {
         var (page, shown) = HfMenu.ListPage(View(failure: failure, pending: pending));

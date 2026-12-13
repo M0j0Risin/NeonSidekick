@@ -114,12 +114,13 @@ public static class EmbeddedFit
 
     /// <summary>
     /// <paramref name="model"/>'s mark under <paramref name="effective"/> on a GPU of <paramref name="gpuBytes"/>; null where <see cref="WhyNone"/> says.
-    /// <paramref name="cpuBytes"/>: the weights' bytes llama.cpp keeps in system memory (<see cref="WeightBytes"/>).
+    /// <paramref name="cpuBytes"/>: the weights' bytes llama.cpp keeps in system memory (<see cref="WeightBytes"/>). <paramref name="savedBudget"/>: the
+    /// model's measured <c>fit</c> budget for its setup, the percent its start begins at (<see cref="Usable"/>).
     /// </summary>
-    public static FitMark? Mark(EmbeddedModel model, AppSettingsData effective, long? gpuBytes, LlamaBackend backend, long? cpuBytes = null)
+    public static FitMark? Mark(EmbeddedModel model, AppSettingsData effective, long? gpuBytes, LlamaBackend backend, long? cpuBytes = null, int? savedBudget = null)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return Mark(WeightBytes(model, effective, cpuBytes) + DraftContextBytes(model, effective), effective, gpuBytes, backend);
+        return Mark(WeightBytes(model, effective, cpuBytes) + DraftContextBytes(model, effective), effective, gpuBytes, backend, savedBudget);
     }
 
     /// <summary>
@@ -135,14 +136,14 @@ public static class EmbeddedFit
     /// The mark for a start that loads <paramref name="loadBytes"/> (<see cref="LoadBytes"/>: files plus the draft context) under
     /// <paramref name="effective"/>; null where <see cref="WhyNone"/> says. The model overload's math, shared with <c>/hf</c>'s quants (2026-12-05).
     /// </summary>
-    public static FitMark? Mark(long loadBytes, AppSettingsData effective, long? gpuBytes, LlamaBackend backend)
+    public static FitMark? Mark(long loadBytes, AppSettingsData effective, long? gpuBytes, LlamaBackend backend, int? savedBudget = null)
     {
         if (WhyNone(effective, gpuBytes, backend) is not null)
         {
             return null;
         }
 
-        long usable = Usable(gpuBytes!.Value, effective);
+        long usable = Usable(gpuBytes!.Value, effective, savedBudget);
         long weights = loadBytes;
         var precisions = Precisions(effective);
         if (precisions.Any(precision => weights + WorkingBytes(backend, precision) <= usable))
@@ -164,7 +165,7 @@ public static class EmbeddedFit
     /// reads) − the projector's compute buffer when it is counted (<see cref="CountsProjector"/>) − the working buffer; null where no mark is given.
     /// <c>HfFit.Room</c>'s rule over a repo's files.
     /// </summary>
-    public static long? Room(EmbeddedModel model, AppSettingsData effective, long? gpuBytes, LlamaBackend backend, long? cpuBytes = null)
+    public static long? Room(EmbeddedModel model, AppSettingsData effective, long? gpuBytes, LlamaBackend backend, long? cpuBytes = null, int? savedBudget = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         if (WhyNone(effective, gpuBytes, backend) is not null)
@@ -173,7 +174,7 @@ public static class EmbeddedFit
         }
 
         long projector = CountsProjector(effective) && model.Vision ? KvFitPicker.ProjectorComputeBytes : 0;
-        return Usable(gpuBytes!.Value, effective) - (WeightBytes(model, effective, cpuBytes) + DraftContextBytes(model, effective)) - projector - ComputeBytes(backend);
+        return Usable(gpuBytes!.Value, effective, savedBudget) - (WeightBytes(model, effective, cpuBytes) + DraftContextBytes(model, effective)) - projector - ComputeBytes(backend);
     }
 
     /// <summary>
@@ -188,12 +189,13 @@ public static class EmbeddedFit
 
     /// <summary>
     /// What a start may fill of <paramref name="totalBytes"/>: less the budget's <c>--fit-target</c> when it is on, else less llama.cpp's 1 GiB.
-    /// <c>fit</c> reads as <see cref="EmbeddedVramBudget.FitStart"/>, where a start begins (2026-12-11, plan Item #3).
+    /// <c>fit</c> reads as <see cref="EmbeddedVramBudget.FitStart"/>, where a start begins (2026-12-11, plan Item #3), or as <paramref name="savedBudget"/>,
+    /// the model's measured budget, where its start begins (2026-12-13, review #24: <c>/server</c>'s fallback mark read 95 under a saved 86).
     /// </summary>
-    public static long Usable(long totalBytes, AppSettingsData effective)
+    public static long Usable(long totalBytes, AppSettingsData effective, int? savedBudget = null)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        int budget = EmbeddedVramBudget.StartPercent(effective.EmbeddedVramBudget);
+        int budget = EmbeddedVramBudget.StartPercent(effective.EmbeddedVramBudget, savedBudget);
         long margin = budget == EmbeddedVramBudget.Off ? LlamaMarginBytes : (long)EmbeddedVramBudget.FitTargetMiB(totalBytes, budget) << 20;
         return totalBytes - margin;
     }

@@ -1487,7 +1487,7 @@ public partial class SettingsMenuTests : IDisposable
         // Show performance bar (2026-09-29): a picker of five looks, off by default, no reconnect; the four in led by default since 2026-10-02 (the user's ask).
         Assert.False(SettingsMenu.IsToggle(SettingsField.ShowPerformanceBar));
         Assert.Equal("Performance bar", SettingsMenu.FieldName(SettingsField.ShowPerformanceBar));   // "Show performance bar" until 2026-10-12, the user's name
-        Assert.Equal("CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led", SettingsMenu.FieldValue(SettingsField.ShowPerformanceBar, data, _settings.ProfileDirectory));
+        Assert.Equal("CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · led", SettingsMenu.FieldValue(SettingsField.ShowPerformanceBar, data, _settings.ProfileDirectory));   // TOKS and TTFT since 2026-12-13 (neon's defaults)
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ShowPerformanceBar, new AppSettingsData { PerformanceBarItems = [] }, _settings.ProfileDirectory));
         // A checklist since 2026-09-30: the checked meters and the look.
         Assert.Equal("CPU, NET↑ · gauge", SettingsMenu.FieldValue(SettingsField.ShowPerformanceBar, new AppSettingsData { PerformanceBarItems = ["netup", "cpu"], PerformanceBarLook = "gauge" }, _settings.ProfileDirectory));
@@ -3346,6 +3346,56 @@ public partial class SettingsMenuTests : IDisposable
         pane.Dispose();
     }
 
+    /// <summary>Model ID's picker keeps the settings pane open (2026-12-13, review #1): <c>close: false</c> reaches the pick; the default closes it.</summary>
+    [Fact]
+    public async Task ModelId_ThePicker_KeepsTheSettingsPaneOpen()
+    {
+        var listed = new ProbeResult(true, new[] { "a", "b" }, "2 chat models");
+        foreach (bool close in new[] { false, true })
+        {
+            var (menu, pane) = PaneMenu();
+            bool? openAfter = null;
+            menu.ModelPickerRun = async token =>
+            {
+                bool changed = await menu.PickModelFromListAsync(listed, "", token, firstListedRow: true, close: close);
+                openAfter = pane.OverlayOpen;
+                return changed;
+            };
+            GoTo(SettingsTab.Llm); Push(Keys.Down, Keys.Down);   // Model ID
+            Push(Keys.Enter);    // the picker
+            Push(Keys.Escape);   // keeps the model
+            Push(Keys.Escape);
+
+            await menu.ShowAsync(CancellationToken.None);
+
+            Assert.Equal(!close, openAfter);
+            pane.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A Server pick in the visit tells Model ID's picker the server moved (2026-12-13, review #9): the session lists the old one's models until the
+    /// pane's close reconnects, so the screen asks the saved server itself.
+    /// </summary>
+    [Fact]
+    public async Task ModelId_AfterAServerChange_SaysTheServerMoved()
+    {
+        var (menu, pane) = PaneMenu();
+        var moved = new List<bool>();
+        menu.ServerPickerRun = _ => { _settings.Update(d => d.LlmUrl = "http://10.0.0.9:8000/v1"); return Task.FromResult(true); };
+        menu.ModelPickerRun = _ => { moved.Add(menu.ServerMovedThisVisit); return Task.FromResult(false); };
+        GoTo(SettingsTab.Llm); Push(Keys.Down, Keys.Down);   // Model ID
+        Push(Keys.Enter);                                   // before any change
+        Push(Keys.Up, Keys.Enter);                          // Server: a pick saved
+        Push(Keys.Down, Keys.Enter);                        // Model ID again
+        Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal([false, true], moved);
+        pane.Dispose();
+    }
+
     [Fact]
     public void ServerStrings_ArePinned()
     {
@@ -3953,7 +4003,7 @@ public partial class SettingsMenuTests : IDisposable
         AssertTabEnds("\n \n" + MenuLayout.Heading("Server", 120) + "\n▸ Web UI              off\n  Port                8765\n  Reach               local\n  HTTPS address       auto\n  Sign in mode        one-time-link\n  \n" + MenuLayout.Heading("Guardrails", 120) + "\n  Commands            off\n  Connection details  off\n  Bot check control   off\n  \n" + MenuLayout.Heading("Page", 120) + "\n  Profile theme       on\n  Chat controls       on\n  Voice controls      off\n  Home controls       off\n  Shopping controls   off\n  Video controls      off\n", 120);
         // The Layout tab (Toolbars from 2026-11-21, the user's ask and headings, until 2026-12-05): Chat's Layout rows first since then, in screen order (the user's pick):
         // Header, Menus, Bars, Order, padded to Working directory in header (27) and the gap (Performance bar's 15 until then).
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Header", 120) + "\n▸ Show header                  on\n  Working directory in header  off\n  \n" + MenuLayout.Heading("Menus", 120) + "\n  Menus max height             full\n  \n" + MenuLayout.Heading("Bars", 120) + "\n  Hints bar                    auto\n  Status bar                   default\n  Tool bar                     20 of 54\n  Performance bar              CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led\n  Home bar                     off\n  \n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order                default\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Header", 120) + "\n▸ Show header                  on\n  Working directory in header  off\n  \n" + MenuLayout.Heading("Menus", 120) + "\n  Menus max height             full\n  \n" + MenuLayout.Heading("Bars", 120) + "\n  Hints bar                    auto\n  Status bar                   default\n  Tool bar                     20 of 54\n  Performance bar              CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · led\n  Home bar                     off\n  \n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order                default\n", 120);
         // The Common tab (2026-10-10, the user's call; the Model tab before): whole names, no row starting "Common ", in the Model tab's five runs (2026-10-01, the user's call).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ One local model       on\n  Server                (not set; your saved servers)\n  Model ID              (first listed)\n  Reasoning             none\n  \n" + MenuLayout.Heading("Tools and limits", 120) + "\n  Offer tools           on\n  Max tool iterations   10000 round trips\n  Request timeout (s)   3600\n  Turn timeout (s)      21600\n  \n" + MenuLayout.Heading("Context", 120) + "\n  Context length        (from the server)\n  Mid-turn usage        last-known\n  Turns kept            auto\n  Auto compact (%)      90 %\n  Compact end-turn      summary\n  Compact mid-turn      compact\n  Compact keep recent   2 turns\n  Compact show summary  off\n  \n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  Max images            20 pictures\n  Max images (MB)       24 MB\n  Fun verbs             off\n", 120);
         // The Http tab (2026-10-10): the six rows only an OpenAI-compatible HTTP server reads, whole names too, in three runs.
@@ -5351,14 +5401,14 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        Assert.Equal(["profile", "themes", "webui", "tools", "skills", "commands", "sessions", "usage", "memory", "prompts", "queue", "cmdlist", "police", "isolation", "isolationnet", "files", "web", "advisors"], _settings.Current.ToolbarItems);   // the neon profile's defaults since 2026-11-23 (🧱 the isolation network since 2026-12-09) ("shell" after "police" until 🐚 went, 2026-12-01); 📱 a default since 2026-10-17; 🪄 📊 🙋 from 2026-11-07
+        Assert.Equal(["profile", "webui", "tools", "skills", "commands", "usage", "memory", "prompts", "ask", "cmdlist", "police", "isolation", "isolationnet", "files", "web", "advisors", "unc", "huggingface"], _settings.Current.ToolbarItems);   // neon's defaults since 2026-12-13 (🙋 🔗 🤗 in, 🧮 💬 ⏳ out); the neon profile's defaults since 2026-11-23 (🧱 the isolation network since 2026-12-09) ("shell" after "police" until 🐚 went, 2026-12-01); 📱 a default since 2026-10-17; 🪄 📊 🙋 from 2026-11-07
         Assert.Contains("[x] ⚙️  Settings", Output);
         Assert.Contains("[ ] ⚙️  Settings", Output);
         Assert.Contains("[x] 📂  Working directory path", Output);
         Assert.Contains("[ ] 📂  Working directory path", Output);
         Assert.Contains("[ ] 🔌  MCP", Output);
         Assert.Contains("[x] 🪪  Profile", Output);   // a default since 2026-11-23
-        Assert.Contains("[ ] 🙋  Ask", Output);   // a default from 2026-11-07 until 2026-11-23
+        Assert.Contains("[x] 🙋  Ask", Output);   // a default from 2026-11-07 until 2026-11-23, and again since 2026-12-13 (neon's defaults)
         Assert.DoesNotContain("📈  Performance", Output);   // retired (2026-10-14)
         Assert.Contains("  · Tool bar: 19 of 54", Output);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); 18 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 16 of 49 until 2026-11-23; 13 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01); "Toolbar" until later on 2026-10-12; 12 until 📱 became a default, 2026-10-17
         Assert.Contains("  · Tool bar: 18 of 54", Output);   // of 52 until 📥 (2026-12-08); of 51 since 2026-12-05; 17 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 15 of 49 until 2026-11-23; 12 of 49 until 2026-11-07; 11 until 📱 became a default, 2026-10-17
@@ -5479,7 +5529,7 @@ public partial class SettingsMenuTests : IDisposable
 
     /// <summary>
     /// Show performance bar's default button (2026-10-02, the user's ask, as Show toolbar has): D checks the defaults alone (CPU, RAM, GPU,
-    /// VRAM and, since 2026-11-30, CTX), saved as the list; pressed again it saves nothing, and the look is left be.
+    /// VRAM and, since 2026-11-30, CTX; TOKS and TTFT since 2026-12-13, neon's defaults), saved as the list; pressed again it saves nothing, and the look is left be.
     /// </summary>
     [Fact]
     public async Task OnThePane_ShowPerformanceBar_Default_ChecksTheDefaults()
@@ -5502,7 +5552,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(PerfBarItems.Defaults, _settings.Current.PerformanceBarItems);
         Assert.Equal("gauge", _settings.Current.PerformanceBarLook);
         Assert.Contains(SettingsMenu.DefaultsButton, Output);
-        Assert.Contains("  · Performance bar: CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · gauge", Output);
+        Assert.Contains("  · Performance bar: CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · gauge", Output);   // TOKS and TTFT since 2026-12-13 (neon's defaults)
         pane.Dispose();
     }
 

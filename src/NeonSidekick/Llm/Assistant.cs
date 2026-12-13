@@ -1152,14 +1152,23 @@ public sealed class Assistant
     /// <summary>The picture budget the history keeps under a pin (G15): what the pinned pictures leave of each cap, one picture at least.</summary>
     internal PictureBudget HistoryBudget()
     {
+        var budget = WireBudget;
         if (Pinned is not { Count: > 0 } pinned || (PinnedOnce && PinnedSent))
         {
-            return PictureBudget;
+            return budget;
         }
 
-        var (pictures, bytes) = PictureBudget.Measure([new ChatMessage(ChatRole.User, [.. pinned])], PictureBudget.DocumentsAsText);
-        return PictureBudget.Less(pictures, bytes);   // review #1: an uncapped measure stays uncapped
+        var (pictures, bytes) = Llm.PictureBudget.Measure([new ChatMessage(ChatRole.User, [.. pinned])], budget.DocumentsAsText);
+        return budget.Less(pictures, bytes);   // review #1: an uncapped measure stays uncapped
     }
+
+    /// <summary>
+    /// <see cref="PictureBudget"/> held to this assistant's own wire's megabyte limit (2026-12-13, review #30), set by <see cref="SetWire"/>: a bot's or an
+    /// advisor's server, never the chat's.
+    /// </summary>
+    internal PictureBudget WireBudget => PictureBudget.CappedTo(_wireMegabytes);
+
+    private int? _wireMegabytes;
 
     /// <summary>
     /// The context window the tool loop measures a request's usage against (<see cref="WindowTokens"/>,
@@ -1323,6 +1332,7 @@ public sealed class Assistant
         ThinkingEveryTurn = wire == ThinkingWire.EveryTurn;
         SignedThinking = SignedWire(url);
         IsHosted = Hosted.HostedProviders.For(url) is not null;
+        _wireMegabytes = Hosted.HostedProviders.For(url)?.MaxMegabytes;   // review #30
     }
 
     /// <summary>The HTTP status of <paramref name="ex"/>'s chain, or null.</summary>
@@ -3404,7 +3414,7 @@ public sealed class Assistant
         // Within the picture budget (2026-10-03): a copy, the history untouched; a summary of a picture-heavy past sent every
         // picture once and could fail as the turn had.
         var request = new List<ChatMessage>(transcript.Count + 2) { new(ChatRole.System, instruction) };
-        request.AddRange(PictureBudget.Apply(transcript).Messages);
+        request.AddRange(WireBudget.Apply(transcript).Messages);
         request.Add(new ChatMessage(ChatRole.User, requestLine));
         SummaryAttempt attempt;
         try

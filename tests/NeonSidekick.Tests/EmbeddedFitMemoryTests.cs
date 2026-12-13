@@ -11,7 +11,7 @@ public sealed class EmbeddedFitMemoryTests : IDisposable
 {
     private readonly string _profile = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));
 
-    private static readonly EmbeddedFitSetup Setup = new("qwen4-35b-a3b-ud-q2-k-xl", 32_187, LlamaBackend.Cuda, "fit", 0, 131_072, "3f9a1c0d2e4b5a69", "81c2aa07d3e5f610");
+    private static readonly EmbeddedFitSetup Setup = new("qwen4-35b-a3b-ud-q2-k-xl", "9d0c71aa5e3b4f28", 32_187, LlamaBackend.Cuda, "fit", 0, 131_072, "3f9a1c0d2e4b5a69", "81c2aa07d3e5f610");
 
     public void Dispose()
     {
@@ -19,6 +19,20 @@ public sealed class EmbeddedFitMemoryTests : IDisposable
         {
             Directory.Delete(_profile, recursive: true);
         }
+    }
+
+    /// <summary>The settings' rows read a model's saved fit budget for the setup in force (2026-12-13, review #24); none under a numeric budget.</summary>
+    [Fact]
+    public void TheRowsSavedBudget_IsTheSetupsUnderFitOnly()
+    {
+        var embedded = new Fakes.FakeEmbeddedLlm { FitMemory = EmbeddedFitMemory.Load(_profile) };
+        var model = EmbeddedModelCatalog.Find("gemma-4-12b")!;
+        var fit = new AppSettingsData { EmbeddedVramBudget = EmbeddedVramBudget.Fit };
+        long gpu = 32L << 30;
+        Assert.Null(App.SettingsMenu.SavedFitBudget(embedded, model, fit, gpu, LlamaBackend.Cuda));
+        embedded.FitMemory.SaveBudget(EmbeddedFitSetup.Of(model, fit, LlamaBackend.Cuda, gpu), 93);
+        Assert.Equal(93, App.SettingsMenu.SavedFitBudget(embedded, model, fit, gpu, LlamaBackend.Cuda));
+        Assert.Null(App.SettingsMenu.SavedFitBudget(embedded, model, new AppSettingsData { EmbeddedVramBudget = 93 }, gpu, LlamaBackend.Cuda));
     }
 
     [Fact]
@@ -43,6 +57,7 @@ public sealed class EmbeddedFitMemoryTests : IDisposable
         EmbeddedFitSetup[] changed =
         [
             Setup with { ModelId = "other" },
+            Setup with { Weights = "1a2b3c4d5e6f7081" },   // the same id at new weights (2026-12-13, review #23: an Outdated model reinstalled)
             Setup with { GpuMiB = 24_576 },
             Setup with { Backend = LlamaBackend.Vulkan },
             Setup with { KvCache = "8-bit" },

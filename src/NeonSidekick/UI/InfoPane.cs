@@ -79,7 +79,7 @@ public sealed record InfoTab(string Title, Func<IRenderable> Content)
     public int ButtonGutter { get; init; }
 
     /// <summary>
-    /// The tab's sub-tabs (2026-11-28, <c>/usage</c>' Automata): a second strip while it is on show, ←/→ walking every sub-tab as
+    /// The tab's sub-tabs (2026-11-28, <c>/usage</c>' System): a second strip while it is on show, ←/→ walking every sub-tab as
     /// <c>/tools</c> walks its own; the tab itself has no content (<see cref="Group"/>). Null for a tab of its own.
     /// </summary>
     public IReadOnlyList<InfoTab>? SubTabs { get; init; }
