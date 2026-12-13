@@ -402,8 +402,8 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(UsageText.PromptPersonaButton, output, StringComparison.Ordinal);
-        Assert.Contains(UsageText.PromptRulesButton, output, StringComparison.Ordinal);
-        Assert.Contains(UsageText.PromptVoiceButton, output, StringComparison.Ordinal);
+        Assert.DoesNotContain("✏️ rules", output, StringComparison.Ordinal);   // the rules and voice buttons went the same day (the user's call)
+        Assert.DoesNotContain("✏️ voice", output, StringComparison.Ordinal);
         Assert.Contains(UsageText.PromptEditKeys, output, StringComparison.Ordinal);
         Assert.Contains(Path.Combine(_settings.ProfileDirectory, NeonSidekick.Llm.PersonaFile.FileName), _openedFiles);
         Assert.Contains(ChatScreen.PersonaCreatedNotice, output, StringComparison.Ordinal);

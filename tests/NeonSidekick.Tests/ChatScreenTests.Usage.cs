@@ -23,9 +23,9 @@ public partial class ChatScreenTests
     /// <summary>The root strip on Prompt or Project, whose source toggle (2026-11-29, Item #25) follows the titles.</summary>
     private static string UsagePaneTitleWithSource => UsagePaneTitle + InfoPane.ToggleSeparator + " " + UsageText.SourceToggleTitle + " ";
 
-    /// <summary>The root strip on the Prompt tab (2026-12-12, /sys folded in): the source toggle, then its three edit buttons.</summary>
+    /// <summary>The root strip on the Prompt tab (2026-12-12, /sys folded in): the source toggle, then its ✏️ persona button.</summary>
     private static string UsagePromptPaneTitle => UsagePaneTitleWithSource
-        + string.Concat(new[] { UsageText.PromptPersonaButton, UsageText.PromptRulesButton, UsageText.PromptVoiceButton }.Select(b => InfoPane.ToggleSeparator + " " + b + " "));
+        + InfoPane.ToggleSeparator + " " + UsageText.PromptPersonaButton + " ";
 
     /// <summary>The strip on the Sessions tab (2026-12-04): its 📁 here button after the tabs.</summary>
     private static string UsageSessionsPaneTitle => UsagePaneTitle + InfoPane.ToggleSeparator + " " + UsageText.SessionsHereButton + " ";

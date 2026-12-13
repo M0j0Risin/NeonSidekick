@@ -182,14 +182,47 @@ public static class GgufReader
         return sum;
     }
 
-    /// <summary>A forward-only reader over a stream that counts its place and keeps under its cap; skips seek where the stream can.</summary>
+    /// <summary>
+    /// A forward-only reader over a stream that counts its place and keeps under its cap. It reads the stream in blocks of its own (2026-12-12, the
+    /// user's ask: Settings › Embedded models' first open read 16 headers in 10.2 s), so the many small reads and skips of a vocabulary (a quarter
+    /// million strings, each a length and its bytes) come out of memory; a skip past the block seeks where the stream can. Until then each skipped
+    /// string asked the file its position and length and seeked, several calls into the system per vocabulary entry.
+    /// </summary>
     private sealed class Reader(Stream stream, long cap)
     {
         private readonly byte[] _scratch = new byte[64 * 1024];
 
+        // The block read ahead: bytes [_start, _end) are the stream's next, not yet consumed.
+        private readonly byte[] _block = new byte[256 * 1024];
+        private int _start;
+        private int _end;
+
         public long Position { get; private set; }
 
         private bool Has(long count) => count >= 0 && Position + count <= cap;
+
+        private int Buffered => _end - _start;
+
+        // Reads the next block from the stream, never past the cap: false at the stream's end.
+        private bool Refill()
+        {
+            _start = 0;
+            _end = 0;
+            long room = cap - Position;
+            if (room <= 0)
+            {
+                return false;
+            }
+
+            int got = stream.Read(_block, 0, (int)Math.Min(_block.Length, room));
+            if (got <= 0)
+            {
+                return false;
+            }
+
+            _end = got;
+            return true;
+        }
 
         private bool Fill(Span<byte> into)
         {
@@ -201,14 +234,16 @@ public static class GgufReader
             int read = 0;
             while (read < into.Length)
             {
-                int got = stream.Read(into[read..]);
-                if (got <= 0)
+                if (Buffered == 0 && !Refill())
                 {
                     return false;
                 }
 
-                read += got;
-                Position += got;
+                int take = Math.Min(Buffered, into.Length - read);
+                _block.AsSpan(_start, take).CopyTo(into[read..]);
+                _start += take;
+                read += take;
+                Position += take;
             }
 
             return true;
@@ -221,6 +256,16 @@ public static class GgufReader
                 return false;
             }
 
+            int inBlock = (int)Math.Min(Buffered, count);
+            _start += inBlock;
+            Position += inBlock;
+            count -= inBlock;
+            if (count == 0)
+            {
+                return true;
+            }
+
+            // Past the block: seek where the stream can (it stands at the block's end, so at Position now), else read through.
             if (stream.CanSeek)
             {
                 if (stream.Position + count > stream.Length)

@@ -3872,12 +3872,11 @@ internal sealed partial class ChatScreen
                 {
                     Toggle = new UI.InfoToggle(UsageText.SourceToggleTitle, UsageText.SourceToggleKey, UsageText.SourceToggleWord,
                         () => SystemPromptSummary.PromptTab(SystemPromptFacts(), source: true)),
-                    // The three files the prompt is made from (2026-12-12, the user's ask: /sys folded in): each opens in your editor, then the tab comes back.
+                    // The persona file (2026-12-12, the user's ask: /sys folded in): it opens in your editor, then the tab comes back. The rules and voice
+                    // files' buttons went the same day (the user's call): /usage operata and /usage vocalia, for advanced users.
                     Buttons =
                     [
                         UsagePromptEditButton(UsageText.PromptPersonaButton, UsageText.PromptPersonaKey, SysPersonaWord),
-                        UsagePromptEditButton(UsageText.PromptRulesButton, UsageText.PromptRulesKey, SysOperataWord),
-                        UsagePromptEditButton(UsageText.PromptVoiceButton, UsageText.PromptVoiceKey, SysVocaliaWord),
                     ],
                     HintPart = UsageText.PromptEditKeys,
                 },

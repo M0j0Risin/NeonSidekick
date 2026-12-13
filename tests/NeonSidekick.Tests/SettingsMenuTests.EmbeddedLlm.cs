@@ -234,6 +234,31 @@ public partial class SettingsMenuTests
         pane.Dispose();
     }
 
+    /// <summary>
+    /// The catalog's control rows hold still (2026-12-12, the user's report: Item #31 pinned /server's embedded-only list, and Settings ›
+    /// Embedded models' KV, budget and filter rows still scrolled off with the models): at the last model they are still drawn first.
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_TheCatalogsButtonRows_HoldStill_AtTheLastModel()
+    {
+        var (menu, pane, _) = EmbeddedPane();
+        _console.Profile.Height = 40;           // short enough that the 50 models scroll
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Down, Keys.Enter);            // the catalog
+        Push(Keys.End, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+        pane.Dispose();
+
+        string output = Output;
+        int more = output.LastIndexOf("▲ ", StringComparison.Ordinal);   // the last catalog frame, scrolled to its end
+        Assert.True(more > 0, output);
+        int top = output.LastIndexOf("Embedded models", more, StringComparison.Ordinal);
+        string frame = output[top..more];
+        Assert.Contains(EmbeddedLlmText.KvButton(_settings.Current.EmbeddedKvCache, _settings.Current.EmbeddedFitContext), frame);
+        Assert.Contains(EmbeddedLlmText.VramBudgetButton(_settings.Current.EmbeddedVramBudget), frame);
+    }
+
     [Fact]
     public async Task OnThePane_UseNow_OnAnInstalledModel_ClosesThePane_AndHandsItOver()
     {

@@ -78,16 +78,105 @@ public sealed class GgufReaderTests
         Assert.Null(GgufReader.Read(notGguf));
     }
 
-    /// <summary>A stream that can't seek (the streamed GET) is read forward, skipping by reading; the reader stops at the table's end.</summary>
+    /// <summary>
+    /// A stream that can't seek (the streamed GET) is read forward, skipping by reading; the read ends at the table's end, the stream taken at most
+    /// one read-ahead block past it (2026-12-12: the reader's own 256 KiB blocks; to the byte until then), never the weights after it.
+    /// </summary>
     [Fact]
-    public void AForwardOnlyStream_IsReadToTheTableEnd_AndNoFurther()
+    public void AForwardOnlyStream_IsReadToTheTableEnd_AndAtMostABlockFurther()
     {
         byte[] table = Model(output: true).Bytes(tokenizer: false);
         byte[] withWeights = [.. table, .. new byte[1_000_000]];
         using var stream = new ForwardOnly(withWeights);
         var data = GgufReader.Read(stream)!;
         Assert.True(data.TensorsComplete);
-        Assert.Equal(table.Length, stream.Taken);
+        Assert.Equal(table.Length, data.TableEnd);
+        Assert.InRange(stream.Taken, table.Length, table.Length + 256 * 1024);
+    }
+
+    /// <summary>
+    /// A vocabulary's quarter million strings cost a handful of calls into the stream (2026-12-12, the user's ask: Settings › Embedded models' first
+    /// open read 16 headers in 10.2 s): the reader reads blocks of its own, so the strings it skips come out of memory. Until then each skipped string
+    /// asked the file its position and length and seeked, about a million calls a file.
+    /// </summary>
+    [Fact]
+    public void AVocabulary_IsSkippedInAFewStreamCalls()
+    {
+        byte[] bytes = new HfTestData.Gguf()
+            .Str("general.architecture", "qwen35")
+            .Strings("tokenizer.ggml.tokens", [.. Enumerable.Range(0, 250_000).Select(i => "tok" + i)])
+            .U32("qwen35.block_count", 1)
+            .Tensor("token_embd.weight", Q6K, 2560, 262_144)
+            .Bytes(tokenizer: false);
+        using var stream = new Counting(bytes);
+        var data = GgufReader.Read(stream)!;
+        Assert.True(data.TensorsComplete);
+        Assert.Equal(bytes.Length, data.TableEnd);
+        Assert.InRange(stream.Calls, 1, bytes.Length / (128 * 1024) + 8);   // a read per block or so, never one per string
+    }
+
+    /// <summary>A seekable stream that counts every call the reader makes into it (reads, seeks, position and length).</summary>
+    private sealed class Counting(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream _inner = new(bytes);
+
+        public int Calls { get; private set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => true;
+
+        public override bool CanWrite => false;
+
+        public override long Length
+        {
+            get
+            {
+                Calls++;
+                return _inner.Length;
+            }
+        }
+
+        public override long Position
+        {
+            get
+            {
+                Calls++;
+                return _inner.Position;
+            }
+
+            set
+            {
+                Calls++;
+                _inner.Position = value;
+            }
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            Calls++;
+            return _inner.Read(buffer, offset, count);
+        }
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            Calls++;
+            return _inner.Seek(offset, origin);
+        }
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            _inner.Dispose();
+            base.Dispose(disposing);
+        }
     }
 
     [Fact]

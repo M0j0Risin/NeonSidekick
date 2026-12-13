@@ -147,28 +147,17 @@ public static partial class UsageText
     public const string BenchRunKeys = "Alt + r run";   // Alt since 2026-12-09 (Item #11): the pane finds
 
     /// <summary>
-    /// The Prompt tab's edit buttons (2026-12-12, the user's ask: <c>/sys</c> folded into <c>/usage</c>): each opens one of the three files the
-    /// prompt is made from in your editor, then the tab comes back built from them. Always drawn. Pinned.
+    /// The Prompt tab's edit button (2026-12-12, the user's ask: <c>/sys</c> folded into <c>/usage</c>): it opens <c>persona.md</c> in your editor,
+    /// then the tab comes back built from it. Always drawn. Pinned. The rules and voice files' buttons (✏️ rules, ✏️ voice) went the same day, the
+    /// user's call: those files are for advanced users, through <c>/usage operata</c> and <c>/usage vocalia</c>.
     /// </summary>
     public const string PromptPersonaButton = "✏️ persona";
 
-    /// <summary>The operating rules' button (<c>operata.md</c>). Pinned.</summary>
-    public const string PromptRulesButton = "✏️ rules";
-
-    /// <summary>The spoken-reply directive's button (<c>vocalia.md</c>). Pinned.</summary>
-    public const string PromptVoiceButton = "✏️ voice";
-
-    /// <summary>The three buttons' keys, bare while no find is typed (Alt+letter then), as the Bench tab's run.</summary>
+    /// <summary>The button's key, bare while no find is typed (Alt+letter then), as the Bench tab's run.</summary>
     public const char PromptPersonaKey = 'p';
 
-    /// <inheritdoc cref="PromptPersonaKey"/>
-    public const char PromptRulesKey = 'r';
-
-    /// <inheritdoc cref="PromptPersonaKey"/>
-    public const char PromptVoiceKey = 'v';
-
-    /// <summary>The Prompt tab's part of the hint: the three buttons' keys (the source toggle's <c>s</c> names itself). Pinned by the hint's fit test.</summary>
-    public const string PromptEditKeys = "Alt + p r v edit";
+    /// <summary>The Prompt tab's part of the hint: the button's key (the source toggle's <c>s</c> names itself). Pinned by the hint's fit test.</summary>
+    public const string PromptEditKeys = "Alt + p persona";
 
     /// <summary>The run picker's title, under the pane's crumb.</summary>
     public const string BenchRunTitle = Label + " › " + BenchTabTitle + " › Run";

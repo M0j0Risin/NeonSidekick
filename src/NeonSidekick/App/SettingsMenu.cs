@@ -10588,6 +10588,9 @@ internal sealed partial class SettingsMenu
                 Caption = MenuFilter.CaptionOrNull(text, shown.Count, passing.Count),
                 Notes = block.Count + legend.Count > 0 ? Enumerable.Range(0, block.Count).Concat(Enumerable.Range(legendAt, legend.Count)).ToHashSet() : null,
                 ButtonsAt = paned ? 0 : null,
+                // The control rows and the blank under them hold still while the models scroll (2026-12-12, the user's ask: Item #31 reached
+                // /server's embedded-only list first, and this page's KV, budget and filter rows still scrolled off with the models).
+                PinnedRows = paned && shown.Count > 0 ? block.Count : 0,
             };
             // The settings buttons │ the filter buttons on one row (2026-12-10, Item #10, as /server's), or the filters on a row of their own.
             IReadOnlyList<MenuButton> buttons = [.. NeonSidekick.EmbeddedLlm.EmbeddedLlmText.SettingsButtons(EffectiveNow()),
