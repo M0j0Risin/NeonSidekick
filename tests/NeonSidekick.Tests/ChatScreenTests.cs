@@ -16789,6 +16789,61 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
     }
 
+    /// <summary>
+    /// A line a send took off the queue under a reply goes with a clear (2026-12-14, the user's ask: it survived the clear and was sent when the
+    /// reply ended), by <c>/queue clear</c> or the pane's clear all: the drop counts it with the queued ones, and nothing follows the reply.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Manual_MidTurn_AClearAfterASend_DropsTheSentLineToo(bool pane)
+    {
+        ManualQueueFixture();
+        _chat.EnqueueText("One ", "two ", "three.");
+        _chat.BeforeUpdate = async (i, _) =>
+        {
+            if (_chat.Requests.Count != 1)
+            {
+                return;
+            }
+
+            if (i == 1)
+            {
+                PushLine("later");
+                PushLine("and later");
+                await UntilAsync(() => _running!.QueuedCount == 2, CancellationToken.None);
+                PushLine("/queue send");
+                await UntilAsync(() => _running!.QueuedCount == 1, CancellationToken.None);
+            }
+
+            if (i == 2)
+            {
+                if (pane)
+                {
+                    PushLine("/queue");
+                    _scripted!.Push(Keys.Char(QueueMenu.QueueClearAllKey));
+                }
+                else
+                {
+                    PushLine("/queue clear");
+                }
+
+                await UntilAsync(() => _running!.QueuedCount == 0 && Output.Contains(ChatScreen.QueueDroppedNotice(2), StringComparison.Ordinal), CancellationToken.None);
+            }
+
+            await Task.Delay(40, CancellationToken.None);
+        };
+        StepsWhenIdle(Line("hi"), Line("/queue send"), Line("/exit"));   // hi is queued too: sent by the command
+
+        string output = await RunAsync();
+
+        Assert.Single(_chat.Requests);
+        Assert.Equal("hi", UserText(_chat.Requests[0]));
+        Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(2), output);
+        Assert.DoesNotContain("› later", output);
+        Assert.Equal(0, _running!.QueuedCount);
+    }
+
     /// <summary>Under manual a cancelled reply sends nothing by itself, even under Queue cancel mode drain: the queue waits at the idle line.</summary>
     [Fact]
     public async Task Manual_AnEscUnderDrain_SendsNothing()

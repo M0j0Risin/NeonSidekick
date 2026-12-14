@@ -154,7 +154,7 @@ internal sealed partial class ChatScreen
             return new WebReply(WebOutcome.Conflict, QueueMenu.EmptyNotice);   // the loop took the last meanwhile
         }
 
-        Pend(next.Line);
+        PendFromQueue(next.Line);
         DiagnosticLog.Info(WebUiCategory, WebUiText.QueueSentLogLine(next.Label, remote));
         _webUi.FlashPc(WebUiText.QueueSentFlash(next.Label));
         _webUi.PublishState();

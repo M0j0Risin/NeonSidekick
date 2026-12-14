@@ -133,6 +133,10 @@ public sealed class MessageQueue
     public static string DroppedLogLine(int dropped) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Queue dropped ({dropped} message{(dropped == 1 ? "" : "s")})");
 
+    /// <summary><c>Queue dropped 1 sent message waiting for the reply's end</c> (2026-12-14) — a queue send's line a clear caught. Pinned.</summary>
+    public static string DroppedSentLogLine(int dropped) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Queue dropped {dropped} sent message{(dropped == 1 ? "" : "s")} waiting for the reply's end");
+
     /// <summary>Takes the front entry; false with nothing queued.</summary>
     public bool TryDequeue([System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out QueuedMessage message)
     {

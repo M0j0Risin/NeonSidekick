@@ -107,6 +107,8 @@ public class MessageQueueTests
             lines.Select(e => e.Message));
         Assert.All(lines, e => Assert.Equal(NeonSidekick.Diagnostics.DiagnosticLevel.Debug, e.Level));
         Assert.Equal("Queue dropped (2 messages)", MessageQueue.DroppedLogLine(2));
+        Assert.Equal("Queue dropped 1 sent message waiting for the reply's end", MessageQueue.DroppedSentLogLine(1));   // 2026-12-14
+        Assert.Equal("Queue dropped 2 sent messages waiting for the reply's end", MessageQueue.DroppedSentLogLine(2));
     }
 
     [Fact]

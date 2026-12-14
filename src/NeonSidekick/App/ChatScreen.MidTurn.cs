@@ -431,7 +431,7 @@ internal sealed partial class ChatScreen
                 // The queue goes with the conversation whatever Queue cancel mode says (2026-09-18):
                 // the line waits for the idle loop, which sends it before the queue, so under drain
                 // a queued message would otherwise reach the conversation about to be forgotten.
-                if (_queue.Clear() is > 0 and var dropped)
+                if (_queue.Clear() + DropSentQueueLines() is > 0 and var dropped)   // a line a queue send left too (2026-12-14)
                 {
                     Post(() => _transcript.Notice(QueueDroppedNotice(dropped)));
                 }
@@ -735,7 +735,7 @@ internal sealed partial class ChatScreen
                 // waits for the idle line, which sends it first once the reply ends.
                 if (await _queueMenu.ShowAsync(cancellationToken, () => SendOffered(underReply: true)).ConfigureAwait(false) is { } send)
                 {
-                    Pend(send);
+                    PendFromQueue(send);
                 }
 
                 break;

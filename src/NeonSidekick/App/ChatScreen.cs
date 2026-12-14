@@ -2053,7 +2053,7 @@ internal sealed partial class ChatScreen
         _menu.OpenIsolationView = OpenIsolationViewAsync;
         _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
-        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode));
+        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), DropSentQueueLines);
         // Built once: the roots ride the facts, so a profile switch needs no rebind; the Options rows through the settings menu (2026-09-19).
         // The custom commands (2026-10-30): the roots read at each scan, so a profile switch needs no rebuild; the pane's lines through the flow
         // sink, its deletes to the bin while File › Delete to Recycle bin is on.
@@ -4509,12 +4509,17 @@ internal sealed partial class ChatScreen
             : KeptNotice);
     }
 
-    /// <summary>Every queued message dropped with <see cref="QueueDroppedNotice"/> — nothing said when there was none. Every conversation clear calls it: a forgotten conversation never receives stale questions.</summary>
-    private void DropQueue(bool web = true, bool giveBack = true)
+    /// <summary>
+    /// Every queued message dropped with <see cref="QueueDroppedNotice"/> — nothing said when there was none; true when any went. Every conversation
+    /// clear calls it: a forgotten conversation never receives stale questions. A line a queue send left for the idle line counts as queued
+    /// (<see cref="DropSentQueueLines"/>, 2026-12-14, the user's ask).
+    /// </summary>
+    private bool DropQueue(bool web = true, bool giveBack = true)
     {
         // The Web UI's waiting messages go with the PC's (2026-10-14), back to the page's draft — but not for /queue clear, which empties
         // the queue its pane shows (web: false). Without giveBack (a profile switch, 2026-11-16, #39) the phone's attachments are let go.
-        if (_queue.Clear(keepHold: !web) + (web ? _webUi.DropLines(giveBack) + DropPendingWebLines(giveBack) : 0) is > 0 and var dropped)
+        int dropped = _queue.Clear(keepHold: !web) + DropSentQueueLines() + (web ? _webUi.DropLines(giveBack) + DropPendingWebLines(giveBack) : 0);
+        if (dropped > 0)
         {
             _transcript.Notice(QueueDroppedNotice(dropped));
         }
@@ -4523,6 +4528,8 @@ internal sealed partial class ChatScreen
         {
             Interlocked.Exchange(ref _webChordInFlight, 0);   // a page's chord (👥 or a resume) waiting went with the rest (2026-11-14)
         }
+
+        return dropped > 0;
     }
 
     /// <summary>The <c>/queue</c> grammar's action alone (<see cref="ParseQueueCommand"/>).</summary>
@@ -4640,7 +4647,7 @@ internal sealed partial class ChatScreen
                 // manual (2026-10-09) it is always offered: the one way a message leaves the queue, one per press.
                 if (await _queueMenu.ShowAsync(cancellationToken, () => SendOffered(underReply: false)).ConfigureAwait(false) is { } send)
                 {
-                    Pend(send);
+                    PendFromQueue(send);
                 }
 
                 break;
@@ -4673,7 +4680,7 @@ internal sealed partial class ChatScreen
                 else if (_queue.TryDequeue(out var next))
                 {
                     // Left for the idle loop's top, which takes a pending line ahead of the hold, as the pane's ➤ send does: sent as if typed.
-                    Pend(next.Line);
+                    PendFromQueue(next.Line);
                     if (underReply)
                     {
                         _transcript.Notice(QueueSendWaitsNotice);
@@ -4692,13 +4699,10 @@ internal sealed partial class ChatScreen
                 _menu.SetQueueCancelMode(command.Cancel);
                 break;
             case QueueAction.Clear:
-                if (_queue.Count == 0)
+                // A line a send took off the queue and left for the idle line goes too (2026-12-14, the user's ask).
+                if (!DropQueue(web: false))
                 {
                     _transcript.Notice(QueueMenu.EmptyNotice);
-                }
-                else
-                {
-                    DropQueue(web: false);
                 }
 
                 break;

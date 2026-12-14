@@ -44,6 +44,12 @@ public sealed record SubmittedLine(string Draft, string Text, IReadOnlyList<Imag
     /// </summary>
     public bool Chord { get; init; }
 
+    /// <summary>
+    /// A line a queue send took off the queue (the pane's ➤ send, <c>/queue send</c>, Ctrl+Alt+Q, the Queue tab's Send now), waiting for the idle
+    /// line: a queue clear drops it with the queued ones (2026-12-14, the user's ask: one sent under a reply survived the clear and went).
+    /// </summary>
+    public bool FromQueue { get; init; }
+
     /// <summary>A page line's key in the Web UI's session (2026-11-16, #42): what the Queue tab's ✕ names it by; 0 for any other line.</summary>
     public long WebKey { get; init; }
 

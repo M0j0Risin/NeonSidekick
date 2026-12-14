@@ -416,6 +416,41 @@ internal sealed partial class ChatScreen
         }
     }
 
+    /// <summary>Leaves a line a queue send took off the queue for the idle line, marked <see cref="SubmittedLine.FromQueue"/> so a queue clear finds it.</summary>
+    private void PendFromQueue(SubmittedLine line) => Pend(line with { FromQueue = true });
+
+    /// <summary>
+    /// The lines a queue send left for the idle line and not yet sent (<see cref="SubmittedLine.FromQueue"/>), dropped; their count (2026-12-14,
+    /// the user's ask: a clear drops what was sent under a reply too, as it was still the queue's). Every other pended line stays, in order.
+    /// </summary>
+    private int DropSentQueueLines()
+    {
+        int dropped = 0;
+        lock (_pendingGate)
+        {
+            int count = _pendingLines.Count;
+            for (int i = 0; i < count && _pendingLines.TryDequeue(out var line); i++)
+            {
+                if (line.FromQueue)
+                {
+                    dropped++;
+                }
+                else
+                {
+                    _pendingLines.Enqueue(line);
+                }
+            }
+        }
+
+        if (dropped > 0)
+        {
+            Interlocked.Increment(ref _pendingVersion);
+            DiagnosticLog.Debug(MessageQueue.Category, MessageQueue.DroppedSentLogLine(dropped));
+        }
+
+        return dropped;
+    }
+
     /// <summary>
     /// The page's lines held for the idle line, handed back to the page's draft (a conversation cleared, a profile switch); their count. Without
     /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) their attachments are let go, the text alone going back.

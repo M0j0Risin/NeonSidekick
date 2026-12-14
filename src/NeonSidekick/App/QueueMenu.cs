@@ -106,6 +106,7 @@ internal sealed class QueueMenu
     private readonly Func<Queueing, bool>? _setQueueMode;
     private readonly Func<QueueCancel>? _cancelMode;
     private readonly Func<QueueCancel, bool>? _setCancelMode;
+    private readonly Func<int>? _dropSent;
 
     /// <param name="transcript">Where the lines outside the pane go: the screen's deferring sink, since the list may open while a reply runs.</param>
     /// <param name="pane">The menu host in the bottom pane.</param>
@@ -113,7 +114,11 @@ internal sealed class QueueMenu
     /// <param name="setQueueMode">Sets Queue mode, saving and saying so (<see cref="SettingsMenu.SetQueueMode"/>).</param>
     /// <param name="cancelMode">The saved Queue cancel mode.</param>
     /// <param name="setCancelMode">Sets Queue cancel mode, saving and saying so (<see cref="SettingsMenu.SetQueueCancelMode"/>).</param>
-    public QueueMenu(MessageQueue queue, INoticeSink transcript, MenuPane pane, Func<Queueing>? queueMode = null, Func<Queueing, bool>? setQueueMode = null, Func<QueueCancel>? cancelMode = null, Func<QueueCancel, bool>? setCancelMode = null)
+    /// <param name="dropSent">
+    /// Drops the lines a send took off the queue and left for the idle line, returning how many (2026-12-14, the user's ask): the clear-all
+    /// button drops them with the queued ones. Null, none.
+    /// </param>
+    public QueueMenu(MessageQueue queue, INoticeSink transcript, MenuPane pane, Func<Queueing>? queueMode = null, Func<Queueing, bool>? setQueueMode = null, Func<QueueCancel>? cancelMode = null, Func<QueueCancel, bool>? setCancelMode = null, Func<int>? dropSent = null)
     {
         _queue = queue ?? throw new ArgumentNullException(nameof(queue));
         _transcript = transcript ?? throw new ArgumentNullException(nameof(transcript));
@@ -122,6 +127,7 @@ internal sealed class QueueMenu
         _setQueueMode = setQueueMode;
         _cancelMode = cancelMode;
         _setCancelMode = setCancelMode;
+        _dropSent = dropSent;
     }
 
     /// <summary>The two modes in force while the buttons are wired, else null (2026-10-13).</summary>
@@ -252,7 +258,7 @@ internal sealed class QueueMenu
                 {
                     // The button: every message goes, the loop's own drop notice says how many
                     // (nothing queued by now — the loop took the last — is the empty notice).
-                    int dropped = _queue.Clear(keepHold: true);   // /queue clear's: the page's held lines stay held
+                    int dropped = _queue.Clear(keepHold: true) + (_dropSent?.Invoke() ?? 0);   // /queue clear's: the page's held lines stay held; a sent one goes (2026-12-14)
                     closingNotice = dropped > 0 ? ChatScreen.QueueDroppedNotice(dropped) : EmptyNotice;
                     return null;
                 }

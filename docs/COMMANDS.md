@@ -60,7 +60,7 @@ Elsewhere:
 | `/echo <text>` | Prints a line as a reply, spoken when *TTS output* is on. |
 | `/find [<words>]` | Finds words in the transcript, every match marked. |
 | `/expand`, `/collapse` | Unfold every tool run, code block, diff, thinking block and command output from here on, or fold them again. |
-| `/queue [clear]` | Lists the messages queued during a reply, to remove, clear or send; `clear` drops them all. |
+| `/queue [clear]` | Lists the messages queued during a reply, to remove, clear or send; `clear` drops them all, with one sent under a reply that hasn't gone yet. |
 | `/queue mode automatic\|manual\|off` | Sets *Queue mode*: queued messages go when the reply ends, wait for **➤ send**, or aren't kept. |
 | `/queue send` | Sends the next queued message now, as **➤ send** does: at the idle line while the queue is held or under *Queue mode* `manual`; under a reply only under `manual`, when it ends. |
 | `/queue cancel hold\|drain\|empty` | Sets *Queue cancel mode*: after a canceled reply, keep the queue, send the next, or drop them all. |
