@@ -620,7 +620,9 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
             where = SkillScope.Profile;
         }
 
-        string skillName = string.IsNullOrWhiteSpace(name) ? command.Name.Replace(':', '-') : name.Trim();
+        // A command's name as a skill's (2026-12-14, review #24): /daily_report's underscore, or a doubled or trailing hyphen, no skill name holds;
+        // the /commands menu's clone names it the same way.
+        string skillName = string.IsNullOrWhiteSpace(name) ? App.SkillsMenu.KebabName(command.Name) : name.Trim();
         var result = SkillEditor.Create(roots, where, skillName, made.Description, made.Instructions, _external());
         LastResult = result with { Summary = SkillText.CleanSummary(summary) };
         _edited?.Invoke(roots, LastResult);

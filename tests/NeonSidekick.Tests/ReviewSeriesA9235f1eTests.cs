@@ -207,6 +207,11 @@ public sealed class ReviewSeriesA9235f1eTests : IDisposable
         Assert.Null(SettingsMenu.PictureFolderProblem(field, "", data, own));
         Assert.Null(SettingsMenu.PictureFolderProblem(field, ".", data, own));
         Assert.Null(SettingsMenu.PictureFolderProblem(field, "edits", data, own));
+
+        // A folder inside one is refused too (2026-12-14, review #14): the fixed folder's purge emptied it, whole.
+        Assert.Equal(SettingsMenu.PictureFolderInside("the camera's photos (camera)"), SettingsMenu.PictureFolderProblem(field, "camera/edits", data, own));
+        Assert.Equal(SettingsMenu.PictureFolderInside("the screenshots (screen)"), SettingsMenu.PictureFolderProblem(field, "Screen\\x", data, own));
+        Assert.Null(SettingsMenu.PictureFolderProblem(field, "cameras/edits", data, own));   // a name that only starts the same
     }
 
     // ── reading the images folder (#29/#74) ──

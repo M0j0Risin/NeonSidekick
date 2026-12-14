@@ -310,6 +310,9 @@ public sealed class HfQuantsTests
     [InlineData("Q8_0/Model-Q8_0.gguf", null, null)]
     [InlineData("GGUF/Model-Q8_0.gguf", null, null)]
     [InlineData("X-NVFP4-MTP-HIGH.gguf", null, null)]
+    [InlineData("MTP/DFlash-Model-Q8_0.gguf", "dflash", "DFlash")]   // a kind leading the name, any case (2026-12-14, review #5)
+    [InlineData("EAGLE3-X.gguf", "eagle3", null)]
+    [InlineData("MTP-X.gguf", "mtp", "Mtp")]
     [InlineData("dflash/config.json", null, null)]
     [InlineData("eagle3/README.md", null, null)]
     public void DraftKind_TheNameFirst_ThenAKindFolder_AndOnlyTwoLaunch(string path, string? kind, string? launch)

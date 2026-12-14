@@ -367,26 +367,38 @@ public static class ComfyDoctor
 
     /// <summary>
     /// The pictures under <paramref name="full"/> and their bytes (2026-12-13): a walk that skips hidden files, follows no link, skips an
-    /// unreadable folder and counts only picture names. Null when the folder isn't there.
+    /// unreadable folder and counts only picture names. Null when the folder isn't there, or (2026-12-14, review #22) when the walk fails part-way
+    /// (the folder or a file in it gone or locked mid-walk): it threw past every catch and ended the app. <paramref name="walk"/> is the walk's
+    /// seam for tests; null, the real one.
     /// </summary>
-    public static (int Count, long Bytes)? CountPictures(string full, CancellationToken cancellationToken)
+    public static (int Count, long Bytes)? CountPictures(string full, CancellationToken cancellationToken, Func<string, IEnumerable<FileInfo>>? walk = null)
     {
         if (!Directory.Exists(full))
         {
             return null;
         }
 
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
+        walk ??= static folder => new DirectoryInfo(folder).EnumerateFiles("*", new EnumerationOptions
+        {
+            RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+        });
         int count = 0;
         long bytes = 0;
-        foreach (var file in new DirectoryInfo(full).EnumerateFiles("*", options))
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (Files.ImageFile.IsImagePath(file.Name))
+            foreach (var file in walk(full))
             {
-                count++;
-                bytes += file.Length;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (Files.ImageFile.IsImagePath(file.Name))
+                {
+                    count++;
+                    bytes += file.Length;
+                }
             }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
 
         return (count, bytes);

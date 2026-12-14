@@ -730,7 +730,7 @@ What *Delete to Recycle bin* can't send to the bin is gone for good: a file on a
 | Edit quality | The JPEG (or JPEG XL, HEIF) quality `image_edit` uses when the model gives none (1–100). A Mac writes no JPEG XL. | 90 |
 | Keep metadata | Metadata `image_edit` keeps: `none`, `basic` (author, date taken, camera…) or `all` (basic plus GPS position). | `none` |
 | Edit mode | `beside-original` writes an edit to a new file beside the source; `overwrite-original` replaces the source without asking. For `image_edit` and the picture windows' right-click menu. | `beside-original` |
-| Edit output | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. Not one of the app's picture folders (`comfy`, `camera`, `screen`, `pasted`, `render`, `home-cameras`). | empty (beside the source) |
+| Edit output | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. Not one of the app's picture folders (`comfy`, `camera`, `screen`, `pasted`, `render`, `home-cameras`), or a folder inside one. | empty (beside the source) |
 | Image viewer | Where a double-clicked picture opens: empty for the [picture viewer](INTERFACE.md#the-picture-viewer), `system` for the system's app, or a command given the path (`mspaint`). Works with *Image tools* off. | empty (the picture viewer) |
 
 #### Video

@@ -483,6 +483,10 @@ public sealed class ShellTests
     [InlineData("powershell", "powershell -Command -", new[] { CommandPrefix.Unreadable })]
     [InlineData("powershell", "powershell -Bogus -c x", new[] { CommandPrefix.Unreadable })]
     [InlineData("powershell", "powershell -ExecutionPolicy:Bypass -c \"x\"", new[] { CommandPrefix.Unreadable })]
+    // PowerShell's Unicode dashes lead a switch as - does (2026-12-14, review #23: –Command read as a script file made "–command" a prefix to allow).
+    [InlineData("powershell", "pwsh –Command \"Remove-Item x\"", new[] { "remove-item" })]
+    [InlineData("powershell", "powershell —NoProfile –c \"git status\"", new[] { "git status" })]
+    [InlineData("powershell", "pwsh -File –x", new[] { CommandPrefix.Unreadable })]   // a dash-led word is no script file
     [InlineData("powershell", "powershell -no -c x", new[] { CommandPrefix.Unreadable })]   // -no starts four switches
     [InlineData("powershell", "powershell -File $script", new[] { CommandPrefix.Unreadable })]
     [InlineData("powershell", "C:\\Windows\\System32\\cmd.exe /c \"dir & del x\"", new[] { "dir", "del" })]

@@ -111,8 +111,12 @@ public static class CustomCommandEditor
     /// <paramref name="description"/> (2026-11-28, Item #14 of the /usage cleanup: a skill made a command keeps its own) is written in place of the
     /// first line, whole; every other caller passes none.
     /// </summary>
-    /// <remarks><paramref name="escape"/> false (2026-11-29, #60, the user's call: a skill made a command) writes the body as it is, its placeholders live.</remarks>
-    public static CustomCommandEditResult Save(CustomCommandRoots roots, CustomCommandScope scope, string name, string text, string? description = null, bool escape = true)
+    /// <remarks><paramref name="escape"/> false (2026-11-29, #60, the user's call: a skill made a command) writes the body as it is, its placeholders live.
+    /// <paramref name="arguments"/> (2026-12-14, review #1: <c>command_editor</c>'s create wrote the file, then its arguments in a second write that
+    /// could fail and leave a file the user never saw) are spliced in before the size check (<see cref="SplicedFile"/>), so the file is written once,
+    /// whole, or not at all.</remarks>
+    public static CustomCommandEditResult Save(CustomCommandRoots roots, CustomCommandScope scope, string name, string text, string? description = null, bool escape = true,
+        IReadOnlyList<CommandArgument>? arguments = null)
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(name);
@@ -130,6 +134,11 @@ public static class CustomCommandEditor
         }
 
         string content = SavedFile(body, out bool mayReadDifferently, description, escape);
+        if (arguments is { Count: > 0 } && SplicedFile(content, arguments) is { } spliced)
+        {
+            content = spliced;
+        }
+
         if (Utf8NoBom.GetByteCount(content) > CustomCommandFile.MaxBytes)
         {
             return new CustomCommandEditResult(CustomCommandEditOutcome.TooLarge, name, scope);
@@ -478,31 +487,36 @@ public static class CustomCommandEditor
     /// link, over <see cref="CustomCommandFile.MaxBytes"/>), decoded with its codec (<see cref="TextFile.Decode"/>) and written back in it, its
     /// mark and line endings kept, through the one replace (<see cref="WorkingDirectory.WriteAtomically(string, byte[], bool)"/>). A frontmatter
     /// that doesn't read is refused, never guessed at, as is a text the file's code page can't hold.
+    /// <paramref name="expected"/> (2026-12-14, review #18), when given, is the text the change was shown against: a file that reads otherwise now
+    /// was changed while the user was asked, and is refused, never written (<see cref="CustomCommandText.ChangedWhileAsked"/>).
     /// </summary>
-    public static CustomCommandEditResult SetArguments(CustomCommandRoots roots, CustomCommandScope scope, string file, IReadOnlyList<CommandArgument> arguments)
+    public static CustomCommandEditResult SetArguments(CustomCommandRoots roots, CustomCommandScope scope, string file, IReadOnlyList<CommandArgument> arguments,
+        string? expected = null)
     {
         ArgumentNullException.ThrowIfNull(arguments);
-        return Splice(roots, scope, file, text => SplicedFile(text, arguments) is { } spliced ? (spliced, null) : (null, CustomCommandText.FixFrontmatterFirst));
+        return Splice(roots, scope, file, text => SplicedFile(text, arguments) is { } spliced ? (spliced, null) : (null, CustomCommandText.FixFrontmatterFirst), expected);
     }
 
     /// <summary>
     /// A command's body replaced by <paramref name="body"/>, and its <c>description</c> by <paramref name="description"/> when given (2026-12-13,
     /// <c>command_editor</c>'s update), the other frontmatter lines, the codec, the mark and the line endings kept (<see cref="BodySpliced"/>), as
-    /// <see cref="SetArguments"/> keeps them. Null <paramref name="body"/> keeps the body.
+    /// <see cref="SetArguments"/> keeps them. Null <paramref name="body"/> keeps the body. <paramref name="expected"/> as <see cref="SetArguments"/>'s.
     /// </summary>
-    public static CustomCommandEditResult ReplaceBody(CustomCommandRoots roots, CustomCommandScope scope, string file, string? description, string? body) =>
-        Splice(roots, scope, file, text => BodySpliced(text, description, body) is { } spliced ? (spliced, null) : (null, CustomCommandText.FixFrontmatterFirst));
+    public static CustomCommandEditResult ReplaceBody(CustomCommandRoots roots, CustomCommandScope scope, string file, string? description, string? body,
+        string? expected = null) =>
+        Splice(roots, scope, file, text => BodySpliced(text, description, body) is { } spliced ? (spliced, null) : (null, CustomCommandText.FixFrontmatterFirst), expected);
 
     /// <summary>
     /// <paramref name="oldText"/> → <paramref name="newText"/> in a command's body (2026-12-13, <c>command_editor</c>'s edit_body), exactly once
     /// unless <paramref name="all"/>; the frontmatter is never touched. Not found, or found more than once without <paramref name="all"/>, is
-    /// <see cref="CustomCommandEditOutcome.Failed"/> with the reason.
+    /// <see cref="CustomCommandEditOutcome.Failed"/> with the reason. <paramref name="expected"/> as <see cref="SetArguments"/>'s.
     /// </summary>
-    public static CustomCommandEditResult EditBody(CustomCommandRoots roots, CustomCommandScope scope, string file, string oldText, string newText, bool all)
+    public static CustomCommandEditResult EditBody(CustomCommandRoots roots, CustomCommandScope scope, string file, string oldText, string newText, bool all,
+        string? expected = null)
     {
         ArgumentNullException.ThrowIfNull(oldText);
         ArgumentNullException.ThrowIfNull(newText);
-        return Splice(roots, scope, file, text => (EditedFile(text, oldText, newText, all, out string? why), why));
+        return Splice(roots, scope, file, text => (EditedFile(text, oldText, newText, all, out string? why), why), expected);
     }
 
     /// <summary>
@@ -616,8 +630,16 @@ public static class CustomCommandEditor
                 }
                 else
                 {
+                    // The entry's lines go, one line in their place; the blank lines that closed a block description's span are written back
+                    // after it (2026-12-14, review #2), as SplicedFile keeps them.
+                    int blanksFrom = entry.End;
+                    while (blanksFrom > entry.Start + 1 && lines[blanksFrom - 1].Trim().Length == 0)
+                    {
+                        blanksFrom--;
+                    }
+
                     head.RemoveRange(entry.Start, entry.End - entry.Start);
-                    head.Insert(entry.Start, descriptionLine);
+                    head.InsertRange(entry.Start, [descriptionLine, .. lines[blanksFrom..entry.End]]);
                 }
             }
 
@@ -625,6 +647,13 @@ public static class CustomCommandEditor
         }
 
         string newBody = body is null ? oldBody : CustomCommandFile.CleanBody(body.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n')).TrimEnd('\n') + "\n";
+        if (head.Count == 0 && newBody.Split('\n', 2)[0].TrimEnd() == Skills.SkillFrontmatter.Fence)
+        {
+            // A body whose first line is a fence (a Markdown rule) in a file with no frontmatter would read back as one (2026-12-14, review #12):
+            // an empty block goes first, which reads as no keys.
+            head = [Skills.SkillFrontmatter.Fence, Skills.SkillFrontmatter.Fence];
+        }
+
         string headText = head.Count == 0 ? "" : string.Join(nl, head) + nl;
         return mark + headText + newBody.Replace("\n", nl, StringComparison.Ordinal);
     }
@@ -633,7 +662,8 @@ public static class CustomCommandEditor
     /// The one read, splice and replace behind <see cref="SetArguments"/>, <see cref="ReplaceBody"/> and <see cref="EditBody"/> (2026-12-13,
     /// factored from <see cref="SetArguments"/>): <paramref name="splice"/> gives the new text, or null and why.
     /// </summary>
-    private static CustomCommandEditResult Splice(CustomCommandRoots roots, CustomCommandScope scope, string file, Func<string, (string? Text, string? Refusal)> splice)
+    private static CustomCommandEditResult Splice(CustomCommandRoots roots, CustomCommandScope scope, string file, Func<string, (string? Text, string? Refusal)> splice,
+        string? expected = null)
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(file);
@@ -657,6 +687,11 @@ public static class CustomCommandEditor
             }
 
             string text = TextFile.Decode(bytes, out var codec);
+            if (expected is not null && !string.Equals(text, expected, StringComparison.Ordinal))
+            {
+                return new CustomCommandEditResult(CustomCommandEditOutcome.Failed, name, scope, file, CustomCommandText.ChangedWhileAsked);
+            }
+
             var (made, why) = splice(text);
             if (made is not { } spliced)
             {

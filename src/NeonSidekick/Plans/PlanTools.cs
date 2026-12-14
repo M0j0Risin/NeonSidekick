@@ -173,6 +173,9 @@ public static class PlanTools
         // committed with nobody watching, or the pane stalled the loop).
         Llm.Tools.SqlExecuteTool.ToolName, Llm.Tools.OracleExecuteTool.ToolName, Llm.Tools.MySqlExecuteTool.ToolName,
         Llm.Tools.PostgresExecuteTool.ToolName, Llm.Tools.SqliteExecuteTool.ToolName, Llm.Tools.DuckDbExecuteTool.ToolName,
+        // command_editor's Keep · View · Discard asks every write (2026-12-14, review #6 of 5a6f1b2d^..2b13ccb0: it was offered to an
+        // unattended pass, whose pane then waited with no timeout).
+        Llm.Tools.CommandEditorTool.ToolName,
     };
 
     /// <summary>

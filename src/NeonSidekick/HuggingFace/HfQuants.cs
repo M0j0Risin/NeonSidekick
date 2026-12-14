@@ -152,6 +152,9 @@ public static partial class HfQuants
     /// <see cref="Sidecars"/> the name holds (case-sensitive, as llama.cpp's check), without its dash; only a name with none takes its folder's
     /// (<see cref="FolderKind"/>). Name before folder since 2026-12-13: Qwen4 35B A3B's drafter is <c>MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf</c>, a
     /// DFlash drafter under an <c>MTP/</c> folder. Null for no drafter.
+    /// <para>Since 2026-12-14 (review #5) a name that <i>starts</i> with a kind's word is that kind whatever its case (<c>MTP/DFlash-Model-Q8_0.gguf</c>
+    /// is a DFlash drafter, as the old <c>dflash-</c> check read it, not its folder's MTP); inside a name the word still counts only in llama.cpp's case,
+    /// so a quant's <c>NVFP4-MTP-HIGH</c> tier stays a quant.</para>
     /// </summary>
     public static string? DraftKind(string path)
     {
@@ -162,9 +165,9 @@ public static partial class HfQuants
         }
 
         string name = FileName(path);
-        if (name.StartsWith("mtp-", StringComparison.OrdinalIgnoreCase))
+        if (Sidecars.FirstOrDefault(s => name.StartsWith(s, StringComparison.OrdinalIgnoreCase)) is { } lead)
         {
-            return "mtp";
+            return lead.TrimEnd('-');
         }
 
         return Sidecars.FirstOrDefault(s => name.Contains(s, StringComparison.Ordinal)) is { } sidecar ? sidecar.TrimEnd('-') : FolderKind(path);

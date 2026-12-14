@@ -890,8 +890,10 @@ public static class CustomCommandText
     public static string DiscardedLine(string word) => "discarded: " + word;
 
     /// <summary>The model's answer after a write (before the mapping report). Pinned.</summary>
-    public static string WroteAnswer(string word, CustomCommandScope scope, bool created) =>
-        (created ? "Created " : "Updated ") + word + " in " + ScopeWords(scope) + "; the user can run it now.";
+    /// <remarks><paramref name="hidden"/> (2026-12-14, review #9): a global command a profile one of its name hides isn't what the name runs, so the
+    /// answer doesn't say the user can run it.</remarks>
+    public static string WroteAnswer(string word, CustomCommandScope scope, bool created, bool hidden = false) =>
+        (created ? "Created " : "Updated ") + word + " in " + ScopeWords(scope) + (hidden ? "." : "; the user can run it now.");
 
     /// <summary>The mapping report's three lines (2026-12-13): the body checked against the arguments. Pinned.</summary>
     public static string MappingUnused(IReadOnlyList<string> names) =>
@@ -899,6 +901,18 @@ public static class CustomCommandText
 
     public static string MappingMissing(IReadOnlyList<string> names) =>
         "Used in the body but not declared: " + string.Join(", ", names.Select(n => "$" + n)) + ". Declare them with set_arguments, or they're sent as written.";
+
+    /// <summary>
+    /// The undeclared <c>$NAME</c> words in capitals (2026-12-14, review #7): shell and environment variables (<c>$HOME</c>, <c>$PATH</c>) more
+    /// likely than arguments, so they're named apart and softly, never as something to declare. Pinned.
+    /// </summary>
+    public static string MappingEnvironment(IReadOnlyList<string> names) =>
+        string.Join(", ", names.Select(n => "$" + n)) + (names.Count == 1
+            ? " looks like an environment variable: sent as written; declare it only if it's meant as an argument."
+            : " look like environment variables: sent as written; declare one only if it's meant as an argument.");
+
+    /// <summary>A change refused because the file changed while the user was asked (2026-12-14, review #18): nothing written. Pinned.</summary>
+    public const string ChangedWhileAsked = "the file changed while the user was asked, so nothing was written: read the command again and redo the change";
 
     public static string MappingAllUsed(int arguments, int placeholders) => arguments == 0
         ? "No arguments declared; what the user types goes to $ARGUMENTS, or an ARGUMENTS: line at the end."

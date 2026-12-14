@@ -219,6 +219,35 @@ public class HostedWireTests
     }
 
     /// <summary>
+    /// A call's name that comes after its first chunk is its name (2026-12-14, review #10: said again later, it split the call, the second run with
+    /// <c>{}</c>); and a different tool's name opens another call even before the first has arguments (review #21: the two merged, the wrong tool
+    /// run with the other's arguments).
+    /// </summary>
+    [Fact]
+    public async Task IdlessCalls_ALateName_KeepsOneCall_AndANewToolBeforeAnyArguments_OpensAnother()
+    {
+        string late =
+            Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"arguments\":\"\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"delete_file\",\"arguments\":\"{\\\"path\\\":\\\"a\\\"}\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"delete_file\",\"arguments\":\"\"}}]},\"finish_reason\":null}")
+            + Finish("tool_calls") + Done;
+        var (client, _) = Client(_ => Sse(late));
+        var one = Assert.Single((await Stream(client)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>());
+        Assert.Equal("delete_file", one.Name);
+        Assert.Equal("a", ((JsonElement)one.Arguments!["path"]!).GetString());
+
+        string two =
+            Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"a\\\"}\"}}]},\"finish_reason\":null}")
+            + Finish("tool_calls") + Done;
+        var (other, _) = Client(_ => Sse(two));
+        var calls = (await Stream(other)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().ToList();
+        Assert.Equal(["get_time", "read_file"], calls.Select(c => c.Name));
+        Assert.Empty(calls[0].Arguments!);
+        Assert.Equal("a", ((JsonElement)calls[1].Arguments!["path"]!).GetString());
+    }
+
+    /// <summary>
     /// A chunk that says the call's whole arguments again opens no second call (2026-12-13, review #13: <c>delete_file</c> ran twice), with the
     /// name or without it; and a long call in id-less chunks streams as one (review #4: each chunk parsed everything so far).
     /// </summary>

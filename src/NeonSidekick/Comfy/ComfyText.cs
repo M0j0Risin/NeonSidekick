@@ -272,6 +272,9 @@ public static class ComfyText
     /// <summary>
     /// <c>/system_stats</c> read into its parts (2026-12-13): the versions (Python's first word) and each device, names raw. An answer that is
     /// no JSON object gives none of them. Pure.
+    /// <para>Since 2026-12-14: the versions are scrubbed to one line (review #19: a newline or a control character reached the transcript, where the
+    /// GPU's name beside them was already cleaned), and a VRAM figure that isn't a number reads as none (review #4: it threw past the JSON catch
+    /// and ended the app from <c>/comfy doctor</c> or Test connection).</para>
     /// </summary>
     public static ComfyServerStats ServerStats(string json)
     {
@@ -283,8 +286,10 @@ public static class ComfyText
             var devices = new List<ComfyDevice>();
             if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("system", out var system) && system.ValueKind == JsonValueKind.Object)
             {
-                version = system.TryGetProperty("comfyui_version", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-                python = system.TryGetProperty("python_version", out var p) && p.ValueKind == JsonValueKind.String ? (p.GetString() ?? "").Split(' ')[0] : null;
+                version = system.TryGetProperty("comfyui_version", out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { } said
+                    ? Llm.Tools.UntrustedText.OneLine(said) : null;
+                python = system.TryGetProperty("python_version", out var p) && p.ValueKind == JsonValueKind.String && p.GetString() is { } pythonSaid
+                    ? Llm.Tools.UntrustedText.OneLine(pythonSaid).Split(' ')[0] : null;
             }
 
             if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("devices", out var list) && list.ValueKind == JsonValueKind.Array)
@@ -297,8 +302,8 @@ public static class ComfyText
                     }
 
                     string name = device.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : "";
-                    double total = device.TryGetProperty("vram_total", out var t) && t.TryGetDouble(out double tt) ? tt : 0;
-                    double free = device.TryGetProperty("vram_free", out var f) && f.TryGetDouble(out double ff) ? ff : 0;
+                    double total = device.TryGetProperty("vram_total", out var t) && t.ValueKind == JsonValueKind.Number && t.TryGetDouble(out double tt) ? tt : 0;
+                    double free = device.TryGetProperty("vram_free", out var f) && f.ValueKind == JsonValueKind.Number && f.TryGetDouble(out double ff) ? ff : 0;
                     devices.Add(new ComfyDevice(name, free, total));
                 }
             }

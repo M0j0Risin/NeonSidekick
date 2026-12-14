@@ -231,4 +231,101 @@ public sealed class CommandEditorToolTests : IDisposable
         Assert.Equal(SkillText.NoSuchCommand("ghost"), main.FromCommand("ghost", "", ""));
         Assert.StartsWith("Error:", main.FromCommand("standup", "", ""), StringComparison.Ordinal);   // the name is a skill now
     }
+
+    // ── Review fixes for 5a6f1b2d^..2b13ccb0 (2026-12-14) ──────────
+
+    [Fact]
+    public void AnUnattendedPass_IsNotOffered_TheEditor()   // #6: its pane waited with no timeout
+    {
+        Assert.Contains(CommandEditorTool.ToolName, Plans.PlanTools.ConfirmingTools);
+    }
+
+    [Fact]
+    public async Task Create_TooLargeWithItsArguments_IsRefusedBeforeTheAsk()   // #1: refused after the yes, or half written
+    {
+        string answer = await Call(Tool(), ("action", "create"), ("name", "big"), ("body", new string('x', CustomCommandFile.MaxBytes - 40)),
+            ("arguments", Json("""[{"name":"a"}]""")));
+
+        Assert.Equal(CustomCommandText.TooLargeError, answer);
+        Assert.Empty(_asked);
+        Assert.False(File.Exists(Path.Combine(_roots.Profile, "big.md")));
+        Assert.Equal(0, _written);
+    }
+
+    [Fact]
+    public async Task Create_WithArguments_WritesTheFileOnce_AsAsked()   // #1: one write, the file the ask showed
+    {
+        await Call(Tool(), ("action", "create"), ("name", "once"), ("body", "Do $what."), ("arguments", Json("""[{"name":"what"}]""")));
+
+        Assert.Equal(Assert.Single(_asked).After, File.ReadAllText(Path.Combine(_roots.Profile, "once.md")));
+        Assert.Equal(1, _written);
+    }
+
+    [Theory]
+    [InlineData("update", "body", "   ")]
+    [InlineData("edit_body", "new_text", "")]
+    public async Task AChangeThatEmptiesTheBody_IsRefusedBeforeTheAsk(string action, string key, string value)   // #13
+    {
+        string text = "---\ndescription: d\n---\nThe whole body.\n";
+        string path = Put(CustomCommandScope.Profile, "standup", text);
+
+        string answer = await Call(Tool(), ("action", action), ("name", "standup"), (key, value), ("old_text", "The whole body."));
+
+        Assert.Equal(CustomCommandText.BlankError, answer);
+        Assert.Empty(_asked);
+        Assert.Equal(text, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task AFileChangedWhileTheUserIsAsked_IsNeverWrittenOver()   // #18
+    {
+        string path = Put(CustomCommandScope.Profile, "standup", "---\ndescription: d\n---\nOld body.\n");
+        const string mine = "---\ndescription: d\n---\nThe user's own edit.\n";
+        var tool = new CommandEditorTool(() => _roots, Scan, (_, _) =>
+        {
+            File.WriteAllText(path, mine);   // the user saves in their editor while the pane waits
+            return Task.FromResult(true);
+        }, null, () => _written++);
+
+        string answer = await Call(tool, ("action", "update"), ("name", "standup"), ("body", "The model's body."));
+
+        Assert.Contains(CustomCommandText.ChangedWhileAsked, answer);
+        Assert.Equal(mine, File.ReadAllText(path));
+        Assert.Equal(0, _written);
+    }
+
+    [Fact]
+    public async Task Create_UnderANameTheOtherFolderHolds_SaysWhichRuns()   // #9
+    {
+        Put(CustomCommandScope.Global, "standup", "---\ndescription: g\n---\nGlobal.\n");
+        string answer = await Call(Tool(), ("action", "create"), ("name", "standup"), ("body", "Profile."));
+        Assert.Contains(CustomCommandText.OverridesGlobalNote("standup"), Assert.Single(_asked).Caption);
+        Assert.Contains(CustomCommandText.OverridesGlobalNote("standup"), answer);
+
+        _asked.Clear();
+        Put(CustomCommandScope.Profile, "retro", "---\ndescription: p\n---\nProfile.\n");
+        answer = await Call(Tool(), ("action", "create"), ("name", "retro"), ("scope", "global"), ("body", "Global."));
+        Assert.Contains(CustomCommandText.ShadowedHereNote("retro"), Assert.Single(_asked).Caption);
+        Assert.Contains(CustomCommandText.WroteAnswer("/retro", CustomCommandScope.Global, created: true, hidden: true), answer);
+        Assert.DoesNotContain("run it now", answer);
+    }
+
+    [Fact]
+    public void TheMappingReport_NamesShellVariablesApart_NeverAsArgumentsToDeclare()   // #7
+    {
+        Assert.Equal(CustomCommandText.MappingAllUsed(1, 1) + "\n" + CustomCommandText.MappingEnvironment(["HOME", "PATH"]),
+            CommandEditorTool.MappingReportOf("---\narguments: [a]\n---\nRun $a in $HOME with $PATH.\n"));
+        Assert.Equal(CustomCommandText.MappingMissing(["tone"]) + "\n" + CustomCommandText.MappingEnvironment(["HOME"]),
+            CommandEditorTool.MappingReportOf("---\n---\n$tone at $HOME\n"));
+        Assert.Contains("looks like an environment variable", CustomCommandText.MappingEnvironment(["HOME"]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FromCommand_AnUnderscoredName_MakesAKebabSkill()   // #24
+    {
+        Put(CustomCommandScope.Profile, "daily_report", "---\ndescription: Daily\n---\nA daily report.\n");
+        var main = new SkillEditorTool(() => _skillRoots, () => false, new SkillFileAccess(TimeProvider.System), commands: Scan);
+
+        Assert.StartsWith("created skill 'daily-report' (profile", main.FromCommand("/daily_report", "", ""), StringComparison.Ordinal);
+    }
 }

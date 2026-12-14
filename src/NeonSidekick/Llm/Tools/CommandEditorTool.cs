@@ -285,42 +285,49 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
             after = spliced;
         }
 
+        // The size of the file as it will be written, its arguments in (2026-12-14, review #1): refused before the ask, not after the user's yes.
+        if (Encoding.UTF8.GetByteCount(after) > CustomCommandFile.MaxBytes)
+        {
+            return CustomCommandText.TooLargeError;
+        }
+
+        // A name the other folder holds too (2026-12-14, review #9): the ask and the answer say which one runs, as /commands new and save do.
         string word = "/" + name;
-        if (!await AskAsync(new CommandProposal(action, word, scope, title, Caption(summary, change), null, after), cancellationToken).ConfigureAwait(false))
+        string overrides = App.CustomCommandsMenu.OverrideNote(roots, scope, name);
+        if (!await AskAsync(new CommandProposal(action, word, scope, title, Caption(summary, change) + overrides, null, after), cancellationToken).ConfigureAwait(false))
         {
             return Discarded(word);
         }
 
-        var result = CustomCommandEditor.Save(roots, scope, name, folded, string.IsNullOrWhiteSpace(description) ? null : description, escape: false);
-        if (result.Done && arguments is { Count: > 0 } && CustomCommandEditor.SetArguments(roots, scope, result.Path, arguments) is { Done: false } unset)
-        {
-            return CustomCommandText.Refusal(unset);
-        }
-
-        return Wrote(result, word, created: true);
+        // One write, the arguments spliced in (2026-12-14, review #1: a second write that failed left a file the tool called refused).
+        var result = CustomCommandEditor.Save(roots, scope, name, folded, string.IsNullOrWhiteSpace(description) ? null : description, escape: false, arguments);
+        return Wrote(result, word, created: true, roots, overrides);
     }
 
     private Task<string> UpdateAsync(string name, string? description, string? body, string summary, CancellationToken cancellationToken) =>
         ChangeAsync(name, UpdateAction, CustomCommandText.AskUpdate, summary, CustomCommandText.ChangeLine(body is not null, description is not null, null),
             text => (CustomCommandEditor.BodySpliced(text, description, body), CustomCommandText.FixFrontmatterFirst),
-            (roots, command) => CustomCommandEditor.ReplaceBody(roots, command.Scope, command.FilePath, description, body), cancellationToken);
+            (roots, command, before) => CustomCommandEditor.ReplaceBody(roots, command.Scope, command.FilePath, description, body, before), cancellationToken);
 
     private Task<string> EditBodyAsync(string name, string oldText, string newText, bool all, string summary, CancellationToken cancellationToken) =>
         ChangeAsync(name, EditBodyAction, CustomCommandText.AskUpdate, summary, CustomCommandText.ChangeLine(body: true, description: false, null),
             text => (CustomCommandEditor.EditedFile(text, oldText, newText, all, out string? why), why),
-            (roots, command) => CustomCommandEditor.EditBody(roots, command.Scope, command.FilePath, oldText, newText, all), cancellationToken);
+            (roots, command, before) => CustomCommandEditor.EditBody(roots, command.Scope, command.FilePath, oldText, newText, all, before), cancellationToken);
 
     private Task<string> SetArgumentsAsync(string name, IReadOnlyList<CommandArgument> arguments, string summary, CancellationToken cancellationToken) =>
         ChangeAsync(name, SetArgumentsAction, CustomCommandText.AskArguments, summary, CustomCommandText.ChangeLine(body: false, description: false, arguments.Count),
             text => (CustomCommandEditor.SplicedFile(text, arguments), CustomCommandText.FixFrontmatterFirst),
-            (roots, command) => CustomCommandEditor.SetArguments(roots, command.Scope, command.FilePath, arguments), cancellationToken);
+            (roots, command, before) => CustomCommandEditor.SetArguments(roots, command.Scope, command.FilePath, arguments, before), cancellationToken);
 
     /// <summary>
     /// A change to a command that is there (update, edit_body, set_arguments): found where it lives, its file read for the ask's before and after
     /// (<paramref name="preview"/>, the same pure rule the write runs), refused unasked when the change can't be made, then asked and written.
+    /// <para>Since 2026-12-14: a change that leaves the body empty is refused before the ask (review #13: the catalog then skipped the file, so
+    /// every later call said there was no such command), and the write is handed the text the user was shown (review #18): a file changed while
+    /// they were asked is refused, never written over.</para>
     /// </summary>
     private async Task<string> ChangeAsync(string name, string action, Func<string, string> title, string summary, string change,
-        Func<string, (string? Text, string? Why)> preview, Func<CustomCommandRoots, CustomCommand, CustomCommandEditResult> write, CancellationToken cancellationToken)
+        Func<string, (string? Text, string? Why)> preview, Func<CustomCommandRoots, CustomCommand, string, CustomCommandEditResult> write, CancellationToken cancellationToken)
     {
         var roots = _roots();
         if (Find(name) is not { } command)
@@ -354,12 +361,17 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
             return CustomCommandText.FailedError(why ?? "");
         }
 
+        if (CustomCommandFile.Read(after).Body.Trim().Length == 0)
+        {
+            return CustomCommandText.BlankError;
+        }
+
         if (!await AskAsync(new CommandProposal(action, command.Word, command.Scope, title(command.Word), Caption(summary, change), before, after), cancellationToken).ConfigureAwait(false))
         {
             return Discarded(command.Word);
         }
 
-        return Wrote(write(roots, command), command.Word, created: false);
+        return Wrote(write(roots, command, before), command.Word, created: false, roots, "");
     }
 
     private async Task<bool> AskAsync(CommandProposal proposal, CancellationToken cancellationToken) =>
@@ -370,7 +382,9 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
     private static string Discarded(string word) => CustomCommandText.DiscardedLine(word) + "\n" + CustomCommandText.Discarded;
 
     /// <summary>The answer after a write: the transcript's line, what it did, then the mapping report read off the file as written.</summary>
-    private string Wrote(CustomCommandEditResult result, string word, bool created)
+    /// <remarks><paramref name="overrides"/> (2026-12-14, review #9): <see cref="App.CustomCommandsMenu.OverrideNote"/>'s words for a new file, after the
+    /// answer; a global command a profile one hides isn't said to be ready to run.</remarks>
+    private string Wrote(CustomCommandEditResult result, string word, bool created, CustomCommandRoots roots, string overrides)
     {
         if (!result.Done)
         {
@@ -378,8 +392,10 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
         }
 
         _written?.Invoke();
+        bool hidden = result.Scope == CustomCommandScope.Global && !roots.Same && CustomCommandEditor.Taken(roots.Profile, result.Name);
         string line = created ? CustomCommandText.CreatedLine(word, result.Scope) : CustomCommandText.UpdatedLine(word);
-        return line + "\n" + CustomCommandText.WroteAnswer(word, result.Scope, created) + (MappingReport(result.Path) is { } report ? "\n" + report : "");
+        return line + "\n" + CustomCommandText.WroteAnswer(word, result.Scope, created, hidden) + overrides
+            + (MappingReport(result.Path) is { } report ? "\n" + report : "");
     }
 
     /// <summary>
@@ -411,6 +427,11 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
         var unused = names.Where(n => uses.GetValueOrDefault(n) == 0).ToList();
         var undeclared = Placeholder().Matches(read.Body).Select(m => m.Groups[1].Value)
             .Where(n => n != "ARGUMENTS" && !names.Contains(n, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+
+        // Capitals alone ($HOME, $PATH) are most likely the shell's own variables (2026-12-14, review #7): named apart, softly, and they don't
+        // hide the all-used line; an argument may still be named in capitals, so they're never left out.
+        var environment = undeclared.Where(LooksLikeEnvironment).ToList();
+        undeclared.RemoveAll(LooksLikeEnvironment);
         var lines = new List<string>();
         if (unused.Count > 0)
         {
@@ -427,8 +448,16 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
             lines.Add(CustomCommandText.MappingAllUsed(names.Count, CustomCommandTemplate.LivePlaceholders(read.Body, names).Count));
         }
 
+        if (environment.Count > 0)
+        {
+            lines.Add(CustomCommandText.MappingEnvironment(environment));
+        }
+
         return string.Join('\n', lines);
     }
+
+    /// <summary>A name in capitals (a letter, none in lower case): an environment variable's look.</summary>
+    private static bool LooksLikeEnvironment(string name) => name.Any(char.IsAsciiLetter) && !name.Any(char.IsAsciiLetterLower);
 
     // A $name not escaped with a \ (a declared name's form); $0 and $ARGUMENTS[0] start with a digit or are ARGUMENTS.
     [GeneratedRegex(@"(?<!\\)\$([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant)]

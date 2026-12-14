@@ -46,11 +46,23 @@ public static class DraftFile
     /// (<c>"C:\Program Files\…\notepad++.exe" -multiInst</c>) survives its quote rules intact;
     /// the path is quoted for its spaces. Pure; pinned.
     /// </summary>
+    /// <remarks>A backslash run that ends <paramref name="path"/> is doubled before the closing quote (2026-12-14, review #17: <c>/code</c> at
+    /// <c>D:\</c> handed the editor <c>D:"</c>, its <c>\"</c> read as a quote by the argv rules), as <see cref="ArgvTail"/> says.</remarks>
     public static string CommandLine(string editorCommand, string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(editorCommand);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return "/s /c \"" + editorCommand + " \"" + path + "\"\"";
+        return "/s /c \"" + editorCommand + " \"" + path + ArgvTail(path) + "\"\"";
+    }
+
+    /// <summary>
+    /// What a quoted argument needs before its closing quote by the argv rules (2026-12-14, review #17): its own trailing backslash run again, so
+    /// <c>"D:\\"</c> reads as <c>D:\</c>; empty when it ends in no backslash. Shared with <see cref="Llm.PersonaFile.TerminalArguments"/>. Pure.
+    /// </summary>
+    public static string ArgvTail(string argument)
+    {
+        ArgumentNullException.ThrowIfNull(argument);
+        return new string('\\', argument.Length - argument.TrimEnd('\\').Length);
     }
 
     /// <summary>

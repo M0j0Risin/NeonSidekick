@@ -167,7 +167,7 @@ public sealed partial class SidekickApp
 
         public string? Refusal(string command, ShellKind shell, out bool off) => HeadlessCheckRefusal(command, shell, files, effective, context, out off, missingScriptsPass: true);
 
-        public string? MissingScript(string command) => RalphVerifier.MissingScript(command, files);
+        public string? MissingScript(string command, ShellKind shell) => RalphVerifier.MissingScript(command, shell, files);
 
         public async Task<RalphCheckResult?> CheckAsync(string command, ShellKind shell, string label, CancellationToken cancellationToken)
         {

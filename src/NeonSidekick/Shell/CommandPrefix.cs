@@ -895,12 +895,13 @@ public static partial class CommandPrefix
     /// <summary>
     /// The powershell.exe or pwsh switch <paramref name="word"/> names, as they match it (2026-12-11, review #26: the SQLite police read
     /// <c>-ex Bypass</c>'s value as the script): an alias, or the one switch the word starts. Null for no switch, two, or a colon
-    /// (<c>-ExecutionPolicy:Bypass</c> runs the word as the command's start).
+    /// (<c>-ExecutionPolicy:Bypass</c> runs the word as the command's start). Led by any dash PowerShell takes (2026-12-14, review #23:
+    /// <c>–Command</c> with an en dash runs as <c>-Command</c> does, yet read as a script file it made <c>–command</c> a prefix to allow).
     /// </summary>
     internal static string? PowerShellSwitch(string word)
     {
         ArgumentNullException.ThrowIfNull(word);
-        if (word.Length < 2 || word[0] != '-' || word.Contains(':', StringComparison.Ordinal))
+        if (word.Length < 2 || !ShellLaunchers.IsDash(word[0]) || word.Contains(':', StringComparison.Ordinal))
         {
             return null;
         }
@@ -916,7 +917,7 @@ public static partial class CommandPrefix
         for (int i = 0; i < words.Count; i++)
         {
             string word = words[i];
-            if (word.Length > 1 && word[0] == '-')
+            if (word.Length > 1 && ShellLaunchers.IsDash(word[0]))
             {
                 string? known = PowerShellSwitch(word);
                 switch (known)
@@ -1033,8 +1034,10 @@ public static partial class CommandPrefix
     }
 
     /// <summary>A script file's word: <see cref="Program"/> reads it as a typed one; a value or a missing word asks.</summary>
+    // A dash-led word is no script file (2026-12-14, review #23): it asks rather than becoming a prefix of its own.
     private static NestedShell FileOf(List<string> words, int at, ShellKind kind) =>
         at >= words.Count || IsValueWord(words[at], kind == ShellKind.Cmd ? ShellKind.PowerShell : kind) || Unquoted(words[at]).Length == 0
+            || ShellLaunchers.IsDash(Unquoted(words[at])[0])
             ? Unread(kind)
             : new NestedShell(kind, null, words[at], Unreadable: false);
 
@@ -2166,7 +2169,7 @@ public static partial class CommandPrefix
 
         // A number opens a value (1..10 | …, 1kb, 0x1F); a word that only starts with a digit is a command PowerShell runs (7z x a.zip,
         // 2026-11-24: a digit alone made it a value with no prefix).
-        if (NumberPattern().IsMatch(statement) || QuoteKind(statement[0], ShellKind.PowerShell) != '\0' || statement[0] is '-' or '!' or '@')
+        if (NumberPattern().IsMatch(statement) || QuoteKind(statement[0], ShellKind.PowerShell) != '\0' || statement[0] is '!' or '@' || ShellLaunchers.IsDash(statement[0]))
         {
             return null;
         }
@@ -2246,6 +2249,19 @@ public static partial class CommandPrefix
     /// (<c>&amp; $x</c>, <c>&amp; (…)</c>). Quotes and escapes are the shell's: nothing in single quotes, only <c>$(…)</c> (and bash's
     /// backticks) in double ones; a comment is passed over.
     /// </summary>
+    /// <summary>
+    /// The body of each substitution <paramref name="shell"/> would run in <paramref name="text"/>, read with its quotes and escapes
+    /// (<see cref="Substitutions(string, ShellKind, List{string}, out bool)"/>): none in single quotes, none escaped, none for cmd. For the shell
+    /// police's missing-script refusal (2026-12-14, review #8: a <c>$( )</c> quoted in a commit message was refused as a script that isn't there).
+    /// </summary>
+    internal static IReadOnlyList<string> SubstitutionBodies(string text, ShellKind shell)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var bodies = new List<string>();
+        Substitutions(text, shell, bodies, out _);
+        return bodies;
+    }
+
     private static string Substitutions(string text, ShellKind shell, List<string> bodies, out bool unreadable)
     {
         unreadable = false;

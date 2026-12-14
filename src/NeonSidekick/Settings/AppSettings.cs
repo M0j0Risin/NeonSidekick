@@ -963,6 +963,18 @@ public sealed class AppSettings : IDisposable
                     }
                 }
 
+                // 2026-12-14, review #11: a retired picture-folder setting that named another folder, said once: the file is written back below,
+                // which drops the retired key.
+                var retiredFolders = PictureFoldersRetired.Notices(json, profile);
+                foreach (string line in retiredFolders)
+                {
+                    DiagnosticLog.Info(Category, line);
+                    lock (notices)
+                    {
+                        notices.Add(line);
+                    }
+                }
+
                 // The interrupt needs the wake word (2026-09-13); a profile saved before that
                 // rule loads with it off, and the file follows at the next save.
                 if (loaded.SttInterrupt && !loaded.SttWake)
@@ -974,12 +986,12 @@ public sealed class AppSettings : IDisposable
                 // A plain key in the file — a hand edit, a file from before, the LLM API key before 2026-09-28 — is
                 // encrypted as it loads and the file written back at once (the user's call: all three keys, no
                 // retyping). A failed write keeps the encrypted values in memory for the next save to write.
-                if (SettingsSecrets.ProtectAtRest(loaded) | moved)
+                if (SettingsSecrets.ProtectAtRest(loaded) | moved | retiredFolders.Count > 0)
                 {
                     try
                     {
                         Profiles.WriteProfileFile(filePath, loaded);
-                        DiagnosticLog.Info(Category, "Encrypted the profile's plain API keys (DPAPI).");
+                        DiagnosticLog.Info(Category, "Wrote the profile back: plain API keys encrypted, a moved server or a retired setting dropped.");
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {

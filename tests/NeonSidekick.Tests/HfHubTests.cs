@@ -70,7 +70,8 @@ public sealed class HfHubTests
         using var hub = Hub(stub);
         var query = HfSearch.Parse("dflash");
         Assert.True(HfSearch.SearchesByKind(query));
-        Assert.False(HfSearch.SearchesByKind(HfSearch.Parse("qwen dflash")));
+        Assert.True(HfSearch.SearchesByKind(HfSearch.Parse("qwen dflash")));   // beside plain words too (2026-12-14, review #26)
+        Assert.False(HfSearch.SearchesByKind(HfSearch.Parse("qwen")));
 
         var outcome = await hub.SearchAsync(query, "trendingScore", ggufOnly: true, CancellationToken.None);
 

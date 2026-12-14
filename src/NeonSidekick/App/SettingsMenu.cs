@@ -4039,6 +4039,9 @@ internal sealed partial class SettingsMenu
     /// <summary>A picture folder another picture setting already saves into (2026-11-28, the a9235f1e review's #60): each folder has its own purge.</summary>
     public static string PictureFolderShared(string other) => $"is the same folder as {other}: each picture folder needs its own, since each has a purge";
 
+    /// <summary>A folder inside one of the app's picture folders (2026-12-14, review #14): its purge would empty this one too. Pinned.</summary>
+    public static string PictureFolderInside(string other) => $"is inside the folder of {other}: its purge would empty this one too";
+
     /// <summary>
     /// The app's picture folders under the profile's images folder, each with the phrase that names its owner (2026-12-13, Item #2: fixed
     /// names since their settings went): camera, screen, pasted, render, comfy and the Home Assistant stills, in <c>/imgclear</c>'s order.
@@ -4080,12 +4083,18 @@ internal sealed partial class SettingsMenu
             return null;
         }
 
-        // The app's fixed picture folders (2026-12-13, Item #2: their settings went, so Edit output is the one row left to check).
+        // The app's fixed picture folders (2026-12-13, Item #2: their settings went, so Edit output is the one row left to check). A folder inside
+        // one is refused too (2026-12-14, review #14: camera/edits was emptied, whole, with the camera's purge and /imgclear).
         foreach (var (name, owner) in FixedPictureFolders)
         {
             if (string.Equals(key, name, StringComparison.OrdinalIgnoreCase))
             {
                 return PictureFolderShared(owner);
+            }
+
+            if (key.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase))
+            {
+                return PictureFolderInside(owner);
             }
         }
 

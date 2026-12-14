@@ -53,9 +53,9 @@ public sealed class ShellFixesTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_root, "job"), "print('x')");
         Assert.Equal(["job"], SqlitePolice.ScriptFiles("python job --fast", _root, _root).Select(s => s.Name));
-        Assert.Equal(["a.sh"], SqlitePolice.MissingScripts("echo rm -rf x > a.sh && bash a.sh", _root, _root));
-        Assert.Equal(["b.ps1"], SqlitePolice.MissingScripts((OperatingSystem.IsWindows() ? ".\\" : "./") + "b.ps1 -Force", _root, _root));   // off Windows "\" is no separator
-        Assert.Empty(SqlitePolice.MissingScripts("python job && touch c.sh", _root, _root));
+        Assert.Equal(["a.sh"], SqlitePolice.MissingScripts("echo rm -rf x > a.sh && bash a.sh", _root, _root, ShellKind.PowerShell));
+        Assert.Equal(["b.ps1"], SqlitePolice.MissingScripts((OperatingSystem.IsWindows() ? ".\\" : "./") + "b.ps1 -Force", _root, _root, ShellKind.PowerShell));   // off Windows "\" is no separator
+        Assert.Empty(SqlitePolice.MissingScripts("python job && touch c.sh", _root, _root, ShellKind.PowerShell));
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public sealed class ShellFixesTests : IDisposable
     public void AMissingScript_IsOneALineRuns_NotOneItNamesOrMakes()
     {
         string dot = OperatingSystem.IsWindows() ? ".\\" : "./";   // off Windows "\" is no separator
-        IReadOnlyList<string> Missing(string line) => SqlitePolice.MissingScripts(line, _root, _root);
+        IReadOnlyList<string> Missing(string line) => SqlitePolice.MissingScripts(line, _root, _root, ShellKind.PowerShell);
 
         Assert.Empty(Missing("Move-Item -LiteralPath (Convert-Path w2.txt) -Destination (Join-Path (Convert-Path .) w6.txt)"));
         Assert.Empty(Missing("Set-Content ./notes.txt hi"));
@@ -93,7 +93,7 @@ public sealed class ShellFixesTests : IDisposable
     public void AMissingScript_IsFound_PastFlagsPrefixesNewLinesAndKeywords()
     {
         string dot = OperatingSystem.IsWindows() ? ".\\" : "./";
-        IReadOnlyList<string> Missing(string line) => SqlitePolice.MissingScripts(line, _root, _root);
+        IReadOnlyList<string> Missing(string line) => SqlitePolice.MissingScripts(line, _root, _root, ShellKind.Bash);
 
         Assert.Equal(["a.sh"], Missing("bash -x ./a.sh"));
         Assert.Equal(["a.sh"], Missing("bash -x a.sh"));
@@ -127,7 +127,7 @@ public sealed class ShellFixesTests : IDisposable
     public void AMissingScript_IsFound_UnderLaunchers_AndEachRunnersOwnOptions()
     {
         string dot = OperatingSystem.IsWindows() ? ".\\" : "./";
-        IReadOnlyList<string> Missing(string line) => SqlitePolice.MissingScripts(line, _root, _root);
+        IReadOnlyList<string> Missing(string line) => SqlitePolice.MissingScripts(line, _root, _root, ShellKind.Bash);
 
         foreach (string line in (string[])["X=1 ./a.sh", "X=1 Y=2 ./a.sh", "echo `./a.sh`", "sudo -u root ./a.sh", "xargs -n 1 ./a.sh", "exec ./a.sh",
             "eval ./a.sh", "find . -name x -exec ./a.sh {} ;", "Start-Process " + dot + "a.sh", "cmd /c start " + dot + "a.sh"])
@@ -142,8 +142,7 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Equal(["a.ps1"], Missing("pwsh -ex Bypass -f " + dot + "a.ps1"));
 
         // An unknown PowerShell switch is a plain flag, never inline code (2026-12-13, review #2); the value switches only pwsh knows skip their value.
-        foreach (string options in (string[])["-Login", "-l", "-ConfigurationName x", "-wd sub", "-SettingsFile s.json", "-NoProfileLoadTime", "-Login -File",
-            "-ExecutionPolicy:Bypass"])
+        foreach (string options in (string[])["-Login", "-l", "-ConfigurationName x", "-wd sub", "-SettingsFile s.json", "-NoProfileLoadTime", "-Login -File"])
         {
             Assert.True(Missing("pwsh " + options + " " + dot + "a.ps1") is ["a.ps1"], options);
         }
@@ -151,7 +150,10 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Empty(Missing("pwsh -Version 5.1 -Command x"));
         Assert.Empty(Missing("pwsh -cwa x"));
         Assert.Empty(Missing("pwsh -CommandWithArgs x"));
-        Assert.Empty(Missing("pwsh -Command:x"));
+        // pwsh reads no switch in a colon form (2026-12-14, review #3, probed on 7.7.1): the colon word is its script file, so what follows is
+        // that script's argument, never run; on Windows no such file can be, on a Mac it is a path (PwshsColonWord_IsItsScript_AndIsRead).
+        Assert.DoesNotContain("a.ps1", Missing("pwsh -ExecutionPolicy:Bypass " + dot + "a.ps1"));
+        Assert.DoesNotContain("x", Missing("pwsh -Command:x"));
 
         // pwsh's switches as pwsh matches them (2026-12-13, review #1): any start at least the switch's shortest, a /, -- or Unicode dash before it,
         // the value stepped over; a word that names no switch is the script.
@@ -215,11 +217,42 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Equal(["dbtool"], Read("echo $(./dbtool)"));
     }
 
+    /// <summary>
+    /// The missing-script refusal reads only the substitutions the shell runs (2026-12-14, review #8): one in single quotes, escaped, or (PowerShell)
+    /// a backtick span is text, so a commit message naming a script isn't refused; a live one still is.
+    /// </summary>
+    [Fact]
+    public void AMissingScript_InAQuotedOrEscapedSubstitution_IsNoScriptTheLineRuns()
+    {
+        Assert.Empty(SqlitePolice.MissingScripts("git commit -m 'run $(./setup.sh) first'", _root, _root, ShellKind.Bash));
+        Assert.Empty(SqlitePolice.MissingScripts("echo \\$(./setup.sh)", _root, _root, ShellKind.Bash));
+        Assert.Empty(SqlitePolice.MissingScripts("git commit -m 'run $(./setup.sh) first'", _root, _root, ShellKind.PowerShell));
+        Assert.Empty(SqlitePolice.MissingScripts("git commit -m \"see `./run.sh` notes\"", _root, _root, ShellKind.PowerShell));
+        Assert.Empty(SqlitePolice.MissingScripts("echo \"`$(./setup.sh)\"", _root, _root, ShellKind.PowerShell));
+
+        Assert.Equal(["setup.sh"], SqlitePolice.MissingScripts("git commit -m \"run $(./setup.sh) first\"", _root, _root, ShellKind.Bash));
+        Assert.Equal(["setup.sh"], SqlitePolice.MissingScripts("git commit -m \"run $(./setup.sh) first\"", _root, _root, ShellKind.PowerShell));
+        Assert.Equal(["run.sh"], SqlitePolice.MissingScripts("git commit -m \"see `./run.sh` notes\"", _root, _root, ShellKind.Bash));
+    }
+
+    /// <summary>pwsh's colon word is its script file (2026-12-14, review #3, probed on pwsh 7.7.1); a Mac can hold <c>-File:./w.ps1</c> as a path.</summary>
+    [UnixFact]
+    public void PwshsColonWord_IsItsScript_AndIsRead()
+    {
+        string folder = Path.Combine(_root, "-File:.");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "w.ps1"), "x");
+
+        Assert.Equal(["w.ps1"], SqlitePolice.ScriptFiles("pwsh -NoProfile -File:./w.ps1", _root, _root).Select(s => s.Name));
+        Assert.Empty(SqlitePolice.MissingScripts("pwsh -NoProfile -File:./w.ps1", _root, _root, ShellKind.Bash));
+        Assert.Equal(["v.ps1"], SqlitePolice.MissingScripts("pwsh -File:./v.ps1", _root, _root, ShellKind.Bash));
+    }
+
     /// <summary>A rooted script after pwsh is its script, not a <c>/</c> switch (2026-12-13, review #1): pwsh runs <c>/tmp/x.ps1</c>.</summary>
     [UnixFact]
     public void ARootedScript_AfterPwsh_IsTheScript()
     {
-        Assert.Equal(["db.ps1"], SqlitePolice.MissingScripts("pwsh " + Path.Combine(_root, "db.ps1"), _root, _root));
+        Assert.Equal(["db.ps1"], SqlitePolice.MissingScripts("pwsh " + Path.Combine(_root, "db.ps1"), _root, _root, ShellKind.Bash));
     }
 
     /// <summary>pwsh's switches as its own parser matches them (2026-12-13, review #1): the first in its order a word starts, at least that switch's shortest.</summary>

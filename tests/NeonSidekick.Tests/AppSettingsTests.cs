@@ -1,6 +1,7 @@
 using System.Text.Json;
 using NeonSidekick.App;
 using NeonSidekick.Files;
+using NeonSidekick.Images;
 using NeonSidekick.Settings;
 using NeonSidekick.UI;
 
@@ -9,6 +10,32 @@ namespace NeonSidekick.Tests;
 public class AppSettingsTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));
+
+    /// <summary>
+    /// A retired picture-folder setting that named another folder is said once at the load (2026-12-14, review #11), the file written back
+    /// without it; the fixed name, or no key, says nothing.
+    /// </summary>
+    [Fact]
+    public void ARetiredPictureFolder_ElsewhereIsSaidOnce()
+    {
+        string file = Profiles.ProfileFile(_dir, Profiles.DefaultName);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, """{ "CameraOutputFolder": "photos", "ScreenOutputFolder": "screen", "PastedImagesFolder": "" }""");
+
+        using (var settings = new AppSettings(_dir))
+        {
+            Assert.Equal(
+                [ImageText.RetiredPictureFolder(Profiles.DefaultName, ImageText.RetiredCameraWhat, "photos", "camera"),
+                 ImageText.RetiredPictureFolder(Profiles.DefaultName, ImageText.RetiredPastedWhat, "", "pasted")],
+                settings.TakeUpgradeNotices());
+        }
+
+        Assert.DoesNotContain("CameraOutputFolder", File.ReadAllText(file), StringComparison.Ordinal);
+        using var again = new AppSettings(_dir);
+        Assert.Empty(again.TakeUpgradeNotices());
+        Assert.Empty(PictureFoldersRetired.Notices("not json", "p"));
+        Assert.Contains("the images folder itself", ImageText.RetiredPictureFolder("p", ImageText.RetiredPastedWhat, "", "pasted"), StringComparison.Ordinal);
+    }
 
     public void Dispose()
     {

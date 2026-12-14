@@ -96,6 +96,45 @@ public partial class ChatScreenTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(ImagesFolder(AppSettingsData.PastedFolderName)));
     }
 
+    /// <summary>
+    /// The bin that wasn't there after all asks again, for good (2026-12-14, review #20): a picture marked a favorite while that second question
+    /// waited is spared, as after the first.
+    /// </summary>
+    [Fact]
+    public async Task ImgClear_TheNoBinRetry_SparesAFavoriteMarkedWhileItAsked()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        string folder = ImagesFolder(AppSettingsData.PastedFolderName);
+        Directory.CreateDirectory(folder);
+        string a = Path.Combine(folder, "a.png");
+        string b = Path.Combine(folder, "b.png");
+        File.WriteAllBytes(a, [1]);
+        File.WriteAllBytes(b, [2]);
+        bool marked = false;
+        _recycleBin = new FakeRecycleBin
+        {
+            AnswerFor = path =>
+            {
+                if (!marked)
+                {
+                    marked = true;   // the user marks b.png while the app asks again
+                    Assert.Equal(FavoriteOutcome.Done, new PictureFavorites(_settings.ProfileDirectory).Add(b, null, out _));
+                }
+
+                return new RecycleResult(RecycleOutcome.NoBin);
+            },
+        };
+        PushLine("/imgclear");
+        PickYes();
+        PickYes();
+        PushLine("/exit");
+
+        await RunAsync();
+
+        Assert.True(File.Exists(b));
+        Assert.False(File.Exists(a));
+    }
+
     [Fact]
     public void ImgClear_Words_ArePinned_AndFit()
     {

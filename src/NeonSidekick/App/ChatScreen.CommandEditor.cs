@@ -41,7 +41,9 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task<bool> ConfirmCommandAsync(CommandProposal proposal, CancellationToken turnToken)
     {
-        if (!_pane.Enabled)
+        // An unattended Ralph pass asks nobody (2026-12-14, review #6): PlanTools.ConfirmingTools withholds the tool, and this is the backstop,
+        // as AllowMcpAsync's, so no pane waits with nobody there.
+        if (!_pane.Enabled || RalphAsksBarred())
         {
             return false;
         }

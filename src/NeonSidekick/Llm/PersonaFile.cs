@@ -168,22 +168,10 @@ public sealed class PersonaFile : PromptFile
     public static string TerminalArguments(string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-        var quoted = new System.Text.StringBuilder("-w new -d \"");
-        int backslashes = 0;
-        foreach (char c in folder.Replace(";", "\\;", StringComparison.Ordinal))
-        {
-            if (c == '\\')
-            {
-                backslashes++;
-                continue;
-            }
-
-            // A quote cannot be in a Windows path; a backslash run before anything else stays as it is.
-            quoted.Append('\\', backslashes).Append(c);
-            backslashes = 0;
-        }
-
-        return quoted.Append('\\', backslashes * 2).Append('"').ToString();
+        // A quote cannot be in a Windows path; a backslash run before anything else stays as it is, the closing one doubled (App.DraftFile.ArgvTail,
+        // shared with the editor's cmd line since 2026-12-14, review #17).
+        string escaped = folder.Replace(";", "\\;", StringComparison.Ordinal);
+        return "-w new -d \"" + escaped + App.DraftFile.ArgvTail(escaped) + "\"";
     }
 
     /// <summary>

@@ -44,9 +44,11 @@ public static class ShellLaunchers
     /// </summary>
     /// <para>
     /// Since 2026-12-11 (review #26) by <paramref name="runner"/> when it is known: PowerShell's switches as it matches them, a start or an alias
-    /// (<c>-Comm</c>, <c>-ec</c>), and perl's <c>-E</c>. Since 2026-12-13 (review #2) PowerShell's switch is judged by its name before any colon, and
-    /// only <c>-Command</c>, <c>-EncodedCommand</c> and pwsh's <c>-CommandWithArgs</c> (<c>-cwa</c>) are inline: an unknown switch (<c>-Login</c>,
-    /// <c>-NoProfileLoadTime</c>) is a plain flag, so the search goes on to the script after it (<c>pwsh -Login ./w.ps1</c> ran a file no police read).
+    /// (<c>-Comm</c>, <c>-ec</c>), and perl's <c>-E</c>. Since 2026-12-13 (review #2) only <c>-Command</c>, <c>-EncodedCommand</c> and pwsh's
+    /// <c>-CommandWithArgs</c> (<c>-cwa</c>) are inline: an unknown switch (<c>-Login</c>, <c>-NoProfileLoadTime</c>) is a plain flag, so the search
+    /// goes on to the script after it (<c>pwsh -Login ./w.ps1</c> ran a file no police read). A word with a colon is judged here by its name before
+    /// the colon, but pwsh itself reads no switch in that form (2026-12-14, review #3, probed on 7.7.1): the whole word is its script file, which the
+    /// police take first (<see cref="IsPowerShellColonScript"/>).
     /// </para>
     public static bool IsInlineOption(string option, string? runner = null) => Runner(runner) switch
     {
@@ -72,6 +74,18 @@ public static class ShellLaunchers
     /// review #1): for PowerShell any dash word (an unknown one a plain flag, so the word after it is still read) and a <c>/</c> word only when it
     /// names a switch (pwsh runs <c>/tmp/x.ps1</c> as its script); for every other runner a dash word or a two-character <c>/x</c>.
     /// </summary>
+    /// <summary>
+    /// Whether <paramref name="word"/> is what PowerShell runs as its script though it looks like a switch (2026-12-14, review #3, probed on pwsh
+    /// 7.7.1): pwsh reads no switch in a colon form (<c>-File:./w.ps1</c>, <c>-Command:x</c>, <c>-ExecutionPolicy:Bypass</c> all answer "not
+    /// recognized as the name of a script file"), so the whole word is its script file, on a Mac a real relative path (<c>-File:.</c>, a folder).
+    /// The police read it as one, before any option rule.
+    /// </summary>
+    public static bool IsPowerShellColonScript(string word, string? runner)
+    {
+        ArgumentNullException.ThrowIfNull(word);
+        return Runner(runner) is "powershell" or "pwsh" && word.Length > 1 && IsDash(word[0]) && word.Contains(':', StringComparison.Ordinal);
+    }
+
     public static bool IsOptionWord(string word, string? runner)
     {
         ArgumentNullException.ThrowIfNull(word);
@@ -126,7 +140,8 @@ public static class ShellLaunchers
 
     /// <summary>
     /// The pwsh switch <paramref name="word"/> names, as pwsh matches it (2026-12-13, review #1): a leading <c>-</c>, <c>/</c> or Unicode dash and one
-    /// more dash taken off (<c>--wd</c>, <c>–wd</c>), the name before any colon, the first switch in <see cref="PwshSwitches"/> it starts at least that
+    /// more dash taken off (<c>--wd</c>, <c>–wd</c>), the name before any colon (pwsh runs a colon word as its script instead, 2026-12-14, review #3:
+    /// <see cref="IsPowerShellColonScript"/>), the first switch in <see cref="PwshSwitches"/> it starts at least that
     /// switch's shortest form, an alias as the switch it names. Null for a word that names none (<c>/tmp/x.ps1</c>, <c>-Bogus</c>).
     /// </summary>
     public static string? PowerShellSwitchName(string word) => PowerShellSwitchEntry(word) is { } entry
@@ -171,8 +186,9 @@ public static class ShellLaunchers
 
     private static PwshKind? PowerShellSwitchKind(string word) => PowerShellSwitchEntry(word)?.Kind;
 
-    // pwsh's dashes: '-' and the en, em and horizontal-bar dashes (its CharExtensions.IsDash).
-    private static bool IsDash(char c) => c is '-' or '–' or '—' or '―';
+    // pwsh's dashes: '-' and the en, em and horizontal-bar dashes (its CharExtensions.IsDash). Internal since 2026-12-14 (review #23): the
+    // approval's nested-shell reader (CommandPrefix) reads a switch by the same dashes.
+    internal static bool IsDash(char c) => c is '-' or '–' or '—' or '―';
 
     // A PowerShell switch that runs the words after it as code: by its name before any colon (-Command:… too), a start or an alias.
     private static bool PowerShellInline(string option)

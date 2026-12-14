@@ -21,11 +21,14 @@ public static class CodeEditorFinder
             ? [Path.Combine(localAppData, "Programs", WindowsFolder, WindowsExe), Path.Combine(programFiles, WindowsFolder, WindowsExe)]
             : ["/Applications/" + MacApp, Path.Combine(home, "Applications", MacApp)];
 
-    /// <summary>The first candidate <paramref name="exists"/> says is there, else null.</summary>
+    /// <summary>
+    /// The first candidate <paramref name="exists"/> says is there, else null. Only a rooted one (2026-12-14, review #15): a known folder the system
+    /// can't name comes back empty, and <c>Programs\Microsoft VS Code\Code.exe</c> would be looked up, and started, in the current folder.
+    /// </summary>
     public static string? Find(bool windows, Func<string, bool> exists, string localAppData, string programFiles, string home)
     {
         ArgumentNullException.ThrowIfNull(exists);
-        return Candidates(windows, localAppData, programFiles, home).FirstOrDefault(exists);
+        return Candidates(windows, localAppData, programFiles, home).Where(Path.IsPathRooted).FirstOrDefault(exists);
     }
 
     /// <summary>VS Code on this machine (a program on Windows, an app bundle, a folder, on a Mac), else null.</summary>

@@ -59,6 +59,11 @@ public class DraftFileTests : IDisposable
             DraftFile.CommandLine("\"C:\\Program Files\\Npp\\notepad++.exe\" -multiInst", @"C:\Users\me\AppData\Local\Temp\neon-draft-1.txt"));
         Assert.Throws<ArgumentException>(() => DraftFile.CommandLine("", @"C:\t\x.txt"));
         Assert.Throws<ArgumentException>(() => DraftFile.CommandLine("code", ""));
+
+        // A folder ending in a backslash keeps it by the argv rules (2026-12-14, review #17: /code at D:\ handed the editor D:").
+        Assert.Equal("/s /c \"code \"D:\\\\\"\"", DraftFile.CommandLine("code", @"D:\"));
+        Assert.Equal("", DraftFile.ArgvTail(@"C:\t\x.txt"));
+        Assert.Equal(@"\\", DraftFile.ArgvTail(@"D:\a\\"));
     }
 
     [Theory]

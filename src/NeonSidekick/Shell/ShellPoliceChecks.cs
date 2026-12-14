@@ -197,7 +197,8 @@ public static partial class ShellPoliceChecks
         }
 
         scripts ??= new Lazy<IReadOnlyList<(string Name, string Text)>>(() => SqlitePolice.ScriptFiles(command, workdir, files.Root));
-        if (!missingScriptsPass && SqlitePolice.MissingScripts(command, workdir, files.Root) is [var missing, ..])
+        ShellKinds.TryParse(request.Kind, out var shell);   // the line's own shell reads its substitutions (2026-12-14, review #8)
+        if (!missingScriptsPass && SqlitePolice.MissingScripts(command, workdir, files.Root, shell) is [var missing, ..])
         {
             DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptMissingLogLine(request, missing));
             return new ShellPoliceRefusal(ShellText.ScriptMissing(missing), null);

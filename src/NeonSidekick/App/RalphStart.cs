@@ -24,7 +24,7 @@ internal interface IRalphStartHost
     string? Refusal(string command, ShellKind shell, out bool off);
 
     /// <summary>The first script <paramref name="command"/> runs that isn't there yet (<see cref="RalphVerifier.MissingScript"/>); null when none.</summary>
-    string? MissingScript(string command);
+    string? MissingScript(string command, ShellKind shell);
 
     /// <summary>A baseline check run (the refusal asked again: <see cref="RalphCheckKind.Refused"/>, said already); null when it could not run.</summary>
     Task<RalphCheckResult?> CheckAsync(string command, ShellKind shell, string label, CancellationToken cancellationToken);
@@ -126,7 +126,7 @@ internal static class RalphStart
         foreach (string command in new[] { stepCheck, final }.OfType<string>().Where(c => c.Length > 0).Distinct(StringComparer.Ordinal))
         {
             // A check whose script isn't there yet is skipped, whatever the police: the plan writes it, so it can't pass before a step.
-            if (host.MissingScript(command) is { } missing)
+            if (host.MissingScript(command, shell) is { } missing)
             {
                 await NotThereAsync(host, command, missing, shell).ConfigureAwait(false);
                 continue;

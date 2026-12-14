@@ -473,19 +473,21 @@ public static partial class HfSearch
     }
 
     /// <summary>
-    /// What the search sends as <c>search=</c>: the plain words, else the first drafter kind asked for (2026-12-13, review #6), else nothing.
+    /// What the search sends as <c>search=</c>: the plain words, then (<paramref name="byKind"/>) the first drafter kind asked for (2026-12-13,
+    /// review #6; beside plain words since 2026-12-14, review #26: <c>/hf qwen3 mtp</c> asked only for <c>qwen3</c>'s top 100 and missed the rest).
     /// </summary>
     private static string ServerWords(HfQuery query, bool byKind = true) =>
-        query.Words.Count > 0 ? string.Join(' ', query.Words) : byKind && query.DraftKinds.Count > 0 ? query.DraftKinds[0] : "";
+        string.Join(' ', query.Words.Concat(query.DraftKinds.Take(byKind ? 1 : 0)));
 
     /// <summary>
-    /// Whether a search sends a drafter kind as its words (no plain words, a kind asked for): then <see cref="HfHub.SearchAsync"/> also asks
-    /// without it (2026-12-13, review #6: a repo whose drafter sits in a folder, its id with no kind word, was never fetched).
+    /// Whether a search sends a drafter kind among its words (a kind asked for): then <see cref="HfHub.SearchAsync"/> also asks without it
+    /// (2026-12-13, review #6: a repo whose drafter sits in a folder, its id with no kind word, was never fetched), plain words or none (2026-12-14,
+    /// review #26).
     /// </summary>
     public static bool SearchesByKind(HfQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return query.Words.Count == 0 && query.DraftKinds.Count > 0;
+        return query.DraftKinds.Count > 0;
     }
 
     /// <summary>

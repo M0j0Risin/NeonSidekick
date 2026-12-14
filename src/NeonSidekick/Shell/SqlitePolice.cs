@@ -318,6 +318,15 @@ public static partial class SqlitePolice
                 continue;
             }
 
+            if (afterInterpreter && ShellLaunchers.IsPowerShellColonScript(word, runner))
+            {
+                // pwsh's colon word is its script file (2026-12-14, review #3): read it, as pwsh would run it.
+                afterInterpreter = false;
+                atStart = breaks;
+                yield return word;
+                continue;
+            }
+
             if (afterInterpreter && ShellLaunchers.IsOptionWord(word, runner))
             {
                 // An interpreter option: an inline command or a module ends the search (2026-10-22, the shell-review fixes: `bash -c echo hi`
@@ -402,18 +411,42 @@ public static partial class SqlitePolice
     /// PowerShell runner's options as pwsh reads them (<see cref="ShellLaunchers.IsOptionWord"/>: <c>/wd</c>, <c>–wd</c>).
     /// </para>
     /// </summary>
-    public static IReadOnlyList<string> MissingScripts(string command, string workdir, string root)
+    /// <para>
+    /// Since 2026-12-14 (review #8) the substitutions are the ones <paramref name="shell"/> would run, read with its quotes and escapes
+    /// (<see cref="CommandPrefix.SubstitutionBodies"/>): <c>git commit -m 'run $(./setup.sh) first'</c> names a script it never runs, so it is not
+    /// refused for a missing one. Only this refusal reads them so; the police's reading of scripts (<see cref="ScriptFiles"/>) still takes every
+    /// span, reading more being the safe side there.
+    /// </para>
+    public static IReadOnlyList<string> MissingScripts(string command, string workdir, string root, ShellKind shell)
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(workdir);
         ArgumentNullException.ThrowIfNull(root);
         var missing = new List<string>();
-        foreach (string text in WithSubstitutions(command))
+        foreach (string text in RunSubstitutions(command, shell, 0))
         {
             MissingScriptsOf(text, workdir, root, missing);
         }
 
         return missing.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    // The line, then the body of each substitution the shell runs, nested ones too, to the prefix reader's depth (review #8).
+    private static IEnumerable<string> RunSubstitutions(string command, ShellKind shell, int depth)
+    {
+        yield return command;
+        if (depth >= CommandPrefix.MaxDepth)
+        {
+            yield break;
+        }
+
+        foreach (string inner in CommandPrefix.SubstitutionBodies(command, shell))
+        {
+            foreach (string text in RunSubstitutions(inner, shell, depth + 1))
+            {
+                yield return text;
+            }
+        }
     }
 
     private static void MissingScriptsOf(string command, string workdir, string root, List<string> missing)
@@ -487,7 +520,8 @@ public static partial class SqlitePolice
 
             bool starts = atStart || opener;
             bool flag = word.StartsWith('-') || (word.StartsWith('/') && word.Length == 2);
-            bool option = afterInterpreter ? ShellLaunchers.IsOptionWord(word, runner) : flag;   // the runner's own options (review #1)
+            // The runner's own options (review #1); pwsh's colon word is its script, not one (2026-12-14, review #3).
+            bool option = afterInterpreter ? !ShellLaunchers.IsPowerShellColonScript(word, runner) && ShellLaunchers.IsOptionWord(word, runner) : flag;
             if (afterInterpreter && option)
             {
                 // An interpreter's option (2026-12-10, review #15: bash -x ./a.sh ran unread): inline code or a module ends the search, a

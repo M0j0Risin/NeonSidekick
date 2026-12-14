@@ -120,7 +120,7 @@ public sealed class RalphVerifierTests : IDisposable
         // 2026-10-24, the user's report: a plan whose step writes the script its check runs was refused before it started.
         var files = new WorkingDirectory(() => _dir, new ManualTimeProvider());
         var settings = new AppSettingsData { ShellCommandPolicy = "yolo", ShellPolice = true };
-        Assert.Equal("hello.py", RalphVerifier.MissingScript("python hello.py --test", files));
+        Assert.Equal("hello.py", RalphVerifier.MissingScript("python hello.py --test", Shell, files));
         Assert.NotNull(RalphVerifier.Refusal("python hello.py --test", Shell, _dir, files, settings, _interpreters.Locate, out _));
         Assert.Null(RalphVerifier.Refusal("python hello.py --test", Shell, _dir, files, settings, _interpreters.Locate, out _, missingScriptsPass: true));
 
@@ -131,9 +131,9 @@ public sealed class RalphVerifierTests : IDisposable
         // The police off: the line runs (and fails) as before; the policy off: the caller's refusal says so; the script there: nothing to say.
         Assert.Null(RalphVerifier.NotThereYet("python hello.py --test", Shell, files, new AppSettingsData { ShellCommandPolicy = "yolo", ShellPolice = false }));
         Assert.Null(RalphVerifier.NotThereYet("python hello.py --test", Shell, files, new AppSettingsData { ShellCommandPolicy = "off", ShellPolice = true }));
-        Assert.Equal("hello.py", RalphVerifier.MissingScript("python hello.py --test", files));
+        Assert.Equal("hello.py", RalphVerifier.MissingScript("python hello.py --test", Shell, files));
         File.WriteAllText(Path.Combine(_dir, "hello.py"), "print('hi')");
-        Assert.Null(RalphVerifier.MissingScript("python hello.py --test", files));
+        Assert.Null(RalphVerifier.MissingScript("python hello.py --test", Shell, files));
         Assert.Null(RalphVerifier.NotThereYet("python hello.py --test", Shell, files, settings));
     }
 

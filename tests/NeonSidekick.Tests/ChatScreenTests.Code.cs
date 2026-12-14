@@ -109,15 +109,21 @@ public partial class ChatScreenTests
     [Fact]
     public void CodeEditorFinder_TheUserInstallFirst_ThenTheSystems_AndTheMacPair()
     {
-        string local = Path.Combine("L", "AppData", "Local");
-        string program = Path.Combine("P", "Program Files");
+        string local = Path.Combine(Path.GetFullPath("L"), "AppData", "Local");   // rooted, as the system's known folders are
+        string program = Path.Combine(Path.GetFullPath("P"), "Program Files");
+        string home = Path.GetFullPath("H");
         string user = Path.Combine(local, "Programs", CodeEditorFinder.WindowsFolder, CodeEditorFinder.WindowsExe);
         string system = Path.Combine(program, CodeEditorFinder.WindowsFolder, CodeEditorFinder.WindowsExe);
-        Assert.Equal(user, CodeEditorFinder.Find(true, _ => true, local, program, "H"));
-        Assert.Equal(system, CodeEditorFinder.Find(true, p => p == system, local, program, "H"));
-        Assert.Null(CodeEditorFinder.Find(true, _ => false, local, program, "H"));
-        Assert.Equal("/Applications/Visual Studio Code.app", CodeEditorFinder.Find(false, _ => true, local, program, "H"));
-        Assert.Equal(Path.Combine("H", "Applications", CodeEditorFinder.MacApp), CodeEditorFinder.Find(false, p => p.StartsWith('H'), local, program, "H"));
+        Assert.Equal(user, CodeEditorFinder.Find(true, _ => true, local, program, home));
+        Assert.Equal(system, CodeEditorFinder.Find(true, p => p == system, local, program, home));
+        Assert.Null(CodeEditorFinder.Find(true, _ => false, local, program, home));
+        Assert.Equal("/Applications/Visual Studio Code.app", CodeEditorFinder.Find(false, _ => true, local, program, home));
+        Assert.Equal(Path.Combine(home, "Applications", CodeEditorFinder.MacApp), CodeEditorFinder.Find(false, p => p.StartsWith(home, StringComparison.Ordinal), local, program, home));
+
+        // A known folder the system can't name is empty: its candidate is relative, never looked up in the current folder (2026-12-14, review #15).
+        Assert.Null(CodeEditorFinder.Find(true, _ => true, "", "", ""));
+        Assert.Equal("/Applications/Visual Studio Code.app", CodeEditorFinder.Find(false, _ => true, "", "", ""));
+        Assert.Null(CodeEditorFinder.Find(false, p => !p.StartsWith('/'), "", "", ""));
     }
 
     [Fact]

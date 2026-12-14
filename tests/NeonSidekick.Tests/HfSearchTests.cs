@@ -178,6 +178,16 @@ public sealed class HfSearchTests
         Assert.False(HfSearch.QuantMarked(HfSearch.Parse("Q5"), quant));
     }
 
+    /// <summary>A drafter kind beside plain words goes to the server with them, and the search asks again without it (2026-12-14, review #26).</summary>
+    [Fact]
+    public void ServerQuery_AKindBesidePlainWords_IsSent_AndTheUnnarrowedAskLeavesItOut()
+    {
+        var query = HfSearch.Parse("qwen3 mtp");
+        Assert.Contains("search=qwen3%20mtp&", HfSearch.ServerQuery(query, "trendingScore", ggufOnly: true).AbsoluteUri);
+        Assert.Contains("search=qwen3&", HfSearch.ServerQuery(query, "trendingScore", ggufOnly: true, byKind: false).AbsoluteUri);
+        Assert.NotEqual(HfSearch.ServerKey(query), HfSearch.ServerKey(HfSearch.Parse("qwen3 dflash")));
+    }
+
     [Fact]
     public void ServerQuery_SendsPlainIntegers_For500m()
     {
@@ -341,7 +351,8 @@ public sealed class HfSearchTests
     /// <summary>
     /// The drafter kinds (2026-12-12, the user's ask: DFlash as opposed to MTP): each word keeps repos with that kind's file or the kind as a
     /// word of the name; <c>mtp</c> keeps built-in heads and an <c>MTP/</c> folder; several need all; <c>-dflash</c> leaves them out;
-    /// <c>"dflash"</c> stays an id word; none is sent to the server.
+    /// <c>"dflash"</c> stays an id word; the first kind goes to the server with the words (2026-12-13, review #6, alone; 2026-12-14, review #26,
+    /// beside plain words), the search asking again without it.
     /// </summary>
     [Fact]
     public void DraftKinds_FilterByTheDraftersKind_LocallyOnly()
@@ -385,8 +396,9 @@ public sealed class HfSearchTests
         Assert.Empty(quoted.DraftKinds);
 
         Assert.True(dflash.AppliesLocally);
-        Assert.Equal(HfSearch.ServerKey(HfSearch.Parse("qwen drafter")), HfSearch.ServerKey(HfSearch.Parse("qwen dflash")));
-        Assert.DoesNotContain("dflash", HfSearch.ServerQuery(HfSearch.Parse("qwen dflash"), "downloads", true).AbsoluteUri);
+        Assert.NotEqual(HfSearch.ServerKey(HfSearch.Parse("qwen drafter")), HfSearch.ServerKey(HfSearch.Parse("qwen dflash")));
+        Assert.Contains("search=qwen%20dflash", HfSearch.ServerQuery(HfSearch.Parse("qwen dflash"), "downloads", true).AbsoluteUri, StringComparison.Ordinal);
+        Assert.DoesNotContain("dflash", HfSearch.ServerQuery(HfSearch.Parse("qwen dflash"), "downloads", true, byKind: false).AbsoluteUri);
         Assert.Equal("words qwen · ⚡ dflash · not mtp", HfSearch.Reading(HfSearch.Parse("qwen dflash -mtp")));
 
         // A kind alone is sent as the search (2026-12-13, review #6): the 50 most downloaded repos filtered by it gave nothing; -dflash isn't.

@@ -113,11 +113,12 @@ public sealed class RalphVerifier : IRalphVerifier
     }
 
     /// <summary>The first script <paramref name="command"/> runs that isn't in the working directory yet (<see cref="SqlitePolice.MissingScripts"/>), whatever the police; null when none.</summary>
-    public static string? MissingScript(string command, WorkingDirectory files)
+    /// <remarks><paramref name="shell"/> (2026-12-14, review #8): the shell the check runs in reads its substitutions, quotes and escapes kept.</remarks>
+    public static string? MissingScript(string command, ShellKind shell, WorkingDirectory files)
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(files);
-        return SqlitePolice.MissingScripts(command, files.Root, files.Root) is [var name, ..] ? name : null;
+        return SqlitePolice.MissingScripts(command, files.Root, files.Root, shell) is [var name, ..] ? name : null;
     }
 
     /// <summary>
@@ -131,7 +132,7 @@ public sealed class RalphVerifier : IRalphVerifier
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(effective);
-        if (!effective.ShellPolice || CommandPolicy.Resolve(effective) == CommandPolicyMode.Off || MissingScript(command, files) is not { } name)
+        if (!effective.ShellPolice || CommandPolicy.Resolve(effective) == CommandPolicyMode.Off || MissingScript(command, shell, files) is not { } name)
         {
             return null;
         }

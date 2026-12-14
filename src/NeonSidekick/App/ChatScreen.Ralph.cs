@@ -912,7 +912,7 @@ internal sealed partial class ChatScreen
         public string? Refusal(string command, ShellKind shell, out bool off) =>
             RalphVerifier.Refusal(command, shell, files.Root, files, effective, screen._interpreters.Locate, out off, missingScriptsPass: true);
 
-        public string? MissingScript(string command) => RalphVerifier.MissingScript(command, files);
+        public string? MissingScript(string command, ShellKind shell) => RalphVerifier.MissingScript(command, shell, files);
 
         public Task<RalphCheckResult?> CheckAsync(string command, ShellKind shell, string label, CancellationToken cancellationToken) =>
             screen.RunRalphCheckAsync(files, command, shell, effective, label, cancellationToken);

@@ -344,6 +344,20 @@ public sealed class CustomCommandEditorTests : IDisposable
         Assert.Equal(CustomCommandText.EditFoundTimes(2), why);
     }
 
+    [Fact]
+    public void BodySpliced_ABodyOpeningWithAFence_GetsAnEmptyBlockFirst_AndABlockDescriptionKeepsItsClosingBlank()   // review #12, #2 (2026-12-14)
+    {
+        string spliced = CustomCommandEditor.BodySpliced("Old.\n", null, "---\nReview the diff.\n---\nmore")!;
+        Assert.Equal("---\n---\n---\nReview the diff.\n---\nmore\n", spliced);
+        var read = CustomCommandFile.Read(spliced);
+        Assert.Null(read.FrontmatterWarning);
+        Assert.StartsWith("---\nReview the diff.", read.Body, StringComparison.Ordinal);
+        Assert.Equal("Body.\n", CustomCommandEditor.BodySpliced("Old.\n", null, "Body."));   // no fence: still bare
+
+        Assert.Equal("---\ndescription: New\n\nmodel: opus\n---\nB\n",
+            CustomCommandEditor.BodySpliced("---\ndescription: |\n  long\n  text\n\nmodel: opus\n---\nB\n", "New", null));
+    }
+
     // ── The argument editor's splice (2026-12-12, the user's ask) ──────────
 
     private static readonly IReadOnlyList<CommandArgument> SubjectStyle = [new("subject", Required: true, Kind: ArgumentKind.Quoted), new("style", Kind: ArgumentKind.Quoted)];

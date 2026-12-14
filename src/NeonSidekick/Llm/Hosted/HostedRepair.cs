@@ -454,6 +454,13 @@ public sealed class HostedRepairStream : Stream
                 sofar = (NameOf(call), new StringBuilder());
                 _streamed[assigned] = sofar;
             }
+            else if (sofar.Name is null && NameOf(call) is { } lateName)
+            {
+                // A name that comes after the call's first chunk is its name (2026-12-14, review #10): kept null, the same name said again
+                // later read as another tool and split one call in two, the second run with {}.
+                sofar = (lateName, sofar.Args);
+                _streamed[assigned] = sofar;
+            }
 
             if (call["function"] is JsonObject function && function["arguments"] is JsonValue args && args.TryGetValue(out string? argumentText) && argumentText.Length > 0)
             {
@@ -476,6 +483,15 @@ public sealed class HostedRepairStream : Stream
     /// </summary>
     private bool OpensAnother(JsonObject call, int known)
     {
+        // A different tool's name at the index opens another call even before the known one has arguments (2026-12-14, review #21: get_time
+        // with "" then read_file with its arguments merged into one call, the wrong tool run with the other's arguments). A call's name never
+        // changes; the same name said again still continues it.
+        if (_streamed.TryGetValue(known, out var named) && named.Name is { } namedAs && NameOf(call) is { } deltaName
+            && !string.Equals(namedAs, deltaName, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
         if (!_calls[known].HasArgs || !_streamed.TryGetValue(known, out var streamed) || call["function"] is not JsonObject function)
         {
             return false;

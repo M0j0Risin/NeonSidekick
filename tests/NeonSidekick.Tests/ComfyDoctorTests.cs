@@ -232,6 +232,15 @@ public sealed class ComfyDoctorTests : IDisposable
         Assert.Null(ComfyText.ServerStats("[]").Version);
         Assert.Equal("ComfyUI 0.3.40 · Python 3.12.1 · cuda:0 A (0.5 of 1.0 GB VRAM free) · cpu", ComfyText.Stats("{\"system\":{\"comfyui_version\":\"0.3.40\",\"python_version\":\"3.12.1 (main)\"},\"devices\":[{\"name\":\"cuda:0 A\",\"vram_total\":1073741824,\"vram_free\":536870912},{\"name\":\"cpu\"}]}"));
         Assert.Equal("ComfyUI answered", ComfyText.Stats("junk"));
+
+        // A VRAM figure that isn't a number reads as none, never a throw (2026-12-14, review #4); the versions come out one clean line (review #19).
+        var odd = ComfyText.ServerStats("{\"system\":{\"comfyui_version\":\"0.3\\n\\u001b[2Jx\",\"python_version\":\"3.12\\n(main)\"},"
+            + "\"devices\":[{\"name\":\"cuda:0 A\",\"vram_total\":null,\"vram_free\":\"8G\"}]}");
+        Assert.Equal((0d, 0d), (odd.Devices[0].Total, odd.Devices[0].Free));
+        Assert.DoesNotContain('\n', odd.Version!);
+        Assert.DoesNotContain('\u001b', odd.Version!);
+        Assert.Equal("3.12", odd.Python);
+        Assert.Null(ComfyText.ServerStats("{\"system\":{}}").Version);
     }
 
     [Fact]
@@ -256,6 +265,15 @@ public sealed class ComfyDoctorTests : IDisposable
 
         Assert.Equal((2, 15L), ComfyDoctor.CountPictures(_dir, CancellationToken.None));
         Assert.Null(ComfyDoctor.CountPictures(Path.Combine(_dir, "missing"), CancellationToken.None));
+
+        // A walk that fails part-way (the folder gone mid-walk) is none, never a throw (2026-12-14, review #22).
+        static IEnumerable<FileInfo> Failing(string folder)
+        {
+            yield return new FileInfo(Path.Combine(folder, "a.png"));
+            throw new DirectoryNotFoundException("gone");
+        }
+
+        Assert.Null(ComfyDoctor.CountPictures(_dir, CancellationToken.None, Failing));
     }
 
     [Fact]

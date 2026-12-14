@@ -134,6 +134,14 @@ internal sealed partial class ChatScreen
                     break;
                 }
 
+                // A picture marked while this second question waited is spared too (2026-12-14, review #20), as after the first: these deletes
+                // are for good. Unreadable favorites stop here, the done ones reported.
+                if (!SpareFavoritesAll(pending, [], out int again))
+                {
+                    break;
+                }
+
+                spared += again;
                 continue;
             }
 

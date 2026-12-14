@@ -11,6 +11,27 @@ namespace NeonSidekick.Images;
 /// </summary>
 public static class ImageText
 {
+    // ── The retired picture-folder settings (2026-12-14, review #11 of 5a6f1b2d^..2b13ccb0) ──
+
+    public const string RetiredCameraWhat = "the camera's photos";
+
+    public const string RetiredScreenWhat = "the screenshots";
+
+    public const string RetiredPastedWhat = "the pasted pictures";
+
+    public const string RetiredRenderWhat = "the rendered pictures";
+
+    public const string RetiredComfyWhat = "the ComfyUI pictures";
+
+    /// <summary>
+    /// A start notice: a profile whose retired folder setting named another folder (empty: the images folder itself). Its old pictures stay
+    /// there, outside <i>Keep in sessions</i> and the purges. Pinned.
+    /// </summary>
+    public static string RetiredPictureFolder(string profile, string what, string old, string folder) =>
+        "Profile " + profile + ": " + what + " now go to images/" + folder + "; "
+        + (old.Length == 0 ? "the images folder itself" : "images/" + old)
+        + ", set before, is no longer covered by Keep in sessions or the purges: move its pictures or delete them.";
+
     // ── /pasted (2026-11-28, the a9235f1e review's #20/#86: out of PastedCommand) ──
 
     public const string PastedViewNote = "open the picture viewer on the pasted pictures' folder";
