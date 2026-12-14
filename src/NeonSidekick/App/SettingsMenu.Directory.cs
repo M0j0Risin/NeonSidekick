@@ -358,6 +358,7 @@ internal sealed partial class SettingsMenu
             case 9:
                 return await DirectoryWizardTypeAsync(step, draft, title, SqlWizardPasswordQuestion, draft.Password, false, true, text =>
                 {
+                    text = text.Trim();   // 2026-12-14, the user's call: a password is trimmed, as the API keys are
                     if (text.Length == 0)
                     {
                         return SqlWizardPasswordRequired;

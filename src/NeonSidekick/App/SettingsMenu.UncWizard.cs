@@ -384,6 +384,7 @@ internal sealed partial class SettingsMenu
             case UncWizardStep.Password:
                 return await UncWizardTypeAsync(step, draft, SqlWizardPasswordQuestion, draft.Password, allowEmpty: false, mask: true, text =>
                 {
+                    text = text.Trim();   // 2026-12-14, the user's call: a password is trimmed, as the API keys are
                     if (text.Length == 0)
                     {
                         return SqlWizardPasswordRequired;

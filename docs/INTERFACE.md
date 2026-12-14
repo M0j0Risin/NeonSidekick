@@ -348,7 +348,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+Alt+M | `/memory` | over it |
 | Ctrl+Alt+N | `/new` | stops it first |
 | Ctrl+Alt+P | `/prompts` | over it |
-| Ctrl+Alt+Q | `/queue clear` | at once |
+| Ctrl+Alt+Q | `/queue send` | at once (under *Queue mode* `manual`, when it ends) |
 | Ctrl+Alt+S | `/skills` | over it |
 | Ctrl+Alt+U | `/comfy view` (the [picture viewer](#the-picture-viewer)) | at once |
 | Ctrl+Alt+V | `/camera live` (the [camera window](#the-camera-window)) | at once |

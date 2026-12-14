@@ -3538,7 +3538,8 @@ internal sealed partial class ChatScreen
     /// Ctrl+L (the background learning's cancel, <see cref="Keys.IsLearnCancel"/>) on 2026-10-04, the user's ask and wording, in its
     /// letter's place; a chord with no command, as the kill switch's, so its row names none.
     /// Ctrl+Q (<c>/queue</c>), Ctrl+Alt+Q (<c>/queue clear</c>) and Ctrl+Alt+R (<c>/rename</c>) on 2026-10-05, the user's ask and
-    /// wording, each in its letter's place.
+    /// wording, each in its letter's place. Ctrl+Alt+Q is <c>/queue send</c> since 2026-12-14 (the user's ask), the row's words
+    /// <see cref="QueueSendNote"/>'s.
     /// Later on 2026-10-05 (the user's picks: the tab was hard to read) the strays moved and the words were made one: Ctrl+A, C
     /// and X and Alt+V beside the editing keys, Ctrl+Home and End beside PgUp / PgDn, so the Ctrl letters after Ctrl+. and Ctrl+/
     /// run E to Z; each row's command left its meaning for <see cref="KeyRow.Command"/>, a column of its own on the tab; and every
@@ -3716,7 +3717,7 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+Alt+M", mac ? "open the memory pane (in the app's windows; Ctrl+Alt+A in the terminal)" : "open the memory pane", "/memory"));
         rows.Add(new("Ctrl+Alt+N", "start a new conversation, keeping the screen", "/new"));
         rows.Add(new("Ctrl+Alt+P", "open the prompts pane", PromptsCommand.Word));   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
-        rows.Add(new("Ctrl+Alt+Q", "clear the message queue", "/queue clear"));
+        rows.Add(new("Ctrl+Alt+Q", QueueSendNote, "/queue send"));
         rows.Add(new("Ctrl+Alt+S", "open the skills pane", "/skills"));
         rows.Add(new("Ctrl+Alt+U", "show or hide the ComfyUI picture viewer", "/comfy view"));
         rows.Add(new("Ctrl+Alt+V", "show or hide the camera's live view", "/camera live"));
@@ -12284,9 +12285,9 @@ internal sealed partial class ChatScreen
     /// <summary><c>/code</c> with an empty <i>Code editor</i> and no VS Code where its installers put it (2026-12-13). Pinned.</summary>
     public static string CodeNotFoundError => "VS Code was not found: install it, or set " + SettingsMenu.QualifiedName(SettingsField.CodeEditor) + " on /tools › Files › File";
 
-    /// <summary>The notice after <c>/code</c> (2026-12-13): the folder's or the file's glyph, the name, and which editor. Pinned.</summary>
-    public static string CodeOpenedNotice(string relative, bool folder, bool custom) =>
-        "(" + (folder ? NoticeGlyphs.Folder : NoticeGlyphs.OpenFile) + "opened " + FileText.Name(relative) + (custom ? " in your code editor)" : " in VS Code)");
+    /// <summary>The notice after <c>/code</c> (2026-12-13): <see cref="NoticeGlyphs.Code"/> (👨‍💻, a folder or a file, since 2026-12-14, the user's pick; 📂 or 📄 until then), the name, and which editor. Pinned.</summary>
+    public static string CodeOpenedNotice(string relative, bool custom) =>
+        "(" + NoticeGlyphs.Code + "opened " + FileText.Name(relative) + (custom ? " in your code editor)" : " in VS Code)");
 
     /// <summary>
     /// <c>/code [path]</c> (2026-12-13, the user's ask): the working directory, or a folder or file under it, in the code editor, resolved
@@ -12309,15 +12310,14 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        bool folder = false;
-        var result = _files.Open(args, path => { folder = Directory.Exists(path); openCode(path, command); });
+        var result = _files.Open(args, path => openCode(path, command));
         if (result.Outcome != FileOutcome.Ok)
         {
             _transcript.Error(FileText.Opened(result));
             return;
         }
 
-        _transcript.Notice(CodeOpenedNotice(result.Relative, folder, custom));
+        _transcript.Notice(CodeOpenedNotice(result.Relative, custom));
     }
 
     // ── /read (2026-09-17) ─────────────────────────────────────────────────
@@ -12726,6 +12726,37 @@ internal sealed partial class ChatScreen
 
         _echo = echo;
         StartReading(echo, 1, cancellationToken);
+    }
+
+    /// <summary>
+    /// An aside (<see cref="Asides"/>, 2026-12-14, the user's ask) drawn as <see cref="HandleEcho"/> draws a line with nothing to read: a
+    /// reply the model never sees and nothing speaks, its beats appended in order with their pauses on the screen's clock. The reply is
+    /// ended in a <c>finally</c>, so an exit during a pause never leaves it open.
+    /// </summary>
+    private async Task PlayAsideAsync(Aside aside, CancellationToken cancellationToken)
+    {
+        var effective = _effective();
+        _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), TranscriptRenderer.GlyphFor(effective.ModelAvatar));
+        try
+        {
+            foreach (var beat in aside.Beats(_settings.ProfileName))
+            {
+                if (beat.Before > TimeSpan.Zero)
+                {
+                    await Task.Delay(beat.Before, _time, cancellationToken).ConfigureAwait(false);
+                }
+
+                _transcript.AppendDelta(beat.Text);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The screen is closing: the reply ends as far as it got.
+        }
+        finally
+        {
+            _transcript.EndAssistant();
+        }
     }
 
     // ── /view (2026-09-17) ──────────────────────────────────────────────────
@@ -17769,6 +17800,12 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.Unknown:
+                if (Asides.Find(SlashCommands.FirstWord(text)) is { } aside)
+                {
+                    await PlayAsideAsync(aside, cancellationToken).ConfigureAwait(false);
+                    return false;
+                }
+
                 _transcript.Error(UnknownCommandError(SlashCommands.FirstWord(text)));
                 return false;
             case SlashCommand.Overloaded:
@@ -21513,7 +21550,7 @@ internal sealed partial class ChatScreen
     /// argument cut to <see cref="CommandArgumentChars"/>; <c>(unknown)</c> / <c>(overloaded)</c> after
     /// the word for one the parser refused. Pinned. A custom command (2026-10-30) notes <c>(custom)</c>. The word is cut as the parser cuts
     /// it (<see cref="SlashCommands.FirstWord(string, out string)"/>, 2026-10-31, review P1-12), so a line break after it never logs a
-    /// two-line word.
+    /// two-line word. An unknown word with an aside of its own (<see cref="Asides"/>, 2026-12-14) notes <see cref="Asides.LogNote"/>.
     /// </summary>
     public static string CommandLogLine(SlashCommand command, string text)
     {
@@ -21521,7 +21558,7 @@ internal sealed partial class ChatScreen
         string argument = LogText.Excerpt(rest, CommandArgumentChars);
         string note = command switch
         {
-            SlashCommand.Unknown => " (unknown)",
+            SlashCommand.Unknown => Asides.Find(word) is null ? " (unknown)" : Asides.LogNote,
             SlashCommand.Overloaded => " (overloaded)",
             SlashCommand.Custom => " (custom)",
             _ => "",

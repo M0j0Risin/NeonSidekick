@@ -7379,38 +7379,85 @@ public partial class ChatScreenTests : IDisposable
         Assert.Single(_chat.Requests);
     }
 
-    /// <summary>Ctrl+Alt+Q (2026-10-05, the user's ask) is <c>/queue clear</c>: a held queue dropped with the notice, nothing sent.</summary>
+    /// <summary>
+    /// Ctrl+Alt+Q (2026-10-05, the user's ask; <c>/queue clear</c> until 2026-12-14, the user's ask) is <c>/queue send</c>: over a queue a
+    /// cancel held, the front message goes first, as if typed; its reply's normal end releases the hold, so the one behind it drains after.
+    /// </summary>
     [Fact]
-    public async Task CtrlAltQ_DropsAHeldQueue_WithTheNotice()
+    public async Task CtrlAltQ_SendsTheFrontOfAHeldQueue_ItsReplyReleasesTheHold()
     {
         CancelledWithAQueuedLineFixture("hold", 1, "later", "and later");
+        _chat.EnqueueText("Later.");
+        _chat.EnqueueText("And later.");
         StepsWhenIdle(Line("hi"), Key(Keys.CtrlAlt(ConsoleKey.Q)), Line("/exit"));
 
         string output = await RunAsync();
 
-        Assert.Single(_chat.Requests);
-        Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(2), output);
-        Assert.DoesNotContain("› /queue clear", output);
+        Assert.Equal(3, _chat.Requests.Count);
+        Assert.Equal("later", _chat.Requests[1][^1].Text);
+        Assert.Equal("and later", _chat.Requests[2][^1].Text);
+        Assert.Contains("Later.", output);
+        Assert.Equal(0, _running!.QueuedCount);
+        Assert.DoesNotContain("› /queue send", output);
     }
 
+    /// <summary>Ctrl+Alt+Q under a reply in automatic mode (2026-12-14): <c>/queue send</c>'s notice, the queue kept, the line sent after the reply as ever.</summary>
     [Fact]
-    public async Task MidTurn_CtrlAltQ_DropsTheQueue_AndTheReplyRunsOn()
+    public async Task MidTurn_CtrlAltQ_InAutomaticMode_SaysTheQueueSendsByItself()
     {
         MidTurnHeldFixture(async _ =>
         {
-            // Queued, then dropped, before the reply goes on.
             PushLine("later");
             await UntilAsync(() => _running!.QueuedCount == 1, CancellationToken.None);
             _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Q));
-            await UntilAsync(() => _running!.QueuedCount == 0, CancellationToken.None);
+            await UntilAsync(() => Output.Contains(ChatScreen.QueueSendsItselfNotice, StringComparison.Ordinal), CancellationToken.None);
+            Assert.Equal(1, _running!.QueuedCount);
         });
+        _chat.EnqueueText("Later.");
 
         string output = await RunAsync();
 
-        Assert.Single(_chat.Requests);
-        Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(1), output);
-        Assert.Contains("three.", output);
-        Assert.DoesNotContain("› later", output);
+        Assert.Contains("  · " + ChatScreen.QueueSendsItselfNotice, output);
+        Assert.Equal(2, _chat.Requests.Count);
+        Assert.Equal("later", _chat.Requests[1][^1].Text);
+        Assert.Contains("Later.", output);
+    }
+
+    /// <summary>Ctrl+Alt+Q under a reply in manual mode (2026-12-14): the front message waits for the reply's end with its notice, and only that one goes.</summary>
+    [Fact]
+    public async Task Manual_MidTurn_CtrlAltQ_SendsOneWhenTheReplyEnds()
+    {
+        ManualQueueFixture();
+        _chat.EnqueueText("One ", "two ", "three.");
+        _chat.EnqueueText("Later.");
+        _chat.BeforeUpdate = async (i, _) =>
+        {
+            if (_chat.Requests.Count != 1)
+            {
+                return;
+            }
+
+            if (i == 1)
+            {
+                PushLine("later");
+                PushLine("and later");
+                Assert.True(SpinWait.SpinUntil(() => _running!.QueuedCount == 2, TimeSpan.FromSeconds(5)), "the two never queued");
+                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Q));
+                Assert.True(SpinWait.SpinUntil(() => _running!.QueuedCount == 1, TimeSpan.FromSeconds(5)), "the chord never took one");
+            }
+
+            await Task.Delay(40, CancellationToken.None);
+        };
+        StepsWhenIdle(Line("hi"), Key(Keys.CtrlAlt(ConsoleKey.Q)), Line("/exit"));   // hi is queued too: sent by the chord
+
+        string output = await RunAsync();
+
+        Assert.Equal(2, _chat.Requests.Count);
+        Assert.Equal("hi", UserText(_chat.Requests[0]));
+        Assert.Equal("later", _chat.Requests[1][^1].Text);
+        Assert.Contains("  · " + ChatScreen.QueueSendWaitsNotice, output);
+        Assert.Contains("Later.", output);
+        Assert.Equal(1, _running!.QueuedCount);   // and later waits for the next press
     }
 
     /// <summary>/queue clear under a reply (2026-09-21) is a quick act: the queued message goes with the notice, the reply runs on, nothing is sent after it.</summary>
@@ -12159,7 +12206,7 @@ public partial class ChatScreenTests : IDisposable
         var keys = output[output.LastIndexOf("\n── " + Hotkeys.KeyCheckText.GroupNames[0] + " ", StringComparison.Ordinal)..];
         int column = keys.Split('\n').Single(l => l.StartsWith("Ctrl+H ", StringComparison.Ordinal)).IndexOf("/help", StringComparison.Ordinal);
         Assert.Matches(@"\nCtrl\+H {" + (width - 6) + @"}open the help {2,}/help\s*\n", keys);
-        Assert.Equal(column, keys.Split('\n').Single(l => l.StartsWith("Ctrl+Alt+Q ", StringComparison.Ordinal)).IndexOf("/queue clear", StringComparison.Ordinal));
+        Assert.Equal(column, keys.Split('\n').Single(l => l.StartsWith("Ctrl+Alt+Q ", StringComparison.Ordinal)).IndexOf("/queue send", StringComparison.Ordinal));
         Assert.Matches(@"\nCtrl\+L {" + (width - 6) + @"}cancel a background learning turn\s*\n", keys);
         Assert.DoesNotContain("F4", output[output.IndexOf("Help │ Basic · Advanced · Custom · Keys", StringComparison.Ordinal)..]);
         // ESC: the normal pane again, and the next line is read as usual.
@@ -13627,7 +13674,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+M", "open the memory pane", "/memory"),
             new("Ctrl+Alt+N", "start a new conversation, keeping the screen", "/new"),
             new("Ctrl+Alt+P", "open the prompts pane", "/prompts"),   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
-            new("Ctrl+Alt+Q", "clear the message queue", "/queue clear"),   // 2026-10-05, the user's ask
+            new("Ctrl+Alt+Q", "send the next queued message now", "/queue send"),   // 2026-10-05, the user's ask; /queue send since 2026-12-14
             new("Ctrl+Alt+S", "open the skills pane", "/skills"),   // from Ctrl+Alt+K
             new("Ctrl+Alt+U", "show or hide the ComfyUI picture viewer", "/comfy view"),   // 2026-10-02, the user's ask
             new("Ctrl+Alt+V", "show or hide the camera's live view", "/camera live"),   // 2026-10-02, the user's ask

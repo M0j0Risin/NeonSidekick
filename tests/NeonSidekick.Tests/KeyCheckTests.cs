@@ -387,6 +387,6 @@ public class KeyCheckTests
         var narrowLines = narrow.Output.Split('\n');
         Assert.Equal(
             narrowLines.Single(l => l.StartsWith("Ctrl+H ", StringComparison.Ordinal)).IndexOf("/help", StringComparison.Ordinal),
-            narrowLines.Single(l => l.StartsWith("Ctrl+Alt+Q ", StringComparison.Ordinal)).IndexOf("/queue clear", StringComparison.Ordinal));
+            narrowLines.Single(l => l.StartsWith("Ctrl+Alt+Q ", StringComparison.Ordinal)).IndexOf("/queue send", StringComparison.Ordinal));
     }
 }

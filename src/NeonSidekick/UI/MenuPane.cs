@@ -2019,6 +2019,8 @@ public sealed class MenuPane : INoticeSink
     /// row under it, then reads a line there through <paramref name="input"/>: pre-filled with
     /// <paramref name="initial"/>, one ESC cancels (the caller keeps the saved value), nothing it
     /// submits reaches the transcript. The pane stays open with the slot emptied.
+    /// What it submits comes back trimmed at both ends, a masked value too (2026-12-14, the user's call): every pane that takes a typed
+    /// string and stores it stores it trimmed, so a field added later can't forget to. Inner line breaks are kept; the callers' own trims stay.
     /// </summary>
     public async Task<InputResult> EditAsync(MenuPage page, int highlighted, InputLine input, string initial, bool allowEmpty, CancellationToken cancellationToken, bool mask = false)
     {
@@ -2035,7 +2037,8 @@ public sealed class MenuPane : INoticeSink
         Show();
         try
         {
-            return await input.ReadAsync(initial, remember: false, allowEmpty: allowEmpty, cancellationToken: cancellationToken, escapeCancels: true, mask: mask).ConfigureAwait(false);
+            var result = await input.ReadAsync(initial, remember: false, allowEmpty: allowEmpty, cancellationToken: cancellationToken, escapeCancels: true, mask: mask).ConfigureAwait(false);
+            return result is InputResult.Submitted submitted ? submitted with { Text = submitted.Text.Trim() } : result;
         }
         finally
         {

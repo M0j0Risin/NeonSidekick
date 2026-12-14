@@ -201,6 +201,8 @@ public static class Keys
     /// On 2026-11-30 (the user's ask) Ctrl+Alt+L, free since 2026-10-18 (a RegisterHotKey probe found it free globally that day), is
     /// <c>/learn</c>: a background learning turn on the last turn, as typed. Its FF counts as no character, so an AltGr+L that types ł is
     /// still ł; Ctrl+L alone stays the reflection's cancel (<see cref="IsLearnCancel"/>). On a Mac, ESC FF reaches it with Option as Meta.
+    /// On 2026-12-14 (the user's ask) Ctrl+Alt+Q is <c>/queue send</c>, the queue pane's ➤ send, in place of <c>/queue clear</c>: clearing
+    /// is left to the pane's <c>x</c> and the typed <c>/queue clear</c>, with no chord. Its DC1 still counts as no character.
     /// </summary>
     public static string? ShortcutLine(ConsoleKeyInfo key)
     {
@@ -256,7 +258,7 @@ public static class Keys
             (ConsoleKey.L, '\0' or '\x0c') => "/learn",   // 2026-11-30, the user's ask (free since 2026-10-18)
             (ConsoleKey.N, '\0' or '\x0e') => "/new",
             (ConsoleKey.P, '\0' or '\x10') => "/prompts",   // 2026-10-18, the user's pick (Ctrl+Alt+W until then; /splash before)
-            (ConsoleKey.Q, '\0' or '\x11') => "/queue clear",
+            (ConsoleKey.Q, '\0' or '\x11') => "/queue send",   // 2026-12-14, the user's ask (/queue clear until then)
             // Ctrl+Alt+T was /tools shell allowed from 2026-10-18 and Ctrl+Alt+O /tools shell police until 2026-12-01 (the user's pick: the
             // toolbar's shell items land on their rows in Tools › Core › Shell, and /tools shell allowed|police went): both free since.
             (ConsoleKey.S, '\0' or '\x13') => "/skills",

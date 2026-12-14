@@ -30,8 +30,11 @@ public partial class ChatScreenTests
             string output = await RunAsync();
 
             Assert.Equal([(files, ""), (Path.Combine(files, "src"), ""), (Path.Combine(files, "README.md"), "")], _openedCode);
-            Assert.Contains("  · " + ChatScreen.CodeOpenedNotice(@"src\".Replace('\\', Path.DirectorySeparatorChar), folder: true, custom: false), output);
-            Assert.Contains("  · " + ChatScreen.CodeOpenedNotice("README.md", folder: false, custom: false), output);
+            Assert.Contains("  · " + ChatScreen.CodeOpenedNotice(@"src\".Replace('\\', Path.DirectorySeparatorChar), custom: false), output);
+            Assert.Contains("  · " + ChatScreen.CodeOpenedNotice("README.md", custom: false), output);
+            // 👨‍💻 for a folder or a file (2026-12-14, the user's pick), the whole line for the working directory.
+            Assert.Contains("  · (👨‍💻 opened the working directory in VS Code)", output);
+            Assert.StartsWith("(👨‍💻 opened ", ChatScreen.CodeOpenedNotice("README.md", custom: true), StringComparison.Ordinal);
             Assert.Contains("  ✗ " + FileText.Missing("nope"), output);
             Assert.Equal(3, _openedCode.Count);   // the outside path opened nothing
         }

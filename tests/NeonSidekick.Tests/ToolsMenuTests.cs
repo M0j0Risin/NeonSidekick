@@ -1150,6 +1150,41 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     /// <summary>
+    /// A password typed with spaces around it (2026-12-14, the user's call: a password is trimmed, as the API keys are) reaches the
+    /// wizard's test without them. Cancelled after the test, so nothing is saved and no secret store is touched.
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_TheSqlWizard_TrimsAPaddedPassword()
+    {
+        var tested = new List<NeonSidekick.Sql.SqlNamedConnection>();
+        var (menu, _, _) = PaneMenu(testSql: (c, _) =>
+        {
+            tested.Add(c);
+            return Task.FromResult(new NeonSidekick.Sql.SqlRun(NeonSidekick.Sql.SqlOutcome.Ok, "", c.Name, "", [new NeonSidekick.Sql.SqlGrid(["v"], [["v1"]], false)], TimeSpan.Zero));
+        });
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection
+        Push(Keys.Enter);                         // the profile's file
+        Type("aw");
+        Type("127.0.0.1,1433");
+        Type("AdventureWorks2022");
+        Push(Keys.Enter);                         // sql
+        Type("reader");
+        Push(Keys.Enter);                         // file
+        Type("  s3cret  ");
+        Push(Keys.Enter, Keys.Enter, Keys.Enter, Keys.Enter, Keys.Enter);   // mandatory, no, the default timeout, read, no description
+        Push(Keys.Down, Keys.Down, Keys.Enter);   // Test
+        Push(Keys.Down, Keys.Enter);              // Cancel
+        Push(Keys.Char('y'), Keys.Enter);         // lose the new connection
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal("s3cret", Assert.Single(tested).Config.Password);
+        Assert.False(File.Exists(NeonSidekick.Sql.SqlConfigFile.ProfilePath(_settings.ProfileDirectory)));
+    }
+
+    /// <summary>
     /// The test's reach report (2026-10-09, the lock to the connection's database): the other databases the login could open, as
     /// <c>SqlCatalogQueries.OtherDatabases</c>' second result set brings them, warned of by name; none, and the notice says the server
     /// holds the login to its database too.

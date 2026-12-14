@@ -207,13 +207,13 @@ public class KeysTests
     public void ShortcutLine_TheOtherFKeys_AreNoChord(ConsoleKey key) =>
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\0', key, shift: false, alt: false, control: false)));
 
-    /// <summary>Ctrl+Alt+Q (2026-10-05, the user's ask): <c>/queue clear</c>, the console's DC1 and the factory's '\0'; AltGr+Q (a German layout's @) types its character.</summary>
+    /// <summary>Ctrl+Alt+Q (2026-10-05, the user's ask; <c>/queue clear</c> until 2026-12-14, the user's ask): <c>/queue send</c>, the console's DC1 and the factory's '\0'; AltGr+Q (a German layout's @) types its character.</summary>
     [Fact]
-    public void ShortcutLine_CtrlAltQ_ClearsTheQueue_AndAltGrQStaysAnAt()
+    public void ShortcutLine_CtrlAltQ_SendsTheNextQueued_AndAltGrQStaysAnAt()
     {
-        Assert.Equal("/queue clear", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Q)));
-        Assert.Equal("/queue clear", Keys.ShortcutLine(new ConsoleKeyInfo('\x11', ConsoleKey.Q, shift: false, alt: true, control: true)));
-        Assert.Equal(NeonSidekick.App.QueueAction.Clear, NeonSidekick.App.ChatScreen.ParseQueueArgs("clear"));
+        Assert.Equal("/queue send", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Q)));
+        Assert.Equal("/queue send", Keys.ShortcutLine(new ConsoleKeyInfo('\x11', ConsoleKey.Q, shift: false, alt: true, control: true)));
+        Assert.Equal(NeonSidekick.App.QueueAction.Send, NeonSidekick.App.ChatScreen.ParseQueueArgs("send"));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('@', ConsoleKey.Q, shift: false, alt: true, control: true)));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.Q, shift: true, alt: true, control: true)));
     }

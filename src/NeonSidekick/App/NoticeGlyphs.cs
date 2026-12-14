@@ -72,6 +72,9 @@ public static class NoticeGlyphs
     /// <summary><c>/terminal</c>'s notice (2026-10-03).</summary>
     public const string Terminal = "💻 ";
 
+    /// <summary><c>/code</c>'s notice, 👨‍💻 (2026-12-14, the user's pick), a folder or a file. Written as escapes: its zero-width joiner is invisible in source.</summary>
+    public const string Code = "\U0001F468‍\U0001F4BB ";
+
     /// <summary><c>/shortcut</c>'s notice (2026-10-07).</summary>
     public const string Shortcut = "🔗 ";
 

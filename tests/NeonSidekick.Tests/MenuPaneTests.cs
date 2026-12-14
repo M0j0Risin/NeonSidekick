@@ -441,6 +441,29 @@ public class MenuPaneTests : IDisposable
         Assert.EndsWith(Rule(40) + "\n› \n" + Rule(40) + "\nidle", Output);
     }
 
+    /// <summary>What a pane's edit submits comes back trimmed at both ends, a masked value too (2026-12-14, the user's call).</summary>
+    [Fact]
+    public async Task EditAsync_TrimsWhatItSubmits_MaskedToo()
+    {
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        var input = new InputLine(pane, _keys);
+        var page = new MenuPage("Settings", ["one", "two"], "Enter = save · Esc = back");
+
+        _console.Input.PushText("  name  ");
+        Push(Keys.Enter);
+        var plain = await menu.EditAsync(page, 0, input, "", allowEmpty: false, CancellationToken.None);
+        Assert.Equal("name", Assert.IsType<InputResult.Submitted>(plain).Text);
+
+        _console.Input.PushText("  secret  ");
+        Push(Keys.Enter);
+        var masked = await menu.EditAsync(page, 0, input, "", allowEmpty: false, CancellationToken.None, mask: true);
+        Assert.Equal("secret", Assert.IsType<InputResult.Submitted>(masked).Text);
+
+        menu.Close();
+    }
+
     // ── Tabs ────────────────────────────────────────────────────────────────
 
     private static MenuPage Tabbed(int tab = 0) => MenuPage.Tabbed(
