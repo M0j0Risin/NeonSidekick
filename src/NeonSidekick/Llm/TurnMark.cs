@@ -5,7 +5,7 @@ namespace NeonSidekick.Llm;
 /// when it differs from the text sent (a custom command's <c>/review x</c>), and <paramref name="AppWritten"/>, set when the app wrote the
 /// message itself. Set on <see cref="Assistant.TurnMark"/> before a turn, stamped by <see cref="ConversationHistory.SetTurnMark"/>.
 /// <paramref name="IsPass"/> (2026-11-24, the session log review) marks an automated run's pass (a gap review's, an audit's, a Ralph loop's,
-/// <c>/project-init</c>'s), which a reflection's window leaves out; always app-written.
+/// <c>/code init</c>'s), which a reflection's window leaves out; always app-written.
 /// </summary>
 public sealed record TurnMark(string? Typed, bool AppWritten, bool IsPass = false)
 {

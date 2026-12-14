@@ -4,23 +4,23 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.App;
 
-// ── /imagine (2026-09-24; behind the input line since 2026-10-04) ─────────
+// ── /comfy imagine (2026-09-24; behind the input line since 2026-10-04) ─────────
 
 internal sealed partial class ChatScreen
 {
-    // What /imagine made since the last message (2026-09-24): the result lines and the pictures, handed to the model with the next one.
+    // What /comfy imagine made since the last message (2026-09-24): the result lines and the pictures, handed to the model with the next one.
     private readonly List<string> _imagineNotes = [];
     private readonly List<ImageAttachment> _imagineImages = [];
 
     /// <summary>
-    /// The <c>/imagine</c> generations left behind the input line (2026-10-04), oldest first. The loop's alone: added by
+    /// The <c>/comfy imagine</c> generations left behind the input line (2026-10-04), oldest first. The loop's alone: added by
     /// <see cref="HandleImagineAsync"/>, drawn and removed by <see cref="DrainImagine"/>, read by <see cref="ImagineReady"/>;
     /// the pool only nudges the read when one ends.
     /// </summary>
     private readonly List<(ComfyRequest Request, Task<ComfyGeneration> Job)> _imagining = [];
 
     /// <summary>
-    /// <c>/imagine [workflow] &lt;prompt&gt; [-- &lt;negative&gt;] [--seed N] …</c> (2026-09-24, the user's ask: their own prompts —
+    /// <c>/comfy imagine [workflow] &lt;prompt&gt; [-- &lt;negative&gt;] [--seed N] …</c> (2026-09-24, the user's ask: their own prompts —
     /// <c>score_9, score_8_up, …</c> — sent as typed, no model in between): the prompt straight to ComfyUI through the same
     /// engine as <c>generate_image</c> (<see cref="ComfyStudio"/>), the picture drawn as large as the window allows (several as a
     /// strip), the result line a notice. The result and the pictures ride with the next message (<see cref="TakeImagineNotes"/>),
@@ -72,11 +72,11 @@ internal sealed partial class ChatScreen
         _ = job.ContinueWith(static (_, state) => ((ChatScreen)state!).SignalAlert(), this, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
-    /// <summary>Whether the oldest background <c>/imagine</c> has ended: the idle read's arm-time check, so one that ended before the read armed is not left waiting.</summary>
+    /// <summary>Whether the oldest background <c>/comfy imagine</c> has ended: the idle read's arm-time check, so one that ended before the read armed is not left waiting.</summary>
     private bool ImagineReady => _imagining.Count > 0 && _imagining[0].Job.IsCompleted;
 
     /// <summary>
-    /// The background <c>/imagine</c>s that have ended, drawn oldest first at the loop top (2026-10-04); one still running holds
+    /// The background <c>/comfy imagine</c>s that have ended, drawn oldest first at the loop top (2026-10-04); one still running holds
     /// back those after it, so they keep the order they were sent in (<see cref="ShowReadyBotPictures"/>' rule).
     /// </summary>
     private void DrainImagine()
@@ -90,7 +90,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// An ended <c>/imagine</c>'s lines: its result (<see cref="ShowImagineResult"/>), or a failure as an error. A cancelled one
+    /// An ended <c>/comfy imagine</c>'s lines: its result (<see cref="ShowImagineResult"/>), or a failure as an error. A cancelled one
     /// says nothing: the strip's drain (<see cref="DrainPictures"/>) said so itself, and the app's end needs no line.
     /// </summary>
     private void ShowImagineEnd(ComfyRequest request, Task<ComfyGeneration> job)
@@ -106,7 +106,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// One looped <c>/imagine</c> pass (2026-09-25, the user's ask: <c>/loop infinite 1s /imagine …</c> with no model in
+    /// One looped <c>/comfy imagine</c> pass (2026-09-25, the user's ask: <c>/loop infinite 1s /comfy imagine …</c> with no model in
     /// between): the generation in the foreground under a spinner ESC cancels, so the loop knows each pass's end. Under the
     /// reply's own watch since 2026-10-04 (<see cref="UnderWatchAsync{T}"/>; the user's report, with the plain one's: the watch
     /// held every line, command and chord until the loop stopped): a pane opens, a message is queued for after the loop, a
@@ -194,7 +194,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The box of a picture as large as the transcript allows: <see cref="ThumbnailSize.Fit"/> over the console's size less
-    /// the pane's rows. <c>/view</c>'s, a lone <c>/imagine</c> picture's, and every thumbnail's under <c>fullsize</c> (2026-09-24).
+    /// the pane's rows. <c>/view</c>'s, a lone <c>/comfy imagine</c> picture's, and every thumbnail's under <c>fullsize</c> (2026-09-24).
     /// </summary>
     private ThumbnailBox WindowBox() =>
         ThumbnailSize.Fit(_pane.Profile.Width, _pane.Profile.Height, _pane.Enabled ? ScreenPane.PaneRows + _pane.InputRows + _pane.ReservedBarRows + _pane.StripRows : 0);   // the Hints bar counted while it may come (2026-10-14)
@@ -221,13 +221,13 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Several as a strip at the thumbnail size. /imagine skips this under off and the camera chip's still is always one (the window box
+        // Several as a strip at the thumbnail size. /comfy imagine skips this under off and the camera chip's still is always one (the window box
         // above), so the Small is only for a Resolve that comes back null all the same (2026-12-05, review #40).
         var (tiles, ids, web) = ReadThumbnails(images, ThumbnailSize.Resolve(_effective(), WindowBox()) ?? ThumbnailSize.Small, sandbox: true);
         _transcript.Images(tiles, ids, web);
     }
 
-    /// <summary>The message as the model gets it (2026-09-24): the <c>/imagine</c> notes since the last one ahead of the text, their pictures after the user's own; then the notes are spent.</summary>
+    /// <summary>The message as the model gets it (2026-09-24): the <c>/comfy imagine</c> notes since the last one ahead of the text, their pictures after the user's own; then the notes are spent.</summary>
     private (string Text, IReadOnlyList<ImageAttachment> Images) TakeImagineNotes(string text, IReadOnlyList<ImageAttachment> images)
     {
         if (_imagineNotes.Count == 0)

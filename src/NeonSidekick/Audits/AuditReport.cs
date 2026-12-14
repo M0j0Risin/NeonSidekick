@@ -16,7 +16,7 @@ public enum AuditStatus
     /// <summary>Stopped short: the passes line says why.</summary>
     Stopped,
 
-    /// <summary>A fix plan was started from it (<c>Fix via plan</c>, <c>/code-audit fix</c>).</summary>
+    /// <summary>A fix plan was started from it (<c>Fix via plan</c>, <c>/code audit fix</c>).</summary>
     Fixing,
 }
 

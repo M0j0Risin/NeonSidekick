@@ -7,7 +7,7 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// What a kill scope holds (2026-10-14, the Web UI's Stop): <see cref="Work"/> the model's work or a loop's wait (a reply, a compact, a
-/// botchat, an advisor, <c>/imagine</c>, <c>/bench</c>, <c>/loop</c>), which the Web UI's Stop cancels; <see cref="Edit"/> the user's own
+/// botchat, an advisor, <c>/comfy imagine</c>, <c>/bench</c>, <c>/loop</c>), which the Web UI's Stop cancels; <see cref="Edit"/> the user's own
 /// editor (<c>/draft</c>, <c>/prompts</c>); <see cref="Load"/> a connect or a model's load, which only Ctrl+C and the kill switch end.
 /// </summary>
 internal enum KillScopeKind

@@ -109,6 +109,30 @@ public sealed class WebCompletionTests
         Assert.DoesNotContain("/remember", snapshot.Complete("/rem", 4, 1).Items.Select(i => i.Text));
     }
 
+    /// <summary>
+    /// The commands under another's word (2026-12-14, the user's asks): an argument is judged on the whole line, so <c>/code</c> is offered for its
+    /// audit and init though the bare word and a path are the PC's, <c>/comfy</c> offers imagine, and <c>/clear</c> offers history but not pictures.
+    /// </summary>
+    [Fact]
+    public void TheCommandsUnderAnotherWord_AreJudgedAsThemselves()
+    {
+        var snapshot = Snapshot(arguments: (command, _) => command switch
+        {
+            "/code" => new ArgumentList([new("audit", "audit"), new("init", "init"), new("docs/", "a folder")]),
+            "/comfy" => new ArgumentList([new("imagine", "make a picture"), new("doctor", "check"), new("edit", "an editor")]),
+            "/clear" => new ArgumentList([new("history", "the Up list"), new("pictures", "the folders")]),
+            _ => ArgumentList.None,
+        });
+
+        var commands = snapshot.Complete("/co", 3, 1).Items.Select(i => i.Text).ToList();
+        Assert.Contains("/code", commands);
+        Assert.Contains("/comfy", commands);
+        Assert.DoesNotContain("/code-audit", commands);
+        Assert.Equal(["audit", "init"], snapshot.Complete("/code ", 6, 1).Items.Select(i => i.Text));
+        Assert.Equal(["imagine", "doctor"], snapshot.Complete("/comfy ", 7, 1).Items.Select(i => i.Text));
+        Assert.Equal(["history"], snapshot.Complete("/clear ", 7, 1).Items.Select(i => i.Text));
+    }
+
     /// <summary><c>/botchat</c> from the page (2026-11-12): offered, its profiles and switches too; <c>/midi</c>, the PC's device, is not.</summary>
     [Fact]
     public void BotChat_IsOffered_WithItsProfiles_AndMidiIsNot()

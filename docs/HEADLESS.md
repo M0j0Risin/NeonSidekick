@@ -125,7 +125,7 @@ They need no server unless the row says so.
 | `/undo [n]`, `/undo purge [all]` | Puts back the files the last n turns changed, or deletes the file checkpoints, nothing asked; files changed since are skipped and named. |
 | `/compact`, `/compact focus <text>` | Shrinks the conversation now. Needs a server. `/compact auto` needs the interactive screen. |
 | `/plan …` | [Plan mode](COMMANDS.md#plan-mode), approved by typing (below). Needs a server and *Model › Offer tools*. |
-| `/code-audit …` | [Code audit](COMMANDS.md#code-audit), every pass run without waiting (below). Needs a server, *Model › Offer tools* and `read_file`. |
+| `/code audit …` | [Code audit](COMMANDS.md#code-audit), every pass run without waiting (below). Needs a server, *Model › Offer tools* and `read_file`. |
 | `/claude <message>` | Asks [Claude Code](COMMANDS.md#claude-code-from-the-chat): `Claude: ` and the reply, then the cost. Nothing is asked; what *Anthropic › /claude command › Permissions* doesn't allow is denied. |
 | `/advisor [<name> <question>]`, `/advisor templates`, `/advisor new <template> [<name>]` | Lists the advisors, or prints one advisor's answer and adds it to the conversation; lists the advisor templates; makes an advisor from one (a one-word name). `/advisor list` is an `[error]`: it opens a pane. |
 | `/ha …`, `/docker …` | Drive Home Assistant and Docker directly; *HomeAssistant › Action policy* and *Docker writes* don't apply. `/ha camera [<name>]` saves the still in `home-cameras` and prints its path. |
@@ -154,7 +154,7 @@ They need no server unless the row says so.
 | `/midi …` | An error: MIDI buttons are heard only by the full-screen app. |
 | `/hf …` | An error: the pane needs the screen; the [Hugging Face tools](TOOLS.md#hugging-face) work headless. |
 | `/update …` | An error: [updates](COMMANDS.md#updating) run only in the full-screen app. |
-| `/project-init …` | An error: it asks before it writes, so it runs only in the full-screen app. |
+| `/code init …` | An error: it asks before it writes, so it runs only in the full-screen app. |
 | `/private …` | An error: use `--private`, which makes the whole run private. |
 | `/delete …` | An error: nobody is here to answer its question; ask the model (its `delete` tool). |
 | `/skills add …` | An error: the installer is gone; `/skills new` writes a skill. |
@@ -168,10 +168,10 @@ They need no server unless the row says so.
 
 - **Plan mode:** a presented plan is saved as `.neon/plans/<name>.md`, named in a `[notice]`. Then type `/plan approve [--fresh | --ralph [<passes>]]`, `cancel`, `show`, `save [<name>]`, `open [<name>] [--chat]` (alone, it lists the plans), `gaps [model|advisor|any|confirm]`, `chat` or `ready`. `/plan template` writes the example plan; `/plan edit` needs the screen.
 - **`/plan chat`** sends nothing; your next line opens the talk, and the model writes the plan when you ask. `/plan ready` asks for it or, once one is presented, prints where it stands.
-- **`/plan gaps` and `/code-audit`** run every pass without waiting, each echoed as a `You:` line. A count (`/plan gaps 3`) caps the run; 0 (no limit) means 100, as there's no Esc. Under *Advisors › Confirm* the model works alone, and a Ralph loop's advisor review falls back to the model, unless the run has `--allow advisor`.
+- **`/plan gaps` and `/code audit`** run every pass without waiting, each echoed as a `You:` line. A count (`/plan gaps 3`) caps the run; 0 (no limit) means 100, as there's no Esc. Under *Advisors › Confirm* the model works alone, and a Ralph loop's advisor review falls back to the model, unless the run has `--allow advisor`.
   - A server failure is tried once more, and a pass that reports nothing is asked once, as on the screen.
 - **A gap review** stops as on the screen but never pauses: no line is read during passes, so `/plan gaps resume` has nothing to resume. A clean pass cut short at the limit names `/plan approve`. Your calls go into `## Risks` as open questions.
-- **An audit** starts a new session (`/code-audit` and `resume`) and prints each `present_audit` call as any tool's, and at its end the way on: `/code-audit fix <name>` (plan mode on the open findings) and `/code-audit open <name>`. `open`, `fix` and `resume` work as on the screen.
+- **An audit** starts a new session (`/code audit` and `resume`) and prints each `present_audit` call as any tool's, and at its end the way on: `/code audit fix <name>` (plan mode on the open findings) and `/code audit open <name>`. `open`, `fix` and `resume` work as on the screen.
 - **`/plan ralph [<name>] [<passes>]`** runs a [Ralph loop](COMMANDS.md#ralph-loop); typing it is the consent. Each pass is sent without waiting, echoed as its short line, with `[notice]` lines for its checks, and the line after the loop starts a new session.
 - **A plan that may not suit a loop** gets a `[notice]`, and the loop goes on. One with no `- [ ]` steps under `## Steps` is refused with an `[error]`.
 - **A Ralph loop names its checks** in a `[notice]` before running any. Under *Shell policy* `ask` a check runs only if it's on the allow list, as `run_command`'s would (on the PC, approving the plan is the yes); `NEONSIDEKICK_COMMAND_POLICY=yolo` runs it.
@@ -191,12 +191,12 @@ Any other `/…` line is sent to the model as a message, so `/model gemma` switc
 |---|---|
 | `/server`, `/model`, `/cwd`, `/profile` | `--url`, `--model`, `--cwd`, `--profile` (or their variables). |
 | `/reasoning`, `/sampling` | `NEONSIDEKICK_LLM_REASONING`, `NEONSIDEKICK_LLM_SAMPLING`. |
-| `/settings` (other forms), `//`, `/tools`, `/skills`, `/mcp`, `/profile push\|pull`, `/cmd`, `/msgclear` | Set things up in the TUI, or edit `profile.json` and `mcp.json` (an API key typed there in plain text is encrypted at the next load). |
+| `/settings` (other forms), `//`, `/tools`, `/skills`, `/mcp`, `/profile push\|pull`, `/cmd`, `/clear history` | Set things up in the TUI, or edit `profile.json` and `mcp.json` (an API key typed there in plain text is encrypted at the next load). |
 | `/sessions <id>` | `--session <id>\|last` ([Carrying on a session](#carrying-on-a-session)). |
-| `/memory`, `/sessions`, `/imagine`, `/process`, `/tree`, `/vault` | Ask the model: it has the memory, session, ComfyUI, `process`, file and Obsidian tools when they're on ([which](#before-you-start)). `/sessions export` (or `/usage sessions export`) is an `[error]`: it works on the screen only. |
+| `/memory`, `/sessions`, `/comfy imagine`, `/process`, `/tree`, `/vault` | Ask the model: it has the memory, session, ComfyUI, `process`, file and Obsidian tools when they're on ([which](#before-you-start)). `/sessions export` (or `/usage sessions export`) is an `[error]`: it works on the screen only. |
 | `/loop` | Repeat the line, or loop in the script. |
 | `/usage` | `--log` records the run. Its `persona`, `operata` and `vocalia` forms need an editor: not available. |
-| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/terminal`, `/code`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash view\|thumbs\|purge`, `/pasted`, `/render`, `/imgclear`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
+| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/terminal`, `/code [<path>]`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash view\|thumbs\|purge`, `/pasted`, `/render`, `/clear pictures`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
 
 ## Flags in headless runs
 

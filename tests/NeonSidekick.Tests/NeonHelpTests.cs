@@ -510,7 +510,7 @@ public class NeonHelpTests
     {
         var settings = new[] { SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone }
             .Select(HelpSettings.Describe);
-        var forms = HelpCommands.Commands.Single(c => c.Command == "/code-audit").Forms.Select(f => f.Meaning);
+        var forms = HelpCommands.Commands.Single(c => c.Command == "/code").Forms.Where(f => f.Syntax.StartsWith("/code audit", StringComparison.Ordinal)).Select(f => f.Meaning);   // /code-audit's own entry until 2026-12-14
         var lines = settings.Concat(forms).ToList();
         Assert.Equal(12, lines.Count);
         Assert.All(lines, line => Assert.False(HelpText.FirstSentence(line).EndsWith('…'), line));

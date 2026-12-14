@@ -8,7 +8,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// The pictures of one turn of a restored history, as the replay draws them (2026-10-10, <see cref="RestoredPictures"/>):
 /// <paramref name="Ordinal"/>, the store row the turn wrote (<see cref="ConversationHistory.TurnOrdinal"/>; null for a turn
-/// never stamped); <paramref name="Imagined"/>, <c>/imagine</c>'s pictures, which rode this message and were drawn before it;
+/// never stamped); <paramref name="Imagined"/>, <c>/comfy imagine</c>'s pictures, which rode this message and were drawn before it;
 /// <paramref name="Own"/>, the user's own (pasted, dropped, a kept camera or screen shot); <paramref name="Tools"/>, every
 /// picture a tool fetched or made in the turn; <paramref name="Generated"/>, those of <c>generate_image</c> among them.
 /// </summary>
@@ -17,7 +17,7 @@ public sealed record TurnPictures(int? Ordinal, IReadOnlyList<DataContent> Imagi
     /// <summary>A turn with no pictures.</summary>
     public static TurnPictures None(int? ordinal) => new(ordinal, [], [], [], []);
 
-    /// <summary>What the picture strip gathers from the turn: ComfyUI's, <c>/imagine</c>'s first (they were made before the message).</summary>
+    /// <summary>What the picture strip gathers from the turn: ComfyUI's, <c>/comfy imagine</c>'s first (they were made before the message).</summary>
     public IReadOnlyList<DataContent> Strip => [.. Imagined, .. Generated];
 
     /// <summary>Whether the turn has any picture to draw.</summary>
@@ -31,9 +31,9 @@ public sealed record TurnPictures(int? Ordinal, IReadOnlyList<DataContent> Imagi
 /// <list type="bullet">
 /// <item>A tool's pictures are the carrier after its result (<see cref="ConversationHistory.IsImageCarrier"/>), the tool named by
 /// <see cref="ConversationHistory.CarrierSource"/>; <c>generate_image</c>'s are the ComfyUI ones.</item>
-/// <item><c>/imagine</c>'s pictures rode the next message after the user's own, its text led by
-/// <see cref="ComfyText.ImagineNotePrefix"/>. The user's own each left an <c>[Image #n]</c> label in the text, so in a message with
-/// a note the first pictures, as many as the labels, are the user's and the rest <c>/imagine</c>'s.</item>
+/// <item><c>/comfy imagine</c>'s pictures rode the next message after the user's own, its text led by
+/// <see cref="ComfyText.ImagineNotePrefix"/> (or, saved before 2026-12-14, <see cref="ComfyText.ImagineNotePrefixBefore20261214"/>). The user's own each left an <c>[Image #n]</c> label in the text, so in a message with
+/// a note the first pictures, as many as the labels, are the user's and the rest <c>/comfy imagine</c>'s.</item>
 /// </list>
 /// Not here: a <c>/botchat</c>'s pictures (never stored), camera and screen shots not kept (a line of text in the session), and
 /// pictures the picture budget or a compact took out. Pure.
@@ -112,12 +112,12 @@ public static class RestoredPictures
         return byRow;
     }
 
-    /// <summary>A user message's pictures split into the user's own and <c>/imagine</c>'s (the class's rule).</summary>
+    /// <summary>A user message's pictures split into the user's own and <c>/comfy imagine</c>'s (the class's rule).</summary>
     private static (IReadOnlyList<DataContent> Own, IReadOnlyList<DataContent> Imagined) Split(ChatMessage message)
     {
         var pictures = ConversationRewind.Images(message);
         string text = UI.PasteBlocks.WithoutSavedPaths(ConversationRewind.UserLine(message));
-        if (pictures.Count == 0 || !text.StartsWith(ComfyText.ImagineNotePrefix, StringComparison.Ordinal))
+        if (pictures.Count == 0 || !(text.StartsWith(ComfyText.ImagineNotePrefix, StringComparison.Ordinal) || text.StartsWith(ComfyText.ImagineNotePrefixBefore20261214, StringComparison.Ordinal)))
         {
             return (pictures, []);
         }

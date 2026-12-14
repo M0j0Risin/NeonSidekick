@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The completion survey's rows on the screen's argument lists (2026-10-27): each new source carried through <see cref="ChatScreen.ArgumentSources"/>
-/// (the command's own words without one), <c>/view</c>'s flags and <c>/imagine</c>'s pictures as path lists, <c>/sampling</c>'s <c>clear</c> after a
+/// (the command's own words without one), <c>/view</c>'s flags and <c>/comfy imagine</c>'s pictures as path lists, <c>/sampling</c>'s <c>clear</c> after a
 /// field, <c>/timer stopwatch</c>'s names; and the Web UI page's list, which offers what the page runs and nothing else.
 /// </summary>
 public partial class ChatScreenTests
@@ -44,11 +44,39 @@ public partial class ChatScreenTests
     [Fact]
     public void ArgumentItems_CodeAudit_TheCommitsAfterCommit_Alone()
     {
-        // 2026-11-25, /code-audit commit: the source's commits alone after commit, and none without the source (File tools off).
+        // 2026-11-25, /code audit commit: the source's commits alone after commit, and none without the source (File tools off). The line reaches
+        // the lists as /code with audit … (2026-12-14, /code-audit until then): /code audit's own list, the head kept.
         var sources = Sources() with { AuditCommits = () => [new CompletionItem("1a2b3c4", "the newest")] };
-        Assert.Null(ChatScreen.ArgumentPaths("/code-audit", "commit ", sources));
-        Assert.Equal(["commit 1a2b3c4"], Texts(ChatScreen.ArgumentItems("/code-audit", "commit ", sources)));
-        Assert.Empty(ChatScreen.ArgumentItems("/code-audit", "commit ", Sources()));
+        Assert.Null(ChatScreen.ArgumentPaths("/code", "audit commit ", sources));
+        Assert.Equal(["audit commit 1a2b3c4"], Texts(ChatScreen.ArgumentItems("/code", "audit commit ", sources)));
+        Assert.Empty(ChatScreen.ArgumentItems("/code", "audit commit ", Sources()));
+    }
+
+    [Fact]
+    public void Code_OffersAuditAndInit_WithItsPaths_ThenTheirOwnLists()
+    {
+        // 2026-12-14, the user's asks: /code audit and /code init. While the first word is typed, the words lead the paths (as /video's verbs);
+        // a folder's start lists both; with no path, the words alone with their notes. After init, the focus is free text.
+        var sources = Sources() with { AnyFiles = query => new MentionResult(FileOutcome.Ok, new[] { "assets/", "docs/", "init.ps1" }.Where(p => p.StartsWith(query, StringComparison.OrdinalIgnoreCase)).ToList(), false) };
+        Assert.Equal(["audit", "init", "assets/", "docs/", "init.ps1"], ChatScreen.ArgumentPaths("/code", "", sources)!.Paths);
+        Assert.Equal(["audit", "assets/"], ChatScreen.ArgumentPaths("/code", "a", sources)!.Paths);
+        Assert.Equal(["init", "init.ps1"], ChatScreen.ArgumentPaths("/code", "i", sources)!.Paths);
+        Assert.Equal(["docs/"], ChatScreen.ArgumentPaths("/code", "d", sources)!.Paths);
+        Assert.Null(ChatScreen.ArgumentPaths("/code", "au", sources));   // no path: the words' list answers
+        Assert.Equal(["audit"], Texts(ChatScreen.ArgumentItems("/code", "au", sources)));
+        Assert.Null(ChatScreen.ArgumentPaths("/code", "audit ", sources));
+        Assert.Contains("audit open", Texts(ChatScreen.ArgumentItems("/code", "audit ", sources)));
+        Assert.Empty(ChatScreen.ArgumentItems("/code", "init build and ", sources));
+    }
+
+    [Fact]
+    public void Clear_OffersHistoryAndPictures()
+    {
+        // 2026-12-14, the user's ask: /msgclear and /imgclear became /clear history and /clear pictures.
+        Assert.Empty(ChatScreen.ArgumentItems("/clear", "", Sources()));   // a picked /clear's Enter still starts over
+        Assert.Equal(["history"], Texts(ChatScreen.ArgumentItems("/clear", "h", Sources())));
+        Assert.Equal(["pictures"], Texts(ChatScreen.ArgumentItems("/clear", "P", Sources())));
+        Assert.Empty(ChatScreen.ArgumentItems("/clear", "history ", Sources()));
     }
 
     [Fact]
@@ -65,15 +93,15 @@ public partial class ChatScreenTests
         Assert.Equal(["pic.png --chat"], ChatScreen.ViewFlagPaths("pic.png --c", query => new MentionResult(FileOutcome.Ok, query == "pic.png" ? ["pic.png"] : [], false))!.Paths);
         Assert.Empty(ChatScreen.ArgumentPaths("/view", "My ", sources)!.Paths);
 
-        Assert.Equal(["faceswap --image pic.png"], ChatScreen.ArgumentPaths("/imagine", "faceswap --image p", sources)!.Paths);
-        Assert.Equal(["a --seed 4 --image2 docs/", "a --seed 4 --image2 pic.png", "a --seed 4 --image2 shot.jpg"], ChatScreen.ArgumentPaths("/imagine", "a --seed 4 --image2 ", sources)!.Paths);
-        Assert.Null(ChatScreen.ArgumentPaths("/imagine", "a cat", sources));   // the prompt is free text
+        Assert.Equal(["imagine faceswap --image pic.png"], ChatScreen.ArgumentPaths("/comfy", "imagine faceswap --image p", sources)!.Paths);
+        Assert.Equal(["imagine a --seed 4 --image2 docs/", "imagine a --seed 4 --image2 pic.png", "imagine a --seed 4 --image2 shot.jpg"], ChatScreen.ArgumentPaths("/comfy", "imagine a --seed 4 --image2 ", sources)!.Paths);
+        Assert.Null(ChatScreen.ArgumentPaths("/comfy", "imagine a cat", sources));   // the prompt is free text
 
         // Pictures alone, never a PDF; a blank quoted, a folder's quote left open (2026-10-27, the review).
         var spaced = sources with { ImageFiles = _ => new MentionResult(FileOutcome.Ok, ["My Pics/", "a b.png", "doc.pdf", "c.jpg"], false) };
-        Assert.Equal(["x --image \"My Pics/", "x --image \"a b.png\"", "x --image c.jpg"], ChatScreen.ArgumentPaths("/imagine", "x --image ", spaced)!.Paths);
-        Assert.Equal(["x --image \"My Pics/", "x --image \"a b.png\"", "x --image \"c.jpg\""], ChatScreen.ArgumentPaths("/imagine", "x --image \"My ", spaced)!.Paths);
-        Assert.Null(ChatScreen.ArgumentPaths("/imagine", "a --seed 4", sources));
+        Assert.Equal(["imagine x --image \"My Pics/", "imagine x --image \"a b.png\"", "imagine x --image c.jpg"], ChatScreen.ArgumentPaths("/comfy", "imagine x --image ", spaced)!.Paths);
+        Assert.Equal(["imagine x --image \"My Pics/", "imagine x --image \"a b.png\"", "imagine x --image \"c.jpg\""], ChatScreen.ArgumentPaths("/comfy", "imagine x --image \"My ", spaced)!.Paths);
+        Assert.Null(ChatScreen.ArgumentPaths("/comfy", "imagine a --seed 4", sources));
     }
 
     /// <summary>

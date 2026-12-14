@@ -1294,7 +1294,7 @@ public sealed partial class InputLine
 
                     // A copy (2026-10-16): the Web UI's request threads may add a line meanwhile.
                     var history = _line.HistorySnapshot();
-                    // ReplaceHistory under a live walk (a /msgclear under a reply, 2026-09-25) can leave the walk past the oldest line.
+                    // ReplaceHistory under a live walk (a /clear history under a reply, 2026-09-25) can leave the walk past the oldest line.
                     _historyBack = Math.Min(_historyBack, history.Count);
                     if (delta < 0)
                     {

@@ -7,7 +7,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/code-audit</c>'s report lock on the screen (2026-10-29: two apps auditing one report each saved the whole file, and one overwrote the
+/// <c>/code audit</c>'s report lock on the screen (2026-10-29: two apps auditing one report each saved the whole file, and one overwrote the
 /// other's findings): held while the passes run and gone after, resume, fix and discard refused while another live NeonSidekick holds it, a lock
 /// that can't be written refused in its own words, and an audit whose lock another app took over mid-pass stopped with nothing more written.
 /// </summary>
@@ -57,7 +57,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CodeAudit_TheLock_IsHeldWhileThePassesRun_AndGoneAfter()
     {
-        AuditFixture(Line("/code-audit src security"), Key(Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Key(Keys.Enter), Line("/exit"));
         ThreePasses();
         bool heldDuringPass = false;
         _chat.BeforeUpdateOf = (request, update, _) =>
@@ -79,7 +79,7 @@ public partial class ChatScreenTests
     [Fact]
     public Task CodeAudit_ResumeAndFix_AreRefused_WhileAnotherAppHoldsTheReport() => WithOtherAuditAppAsync(async () =>
     {
-        AuditFixture(Line("/code-audit resume"), Line("/code-audit fix"), Line("/exit"));
+        AuditFixture(Line("/code audit resume"), Line("/code audit fix"), Line("/exit"));
         string path = SaveStoppedAuditReport();
         WriteOtherAuditLock(path);
         string before = File.ReadAllText(Path.Combine(AuditRoot, path));
@@ -95,7 +95,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CodeAudit_ALockThatCantBeWritten_IsRefusedInItsOwnWords()
     {
-        AuditFixture(Line("/code-audit src/"), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Line("/exit"));
         Directory.CreateDirectory(Path.Combine(AuditRoot, ".neon"));
         File.WriteAllText(Path.Combine(AuditRoot, ".neon", "audits"), "a file where the folder would go");
 
@@ -110,7 +110,7 @@ public partial class ChatScreenTests
     public Task CodeAudit_Discard_IsRefused_WhenAnotherAppTookTheReportSinceItEnded() => WithOtherAuditAppAsync(async () =>
     {
         string? path = null;
-        AuditFixture(Line("/code-audit src/"), input =>
+        AuditFixture(Line("/code audit src/"), input =>
         {
             // At the done pane: the audit's own lock is gone, and another NeonSidekick resumes the report meanwhile.
             path = NeonSidekick.Audits.AuditFiles.List(AuditFiles()).Single().Path;
@@ -129,7 +129,7 @@ public partial class ChatScreenTests
     [Fact]
     public Task CodeAudit_ALockTakenOverMidPass_StopsTheAudit_AndWritesNoMore() => WithOtherAuditAppAsync(async () =>
     {
-        AuditFixture(Line("/code-audit src security"), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Line("/exit"));
         _chat.Enqueue(ReadCall("r1"));        // 0: pass 1 reads the file
         _chat.Enqueue(FindingCall("a1"));     // 1: another app takes the lock first; then present_audit
         _chat.EnqueueText("Pass 1 done.");    // 2
@@ -165,7 +165,7 @@ public partial class ChatScreenTests
         // 2026-10-30, review F111: the moved branch ended the audit without checking the hold, and saved the header over the other app's report.
         string elsewhere = Path.Combine(_settings.ProfileDirectory, "elsewhere");
         Directory.CreateDirectory(elsewhere);
-        AuditFixture(Line("/code-audit src security"), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Line("/exit"));
         _chat.Enqueue(ReadCall("r1"));        // 0: pass 1 reads the file
         _chat.Enqueue(FindingCall("a1"));     // 1: another app takes the lock and the folder moves first; then present_audit
         _chat.EnqueueText("Pass 1 done.");    // 2
@@ -198,7 +198,7 @@ public partial class ChatScreenTests
     public Task CodeAudit_ABareResume_PicksTheNewestReportNotRunningElsewhere() => WithOtherAuditAppAsync(async () =>
     {
         // 2026-10-30, review F4: the newest was picked, then refused as running elsewhere, while an older free one stood there.
-        AuditFixture(Line("/code-audit resume"), Line("/exit"));
+        AuditFixture(Line("/code audit resume"), Line("/exit"));
         string older = SaveStoppedAuditReport();
         var now = _time.GetLocalNow().AddMinutes(5);
         string newer = NeonSidekick.Audits.AuditFiles.Choose(AuditFiles(), "web", now);

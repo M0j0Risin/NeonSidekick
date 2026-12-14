@@ -525,7 +525,7 @@ internal sealed partial class ChatScreen
     /// <summary>The notice when a pass ended the loop early: cancelled, withdrawn or failed; <paramref name="ran"/> counts that pass.</summary>
     public static string LoopStoppedNotice(int ran) => $"(loop stopped after {UsageText.Plural(ran, "message", "messages")})";
 
-    // A looped command (2026-09-25, the user's ask: /loop infinite 1s /imagine …, no model in between). Pinned.
+    // A looped command (2026-09-25, the user's ask: /loop infinite 1s /comfy imagine …, no model in between). Pinned.
     /// <summary>The commands <c>/loop</c> runs itself rather than send to the model — the user's pick, the two that make sense again and again.</summary>
     public static readonly IReadOnlyList<SlashCommand> LoopableCommands = [SlashCommand.Imagine, SlashCommand.Read];
     /// <summary>The notice after the last pass of a counted command loop.</summary>
@@ -533,7 +533,7 @@ internal sealed partial class ChatScreen
     /// <summary>The notice when a pass ended a command loop early: cancelled or failed; <paramref name="ran"/> counts that pass.</summary>
     public static string LoopCommandStoppedNotice(int ran) => $"(loop stopped after {UsageText.Plural(ran, "run", "runs")})";
     /// <summary>A <c>/loop</c> over a command it does not run.</summary>
-    public static string LoopCommandNotLoopableError(string token) => $"Only /imagine and /read can be looped; {token} cannot.";
+    public static string LoopCommandNotLoopableError(string token) => $"Only /comfy imagine and /read can be looped; {token} cannot.";
     /// <summary>The watched gap between command passes when the loop names no delay: a pass that returns at once (<c>/read</c> with speech off) still leaves ESC a moment to stop an infinite loop.</summary>
     public static readonly TimeSpan LoopCommandMinGap = TimeSpan.FromMilliseconds(250);
 
@@ -908,10 +908,10 @@ internal sealed partial class ChatScreen
     private readonly PlanApprovalMenu _planMenu;
     private readonly PresentPlanTool _presentPlan;
 
-    // The code audit (2026-10-18, /code-audit): its state, its done pane and the tool a pass reports through (ChatScreen.Audit.cs).
+    // The code audit (2026-10-18, /code audit): its state, its done pane and the tool a pass reports through (ChatScreen.Audit.cs).
     private readonly AuditSession _audit;
 
-    /// <summary>The recent commits <c>/code-audit commit </c> offers (2026-11-25), cached by folder and HEAD's tip; the PC's and the page's lists share it.</summary>
+    /// <summary>The recent commits <c>/code audit commit </c> offers (2026-11-25), cached by folder and HEAD's tip; the PC's and the page's lists share it.</summary>
     private readonly AuditCommitList _auditCommits;
     private readonly AuditDoneMenu _auditMenu;
     private readonly PresentAuditTool _presentAudit;
@@ -1675,7 +1675,7 @@ internal sealed partial class ChatScreen
         _comfy = new ComfyStudio(ComfyCatalog(settings), _files, _effective, comfyClient, _random, pasted: PastedForComfy, time: _time, images: _images,
             pastedSource: n => _input?.Pastes.Original(n))
         {
-            IsFavorite = path => FavoritesSnapshotNow().IsFavorite(path),   // review #73: the user's /imagine only
+            IsFavorite = path => FavoritesSnapshotNow().IsFavorite(path),   // review #73: the user's /comfy imagine only
         };
         _comfyTools = ComfyTools(_comfy, _pendingPictures.Begin);
         // The Home Assistant tools (2026-09-28): the client made for the URL and token in force; an asked call waits on the pane.
@@ -2020,7 +2020,7 @@ internal sealed partial class ChatScreen
         _ralphVerifier = ralphVerifier ?? new Plans.RalphVerifier(_runner, _interpreters.Locate, _random) { Container = shellContainer, Preparing = ShellNoticeOnlyFor };
         _auditMenu = new AuditDoneMenu(_menuPane, AdvisorPassOffered);
         _presentAudit = new PresentAuditTool(_audit, _files, time, OnAuditReported);
-        // /project-init (2026-11-23): present_project_notes over the pass, its pane the Write pane.
+        // /code init (2026-11-23): present_project_notes over the pass, its pane the Write pane.
         _presentNotes = new PresentProjectNotesTool(_projectInit, _files, ReviewProjectNotesAsync, OnProjectNotesWritten);
         _notesMenu = new ProjectNotesApprovalMenu(_menuPane, _input, ViewProjectNotesAsync);
         // Menus read console.Input themselves; over the key source they also see type-ahead.
@@ -3923,7 +3923,7 @@ internal sealed partial class ChatScreen
                 new(SystemPromptSummary.SkillsTabTitle, () => SystemPromptSummary.SkillsTab(SystemPromptFacts())),
                 // What memory sends and costs, read-only (2026-11-28, Item #9 of the /usage cleanup): /memory manages them.
                 new(SystemPromptSummary.MemoryTabTitle, () => SystemPromptSummary.MemoryTab(MemoryTabFacts(), UsageBodyWidth())) { HintPart = UsageText.MemoryManageHint },
-                // The working folder's notes file, read-only (2026-11-28, Item #18 of the /usage cleanup): /project-init drafts one.
+                // The working folder's notes file, read-only (2026-11-28, Item #18 of the /usage cleanup): /code init drafts one.
                 new(SystemPromptSummary.ProjectTabTitle, () => SystemPromptSummary.ProjectTab(ProjectTabFacts()))
                 {
                     HintPart = UsageText.ProjectHint,
@@ -4396,7 +4396,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The ComfyUI pictures being made cancelled (2026-09-28, the user's ask: a double-click on the hint row's 🖼️ / 🎨 or its
     /// time cancels the image requests): <see cref="ComfyStudio.Drain"/> — the model's <c>generate_image</c> answers
-    /// <see cref="ComfyText.CancelledByUser"/> and its reply goes on, <c>/imagine</c> ends, a <c>/botchat</c> picture is
+    /// <see cref="ComfyText.CancelledByUser"/> and its reply goes on, <c>/comfy imagine</c> ends, a <c>/botchat</c> picture is
     /// dropped, running or waiting its turn — and <see cref="ComfyText.Drained"/> through the flow sink, so it waits for a
     /// running reply. False, and nothing said, with nothing to cancel. Any thread.
     /// </summary>
@@ -5629,7 +5629,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The Memory tab's facts (2026-11-28, Item #9 of the /usage cleanup): every stored entry, the working folder, the prompt's facts
     /// (<paramref name="prompt"/>, or built now), saving held back in a private conversation (<c>MemoryMode.Saves</c> but not
-    /// <see cref="LearnsNow"/>) and a <c>/project-init</c> pass. Reads the store once, with no side effects. Since 2026-11-29 (#42) whether the
+    /// <see cref="LearnsNow"/>) and a <c>/code init</c> pass. Reads the store once, with no side effects. Since 2026-11-29 (#42) whether the
     /// list rides an opening call: none sent yet (the next turn seeds it), or the history holds it.
     /// </summary>
     private MemoryTabFacts MemoryTabFacts(SystemPromptFacts? prompt = null)
@@ -6440,6 +6440,14 @@ internal sealed partial class ChatScreen
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(sources);
         var (kind, _) = SlashCommands.Parse(command);
+
+        // A command under another's word (SlashCommands.SubCommands: /usage sessions since 2026-12-04; /code audit, /code init, /comfy imagine,
+        // /clear history and /clear pictures since 2026-12-14): once the word and a blank are typed, that command's own list, the head kept.
+        if (SubCommandHead(kind, argText) is { } subHead)
+        {
+            return [.. ArgumentItems(command + " " + subHead.TrimEnd(), argText[subHead.Length..], sources).Select(item => item with { Text = subHead + item.Text })];
+        }
+
         switch (kind)
         {
             case SlashCommand.Compact:
@@ -6546,8 +6554,20 @@ internal sealed partial class ChatScreen
                     return MentionCompleter.Matches([new(ComfyDoctorWord + " " + ComfyTryFlag, ComfyText.DoctorTryNote)], argText);
                 }
 
-                return MentionCompleter.Matches([new(ComfyDoctorWord, ComfyDoctorNote), new(ComfyEditWord, ComfyEditNote), new(ComfyOfferedWord, ComfyOfferedNote), new(ComfyPurgeWord, ComfyPurgeNote), new(ThumbsText.ThumbsWord, ThumbsText.ThumbsNote), new(ViewerText.ViewWord, ViewerText.ViewNote)], argText);
+                // imagine (2026-12-14, /imagine until then) first: the everyday one; its own list once the word and a blank are typed (SubCommandHead).
+                return MentionCompleter.Matches([new(SlashCommands.ComfyImagineSubWord, ComfyImagineNote), new(ComfyDoctorWord, ComfyDoctorNote), new(ComfyEditWord, ComfyEditNote), new(ComfyOfferedWord, ComfyOfferedNote), new(ComfyPurgeWord, ComfyPurgeNote), new(ThumbsText.ThumbsWord, ThumbsText.ThumbsNote), new(ViewerText.ViewWord, ViewerText.ViewNote)], argText);
             }
+
+            case SlashCommand.Code:
+                // audit and init (2026-12-14, the user's asks: /code-audit and /project-init until then) while the first word is typed; the paths
+                // are ArgumentPaths', which lists these words with them, so this list answers only when it has none.
+                return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(CodeSubItems, argText);
+
+            case SlashCommand.Clear:
+                // history and pictures (2026-12-14, the user's ask: /msgclear and /imgclear until then), once a letter is typed: a pick of /clear
+                // (the list's or the typo pane's) puts "/clear " on the line, and its Enter must still start over, never pick history.
+                return argText.Length == 0 || argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(
+                    [new(SlashCommands.ClearHistorySubWord, ClearHistoryNote), new(SlashCommands.ClearPicturesSubWord, ImgClearText.HelpSummary)], argText);
 
             case SlashCommand.Imagine:
                 // The workflow names (later on 2026-09-24, the user's ask): only while the first word is typed; the prompt after it is free text,
@@ -6634,13 +6654,8 @@ internal sealed partial class ChatScreen
             case SlashCommand.Usage:
                 // context (2026-11-01): the pane opened on its Context tab; prompt, tools and skills (2026-11-07, /sys' tabs folded in) in tab order.
                 // sysprompt (2026-11-23) after them, then conversation and to= once the word and a space are typed, and to= after conversation.
-                // sessions (2026-12-04) after context: once the word and a space are typed, /sessions' own list, the line kept /usage sessions ….
-                if (argText.StartsWith(UsageText.SessionsWord + " ", StringComparison.OrdinalIgnoreCase))
-                {
-                    string head = argText[..(UsageText.SessionsWord.Length + 1)];
-                    return [.. ArgumentItems(SlashCommands.SessionsWord, argText[head.Length..], sources).Select(item => item with { Text = head + item.Text })];
-                }
-
+                // sessions (2026-12-04) after context: once the word and a space are typed, /sessions' own list, the line kept /usage sessions …
+                // (SubCommandHead, above the switch, since 2026-12-14).
                 if (PromptFileArguments(argText, sources) is { } fileArguments)
                 {
                     return fileArguments;   // persona, operata and vocalia (2026-12-12, /sys's until then)
@@ -7297,6 +7312,15 @@ internal sealed partial class ChatScreen
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(sources);
         var kind = SlashCommands.Parse(command).Command;
+
+        // A command under another's word (SlashCommands.SubCommands, 2026-12-14): its own paths, the head kept (/comfy imagine … --image <path>).
+        if (SubCommandHead(kind, argText) is { } subHead)
+        {
+            return ArgumentPaths(command + " " + subHead.TrimEnd(), argText[subHead.Length..], sources) is { } sub
+                ? sub with { Paths = [.. sub.Paths.Select(p => subHead + p)] }
+                : null;
+        }
+
         if (kind == SlashCommand.Print)
         {
             return PrintPaths(argText, sources);
@@ -7343,13 +7367,21 @@ internal sealed partial class ChatScreen
             return files with { Paths = [.. Viewer.VideoFileCommand.VerbsStarting(argText), .. files.Paths] };
         }
 
+        // /code's words (2026-12-14: audit and init) while the first word is typed, before its paths, as /video's verbs are (a word that is a
+        // folder's start too lists both). With no paths at all, null: ArgumentItems' list, with the words' notes.
+        if (kind == SlashCommand.Code && !argText.Contains(' ', StringComparison.Ordinal) && OpenPaths(argText, sources) is { } codePaths)
+        {
+            var words = CodeSubItems.Where(item => item.Text.StartsWith(argText, StringComparison.OrdinalIgnoreCase)).Select(item => item.Text).ToList();
+            return words.Count == 0 ? codePaths : codePaths.Paths.Count == 0 ? null : codePaths with { Paths = [.. words, .. codePaths.Paths] };
+        }
+
         // /tree takes a file as well as a folder, and /delete either (2026-12-05): /open's list of both.
         if (kind is SlashCommand.Open or SlashCommand.Tree or SlashCommand.Delete or SlashCommand.Code)
         {
             return OpenPaths(argText, sources);
         }
 
-        // /imagine … --image <path> (2026-10-27, the completion survey): the pictures, as /view lists them, the line before kept. Pictures alone,
+        // /comfy imagine … --image <path> (2026-10-27, the completion survey): the pictures, as /view lists them, the line before kept. Pictures alone,
         // never a PDF ComfyUI can't take, and a path with a blank quoted, a folder's quote left open so its path goes on (2026-10-27, the review).
         if (kind == SlashCommand.Imagine)
         {
@@ -7405,7 +7437,7 @@ internal sealed partial class ChatScreen
         return found with { Paths = [.. found.Paths.Where(p => keep?.Invoke(p) ?? true).Select(p => head + (shape?.Invoke(p) ?? p))] };
     }
 
-    // A picked /imagine picture as the one word its parse reads: quoted when it holds a blank or a quote is open; a folder's quote stays open.
+    // A picked /comfy imagine picture as the one word its parse reads: quoted when it holds a blank or a quote is open; a folder's quote stays open.
     private static string ImagineWord(string path, bool opened) =>
         !opened && !path.Any(char.IsWhiteSpace) ? path : "\"" + path + (path.EndsWith('/') ? "" : "\"");
 
@@ -8230,6 +8262,13 @@ internal sealed partial class ChatScreen
     /// <summary>A command we know, given an argument it does not take (<c>/about me</c>, 2026-09-17): the command is named, not called unknown.</summary>
     public static string NoArgumentError(string token) => $"{token} takes no argument; /help shows each command's form.";
 
+    /// <summary>
+    /// What an <see cref="SlashCommand.Overloaded"/> line says, at idle, under a reply and on the page alike: <see cref="NoArgumentError"/>, but
+    /// <c>/clear</c>'s usage for a <c>/clear</c> line (2026-12-14, once it took <c>history</c> and <c>pictures</c>).
+    /// </summary>
+    public static string OverloadedError(string token) =>
+        string.Equals(token, "/clear", StringComparison.OrdinalIgnoreCase) ? SlashCommands.ClearUsageError : NoArgumentError(token);
+
     /// <summary>The tools a turn offers while memory is on: the save and, since 2026-09-17, the recall (also the opening memory call's). Shared with headless.</summary>
     /// <summary>
     /// <c>save_memory</c> and <c>recall_memory</c> over a store. <paramref name="folder"/> (2026-11-21, feature idea #6) is the working folder whose
@@ -9033,7 +9072,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/imagine</c>'s argument list (later on 2026-09-24): every installed workflow — <c>/imagine</c> may name any —
+    /// <c>/comfy imagine</c>'s argument list (later on 2026-09-24): every installed workflow — <c>/comfy imagine</c> may name any —
     /// with what it is, the ones the model is not offered noted (<see cref="ComfyText.CompletionNote"/>).
     /// </summary>
     private IReadOnlyList<CompletionItem> WorkflowChoices()
@@ -9467,7 +9506,7 @@ internal sealed partial class ChatScreen
 
         if (inputs.ProjectNotesPass)
         {
-            // A /project-init pass (2026-11-23): the survey carries the notes, and the skills can't be loaded in it.
+            // A /code init pass (2026-11-23): the survey carries the notes, and the skills can't be loaded in it.
             project = null;
             catalog = null;
         }
@@ -9570,7 +9609,7 @@ internal sealed partial class ChatScreen
         Standing = [.. (ClockOffered(effective) ? _clockTools : []), .. (TimersOffered(effective) ? _timerTools : []), .. (HelpOffered(effective) ? _helpTools : [])],
         ToolsEnabled = effective.LlmOfferTools,
         Memory = _memoryTools,
-        // Not during a /project-init pass (2026-11-23): the notes are often committed, and a memory could be copied into them.
+        // Not during a /code init pass (2026-11-23): the notes are often committed, and a memory could be copied into them.
         MemoryEnabled = MemoryMode.Enabled(effective) && !_projectInit.InPass,
         MemorySave = MemoryMode.Saves(effective) && LearnsNow(effective),   // not in a private conversation without Private learning (2026-11-25)
         Web = WebToolsNow(effective),
@@ -9641,7 +9680,7 @@ internal sealed partial class ChatScreen
         Plan = _plan.Turn(_presentPlan, GapMayAsk(effective, disabled), PlanReferenceNames(effective)) ?? AuditTurn(effective, disabled) ?? ProjectInitTurn(effective, disabled),
         Pass = RalphPassTurn(),
         // A code audit's pass (2026-10-18): its read-only tools alone, the web's only under Plans › Web research; an advisor asked in it the same.
-        // A /project-init pass (2026-11-23) the same, its own reads alone.
+        // A /code init pass (2026-11-23) the same, its own reads alone.
         OnlyTools = _audit.InPass ? AuditTools.Allowed(effective) : _projectInit.InPass ? ProjectInitTools.Allowed : null,
         ProjectNotesPass = _projectInit.InPass,
     }, effective);
@@ -10771,7 +10810,7 @@ internal sealed partial class ChatScreen
 
     public const string MsgClearNothingNotice = "(nothing to clear: the message history is empty)";
 
-    /// <summary>The question before a <c>/msgclear</c> (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open). Pinned.</summary>
+    /// <summary>The question before a <c>/clear history</c> (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open). Pinned.</summary>
     public static string MsgClearPrompt(int count) => $"Clear {HistoryMessages(count)} from the message history?";
 
     /// <summary><c>(cleared 12 messages)</c>. Pinned.</summary>
@@ -11367,7 +11406,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/msgclear</c> (<c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10): one confirmation, then the stored message history and the input line's
+    /// <c>/clear history</c> (<c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10): one confirmation, then the stored message history and the input line's
     /// list both emptied (the user's call: Up recalls nothing after it), whatever <c>Chat › Message history</c> says. The count
     /// asked about is the larger of the two, so a session with the setting off still has something to clear.
     /// </summary>
@@ -11396,8 +11435,8 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The message history wiped, stored and in memory (2026-10-16: <c>/msgclear</c>'s yes and the Web UI's 🕘 clear all): thread-safe, the store
-    /// and the line each behind their own lock, so a request's thread may call it. How many went, counted as <c>/msgclear</c> counts them.
+    /// The message history wiped, stored and in memory (2026-10-16: <c>/clear history</c>'s yes and the Web UI's 🕘 clear all): thread-safe, the store
+    /// and the line each behind their own lock, so a request's thread may call it. How many went, counted as <c>/clear history</c> counts them.
     /// </summary>
     private int ClearMessageHistory()
     {
@@ -12970,7 +13009,7 @@ internal sealed partial class ChatScreen
         _transcript.Picture(picture, RegisterPicture(image, sandbox: true));
     }
 
-    // ── /comfy (2026-09-24; /imagine is ChatScreen.Imagine.cs) ────────────────────────────────────
+    // ── /comfy (2026-09-24; /comfy imagine is ChatScreen.Imagine.cs) ────────────────────────────────────
 
     /// <summary>The first verb <c>/comfy</c> took (later still on 2026-09-24). Pinned.</summary>
     public const string ComfyEditWord = "edit";
@@ -12995,6 +13034,36 @@ internal sealed partial class ChatScreen
 
     /// <summary><see cref="ComfyMarkdownWord"/>'s documented short form, offered on the list since 2026-10-27 (the completion survey).</summary>
     public const string ComfyMdWord = "md";
+
+    /// <summary><c>/comfy imagine</c>'s note on <c>/comfy</c>'s argument list (2026-12-14, <c>/imagine</c> until then).</summary>
+    public const string ComfyImagineNote = "make a picture from your prompt";
+
+    /// <summary><c>/clear history</c>'s note on <c>/clear</c>'s argument list (2026-12-14, <c>/msgclear</c> until then).</summary>
+    public const string ClearHistoryNote = "empty the Up list of past messages, after a yes";
+
+    /// <summary><c>/code</c>'s words on its argument list (2026-12-14, the user's asks): <c>init</c> and <c>audit</c>, with their notes.</summary>
+    private static readonly CompletionItem[] CodeSubItems =
+    [
+        new(Audits.AuditText.SubWord, Audits.AuditText.HelpSummary),
+        new(ProjectInit.ProjectInitText.SubWord, ProjectInit.ProjectInitText.HelpSummary),
+    ];
+
+    /// <summary>
+    /// The head of <paramref name="argText"/> that names a command under <paramref name="kind"/>'s word (<see cref="SlashCommands.SubCommands"/>):
+    /// the word as typed and the blank after it, or null while the word is still being typed or names none (2026-12-14).
+    /// </summary>
+    private static string? SubCommandHead(SlashCommand kind, string argText)
+    {
+        foreach (var (parent, word, _) in SlashCommands.SubCommands)
+        {
+            if (parent == kind && argText.Length > word.Length && argText.StartsWith(word, StringComparison.OrdinalIgnoreCase) && char.IsWhiteSpace(argText[word.Length]))
+            {
+                return argText[..(word.Length + 1)];
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The argument-list notes. Pinned.</summary>
     public const string ComfyEditNote = "open a workflow's .json or .md in your editor";
@@ -14929,7 +14998,7 @@ internal sealed partial class ChatScreen
         // A reflection's write waiting for the user (2026-10-12, Reflection › Confirm mode): asked on the pane before anything else.
         // The reflection writes (or not) on its own task after the answer; its line comes with its own alert.
         await AnswerLearnAsksAsync(cancellationToken).ConfigureAwait(false);
-        // The /imagine pictures that ended behind the line (2026-10-04).
+        // The /comfy imagine pictures that ended behind the line (2026-10-04).
         DrainImagine();
         PrintProcessAlerts();
         // The /cmd --bg runs that ended, here alone: their pairs join the history between turns (2026-10-11).
@@ -17813,7 +17882,7 @@ internal sealed partial class ChatScreen
                 _transcript.Error(UnknownCommandError(SlashCommands.FirstWord(text)));
                 return false;
             case SlashCommand.Overloaded:
-                _transcript.Error(NoArgumentError(SlashCommands.FirstWord(text)));
+                _transcript.Error(OverloadedError(SlashCommands.FirstWord(text)));
                 return false;
 
             default:
@@ -18782,9 +18851,9 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/loop</c> over one of <see cref="LoopableCommands"/> (2026-09-25, the user's ask: <c>/loop infinite 1s /imagine …</c>
+    /// <c>/loop</c> over one of <see cref="LoopableCommands"/> (2026-09-25, the user's ask: <c>/loop infinite 1s /comfy imagine …</c>
     /// went to the model as a message): the command run straight, pass after pass, no model in between and no user row
-    /// echoed — the command's own lines are the pass. <c>/imagine</c> in the foreground under ESC (<see cref="ImaginePassAsync"/>,
+    /// echoed — the command's own lines are the pass. <c>/comfy imagine</c> in the foreground under ESC (<see cref="ImaginePassAsync"/>,
     /// not behind the line as a plain one is), its queue for the next message kept to the last pass's pictures (the base taken
     /// here, before the first); <c>/read</c> waits for the reading's audio to end, under ESC, so the next pass does not cut it
     /// short. A cancelled or failed pass ends the loop, as a failed reply ends a message loop. Between passes the delay as ever,
@@ -18880,7 +18949,7 @@ internal sealed partial class ChatScreen
     /// <summary>A <c>/botchat</c> turn is running (2026-09-24): its usage events stay out of the main conversation's tally. Set and cleared on the turn task.</summary>
     private bool _botTurnRunning;
 
-    /// <summary>Whether the turn running began as an automated run's pass (<see cref="PassTurnNow"/> or a <c>/project-init</c> pass), set as it starts.</summary>
+    /// <summary>Whether the turn running began as an automated run's pass (<see cref="PassTurnNow"/> or a <c>/code init</c> pass), set as it starts.</summary>
     private bool _turnBeganAsPass;
 
     // Whether the bot turn running talks to the main link (2026-11-09): its too-long error's window is then the session's (TurnEvent.ServerLimit).
@@ -19983,7 +20052,7 @@ internal sealed partial class ChatScreen
         // 2026-10-04: a NONE, an empty answer or a failed request had the warning written beside them).
         var kind = reworked is null ? fresh : rework;
         string workflow = (named ?? kind[0]).Name;
-        // AnyWorkflow: the named one out of every installed workflow, as /imagine's — the botchat workflows need not be offered.
+        // AnyWorkflow: the named one out of every installed workflow, as /comfy imagine's — the botchat workflows need not be offered.
         var job = new ComfyRequest(prompt, Workflow: workflow, Images: reworked is null ? null : [reworked.Path], AnyWorkflow: true);
         if (prompt.Length == 0)
         {
@@ -20169,7 +20238,7 @@ internal sealed partial class ChatScreen
     /// at the wait's end (<see cref="EndTurnAsync"/>).
     ///
     /// <para>The acts posted run as they come (2026-10-10, the lesson of <c>/advisor</c>'s fix the same day: the spinner alone was
-    /// awaited, so a chord or a toolbar glyph under a held bot reply, a bot's picture, <c>/imagine</c>, <c>/print</c> or the
+    /// awaited, so a chord or a toolbar glyph under a held bot reply, a bot's picture, <c>/comfy imagine</c>, <c>/print</c> or the
     /// YouTube wait did nothing until it ended), as <see cref="LoadUnderWatchAsync"/> runs them; and under a <c>/botchat</c> the
     /// push-to-talk key is the chat's here as under its reply (<see cref="BotTalkKey"/>, false outside a chat).</para>
     /// </summary>
@@ -20181,7 +20250,7 @@ internal sealed partial class ChatScreen
         // A line typed under the spinner is the chat's, as under a reply (2026-09-25): an interjection queued, a command run
         // by the mid-turn policy — its pane here, its act at the wait's end.
         var watcher = StartReplyWatch(cts, stop.Token, cancellationToken, softCancel, spend: BotTalkKey);
-        // A picture waited on here (2026-11-27: a /loop pass's /imagine, a held Botchat picture) is on the lower rule's timer; only its kind
+        // A picture waited on here (2026-11-27: a /loop pass's /comfy imagine, a held Botchat picture) is on the lower rule's timer; only its kind
         // is shown, so 🎨's label stands for one input picture.
         using var picture = ComfyText.IsGeneratingLabel(label) ? _pendingPictures.Begin(label == ComfyText.GeneratingLabel ? 1 : 0) : null;
         try
@@ -20222,7 +20291,7 @@ internal sealed partial class ChatScreen
     /// One app picture in the transcript (2026-09-25), <see cref="HandleImagineAsync"/>'s tail: a failure as an error, else the
     /// result lines, the strip, the picture. <paramref name="late"/> (drawn after later lines, <c>Botchat image async</c>) heads it
     /// with <see cref="BotChat.PictureNotice"/>, whose reply it pictures. Drawn at <c>Chat › Show thumbnails</c> (none under <c>off</c>) (later on
-    /// 2026-09-25, the user's report: <see cref="ShowPictures"/>, <c>/imagine</c>'s drawer, filled the window whatever the
+    /// 2026-09-25, the user's report: <see cref="ShowPictures"/>, <c>/comfy imagine</c>'s drawer, filled the window whatever the
     /// setting said), as a bot's own <c>generate_image</c> result is; <c>fullsize</c> is the window's box. With <c>Show image
     /// thumbnails</c> off (2026-09-28, the user's report: botchat drew its pictures whatever the toggle said) the transcript gets
     /// the result lines alone, as a bot's own <c>generate_image</c> result does; the strip still gathers it (its own setting).
@@ -20600,7 +20669,7 @@ internal sealed partial class ChatScreen
             }
 
             // Whether this turn was an automated run's pass, read before the runs move on (2026-10-22): such a turn starts no reflection below.
-            // A /project-init pass (2026-11-23) too: a stranger's README must never become a skill; it keeps its file journal, so not PassTurnNow.
+            // A /code init pass (2026-11-23) too: a stranger's README must never become a skill; it keeps its file journal, so not PassTurnNow.
             // Or one at its start (2026-11-24, the session log review): a converging pass whose pane started Ralph ended no longer reviewing.
             bool passTurn = _turnBeganAsPass || PassTurnNow || _projectInit.InPass;
             // The gap-closing loop after the turn (2026-10-13), ahead of the approval: a converged loop is said and cleared before
@@ -21263,7 +21332,7 @@ internal sealed partial class ChatScreen
         using var busy = _transcript.BeginBusy(label);
         long turnStarted = _time.GetTimestamp();   // the reply footer's time (2026-11-01)
         _turnToolAsks = TimeSpan.Zero;
-        // What /imagine made since the last message rides with this one (2026-09-24): the notes ahead of the text, the pictures after the user's own.
+        // What /comfy imagine made since the last message rides with this one (2026-09-24): the notes ahead of the text, the pictures after the user's own.
         var (sentText, sentImages) = bot is null ? TakeImagineNotes(text, images) : (text, images);
         // A held /botchat turn (later on 2026-09-25) replays the events it already has: the model is not asked again.
         var events = (replay is null ? assistant.RunTurnAsync(sentText, sentImages, turnCts.Token) : ReplayAsync(replay, turnCts.Token)).GetAsyncEnumerator(turnCts.Token);
@@ -21754,7 +21823,7 @@ internal sealed partial class ChatScreen
     // ── The picture strip (later still on 2026-09-24) ───────────────────────
 
     /// <summary>
-    /// The pictures ComfyUI made (a <c>generate_image</c> result, an <c>/imagine</c>) into the strip over the input line,
+    /// The pictures ComfyUI made (a <c>generate_image</c> result, an <c>/comfy imagine</c>) into the strip over the input line,
     /// in the order they came, so the last one lands leftmost; each registered for a double-click as the transcript's are.
     /// Kept whatever <c>ComfyUI › Picture strip</c> says — the setting hides the strip, it does not stop the gathering, so a
     /// flip back on shows the session's pictures. <c>Chat › Show thumbnails</c> is not consulted. Any thread.

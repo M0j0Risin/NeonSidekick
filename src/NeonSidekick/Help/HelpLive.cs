@@ -181,7 +181,7 @@ public sealed record HelpLive(
         ArgumentNullException.ThrowIfNull(effective);
         if (projectInitPass && !ProjectInit.ProjectInitTools.Allowed.Contains(name))
         {
-            // A /project-init pass (2026-11-23): its own reads alone.
+            // A /code init pass (2026-11-23): its own reads alone.
             return HelpText.LiveProjectInitPass;
         }
 

@@ -39,7 +39,7 @@ public partial class ChatScreenTests
         PaneOf40Rows();
         WebEventHub.Subscription? subscription = null;
         WebPoint? afterRight = null;
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input =>
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input =>
         {
             subscription = Web.Events.Subscribe();
             input.Push(Keys.Right);   // the newest highlighted: a point
@@ -66,7 +66,7 @@ public partial class ChatScreenTests
         PaneOf40Rows();
         _followViewer = _ => { };
         string other = Path.Combine(_dir, "elsewhere", "dog.png");
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input =>
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input =>
         {
             var strip = Web.Snapshot().Strip!;
             Assert.Equal(WebOutcome.Ok, Web.SelectStripPicture(new WebStripSelect { Id = strip.Pictures[0].Id }, IPAddress.Loopback).Outcome);
@@ -116,7 +116,7 @@ public partial class ChatScreenTests
         WebReply second = default;
         int id = -1;
         WebEventHub.Subscription? subscription = null;
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input =>
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input =>
         {
             subscription = Web.Events.Subscribe();
             var picture = Web.Snapshot().Strip!.Pictures.Single();
@@ -148,7 +148,7 @@ public partial class ChatScreenTests
         _recycleBin = new FakeRecycleBin();
         _settings.Update(d => d.FileDeletesToRecycleBin = false);
         WebReply reply = default;
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input =>
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input =>
         {
             reply = Web.DeletePicture(new WebPictureDelete { Id = Web.Snapshot().Strip!.Pictures.Single().Id }, null);
             PushLine(input, "/exit");
@@ -187,7 +187,7 @@ public partial class ChatScreenTests
             WebReply reply = default;
             bool dropped = false;
             int id = -1;
-            StepsWhenIdle(Line("/imagine a cat --seed 5"), input =>
+            StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input =>
             {
                 id = Web.Snapshot().Strip!.Pictures.Single().Id;
                 reply = Web.DeletePicture(new WebPictureDelete { Id = id }, IPAddress.Loopback);
@@ -216,7 +216,7 @@ public partial class ChatScreenTests
         PaneOf40Rows();
         _recycleBin = new FakeRecycleBin { AnswerFor = _ => throw new NotSupportedException("no such thing") };
         WebReply reply = default;
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input =>
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input =>
         {
             reply = Web.DeletePicture(new WebPictureDelete { Id = Web.Snapshot().Strip!.Pictures.Single().Id }, null);
             PushLine(input, "/exit");

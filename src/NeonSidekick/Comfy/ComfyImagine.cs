@@ -5,7 +5,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Comfy;
 
 /// <summary>
-/// <c>/imagine [workflow] &lt;prompt&gt; [-- &lt;negative&gt;] [--seed N] [--size WxH] [--steps N] [--cfg X] [--denoise X]
+/// <c>/comfy imagine [workflow] &lt;prompt&gt; [-- &lt;negative&gt;] [--seed N] [--size WxH] [--steps N] [--cfg X] [--denoise X]
 /// [--image &lt;path&gt;] [--image2 &lt;path&gt;] [--image3 &lt;path&gt;] [--count N]</c> read into a request (2026-09-24, the user's ask: "in addition to the model
 /// generating per-model prompts, we will be able to send standard prompts too, as in score_9, etc."). The prompt and
 /// the negative are the user's text exactly as typed — commas, parentheses and weights kept, nothing added — so the
@@ -33,7 +33,7 @@ public static partial class ComfyImagine
     public static readonly IReadOnlyList<string> ImageFlags = ["--image", "--image2", "--image3"];
 
     /// <summary>
-    /// <c>/imagine</c>'s argument list (2026-10-27, the completion survey): the <paramref name="workflows"/> while the first word is typed
+    /// <c>/comfy imagine</c>'s argument list (2026-10-27, the completion survey): the <paramref name="workflows"/> while the first word is typed
     /// (unless it starts with <c>-</c>); then, while the word being typed starts with <c>-</c>, the flags not typed yet with what each takes
     /// (<c>--image2</c> and <c>--image3</c> each after the one before it), and the bare <c>--</c> for the negative (neither it nor <c>--no-negative</c> once either is typed). A flag's value and the prompt are
     /// free text. Pure.

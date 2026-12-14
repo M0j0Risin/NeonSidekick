@@ -97,6 +97,7 @@ public static class WebCommands
         SlashCommand.Help, SlashCommand.Clear, SlashCommand.New, SlashCommand.Splash, SlashCommand.Rewind, SlashCommand.Undo, SlashCommand.Compact,
         SlashCommand.Model, SlashCommand.Reasoning, SlashCommand.Tts, SlashCommand.Voice, SlashCommand.Ask, SlashCommand.Memory,   // /ask (2026-11-29): on|off, as /tts
         SlashCommand.Timer, SlashCommand.Cwd, SlashCommand.Tree, SlashCommand.Vault, SlashCommand.Delete, SlashCommand.Browser, SlashCommand.Prompts, SlashCommand.Favorites,
+        SlashCommand.Code,   // 2026-12-14: /code audit and /code init live under it (the bare word and a path are an editor at the PC)
         SlashCommand.Plan, SlashCommand.CodeAudit, SlashCommand.ProjectInit, SlashCommand.Process, SlashCommand.Learn, SlashCommand.Imagine, SlashCommand.Comfy, SlashCommand.HomeAssistant,
         SlashCommand.Docker, SlashCommand.EventLog, SlashCommand.Net, SlashCommand.Services, SlashCommand.Tasks, SlashCommand.Ad, SlashCommand.Monitor, SlashCommand.Camera, SlashCommand.Screen, SlashCommand.Shopping, SlashCommand.Print, SlashCommand.Pdf, SlashCommand.Docx,
         SlashCommand.Rename, SlashCommand.Claude, SlashCommand.Advisor, SlashCommand.Bench, SlashCommand.Avatar, SlashCommand.Loop,
@@ -177,7 +178,7 @@ public static class WebCommands
 
         return command switch
         {
-            SlashCommand.Overloaded => Refused(ChatScreen.NoArgumentError(word)),
+            SlashCommand.Overloaded => Refused(ChatScreen.OverloadedError(word)),
             SlashCommand.Help => text.Length > 0 ? WebCommandVerdict.Run : Pane(word, "/help <words>"),
             SlashCommand.Splash when text.Length > 0 => Pane(word, "/splash"),   // 2026-10-18: view|thumbs|purge are a window or a question on the PC
             // 2026-11-22 (the advisor templates): /advisor new makes a profile under the home, which the page never does (/profile's and
@@ -203,7 +204,7 @@ public static class WebCommands
                 or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Bench or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Imagine => WebCommandVerdict.Run,
             // 2026-10-16, the user's ask: the page shares the message history now, so it may clear it; the yes is asked on the page and the PC.
             SlashCommand.MsgClear => WebCommandVerdict.Run,
-            SlashCommand.ImgClear => Refused(WebUiText.PcOnly(word)),   // 2026-12-13: every purge is the PC's
+            SlashCommand.ImgClear => Refused(WebUiText.PcOnly(SlashCommands.ClearPicturesWord)),   // 2026-12-13: every purge is the PC's; named whole since 2026-12-14 (/clear itself runs)
             SlashCommand.Rewind => WebCommandVerdict.Pick,
             // 2026-10-28 (the checkpoints plan): /undo asks one yes/no, raced on the page and the PC; its purges are the PC's, as every purge is.
             SlashCommand.Undo when UndoText.Parse(args) is { Purge: true } => Pane(word + " " + UndoText.PurgeWord, null),
@@ -303,14 +304,16 @@ public static class WebCommands
             {
                 false => WebCommandVerdict.Run,
                 true => Refused(WebUiText.ComfyTryPcOnly),
-                _ => Is(text, ChatScreen.ComfyOfferedWord) ? WebCommandVerdict.List : Pane(word, "/comfy doctor or /comfy offered"),
+                _ => Is(text, ChatScreen.ComfyOfferedWord) ? WebCommandVerdict.List : Pane(word, "/comfy imagine, /comfy doctor or /comfy offered"),
             },
             SlashCommand.Loop => LoopVerdict(args, settings),
             // 2026-11-12 (plan what-would-it-take-tingly-ullman): every form runs; the chat mirrors to the page (its voices on that page under Web UI voice, 2026-11-13), and a
             // chat the page starts never turns on the PC's webcam (HandleBotChatAsync). Usage errors land on the page as notices.
             SlashCommand.BotChat => WebCommandVerdict.Run,
-            // 2026-11-23 (review #41): /project-init's questions and its Write pane are asked on the page and the PC (ProjectInitAskAsync, AskBothAsync).
+            // 2026-11-23 (review #41): /code init's questions and its Write pane are asked on the page and the PC (ProjectInitAskAsync, AskBothAsync).
             SlashCommand.ProjectInit => WebCommandVerdict.Run,
+            // 2026-12-14: the bare /code and /code <path> open an editor at the PC; the page is pointed at the forms that run.
+            SlashCommand.Code => Pane(word, Audits.AuditText.Word + " or " + ProjectInit.ProjectInitText.Word),
             // 2026-11-13 (settings transfer): the zip is written to and read from the PC's Downloads; never from the page.
             SlashCommand.Settings when SettingsTransferCommand.Parse(args) is { } transfer => Refused(WebUiText.PcOnly(word + " " + transfer.Verb)),
             _ => Pane(word, null),
@@ -320,7 +323,7 @@ public static class WebCommands
     /// <summary>
     /// <c>/loop</c> from the page (later on 2026-10-15, the user's ask; it was never the page's until then): a loop of messages runs; a looped
     /// command is the page's own verdict on its inner line, but only for the commands the PC loops (<see cref="ChatScreen.LoopableCommands"/>:
-    /// <c>/imagine</c> runs, <c>/read</c> is refused with its own reason). Every other line runs and meets the PC's own checks — a usage error, an
+    /// <c>/comfy imagine</c> runs, <c>/read</c> is refused with its own reason). Every other line runs and meets the PC's own checks — a usage error, an
     /// unknown command, one that can't be looped — whose words land on the page; the page's <i>send as text</i> offer is never borrowed, as it
     /// would send the whole <c>/loop</c> line to the model.
     /// </summary>

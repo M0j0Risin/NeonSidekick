@@ -595,7 +595,7 @@ internal sealed partial class ChatScreen
         return true;
     }
 
-    /// <summary>The mode that offers a group of its own (2026-11-29, the review's #13), by its label: the loop, the audit, /project-init, else plan mode.</summary>
+    /// <summary>The mode that offers a group of its own (2026-11-29, the review's #13), by its label: the loop, the audit, /code init, else plan mode.</summary>
     private static string UsageModeWord(string label) => label switch
     {
         RalphGroupName => UsageText.RalphModeWord,

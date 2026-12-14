@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The end of a Ralph loop and the start of a code audit on the screen (2026-11-22, the session review): a loop that ran a pass and wasn't paused
 /// leaves the next message a new conversation and session; a pass that ends without <c>finish_step</c> is asked once to call it; a fix plan's
-/// standing steps tick their findings in the report, and its done end points at <c>/code-audit resume</c>; <c>/code-audit</c> starts afresh.
+/// standing steps tick their findings in the report, and its done end points at <c>/code audit resume</c>; <c>/code audit</c> starts afresh.
 /// </summary>
 public partial class ChatScreenTests
 {
@@ -43,7 +43,7 @@ public partial class ChatScreenTests
         string stop = blocked ? RalphText.StopNotice(RalphStop.Blocked, PlanPath, 0, 2) : RalphText.StopNotice(RalphStop.Done, PlanPath, 2, 2);
         Assert.True(output.IndexOf(stop, StringComparison.Ordinal) < output.LastIndexOf(ChatScreen.NewConversationNotice, StringComparison.Ordinal));
         // An ordinary plan's end says no re-audit hint.
-        Assert.DoesNotContain("/code-audit resume", output);
+        Assert.DoesNotContain("/code audit resume", output);
         using var store = new Sessions.SessionStore(_settings.ProfileDirectory, _time);
         var rows = store.List(10).Select(s => store.Load(s.Id)!).ToList();
         var row = Assert.Single(rows, r => r.Turns.Any(t => t.UserText == "what next?"));
@@ -158,7 +158,7 @@ public partial class ChatScreenTests
     {
         // 2026-11-23, review #9: nothing to leave behind, so nothing said.
         _settings.Update(d => d.CodeAuditCleanPasses = 1);
-        AuditFixture(Line("/code-audit src security"), Key(Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Key(Keys.Enter), Line("/exit"));
         _chat.Enqueue(FindingCall("a1"));
         _chat.EnqueueText("Pass 1 done.");
         _chat.Enqueue(CleanCall("a2"));
@@ -173,7 +173,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_AfterAChat_StartsInANewConversation()
     {
         _settings.Update(d => d.CodeAuditCleanPasses = 1);
-        AuditFixture(Line("hello there"), Line("/code-audit src security"), Key(Keys.Enter), Line("/exit"));
+        AuditFixture(Line("hello there"), Line("/code audit src security"), Key(Keys.Enter), Line("/exit"));
         _chat.EnqueueText("Hi.");
         _chat.Enqueue(FindingCall("a1"));
         _chat.EnqueueText("Pass 1 done.");

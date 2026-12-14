@@ -232,7 +232,7 @@ internal sealed partial class ChatScreen
         using var stop = new CancellationTokenSource();
         using var killScope = BeginKillScope(askCts);
         // The reply's watch (2026-10-10, the user's report: the chords and the mouse were dead while an advisor answered; the /bench and
-        // /cmd shape, as /imagine's and the embedded load's fixes): a line typed, a chord or a glyph's word goes through the mid-turn
+        // /cmd shape, as /comfy imagine's and the embedded load's fixes): a line typed, a chord or a glyph's word goes through the mid-turn
         // policy — a pane opens at once, a quick act runs while the advisor thinks, a message is queued — never pended for the idle line.
         var watcher = StartReplyWatch(askCts, stop.Token, cancellationToken);
         string? answer = null;

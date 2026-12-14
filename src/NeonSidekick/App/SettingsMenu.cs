@@ -386,7 +386,7 @@ public enum SettingsField
     /// <summary>Typed (the <c>Image viewer</c> row, <c>Image editor</c> until later still on 2026-09-24): where a double-clicked picture opens: empty for the built-in viewer (later on 2026-09-27; the app Windows registers before), <c>system</c> for that app, else a command line (<see cref="Settings.AppSettingsData.ImageEditor"/>). The Chat tab, under <see cref="DraftEditor"/> (later on 2026-09-24); no reconnect (read at each double-click). Last in the enum, as every newcomer.</summary>
     ImageEditor,
 
-    /// <summary>Typed: the most pictures one <c>generate_image</c> call or <c>/imagine --count</c> makes, 1 to 16 (<see cref="Settings.AppSettingsData.ComfyMaxPicturesPerCall"/>). The ComfyUI tab, under the timeout (later on 2026-09-24); no reconnect. Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: the most pictures one <c>generate_image</c> call or <c>/comfy imagine --count</c> makes, 1 to 16 (<see cref="Settings.AppSettingsData.ComfyMaxPicturesPerCall"/>). The ComfyUI tab, under the timeout (later on 2026-09-24); no reconnect. Last in the enum, as every newcomer.</summary>
     ComfyMaxPicturesPerCall,
 
     /// <summary>A toggle: whether the model appends reinforcing tags to a workflow's negative (<see cref="Settings.AppSettingsData.ComfyReinforceNegatives"/>). The ComfyUI tab, under the pictures cap (later still on 2026-09-24); no reconnect. Last in the enum, as every newcomer.</summary>
@@ -1142,7 +1142,7 @@ public enum SettingsField
     /// <summary>A toggle: whether a turn offers the app's manual, <c>neon_help</c> (<see cref="Settings.AppSettingsData.HelpTools"/>). The Help menu on <c>/tools</c> › Core, after Ask (2026-10-18, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
     HelpTools,
 
-    /// <summary>Typed: the most passes a code audit runs, 0 to 100 (20 until 2026-10-18, 50 until 2026-10-21, 5 until 2026-12-05, 50 since, the user's ask), 0 for no limit (<see cref="Settings.AppSettingsData.CodeAuditPasses"/>). The Code audit section of Plans (Automation until 2026-12-05; Servers › Common until 2026-10-21), after Gap review since 2026-12-05 (after Ralph loop from 2026-10-18, <c>/code-audit</c>); read when an audit starts. Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: the most passes a code audit runs, 0 to 100 (20 until 2026-10-18, 50 until 2026-10-21, 5 until 2026-12-05, 50 since, the user's ask), 0 for no limit (<see cref="Settings.AppSettingsData.CodeAuditPasses"/>). The Code audit section of Plans (Automation until 2026-12-05; Servers › Common until 2026-10-21), after Gap review since 2026-12-05 (after Ralph loop from 2026-10-18, <c>/code audit</c>); read when an audit starts. Last in the enum, as every newcomer.</summary>
     CodeAuditPasses,
 
     /// <summary>Typed: how many passes in a row must find nothing new before a code audit ends, 1 to 5 (<see cref="Settings.AppSettingsData.CodeAuditCleanPasses"/>). Under <see cref="CodeAuditPasses"/> (2026-10-18); read when an audit starts.</summary>
@@ -1151,7 +1151,7 @@ public enum SettingsField
     /// <summary>A toggle: whether an audit's pass may ask the user, take a photo or capture the screen (<see cref="Settings.AppSettingsData.CodeAuditAskUser"/>). Under <see cref="CodeAuditCleanPasses"/> (2026-10-18); read every turn.</summary>
     CodeAuditAskUser,
 
-    /// <summary>A checklist: the dimensions a <c>/code-audit</c> with none named covers (<see cref="Settings.AppSettingsData.CodeAuditFocus"/>), never left empty (2026-10-18).</summary>
+    /// <summary>A checklist: the dimensions a <c>/code audit</c> with none named covers (<see cref="Settings.AppSettingsData.CodeAuditFocus"/>), never left empty (2026-10-18).</summary>
     CodeAuditFocus,
 
     /// <summary>A toggle: whether an audit's passes are offered the web's reads (<see cref="Settings.AppSettingsData.CodeAuditWebResearch"/>), off by default (2026-10-18); read every turn.</summary>
@@ -4044,7 +4044,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The app's picture folders under the profile's images folder, each with the phrase that names its owner (2026-12-13, Item #2: fixed
-    /// names since their settings went): camera, screen, pasted, render, comfy and the Home Assistant stills, in <c>/imgclear</c>'s order.
+    /// names since their settings went): camera, screen, pasted, render, comfy and the Home Assistant stills, in <c>/clear pictures</c>'s order.
     /// <c>splash</c> isn't one: it holds the splash pictures, never purged with the rest. Pinned.
     /// </summary>
     internal static readonly IReadOnlyList<(string Name, string Owner)> FixedPictureFolders =

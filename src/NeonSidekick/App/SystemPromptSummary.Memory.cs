@@ -12,7 +12,7 @@ namespace NeonSidekick.App;
 /// What the Memory tab reads (2026-11-28, Item #9 of the /usage cleanup): every stored entry (<see cref="MemoryStore.EntriesSnapshot"/>, the
 /// disabled and other folders' too), the working folder the scope tags compare with, the prompt's facts (mode, tools, recall, the sent list),
 /// whether saving is held back in a private conversation (<see cref="SystemPromptFacts"/> has no such fact, and <c>MemoryHere</c> is false for
-/// other reasons too, review 4, pass 9), and whether a <c>/project-init</c> pass is under way (memory isn't sent then).
+/// other reasons too, review 4, pass 9), and whether a <c>/code init</c> pass is under way (memory isn't sent then).
 /// </summary>
 /// <remarks>
 /// <see cref="Opener"/> (2026-11-29, the review of 48472034's #42): the conversation's history holds the opening <c>recall_memory</c> call, or
@@ -40,8 +40,8 @@ public static partial class SystemPromptSummary
     /// <summary>Where the list goes under <c>Memory mode</c> off. Pinned.</summary>
     public const string MemoryOffLine = "Memory mode is off: nothing is sent.";
 
-    /// <summary>During a <c>/project-init</c> pass (its turns send no memory). Pinned.</summary>
-    public const string MemoryInitPassLine = "Not sent during a /project-init pass.";
+    /// <summary>During a <c>/code init</c> pass (its turns send no memory). Pinned.</summary>
+    public const string MemoryInitPassLine = "Not sent during a /code init pass.";
 
     /// <summary>With nothing stored. Pinned.</summary>
     public const string NoMemoriesLine = "Nothing remembered. /memory remember <text> adds one.";
@@ -65,7 +65,7 @@ public static partial class SystemPromptSummary
 
     private sealed record MemoryRow(MemoryEntry Entry, MemoryRowKind Kind, string Tag, long Tokens);
 
-    /// <summary>Whether the next turn sends memory at all: <c>Memory mode</c> on and no <c>/project-init</c> pass.</summary>
+    /// <summary>Whether the next turn sends memory at all: <c>Memory mode</c> on and no <c>/code init</c> pass.</summary>
     private static bool MemorySent(MemoryTabFacts facts) => facts.Prompt.Memory && !facts.InitPass;
 
     /// <summary>Whether the list rides the opening <c>recall_memory</c> call (the section the directive alone): tools on and the tool offered.</summary>
@@ -151,7 +151,7 @@ public static partial class SystemPromptSummary
         return string.Join(" · ", parts);
     }
 
-    /// <summary>The one dim line on where the list goes: off, a /project-init pass, riding recall_memory, or in the prompt.</summary>
+    /// <summary>The one dim line on where the list goes: off, a /code init pass, riding recall_memory, or in the prompt.</summary>
     internal static string MemoryWhereLine(MemoryTabFacts facts) =>
         !facts.Prompt.Memory ? MemoryOffLine
         : facts.InitPass ? MemoryInitPassLine

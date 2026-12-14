@@ -261,7 +261,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The picture menu's Use as ComfyUI input… (<see cref="PictureMenu.ComfyInput"/>, 2026-12-05): queued for the idle line, which picks the
-    /// workflow and puts <c>/imagine</c> on the line as <c>/favorites</c>' row does. Under a reply (2026-12-07, <see cref="TakeRowWork"/>) the
+    /// workflow and puts <c>/comfy imagine</c> on the line as <c>/favorites</c>' row does. Under a reply (2026-12-07, <see cref="TakeRowWork"/>) the
     /// picker opens over it and the pick fills the live row. Any thread.
     /// </summary>
     public void ComfyInputPicture(string path)

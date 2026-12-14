@@ -77,7 +77,7 @@ public sealed class AppSettingsData
     /// history gains is stored in the profile's <c>sessions.db</c> (<c>command_history</c>, the newest
     /// <see cref="Sessions.SessionStore.CommandHistoryCap"/>) and loaded again at startup and after a switch to the
     /// profile; a line holding a collapsed paste or a picture is not stored (its block is the session's). Off, nothing
-    /// is stored and what is stored goes the next time the profile loads. <c>/msgclear</c> empties it either way. The Web UI's sent lines
+    /// is stored and what is stored goes the next time the profile loads. <c>/clear history</c> empties it either way. The Web UI's sent lines
     /// join it as the page sends them (2026-10-16, one history with the page). Read at each remembered line and at each load. No variable. <c>KeepCommandHistory</c> (the row <c>Keep command history</c>) until
     /// 2026-10-10, renamed with its row at the user's ask, no migration: an old key is ignored and the default (on) applies.
     /// </summary>
@@ -962,7 +962,7 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// Whether a confirming pass (one after a clean pass) looks hardest at what the last change touched (2026-11-18, Phase 3 item 3 of the gap and audit
-    /// improvements, the user's call: off by default until the bench says otherwise), for plan mode's gap review and <c>/code-audit</c> alike. Off, the
+    /// improvements, the user's call: off by default until the bench says otherwise), for plan mode's gap review and <c>/code audit</c> alike. Off, the
     /// focus goes in turn, and most reviews confirm once, so they only ever got the first. On, a plan's revision is weighed by area
     /// (<see cref="Plans.PlanFocusAreas"/>) and an audit's pass by the dimensions of the findings it made, reopened or revised; the pick takes the most-changed
     /// area not yet looked at (<see cref="Plans.ConfirmFocusPick"/>). Read when a review or an audit starts (a resumed gap review keeps its start's value,
@@ -1059,10 +1059,10 @@ public sealed class AppSettingsData
     public string RalphLoopStopTone { get; set; } = Timers.TimerTones.Silent;
 
     /// <summary>
-    /// The most passes a code audit may run (2026-10-18, <c>/code-audit</c>, the user's idea: the gap review's engine for code) before its
+    /// The most passes a code audit may run (2026-10-18, <c>/code audit</c>, the user's idea: the gap review's engine for code) before its
     /// done pane comes back. The plan gap passes' range (<see cref="MinCodeAuditPasses"/> to <see cref="MaxCodeAuditPasses"/>, defined as theirs
     /// so the loop never clamps what this row offers); 0 is no limit on the screen (Esc stops it) and <see cref="MaxCodeAuditPasses"/> headless.
-    /// A count on <c>/code-audit</c> overrides it for that run. Read when an audit starts. The Code audit section of <c>/settings</c> ›
+    /// A count on <c>/code audit</c> overrides it for that run. Read when an audit starts. The Code audit section of <c>/settings</c> ›
     /// Plans, after Gap review (Automation, after Ralph loop, until 2026-12-05). 50 by default since 2026-12-05 (the user's ask, as the gap
     /// review's; 5 until then). No variable.
     /// </summary>
@@ -1077,7 +1077,7 @@ public sealed class AppSettingsData
     /// read, with a focus of its own. 1, the first clean pass ending it, is the default since 2026-11-19 (GapBench's audit benches: 34 of 42
     /// planted bugs against 32 with 2, about 13% fewer tokens, once a pass that recorded findings stopped counting clean; 2 from 2026-10-18).
     /// With *Plans › Low keeps streak* on as well it missed more (32, one audit ended part read), so that stays off by default.
-    /// <c>/code-audit confirm</c> raises it to at least 2. The plan gap clean passes' range
+    /// <c>/code audit confirm</c> raises it to at least 2. The plan gap clean passes' range
     /// (<see cref="MinCodeAuditCleanPasses"/> to <see cref="MaxCodeAuditCleanPasses"/>, the loop's clamp). Read when an audit starts. No variable.
     /// </summary>
     public int CodeAuditCleanPasses { get; set; } = DefaultCodeAuditCleanPasses;
@@ -1103,7 +1103,7 @@ public sealed class AppSettingsData
     public bool CodeAuditAskUser { get; set; } = true;
 
     /// <summary>
-    /// The dimensions a <c>/code-audit</c> with none named covers (2026-10-18, <see cref="Audits.AuditFocus"/>): a checklist of security,
+    /// The dimensions a <c>/code audit</c> with none named covers (2026-10-18, <see cref="Audits.AuditFocus"/>): a checklist of security,
     /// correctness, performance, maintainability and tests, all five by default; the editor never lets the last one go, and null (an old or
     /// hand-edited profile) reads as all five. No variable.
     /// </summary>
@@ -3019,7 +3019,7 @@ public sealed class AppSettingsData
     /// case), so a workflow added later stays hidden until ticked; null or an empty list offers none (2026-10-01, the
     /// user's call: nothing is offered until ticked or offered by the wizard; null was "not narrowed", every workflow,
     /// until then). <c>generate_image</c>'s description and its unnamed pick see only these,
-    /// as does a bare <c>/imagine</c>; <c>/imagine &lt;name&gt;</c> may still name any installed one. The ComfyUI tab of
+    /// as does a bare <c>/comfy imagine</c>; <c>/comfy imagine &lt;name&gt;</c> may still name any installed one. The ComfyUI tab of
     /// <c>/tools</c>. No variable.
     /// </summary>
     public List<string>? ComfyWorkflowsOffered { get; set; }
@@ -3046,7 +3046,7 @@ public sealed class AppSettingsData
     public const int DefaultComfyTimeoutSeconds = 300;
 
     /// <summary>
-    /// The most pictures one <c>generate_image</c> call or <c>/imagine --count</c> makes (later on 2026-09-24, the user's
+    /// The most pictures one <c>generate_image</c> call or <c>/comfy imagine --count</c> makes (later on 2026-09-24, the user's
     /// ask: a setting, as <see cref="FileViewImageMaxPerCall"/> is for <c>view_image</c>; a fixed 4 before;
     /// the default 5 since later on 2026-09-24, the user's call): <see cref="MinComfyMaxPicturesPerCall"/> to <see cref="MaxComfyMaxPicturesPerCall"/>. Why a cap at all: each picture
     /// is a full job the server runs in turn, while the model's turn waits, and every one rides to the model in the next
@@ -3059,7 +3059,7 @@ public sealed class AppSettingsData
     /// Whether the model is asked to reinforce its prompts through the negative (later still on 2026-09-24, the user's ask:
     /// "append to the negative prompt tags to help reinforce the positive prompt"): <c>generate_image</c>'s
     /// <c>negative_extra</c>, a few tags opposite to what the prompt asks (night → daylight, solo → multiple girls), appended to
-    /// the workflow's own negative — never for a prompt the user gave verbatim, a negative set for the call, <c>/imagine</c>,
+    /// the workflow's own negative — never for a prompt the user gave verbatim, a negative set for the call, <c>/comfy imagine</c>,
     /// a family that runs without a negative, or a workflow whose sidecar says <c>reinforce: false</c>. The ComfyUI tab of
     /// <c>/tools</c>. No variable.
     /// </summary>
@@ -3070,7 +3070,7 @@ public sealed class AppSettingsData
     /// and <c>negative:</c> lines of a generation's result — the prompt the model wrote, the negative after the workflow's or
     /// the family's and any reinforcing tags — each in full under the picture's line, then (2026-09-25, the user's ask) the
     /// <c>params:</c> line (<see cref="Comfy.ComfyText.Parameters"/>: size, steps, cfg, denoise, seed, sampler, scheduler), for
-    /// <c>generate_image</c> and <c>/imagine</c> alike. Off, the picture's line alone. The model's result is the same either way. On by default since
+    /// <c>generate_image</c> and <c>/comfy imagine</c> alike. Off, the picture's line alone. The model's result is the same either way. On by default since
     /// later still on 2026-09-24 (the user's call); a profile saved with it off keeps it off. The ComfyUI tab of
     /// <c>/tools</c>. No variable.
     /// </summary>
@@ -3078,7 +3078,7 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// Whether the session's ComfyUI pictures stand in a strip over the pane's upper rule (later still on 2026-09-24, the
-    /// user's ask): every picture <c>generate_image</c> or <c>/imagine</c> made this session as a small thumbnail
+    /// user's ask): every picture <c>generate_image</c> or <c>/comfy imagine</c> made this session as a small thumbnail
     /// (<see cref="UI.PictureStrip"/>), the newest at the left pushing the older ones right; with the draft empty ← / →
     /// walk a highlight over them, Enter opens the highlighted one in the image viewer, a double-click opens any. Per
     /// session: <c>/clear</c>, <c>/new</c> and a switch empty it. Read at each draw, no reconnect. On by default (the

@@ -144,7 +144,7 @@ public partial class ChatScreenTests
     // ── A restored chat's pictures (2026-10-10) ─────────────────────────────
 
     /// <summary>
-    /// A stored session with two pictured turns, as a run with ComfyUI would have left it: <c>look</c> carried an <c>/imagine</c>
+    /// A stored session with two pictured turns, as a run with ComfyUI would have left it: <c>look</c> carried an <c>/comfy imagine</c>
     /// picture (its note leading the message), and <c>draw a dog</c> called <c>generate_image</c>, whose picture is the carrier after it.
     /// </summary>
     private long SeedPictureSession()
@@ -166,7 +166,7 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// A restored session's pictures in the transcript (2026-10-10, the user's ask), under <c>Chat › Show thumbnails</c>: the
-    /// <c>/imagine</c> picture before its message's row, the <c>generate_image</c> one after the tool line and before the reply.
+    /// <c>/comfy imagine</c> picture before its message's row, the <c>generate_image</c> one after the tool line and before the reply.
     /// Off, none is drawn.
     /// </summary>
     [WindowsTheory]

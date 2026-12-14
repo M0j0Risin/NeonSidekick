@@ -5,7 +5,7 @@ using NeonSidekick.Tests.Fakes;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/code-audit commit </c>'s list (2026-11-25): the last commits on HEAD, read once and again only when HEAD's tip or the folder changes;
+/// <c>/code audit commit </c>'s list (2026-11-25): the last commits on HEAD, read once and again only when HEAD's tip or the folder changes;
 /// empty without a repository or above the sandbox; a subject made one clean line.
 /// </summary>
 public sealed class AuditCommitListTests : IDisposable

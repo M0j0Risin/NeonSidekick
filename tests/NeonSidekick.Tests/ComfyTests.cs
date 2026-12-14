@@ -10,7 +10,7 @@ using NeonSidekick.Tests.Fakes;
 
 namespace NeonSidekick.Tests;
 
-/// <summary>The ComfyUI image tools (2026-09-24): the workflow templates, the catalog, the client over a stub server, the engine, the two tools and <c>/imagine</c>'s parse.</summary>
+/// <summary>The ComfyUI image tools (2026-09-24): the workflow templates, the catalog, the client over a stub server, the engine, the two tools and <c>/comfy imagine</c>'s parse.</summary>
 public sealed class ComfyTests : IDisposable
 {
     private const string Server = "http://comfy.lan:8188";
@@ -564,7 +564,7 @@ public sealed class ComfyTests : IDisposable
         Assert.Equal("--image3 takes a path, not ''", ComfyImagine.Parse("faceswap --image a --image3", workflows).Error);
     }
 
-    /// <summary><c>/imagine</c>'s argument list (2026-10-27, the completion survey): the workflows first, then the flags not typed yet and the bare <c>--</c>; every flag offered is one the parse reads.</summary>
+    /// <summary><c>/comfy imagine</c>'s argument list (2026-10-27, the completion survey): the workflows first, then the flags not typed yet and the bare <c>--</c>; every flag offered is one the parse reads.</summary>
     [Fact]
     public void Imagine_Complete_OffersTheWorkflows_ThenTheFlags_EachOneTheParseReads()
     {
@@ -865,7 +865,7 @@ public sealed class ComfyTests : IDisposable
         Assert.False(ChatScreen.ComfyOffered(new AppSettingsData { ComfyUrl = Server, ComfyTools = false }, _studio));
     }
 
-    // ── /imagine ────────────────────────────────────────────────────────────
+    // ── /comfy imagine ────────────────────────────────────────────────────────────
 
     [Fact]
     public void Imagine_KeepsThePromptAsTyped_SplitsTheNegative_AndReadsTheFlags()
@@ -976,7 +976,7 @@ public sealed class ComfyTests : IDisposable
         Assert.StartsWith("generated 1 picture with pony-txt2img", bare.Text);   // the one offered, though two fit
         Assert.Equal("Error: no workflow named 'juggernaut-xl'; the workflows are: pony-txt2img", (string?)await tool.InvokeAsync(Args(("prompt", "x"), ("workflow", "juggernaut-xl"))));
         var named = await _studio.GenerateAsync(new ComfyRequest("x", "juggernaut-xl", Seed: 4, AnyWorkflow: true), CancellationToken.None);
-        Assert.StartsWith("generated 1 picture with juggernaut-xl", named.Text);   // /imagine may name a hidden one
+        Assert.StartsWith("generated 1 picture with juggernaut-xl", named.Text);   // /comfy imagine may name a hidden one
         var unnamed = await _studio.GenerateAsync(new ComfyRequest("x", Seed: 6, AnyWorkflow: true), CancellationToken.None);
         Assert.StartsWith("generated 1 picture with pony-txt2img", unnamed.Text);   // and without a name the offered one is the choice
         Assert.Empty(ComfyWorkflowCatalog.Offered(_studio.Catalog.Workflows, null));   // null offers none (2026-10-01; it was every one)
@@ -1208,7 +1208,7 @@ public sealed class ComfyTests : IDisposable
         Assert.DoesNotContain("Danbooru tags —", text);
     }
 
-    /// <summary>ComfyUI max pictures per call (later on 2026-09-24, the user's ask; a fixed 4 before): the tool, its schema and /imagine all read it; a hand-edited value clamps.</summary>
+    /// <summary>ComfyUI max pictures per call (later on 2026-09-24, the user's ask; a fixed 4 before): the tool, its schema and /comfy imagine all read it; a hand-edited value clamps.</summary>
     [Fact]
     public async Task MaxPictures_IsASetting_TheToolTheSchemaAndImagineReadIt()
     {

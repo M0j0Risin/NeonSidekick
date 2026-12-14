@@ -176,7 +176,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private IReadOnlyList<string> WebHistoryNow() => [.. _input.HistorySnapshot(includeDrafts: false).Where(line => !line.Any(PasteBlocks.IsToken))];
 
-    /// <summary>The 🕘 tab's clear all: <c>/msgclear</c>'s wipe, the page's two taps its yes; the PC's line queued for its own task.</summary>
+    /// <summary>The 🕘 tab's clear all: <c>/clear history</c>'s wipe, the page's two taps its yes; the PC's line queued for its own task.</summary>
     private WebReply WebClearHistory(IPAddress? remote)
     {
         int count = ClearMessageHistory();

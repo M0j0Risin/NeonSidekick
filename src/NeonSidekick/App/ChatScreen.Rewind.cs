@@ -411,7 +411,7 @@ internal sealed partial class ChatScreen
     /// when the model called any, and the reply through the live slot, under Claude's name for a <c>/claude</c> exchange. The
     /// pair also goes into the <c>/copy</c> log, unless <paramref name="log"/> is false (a theme repaint, 2026-11-17, #1: the turns are in it
     /// already). With <paramref name="box"/> (<c>Chat › Show thumbnails</c> not <c>off</c>; 2026-10-10, the user's ask) the turn's
-    /// <paramref name="pictures"/> are drawn where a live turn drew them: <c>/imagine</c>'s before the user's row, the user's own under it,
+    /// <paramref name="pictures"/> are drawn where a live turn drew them: <c>/comfy imagine</c>'s before the user's row, the user's own under it,
     /// the tools' after the tool line.
     /// </summary>
     private void ReplayTurn(string userText, string replyText, int toolCalls, bool styled, TurnPictures? pictures = null, UI.ThumbnailBox? box = null, IReadOnlyList<Web.WebSource>? sources = null, bool log = true)

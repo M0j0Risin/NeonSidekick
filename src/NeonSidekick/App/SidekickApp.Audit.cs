@@ -8,15 +8,15 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>/code-audit</c> headless (2026-10-18): the screen's words and refusals as <c>[notice]</c> / <c>[error]</c> lines, every pass sent as the
-/// next line without reading stdin (the gap review's slot), and the end said with the no-pane lines (<c>/code-audit fix</c>, <c>open</c>),
+/// <c>/code audit</c> headless (2026-10-18): the screen's words and refusals as <c>[notice]</c> / <c>[error]</c> lines, every pass sent as the
+/// next line without reading stdin (the gap review's slot), and the end said with the no-pane lines (<c>/code audit fix</c>, <c>open</c>),
 /// since there is no pane. A limit of 0 is <see cref="AppSettingsData.MaxCodeAuditPasses"/> (no Esc here); under <c>Advisors › Confirm</c> a
 /// reviewer other than the model falls back to the model (no confirm to ask on).
 /// </summary>
 public sealed partial class SidekickApp
 {
     /// <summary>
-    /// A <c>/code-audit</c> line: the text to send as the next turn (a pass's message, or plan mode's requirement for <c>fix</c>), or null when
+    /// A <c>/code audit</c> line: the text to send as the next turn (a pass's message, or plan mode's requirement for <c>fix</c>), or null when
     /// the line is done (a list, a report, a refusal).
     /// </summary>
     private async Task<string?> HeadlessAuditAsync(AuditSession audit, PlanSession plan, HeadlessPlanState state, WorkingDirectory files, Git.GitAccess git, string args, Func<PlanPassMeter> meter, CancellationToken cancellationToken)
@@ -428,7 +428,7 @@ public sealed partial class SidekickApp
         return null;
     }
 
-    /// <summary><c>/code-audit open [name]</c> headless: the list, or the report's lines, as notices.</summary>
+    /// <summary><c>/code audit open [name]</c> headless: the list, or the report's lines, as notices.</summary>
     private async Task HeadlessShowAuditAsync(WorkingDirectory files, string? name)
     {
         if (name is null)

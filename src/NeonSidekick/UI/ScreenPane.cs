@@ -1263,7 +1263,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// The rows the bars under the lower rule but the Status bar take with the Hints bar's row counted whenever it may have one
-    /// (2026-10-14): what a picture sized ahead of its draw leaves room for (the splash, <c>/imagine</c>'s), so the bar coming
+    /// (2026-10-14): what a picture sized ahead of its draw leaves room for (the splash, <c>/comfy imagine</c>'s), so the bar coming
     /// with its hint never pushes the picture's top row off. <see cref="LayoutHeight"/> counts the same rows.
     /// </summary>
     public int ReservedBarRows

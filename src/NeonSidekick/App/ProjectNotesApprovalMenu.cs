@@ -5,7 +5,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>/project-init</c>'s Write pane (2026-11-23, the <see cref="PlanApprovalMenu"/> shape): the caption (<see cref="ProjectInitText.CaptionLines"/>,
+/// <c>/code init</c>'s Write pane (2026-11-23, the <see cref="PlanApprovalMenu"/> shape): the caption (<see cref="ProjectInitText.CaptionLines"/>,
 /// the same lines the page shows) and Write / Write and turn on (only when something keeps the notes out of the prompt) / View / Revise… /
 /// Cancel, with <c>w</c> / <c>t</c> / <c>v</c> / <c>r</c> / <c>c</c>. The cursor starts on View, so an Enter typed ahead never writes. View
 /// opens the change (or the whole draft for a new file) in the info pane and comes back to the rows; Revise… opens the pane's input slot (Esc

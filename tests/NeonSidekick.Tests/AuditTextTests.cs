@@ -152,7 +152,7 @@ public sealed class AuditTextTests
         // 2026-11-17, the gap-audit-reliability plan: "converged" only with the whole scope read.
         const string Head = "🔎 Code audit done: x found nothing new after 2 clean passes in a row (5 passes), but read 34% of the scope";
         Assert.Equal(Head + "; More passes reads on.", AuditText.ConvergedNotice("x", 5, 2, 412, 1204, pane: true, unread: 792));
-        Assert.Equal(Head + "; /code-audit resume x reads on.", AuditText.ConvergedNotice("x", 5, 2, 412, 1204, pane: false, unread: 792));
+        Assert.Equal(Head + "; /code audit resume x reads on.", AuditText.ConvergedNotice("x", 5, 2, 412, 1204, pane: false, unread: 792));
         // Only files past the listing's cap unread: more passes can't reach them, with a pane or without.
         Assert.Equal(Head + ". " + AuditText.ScopeCutSentence, AuditText.ConvergedNotice("x", 5, 2, 412, 1204, pane: true));
         Assert.Equal(Head + ". " + AuditText.ScopeCutSentence, AuditText.ConvergedNotice("x", 5, 2, 412, 1204, pane: false));
@@ -170,7 +170,7 @@ public sealed class AuditTextTests
     {
         foreach (var reason in new[] { PlanGapStop.Limit, PlanGapStop.Unconfirmed, PlanGapStop.Stalled, PlanGapStop.NoRevision, PlanGapStop.UserSpoke, PlanGapStop.Stopped })
         {
-            Assert.Contains("/code-audit resume src-2026-10-18", AuditText.StopNotice(reason, "src-2026-10-18", 3));
+            Assert.Contains("/code audit resume src-2026-10-18", AuditText.StopNotice(reason, "src-2026-10-18", 3));
         }
 
         Assert.Contains("ended without calling present_audit", AuditText.StopNotice(PlanGapStop.NoRevision, "x", 2));

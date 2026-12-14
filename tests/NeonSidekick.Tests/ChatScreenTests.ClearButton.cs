@@ -8,7 +8,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The draft row's buttons on the screen (2026-12-05, the user's asks): the ✕ clears the draft as Esc does (↑ or Ctrl+Z brings it back),
 /// at the idle line and under a reply, which runs on; the ☺ and Ctrl+J open the picker over a reply, the pick landing in the live draft;
-/// and <c>/imagine</c> under <c>Chat › Show thumbnails</c> off draws nothing in the transcript.
+/// and <c>/comfy imagine</c> under <c>Chat › Show thumbnails</c> off draws nothing in the transcript.
 /// </summary>
 public partial class ChatScreenTests
 {
@@ -275,7 +275,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// <c>/imagine</c> under *Chat › Show thumbnails* off (2026-12-05, the user's call: off means off): the picture's line but no picture in
+    /// <c>/comfy imagine</c> under *Chat › Show thumbnails* off (2026-12-05, the user's call: off means off): the picture's line but no picture in
     /// the transcript; the file saved and the picture still riding with the next message.
     /// </summary>
     [WindowsFact]
@@ -284,7 +284,7 @@ public partial class ChatScreenTests
         ComfyServer();
         _settings.Update(d => d.TranscriptThumbnails = ThumbnailSize.Off);
         _chat.EnqueueText("A black square.");
-        PushLine("/imagine a square --seed 5");
+        PushLine("/comfy imagine a square --seed 5");
         PushLine("what did you make?");
         PushLine("/exit");
 

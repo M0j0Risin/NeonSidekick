@@ -1420,7 +1420,7 @@ public sealed partial class SessionStore : IDisposable
         }
     }
 
-    /// <summary>Every stored line removed (<c>/msgclear</c>, and a load with <c>Chat › Message history</c> off); how many went.</summary>
+    /// <summary>Every stored line removed (<c>/clear history</c>, and a load with <c>Chat › Message history</c> off); how many went.</summary>
     public int ClearCommandHistory()
     {
         lock (_gate)

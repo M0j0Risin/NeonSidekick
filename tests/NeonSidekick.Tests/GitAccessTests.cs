@@ -100,7 +100,7 @@ public sealed class GitAccessTests : IDisposable
     }
 
     /// <summary>
-    /// A two-parent commit of HEAD and <paramref name="other"/> (2026-11-25, <c>/code-audit commit</c>'s tests), with <paramref name="other"/>'s tree
+    /// A two-parent commit of HEAD and <paramref name="other"/> (2026-11-25, <c>/code audit commit</c>'s tests), with <paramref name="other"/>'s tree
     /// overlaid on HEAD's (no merge machinery): HEAD's branch moved to it. The sha.
     /// </summary>
     internal static string CommitMerge(string folder, string other, string message)
@@ -941,7 +941,7 @@ public sealed class GitAccessTests : IDisposable
         Assert.Equal("Popped stash@{0}", GitAccess.StashAppliedLogLine(0, true));
     }
 
-    // ---- ResolveCommit (2026-11-25, /code-audit commit) ----
+    // ---- ResolveCommit (2026-11-25, /code audit commit) ----
 
     [Fact]
     public void ResolveCommit_GivesTheFullSha_ForEachKindOfRevision()

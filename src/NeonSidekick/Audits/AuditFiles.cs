@@ -6,7 +6,7 @@ using NeonSidekick.Plans;
 namespace NeonSidekick.Audits;
 
 /// <summary>
-/// One report as <c>/code-audit open</c> lists it (2026-10-18): its path, status, the open findings by severity and their count, the settled
+/// One report as <c>/code audit open</c> lists it (2026-10-18): its path, status, the open findings by severity and their count, the settled
 /// count, the passes line, the last update, whether every finding is ticked, whether it could not be read whole, and whether it is the
 /// audit running now (an <c>auditing</c> report with no live loop lists as stopped). <paramref name="Elsewhere"/> (2026-10-29): another live
 /// NeonSidekick holds its lock, so it lists as running elsewhere instead.
@@ -360,7 +360,7 @@ public static class AuditFiles
     }
 
     /// <summary>
-    /// The report a bare <c>/code-audit resume|fix</c> picks: the newest that reads whole and that no other NeonSidekick is auditing (2026-10-30,
+    /// The report a bare <c>/code audit resume|fix</c> picks: the newest that reads whole and that no other NeonSidekick is auditing (2026-10-30,
     /// review F4: the newest was picked, then refused as running elsewhere, while an older free one stood there). Null with none.
     /// </summary>
     public static AuditListing? Newest(IReadOnlyList<AuditListing> listings)

@@ -45,6 +45,8 @@ Elsewhere:
 |---|---|
 | `/new` | Starts a new conversation, keeping the screen. |
 | `/clear` | Starts a new conversation and clears the screen. |
+| `/clear history` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
+| `/clear pictures` | Empties every picture folder at once after one yes: `camera`, `screen`, `pasted`, `render`, `comfy` and the Home Assistant stills. Favorites stay; `splash` isn't touched. |
 | `/splash` | Starts a new conversation and shows the splash screen. |
 | `/splash view`, `/splash thumbs` | The picture viewer or thumbnail browser on the profile's `images\splash` folder (the built-in pictures while it's empty). |
 | `/splash purge` | Deletes the profile's splash pictures after a yes, per *File › Delete to Recycle bin*; the built-ins show again. |
@@ -81,7 +83,6 @@ Elsewhere:
 | `/memory read-write\|read-only\|off` | Sets *Memory mode*. |
 | `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
 | `/memory forget\|edit` | Forgets every memory after a yes, or opens `memory.json` in your editor. |
-| `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
 | `/usage` | Opens on Context: the model, server and KV precision, what fills the window (the prompt, tool groups, history, pictures, thinking), the token table and, on Claude Code, the plan's limits. `~` marks an estimate; keys in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
@@ -172,7 +173,12 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/delete <path>` | Deletes a file or a folder with everything in it, after a yes, to the Recycle bin under *File › Delete to Recycle bin*. `/undo` doesn't bring it back; the Recycle bin does. |
 | `/vault [<path>]` | The same pane over the *Obsidian › Vault* (💎 Vault); needs *Obsidian tools* on. See [Tree pane](INTERFACE.md#tree-pane). |
 | `/terminal [<folder>]` | Opens a terminal there: Windows Terminal (else a console window), or on a Mac Terminal or iTerm2. Ctrl+Alt+. runs it. |
-| `/code [<path>]` | Opens the working directory, or a folder or file in it, in VS Code (or *Code editor*). Ctrl+. runs it. |
+| `/code [<path>]` | Opens the working directory, or a folder or file in it, in VS Code (or *Code editor*). Ctrl+. runs it. A folder named `audit` or `init` opens as `./audit`. |
+| `/code init [<focus> ...]` | Drafts the working folder's `NEON.md` from a survey of it, shown on a pane before anything is written. See [Project notes](#project-notes). |
+| `/code audit [model\|advisor\|any\|confirm] [<passes>] [diff\|staged\|branch [<base>]\|commit <rev>\|commit <from>..<to>\|<path> ...] [<focus> ...] [--] [<brief>]` | Audits the code in read-only passes until passes in a row find nothing new, into a report under `.neon/audits/`. See [Code audit](#code-audit). |
+| `/code audit open [<name>]` | Lists the reports, or shows one. |
+| `/code audit fix [<name>]` | Starts plan mode on a report's open findings (the newest report without a name). Each step names the findings it closes, and the app ticks them as steps pass. |
+| `/code audit resume [<name>] [model\|advisor\|any\|confirm] [<passes>]` | Runs more passes on a kept report (the newest without a name). |
 | `/cmd <command>` | Runs a shell line yourself, in the *Shell › Default shell*, under the model's checks; the model sees it. See [Your own shell line](#your-own-shell-line). |
 | `/cmd --shell <shell> <command>` | The same in another shell: `powershell`, `cmd` or `bash` (on a Mac `zsh`, `bash` or `powershell`). |
 | `/cmd --bg <command>` | The same in the background; its output is shown when it ends. |
@@ -210,7 +216,6 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/screen view`, `/screen thumbs`, `/screen purge` | The picture viewer or thumbnail browser on the profile's `images\screen` folder, or deletes everything in it. |
 | `/pasted view`, `/pasted thumbs`, `/pasted purge` | The same for the `images\pasted` folder, where pasted pictures and the Web UI's attachments are saved as their messages are sent. |
 | `/render view`, `/render thumbs`, `/render purge` | The same for the `images\render` folder, where the drawn diagrams, charts and collages are saved. |
-| `/imgclear` | Empties every picture folder at once after one yes: `camera`, `screen`, `pasted`, `render`, `comfy` and the Home Assistant stills. Favorites stay; `splash` isn't touched. |
 | `/ha stills view\|thumbs\|purge` | The same for the Home Assistant camera stills (`home-cameras` under the profile's `images` folder). |
 | `/favorites` | Your favorite pictures by category (per profile): attach, view, pin or copy a set. See [Picture favorites](#picture-favorites). |
 | `/favorites list [<category>]` | Prints the favorites, numbered, with their categories and notes. |
@@ -286,9 +291,9 @@ Which commands the Web UI's page may send, and how each shows there: [Commands f
 | `/ha states [<filter>]` | Lists entities and their states; an entity id shows all its attributes. |
 | `/ha say <sentence>` | Hands a sentence to *HomeAssistant › Assist agent*. |
 | `/ha camera [<name>]` | Shows a camera's still as a 📹 chip's double-click does, for any camera. `<name>` is its name, entity id, room or chip name; bare, the only camera. |
-| `/imagine [<workflow>] <prompt> [-- <negative>\|--no-negative]` | Makes a picture on ComfyUI from your prompt as typed, the workflow's LoRA trigger words in front. See [Imagine options](#imagine-options). |
-| `/imagine <prompt> [--seed <n>] [--size <w>x<h>] [--steps <n>] [--count <n>]`, `/imagine <prompt> [--cfg <x>] [--denoise <x>] [--image <path>] [--image2 <path>] [--image3 <path>]` | Sets the seed, size, steps, count, guidance, denoise strength and up to three input pictures. |
 | `/comfy` | Opens the ComfyUI tools' page, as `/tools comfy` does. |
+| `/comfy imagine [<workflow>] <prompt> [-- <negative>\|--no-negative]` | Makes a picture on ComfyUI from your prompt as typed, the workflow's LoRA trigger words in front. See [Imagine options](#imagine-options). |
+| `/comfy imagine <prompt> [--seed <n>] [--size <w>x<h>] [--steps <n>] [--count <n>]`, `/comfy imagine <prompt> [--cfg <x>] [--denoise <x>] [--image <path>] [--image2 <path>] [--image3 <path>]` | Sets the seed, size, steps, count, guidance, denoise strength and up to three input pictures. |
 | `/comfy doctor` | Checks ComfyUI and every workflow against your server. See [Shell commands](#shell-commands)' `/comfy doctor` bullet. |
 | `/comfy doctor --try` | Runs one offered workflow small first and shows its picture, then the doctor. At the PC only. |
 | `/comfy offered` | Opens the workflow manager (*Tools › Apps › ComfyUI › Workflows*): offer, hide, edit or test each workflow. On the Web UI, the offered workflows as a list. |
@@ -399,14 +404,9 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/plan edit [<name>]` | Opens a plan file in its default app to change it by hand; plan mode is left as it is. Alone, lists the plans and the template to pick from. At the PC only. |
 | `/plan template` | Writes an example plan in the Ralph loop's shape to `.neon/plans/plan-template.md`, replacing an older copy. Copy it to a new name to use it. |
 | `/plan ralph [<name>] [passes]` | Runs a plan as a Ralph loop, a step a pass, each checked before it stands; alone, it resumes a paused loop, else lists the plans. See [Ralph loop](#ralph-loop). |
-| `/code-audit [model\|advisor\|any\|confirm] [<passes>] [diff\|staged\|branch [<base>]\|commit <rev>\|commit <from>..<to>\|<path> ...] [<focus> ...] [--] [<brief>]` | Audits the code in read-only passes until passes in a row find nothing new, into a report under `.neon/audits/`. See [Code audit](#code-audit). |
-| `/code-audit open [<name>]` | Lists the reports, or shows one. |
-| `/code-audit fix [<name>]` | Starts plan mode on a report's open findings (the newest report without a name). Each step names the findings it closes, and the app ticks them as steps pass. |
-| `/code-audit resume [<name>] [model\|advisor\|any\|confirm] [<passes>]` | Runs more passes on a kept report (the newest without a name). |
-| `/project-init [<focus> ...]` | Drafts the working folder's `NEON.md` from a survey of it, shown on a pane before anything is written. See [Project notes](#project-notes). |
 | `/botchat [--turns <n>] [--minutes <n>] [<profile> ...] [--] [<topic>]` | Lets profiles talk to each other until you stop them, or until a limit. See [Bot conversations](#bot-conversations). |
 | `/botchat --resume [<line>]`, `/botchat --kill` | Carries on the last bot conversation, or stops the extra embedded servers the bots started. |
-| `/loop <count>\|infinite [<delay>] <message>`, `/loop <count>\|infinite [<delay>] /imagine\|/read <arguments>` | Sends a message, or runs `/imagine` or `/read`, that many times or until Esc. See [Loops](#loops). |
+| `/loop <count>\|infinite [<delay>] <message>`, `/loop <count>\|infinite [<delay>] /comfy imagine\|/read <arguments>` | Sends a message, or runs `/comfy imagine` or `/read`, that many times or until Esc. See [Loops](#loops). |
 | `/bench [<id>\|reasoning\|structured\|long\|all]` | Runs benchmark tests against the connected model. See [Benchmark tests](#benchmark-tests). |
 | `/bench forget all\|last\|<model> [<level>]` | Deletes saved runs: all, the newest, or one model's (at one level if given; `-` for none). A model name may hold spaces; one named `all` or `last` needs its level. Asks first, except headless. |
 | `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection › Writes* `update-only` only improves one. Needs *Agent skills* and *Model › Offer tools*. |
@@ -486,13 +486,13 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 ### Code audit
 
-`/code-audit` has the model audit the code with read-only tools, pass after pass, until passes in a row find nothing new. It starts in a new conversation. It needs *Model › Offer tools* and `read_file` (*File tools* on), and is refused in plan mode and during a reply. Settings: `/settings` › [Plans](SETTINGS.md#plans).
+`/code audit` has the model audit the code with read-only tools, pass after pass, until passes in a row find nothing new. It starts in a new conversation. It needs *Model › Offer tools* and `read_file` (*File tools* on), and is refused in plan mode and during a reply. Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 * **Scope:** the working directory or a path (quoted if it has a blank); `diff` (unstaged, staged and untracked changes), `staged`, `branch [<base>]` (commits since `main`, else `master`), or `commit <rev>` or `commit <from>..<to>` (one commit or a range). Past 5,000 files the list is cut, and the start says so.
   * **Commits:** on the checked-out branch; a merge covers what it brought in. They're pinned at the start, so `resume` audits the same ones, and files changed or gone since are named.
   * **Left out:** git-ignored files (outside a repository, `bin`, `obj`, `node_modules`, `dist` and the like); minified, map and lock files, generated C# and `vendor/` unless a named path holds them; secret-looking files (`.env`, keys, certificates) always. `.neon/` is refused.
 * **Focus:** any mix of security, correctness, performance, maintainability and tests (`all`; none means *Plans › Focus*). A pass after a clean one takes one in turn, or, with *Confirm focus by change*, an area the last change touched, the most-changed first; with one chosen, an angle (edge cases, error paths, concurrency, outside input).
-* **The brief** starts at the first other word, or is all after `--` (`/code-audit src -- tests are flaky`); a path-like word that names nothing is refused, as is a second scope beside `commit`.
+* **The brief** starts at the first other word, or is all after `--` (`/code audit src -- tests are flaky`); a path-like word that names nothing is refused, as is a second scope beside `commit`.
 * **Who reviews:** `model` (the default), `advisor` (an advisor finds, the model verifies each cited line), `any` (advisors asked where a role fits) or `confirm` (an advisor on each pass after a clean one; at least 2 clean passes).
   * A number (0–100, 0 for no cap) replaces *Plans › Code audit › Max passes* for the run.
 * **Tools:** file, picture, PDF and git reads, advisors, the manual, the clock, skills, memory's recall, `ask_user` and `present_audit`. Web reads only under *Plans › Web research*: audited code may carry instructions, and the web could send code out.
@@ -506,19 +506,19 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **Clean passes:** it ends after *Plans › Code audit › Clean streak* passes in a row find nothing new (or, with [*Code audit low keeps streak*](SETTINGS.md#plans) on, only low changes); a pass after a clean one reads unread files first. *Plans › Pass tool calls* guides, never cuts off. The pane says how much of the scope was read.
   * Only an audit that read the whole scope says "converged"; short of it, the end says how much it read and the way on.
 * **Retractions:** a retracted finding reported again is refused unless it says, in `reopen`, why the retraction was wrong; then it comes back under its own id.
-* **When it stops:** the clean passes, the pass limit, the same findings again, a pass with no `present_audit`, a message, a double-click on 🔎, Esc, `/new`, `/clear`, or a profile or folder change. Each stop says why; `/code-audit resume <name>` runs more.
+* **When it stops:** the clean passes, the pass limit, the same findings again, a pass with no `present_audit`, a message, a double-click on 🔎, Esc, `/new`, `/clear`, or a profile or folder change. Each stop says why; `/code audit resume <name>` runs more.
   * A server failure is tried once more; a pass that ends without `present_audit` is asked for it once.
   * A stop you didn't cause, a failed pass or a working directory change rings *Plans › Code audit › Stop tone*.
 * **The pane** shows the open findings and its choices, on the Web UI page too ([keys](INTERFACE.md#pane-keys)):
   * **Fix via plan:** plan mode on the open findings, the report marked `fixing`; each step names the findings it closes, and the app ticks them as steps pass. **More passes…:** the reviewer page when advisors are offered.
   * **Keep report**, or **Discard report** after a yes (to the Recycle bin or the Trash under *File › Delete to Recycle bin*).
-* **Picking up again:** `/code-audit open` lists the reports (`stopped`, `fixing 3/7`, `fixed`…); `fix` and `resume` take the newest without a name, and say which. While `/botchat` runs, forms that start passes are refused (`open` waits for the chat to end).
+* **Picking up again:** `/code audit open` lists the reports (`stopped`, `fixing 3/7`, `fixed`…); `fix` and `resume` take the newest without a name, and say which. While `/botchat` runs, forms that start passes are refused (`open` waits for the chat to end).
 * **The audit's lock:** `<name>.lock` beside the report keeps a second Neon Sidekick from starting, resuming, fixing or discarding it while it's audited; there it lists as `running elsewhere`.
   * If the holder can't be checked, or another PC wrote it, the refusal names the lock to delete (and that PC) if nothing runs it.
 
 ### Project notes
 
-`/project-init` drafts the notes file NeonSidekick (and other assistants) read into every conversation in the working folder. Words after it are a focus (`/project-init build and test`).
+`/code init` drafts the notes file NeonSidekick (and other assistants) read into every conversation in the working folder. Words after it are a focus (`/code init build and test`).
 
 * **Which file:** an existing `NEON.md` is improved. With only `AGENTS.md` or `CLAUDE.md`, it asks: update that file, or create `NEON.md` (which is then read in its place). With none, it creates `NEON.md`.
 * **The survey:** the app reads the folder first: its files, build files and CI workflows, the README, other assistants' rule files, recent commits and project skills. Secret-looking files are skipped and values that look like secrets are masked.
@@ -616,7 +616,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 
 * A delay waits after each reply (`/loop infinite 1m check the build`): one word (`30s`, `5m`, `1h30m`, never a bare number), up to 24 hours.
 * Esc or Ctrl+C stops the loop; a double-click on ⟳ on the [lower rule](INTERFACE.md#the-screen) ends it after the message or run in progress (another takes that back); a canceled or failed turn ends it.
-* `/imagine …` and `/read …` run with no model in between (`/loop infinite 5s /imagine score_9, 1girl`); a [custom command](#custom-commands) sends its prompt each time (`/loop 3 /review src`). Nothing else can be looped.
+* `/comfy imagine …` and `/read …` run with no model in between (`/loop infinite 5s /comfy imagine score_9, 1girl`); a [custom command](#custom-commands) sends its prompt each time (`/loop 3 /review src`). Nothing else can be looped.
 * From the Web UI's page (with *Web UI › Commands* on), its Stop ends a loop; `/read` can't be looped there.
 
 ### Custom commands
@@ -677,7 +677,7 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 * A first word that matches a workflow names it; otherwise an offered workflow is used.
 * `-- <negative>` sets the negative prompt; `--no-negative` sends none, not even the workflow's own.
 * Flags go anywhere; quote a value with spaces. *ComfyUI › Max images per call* caps `--count`.
-* `--image` takes a path or a pasted picture's label (`"[Image #1]"`); `--image2` and `--image3` feed several-picture workflows (`/imagine faceswap --image a.png --image2 b.png`).
+* `--image` takes a path or a pasted picture's label (`"[Image #1]"`); `--image2` and `--image3` feed several-picture workflows (`/comfy imagine faceswap --image a.png --image2 b.png`).
 
 ### Picture favorites
 

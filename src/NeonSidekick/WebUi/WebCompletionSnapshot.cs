@@ -76,7 +76,7 @@ public sealed class WebCompletionSnapshot(CompletionSources sources, CompletionL
         {
             string match = answer.Matches[i];
             string? note = answer.Notes?[i];
-            if (!Offered(route, command, match))
+            if (!Offered(route, match))
             {
                 continue;
             }
@@ -93,19 +93,28 @@ public sealed class WebCompletionSnapshot(CompletionSources sources, CompletionL
         return items.Count == 0 ? WebCompletion.Empty(seq) : new WebCompletion(seq, route.Start, route.End, items, truncated);
     }
 
-    /// <summary>Whether a row may be offered: a command the page may run, an argument whose form it may run (or may with more words after it).</summary>
-    private bool Offered(CompletionRoute route, SlashCommand command, string match)
+    /// <summary>
+    /// Whether a row may be offered: a command the page may run, an argument whose form it may run (or may with more words after it). An
+    /// argument is judged on the whole line's parse (2026-12-14), so a command under another's word is judged as itself: <c>/code audit</c> runs
+    /// where the bare <c>/code</c> is the PC's, and <c>/clear pictures</c> is the PC's where <c>/clear</c> runs.
+    /// </summary>
+    private bool Offered(CompletionRoute route, string match)
     {
         switch (route.Kind)
         {
             case CompletionKind.Command:
                 return WebCommands.Offers(WebCommands.Parse(match, settings).Command);
             case CompletionKind.Argument:
-                string word = route.Command!;
-                return WebCommands.Check(command, match, word + " " + match, settings).Allowed
-                    || WebCommands.Check(command, match + " x", word + " " + match + " x", settings).Allowed;
+                string line = route.Command! + " " + match;
+                return Allowed(line) || Allowed(line + " x");
             default:
                 return true;
+        }
+
+        bool Allowed(string whole)
+        {
+            var (command, args) = WebCommands.Parse(whole, settings);
+            return WebCommands.Check(command, args, whole, settings).Allowed;
         }
     }
 

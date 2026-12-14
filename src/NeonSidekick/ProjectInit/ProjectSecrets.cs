@@ -4,7 +4,7 @@ using NeonSidekick.Llm.Tools;
 namespace NeonSidekick.ProjectInit;
 
 /// <summary>
-/// The secret rules <c>/project-init</c> masks the digest with and lists a draft's lines by (2026-11-23): <see cref="ToolRedaction.Prose"/>,
+/// The secret rules <c>/code init</c> masks the digest with and lists a draft's lines by (2026-11-23): <see cref="ToolRedaction.Prose"/>,
 /// which leaves the build lines alone (<c>docker run -p 8080:80</c>, <c>mvn -P release</c>), and the bare key shapes no key=value rule
 /// sees (<c>ghp_…</c>, <c>github_pat_…</c>, <c>sk-…</c>, <c>AKIA…</c>, <c>xoxb-…</c>). Never blocks: the digest is masked, a draft only
 /// warned about. Pure.

@@ -158,7 +158,7 @@ public class PlanTests : IDisposable
 
     // ── PlanTools ───────────────────────────────────────────────────────────
 
-    /// <summary>Every tool class the app ships, by its <c>ToolName</c>: the MCP wrapper aside (its names are the servers'), present_plan (plan mode's own), present_audit (the code audit's own, 2026-10-18) and finish_step (a Ralph pass's own, never offered in plan mode, later on 2026-10-18) and present_project_notes (/project-init's own, refused in plan mode, 2026-11-23).</summary>
+    /// <summary>Every tool class the app ships, by its <c>ToolName</c>: the MCP wrapper aside (its names are the servers'), present_plan (plan mode's own), present_audit (the code audit's own, 2026-10-18) and finish_step (a Ralph pass's own, never offered in plan mode, later on 2026-10-18) and present_project_notes (/code init's own, refused in plan mode, 2026-11-23).</summary>
     private static IReadOnlyList<string> EveryToolName() =>
         typeof(SaveMemoryTool).Assembly.GetTypes()
             .Where(t => typeof(AIFunction).IsAssignableFrom(t) && !t.IsAbstract)

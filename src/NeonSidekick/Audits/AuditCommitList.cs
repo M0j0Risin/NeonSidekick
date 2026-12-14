@@ -5,7 +5,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Audits;
 
 /// <summary>
-/// The recent commits <c>/code-audit commit </c> offers (2026-11-25, the user's ask): the last <see cref="Count"/> on HEAD as short sha and
+/// The recent commits <c>/code audit commit </c> offers (2026-11-25, the user's ask): the last <see cref="Count"/> on HEAD as short sha and
 /// subject, read through <paramref name="log"/> and kept until the working folder or HEAD's tip (<paramref name="tip"/>, one cheap read) changes.
 /// The log's topological sort can walk far more than <see cref="Count"/> commits before the first comes out, and completion asks on every key,
 /// so the walk runs only when one of those changed. Called only on the screen's task (the PC's input, and the Web UI snapshot read at the idle

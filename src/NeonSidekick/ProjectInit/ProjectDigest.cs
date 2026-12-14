@@ -27,7 +27,7 @@ public sealed record ProjectDigestInput(WorkingDirectory Files, GitAccess? Git, 
 public sealed record ProjectDigestResult(string Text, IReadOnlyList<string> Cut, bool InPlayMasked, int InPlayLength, bool Subfolder);
 
 /// <summary>
-/// <c>/project-init</c>'s survey of the working folder (2026-11-23), gathered in C# so a small local model needs few tool calls: the file in
+/// <c>/code init</c>'s survey of the working folder (2026-11-23), gathered in C# so a small local model needs few tool calls: the file in
 /// play whole (up to <see cref="ProjectFile.MaxLength"/>, outside the budget, the starting point), then, sharing <see cref="ProjectDigestInput.SharedBudget"/>
 /// in this order, the tree (the index and untracked files inside a repo, a walk elsewhere that names build folders without entering them),
 /// the build and project files, the README's head, other assistants' rule files, the last commit subjects and the project skills. Every read

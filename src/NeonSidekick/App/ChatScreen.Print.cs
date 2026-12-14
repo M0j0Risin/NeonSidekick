@@ -77,7 +77,7 @@ internal sealed partial class ChatScreen
             }
             else
             {
-                // ESC or Ctrl+C cancels a print (2026-10-08, found proving a Mac's: /print had only the app's token): /imagine's
+                // ESC or Ctrl+C cancels a print (2026-10-08, found proving a Mac's: /print had only the app's token): /comfy imagine's
                 // watch, so the spooler withdraws a job half sent — CUPS purges it, Windows aborts the document between pages.
                 // A print that went through before the key took effect keeps its result: the watch reports any ESC as a cancel,
                 // and "(print cancelled)" over a job the printer has would be false (found proving a Mac's, 2026-10-08).

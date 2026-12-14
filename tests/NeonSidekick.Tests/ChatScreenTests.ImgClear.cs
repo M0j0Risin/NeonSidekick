@@ -8,7 +8,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/imgclear</c> (2026-12-13, the user's ask): one count and one question over the six picture folders, favorites kept and <c>splash</c>
+/// <c>/clear pictures</c> (2026-12-13, the user's ask): one count and one question over the six picture folders, favorites kept and <c>splash</c>
 /// left alone; No keeps everything; all empty asks nothing; a drive with no bin makes the question for good.
 /// </summary>
 public partial class ChatScreenTests
@@ -32,7 +32,7 @@ public partial class ChatScreenTests
         string splash = Path.Combine(ImagesFolder(SplashImages.ProfileFolderName), "s.png");
         File.WriteAllText(splash, "s");
         Assert.Equal(FavoriteOutcome.Done, new PictureFavorites(_settings.ProfileDirectory).Add(loved, null, out _));
-        PushLine("/imgclear");
+        PushLine("/clear pictures");
         PickYes();
         PushLine("/exit");
 
@@ -56,7 +56,7 @@ public partial class ChatScreenTests
         _settings.Update(d => d.TtsOutput = false);
         _recycleBin = new FakeRecycleBin();
         TwoPhotos(ImagesFolder(AppSettingsData.ScreenFolderName));
-        PushLine("/imgclear");
+        PushLine("/clear pictures");
         _console.Input.PushKey(Keys.Enter);   // No is on the cursor
         PushLine("/exit");
 
@@ -70,7 +70,7 @@ public partial class ChatScreenTests
     public async Task ImgClear_AllEmpty_AsksNothing()
     {
         _settings.Update(d => d.TtsOutput = false);
-        PushLine("/imgclear");
+        PushLine("/clear pictures");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -85,7 +85,7 @@ public partial class ChatScreenTests
         _settings.Update(d => d.TtsOutput = false);
         _recycleBin = new FakeRecycleBin { ProbeAnswer = new RecycleResult(RecycleOutcome.NoBin) };
         TwoPhotos(ImagesFolder(AppSettingsData.PastedFolderName));
-        PushLine("/imgclear");
+        PushLine("/clear pictures");
         PickYes();
         PushLine("/exit");
 
@@ -124,7 +124,7 @@ public partial class ChatScreenTests
                 return new RecycleResult(RecycleOutcome.NoBin);
             },
         };
-        PushLine("/imgclear");
+        PushLine("/clear pictures");
         PickYes();
         PickYes();
         PushLine("/exit");
@@ -142,7 +142,7 @@ public partial class ChatScreenTests
         Assert.Equal("(🗑️ nothing in the picture folders; 2 favorites are kept)", ImgClearText.Nothing(2));
         Assert.Equal("5 favorites are kept; render is empty; splash isn't touched", ImgClearText.Closing(5, ["render"]));
         Assert.Equal("splash isn't touched", ImgClearText.Closing(0, []));
-        Assert.Equal(SlashCommand.ImgClear, SlashCommands.Parse("/imgclear").Command);
+        Assert.Equal(SlashCommand.ImgClear, SlashCommands.Parse("/clear pictures").Command);
         Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.ImgClear, hasArgs: false));
         Assert.True(TextCells.Width(ImgClearText.Title(1_284, 3, 2_400_000_000, toBin: true)) <= 119);
         Assert.True(TextCells.Width(ImgClearText.Cleared(1_284, 3, 2_400_000_000, 0, 0, 0, 5)) <= 119);

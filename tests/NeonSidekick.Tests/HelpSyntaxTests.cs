@@ -33,8 +33,8 @@ public class HelpSyntaxTests
             ("/botchat", HelpSyntaxPart.Word), (" ", HelpSyntaxPart.Space), ("[", HelpSyntaxPart.Mark), ("<profile>", HelpSyntaxPart.Slot), (" ", HelpSyntaxPart.Space),
             ("...", HelpSyntaxPart.Mark), ("]", HelpSyntaxPart.Mark),
         ], HelpSyntax.Runs("/botchat [<profile> ...]"));
-        Assert.Equal([("/imagine", HelpSyntaxPart.Word), (" ", HelpSyntaxPart.Space), ("--size", HelpSyntaxPart.Word), (" ", HelpSyntaxPart.Space), ("<w>", HelpSyntaxPart.Slot), ("x", HelpSyntaxPart.Word), ("<h>", HelpSyntaxPart.Slot)],
-            HelpSyntax.Runs("/imagine --size <w>x<h>"));
+        Assert.Equal([("/comfy", HelpSyntaxPart.Word), (" ", HelpSyntaxPart.Space), ("imagine", HelpSyntaxPart.Word), (" ", HelpSyntaxPart.Space), ("--size", HelpSyntaxPart.Word), (" ", HelpSyntaxPart.Space), ("<w>", HelpSyntaxPart.Slot), ("x", HelpSyntaxPart.Word), ("<h>", HelpSyntaxPart.Slot)],
+            HelpSyntax.Runs("/comfy imagine --size <w>x<h>"));
 
         foreach (var form in HelpCommands.Commands.SelectMany(c => c.Forms))
         {
@@ -80,7 +80,8 @@ public class HelpSyntaxTests
     [Fact]
     public void Forms_AreTheCataloguesSyntaxes_NoneForABareCommand()
     {
-        Assert.Empty(HelpSyntax.Forms("/clear"));   // its one form is the bare word: the description says it all
+        Assert.Empty(HelpSyntax.Forms("/new"));   // its one form is the bare word: the description says it all (/clear until 2026-12-14)
+        Assert.Equal(["/clear", "/clear history", "/clear pictures"], HelpSyntax.Forms("/clear"));   // 2026-12-14: /msgclear and /imgclear folded in
         Assert.Empty(HelpSyntax.Forms("/nosuch"));
         Assert.Equal(["/timer [<duration> [<name>]]", "/timer <duration> [<name>] -- <prompt>", "/timer stopwatch [<name>]", "/timer stop <name>|all"], HelpSyntax.Forms("/timer"));   // the timed prompt since 2026-11-29
         Assert.Equal(["/settings", "/settings <words>", "/settings changed", "/settings export [<path>]", "/settings import [<zip>]"], HelpSyntax.Forms("/settings"));   // a bare form among others stays

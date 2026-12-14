@@ -78,7 +78,7 @@ public static partial class UsageText
     public const string PlanModeWord = "plan mode";
     public const string RalphModeWord = "the loop";
     public const string AuditModeWord = "the audit";
-    public const string ProjectInitModeWord = "/project-init";
+    public const string ProjectInitModeWord = "/code init";
 
     /// <summary>History's Enter (2026-11-27): the question before <c>/compact</c>.</summary>
     public const string CompactQuestion = "Compact the conversation now?";

@@ -10,7 +10,7 @@ using NeonSidekick.Tests.Fakes;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/code-audit</c> headless (2026-10-18): passes chained as the next line with no stdin read, the end said with the no-pane lines; a limit
+/// <c>/code audit</c> headless (2026-10-18): passes chained as the next line with no stdin read, the end said with the no-pane lines; a limit
 /// of 0 is the most the setting allows, <c>Advisors › Confirm</c> makes the model the reviewer, and the screen's refusals hold.
 /// </summary>
 public partial class SidekickAppTests
@@ -51,7 +51,7 @@ public partial class SidekickAppTests
         string output;
         try
         {
-            output = await Headless("/code-audit src\n/code-audit open\n");
+            output = await Headless("/code audit src\n/code audit open\n");
         }
         finally
         {
@@ -72,7 +72,7 @@ public partial class SidekickAppTests
         Assert.Contains("You: " + AuditText.PassMessage("src", path, 2, 5, PlanReviewer.Model, "all"), output);
         Assert.Contains("[notice] " + AuditText.ConvergedNotice(name, 3, 2, 1, 1, pane: false), output);
         Assert.Contains("[notice] " + AuditText.NoPaneLines(name, anyOpen: true)[0], output);
-        Assert.Contains("converged · 1 high", output);   // /code-audit open's list
+        Assert.Contains("converged · 1 high", output);   // /code audit open's list
     }
 
     /// <summary>
@@ -101,7 +101,7 @@ public partial class SidekickAppTests
         string output;
         try
         {
-            output = await Headless("/code-audit src\n");
+            output = await Headless("/code audit src\n");
         }
         finally
         {
@@ -135,7 +135,7 @@ public partial class SidekickAppTests
         string output;
         try
         {
-            output = await Headless("/code-audit src\n");
+            output = await Headless("/code audit src\n");
         }
         finally
         {
@@ -177,7 +177,7 @@ public partial class SidekickAppTests
             return Task.CompletedTask;
         };
 
-        string output = await Headless("/code-audit src\n", exitCode: 4);
+        string output = await Headless("/code audit src\n", exitCode: 4);
 
         Assert.Equal(3, _chat.Requests.Count);
         var report = AuditFiles.Read(new WorkingDirectory(() => HeadlessAuditRoot, TimeProvider.System), HeadlessAuditPath)!;
@@ -219,7 +219,7 @@ public partial class SidekickAppTests
         string output;
         try
         {
-            output = await Headless("/code-audit src\n", exitCode: 4);
+            output = await Headless("/code audit src\n", exitCode: 4);
         }
         finally
         {
@@ -248,7 +248,7 @@ public partial class SidekickAppTests
             ? throw new System.Net.Http.HttpRequestException("refused", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused))
             : Task.CompletedTask;
 
-        string output = await Headless("/code-audit src\n");
+        string output = await Headless("/code audit src\n");
 
         Assert.Equal(5, _chat.Requests.Count);
         string path = HeadlessAuditPath;
@@ -273,7 +273,7 @@ public partial class SidekickAppTests
         _chat.EnqueueText("Which database is this?");
         _chat.EnqueueText("I need the database first.");   // the pass's one follow-up (2026-11-17): still no report
 
-        string output = await Headless("/code-audit advisor src\n");
+        string output = await Headless("/code audit advisor src\n");
 
         Assert.Contains("[notice] " + AuditText.ConfirmFallbackNotice, output);
         Assert.Contains("[notice] " + AuditText.HeadlessCapNotice(AppSettingsData.MaxCodeAuditPasses, fromCommand: false), output);
@@ -290,7 +290,7 @@ public partial class SidekickAppTests
         _settings.Update(d => d.ToolsDisabled = [ReadFileTool.ToolName]);
         _chat.EnqueueText("What should it cover?");
 
-        string output = await Headless("/code-audit src\n/plan Add a guide\n/code-audit src\n", exitCode: 4);
+        string output = await Headless("/code audit src\n/plan Add a guide\n/code audit src\n", exitCode: 4);
 
         Assert.Contains("[error] " + AuditText.NeedsReadFileError, output);
         Assert.Contains("[error] " + AuditText.PlanningError, output);
@@ -300,7 +300,7 @@ public partial class SidekickAppTests
     [Fact]
     public async Task Headless_CodeAudit_ACommitScope_ItsNoticeAndDiffCall_AndOnResumeTheFilesChangedSince()
     {
-        // 2026-11-25, /code-audit commit: the notice after the start's, the directive's gitlib_diff call with GitLib tools on, and after an edit
+        // 2026-11-25, /code audit commit: the notice after the start's, the directive's gitlib_diff call with GitLib tools on, and after an edit
         // the resume's notice names the file changed since.
         ServerOn1234("llama");
         HeadlessAuditFiles();
@@ -323,7 +323,7 @@ public partial class SidekickAppTests
             return Task.CompletedTask;
         };
 
-        string output = await Headless("/code-audit commit HEAD\n/code-audit resume\n");
+        string output = await Headless("/code audit commit HEAD\n/code audit resume\n");
 
         string shortSha = sha[..NeonSidekick.Git.GitAccess.ShortShaLength];
         Assert.Contains($"[notice] {AuditText.Glyph} HEAD is {shortSha}.", output);

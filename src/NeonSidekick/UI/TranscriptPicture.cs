@@ -20,7 +20,7 @@ public interface IPictureLayout
 }
 
 /// <summary>
-/// One picture centred in the transcript's width (<c>/view</c>, <c>/imagine</c>, the splash): <see cref="Align.Center"/>
+/// One picture centred in the transcript's width (<c>/view</c>, <c>/comfy imagine</c>, the splash): <see cref="Align.Center"/>
 /// over the canvas, as <see cref="TranscriptRenderer.Picture"/> drew it before, with its span on every line — the
 /// canvas's column is <c>(width − picture) / 2</c>, Spectre's own centring.
 /// </summary>

@@ -198,7 +198,7 @@ public interface IWebUiBackend
     /// <summary>The profile's message history for ↑/↓ and the sheet's 🕘 tab (2026-10-16): no drafts set aside, no paste tokens; reads only.</summary>
     WebHistory History();
 
-    /// <summary>The message history cleared from the 🕘 tab (2026-10-16): what <c>/msgclear</c>'s yes does, the two taps having been the yes.</summary>
+    /// <summary>The message history cleared from the 🕘 tab (2026-10-16): what <c>/clear history</c>'s yes does, the two taps having been the yes.</summary>
     WebReply ClearHistory(IPAddress? remote);
 
     /// <summary>The running reflection canceled from the status row's 🧠 (2026-10-17), the two taps having been the yes; NotFound without a screen.</summary>

@@ -4,7 +4,7 @@ using NeonSidekick.Diagnostics;
 namespace NeonSidekick.Sessions;
 
 /// <summary>One stored input line, as <see cref="SessionStore.AppendCommand"/> wrote it (2026-11-25, the private-conversations plan): its row id, its stamp and its text.</summary>
-/// <param name="Id">The row id. Never enough alone: <c>command_history</c>'s id has no AUTOINCREMENT, so ids come back after <c>/msgclear</c> or a trim.</param>
+/// <param name="Id">The row id. Never enough alone: <c>command_history</c>'s id has no AUTOINCREMENT, so ids come back after <c>/clear history</c> or a trim.</param>
 /// <param name="At">The row's stamp, as stored.</param>
 /// <param name="Text">The line.</param>
 public readonly record struct CommandRow(long Id, string At, string Text);

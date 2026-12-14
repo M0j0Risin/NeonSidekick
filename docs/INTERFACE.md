@@ -61,7 +61,7 @@ From top to bottom:
 |---|---|
 | 📦 | `/update` |
 | 🔁 | pauses the loop after the pass in progress (`/plan ralph` goes on); again before then takes it back; Esc stops it at once |
-| 🔎 | stops the audit after the pass in progress, the report kept for `/code-audit resume`; again before then takes it back |
+| 🔎 | stops the audit after the pass in progress, the report kept for `/code audit resume`; again before then takes it back |
 | ⟳ | ends the loop after the message or run in progress; again before then takes it back; Esc ends it at once |
 | 📥 | `/downloads` |
 | 🔌 / 🎙️ / 🔈 | cancels that setup |
@@ -151,8 +151,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | Close gaps: who reviews? (after `g`, while advisors are offered) | `m` the model · `a` an advisor finds the gaps · `y` any (the model asks an advisor where one fits) · `c` the model, an advisor confirms · Esc back |
 | A Ralph loop's checkpoint | `k` keep · `r` redo with a note (typed below) · `v` view the changes · `s` stop the loop · Esc keeps |
 | A Ralph loop's by-hand check | `w` it works · `r` redo with a note (typed below) · `v` view the changes (where it opens, so Enter alone ticks nothing) · `s` stop the loop · Esc stops |
-| `/project-init`'s draft pane | `w` write · `t` write and turn on (when a setting keeps the notes out) · `v` view the change · `r` revise (typed below; Esc back) · `c` cancel · Esc cancels |
-| `/project-init`'s questions (which file, a long file, a new conversation) | Enter chooses · Esc cancels |
+| `/code init`'s draft pane | `w` write · `t` write and turn on (when a setting keeps the notes out) · `v` view the change · `r` revise (typed below; Esc back) · `c` cancel · Esc cancels |
+| `/code init`'s questions (which file, a long file, a new conversation) | Enter chooses · Esc cancels |
 | A code audit's done pane | `p` fix via plan (with a finding open) · `g` more passes… · `k` keep the report · `d` discard it · Esc keeps |
 | `/find` | type to find (a paste or right-click adds a first line) · Enter or F3 older · Shift+Enter or Shift+F3 newer · PgUp/PgDn scroll · Ctrl+↑/↓ previous or next message · Esc, Ctrl+F or a double-click outside done |
 | Info panes (`/help`, `/usage`, `/about`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
@@ -372,7 +372,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 * **Open their pane over the reply:**
   * Info: `/help`, `/usage persona`, `/usage operata`, `/usage vocalia`, `/about`, `/usage`, `/keycheck`, `/tree`, `/vault`, `/delete`
   * Settings: `/settings`, `/tools`, `/mcp`, `/skills`, `/commands`, `/comfy`, `/reasoning`, `/sampling`, `/webui`, `/toolbar edit`, `/perfbar edit`, `/homebar edit`, a home bar chip's pane
-  * Conversation: `/memory`, `/queue`, `/sessions`, `/sessions here`, `/sessions title`, `/rename`, `/msgclear`, `/prompts`
+  * Conversation: `/memory`, `/queue`, `/sessions`, `/sessions here`, `/sessions title`, `/rename`, `/clear history`, `/prompts`
   * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitors`, `/midi` (and `learn`), `/ad`, `/youtube`, `/hf`, `/shopping`, `/browser links`, `/camera list`, `/ha states`, `/process`, `/downloads`, `/update`, `/update rollback`
 * **Run at once:**
   * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window`, `/log`, `/terminal`, `/code`, `/shortcut`, `/explore`, `/open`, `/cwd`
@@ -772,7 +772,7 @@ The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real ce
 * **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and on the [Queue tab](#queue-prompts-history-and-memory), not in `/queue`) and goes when the reply ends, even under *Queue mode* `manual`. At most 20 wait, 48 KB each.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
 * **Dropped** by `/clear`, `/new`, a resume, a rewind, a profile switch or *Queue cancel mode* `empty`. Their text and attachments go back to the page, except on a profile switch; `/queue clear` leaves them.
-* **Stop** ends a reply, a compact, a botchat, an advisor, `/imagine`, `/bench` or a `/loop`, and stops speech (after the reply, only this page's voice); before the reply's first word it takes the message back. It never stops a model loading (Esc or Ctrl+C at the PC) or your editor under `/draft`.
+* **Stop** ends a reply, a compact, a botchat, an advisor, `/comfy imagine`, `/bench` or a `/loop`, and stops speech (after the reply, only this page's voice); before the reply's first word it takes the message back. It never stops a model loading (Esc or Ctrl+C at the PC) or your editor under `/draft`.
 
 #### What the page shows
 
@@ -791,7 +791,7 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 * **⏳ Queue:** the PC's waiting messages and the page's. Two taps on ✕ take one back (a page's goes to the draft); *Send now* and *Resume* show when they apply, and both queue modes can be set, the one in force marked.
 * A tap on the ⏳ lines over the message box opens the Queue tab.
 * **📣 Prompts:** a tap sends a prompt as if typed; ✎ puts it on the message line; ⇪ saves the message line as a new one.
-* **🕘 History:** a tap puts an earlier line on the message line. *Clear all* empties the history, stored and at the PC, as `/msgclear` does.
+* **🕘 History:** a tap puts an earlier line on the message line. *Clear all* empties the history, stored and at the PC, as `/clear history` does.
 * **💾 Memory:** ⇪ saves the message line as a memory, as `/memory remember` does. A tap on a memory edits it or turns it off or on. A memory for one folder is marked "this folder" or "another folder".
 * A 🗑️ and *Clear all* take two taps. The PC's hint row flashes what the page saved, edited or deleted.
 
@@ -895,12 +895,12 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 
 | Kind | Commands | On the page |
 |---|---|---|
-| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code-audit …`, `/project-init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/msgclear`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/comfy doctor` (not `--try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
+| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code audit …`, `/code init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/comfy imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/clear history`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/comfy doctor` (not `--try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
-| List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code-audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy offered` | A card with the lines; Close |
-| Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/downloads`, `/settings export\|import`, `/imgclear`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
+| List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy offered` | A card with the lines; Close |
+| Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/downloads`, `/settings export\|import`, `/clear pictures`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
 | Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens the [queue and prompts sheet](#queue-prompts-history-and-memory) on its Prompts or Queue tab, or the 🗂️ sheet on its Sessions tab (the sheets' buttons do too, even with *Web UI › Commands* off) |
-| Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, bare `/compact auto`, `/advisor list`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
+| Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, bare `/compact auto`, `/advisor list`, `/code` and `/code <path>`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
 
 * **A Ralph loop:** its confirm, checkpoint and by-hand check ask on both sides; the status row shows 🔁 (🔎 for an audit, ⟳ for a `/loop`), and Stop ends the loop.
 * **`/loop`** runs as at the PC (a looped `/read` is refused).
@@ -908,7 +908,7 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 * **`/queue send|mode|cancel`** point at the [Queue tab](#queue-prompts-history-and-memory).
 * **`/ha camera`** points at the Home tab's camera tiles, for the cameras on the home bar (or at its setting while the tab is off).
 * **What differs:** `/ha` and `/docker` ask before a change (at the PC they don't), though `/ha` runs a read or a *Home Assistant safe services* call unasked. A bare `/docker` lists the containers.
-* `/msgclear` asks on both sides at once. `/rewind` puts the text on the page's draft; its pictures, PDFs and pasted blocks come back on the PC's line only.
+* `/clear history` asks on both sides at once. `/rewind` puts the text on the page's draft; its pictures, PDFs and pasted blocks come back on the PC's line only.
 * **Refused when it runs:** `/model <id>` and `/reasoning`, when connecting would mean looking for a server or an embedded model not installed (those pickers and that download are the PC's); `/tts on` and `/stt on` when their voice models aren't downloaded.
 * **Stop** ends `/claude` too, but not a model loading (Esc or Ctrl+C at the PC).
 * **An unknown command:** the page offers *Send as a message*, and for `//tools` *Use /tools*.

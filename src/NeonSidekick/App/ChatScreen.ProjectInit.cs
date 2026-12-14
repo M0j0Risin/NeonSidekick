@@ -13,8 +13,8 @@ using Spectre.Console.Rendering;
 
 namespace NeonSidekick.App;
 
-// ── /project-init (2026-11-23) ───────────────────────────────────────────────
-// Claude Code's /init for NeonSidekick (the user's ask; named /project-init by the user's call of 2026-11-22): the refusals, the questions
+// ── /code init (2026-11-23) ───────────────────────────────────────────────
+// Claude Code's /init for NeonSidekick (the user's ask; named /code init by the user's call of 2026-11-22): the refusals, the questions
 // before the turn, the survey under Esc, a new conversation, one narrowed turn, and the Write pane present_project_notes opens inside it.
 
 internal sealed partial class ChatScreen
@@ -37,16 +37,16 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The least room the turn's compact checks leave for the reply (2026-11-23): plan mode's (<see cref="PlanReplyFloor"/>) or, during a
-    /// <c>/project-init</c> pass, the draft's (<see cref="ProjectInitSession.ReplyFloor"/>), whichever is larger.
+    /// <c>/code init</c> pass, the draft's (<see cref="ProjectInitSession.ReplyFloor"/>), whichever is larger.
     /// </summary>
     private long TurnReplyFloor() => Math.Max(PlanReplyFloor(_plan, _files), _projectInit.ReplyFloor);
 
-    /// <summary>The turn's <c>/project-init</c> part while a pass runs, else null: its <c>ask_user</c> wording only where <c>ask_user</c> is offered.</summary>
+    /// <summary>The turn's <c>/code init</c> part while a pass runs, else null: its <c>ask_user</c> wording only where <c>ask_user</c> is offered.</summary>
     private PlanTurn? ProjectInitTurn(AppSettingsData effective, IReadOnlySet<string>? disabled = null) =>
         _projectInit.Turn(_presentNotes, AskUserOffered(effective, disabled), effective.LlmMaxToolIterations);
 
     /// <summary>
-    /// Why <c>/project-init</c> can't start now, or null (2026-11-23), in <see cref="AuditRefusal"/>'s order and then its own; none waits on a
+    /// Why <c>/code init</c> can't start now, or null (2026-11-23), in <see cref="AuditRefusal"/>'s order and then its own; none waits on a
     /// model. With a conversation under way, an active audit or a plan being carried out refuses too: the new conversation would end it unasked.
     /// </summary>
     private string? ProjectInitRefusal(AppSettingsData effective)
@@ -113,7 +113,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/project-init [focus …]</c> (2026-11-23): the refusals; the model; which file (a question when only <c>AGENTS.md</c> or <c>CLAUDE.md</c> is
+    /// <c>/code init [focus …]</c> (2026-11-23): the refusals; the model; which file (a question when only <c>AGENTS.md</c> or <c>CLAUDE.md</c> is
     /// there) and the long-file question; the window; the <i>Session logging</i> off question; the survey under Esc; a new conversation when one is
     /// under way; then one turn, the pass's session ended in a <c>finally</c>. Every step that stops sends nothing, and nothing before the new
     /// conversation touches the old one.
@@ -261,7 +261,7 @@ internal sealed partial class ChatScreen
             {
                 _menuPane.Close();
             }
-        }, answer => ids.ToList().IndexOf(answer.Choice ?? "") is var at and >= 0 ? at : null, "The /project-init question failed: ", cancellationToken).ConfigureAwait(false);
+        }, answer => ids.ToList().IndexOf(answer.Choice ?? "") is var at and >= 0 ? at : null, "The /code init question failed: ", cancellationToken).ConfigureAwait(false);
         int? row = outcome.Value;
         return row is { } picked && string.Equals(ids[picked], "cancel", StringComparison.Ordinal) ? null : row;
     }

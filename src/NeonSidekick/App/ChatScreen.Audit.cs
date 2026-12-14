@@ -11,7 +11,7 @@ using NeonSidekick.WebUi;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// The code audit on the screen (2026-10-18, <c>/code-audit</c>, the user's idea: <c>/plan gaps</c>' engine for code). A pass is one ordinary
+/// The code audit on the screen (2026-10-18, <c>/code audit</c>, the user's idea: <c>/plan gaps</c>' engine for code). A pass is one ordinary
 /// turn on the main chat: its rules ride in the system prompt as a <see cref="PlanTurn"/> (<see cref="AuditSession.Turn"/>), its tools are the
 /// read-only ones <see cref="AuditTools.Allowed"/> keeps plus <c>present_audit</c>, and after each turn <see cref="TakeAuditPass"/> decides on
 /// the next pass, in <see cref="TakeGapPass"/>'s shape over the same <see cref="PlanGapLoop"/>. A stop that ended on its own puts the report
@@ -44,12 +44,12 @@ internal sealed partial class ChatScreen
         return File.Exists(full) || Directory.Exists(full) ? path : null;
     }
 
-    /// <summary>The <c>/code-audit open|fix|resume</c> completion list: every report, newest first, with its status.</summary>
+    /// <summary>The <c>/code audit open|fix|resume</c> completion list: every report, newest first, with its status.</summary>
     private IReadOnlyList<CompletionItem> AuditChoices() =>
         AuditFiles.List(_files, _audit.Path).Select(r => new CompletionItem(r.Name, AuditText.CompletionNote(r))).ToList();
 
     /// <summary>
-    /// The <c>/code-audit commit </c> completion list (2026-11-25): the last commits on HEAD in the working folder's repository, short sha and
+    /// The <c>/code audit commit </c> completion list (2026-11-25): the last commits on HEAD in the working folder's repository, short sha and
     /// subject, through <see cref="AuditCommitList"/>'s cache (one tip read while nothing changed). On the screen's task only.
     /// </summary>
     private IReadOnlyList<CompletionItem> AuditCommitChoices() => _auditCommits.For(_files.Root);
@@ -74,7 +74,7 @@ internal sealed partial class ChatScreen
         return effective.FileTools && Without(_fileTools, TurnDisabled(effective)).Any(t => t.Name == ReadFileTool.ToolName) ? null : AuditText.NeedsReadFileError;
     }
 
-    /// <summary><c>/code-audit …</c>, idle only (Deferred under a reply; refused under a <c>/botchat</c> in <see cref="Pend"/>).</summary>
+    /// <summary><c>/code audit …</c>, idle only (Deferred under a reply; refused under a <c>/botchat</c> in <see cref="Pend"/>).</summary>
     private async Task<bool> HandleCodeAuditAsync(string args, IReadOnlyList<ImageAttachment> images, CancellationToken cancellationToken)
     {
         var parsed = AuditCommand.Parse(args, ExistingAuditPath);
@@ -230,7 +230,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/code-audit resume [name] [reviewer] [passes]</c> and the pane's More passes…: a fresh loop on the report, its file kept and its status
+    /// <c>/code audit resume [name] [reviewer] [passes]</c> and the pane's More passes…: a fresh loop on the report, its file kept and its status
     /// back to auditing, the scope, focus and brief from its header, the scope listed again so new files count. <paramref name="fresh"/> (2026-11-22):
     /// a typed resume starts a new conversation; More passes… goes on in the audit's own.
     /// </summary>
@@ -336,7 +336,7 @@ internal sealed partial class ChatScreen
         return await SendPassAsync(BeginAuditPass(loop), images, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary><c>/code-audit open [name]</c>: the reports' list, or one report's text, as lines (the info pane; a card on the page).</summary>
+    /// <summary><c>/code audit open [name]</c>: the reports' list, or one report's text, as lines (the info pane; a card on the page).</summary>
     private async Task ShowAuditAsync(string args, string? name, CancellationToken cancellationToken)
     {
         if (name is null)
@@ -367,7 +367,7 @@ internal sealed partial class ChatScreen
         await ShowLinesAsync(TreeText.PaneLabel(AuditText.Word, args), AuditReport.Normalize(text).TrimEnd('\n').Split('\n'), _transcript, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary><c>/code-audit fix [name]</c>: plan mode on the report's open findings, its status fixing.</summary>
+    /// <summary><c>/code audit fix [name]</c>: plan mode on the report's open findings, its status fixing.</summary>
     private async Task<bool> FixAuditAsync(string? name, CancellationToken cancellationToken)
     {
         _sentFromWebPage = null;   // its passes are PC turns for speech, whoever started it (2026-11-13, the webui-voice plan)
@@ -578,7 +578,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A retry the wait never sent (2026-11-17): the pass judged now, as the not-sent guard judges one, its turn already dropped. A line typed
-    /// during the wait (<paramref name="spoke"/>) is the message's stop: the gap review pauses, the audit stops for <c>/code-audit resume</c>.
+    /// during the wait (<paramref name="spoke"/>) is the message's stop: the gap review pauses, the audit stops for <c>/code audit resume</c>.
     /// Esc, the page's Stop or the app closing stop it. Neither rings: the user caused both.
     /// </summary>
     private void EndRetriedPass(bool spoke)
@@ -661,7 +661,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A message typed on the PC, held, or sent from the page since the audit began: it stops the audit after its pass. 🔎's double-click on the
-    /// lower rule (2026-11-23, the user's ask) stops it the same way, its report kept for <c>/code-audit resume</c>.
+    /// lower rule (2026-11-23, the user's ask) stops it the same way, its report kept for <c>/code audit resume</c>.
     /// </summary>
     private bool AuditUserSpoke() => LinesNow() != _auditBaseline || _auditEnd is { Asked: true };
 
@@ -1027,7 +1027,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Plan mode on for <paramref name="requirement"/> and the requirement sent (2026-10-18, out of <see cref="HandlePlanAsync"/>'s Enter so
-    /// <c>Fix via plan</c> and <c>/code-audit fix</c> enter it the same way): the tools and assistant checks, the resets, the chrome, the notice.
+    /// <c>Fix via plan</c> and <c>/code audit fix</c> enter it the same way): the tools and assistant checks, the resets, the chrome, the notice.
     /// </summary>
     private async Task<bool> EnterPlanAsync(string requirement, IReadOnlyList<ImageAttachment> images, CancellationToken cancellationToken)
     {

@@ -97,8 +97,8 @@ It's one app for research, IT and admin work (Active Directory, event logs, data
 * **Plan mode:** `/plan <requirement>` researches with read-only tools and saves a plan; nothing changes until you approve. `/plan chat` talks it through first.
 * **Closing gaps:** `/plan gaps` has the model or an advisor review a plan, pass after pass, until nothing would stall the work ([Closing gaps](docs/COMMANDS.md#closing-gaps)).
 * **Ralph loop:** carries out an approved plan one step at a time, each a fresh pass checked before the next ([Ralph loop](docs/COMMANDS.md#ralph-loop)).
-* **Code audit:** `/code-audit` reviews the code with read-only tools, pass after pass, into a report you can turn into a plan.
-* **Project notes:** `/project-init` surveys the folder and drafts its `NEON.md`, shown before it's written.
+* **Code audit:** `/code audit` reviews the code with read-only tools, pass after pass, into a report you can turn into a plan.
+* **Project notes:** `/code init` surveys the folder and drafts its `NEON.md`, shown before it's written.
 
 ### Research & notes
 * **Web search & pages:** a built-in metasearch (Bing, Brave, DuckDuckGo, Startpage, Wikipedia) or your own SearXNG server; reads pages (in a real browser when needed) and downloads files.
@@ -123,7 +123,7 @@ It's one app for research, IT and admin work (Active Directory, event logs, data
 * **Monitors (Windows only):** switch a monitor's input over DDC/CI, or extend, duplicate or pick one screen (the home bar's 🖥️ or `/monitors`).
 
 ### Creative
-* **ComfyUI:** pictures from your own workflows (text-to-image, image-to-image, face swaps), or `/imagine` with your prompt.
+* **ComfyUI:** pictures from your own workflows (text-to-image, image-to-image, face swaps), or `/comfy imagine` with your prompt.
 * **Picture editing:** resize, crop, rotate, recolor, convert or strip metadata, by the model or a right-click in the viewer.
 * **Bot chat:** `/botchat` lets your profiles talk in their own voices, optionally illustrated by ComfyUI.
 * **YouTube:** search and play in the app (macOS 14+ on a Mac), a browser or the Web UI; saved videos and playlists resume where you left off.

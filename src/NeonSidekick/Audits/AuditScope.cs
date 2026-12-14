@@ -21,7 +21,7 @@ public enum AuditScopeKind
     /// <summary>The branch's commits since it left its base (merge-base..HEAD).</summary>
     Branch,
 
-    /// <summary>One commit, or a range, on the checked-out branch, pinned to shas at the start (2026-11-25, <c>/code-audit commit</c>).</summary>
+    /// <summary>One commit, or a range, on the checked-out branch, pinned to shas at the start (2026-11-25, <c>/code audit commit</c>).</summary>
     Commits,
 }
 
@@ -95,7 +95,7 @@ public sealed record AuditScope(
     };
 
     /// <summary>
-    /// The scope as the report's header keeps it, the words <c>/code-audit</c> takes (a blank-holding path quoted), so <c>resume</c> reads it
+    /// The scope as the report's header keeps it, the words <c>/code audit</c> takes (a blank-holding path quoted), so <c>resume</c> reads it
     /// back through the same splitter; empty for the whole tree. A commit scope keeps its full shas (2026-11-25): a resume never re-reads
     /// <c>HEAD~3</c>, and a full sha never comes back ambiguous.
     /// </summary>
@@ -134,7 +134,7 @@ public static class AuditScopes
 {
     /// <summary>
     /// The folders a walk never enters below where it starts (<c>.git</c> and <c>.neon</c> anywhere): naming one on the line walks it, naming a
-    /// folder above it does not (2026-10-19, the review: a named path's walk skipped only <c>.git</c> and <c>.neon</c>, so <c>/code-audit web</c>
+    /// folder above it does not (2026-10-19, the review: a named path's walk skipped only <c>.git</c> and <c>.neon</c>, so <c>/code audit web</c>
     /// listed <c>web/node_modules</c> ahead of <c>web/src</c> and the cut fell on dependencies). Pinned.
     /// </summary>
     public static readonly IReadOnlyList<string> WalkSkips = [".git", ".neon", "bin", "obj", "node_modules", ".vs", "packages", "dist", "build", "target"];

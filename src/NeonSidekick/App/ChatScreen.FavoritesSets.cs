@@ -717,7 +717,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The pin dropped (gap review #4 T1): <c>/new</c>, <c>/clear</c>, a fresh Ralph or audit pass, <c>/project-init</c>, a setting that reshapes
+    /// The pin dropped (gap review #4 T1): <c>/new</c>, <c>/clear</c>, a fresh Ralph or audit pass, <c>/code init</c>, a setting that reshapes
     /// the conversation, a profile switch and a resume each call it; <paramref name="sink"/> says so (null: quietly).
     /// </summary>
     internal void ForgetPin(INoticeSink? sink = null)
@@ -866,7 +866,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Use as ComfyUI input (N1): a workflow that takes a picture picked (the one there is, else a page of them), then
-    /// <c>/imagine &lt;workflow&gt; --image "&lt;path&gt;" </c> on the line for the prompt; a workflow taking two or three says the rest are the user's.
+    /// <c>/comfy imagine &lt;workflow&gt; --image "&lt;path&gt;" </c> on the line for the prompt; a workflow taking two or three says the rest are the user's.
     /// <c>/favorites</c>' row and the picture menus' (2026-12-05) share it: <paramref name="fullPath"/> the picture, <paramref name="name"/> its
     /// name on the pick page.
     /// </summary>
@@ -901,7 +901,7 @@ internal sealed partial class ChatScreen
             workflow = workflows[chosen.Row];
         }
 
-        FillDraft($"/imagine {workflow.Name} --image \"{fullPath}\" ", keepOld: true);
+        FillDraft($"/comfy imagine {workflow.Name} --image \"{fullPath}\" ", keepOld: true);
         if (workflow.ImageCount > 1)
         {
             sink.Notice(FavoritesText.ComfyMoreImages(workflow.Name, workflow.ImageCount));

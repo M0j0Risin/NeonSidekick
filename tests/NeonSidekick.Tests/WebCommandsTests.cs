@@ -83,7 +83,7 @@ public sealed class WebCommandsTests
     [InlineData("/compact auto", WebCommandKind.Refused)]   // its row opens at the PC
     [InlineData("/compact keep the plan", WebCommandKind.Run)]   // the usage error, said on the page
     [InlineData("/help keys", WebCommandKind.Run)]
-    [InlineData("/imagine a cat", WebCommandKind.Run)]
+    [InlineData("/comfy imagine a cat", WebCommandKind.Run)]
     [InlineData("/learn keep the steps", WebCommandKind.Run)]
     [InlineData("/bench grid", WebCommandKind.Run)]
     [InlineData("/pdf notes.md", WebCommandKind.Run)]
@@ -210,8 +210,8 @@ public sealed class WebCommandsTests
     [InlineData("/webui", WebCommandKind.Refused)]
     [InlineData("/cmd dir", WebCommandKind.Refused)]
     [InlineData("/profile work", WebCommandKind.Refused)]
-    [InlineData("/msgclear", WebCommandKind.Run)]   // 2026-10-16: the page shares the message history, and may clear it
-    [InlineData("/msgclear all", WebCommandKind.Refused)]
+    [InlineData("/clear history", WebCommandKind.Run)]   // 2026-10-16: the page shares the message history, and may clear it
+    [InlineData("/clear history all", WebCommandKind.Refused)]
     [InlineData("/sessions", WebCommandKind.Page)]   // 2026-11-16 (#40): the 🗂️ sheet's Sessions tab
     [InlineData("/sessions 12", WebCommandKind.Run)]
     [InlineData("/sessions #12", WebCommandKind.Run)]
@@ -247,7 +247,7 @@ public sealed class WebCommandsTests
     [InlineData("/loop 5m hi", WebCommandKind.Run)]   // later on 2026-10-15: the page's too
     [InlineData("/loop 3 hi", WebCommandKind.Run)]
     [InlineData("/loop infinite 5m check the queue", WebCommandKind.Run)]
-    [InlineData("/loop 3 /imagine a cat", WebCommandKind.Run)]
+    [InlineData("/loop 3 /comfy imagine a cat", WebCommandKind.Run)]
     [InlineData("/loop 3 /read notes.txt", WebCommandKind.Refused)]
     [InlineData("/loop", WebCommandKind.Run)]            // the PC's usage error lands on the page
     [InlineData("/loop many hi", WebCommandKind.Run)]
@@ -389,12 +389,37 @@ public sealed class WebCommandsTests
 
     private static readonly WebCommandSettings WithReview = On with { CustomNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "review", "frontend:test" } };
 
-    /// <summary>/project-init runs from the page (2026-11-23, review #41): its questions and its Write pane are asked there too.</summary>
+    /// <summary>
+    /// <c>/code</c> from the page (2026-12-14, the user's asks): the bare word and a path open an editor at the PC, refused naming the forms that run;
+    /// <c>/code audit</c> and <c>/code init</c> run. <c>/clear pictures</c> is the PC's, named whole (<c>/clear</c> itself runs); <c>/comfy</c>'s hint
+    /// names <c>/comfy imagine</c>.
+    /// </summary>
+    [Fact]
+    public void Code_PointsAtAuditAndInit_AndClearPictures_IsNamedWhole()
+    {
+        var code = WebCommands.Check("/code", On);
+        Assert.Equal(WebCommandKind.Refused, code.Kind);   // a pane at the PC
+        Assert.Contains(NeonSidekick.Audits.AuditText.Word, code.Reason);
+        Assert.Contains(NeonSidekick.ProjectInit.ProjectInitText.Word, code.Reason);
+        Assert.Equal(WebCommandKind.Refused, WebCommands.Check("/code src", On).Kind);
+        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/code audit", On));
+        Assert.Equal(WebCommandKind.List, WebCommands.Check("/code audit open", On).Kind);
+        Assert.True(WebCommands.Offers(SlashCommand.Code));
+
+        var pictures = WebCommands.Check("/clear pictures", On);
+        Assert.Equal(WebCommandKind.Refused, pictures.Kind);
+        Assert.Contains(SlashCommands.ClearPicturesWord, pictures.Reason);
+        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/clear", On));
+
+        Assert.Contains(SlashCommands.ComfyImagineWord, WebCommands.Check("/comfy", On).Reason);
+    }
+
+    /// <summary>/code init runs from the page (2026-11-23, review #41): its questions and its Write pane are asked there too.</summary>
     [Fact]
     public void ProjectInit_Runs()
     {
-        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/project-init", On));
-        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/project-init build and test", On));
+        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/code init", On));
+        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/code init build and test", On));
     }
 
     [Fact]
@@ -430,9 +455,14 @@ public sealed class WebCommandsTests
     [Fact]
     public void ACommandWithNoWords_ThenALineBreakAndText_IsRefused()
     {
-        var verdict = WebCommands.Check("/clear\nand some text", On);
+        var verdict = WebCommands.Check("/new\nand some text", On);
         Assert.Equal(WebCommandKind.Refused, verdict.Kind);
-        Assert.Equal(ChatScreen.NoArgumentError("/clear"), verdict.Reason);
+        Assert.Equal(ChatScreen.NoArgumentError("/new"), verdict.Reason);
+
+        // /clear's own usage (2026-12-14, once it took history and pictures), as at the PC.
+        verdict = WebCommands.Check("/clear\nand some text", On);
+        Assert.Equal(WebCommandKind.Refused, verdict.Kind);
+        Assert.Equal(SlashCommands.ClearUsageError, verdict.Reason);
     }
 
     /// <summary>

@@ -7,7 +7,7 @@ using NeonSidekick.ProjectInit;
 namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
-/// <c>present_project_notes(content)</c> (2026-11-23, <c>/project-init</c>): the model's draft of the working folder's notes, put to the user on
+/// <c>present_project_notes(content)</c> (2026-11-23, <c>/code init</c>): the model's draft of the working folder's notes, put to the user on
 /// the Write pane (the seam it is built over) inside the call, so the write happens while the turn's file journal is entered and <c>/undo</c>
 /// and <c>/rewind</c> take it back. Offered only during a pass, through the turn's plan slot. One answer a pass: after Write or Cancel a later
 /// call shows nothing (<see cref="ProjectInitText.AlreadyDoneResult"/>); a Revise leaves it open. A draft the same as the file writes
@@ -149,7 +149,7 @@ public sealed class PresentProjectNotesTool : AIFunction, IRefusesPrunedStubs, I
 
         if (wrote.Outcome != FileOutcome.Ok)
         {
-            // Not an answer: the user can fix the cause and run /project-init again.
+            // Not an answer: the user can fix the cause and run /code init again.
             string sentence = FileText.Wrote(wrote);
             DiagnosticLog.Info(ProjectFile.Category, ProjectInitText.WriteFailedLogLine(sentence));
             _session.MarkWriteFailed(true);

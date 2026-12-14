@@ -31,7 +31,7 @@ public sealed record AuditCallReport(
     int Light = 0);
 
 /// <summary>
-/// A code audit's report tool (2026-10-18, <c>/code-audit</c>): <c>present_audit(findings?, retract?, revise?, minor?, questions?, covered?,
+/// A code audit's report tool (2026-10-18, <c>/code audit</c>): <c>present_audit(findings?, retract?, revise?, minor?, questions?, covered?,
 /// checked?, summary?)</c> records a pass's changes in the report the app writes (<see cref="AuditReport"/>), so the model needs no write tool and
 /// every finding gets a stable id and one shape. Offered only during a pass, appended where <c>present_plan</c> is, in no <c>PlanTools</c> list.
 /// <para>One call, in order: the report read fresh (an edit made in an editor meanwhile survives); every argument checked as sent — a whole list

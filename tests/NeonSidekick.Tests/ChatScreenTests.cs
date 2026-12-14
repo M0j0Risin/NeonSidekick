@@ -92,7 +92,7 @@ public partial class ChatScreenTests : IDisposable
     private readonly FakePrintSpooler _printSpooler = new();   // /print and the print tools (2026-09-28): three fake printers, every job recorded
     private readonly FakePerfSource _perfSource = new();   // the performance bar (2026-09-29): what the fake machine reads
     private ChatScreen? _running;   // the screen RunAsync built, for a step that plays the viewer (2026-09-28)
-    private Action<string, string>? _openImage;   // a double-clicked picture (later on 2026-09-24): null = the plain opener, _openedFiles   // /imagine and the image tools (2026-09-24): a client over a stub server
+    private Action<string, string>? _openImage;   // a double-clicked picture (later on 2026-09-24): null = the plain opener, _openedFiles   // /comfy imagine and the image tools (2026-09-24): a client over a stub server
     private FakeCheckpointStore? _checkpoints;   // the file checkpoints (2026-10-28): none unless a test sets one, so no other test journals
     private string? _logFile;   // /log file (2026-09-22): the --log file the screen is handed; null = started without --log
     private Action? _openLogWindow;   // /log (2026-10-02): the log window's opener; null = no window here
@@ -4987,6 +4987,46 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(McpState.Off, Assert.Single(_mcp!.Servers).State);
     }
 
+    /// <summary>
+    /// <c>/clear</c> with a word it doesn't take (2026-12-14, once it took <c>history</c> and <c>pictures</c>): its own usage, in place of
+    /// "takes no argument"; nothing is cleared and nothing is sent.
+    /// </summary>
+    [Fact]
+    public async Task Clear_WithAnotherWord_IsItsUsage()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        PushLine("/clear stuff");
+        PushLine("/clear history now");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(2, CountOf(output, "  ✗ " + SlashCommands.ClearUsageError));
+        Assert.DoesNotContain(ChatScreen.NoArgumentError("/clear"), output);
+        Assert.Contains("history", SlashCommands.ClearUsageError);
+        Assert.Contains("pictures", SlashCommands.ClearUsageError);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>The same under a reply (2026-12-14): the usage at once, and the reply runs on to its end.</summary>
+    [Fact]
+    public async Task Clear_WithAnotherWord_UnderAReply_IsItsUsage_AndTheReplyRunsOn()
+    {
+        MidTurnFixture(i =>
+        {
+            if (i == 1)
+            {
+                PushLine("/clear stuff");
+            }
+        });
+
+        string output = await RunAsync();
+
+        Assert.Contains(SlashCommands.ClearUsageError, output);
+        Assert.Contains("three.", output);
+        Assert.Single(_chat.Requests);
+    }
+
     [Fact]
     public async Task Mcp_WithAnArgument_IsTheNoArgumentError()
     {
@@ -9034,7 +9074,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task Loop_Imagine_RunsTheCommandCountTimes_WithoutTheModel()
     {
         var stub = ComfyServer();
-        LoopScript("/loop 3 /imagine a cat -- blurry --seed 5", "/exit");
+        LoopScript("/loop 3 /comfy imagine a cat -- blurry --seed 5", "/exit");
 
         string output = await RunLoopAsync();
 
@@ -9043,10 +9083,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Empty(_chat.Requests);
         Assert.Contains("  · " + ChatScreen.LoopTurnNotice(3, 3), output);
         Assert.Contains("  · " + ChatScreen.LoopCommandDoneNotice(3), output);
-        Assert.DoesNotContain("› /imagine", output);   // no user row: the command's lines are the pass
+        Assert.DoesNotContain("› /comfy imagine", output);   // no user row: the command's lines are the pass
     }
 
-    /// <summary>Only the last pass's picture rides with the next message; what /imagine queued before the loop stays.</summary>
+    /// <summary>Only the last pass's picture rides with the next message; what /comfy imagine queued before the loop stays.</summary>
     [Fact]
     public async Task Loop_Imagine_OnlyTheLastPassRidesWithTheNextMessage()
     {
@@ -9059,11 +9099,11 @@ public partial class ChatScreenTests : IDisposable
             switch (step)
             {
                 case 0:
-                    PushLine(input, "/imagine before --seed 1");
+                    PushLine(input, "/comfy imagine before --seed 1");
                     step++;
                     break;
                 case 1:
-                    PushLine(input, "/loop 3 /imagine a cat --seed 5");
+                    PushLine(input, "/loop 3 /comfy imagine a cat --seed 5");
                     step++;
                     break;
                 case 2 when LoopCommandEnd.IsMatch(Output):
@@ -9081,7 +9121,7 @@ public partial class ChatScreenTests : IDisposable
 
         var user = _chat.Requests.Single().Last(m => m.Role == ChatRole.User);
         Assert.Equal(2, user.Contents.OfType<DataContent>().Count());   // the one before the loop, the loop's last
-        Assert.Equal(2, CountOf(user.Text, "(the user made a picture with /imagine"));
+        Assert.Equal(2, CountOf(user.Text, "(the user made a picture with /comfy imagine"));
     }
 
     [Fact]
@@ -9090,7 +9130,7 @@ public partial class ChatScreenTests : IDisposable
         ComfyServer();
         var failing = new StubHttpMessageHandler().Map("http://comfy.lan:8188/prompt", HttpStatusCode.InternalServerError, "{\"error\":\"boom\"}");
         _comfyClient = url => new NeonSidekick.Comfy.ComfyClient(url, new HttpClient(failing), TimeSpan.FromMilliseconds(1));
-        LoopScript("/loop 3 /imagine a cat", "/exit");
+        LoopScript("/loop 3 /comfy imagine a cat", "/exit");
 
         string output = await RunLoopAsync();
 
@@ -9103,7 +9143,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task Loop_Imagine_EscDuringTheGeneration_StopsTheLoop()
     {
         ComfyServer();
-        var input = LoopScript("/loop infinite /imagine a cat", "/exit");
+        var input = LoopScript("/loop infinite /comfy imagine a cat", "/exit");
         var slow = new StubHttpMessageHandler()
             .Map("http://comfy.lan:8188/prompt", async (_, ct) =>
             {
@@ -10842,7 +10882,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("sk-ant-x", work.AnthropicApiKey);
     }
 
-    // ── Chat › Message history, /msgclear and /profile push|pull history (2026-09-25) ──
+    // ── Chat › Message history, /clear history and /profile push|pull history (2026-09-25) ──
 
     private string[] StoredHistory(string profileDirectory)
     {
@@ -10926,11 +10966,11 @@ public partial class ChatScreenTests : IDisposable
         _settings.Update(d => d.TtsOutput = false);
         SeedHistory(_settings.ProfileDirectory, "a", "b");
         // No (on the cursor), then a repeat of the line before (still three) and Yes; then Up recalls nothing, so /exit is typed on an empty line.
-        StepsWhenIdle(Line("/msgclear"), Key(Keys.Enter), Line("/msgclear"), Key(Keys.Down), Key(Keys.Enter), Key(Keys.Up), Line("/exit"));
+        StepsWhenIdle(Line("/clear history"), Key(Keys.Enter), Line("/clear history"), Key(Keys.Down), Key(Keys.Enter), Key(Keys.Up), Line("/exit"));
 
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.MsgClearPrompt(3), SettingsMenu.ConfirmKeys), output);   // a, b, /msgclear — both times
+        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.MsgClearPrompt(3), SettingsMenu.ConfirmKeys), output);   // a, b, /clear history — both times
         Assert.Contains("  · " + ChatScreen.KeptNotice, output);
         Assert.Contains("  · " + ChatScreen.MsgClearedNotice(3), output);
         Assert.Empty(_chat.Requests);
@@ -10941,9 +10981,9 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task MsgClear_Off_StillClearsTheLinesList()
     {
-        // Off, the store is empty, but the line remembered /msgclear itself: one line to clear.
+        // Off, the store is empty, but the line remembered /clear history itself: one line to clear.
         _settings.Update(d => { d.TtsOutput = false; d.KeepMessageHistory = false; });
-        PushLine("/msgclear");
+        PushLine("/clear history");
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
 
@@ -12169,7 +12209,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task WithGeometry_HelpOpensTheInfoPane_AndEscClosesIt()
     {
         _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });   // the whole tab
-        _console.Profile.Height = 240;   // /downloads' two forms, /youtube chapters' two and /sampling's mode words and card 2026-12-07; /favorites' 13 forms 2026-11-29 (the picture favorites); /bench forget's form 2026-11-28 (the /usage cleanup, Item #8); /render view, thumbs and purge 2026-11-27; /sampling off|on's form 2026-11-27; /project-init's form 2026-11-23; /advisor templates, /advisor new and /usage persona template's forms 2026-11-22 (the advisor templates); /theme edit's form 2026-11-16 (#54); /net http's form 2026-11-16 (plan sharded-hugging-puppy #15); /midi's five forms and /profile push|pull midi's 2026-11-12 (the MIDI plan); /ad memberof's form 2026-11-12 (the memberof plan); /docker logs --pane's form 2026-10-23 (the Docker log window); /monitors pc's form later on 2026-10-23; /monitors's eight forms 2026-10-23; /plan edit's two forms and /plan template's 2026-10-20; the picture folders' nine forms (/camera, /screen, /pasted, /splash, /comfy status) later still on 2026-10-18; /plan ralph's form later still on 2026-10-18; /plan open <name> --chat's form and /mark's three later still on 2026-10-18; /code-audit's four forms later on 2026-10-18; /timer stopwatch's form 2026-10-18; /plan chat's and /plan ready's forms 2026-10-17; /ad ou's form later still on 2026-10-15 (the AD gaps plan); /ad's six, /net's six, /services' and /tasks' forms later still on 2026-10-15; /eventlog's two forms 2026-10-15; /pdf's three edit forms later on 2026-10-14; the Hints bar's row 2026-10-14 (the pane's keys on a row of their own); /plan gaps' line later still on 2026-10-13; the saved links' five lines later still on 2026-10-13; /browser clear's line later on 2026-10-13; /browser's line 2026-10-13; /homebar's four lines 2026-10-12; /advisor's three lines 2026-10-10; the advanced tab's 99 lines since 2026-10-05 (each form a line of its own) and the pane's own; 58 until then (the basic tab's 29 rows)
+        _console.Profile.Height = 240;   // /downloads' two forms, /youtube chapters' two and /sampling's mode words and card 2026-12-07; /favorites' 13 forms 2026-11-29 (the picture favorites); /bench forget's form 2026-11-28 (the /usage cleanup, Item #8); /render view, thumbs and purge 2026-11-27; /sampling off|on's form 2026-11-27; /code init's form 2026-11-23; /advisor templates, /advisor new and /usage persona template's forms 2026-11-22 (the advisor templates); /theme edit's form 2026-11-16 (#54); /net http's form 2026-11-16 (plan sharded-hugging-puppy #15); /midi's five forms and /profile push|pull midi's 2026-11-12 (the MIDI plan); /ad memberof's form 2026-11-12 (the memberof plan); /docker logs --pane's form 2026-10-23 (the Docker log window); /monitors pc's form later on 2026-10-23; /monitors's eight forms 2026-10-23; /plan edit's two forms and /plan template's 2026-10-20; the picture folders' nine forms (/camera, /screen, /pasted, /splash, /comfy status) later still on 2026-10-18; /plan ralph's form later still on 2026-10-18; /plan open <name> --chat's form and /mark's three later still on 2026-10-18; /code audit's four forms later on 2026-10-18; /timer stopwatch's form 2026-10-18; /plan chat's and /plan ready's forms 2026-10-17; /ad ou's form later still on 2026-10-15 (the AD gaps plan); /ad's six, /net's six, /services' and /tasks' forms later still on 2026-10-15; /eventlog's two forms 2026-10-15; /pdf's three edit forms later on 2026-10-14; the Hints bar's row 2026-10-14 (the pane's keys on a row of their own); /plan gaps' line later still on 2026-10-13; the saved links' five lines later still on 2026-10-13; /browser clear's line later on 2026-10-13; /browser's line 2026-10-13; /homebar's four lines 2026-10-12; /advisor's three lines 2026-10-10; the advanced tab's 99 lines since 2026-10-05 (each form a line of its own) and the pane's own; 58 until then (the basic tab's 29 rows)
         _geometry = new ScreenGeometry(() => null);
         PushLine("/help");
         _console.Input.PushKey(Keys.Right);   // Advanced, since later on 2026-09-27
@@ -13746,7 +13786,7 @@ public partial class ChatScreenTests : IDisposable
         string[] advanced = CommandsTabLines(advanced: true);
         var basicEntries = SlashCommands.HelpEntries.Where(SlashCommands.IsBasic).ToArray();
         var advancedEntries = SlashCommands.HelpEntries.Where(e => !SlashCommands.IsBasic(e)).ToArray();
-        Assert.Equal(40, basicEntries.Length);   // /code 2026-12-13; /sys gone 2026-12-12; /shell 2026-12-01; /ask 2026-11-29 (the user's pick); /private 2026-11-25; /remember left 2026-11-20 (into /memory); /usage 2026-11-07; /commands 2026-10-30; /undo 2026-10-28; /mark and /theme 2026-10-25; /prompts 2026-10-13; /avatar 2026-10-11; /msgclear 2026-10-10; /wake gone 2026-10-09 (into /stt); /rename 2026-10-05; seven more from the advanced tab on 2026-10-03, the user's pick; /terminal later that day
+        Assert.Equal(39, basicEntries.Length);   // /msgclear left 2026-12-14 (/clear history); /code 2026-12-13; /sys gone 2026-12-12; /shell 2026-12-01; /ask 2026-11-29 (the user's pick); /private 2026-11-25; /remember left 2026-11-20 (into /memory); /usage 2026-11-07; /commands 2026-10-30; /undo 2026-10-28; /mark and /theme 2026-10-25; /prompts 2026-10-13; /avatar 2026-10-11; /clear history 2026-10-10; /wake gone 2026-10-09 (into /stt); /rename 2026-10-05; seven more from the advanced tab on 2026-10-03, the user's pick; /terminal later that day
         Assert.Equal(SlashCommands.HelpEntries.Count, basicEntries.Length + advancedEntries.Length);
         // Three columns since 2026-10-05 (the user's ask): label, description, forms — each further form on a line of its own.
         Assert.Equal(basicEntries.SelectMany(HelpRows), basic.Select(l => l.TrimEnd()));
@@ -13754,7 +13794,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Equal(
         [
-            "/about", "/ask", "/avatar", "/clear", "/code", "/commands", "/compact", "/copy", "/cwd", "/draft", "/exit", "/explore", "/help", "/mark", "/memory", "/model", "/msgclear", "/new", "/perfbar", "/private",
+            "/about", "/ask", "/avatar", "/clear", "/code", "/commands", "/compact", "/copy", "/cwd", "/draft", "/exit", "/explore", "/help", "/mark", "/memory", "/model", "/new", "/perfbar", "/private",
             "/profile", "/prompts", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/shell", "/skills", "/stt", "/terminal", "/theme",
             "/toolbar", "/tools", "/tree", "/tts", "/undo", "/usage",
         ], basicEntries.Select(e => e.Command));   // /shell since 2026-12-01   // /usage since 2026-11-07 (the user's pick: where what the model is sent shows)
@@ -13775,7 +13815,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotMatch(@"/web(?!ui)\b", all);   // the retired /web toggle (2026-09-18); /webui (2026-10-14) is its own command
     }
 
-    /// <summary>A Commands tab's lines, drawn wide enough that no form wraps (/imagine's are the longest, under 170 cells with the two columns before them).</summary>
+    /// <summary>A Commands tab's lines, drawn wide enough that no form wraps (/comfy imagine's are the longest, under 170 cells with the two columns before them).</summary>
     private string[] CommandsTabLines(bool advanced)
     {
         var console = new TestConsole();
@@ -18978,7 +19018,7 @@ public partial class ChatScreenTests : IDisposable
     public void ParseViewArgs_ReadsTheThumbsFlag(string args, string path, bool chat, bool thumbs) =>
         Assert.Equal((path, chat, thumbs), ChatScreen.ParseViewArgs(args));
 
-    // ── /imagine and /comfy (2026-09-24) ────────────────────────────────────
+    // ── /comfy imagine and /comfy (2026-09-24) ────────────────────────────────────
 
     /// <summary>A ComfyUI stand-in for the screen: one workflow in the profile's comfy folder, a server that finishes at once and serves a 4×4 picture.</summary>
     /// <summary>A stub ComfyUI whose every picture is a solid <paramref name="width"/> × <paramref name="height"/> image (4 × 4 unless a test needs one wide enough to show its drawn size).</summary>
@@ -19111,7 +19151,7 @@ public partial class ChatScreenTests : IDisposable
     {
         var stub = ComfyServer();
         _chat.EnqueueText("A black square.");
-        PushLine("/imagine score_9, score_8_up, (1girl:1.2) -- score_4 --seed 5");
+        PushLine("/comfy imagine score_9, score_8_up, (1girl:1.2) -- score_4 --seed 5");
         PushLine("what did you make?");
         PushLine("/exit");
 
@@ -19124,12 +19164,12 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_settings.ProfileImagesDirectory, "comfy", "pony-5.png")));
         Assert.Contains("\n" + new string(' ', 118) + "▀▀▀▀", output);   // drawn as /view draws, centred
         var user = _chat.Requests[0].Last(m => m.Role == ChatRole.User);
-        Assert.StartsWith("(the user made a picture with /imagine", user.Text);
+        Assert.StartsWith("(the user made a picture with /comfy imagine", user.Text);
         Assert.EndsWith("what did you make?", user.Text);
         Assert.Single(user.Contents.OfType<DataContent>());   // the picture rides with the message
     }
 
-    /// <summary>ComfyUI › Show prompts (later still on 2026-09-24, the user's ask): off, the picture's line alone; on, the prompt and negative sent, in full, under it — the model's pictures and /imagine alike.</summary>
+    /// <summary>ComfyUI › Show prompts (later still on 2026-09-24, the user's ask): off, the picture's line alone; on, the prompt and negative sent, in full, under it — the model's pictures and /comfy imagine alike.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -19141,7 +19181,7 @@ public partial class ChatScreenTests : IDisposable
         _chat.Enqueue(FakeChatClient.Call("g1", GenerateImageTool.ToolName, new Dictionary<string, object?> { ["prompt"] = longPrompt, ["seed"] = 7, ["verbatim"] = true }));
         _chat.EnqueueText("Done.");
         PushLine("make one");
-        PushLine("/imagine a cat -- blurry --seed 5");
+        PushLine("/comfy imagine a cat -- blurry --seed 5");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -19168,7 +19208,7 @@ public partial class ChatScreenTests : IDisposable
 
     private string ComfyPicture(string name) => Path.Combine(_settings.ProfileImagesDirectory, "comfy", name);
 
-    /// <summary>The model's picture and an /imagine one gather in the strip, the newest leftmost: → takes the newest, → again the older, Enter opens it.</summary>
+    /// <summary>The model's picture and an /comfy imagine one gather in the strip, the newest leftmost: → takes the newest, → again the older, Enter opens it.</summary>
     [Fact]
     public async Task PictureStrip_GathersTheSessionsPictures_TheArrowsWalkIt_AndEnterOpensTheHighlighted()
     {
@@ -19178,7 +19218,7 @@ public partial class ChatScreenTests : IDisposable
         _openImage = (path, editor) => opened.Add((path, editor));
         _chat.Enqueue(FakeChatClient.Call("g1", GenerateImageTool.ToolName, new Dictionary<string, object?> { ["prompt"] = "a dog", ["seed"] = 7, ["verbatim"] = true }));
         _chat.EnqueueText("Done.");
-        StepsWhenIdle(Line("make one"), Line("/imagine a cat --seed 5"), Key(Keys.Right), Key(Keys.Right), Key(Keys.Enter), Line("/exit"));
+        StepsWhenIdle(Line("make one"), Line("/comfy imagine a cat --seed 5"), Key(Keys.Right), Key(Keys.Right), Key(Keys.Enter), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -19215,7 +19255,7 @@ public partial class ChatScreenTests : IDisposable
                 }
             }
         };
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), Line("hi"), Line("/exit"));
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), Line("hi"), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -19233,7 +19273,7 @@ public partial class ChatScreenTests : IDisposable
         var opened = new List<(string Path, string Editor)>();
         _openImage = (path, editor) => opened.Add((path, editor));
         // The input row at 100, the rule at 99: the 4×4 picture's two rows are 97 and 98, columns 1 to 4.
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input => { input.PushClick(2, 98); input.PushClick(2, 98); }, Line("/exit"));
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input => { input.PushClick(2, 98); input.PushClick(2, 98); }, Line("/exit"));
 
         await RunAsync();
 
@@ -19252,7 +19292,7 @@ public partial class ChatScreenTests : IDisposable
         _openImage = (path, editor) => opened.Add((path, editor));
         var followed = new List<string>();
         _followViewer = followed.Add;
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input => input.PushClick(2, 98), Line("/exit"));
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input => input.PushClick(2, 98), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -19271,7 +19311,7 @@ public partial class ChatScreenTests : IDisposable
         _openImage = (path, editor) => opened.Add((path, editor));
         var followed = new List<string>();
         _followViewer = followed.Add;
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input => { input.PushClick(2, 98); input.PushClick(2, 98); }, Line("/exit"));
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input => { input.PushClick(2, 98); input.PushClick(2, 98); }, Line("/exit"));
 
         string output = await RunAsync();
 
@@ -19303,7 +19343,7 @@ public partial class ChatScreenTests : IDisposable
                 }
             }
         };
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), Line("hi"), Line("/exit"));
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), Line("hi"), Line("/exit"));
 
         await RunAsync();
 
@@ -19326,7 +19366,7 @@ public partial class ChatScreenTests : IDisposable
         PaneOf40Rows();
         _chat.EnqueueText("A black square.");
         StepsWhenIdle(
-            Line("/imagine a cat --seed 5"),
+            Line("/comfy imagine a cat --seed 5"),
             input => input.PushClick(2, 98).PushDrag(3, 98).PushDrag(3, 99).PushDrag(5, 100).PushRelease(5, 100),
             Line("look"),
             Line("/exit"));
@@ -19337,11 +19377,11 @@ public partial class ChatScreenTests : IDisposable
         var user = _chat.Requests[0].Last(m => m.Role == ChatRole.User);
         Assert.EndsWith("[Image #1]look", PasteBlocks.WithoutSavedPaths(user.Text));   // 2026-11-23: a picture from a file names its file to the model ([Image #N, from <path>])
         Assert.Contains(", from ", user.Text);
-        // The /imagine note's picture and the dropped one.
+        // The /comfy imagine note's picture and the dropped one.
         Assert.Equal(2, user.Contents.OfType<DataContent>().Count());
     }
 
-    /// <summary>A tile dragged and let go anywhere but the input rows is nothing: no token, only the /imagine note's picture; a press and a release in place is no drag either.</summary>
+    /// <summary>A tile dragged and let go anywhere but the input rows is nothing: no token, only the /comfy imagine note's picture; a press and a release in place is no drag either.</summary>
     [Fact]
     public async Task PictureStrip_ATileLetGoOffTheLine_IsNothing()
     {
@@ -19349,7 +19389,7 @@ public partial class ChatScreenTests : IDisposable
         PaneOf40Rows();
         _chat.EnqueueText("A black square.");
         StepsWhenIdle(
-            Line("/imagine a cat --seed 5"),
+            Line("/comfy imagine a cat --seed 5"),
             input => input.PushClick(2, 98).PushDrag(3, 98).PushDrag(20, 80).PushRelease(20, 80),
             input => input.PushClick(2, 98).PushRelease(2, 98),
             Line("look"),
@@ -19387,7 +19427,7 @@ public partial class ChatScreenTests : IDisposable
                 }
             }
         };
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), Line("hi"), Line("look"), Line("/exit"));
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), Line("hi"), Line("look"), Line("/exit"));
 
         await RunAsync();
 
@@ -19445,7 +19485,7 @@ public partial class ChatScreenTests : IDisposable
         _openImage = (path, editor) => opened.Add((path, editor));
         var rule = ScreenPane.StripRule(_console.Profile.Width);
         StepsWhenIdle(
-            Line("/imagine a cat --seed 5"),
+            Line("/comfy imagine a cat --seed 5"),
             input => { input.PushClick(2, 99 - ScreenPane.StripPaneRows); input.PushClick(3, 99 - ScreenPane.StripPaneRows); },
             Key(Keys.Right), Key(Keys.Enter),
             Line("/exit"));
@@ -19470,7 +19510,7 @@ public partial class ChatScreenTests : IDisposable
         _openImage = (path, editor) => opened.Add((path, editor));
         var upper = ScreenPane.UpperRule("", folds: false, _console.Profile.Width, NeonSidekick.Viewer.ViewerText.StripButton);
         StepsWhenIdle(
-            Line("/imagine a cat --seed 5"),
+            Line("/comfy imagine a cat --seed 5"),
             input => input.PushClick(upper.StripColumn, 99),
             Key(Keys.Right), Key(Keys.Enter),            // closed: the keys are the line's
             input => input.PushClick(upper.StripColumn, 99),
@@ -19505,7 +19545,7 @@ public partial class ChatScreenTests : IDisposable
                 }
             }
         };
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), Line("hi"), Key(Keys.Right), Key(Keys.Enter), Line("/exit"));
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), Line("hi"), Key(Keys.Right), Key(Keys.Enter), Line("/exit"));
 
         await RunAsync();
 
@@ -19530,10 +19570,10 @@ public partial class ChatScreenTests : IDisposable
         var rule = ScreenPane.StripRule(_console.Profile.Width);
         var upper = ScreenPane.UpperRule("", folds: false, _console.Profile.Width, NeonSidekick.Viewer.ViewerText.StripButton);
         StepsWhenIdle(
-            Line("/imagine a cat --seed 5"),
+            Line("/comfy imagine a cat --seed 5"),
             input => input.PushClick(rule.CloseColumn, 99 - ScreenPane.StripPaneRows),
             Key(Keys.Right), Key(Keys.Enter),
-            Line("/imagine a cat --seed 6"),
+            Line("/comfy imagine a cat --seed 6"),
             Key(Keys.Right), Key(Keys.Right), Key(Keys.Enter),
             input => input.PushClick(upper.StripColumn, 99),
             Key(Keys.Right), Key(Keys.Right), Key(Keys.Enter),
@@ -19562,11 +19602,11 @@ public partial class ChatScreenTests : IDisposable
         _followViewer = followed.Add;
         int more = 1 + 3 * (4 + ImageStrip.Gap) + 4 + 1;
         StepsWhenIdle(
-            Line("/imagine a cat --seed 1"),
-            Line("/imagine a cat --seed 2"),
-            Line("/imagine a cat --seed 3"),
-            Line("/imagine a cat --seed 4"),
-            Line("/imagine a cat --seed 5"),
+            Line("/comfy imagine a cat --seed 1"),
+            Line("/comfy imagine a cat --seed 2"),
+            Line("/comfy imagine a cat --seed 3"),
+            Line("/comfy imagine a cat --seed 4"),
+            Line("/comfy imagine a cat --seed 5"),
             input =>
             {
                 for (int i = 0; i < 5; i++)
@@ -19598,7 +19638,7 @@ public partial class ChatScreenTests : IDisposable
         var rule = ScreenPane.StripRule(_console.Profile.Width);
         var upper = ScreenPane.UpperRule("", folds: false, _console.Profile.Width, film);
         StepsWhenIdle(
-            Line("/imagine a cat --seed 5"),
+            Line("/comfy imagine a cat --seed 5"),
             input => input.PushClick(rule.CloseColumn, 99 - ScreenPane.StripPaneRows),
             input => input.PushClick(upper.StripColumn, 99),
             Key(Keys.Right), Key(Keys.Enter),
@@ -19706,7 +19746,7 @@ public partial class ChatScreenTests : IDisposable
 
         var opened = new List<(string Path, string Editor)>();
         _openImage = (path, editor) => opened.Add((path, editor));
-        var steps = new List<Action<ScriptedInput>> { Line("/imagine a cat --seed 5") };
+        var steps = new List<Action<ScriptedInput>> { Line("/comfy imagine a cat --seed 5") };
         if (clear)
         {
             steps.Add(Line("/clear"));
@@ -19733,8 +19773,8 @@ public partial class ChatScreenTests : IDisposable
         ComfyServer();
         PaneOf40Rows();
         StepsWhenIdle(
-            Line("/imagine a cat --seed 5"),
-            Line("/imagine a dog --seed 6"),
+            Line("/comfy imagine a cat --seed 5"),
+            Line("/comfy imagine a dog --seed 6"),
             input =>
             {
                 // The viewer's thread, as it were: the older picture, then one the strip does not hold; then → on the line.
@@ -19761,7 +19801,7 @@ public partial class ChatScreenTests : IDisposable
         PaneOf40Rows();
         var followed = new List<string>();
         _followViewer = followed.Add;
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), Key(Keys.Right), Key(Keys.Left), Line("/exit"));
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), Key(Keys.Right), Key(Keys.Left), Line("/exit"));
 
         await RunAsync();
 
@@ -19772,8 +19812,8 @@ public partial class ChatScreenTests : IDisposable
     public async Task Imagine_WithoutAServer_OrAPrompt_IsAnError_AndComfyListsTheWorkflows()
     {
         _settings.Update(d => d.TtsOutput = false);
-        PushLine("/imagine a cat");
-        PushLine("/imagine");
+        PushLine("/comfy imagine a cat");
+        PushLine("/comfy imagine");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -19783,15 +19823,15 @@ public partial class ChatScreenTests : IDisposable
         Assert.Empty(_chat.Requests);
     }
 
-    /// <summary>ComfyUI workflows offered narrows the model, not you (later on 2026-09-24): /imagine may name a hidden workflow, and without a name uses the one offered.</summary>
+    /// <summary>ComfyUI workflows offered narrows the model, not you (later on 2026-09-24): /comfy imagine may name a hidden workflow, and without a name uses the one offered.</summary>
     [Fact]
     public async Task Imagine_NamesAHiddenWorkflow_AndWithoutANameUsesTheOfferedOne()
     {
         ComfyServer();
         File.Copy(Path.Combine(_settings.ProfileComfyDirectory, "pony.json"), Path.Combine(_settings.ProfileComfyDirectory, "other.json"));
         _settings.Update(d => d.ComfyWorkflowsOffered = ["other"]);
-        PushLine("/imagine pony a cat --seed 1");
-        PushLine("/imagine a dog --seed 2 --no-negative");
+        PushLine("/comfy imagine pony a cat --seed 1");
+        PushLine("/comfy imagine a dog --seed 2 --no-negative");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -19801,7 +19841,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Empty(_chat.Requests);
     }
 
-    /// <summary>/imagine's argument list (later on 2026-09-24, the user's ask): the workflow names while the first word is typed, nothing once the prompt starts.</summary>
+    /// <summary>/comfy imagine's argument list (later on 2026-09-24, the user's ask): the workflow names while the first word is typed, nothing once the prompt starts.</summary>
     [Fact]
     public void ArgumentItems_Imagine_OffersTheWorkflows_WhileTheFirstWordIsTyped()
     {
@@ -19809,9 +19849,9 @@ public partial class ChatScreenTests : IDisposable
         var sources = new ChatScreen.ArgumentSources(() => [], "default", [], _ => [], None, None,
             Workflows: () => [new("juggernaut-xl", "sdxl · text → image · 1024×1024"), new("pony-txt2img", "pony · text → image · 1024×1024 · hidden from the model")]);
 
-        Assert.Equal(["pony-txt2img"], ChatScreen.ArgumentItems("/imagine", "po", sources).Select(i => i.Text));
-        Assert.Equal(2, ChatScreen.ArgumentItems("/imagine", "", sources).Count);
-        Assert.Empty(ChatScreen.ArgumentItems("/imagine", "pony-txt2img score_9", sources));
+        Assert.Equal(["pony-txt2img"], ChatScreen.ArgumentItems("/comfy imagine", "po", sources).Select(i => i.Text));
+        Assert.Equal(2, ChatScreen.ArgumentItems("/comfy imagine", "", sources).Count);
+        Assert.Empty(ChatScreen.ArgumentItems("/comfy imagine", "pony-txt2img score_9", sources));
     }
 
     /// <summary>
@@ -19944,7 +19984,10 @@ public partial class ChatScreenTests : IDisposable
         var sources = new ChatScreen.ArgumentSources(() => [], "default", [], _ => [], None, None,
             Workflows: () => [new("juggernaut-xl", "juggernaut · text → image · 1024×1024"), new("pony-txt2img", "pony · text → image · 1024×1024")]);
 
-        Assert.Equal([ChatScreen.ComfyDoctorWord, ChatScreen.ComfyEditWord, ChatScreen.ComfyOfferedWord, ChatScreen.ComfyPurgeWord, NeonSidekick.Viewer.ThumbsText.ThumbsWord, NeonSidekick.Viewer.ViewerText.ViewWord], ChatScreen.ArgumentItems("/comfy", "", sources).Select(i => i.Text));
+        Assert.Equal([SlashCommands.ComfyImagineSubWord, ChatScreen.ComfyDoctorWord, ChatScreen.ComfyEditWord, ChatScreen.ComfyOfferedWord, ChatScreen.ComfyPurgeWord, NeonSidekick.Viewer.ThumbsText.ThumbsWord, NeonSidekick.Viewer.ViewerText.ViewWord], ChatScreen.ArgumentItems("/comfy", "", sources).Select(i => i.Text));   // imagine since 2026-12-14
+        Assert.Equal(["imagine"], ChatScreen.ArgumentItems("/comfy", "im", sources).Select(i => i.Text));
+        Assert.Equal(["imagine juggernaut-xl", "imagine pony-txt2img"], ChatScreen.ArgumentItems("/comfy", "imagine ", sources).Select(i => i.Text));   // /comfy imagine's own list, the head kept
+        Assert.Equal(["Imagine pony-txt2img"], ChatScreen.ArgumentItems("/comfy", "Imagine po", sources).Select(i => i.Text));   // the word as typed
         Assert.Equal(["doctor --try"], ChatScreen.ArgumentItems("/comfy", "doctor ", sources).Select(i => i.Text));   // 2026-12-13
         Assert.Empty(ChatScreen.ArgumentItems("/comfy", "doctor ", sources with { ComfyTry = false }));   // the page refuses --try
         Assert.Equal(["view"], ChatScreen.ArgumentItems("/comfy", "v", sources).Select(i => i.Text));

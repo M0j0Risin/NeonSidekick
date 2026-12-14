@@ -469,7 +469,7 @@ internal sealed partial class ChatScreen
         turn = _audit.InPass
             ? DisableAllBut(turn, AuditTools.Allowed(effective).Contains, _clockTools, _timerTools, _helpTools, _fileTools, _imageTools, _videoTools, _webTools, _gitTools, _shellTools, _vaultTools, _sqlTools, _oracleTools, _uncTools, _mysqlTools, _sqliteTools, _duckDbTools, _postgresTools, _dockerTools, _eventLogTools, _networkTools, _serviceTools, _taskTools, _directoryTools, _comfyTools, _haTools, _printTools, _youTubeTools, _huggingFaceTools, _shoppingTools, _memoryTools, _skillTools, _sessionTools, _askTools, _cameraTools, _screenTools, _neonAdvisorTools, _mcp.TurnTools())
             : turn;
-        // A /project-init pass (2026-11-23) keeps its own reads alone, as the turn's OnlyTools does.
+        // A /code init pass (2026-11-23) keeps its own reads alone, as the turn's OnlyTools does.
         turn = _projectInit.InPass
             ? DisableAllBut(turn, ProjectInitTools.Allowed.Contains, _clockTools, _timerTools, _helpTools, _fileTools, _imageTools, _videoTools, _webTools, _gitTools, _shellTools, _vaultTools, _sqlTools, _oracleTools, _uncTools, _mysqlTools, _sqliteTools, _duckDbTools, _postgresTools, _dockerTools, _eventLogTools, _networkTools, _serviceTools, _taskTools, _directoryTools, _comfyTools, _haTools, _printTools, _youTubeTools, _huggingFaceTools, _shoppingTools, _memoryTools, _skillTools, _sessionTools, _askTools, _cameraTools, _screenTools, _neonAdvisorTools, _mcp.TurnTools())
             : turn;
@@ -507,7 +507,7 @@ internal sealed partial class ChatScreen
     private bool AuditMayAsk(AppSettingsData effective, IReadOnlySet<string>? disabled = null) => effective.CodeAuditAskUser && AskUserOffered(effective, disabled);
 
     /// <summary>
-    /// Whether <c>gitlib_diff</c> is really offered this turn (2026-11-25, <c>/code-audit commit</c>; the 2026-10-22 lesson of <see cref="AuditMayAsk"/>):
+    /// Whether <c>gitlib_diff</c> is really offered this turn (2026-11-25, <c>/code audit commit</c>; the 2026-10-22 lesson of <see cref="AuditMayAsk"/>):
     /// tools offered, <c>GitLib tools</c> on (off by default), the tool not off on <c>/tools</c>. Only then does a commit scope's directive name the call.
     /// </summary>
     private static bool AuditMayDiff(AppSettingsData effective, IReadOnlySet<string>? disabled = null) =>
@@ -540,7 +540,7 @@ internal sealed partial class ChatScreen
 
         if (_projectInit.InPass && !_plan.Active)
         {
-            // present_project_notes' group during a /project-init pass (2026-11-23), so /usage says what the turn sends.
+            // present_project_notes' group during a /code init pass (2026-11-23), so /usage says what the turn sends.
             var notes = new ToolGroup(SystemPromptSummary.GroupName(ProjectNotesGroupName, 1, 1), "", [_presentNotes], true) { Label = ProjectNotesGroupName };
             return SystemPromptSummary.SortedGroups([.. groups, notes]);
         }

@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The end of a Ralph loop and the start of a code audit headless (2026-11-22, the session review): the line after a loop that ran a pass is a
 /// new session, the last pass's row saved with the loop's end; a pass that ends without <c>finish_step</c> is asked once; a fix plan ticks its
-/// findings and its done end points at <c>/code-audit resume</c>; <c>/code-audit</c> starts a new session.
+/// findings and its done end points at <c>/code audit resume</c>; <c>/code audit</c> starts a new session.
 /// </summary>
 public partial class SidekickAppTests
 {
@@ -34,7 +34,7 @@ public partial class SidekickAppTests
         Assert.Equal(5, _chat.Requests.Count);
         Assert.Equal("what next?", HeadlessLastUser(_chat.Requests[4]));
         Assert.Single(_chat.Requests[4], ConversationHistory.IsTurnStart);
-        Assert.DoesNotContain("/code-audit resume", output);
+        Assert.DoesNotContain("/code audit resume", output);
         var records = HeadlessSessionRecords();
         Assert.Single(Assert.Single(records, r => r.Turns.Any(t => t.UserText == "what next?")).Turns);
         // The last pass's row holds the loop's end: no plan still being carried out.
@@ -116,7 +116,7 @@ public partial class SidekickAppTests
         _chat.Enqueue(HeadlessAuditCall("a2", "{\"checked\":[\"the queries\"]}"));
         _chat.EnqueueText("Pass 2.");
 
-        await Headless("hello there\n/code-audit src\n");
+        await Headless("hello there\n/code audit src\n");
 
         Assert.DoesNotContain(_chat.Requests[1], m => m.Text == "hello there" || m.Text == "Hi.");
         Assert.Single(Assert.Single(HeadlessSessionRecords(), r => r.Turns.Any(t => t.UserText == "hello there")).Turns);

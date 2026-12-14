@@ -54,7 +54,7 @@ public static partial class BotChat
     /// the topic. The starter always takes part and always comes first; no name at all means every profile.
     /// A word that is no profile ends the names, so <c>/botchat ada max the best pizza</c> is two names and a
     /// topic, and a topic whose first word happens to be a profile's name takes that profile along — unless
-    /// <see cref="TopicSeparator"/> comes first (later on 2026-09-24, the user's pick, <c>/imagine</c>'s own
+    /// <see cref="TopicSeparator"/> comes first (later on 2026-09-24, the user's pick, <c>/comfy imagine</c>'s own
     /// marker): the word <c>--</c> ends the names, and whatever follows it is the topic, whatever its first word,
     /// so <c>/botchat ada -- max speed of light</c> is ada and a topic, and <c>/botchat -- max speed</c> everyone.
     /// Only a whole word counts: <c>max--x</c> is no separator. Pure.
@@ -1044,7 +1044,7 @@ public static partial class BotChat
 
     /// <summary>
     /// The spinner while the model writes a reply's image prompt (2026-09-25): <c>✨ Nova</c> since 2026-10-04 (the user's
-    /// wording; it read <c>Imagining Nova's picture…</c>), the sparkles <c>/imagine</c>'s background notice leads with too.
+    /// wording; it read <c>Imagining Nova's picture…</c>), the sparkles <c>/comfy imagine</c>'s background notice leads with too.
     /// </summary>
     public static string PromptSpinner(string speaker) => $"✨ {speaker}";
 

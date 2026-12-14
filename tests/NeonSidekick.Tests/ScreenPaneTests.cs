@@ -5347,7 +5347,7 @@ public partial class ScreenPaneTests : IDisposable
     public void ThePlaceholderPool_IsTheBasicListLessTheLeadAndExit()
     {
         var pool = NeonSidekick.App.ChatScreen.PlaceholderPool;
-        Assert.Equal(34, pool.Count);
+        Assert.Equal(33, pool.Count);   // /msgclear left the basic list 2026-12-14 (/clear history)
         Assert.Equal(pool.Order(StringComparer.Ordinal), pool);
         foreach (string lead in new[] { "/help", "/settings", "/tools", "/usage", "/about" })
         {
@@ -6704,7 +6704,7 @@ public partial class ScreenPaneTests : IDisposable
         Assert.Null(plain.PictureAt(0, 0));
     }
 
-    /// <summary>A centred picture (/view, /imagine, the splash): every one of its rows names it across its columns, centred as Spectre centres it — (40 − 4) / 2 = 18.</summary>
+    /// <summary>A centred picture (/view, /comfy imagine, the splash): every one of its rows names it across its columns, centred as Spectre centres it — (40 − 4) / 2 = 18.</summary>
     [Fact]
     public void Pictures_ACenteredOne_IsFoundOnEachOfItsRows()
     {

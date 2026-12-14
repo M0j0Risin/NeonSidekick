@@ -981,7 +981,7 @@ public static class SkillsText
     /// <summary>The info pane's label over a skill's <c>SKILL.md</c> or its diff in the trust question. Pinned.</summary>
     public static string ViewLabel(string name) => Label + " › " + ShownName(name);
 
-    /// <summary>The View's first tab (2026-11-24, the user's ask): the file rendered as markdown. Pinned; <c>/project-init</c>'s View shares it.</summary>
+    /// <summary>The View's first tab (2026-11-24, the user's ask): the file rendered as markdown. Pinned; <c>/code init</c>'s View shares it.</summary>
     public const string RenderedTab = "Rendered";
 
     /// <summary>The View's second tab: the exact text, which a trust is given for. Pinned.</summary>

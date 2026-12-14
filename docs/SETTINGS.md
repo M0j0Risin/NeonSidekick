@@ -43,7 +43,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Welcome splash | What shows under the banner at startup until your first line: `image`, `robot` or `off` ([The welcome splash](INTERFACE.md#the-welcome-splash)). | `off` |
 | Model avatar | The profile's emoji, leading its replies, `/botchat` lines and the window title. Enter (or `/avatar`) opens the [avatar picker](INTERFACE.md#the-avatar-picker). | 🤖 |
 | User avatar | Your emoji, leading your lines in place of `›`. Enter opens the [picker](INTERFACE.md#the-avatar-picker); 🚫 goes back to `›`. | 🙊 |
-| Message history | Saves the ↑/↓ history (newest 100 lines, the Web UI's too) in `sessions.db`, except a private conversation's. Off deletes it at the next profile load; `/msgclear` empties it. | on |
+| Message history | Saves the ↑/↓ history (newest 100 lines, the Web UI's too) in `sessions.db`, except a private conversation's. Off deletes it at the next profile load; `/clear history` empties it. | on |
 | Command typo intercept | A command typed without its slash (`clear`), or with extra ones, asks *Did you mean /clear?* first. | on |
 | Show /exit in autocomplete | Lists `/exit` in the `/` list; typed in full it works either way. | off |
 | Clear button | A dim ✕ before the ☺ while there's a draft; a click clears it, as Esc does (↑ brings it back). While a reply runs it clears the draft and the reply runs on. | on |
@@ -56,7 +56,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Show markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
 | Show thinking | Streams thinking as a dim block, folded to one line when the answer starts (click it, Ctrl+O or `/expand`). Thinking is never spoken or logged. | off |
 | Show command output | Streams a running command's last lines, or a background one's while the model waits on it, folded to `▸ ⌸ N lines of output` when it ends. [`/process`](COMMANDS.md) shows output live either way. | off |
-| Show thumbnails | `off`, or the thumbnails' size in columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. For pictures you send, a tool fetches or makes, or `/botchat` and `/imagine` draw; `/view` and the 📹 camera chip show theirs either way. | `small` |
+| Show thumbnails | `off`, or the thumbnails' size in columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. For pictures you send, a tool fetches or makes, or `/botchat` and `/comfy imagine` draw; `/view` and the 📹 camera chip show theirs either way. | `small` |
 | Reply footer | A dim line under each reply: time, tokens, speed, tool calls, model, and a tool's time from 2 s (not counting time you spent answering; PC only). | off |
 | Web footer | A dim 📚 line under a reply listing the pages and files it read and its searches, as links; also on the Web UI and in loaded sessions. | off |
 | Check for updates at start | Asks GitHub for a newer release at each start, sending nothing about you, and shows a line and the 📦 marker. Off, nothing is asked; [`/update`](COMMANDS.md#updating) still works. | on |
@@ -96,7 +96,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
 | Tab title | What the terminal tab names: `profile`, `profile-session` (`🤖 neon · HELLO`) or `session` (`🤖 HELLO`). Without a name above the input row, the profile. | `profile` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
-| Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good. After a crash, at the next start ([INTERFACE](INTERFACE.md#private-conversations)). | `ask` |
+| Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good (favorites stay). After a crash, at the next start ([INTERFACE](INTERFACE.md#private-conversations)). | `ask` |
 | Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. Read when a conversation goes private. | `ask` |
 | Private log text | `hide`: the `--log` file reads `[private]` for what a private conversation says. `keep` logs it as usual. | `hide` |
 | Private learning | Lets reflection learn skills and the model save memories in a private conversation. | off |
@@ -403,11 +403,11 @@ A plan's size limit, then gap reviews, code audits and the Ralph loop: jobs the 
 | Clean streak | Passes in a row with no gaps that end the review (1–5); a lower pass limit lowers it. `/plan gaps confirm` needs at least 2. | 1 |
 | Ask user | Whether a pass may use `ask_user`, `camera_capture` and `screen_capture`. Off, or without `ask_user` (headless), a call only you can make goes into `## Risks`. | on |
 | Stop tone | Rung when a review stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
-| Max passes | The most passes a [code audit](COMMANDS.md#code-audit) runs before its done pane (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/code-audit` overrides it. | 50 |
-| Clean streak | Passes in a row finding nothing new that end an audit (1–5). A pass after a clean one reads unread files first; `/code-audit confirm` needs at least 2. | 1 |
+| Max passes | The most passes a [code audit](COMMANDS.md#code-audit) runs before its done pane (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/code audit` overrides it. | 50 |
+| Clean streak | Passes in a row finding nothing new that end an audit (1–5). A pass after a clean one reads unread files first; `/code audit confirm` needs at least 2. | 1 |
 | Low keeps streak | On, a pass that changed only low findings (or a finding's line, fix or evidence) still counts toward *Clean streak*. Medium or higher, a retraction or new detail restarts it. | off |
 | Ask user | Whether a pass may ask you, take a photo or capture the screen. Off, or without `ask_user`, a question only you can answer goes in the report's Open questions. | on |
-| Focus | What a `/code-audit` naming none covers: security, correctness, performance, maintainability and tests; at least one stays ticked. | all |
+| Focus | What a `/code audit` naming none covers: security, correctness, performance, maintainability and tests; at least one stays ticked. | all |
 | Web research | Gives passes `web_search`, `web_fetch` and `web_links`. Off by default: audited code may carry instructions that send code out. Off, an advisor asked in a pass gets none either. | off |
 | Pass tool calls | Tool calls a pass is asked to report within (0–500; 0 is no budget). Guidance, not a cut-off: the next pass reads what one leaves. A lower *Model › Max tool iterations* is named instead. | 40 |
 | Stop tone | Rung when an audit stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
@@ -469,7 +469,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 | Setting | What it does | Default |
 |---|---|---|
-| Auto-run | After enough tool calls, or a recovered tool error, a background reflection writes or improves a skill; off, only `/learn` does. Loop passes (gap review, audit, Ralph, `/project-init`) never feed one. | on |
+| Auto-run | After enough tool calls, or a recovered tool error, a background reflection writes or improves a skill; off, only `/learn` does. Loop passes (gap review, audit, Ralph, `/code init`) never feed one. | on |
 | Tool-call threshold | How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; `/learn` ignores it. | 4 |
 | Cooldown (min) | How long automatic reflections wait after one wrote a skill (0–1440; 0 is off). | 5 |
 | Cooldown mode | `last-written-skill`: only turns that used the skill just written wait. `all-skills`: every automatic reflection waits. | `last-written-skill` |
@@ -755,7 +755,7 @@ Network shares and folders outside the working directory ([UNC shares](TOOLS.md#
 
 | Setting | What it does | Default |
 |---|---|---|
-| GitLib tools | Offers the built-in git tools (status, log, diff, stage, commit…) over the working directory's repository; off, git goes through the shell. The Ralph loop and `/code-audit` still read it, never write. | off |
+| GitLib tools | Offers the built-in git tools (status, log, diff, stage, commit…) over the working directory's repository; off, git goes through the shell. The Ralph loop and `/code audit` still read it, never write. | off |
 | Diff max lines | Where a `gitlib_diff` patch is cut (20–5000). | 500 |
 | Log max commits | Commits `gitlib_log` returns by default (1–200). | 20 |
 | User email | The `user.email` `/gituser` writes into the repository's config. Isolated git also uses it when your git settings set none, GitLib tools on or off; Windows only ([Mac](MAC.md#shell-isolation)). | empty |
@@ -780,10 +780,10 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | ComfyUI tools | Offers `generate_image` once *URL* is set and a workflow is installed. | off |
 | URL | The ComfyUI server, often on your LAN (`http://gpu-box:8188`). | empty |
 | Test connection | Asks the server for its version with the saved URL. | — |
-| Workflows | Your installed workflows; the ticked ones are offered to the model, and `/imagine <name>` can still use a hidden one. **+ New workflow** adds one ([Managing workflows](TOOLS.md#managing-workflows)). | none offered |
+| Workflows | Your installed workflows; the ticked ones are offered to the model, and `/comfy imagine <name>` can still use a hidden one. **+ New workflow** adds one ([Managing workflows](TOOLS.md#managing-workflows)). | none offered |
 | ^-mention enabled | `^` and part of a name lists the offered workflows; a pick writes `^name`. | on |
 | Timeout (s) | How long to wait for one generation, queue included (10–3600). | 300 |
-| Max images per call | The most pictures one `generate_image` call or `/imagine --count` makes (1–16). | 5 |
+| Max images per call | The most pictures one `generate_image` call or `/comfy imagine --count` makes (1–16). | 5 |
 | Reinforce negatives | When the model writes the prompt, adds a few negative tags where the image model tends to drift. | on |
 | Show prompts | Shows the `prompt:`, `negative:` and `params:` lines under each picture. | on |
 | Picture strip | The session's pictures as thumbnails above the input line: with the line empty, ←/→ highlight one, Enter opens it; **×**, or **🎞️** on the rule under it, hides the strip until **🎞️**. Also rules the Web UI's picture drawer. | on |

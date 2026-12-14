@@ -23,10 +23,10 @@ public sealed record AuditCoverage(int Read, int Scope, IReadOnlyList<string> Un
 }
 
 /// <summary>
-/// A code audit's state (2026-10-18, <c>/code-audit</c>), one per screen and one per headless run: the loop while one runs
+/// A code audit's state (2026-10-18, <c>/code audit</c>), one per screen and one per headless run: the loop while one runs
 /// (<see cref="PlanGapLoop"/>, reused: "gaps" are any change to the findings), the report, the scope, the focus and the brief. Written on the
 /// turn task (<c>present_audit</c>) and on the idle loop, never both at once, as <see cref="PlanSession"/>. Never kept in the session row: a
-/// report left <c>auditing</c> after a restart lists as stopped, and <c>/code-audit resume</c> picks it up.
+/// report left <c>auditing</c> after a restart lists as stopped, and <c>/code audit resume</c> picks it up.
 /// <para>It holds the report's lock too (2026-10-29, <see cref="AuditFiles.LockPathFor"/>: two apps auditing one report each saved the whole file,
 /// and one overwrote the other's findings): <see cref="Hold"/> takes it for a start or resume about to begin (a pending hold), <see cref="Start"/>
 /// makes it the running audit's, <see cref="Release"/> lets a pending one go when that start fails, and <see cref="Stop"/> lets go of both. The

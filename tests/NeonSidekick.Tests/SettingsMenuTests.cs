@@ -1229,7 +1229,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.TimerTone,            // 2026-10-18, /tools › Core › Timers under the timer tools: the tone a timer rings with
                 SettingsField.ClockTools,           // 2026-10-18, /tools › Core › Clock: the clock tools' switch
                 SettingsField.HelpTools,            // 2026-10-18, /tools › Core › Help: neon_help's switch
-                // 2026-10-18, Servers › Common's Code audit run after Plan mode: /code-audit's six rows
+                // 2026-10-18, Servers › Common's Code audit run after Plan mode: /code audit's six rows
                 SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls,
                 // later on 2026-10-18, Servers › Common's Ralph loop run between Plan mode and Code audit: the loop's seven rows
                 SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone,

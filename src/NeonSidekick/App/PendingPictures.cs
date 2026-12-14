@@ -8,9 +8,9 @@ namespace NeonSidekick.App;
 /// The <c>/botchat</c> pictures still on their way to ComfyUI with <c>Botchat image async</c> on (2026-09-27, the user's
 /// ask: nothing on the hint row said a generation was running while the next bot answered). One entry per generation from
 /// its send — a paced one waiting its turn in <see cref="BotPicturePacer"/> too — until its task ends, however it ends. Since
-/// 2026-10-04 an <c>/imagine</c> too (the user's report: it held the input line while it ran), counted from its send, so one
+/// 2026-10-04 an <c>/comfy imagine</c> too (the user's report: it held the input line while it ran), counted from its send, so one
 /// left behind the line shows on the strip and its double-click cancels it. Since 2026-11-27 the foreground generations too (a
-/// <c>/loop</c> pass's <c>/imagine</c>, a held Botchat picture, the model's <c>generate_image</c>), so one list covers every picture
+/// <c>/loop</c> pass's <c>/comfy imagine</c>, a held Botchat picture, the model's <c>generate_image</c>), so one list covers every picture
 /// under way. <see cref="RuleText"/> is what the lower rule's left shows, read per draw and on the tick from any thread, so every member
 /// is under one lock.
 /// </summary>

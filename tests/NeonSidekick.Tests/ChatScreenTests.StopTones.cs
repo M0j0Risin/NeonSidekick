@@ -74,7 +74,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_Converged_RingsTheStopToneOnce()
     {
         _settings.Update(d => d.CodeAuditCleanPasses = 2);   // the confirming pass is this test's subject (1 is the default since 2026-11-19)
-        AuditFixture(Line("/code-audit src security"), Key(Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Key(Keys.Enter), Line("/exit"));
         _settings.Update(d => d.CodeAuditStopTone = TimerTones.Beep);
         ThreePasses();
 
@@ -108,7 +108,7 @@ public partial class ChatScreenTests
         // 2026-10-22, a review: a move is the user's own /cwd, and the setting's help says a stop you caused never rings.
         string elsewhere = Path.Combine(_settings.ProfileDirectory, "elsewhere");
         Directory.CreateDirectory(elsewhere);
-        AuditFixture(Line("/code-audit src security"), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Line("/exit"));
         _settings.Update(d => d.CodeAuditStopTone = TimerTones.Beep);
         _chat.Enqueue(ReadCall("r1"));
         _chat.Enqueue(FindingCall("a1"));
@@ -133,7 +133,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_TheDefault_RingsNothing()
     {
         _settings.Update(d => d.CodeAuditCleanPasses = 2);   // the confirming pass is this test's subject (1 is the default since 2026-11-19)
-        AuditFixture(Line("/code-audit src security"), Key(Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Key(Keys.Enter), Line("/exit"));
         ThreePasses();
 
         string output = await RunAsync();

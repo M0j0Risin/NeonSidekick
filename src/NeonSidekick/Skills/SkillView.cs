@@ -55,7 +55,7 @@ internal static class SkillView
     /// <summary>
     /// <paramref name="rendered"/> (the markdown <paramref name="text"/> drawn) under a warning line when the text holds link reference
     /// definitions, which the rendering drops (2026-11-24, the last-7 review's #7: <c>[//]: # (…)</c> can hide words the model reads), naming
-    /// the Source tab; as it is without any. The trust View and <c>/project-init</c>'s draft View share it, and since 2026-11-29 <c>/usage</c>'s
+    /// the Source tab; as it is without any. The trust View and <c>/code init</c>'s draft View share it, and since 2026-11-29 <c>/usage</c>'s
     /// Prompt and Project tabs, which have no Source tab (<paramref name="sourceTab"/> false: the warning ends at "hidden text."). Pure.
     /// </summary>
     public static IRenderable Warned(IRenderable rendered, string text, bool sourceTab = true)

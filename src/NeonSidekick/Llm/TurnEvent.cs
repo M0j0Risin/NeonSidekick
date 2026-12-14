@@ -114,7 +114,7 @@ public abstract record TurnEvent
 
 /// <summary>
 /// What kind of failure an error <see cref="TurnEvent.Notice"/> reports (2026-11-17, the gap-audit-reliability plan): the loops' passes
-/// (<c>/plan gaps</c>, <c>/code-audit</c>) retry a <see cref="Transient"/> one once and treat a <see cref="ToolCap"/> one as a pass that
+/// (<c>/plan gaps</c>, <c>/code audit</c>) retry a <see cref="Transient"/> one once and treat a <see cref="ToolCap"/> one as a pass that
 /// ended on its own. Not named NoticeKind: <c>MenuPane.NoticeKind</c> already is.
 /// </summary>
 public enum TurnFailure

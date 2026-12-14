@@ -100,7 +100,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 * **Paths.** `/cwd` completes a path starting with `/` but lists no network volumes, so typing never waits on a server. `/cwd ~` goes to the profile's `files/` folder, not your home folder.
 * **Dot-files** show in listings and searches; only `chflags hidden` items and `.git` folders are skipped.
 * **Deletes go to the Trash.** *File › Delete to Recycle bin* reads *File › Delete to Trash*. On a volume with no Trash (a network or FAT volume) a delete is for good and says so; a purge asks again first.
-* **Ralph loops and code audits on exFAT** (or a share with neither hard links nor exclusive renames): `/plan ralph` refuses, and `/code-audit` warns that a second Neon Sidekick could write the same report.
+* **Ralph loops and code audits on exFAT** (or a share with neither hard links nor exclusive renames): `/plan ralph` refuses, and `/code audit` warns that a second Neon Sidekick could write the same report.
 * **Printing** goes through CUPS onto the printer's default paper, in Helvetica Neue and Menlo (lines may wrap a little differently). A PDF goes as it is (no landscape).
 * **Office files don't print:** Word, Excel and the like are refused; print them from their own program.
 * **Settings zips** ([`/settings export`](COMMANDS.md#moving-settings-to-another-computer)) land in `~/Downloads`; macOS may ask once to let the terminal reach it.

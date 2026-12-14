@@ -1771,7 +1771,7 @@ public sealed partial class SidekickApp
             string promptWord = "";
             bool messageLine = false;
             bool lineIsPrompt = false;
-            // Whether the app wrote the line's text itself (the /help words, a /plan or /code-audit message): the pipe never joins it (#28).
+            // Whether the app wrote the line's text itself (the /help words, a /plan or /code audit message): the pipe never joins it (#28).
             bool appWrote = false;
             // A session row's writes that failed (2026-11-22, the review's #125): a rise is the run's failure, said once.
             int savesSeen = sessions.SaveFailures;
@@ -2269,7 +2269,7 @@ public sealed partial class SidekickApp
                     continue;
                 }
 
-                // /project-init (2026-11-23, the user's call): interactive only, or it went to the model as text.
+                // /code init (2026-11-23, the user's call): interactive only, or it went to the model as text.
                 if (LineParse(text) is (SlashCommand.ProjectInit, _))
                 {
                     await HeadlessLineAsync("[error] " + ProjectInit.ProjectInitText.NotHeadlessError).ConfigureAwait(false);
@@ -2579,7 +2579,7 @@ public sealed partial class SidekickApp
 
                 if (command == SlashCommand.CodeAudit)
                 {
-                    // /code-audit headless (2026-10-18): the screen's words; a pass (or fix's plan mode) comes back as the turn's text.
+                    // /code audit headless (2026-10-18): the screen's words; a pass (or fix's plan mode) comes back as the turn's text.
                     if (await HeadlessAuditAsync(audit, plan, planState, files, git, args, () => HeadlessPlanMeter(session), cancellationToken).ConfigureAwait(false) is not { } audited)
                     {
                         continue;

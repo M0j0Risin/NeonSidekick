@@ -57,7 +57,7 @@ public enum PictureCommand
 
     /// <summary>
     /// Use as ComfyUI input… (2026-12-05, the user's ask: <c>/favorites</c>' row in the picture menus): a workflow that takes a picture, then
-    /// <c>/imagine</c> on the chat's line. Last, so no command's number moves, and outside <see cref="PictureActions.IsEdit"/>'s range.
+    /// <c>/comfy imagine</c> on the chat's line. Last, so no command's number moves, and outside <see cref="PictureActions.IsEdit"/>'s range.
     /// </summary>
     ComfyInput,
 }

@@ -62,7 +62,7 @@ public static partial class ToolRedaction
     }
 
     /// <summary>
-    /// <see cref="Text"/> for prose and build files (2026-11-23, <c>/project-init</c>): every rule but the short command-line switches
+    /// <see cref="Text"/> for prose and build files (2026-11-23, <c>/code init</c>): every rule but the short command-line switches
     /// (<c>-p x</c>, <c>-P x</c>, <c>-pX</c>, <c>/p:x</c>), which would mask <c>docker run -p 8080:80</c>, <c>mvn -P release</c> and
     /// <c>pytest -p no:cacheprovider</c>, the very build lines project notes are about. The long secret flags (<c>--password x</c>) stay.
     /// </summary>

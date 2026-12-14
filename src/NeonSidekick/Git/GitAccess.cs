@@ -831,7 +831,7 @@ public sealed class GitAccess
     });
 
     /// <summary>
-    /// The commit <paramref name="a"/> and <paramref name="b"/> last shared (2026-10-18, <c>/code-audit branch</c>): LibGit2Sharp's
+    /// The commit <paramref name="a"/> and <paramref name="b"/> last shared (2026-10-18, <c>/code audit branch</c>): LibGit2Sharp's
     /// <c>ObjectDatabase.FindMergeBase</c>, in-process; null in <see cref="GitMergeBaseReport.Sha"/> when they share none. HEAD's sha comes with it,
     /// so the caller can tell a merge-base that is HEAD itself (nothing on the branch since the base).
     /// </summary>
@@ -854,7 +854,7 @@ public sealed class GitAccess
     });
 
     /// <summary>
-    /// The full sha of the commit <paramref name="reference"/> names (2026-11-25, <c>/code-audit commit</c>): <see cref="TryCommit"/>'s reading (blank
+    /// The full sha of the commit <paramref name="reference"/> names (2026-11-25, <c>/code audit commit</c>): <see cref="TryCommit"/>'s reading (blank
     /// or <c>HEAD</c> = HEAD's tip, <see cref="GitOutcome.Unborn"/> in an empty repository, a tag peeled, an unknown or ambiguous name refused).
     /// </summary>
     public GitCommitIdReport ResolveCommit(string relative, string reference) => Run(relative, GitCommitIdReport.Refused, (repo, location, full) =>

@@ -262,7 +262,7 @@ public sealed class AuditTicksTests : IDisposable
         Assert.Empty(PlanFit.Structural(body));
         Assert.Null(PlanFit.Read(body, null, reviewed: true, int.MaxValue).Unclosed);
 
-        Assert.Equal("🔎 /code-audit resume tree-2026-11-22 checks the fixes held and looks for new problems.", AuditTicks.ReauditHintFor(_box.Files, requirement));
+        Assert.Equal("🔎 /code audit resume tree-2026-11-22 checks the fixes held and looks for new problems.", AuditTicks.ReauditHintFor(_box.Files, requirement));
         Assert.Null(AuditTicks.ReauditHintFor(_box.Files, "Add a guide"));
         Assert.Null(AuditTicks.ReauditHintFor(_box.Files, AuditText.FixRequirement(".neon/audits/gone.md", ["A1"])));
     }

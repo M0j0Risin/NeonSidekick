@@ -199,7 +199,7 @@ public sealed partial class InputLine
     /// The history, oldest first: each line and whether it is a draft set aside (<see cref="RememberDraft"/>: ESC, or a draft a saved prompt
     /// replaced), held for Up and never stored. Each entry carries its own mark since 2026-10-16 (the Web UI's copy leaves every such draft out,
     /// not just the last one, which was all the old flag could tell). Behind <see cref="_historyGate"/>: the idle read, the live line under a
-    /// reply, the voice, <c>/msgclear</c> and the Web UI's request threads (a page's line is remembered as the page sends it) all change it.
+    /// reply, the voice, <c>/clear history</c> and the Web UI's request threads (a page's line is remembered as the page sends it) all change it.
     /// The newest <see cref="HistoryCap"/> entries, drafts among them, the oldest dropped past it (2026-10-17, the user's call: it grew
     /// for the whole run until then); since 2026-12-07 the newest <see cref="HistoryCap"/> of each kind, the private conversation's
     /// (<see cref="PrivateMark.Added"/>) and the rest (<see cref="TrimToCap"/>).
@@ -537,7 +537,7 @@ public sealed partial class InputLine
 
     /// <summary>
     /// The history replaced by <paramref name="lines"/>, oldest first, a line equal to the one before it skipped
-    /// (2026-09-25: the profile's stored history at startup and after a switch, empty after <c>/msgclear</c>), the newest
+    /// (2026-09-25: the profile's stored history at startup and after a switch, empty after <c>/clear history</c>), the newest
     /// <see cref="HistoryCap"/> kept. <see cref="Remembered"/> is not told. A walk starts at the bottom again at the next read.
     /// </summary>
     public void ReplaceHistory(IEnumerable<string> lines)

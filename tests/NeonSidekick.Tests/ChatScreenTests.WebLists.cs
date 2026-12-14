@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The page's sheet on the screen (2026-10-16, the user's ask): the draft saved as a prompt and a prompt deleted by its id; memories saved
 /// (refused while Memory mode is off) and deleted by their text; the message history shared with the PC — a page's line in it as the page
-/// sends it, the PC's set-aside drafts and paste tokens out of the page's copy — cleared from the 🕘 tab, and <c>/msgclear</c> from the page.
+/// sends it, the PC's set-aside drafts and paste tokens out of the page's copy — cleared from the 🕘 tab, and <c>/clear history</c> from the page.
 /// </summary>
 public partial class ChatScreenTests
 {
@@ -266,7 +266,7 @@ public partial class ChatScreenTests
         int count = -1;
         var input = WebSteps(
             answer,
-            _ => SendFromPage("/msgclear"),
+            _ => SendFromPage("/clear history"),
             i =>
             {
                 count = _running!.InputHistoryForTests.Count;
@@ -275,7 +275,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync(input);
 
-        Assert.Equal(left, count);   // yes: gone; no: "one" and the page's "/msgclear"
+        Assert.Equal(left, count);   // yes: gone; no: "one" and the page's "/clear history"
         Assert.Contains(answer == "yes" ? ChatScreen.MsgClearedNotice(2) : ChatScreen.KeptNotice, output);
         Assert.Empty(Web.Asks.OpenAsks());
     }
@@ -288,7 +288,7 @@ public partial class ChatScreenTests
         var input = WebSteps(
             i =>
             {
-                reply = Web.Send(new WebSendRequest { Text = "/msgclear" }, IPAddress.Loopback);
+                reply = Web.Send(new WebSendRequest { Text = "/clear history" }, IPAddress.Loopback);
                 PushLine(i, "/exit");
             });
 

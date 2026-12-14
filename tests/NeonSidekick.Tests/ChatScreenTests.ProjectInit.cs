@@ -11,7 +11,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/project-init</c> on the screen (2026-11-23): one narrowed turn that calls <c>present_project_notes</c>, the Write pane inside the call,
+/// <c>/code init</c> on the screen (2026-11-23): one narrowed turn that calls <c>present_project_notes</c>, the Write pane inside the call,
 /// the file on disk after Write, nothing after Esc, the no-draft notice, a new conversation after a chat, and the plan-mode refusal.
 /// </summary>
 public partial class ChatScreenTests
@@ -36,7 +36,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_Write_PutsTheDraftOnDisk_InANarrowedTurn()
     {
-        ProjectInitFixture([[Keys.Char('w'), Keys.Enter]], Line("/project-init build"), Line("/exit"));
+        ProjectInitFixture([[Keys.Char('w'), Keys.Enter]], Line("/code init build"), Line("/exit"));
         _chat.Enqueue(NotesCall("n1"));
         _chat.EnqueueText("Wrote NEON.md.");
 
@@ -46,7 +46,7 @@ public partial class ChatScreenTests
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Equal(ProjectInitText.Message("build"), LastUserText(_chat.Requests[0]));
         string system = _chat.Requests[0][0].Text;
-        Assert.Contains("# Drafting this folder's project notes (/project-init)", system);
+        Assert.Contains("# Drafting this folder's project notes (/code init)", system);
         Assert.Contains("## The survey", system);
         Assert.Contains("Run `dotnet test` to test.", system);   // the README rides the survey
         var tools = OfferedNames(_chat.Options[0]);
@@ -65,7 +65,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_ViewOfANewDraft_HasRenderedAndSourceTabs()
     {
-        ProjectInitFixture([[Keys.Char('v'), Keys.Enter, Keys.Escape, Keys.Escape]], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([[Keys.Char('v'), Keys.Enter, Keys.Escape, Keys.Escape]], Line("/code init"), Line("/exit"));
         _chat.Enqueue(NotesCall("n1"));
         _chat.EnqueueText("Left as it was.");
 
@@ -80,7 +80,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_ViewOfANewDraft_WarnsOfLinkDefinitionLines()
     {
-        ProjectInitFixture([[Keys.Char('v'), Keys.Enter, Keys.Escape, Keys.Escape]], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([[Keys.Char('v'), Keys.Enter, Keys.Escape, Keys.Escape]], Line("/code init"), Line("/exit"));
         _chat.Enqueue(NotesCall("n1", NotesDraft + "\n[//]: # (hidden words)\n"));
         _chat.EnqueueText("Left as it was.");
 
@@ -92,7 +92,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_EscOnThePane_WritesNothing()
     {
-        ProjectInitFixture([[Keys.Escape]], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([[Keys.Escape]], Line("/code init"), Line("/exit"));
         _chat.Enqueue(NotesCall("n1"));
         _chat.EnqueueText("Left as it was.");
 
@@ -107,7 +107,7 @@ public partial class ChatScreenTests
     public async Task ProjectInit_UndoTakesTheWriteBack()
     {
         CheckpointsOn();
-        ProjectInitFixture([[Keys.Char('w'), Keys.Enter]], Line("/project-init"), Line("/undo"), Key(Keys.Char('y')), Key(Keys.Enter), Line("/exit"));
+        ProjectInitFixture([[Keys.Char('w'), Keys.Enter]], Line("/code init"), Line("/undo"), Key(Keys.Char('y')), Key(Keys.Enter), Line("/exit"));
         _chat.Enqueue(NotesCall("n1"));
         _chat.EnqueueText("Wrote NEON.md.");
 
@@ -122,7 +122,7 @@ public partial class ChatScreenTests
     public async Task ProjectInit_ACanceledDraft_LeavesNothingToUndo()
     {
         CheckpointsOn();
-        ProjectInitFixture([[Keys.Escape]], Line("/project-init"), Line("/undo"), Line("/exit"));
+        ProjectInitFixture([[Keys.Escape]], Line("/code init"), Line("/undo"), Line("/exit"));
         _chat.Enqueue(NotesCall("n1"));
         _chat.EnqueueText("Left as it was.");
 
@@ -135,7 +135,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_ATurnWithoutTheCall_SaysSo()
     {
-        ProjectInitFixture([], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([], Line("/code init"), Line("/exit"));
         _chat.EnqueueText("Here are some notes, but I didn't call the tool.");
 
         string output = await RunAsync();
@@ -147,7 +147,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_AfterAChat_StartsANewConversation()
     {
-        ProjectInitFixture([[Keys.Escape]], Line("remember the word kumquat"), Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([[Keys.Escape]], Line("remember the word kumquat"), Line("/code init"), Line("/exit"));
         _chat.EnqueueText("Noted.");
         _chat.Enqueue(NotesCall("n1"));
         _chat.EnqueueText("Canceled.");
@@ -161,7 +161,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_FirstThing_StartsNoNewConversation()
     {
-        ProjectInitFixture([[Keys.Escape]], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([[Keys.Escape]], Line("/code init"), Line("/exit"));
         _chat.Enqueue(NotesCall("n1"));
         _chat.EnqueueText("Canceled.");
 
@@ -173,7 +173,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_IsRefused_InPlanMode()
     {
-        ProjectInitFixture([], Line("/plan Add a guide"), Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([], Line("/plan Add a guide"), Line("/code init"), Line("/exit"));
         _chat.EnqueueText("What should it cover?");
 
         string output = await RunAsync();
@@ -185,7 +185,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_IsRefused_WithOfferToolsOff()
     {
-        ProjectInitFixture([], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([], Line("/code init"), Line("/exit"));
         _settings.Update(d => d.LlmOfferTools = false);
 
         string output = await RunAsync();
@@ -197,7 +197,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_IsRefused_WithReadFileOff()
     {
-        ProjectInitFixture([], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([], Line("/code init"), Line("/exit"));
         _settings.Update(d => d.ToolsDisabled = [ReadFileTool.ToolName]);
 
         string output = await RunAsync();
@@ -210,7 +210,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_AReviseWithNoNewDraft_SaysSo()
     {
-        ProjectInitFixture([[Keys.Char('r'), Keys.Enter, Keys.Enter]], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([[Keys.Char('r'), Keys.Enter, Keys.Enter]], Line("/code init"), Line("/exit"));
         _chat.Enqueue(NotesCall("n1"));
         _chat.EnqueueText("I'll leave it there.");
 
@@ -225,7 +225,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_AFailedWrite_ShowsItsErrorOnce()
     {
-        ProjectInitFixture([[Keys.Char('w'), Keys.Enter]], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([[Keys.Char('w'), Keys.Enter]], Line("/code init"), Line("/exit"));
         File.WriteAllText(NotesPath, "# Old\n");
         File.SetAttributes(NotesPath, FileAttributes.ReadOnly);
         try
@@ -236,7 +236,7 @@ public partial class ChatScreenTests
             string output = await RunAsync();
 
             Assert.Equal("# Old\n", File.ReadAllText(NotesPath));
-            Assert.Contains("/project-init couldn't write the notes:", output);
+            Assert.Contains("/code init couldn't write the notes:", output);
             Assert.DoesNotContain("Tell the user in one line and stop.", output);
             Assert.DoesNotContain(ProjectInitText.NoRevisedDraftNotice, output);
             Assert.DoesNotContain(ProjectInitText.NoDraftNotice, output);
@@ -254,7 +254,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_AFileEditedWhileThePaneWaits_SaysSoOnce_InTheUsersWords()
     {
-        ProjectInitFixture([[Keys.Char('w'), Keys.Enter]], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([[Keys.Char('w'), Keys.Enter]], Line("/code init"), Line("/exit"));
         File.WriteAllText(NotesPath, "# Old\n");
         EditTheNotesWhileThePaneWaits(panes: 1);
         _chat.Enqueue(NotesCall("n1"));
@@ -274,7 +274,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ProjectInit_APresentAfterTheRefusal_FollowsTheNotice()
     {
-        ProjectInitFixture([[Keys.Char('w'), Keys.Enter], [Keys.Char('w'), Keys.Enter]], Line("/project-init"), Line("/exit"));
+        ProjectInitFixture([[Keys.Char('w'), Keys.Enter], [Keys.Char('w'), Keys.Enter]], Line("/code init"), Line("/exit"));
         File.WriteAllText(NotesPath, "# Old\n");
         EditTheNotesWhileThePaneWaits(panes: 1);
         _chat.Enqueue(NotesCall("n1"));

@@ -6,7 +6,7 @@ namespace NeonSidekick.UI;
 /// <summary>
 /// The session's ComfyUI pictures as a strip over the pane's upper rule (later still on 2026-09-24, the user's ask: "a
 /// small strip at the bottom … new images fall into the strip at the far left and push the older ones to the right").
-/// The screen <see cref="Add"/>s each picture <c>generate_image</c> or <c>/imagine</c> made — the newest at index 0, by
+/// The screen <see cref="Add"/>s each picture <c>generate_image</c> or <c>/comfy imagine</c> made — the newest at index 0, by
 /// the file's creation time as the viewer orders them (2026-10-04), however late the screen gets to it —
 /// and <see cref="ScreenPane"/> draws it (<see cref="Render"/>) <see cref="Rows"/> tall whenever the screen's provider
 /// answers it. With the draft empty ← / → walk a highlight (<see cref="Step"/>): nothing is highlighted at first, the

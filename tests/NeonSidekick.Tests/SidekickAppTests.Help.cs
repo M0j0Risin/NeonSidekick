@@ -61,8 +61,8 @@ public partial class SidekickAppTests
     }
 
     [Theory]
-    [InlineData("/project-init\n")]
-    [InlineData("/project-init build and test\n")]
+    [InlineData("/code init\n")]
+    [InlineData("/code init build and test\n")]
     public async Task Headless_ProjectInit_IsTheScreensAlone(string typed)
     {
         // Interactive only (2026-11-23, the user's call): it asks before it writes, and would otherwise reach the model as text.

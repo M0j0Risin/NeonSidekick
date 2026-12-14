@@ -30,7 +30,7 @@ public class SlashCommandsTests
     [InlineData("/remember", SlashCommand.Unknown)]   // folded into /memory remember on 2026-11-20
     [InlineData("/memory", SlashCommand.Memory)]
     [InlineData("/MEMORY", SlashCommand.Memory)]
-    [InlineData("/msgclear", SlashCommand.MsgClear)]
+    [InlineData("/clear history", SlashCommand.MsgClear)]
     [InlineData("/keycheck", SlashCommand.KeyCheck)]   // 2026-10-04
     [InlineData("/sys", SlashCommand.Unknown)]   // the name from 2026-09-21 (/sysprompt before) until 2026-12-12, when it folded into /usage, no alias
     [InlineData("/SYS", SlashCommand.Unknown)]
@@ -144,8 +144,38 @@ public class SlashCommandsTests
     public void Parse_MsgClearTakesNoArgument()
     {
         // /cmdcopy and /keycopy took the rest of the line here until 2026-10-09, when they became /profile push|pull's sections.
-        Assert.Equal((SlashCommand.MsgClear, ""), SlashCommands.Parse("/msgclear"));   // 2026-09-25: no argument (/cmdclear until 2026-10-10)
-        Assert.Equal((SlashCommand.Overloaded, "all"), SlashCommands.Parse("/msgclear all"));
+        Assert.Equal((SlashCommand.MsgClear, ""), SlashCommands.Parse("/clear history"));   // 2026-09-25: no argument (/cmdclear until 2026-10-10)
+        Assert.Equal((SlashCommand.Overloaded, "all"), SlashCommands.Parse("/clear history all"));
+    }
+
+    [Fact]
+    public void Parse_TheCommandsUnderAnotherWord_AreThemselves()
+    {
+        // 2026-12-14, the user's asks: /code-audit, /project-init, /imagine, /msgclear and /imgclear moved under /code, /comfy and /clear (the old
+        // words unknown, Parse_RetiredWords_AreUnknown). The whole word only, case-blind; the rest is the command's argument.
+        Assert.Equal((SlashCommand.CodeAudit, ""), SlashCommands.Parse("/code audit"));
+        Assert.Equal((SlashCommand.CodeAudit, "diff security"), SlashCommands.Parse("/code Audit  diff security "));
+        Assert.Equal((SlashCommand.Code, "auditing"), SlashCommands.Parse("/code auditing"));
+        Assert.Equal((SlashCommand.Code, "./audit"), SlashCommands.Parse("/code ./audit"));
+        Assert.Equal((SlashCommand.ProjectInit, ""), SlashCommands.Parse("/code init"));
+        Assert.Equal((SlashCommand.ProjectInit, "tests build"), SlashCommands.Parse("/code Init tests build"));
+        Assert.Equal((SlashCommand.Code, "./init"), SlashCommands.Parse("/code ./init"));
+        Assert.Equal((SlashCommand.Code, "initial"), SlashCommands.Parse("/code initial"));
+        Assert.Equal((SlashCommand.Code, ""), SlashCommands.Parse("/code"));
+        Assert.Equal((SlashCommand.Imagine, "a cat --seed 1"), SlashCommands.Parse("/comfy imagine a cat --seed 1"));
+        Assert.Equal((SlashCommand.Imagine, ""), SlashCommands.Parse("/comfy Imagine"));
+        Assert.Equal((SlashCommand.Comfy, "imagined"), SlashCommands.Parse("/comfy imagined"));
+        Assert.Equal((SlashCommand.MsgClear, ""), SlashCommands.Parse("/CLEAR History"));
+        Assert.Equal((SlashCommand.ImgClear, ""), SlashCommands.Parse("/clear Pictures"));
+        Assert.Equal((SlashCommand.Overloaded, "x"), SlashCommands.Parse("/clear pictures x"));
+        Assert.Equal((SlashCommand.Overloaded, "stuff"), SlashCommands.Parse("/clear stuff"));
+        Assert.Equal((SlashCommand.Clear, ""), SlashCommands.Parse("/clear"));
+        Assert.Equal((SlashCommand.Session, "here"), SlashCommands.Parse("/usage sessions here"));   // 2026-12-04, the table's first row
+        Assert.Equal(SlashCommands.ClearPicturesWord, ImgClearText.Word);
+        Assert.Equal(SlashCommand.CodeAudit, SlashCommands.Parse(NeonSidekick.Audits.AuditText.Word).Command);
+        Assert.Equal(SlashCommand.ProjectInit, SlashCommands.Parse(NeonSidekick.ProjectInit.ProjectInitText.Word).Command);
+        Assert.Equal(SlashCommand.Imagine, SlashCommands.Parse(SlashCommands.ComfyImagineWord).Command);
+        Assert.Equal(SlashCommand.MsgClear, SlashCommands.Parse(SlashCommands.ClearHistoryWord).Command);
     }
 
     [Fact]
@@ -391,7 +421,7 @@ public class SlashCommandsTests
         SlashCommand[] withArgument =
         [
             SlashCommand.Compact, SlashCommand.Server, SlashCommand.Model, SlashCommand.Reasoning, SlashCommand.Sampling, SlashCommand.Theme, SlashCommand.Mark, SlashCommand.Avatar,   // /mark <color> 2026-10-18; /avatar [emoji|words|clear] 2026-10-10; /theme [name] 2026-09-23; /sampling [field value] 2026-09-28
-            SlashCommand.Tts, SlashCommand.Voice, SlashCommand.Read, SlashCommand.View, SlashCommand.Imagine, SlashCommand.Comfy, SlashCommand.Echo,   // /imagine 2026-09-24
+            SlashCommand.Tts, SlashCommand.Voice, SlashCommand.Read, SlashCommand.View, SlashCommand.Imagine, SlashCommand.Comfy, SlashCommand.Echo,   // /comfy imagine 2026-09-24
             SlashCommand.Learn,
             SlashCommand.Help,   // /help <words> 2026-10-14: the model looks them up with neon_help
             SlashCommand.Memory, SlashCommand.Profile, SlashCommand.Prompts, SlashCommand.Timer,   // /srvcopy, /cmdcopy and /keycopy here until 2026-10-09 (folded into /profile push|pull); /memory 2026-09-22 (forget, then copy <profile> [overwrite], the folded /memcopy)
@@ -401,7 +431,7 @@ public class SlashCommandsTests
             SlashCommand.Render,   // 2026-11-27: view|thumbs|purge
             SlashCommand.Commands, SlashCommand.Custom,   // 2026-10-30: /commands new|save <name>, and a custom command's text
             SlashCommand.Usage,   // 2026-11-01: /usage context, the pane on its Context tab
-            SlashCommand.ProjectInit,   // 2026-11-23: /project-init [<focus> ...]
+            SlashCommand.ProjectInit,   // 2026-11-23: /code init [<focus> ...]
             SlashCommand.Private,   // 2026-11-25: /private [on|off] (new until 2026-11-30)
             SlashCommand.Favorites,   // 2026-11-29: /favorites list|attach|… (the picture favorites plan)
             SlashCommand.Shell,   // 2026-12-01: /shell doctor|check|env|isolation|policy|police
@@ -573,6 +603,9 @@ public class SlashCommandsTests
             "/wake", "/wake on", "/interrupt", "/interrupt off",   // /stt wake|interrupt since 2026-10-09
             "/speak", "/speak notes.md", "/speak 3",   // /read since later on 2026-10-09
             "/cmdclear", "/cmdclear all",   // /msgclear since 2026-10-10
+            // Under another command's word since 2026-12-14 (the user's asks): /code audit, /code init, /comfy imagine, /clear history, /clear pictures.
+            "/code-audit", "/code-audit open", "/code-audit diff security", "/project-init", "/project-init build and test",
+            "/imagine", "/imagine a cat --seed 1", "/msgclear", "/msgclear all", "/imgclear",
         ];
 
         Assert.All(retired, line => Assert.Equal(SlashCommand.Unknown, SlashCommands.Parse(line).Command));
@@ -628,7 +661,8 @@ public class SlashCommandsTests
                 "/profile push|pull youtube <name> [overwrite]", "/profile push|pull midi <name> [overwrite]", "/profile push|pull monitors <name> [overwrite]", "/profile push|pull commands <name> [overwrite]", "/profile push|pull skills <name>", "/profile push|pull policestrings <name> [overwrite]",
                 "/profile push|pull persona <name> [overwrite]", "/profile push|pull operata <name> [overwrite]", "/profile push|pull vocalia <name> [overwrite]", "/profile push|pull avatar user|model <name>", "/profile edit|reload"),
             SlashCommands.HelpText);   // edit and reload 2026-09-21, push and pull 2026-09-28, their sections 2026-10-09, the prompt files 2026-10-10, the avatars 2026-10-12, memory and prompts 2026-10-13, mcp, links, youtube (videos until 2026-11-08), monitors and skills 2026-10-25, the home and the bars 2026-10-26; one form a line since 2026-10-05
-        Assert.Contains(Row("/clear", Summary("/clear")), SlashCommands.HelpText);   // a bare command: no forms column
+        Assert.Contains(Row("/new", Summary("/new")), SlashCommands.HelpText);   // a bare command: no forms column (/clear until 2026-12-14, when it took history and pictures)
+        Assert.Contains(Row("/clear", Summary("/clear"), "/clear", "/clear history", "/clear pictures"), SlashCommands.HelpText);
         Assert.Contains(Row("/timer", Summary("/timer"), "/timer [<duration> [<name>]]", "/timer <duration> [<name>] -- <prompt>", "/timer stopwatch [<name>]", "/timer stop <name>|all"), SlashCommands.HelpText);
         Assert.All(SlashCommands.HelpEntries, e => Assert.Contains(Row(e), SlashCommands.HelpText));
         Assert.DoesNotContain("M5", SlashCommands.HelpText);
@@ -652,7 +686,7 @@ public class SlashCommandsTests
     public void BasicCommands_AreRealCommands_AndTheTabTitlesArePinned()
     {
         // The basic tab's list (later on 2026-09-27, the user's): a rename or a typo would drop a row silently.
-        Assert.Equal(40, SlashCommands.BasicCommands.Count);   // /code 2026-12-13   // /sys gone 2026-12-12 (into /usage)   // /shell 2026-12-01   // /ask 2026-11-29   // /private 2026-11-25   // /remember left 2026-11-20 (folded into /memory)   // /usage 2026-11-07 (the user's pick)   // /commands 2026-10-30 (the custom commands plan)   // /undo 2026-10-28 (the checkpoints plan)   // /mark and /theme 2026-10-25   // /prompts 2026-10-13   // /avatar 2026-10-11   // /msgclear 2026-10-10   // /wake gone 2026-10-09 (into /stt)   // /rename 2026-10-05   // /terminal later on 2026-10-03; /about, /explore, /perfbar, /stt, /toolbar, /tts and /wake 2026-10-03; /rewind 2026-09-30, the user's picks
+        Assert.Equal(39, SlashCommands.BasicCommands.Count);   // /msgclear left 2026-12-14 (/clear history)   // /code 2026-12-13   // /sys gone 2026-12-12 (into /usage)   // /shell 2026-12-01   // /ask 2026-11-29   // /private 2026-11-25   // /remember left 2026-11-20 (folded into /memory)   // /usage 2026-11-07 (the user's pick)   // /commands 2026-10-30 (the custom commands plan)   // /undo 2026-10-28 (the checkpoints plan)   // /mark and /theme 2026-10-25   // /prompts 2026-10-13   // /avatar 2026-10-11   // /msgclear 2026-10-10   // /wake gone 2026-10-09 (into /stt)   // /rename 2026-10-05   // /terminal later on 2026-10-03; /about, /explore, /perfbar, /stt, /toolbar, /tts and /wake 2026-10-03; /rewind 2026-09-30, the user's picks
         Assert.All(SlashCommands.BasicCommands, c => Assert.Contains(SlashCommands.HelpEntries, e => e.Command == c));
         Assert.Equal("Basic", SlashCommands.BasicTabTitle);
         Assert.Equal("Advanced", SlashCommands.AdvancedTabTitle);
@@ -663,12 +697,12 @@ public class SlashCommandsTests
     {
         // One list, A to Z by the command (ordinal), no groups (2026-09-27, the user's call: the Commands tab had grown
         // cramped; nine hand-ordered groups until then — their history is in git).
-        Assert.Equal(99, SlashCommands.HelpEntries.Count);   // /code and /imgclear 2026-12-13   // /sys gone 2026-12-12 (into /usage)   // /downloads 2026-12-07 (the downloads pane)   // /hf 2026-12-05 (the Hugging Face plan)   // /shell 2026-12-01 (the shell sandboxing plan)   // /ask 2026-11-29 (the line-undo plan, §6)   // /favorites 2026-11-29 (the picture favorites plan)   // /render 2026-11-27 (the render folder)   // /private 2026-11-25 (the private-conversations plan)   // /project-init 2026-11-23 (the project-init plan)   // /remember left 2026-11-20 (folded into /memory)   // /video 2026-11-12 (the video-files plan)   // /midi 2026-11-12 (the MIDI plan)   // /commands 2026-10-30 (the custom commands plan)   // /docx 2026-10-29 (the Office writing plan)   // /undo 2026-10-28 (the checkpoints plan)   // /monitors 2026-10-23 (the monitors plan)   // /pasted later still on 2026-10-18   // /mark later still on 2026-10-18   // /code-audit 2026-10-18   // /ad, /net, /services and /tasks later still on 2026-10-15 (the admin-tools plan)   // /eventlog 2026-10-15   // /webui 2026-10-14   // /prompts 2026-10-13   // /browser 2026-10-13   // /homebar 2026-10-12   // /shopping 2026-10-11   // /avatar later on 2026-10-10   // /advisor 2026-10-10   // /wake and /interrupt gone 2026-10-09 (into /stt)   // /open and /browse 2026-10-09   // /persona, /operata and /vocalia gone 2026-10-09 (into /sys)     // /cmdlist and /police gone 2026-10-09 (into /tools shell)   // /cmd 2026-10-09   // /cmdcopy, /keycopy and /srvcopy gone 2026-10-09 (into /profile push|pull)   // /shortcut later still on 2026-10-07   // /find later on 2026-10-07   // /srvcopy 2026-10-07   // /youtube later still on 2026-10-05   // /rename later on 2026-10-05   // /process 2026-10-05   // /thumbs later still on 2026-10-04, folded into /view --thumbs after it   // /keycheck later on 2026-10-04   // /screen 2026-10-04   // /terminal later on 2026-10-03   // /pdf 2026-10-03   // /log in every run later on 2026-10-02   // /camera and /docker 2026-10-02   // /header later still on 2026-10-01   // /emptytrash went 2026-10-01   // /toolbar later on 2026-09-30   // /rewind 2026-09-30   // /keycopy, then /sampling, then /bench, then /ha, then /print, since 2026-09-28; /perfbar later on 2026-09-29
+        Assert.Equal(94, SlashCommands.HelpEntries.Count);   // /code-audit, /project-init, /imagine, /msgclear and /imgclear gone 2026-12-14 (under /code, /comfy and /clear)   // /code and /imgclear 2026-12-13   // /sys gone 2026-12-12 (into /usage)   // /downloads 2026-12-07 (the downloads pane)   // /hf 2026-12-05 (the Hugging Face plan)   // /shell 2026-12-01 (the shell sandboxing plan)   // /ask 2026-11-29 (the line-undo plan, §6)   // /favorites 2026-11-29 (the picture favorites plan)   // /render 2026-11-27 (the render folder)   // /private 2026-11-25 (the private-conversations plan)   // /project-init 2026-11-23 (the project-init plan)   // /remember left 2026-11-20 (folded into /memory)   // /video 2026-11-12 (the video-files plan)   // /midi 2026-11-12 (the MIDI plan)   // /commands 2026-10-30 (the custom commands plan)   // /docx 2026-10-29 (the Office writing plan)   // /undo 2026-10-28 (the checkpoints plan)   // /monitors 2026-10-23 (the monitors plan)   // /pasted later still on 2026-10-18   // /mark later still on 2026-10-18   // /code-audit 2026-10-18   // /ad, /net, /services and /tasks later still on 2026-10-15 (the admin-tools plan)   // /eventlog 2026-10-15   // /webui 2026-10-14   // /prompts 2026-10-13   // /browser 2026-10-13   // /homebar 2026-10-12   // /shopping 2026-10-11   // /avatar later on 2026-10-10   // /advisor 2026-10-10   // /wake and /interrupt gone 2026-10-09 (into /stt)   // /open and /browse 2026-10-09   // /persona, /operata and /vocalia gone 2026-10-09 (into /sys)     // /cmdlist and /police gone 2026-10-09 (into /tools shell)   // /cmd 2026-10-09   // /cmdcopy, /keycopy and /srvcopy gone 2026-10-09 (into /profile push|pull)   // /shortcut later still on 2026-10-07   // /find later on 2026-10-07   // /srvcopy 2026-10-07   // /youtube later still on 2026-10-05   // /rename later on 2026-10-05   // /process 2026-10-05   // /thumbs later still on 2026-10-04, folded into /view --thumbs after it   // /keycheck later on 2026-10-04   // /screen 2026-10-04   // /terminal later on 2026-10-03   // /pdf 2026-10-03   // /log in every run later on 2026-10-02   // /camera and /docker 2026-10-02   // /header later still on 2026-10-01   // /emptytrash went 2026-10-01   // /toolbar later on 2026-09-30   // /rewind 2026-09-30   // /keycopy, then /sampling, then /bench, then /ha, then /print, since 2026-09-28; /perfbar later on 2026-09-29
         Assert.Equal(
         [
-            "/about", "/ad", "/advisor", "/ask", "/avatar", "/bench", "/botchat", "/browser", "/camera", "/claude", "/clear", "/cmd", "/code", "/code-audit", "/collapse", "/comfy", "/commands", "/compact", "/copy", "/cwd",
-            "/delete", "/docker", "/docx", "/downloads", "/draft", "/echo", "/eventlog", "/exit", "/expand", "/explore", "/favorites", "/find", "/gituser", "/ha", "/header", "/help", "/hf", "/homebar", "/imagine", "/imgclear", "/keycheck", "/learn", "/log",
-            "/loop", "/mark", "/mcp", "/memory", "/midi", "/model", "/monitors", "/msgclear", "/net", "/new", "/open", "/pasted", "/pdf", "/perfbar", "/plan", "/print", "/private", "/process", "/profile", "/project-init", "/prompts", "/queue", "/read", "/reasoning",
+            "/about", "/ad", "/advisor", "/ask", "/avatar", "/bench", "/botchat", "/browser", "/camera", "/claude", "/clear", "/cmd", "/code", "/collapse", "/comfy", "/commands", "/compact", "/copy", "/cwd",
+            "/delete", "/docker", "/docx", "/downloads", "/draft", "/echo", "/eventlog", "/exit", "/expand", "/explore", "/favorites", "/find", "/gituser", "/ha", "/header", "/help", "/hf", "/homebar", "/keycheck", "/learn", "/log",
+            "/loop", "/mark", "/mcp", "/memory", "/midi", "/model", "/monitors", "/net", "/new", "/open", "/pasted", "/pdf", "/perfbar", "/plan", "/print", "/private", "/process", "/profile", "/prompts", "/queue", "/read", "/reasoning",
             "/rename", "/render", "/rewind", "/sampling", "/screen", "/server", "/services", "/sessions", "/settings", "/shell", "/shopping", "/shortcut", "/skills", "/splash", "/stt", "/tasks", "/terminal", "/theme", "/timer", "/toolbar", "/tools",
             "/tree", "/tts", "/undo", "/update", "/usage", "/vault", "/video", "/view", "/webui", "/window", "/youtube",
         ], SlashCommands.HelpEntries.Select(e => e.Command));

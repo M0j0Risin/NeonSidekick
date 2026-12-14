@@ -165,8 +165,8 @@ public partial class ChatScreenTests
         _showInViewer = shown.Add;
         _followThumbs = followed.Add;
         StepsWhenIdle(
-            Line("/imagine a cat --seed 5"),
-            Line("/imagine a dog --seed 6"),
+            Line("/comfy imagine a cat --seed 5"),
+            Line("/comfy imagine a dog --seed 6"),
             input =>
             {
                 // The browser's thread, as it were: the older picture picked; then the viewer's keys on the newer one.
@@ -269,7 +269,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The picture menu's Use as ComfyUI input… (2026-12-05) from a window's thread: the idle line fills with <c>/imagine</c> on the one
+    /// The picture menu's Use as ComfyUI input… (2026-12-05) from a window's thread: the idle line fills with <c>/comfy imagine</c> on the one
     /// workflow that takes a picture, as <c>/favorites</c>' row does; with no ComfyUI address, the same error <c>/favorites</c> gives.
     /// </summary>
     [Fact]
@@ -294,7 +294,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("/imagine edit --image \"" + picture + "\"", output);
+        Assert.Contains("/comfy imagine edit --image \"" + picture + "\"", output);
         Assert.Contains("  ✗ " + NeonSidekick.Favorites.FavoritesText.NoComfyInput, output);
         Assert.Empty(_chat.Requests);
     }
@@ -395,7 +395,7 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// Use as ComfyUI input… under a reply (2026-12-07, the user's asks): with two workflows the picker opens over the reply, the pick fills
-    /// the live row with <c>/imagine</c>, and the draft typed before it is kept for ↑ (here recalled and sent once the reply ends).
+    /// the live row with <c>/comfy imagine</c>, and the draft typed before it is kept for ↑ (here recalled and sent once the reply ends).
     /// </summary>
     [Fact]
     public async Task MidTurn_TheMenusComfyInput_PicksOverTheReply_FillsTheLiveRow_TheDraftKeptForUp()
@@ -427,7 +427,7 @@ public partial class ChatScreenTests
                 await WaitUntilAsync(() => Output.Contains(NeonSidekick.Favorites.FavoritesText.ComfyPickTitle("cat.png"), StringComparison.Ordinal));
                 Assert.Contains(NeonSidekick.Favorites.FavoritesText.ComfyPickTitle("cat.png"), Output, StringComparison.Ordinal);
                 _scripted!.Push(Keys.Down, Keys.Enter);   // the second workflow
-                await WaitUntilAsync(() => Output.Contains("/imagine remix", StringComparison.Ordinal));
+                await WaitUntilAsync(() => Output.Contains("/comfy imagine remix", StringComparison.Ordinal));
             }
 
             await Task.Delay(40, CancellationToken.None);
@@ -435,13 +435,13 @@ public partial class ChatScreenTests
         StepsWhenIdle(
             Line("hi"),
             input => input.Push(Keys.Escape, Keys.Escape),   // the completion list closed, then the filled row cleared at the idle line
-            input => input.Push(Keys.Up, Keys.Up, Keys.Enter),   // past the cleared /imagine line, the draft the fill set aside, recalled and sent
+            input => input.Push(Keys.Up, Keys.Up, Keys.Enter),   // past the cleared /comfy imagine line, the draft the fill set aside, recalled and sent
             Line("/exit"));
 
         string output = await RunAsync();
 
         Assert.Contains(NeonSidekick.Favorites.FavoritesText.ComfyPickTitle("cat.png"), output);
-        Assert.Contains("/imagine remix --image \"" + picture + "\"", output);
+        Assert.Contains("/comfy imagine remix --image \"" + picture + "\"", output);
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Equal("a cat", _chat.Requests[1].Last(m => m.Role == ChatRole.User).Text);
     }

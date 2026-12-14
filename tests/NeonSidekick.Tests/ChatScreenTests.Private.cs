@@ -392,10 +392,13 @@ public partial class ChatScreenTests
 
         try
         {
-            await RunAsync();
+            string output = await RunAsync();
 
             Assert.True(there);
             Assert.Empty(Drawn());
+            // Going private under delete says so, and offers a favorite as the way to keep one (2026-12-14, the user's words: a favorite is never deleted).
+            Assert.Contains(PrivateText.DeleteNote, output);
+            Assert.Contains("favorite", PrivateText.DeleteNote);
         }
         finally
         {

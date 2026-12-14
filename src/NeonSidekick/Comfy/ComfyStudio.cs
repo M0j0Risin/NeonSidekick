@@ -6,11 +6,11 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.Comfy;
 
 /// <summary>
-/// One generation asked for, by the model (<c>generate_image</c>) or the user (<c>/imagine</c>). Null numbers and a
+/// One generation asked for, by the model (<c>generate_image</c>) or the user (<c>/comfy imagine</c>). Null numbers and a
 /// null <see cref="Negative"/> take the workflow's fallbacks; <see cref="Verbatim"/> (2026-09-24, the user's ask: their
 /// own <c>score_9, …</c> prompts sent as typed) drops the family's default negative, so nothing is added to what was
 /// given — a negative the workflow's sidecar names is the user's own setting and still applies. <see cref="AnyWorkflow"/>
-/// (later on 2026-09-24, <c>/imagine</c>'s) lets a named workflow be any installed one, not only those
+/// (later on 2026-09-24, <c>/comfy imagine</c>'s) lets a named workflow be any installed one, not only those
 /// <c>ComfyUI workflows offered</c> gives the model; with no name the offered ones are still the choice.
 /// <see cref="Images"/> (later still on 2026-09-24, the face swap; one <c>Image</c> before) are the input pictures in
 /// slot order — <c>image</c>, <c>image2</c>, <c>image3</c> — each a sandbox path or a pasted picture's label; null or
@@ -33,7 +33,7 @@ public sealed record ComfyRequest(
     string? NegativeExtra = null,
     bool UserInput = false)
 {
-    // UserInput (review #73, 2026-11-29): set only on the user's own /imagine (ChatScreen.Imagine), never by generate_image: a favorite outside
+    // UserInput (review #73, 2026-11-29): set only on the user's own /comfy imagine (ChatScreen.Imagine), never by generate_image: a favorite outside
     // the sandbox is then read by its full path (the pane's Use as ComfyUI input). The model never reaches a picture outside the sandbox by path.
 
     /// <summary>How many input pictures were given.</summary>
@@ -50,7 +50,7 @@ public sealed record ComfyGeneration(string Text, IReadOnlyList<ImageAttachment>
 /// The image tools' engine (2026-09-24): picks the workflow, uploads the input picture, fills the template, runs it on
 /// the ComfyUI server named by <c>ComfyUI › URL</c> (<see cref="ComfyClient"/>) and saves what comes back under the
 /// working directory's <c>comfy</c> folder — <c>comfy\pony-txt2img-1234.png</c>, a number added when the
-/// name is taken, never an overwrite. One engine for the tool and <c>/imagine</c>, so a picture is made, named and
+/// name is taken, never an overwrite. One engine for the tool and <c>/comfy imagine</c>, so a picture is made, named and
 /// reported the same way whoever asked. The client is kept while the URL stays the same.
 /// </summary>
 public sealed class ComfyStudio : IDisposable
@@ -237,7 +237,7 @@ public sealed class ComfyStudio : IDisposable
     /// ComfyUI's own) is an <c>Error:</c> text with no picture; the caller's cancellation is rethrown.
     /// <paramref name="narrow"/> (2026-09-27, <c>/botchat</c>'s bots: their two workflows alone) chooses the workflows from every
     /// installed one — <c>ComfyUI workflows offered</c> has no say (later that day, the user's call) — before the pick, so a name
-    /// outside them is unknown as any other; never applied to <c>/imagine</c>'s any-by-name.
+    /// outside them is unknown as any other; never applied to <c>/comfy imagine</c>'s any-by-name.
     /// </summary>
     public async Task<ComfyGeneration> GenerateAsync(ComfyRequest request, CancellationToken cancellationToken, Func<IReadOnlyList<ComfyWorkflow>, IReadOnlyList<ComfyWorkflow>>? narrow = null)
     {
@@ -316,7 +316,7 @@ public sealed class ComfyStudio : IDisposable
             return Fail(ComfyText.NoWorkflows(_catalog.Roots));
         }
 
-        // The model sees the offered ones only (later on 2026-09-24); /imagine may name any installed one.
+        // The model sees the offered ones only (later on 2026-09-24); /comfy imagine may name any installed one.
         bool anyByName = request.AnyWorkflow && !string.IsNullOrWhiteSpace(request.Workflow);
         var workflows = anyByName ? installed
             : narrow is not null ? narrow(installed)
@@ -393,7 +393,7 @@ public sealed class ComfyStudio : IDisposable
             // The model's reinforcing tags after the workflow's own negative (later still on 2026-09-24).
             negative = JoinNegative(negative, request.NegativeExtra!);
         }
-        // The LoRAs' trigger words in front (2026-11-26, the user's ask: every run, /imagine and verbatim too), after the blank-prompt check
+        // The LoRAs' trigger words in front (2026-11-26, the user's ask: every run, /comfy imagine and verbatim too), after the blank-prompt check
         // above, which stays on what was asked. The reports say the prompt as sent.
         string positive = JoinPositive(workflow.TriggerWords, request.Prompt);
         var asSent = request with { Prompt = positive };
@@ -511,7 +511,7 @@ public sealed class ComfyStudio : IDisposable
         var outcome = Llm.Tools.FileTool.For(_files, _images, path).Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok && userInput && FavoriteOutside(path) is { } favorite)
         {
-            full = favorite;   // the user's own /imagine naming a favorite by its full path: read with the same checks below
+            full = favorite;   // the user's own /comfy imagine naming a favorite by its full path: read with the same checks below
         }
         else if (outcome != FileOutcome.Ok)
         {

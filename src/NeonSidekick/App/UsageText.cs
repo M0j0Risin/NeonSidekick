@@ -493,7 +493,7 @@ public static partial class UsageText
 
 
     /// <summary>The Project tab's part of the plain hint (2026-11-28, Item #18): it is read-only. Pinned by the hint's fit test.</summary>
-    public const string ProjectHint = "/project-init to draft";
+    public const string ProjectHint = "/code init to draft";
 
     /// <summary>The refusal of any other argument (the three words from <c>/sys</c> since 2026-11-07; its three files' words since 2026-12-12, when <c>/sys</c> went). Pinned.</summary>
     public const string UsageError = "/usage takes context, sessions, database, bench, system (or its prompt, tools, skills, memory or project), sysprompt, persona, operata or vocalia, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04, database since 2026-12-06

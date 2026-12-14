@@ -39,7 +39,7 @@ public sealed partial class SidekickApp
     /// <summary>The failure entry's names for the loops that report their own stops.</summary>
     private const string RalphWord = "/plan ralph";
 
-    private const string AuditWord = "/code-audit";
+    private const string AuditWord = "/code audit";
 
     /// <summary>What failed before the turn being run, so a pass the app runs again takes back what its failed turn noted (<see cref="HeadlessFailures.BackTo"/>).</summary>
     private int _turnFailMark;

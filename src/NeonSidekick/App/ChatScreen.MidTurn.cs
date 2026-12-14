@@ -172,7 +172,7 @@ internal sealed partial class ChatScreen
     /// is a pane as the list is, and so was <c>copy &lt;profile&gt;</c>'s until it became <c>/profile push|pull memory</c>
     /// on 2026-10-13 — so the word never changes the class; the standalone
     /// <c>/forget</c> was a pane too, and <c>/memcopy</c> was refused until the word folded in),
-    /// <c>/msgclear</c>'s (2026-09-25) confirmation (<c>/emptytrash</c>'s too until 2026-10-01) and the <c>/reasoning</c>
+    /// <c>/clear history</c>'s (2026-09-25) confirmation (<c>/emptytrash</c>'s too until 2026-10-01) and the <c>/reasoning</c>
     /// picker and <c>/queue</c> (2026-09-18) are <see cref="MidTurnClass.Pane"/> (<c>/expand</c> and <c>/collapse</c>, 2026-09-22 — <c>/tools expand|collapse</c> until later that day — quick like <c>/queue clear</c>), as were <c>/cmdlist</c> (2026-09-21: the <c>Shell › Allowed commands</c> row, which <c>/tools</c> edits under a reply too) and <c>/police</c> (2026-09-22, its <c>Shell › Police</c> row the same way) until they became <c>/tools shell allowed|police</c> (2026-10-09), panes with <c>/tools</c>; the four speech switches, <c>/reasoning</c>
     /// with a level, <c>/queue</c> with a word (<c>clear</c>, 2026-09-21: the drop on the turn task, or the usage error), <c>/copy</c>, <c>/memory remember</c> (<c>/remember</c> until 2026-11-20; quick only in the string form, which reads the word: here every <c>/memory</c> is a pane), <c>/explore</c>, <c>/log</c> (2026-09-22: an editor launch like <c>/explore</c>'s), <c>/timer</c>, <c>/comfy view</c> (2026-09-27, the string form of this policy) and an unknown
     /// command are <see cref="MidTurnClass.Quick"/>; <c>/clear</c>, <c>/new</c>, <c>/splash</c> (2026-09-19), <c>/rewind</c> (2026-09-30: it rewrites the history the turn appends to, so the reply stops and the picker opens at the idle line) and <c>/exit</c> cancel; the rest
@@ -751,7 +751,7 @@ internal sealed partial class ChatScreen
                 await ShowUsagePaneAsync(UsageText.SessionsTabIndex, Reply, cancellationToken, ParseSessionArgs(args).Kind == SessionActionKind.Here).ConfigureAwait(false);
                 break;
             case SlashCommand.MsgClear:
-                // /msgclear (2026-09-25): the confirmation is a pane; the wipe is posted to the turn task.
+                // /clear history (2026-09-25): the confirmation is a pane; the wipe is posted to the turn task.
                 await MsgClearAsync(cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Tree:
@@ -1084,7 +1084,7 @@ internal sealed partial class ChatScreen
                 _transcript.Error(UnknownCommandError(CommandWord(text)));
                 break;
             case SlashCommand.Overloaded:
-                _transcript.Error(NoArgumentError(CommandWord(text)));
+                _transcript.Error(OverloadedError(CommandWord(text)));
                 break;
         }
     }

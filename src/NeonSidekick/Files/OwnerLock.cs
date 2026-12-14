@@ -35,7 +35,7 @@ public enum LockTake
 }
 
 /// <summary>
-/// A lock file naming the one process that may write something (2026-10-29, lifted out of the Ralph loop's <c>ralph.lock</c> so <c>/code-audit</c>'s
+/// A lock file naming the one process that may write something (2026-10-29, lifted out of the Ralph loop's <c>ralph.lock</c> so <c>/code audit</c>'s
 /// <c>&lt;name&gt;.lock</c> is made the same way): the pid, its start time and the machine, published whole where none is, a stale one taken over
 /// under a guard, one that can't be read or another machine's counted as held. Message-free: each caller words its own refusals. The path is a
 /// working-folder one, resolved under <see cref="WriteGuard.AsApp"/> (the locks live under <c>.neon</c>).

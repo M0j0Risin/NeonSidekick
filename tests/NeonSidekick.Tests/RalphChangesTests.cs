@@ -110,7 +110,7 @@ public sealed class RalphChangesTests : IDisposable
     [Fact]
     public void TheEvidenceAndTheAuditScopes_LeaveTheRepositoryAsTheyFoundIt()
     {
-        // 2026-11-01 (the user's call, in place of a "git or files" evidence setting): the Ralph loop and /code-audit read the repository whatever
+        // 2026-11-01 (the user's call, in place of a "git or files" evidence setting): the Ralph loop and /code audit read the repository whatever
         // GitLib tools is set to, so they must never write to it. A tree with every kind of status — a staged change, a dirty file, an untracked
         // one, and a tracked file touched with its text unchanged (stale stat data, what a status call that refreshed the index would rewrite) —
         // read every way they read it, and .git is the same file for file and byte for byte after.

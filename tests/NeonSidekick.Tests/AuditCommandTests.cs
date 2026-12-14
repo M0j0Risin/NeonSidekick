@@ -5,7 +5,7 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
 
-/// <summary><c>/code-audit</c>'s grammar (2026-10-18): words in any order, the brief's two starts, paths and their refusals, the verbs, completion.</summary>
+/// <summary><c>/code audit</c>'s grammar (2026-10-18): words in any order, the brief's two starts, paths and their refusals, the verbs, completion.</summary>
 public sealed class AuditCommandTests : IDisposable
 {
     private readonly AuditSandbox _box = new();

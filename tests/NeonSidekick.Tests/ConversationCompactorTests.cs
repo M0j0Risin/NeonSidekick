@@ -283,7 +283,7 @@ public class ConversationCompactorTests
         Assert.Equal([new ConversationCompactor.PrunedEntry("generate_image", 0, 1)], entries);
     }
 
-    /// <summary>2026-10-03: an older turn's own pictures (pasted, /imagine's, the camera's) go too, each a line naming its file, the text kept.</summary>
+    /// <summary>2026-10-03: an older turn's own pictures (pasted, /comfy imagine's, the camera's) go too, each a line naming its file, the text kept.</summary>
     [Fact]
     public void Prune_AnOlderTurnsOwnPictures_BecomeTheirLines_TheTextKept()
     {

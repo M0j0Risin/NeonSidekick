@@ -15,7 +15,7 @@ namespace NeonSidekick.Llm.Tools;
 /// (<see cref="ComfyText.Describe"/>) — so the model writes a Pony Diffusion XL prompt for a Pony workflow and prose
 /// for a Flux one without a round trip to ask. A prompt the user wrote is passed through as typed with
 /// <c>verbatim</c> (the user's ask: "we will be able to send standard prompts too, as in score_9, etc."), which also
-/// keeps the family's default negative off. The work is <see cref="ComfyStudio"/>'s, shared with <c>/imagine</c>.
+/// keeps the family's default negative off. The work is <see cref="ComfyStudio"/>'s, shared with <c>/comfy imagine</c>.
 /// Later still on 2026-09-24 (the user's ask: a face swap, "replace the face in the first image with the face from the
 /// second image"): <c>image2</c> and <c>image3</c> for a workflow taking more than one picture, and <c>prompt</c> no
 /// longer required, since such a workflow may have none.

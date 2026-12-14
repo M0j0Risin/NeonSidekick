@@ -486,7 +486,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether a picture is still being made (2026-12-03, the review's #19), from the four sources the end's stop drains: ComfyUI busy, a queued
-    /// picture, an unfinished <c>/imagine</c> job and an unfinished 📹 still.
+    /// picture, an unfinished <c>/comfy imagine</c> job and an unfinished 📹 still.
     /// </summary>
     private bool PicturesInFlight()
     {
@@ -599,7 +599,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A private conversation's end (2026-11-25), before the caller's wipe (<see cref="ClearAndRefresh"/>, <see cref="RestoreSession"/>, a profile switch), in
-    /// this order (2026-11-26, the review's fixes): the pictures being made cancelled (<c>/imagine</c>'s and a bot chat's, as the strip's double-click
+    /// this order (2026-11-26, the review's fixes): the pictures being made cancelled (<c>/comfy imagine</c>'s and a bot chat's, as the strip's double-click
     /// does) and awaited a few seconds, so one saved as the cancel lands is counted; the pictures asked about (under <c>ask</c>, only when the list names a
     /// file still there) and deleted under <c>delete</c> or a Delete, with the spill logs, temp copies and owed files; the file checkpoints made while
     /// private removed (queued behind their commits, the profile folder taken now); the pastes added while private blanked; the Claude thread and a
@@ -688,7 +688,7 @@ internal sealed partial class ChatScreen
     private static readonly TimeSpan PicturesStopWait = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// The end's first step: every picture being made cancelled (<see cref="DrainPictures"/>), the background <c>/imagine</c>s awaited up to
+    /// The end's first step: every picture being made cancelled (<see cref="DrainPictures"/>), the background <c>/comfy imagine</c>s awaited up to
     /// <see cref="PicturesStopWait"/>, then let go. One still running past that is logged; a picture it saves later is owed a delete when the end deleted
     /// (<paramref name="deleted"/>, known once the end has asked), never left as the next conversation's.
     /// </summary>
@@ -700,7 +700,7 @@ internal sealed partial class ChatScreen
         List<Task<string?>> stills;
         lock (_homeGate)
         {
-            stills = [.. _homeStills];   // the 📹 chip's stills (2026-11-28, #34), waited on with /imagine's jobs
+            stills = [.. _homeStills];   // the 📹 chip's stills (2026-11-28, #34), waited on with /comfy imagine's jobs
         }
 
         var running = jobs.Where(j => !j.IsCompleted).Cast<Task>().Concat(stills.Where(s => !s.IsCompleted)).ToArray();

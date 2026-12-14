@@ -119,6 +119,8 @@ public static class HelpCommands
         new("/clear",
         [
             new("/clear", "Start a new conversation and clear the screen."),
+            new("/clear history", "Clear this profile's message history, stored and in memory, after a yes."),
+            new("/clear pictures", "Empty every picture folder at once after one yes: camera, screen, pasted, render, comfy and the Home Assistant stills. Favorites stay, and `splash` isn't touched. Through the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good)."),
         ]),
         new("/cmd",
         [
@@ -128,14 +130,12 @@ public static class HelpCommands
         ]),
         new("/code",
         [
-            new("/code [<path>]", "Open the working directory in VS Code, or a folder or file under it (Tab completes the path). *Code editor* names another program. Ctrl+. runs it too."),
-        ]),
-        new("/code-audit",
-        [
-            new("/code-audit [model|advisor|any|confirm] [<passes>] [diff|staged|branch [<base>]|commit <rev>|commit <from>..<to>|<path> ...] [<focus> ...] [--] [<brief>]", "Audit the code in read-only passes, each reporting through `present_audit` into a report under `.neon/audits/`, until *Plans › Code audit › Clean streak* passes in a row find nothing new. The scope is the whole working directory, a path (quote one with blanks), `diff`, `staged`, `branch` (main, else master) or `commit` (one commit, or a range, on the checked-out branch); the focus is security, correctness, performance, maintainability or tests (*Plans › Focus* by default); the reviewers are `/plan gaps`' words; a number caps the passes (0–100); the first other word, or everything after `--`, is the brief (a second scope beside `commit` is refused). It starts in a new conversation. The done pane offers Fix via plan (each step names the findings it closes, and the app ticks them as steps pass), More passes…, Keep and Discard. A report is locked while it is audited, so a second NeonSidekick can't start, resume, fix or discard it; a lock left by one that crashed is taken over."),
-            new("/code-audit open [<name>]", "List the reports with their status, open findings and passes; with a name, show that report. One another NeonSidekick is auditing lists as running elsewhere."),
-            new("/code-audit fix [<name>]", "Plan mode on a report's open findings (the newest report without a name), each step naming the findings it closes, which the app ticks as steps pass; the report is marked fixing."),
-            new("/code-audit resume [<name>] [model|advisor|any|confirm] [<passes>]", "More passes on a kept report (the newest without a name): its scope, focus and brief from its header, the files listed again, what earlier passes read carried over."),
+            new("/code [<path>]", "Open the working directory in VS Code, or a folder or file under it (Tab completes the path). *Code editor* names another program. Ctrl+. runs it too. A folder named `audit` or `init` opens as `./audit`."),
+            new("/code init [<focus> ...]", "Draft this folder's `NEON.md` for the model: the app surveys the folder (files, build files, README, other assistants' rule files, recent commits, project skills), then one read-only turn writes a draft, shown on a pane: Write, View the change, Revise or Cancel. An existing `NEON.md` is improved; with only `AGENTS.md` or `CLAUDE.md` it asks which to write. It starts a new conversation (the last one is in `/sessions`); the write can be taken back with `/undo`. Words after it are a focus."),
+            new("/code audit [model|advisor|any|confirm] [<passes>] [diff|staged|branch [<base>]|commit <rev>|commit <from>..<to>|<path> ...] [<focus> ...] [--] [<brief>]", "Audit the code in read-only passes, each reporting through `present_audit` into a report under `.neon/audits/`, until *Plans › Code audit › Clean streak* passes in a row find nothing new. The scope is the whole working directory, a path (quote one with blanks), `diff`, `staged`, `branch` (main, else master) or `commit` (one commit, or a range, on the checked-out branch); the focus is security, correctness, performance, maintainability or tests (*Plans › Focus* by default); the reviewers are `/plan gaps`' words; a number caps the passes (0–100); the first other word, or everything after `--`, is the brief (a second scope beside `commit` is refused). It starts in a new conversation. The done pane offers Fix via plan (each step names the findings it closes, and the app ticks them as steps pass), More passes…, Keep and Discard. A report is locked while it is audited, so a second NeonSidekick can't start, resume, fix or discard it; a lock left by one that crashed is taken over."),
+            new("/code audit open [<name>]", "List the reports with their status, open findings and passes; with a name, show that report. One another NeonSidekick is auditing lists as running elsewhere."),
+            new("/code audit fix [<name>]", "Plan mode on a report's open findings (the newest report without a name), each step naming the findings it closes, which the app ticks as steps pass; the report is marked fixing."),
+            new("/code audit resume [<name>] [model|advisor|any|confirm] [<passes>]", "More passes on a kept report (the newest without a name): its scope, focus and brief from its header, the files listed again, what earlier passes read carried over."),
         ]),
         new("/collapse",
         [
@@ -144,6 +144,9 @@ public static class HelpCommands
         new("/comfy",
         [
             new("/comfy", "Open the ComfyUI tools' page, as `/tools comfy` does: the switch and its offered button. Opens over a reply too."),
+            new("/comfy imagine [<workflow>] <prompt> [-- <negative>|--no-negative]", "Generate a picture on ComfyUI from your own prompt, sent as typed with no model in between, the workflow's LoRA trigger words in front. The first word is the workflow when it names one; a workflow that takes no prompt runs without one. It renders behind the input line and is drawn when done; double-click 🖼️ on the lower rule to cancel."),
+            new("/comfy imagine <prompt> [--seed <n>] [--size <w>x<h>] [--steps <n>] [--count <n>]", "Set the seed, size, steps and picture count (at most *ComfyUI › Max images per call*). The size's `x` may be `X` or `*`. Flags go anywhere on the line, in any case; a value with spaces goes in double quotes."),
+            new("/comfy imagine <prompt> [--cfg <x>] [--denoise <x>] [--image <path>] [--image2 <path>] [--image3 <path>]", "Set the guidance and denoise strength, and up to three input pictures (a path, or a pasted picture's label such as `\"[Image #1]\"`); `--image2` needs `--image`, and `--image3` needs `--image2`."),
             new("/comfy doctor", "Check ComfyUI and every workflow: the server, its GPU and queue, the tools' switch, the folders and the output's pictures, then each offered workflow against the server's nodes and models (hidden ones folded into one row), stale offered names and skipped files. Waits for a running reply; Esc cancels."),
             new("/comfy doctor --try", "Run one offered workflow small first (512 on the longer side, 8 steps), show its picture, then the doctor. At the PC only."),
             new("/comfy offered", "Open the workflow manager, *Tools › Apps › ComfyUI › Workflows*: offer or hide each workflow, edit, test, rename, move or delete one, or add a new one. On the Web UI or without the pane, the offered workflows as a list."),
@@ -285,16 +288,6 @@ public static class HelpCommands
             new("/homebar name <item> = <alias>", "Show an item's chip under a name of your own (`/homebar name Den PC Monitor = PC`), the item named by its id, name or alias. Nothing after the `=` shows the chip's emoji alone (no name and no value: a room's 🏠 without its count); `default` puts its own name back. Only the chip's label changes: a click's note and its pane keep Home Assistant's name."),
             new("/homebar emoji <item> = <emoji>", "Show an item's chip with an emoji of your own in place of its icon (`/homebar emoji Den Lamp = 🛋️`), the item named by its id, name or alias. Nothing after the `=`, or `default`, puts its own icon back. One emoji only; it stays fixed, so a lock's 🔒/🔓 no longer follows its state."),
         ]),
-        new("/imagine",
-        [
-            new("/imagine [<workflow>] <prompt> [-- <negative>|--no-negative]", "Generate a picture on ComfyUI from your own prompt, sent as typed with no model in between, the workflow's LoRA trigger words in front. The first word is the workflow when it names one; a workflow that takes no prompt runs without one. It renders behind the input line and is drawn when done; double-click 🖼️ on the lower rule to cancel."),
-            new("/imagine <prompt> [--seed <n>] [--size <w>x<h>] [--steps <n>] [--count <n>]", "Set the seed, size, steps and picture count (at most *ComfyUI › Max images per call*). The size's `x` may be `X` or `*`. Flags go anywhere on the line, in any case; a value with spaces goes in double quotes."),
-            new("/imagine <prompt> [--cfg <x>] [--denoise <x>] [--image <path>] [--image2 <path>] [--image3 <path>]", "Set the guidance and denoise strength, and up to three input pictures (a path, or a pasted picture's label such as `\"[Image #1]\"`); `--image2` needs `--image`, and `--image3` needs `--image2`."),
-        ]),
-        new("/imgclear",
-        [
-            new("/imgclear", "Empty every picture folder at once after one yes: camera, screen, pasted, render, comfy and the Home Assistant stills. Favorites stay, and `splash` isn't touched. Through the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good)."),
-        ]),
         new("/keycheck",
         [
             new("/keycheck", "List the app's key chords and whether another program holds each as a global hotkey, the held ones first; `/help`'s Keys tab shows this list too. A held chord may not reach the app (one it has received this session reads `held · passed`): free it in the program that holds it, such as a graphics card's overlay. Only hotkeys registered with the system show; a keyboard hook or a terminal key binding can still take a key."),
@@ -313,7 +306,7 @@ public static class HelpCommands
         new("/loop",
         [
             new("/loop <count>|infinite [<delay>] <message>", "Send the message that many times, or until Esc or Ctrl+C, waiting for each reply; a double-click on ⟳ on the lower rule ends it after the message in progress, and another before then takes that back. A delay is one word such as `30s`, `5m` or `1h30m` (never a bare number), up to 24 hours."),
-            new("/loop <count>|infinite [<delay>] /imagine|/read <arguments>", "Run `/imagine` or `/read` itself on each pass, with no model in between; no other command can be looped."),
+            new("/loop <count>|infinite [<delay>] /comfy imagine|/read <arguments>", "Run `/comfy imagine` or `/read` itself on each pass, with no model in between; no other command can be looped."),
         ]),
         new("/mark",
         [
@@ -362,10 +355,6 @@ public static class HelpCommands
             new("/monitors delete <setup>", "Delete a saved setup after a yes. Windows only."),
             new("/monitors undo", "Put the monitors back as they were before the last setup or back. Windows only."),
             new("/monitors profile [<setup>|none]", "Set the setup applied when this profile loads, at start or on a switch; none leaves the monitors alone. Alone, it says what is set. Windows only."),
-        ]),
-        new("/msgclear",
-        [
-            new("/msgclear", "Clear this profile's message history, stored and in memory, after a yes."),
         ]),
         new("/net",
         [
@@ -472,10 +461,6 @@ public static class HelpCommands
             new("/profile push|pull vocalia <name> [overwrite]", "Copy `vocalia.md` (the spoken-reply directive) to another profile or from it, after a yes. One already in the target is replaced only with `overwrite`."),
             new("/profile push|pull avatar user|model <name>", "Copy the *User avatar* (`user`) or the *Model avatar* (`model`) to another profile or from it, after a yes, replacing the target's. A profile with none has nothing to copy."),
             new("/profile edit|reload", "Open `profile.json` in your editor (`edit`), or read it back and reconnect only what changed (`reload`)."),
-        ]),
-        new("/project-init",
-        [
-            new("/project-init [<focus> ...]", "Draft this folder's `NEON.md` for the model: the app surveys the folder (files, build files, README, other assistants' rule files, recent commits, project skills), then one read-only turn writes a draft, shown on a pane: Write, View the change, Revise or Cancel. An existing `NEON.md` is improved; with only `AGENTS.md` or `CLAUDE.md` it asks which to write. It starts a new conversation (the last one is in `/sessions`); the write can be taken back with `/undo`. Words after it are a focus."),
         ]),
         new("/prompts",
         [
@@ -675,7 +660,7 @@ public static class HelpCommands
             new("/usage sessions [here]", "Open it on the Sessions tab: the stored conversations, newest first (type to filter; the cursor's session in full under the list). Enter opens a session's page (restore, rename, export, purge), Del purges it after a yes; 📁 here (Alt+H) keeps to the working folder's. `/sessions` is its shortcut, every form."),
             new("/usage database", "Open it on the Database tab: the session database (its file and free space, what it holds, retention and logging, how much is measured, turns a week), then each model across the saved sessions (turns, sessions, tool calls a turn, error and cancel rates, output a turn and speed; turns a command answered are left out)."),
             new("/usage sysprompt [conversation] [to=<path>]", "Write the system message and every tool offered to `neon-sysprompt-<timestamp>.md` in the working folder, or at `to=` (a file or a folder in it), never over a file. With `conversation`, this conversation's messages too (pictures as placeholders): mind it before a commit."),
-            new("/usage system|prompt|tools|skills|memory|project", "Open it on the System tab, on that sub-tab (Prompt for `system`): Prompt is the system message's persona, rules, and plan mode, MCP server notes or the voice directive when they apply; Tools each tool it offers, grouped; Skills the skills block's directive and each skill it offers; Memory what memory sends and costs, read-only (`/memory` manages it); Project the working folder's notes file, read-only (`/project-init` drafts one). Prompt and Project are rendered as Markdown. Prompt's ✏️ persona button (`p`) opens `persona.md` in your editor."),
+            new("/usage system|prompt|tools|skills|memory|project", "Open it on the System tab, on that sub-tab (Prompt for `system`): Prompt is the system message's persona, rules, and plan mode, MCP server notes or the voice directive when they apply; Tools each tool it offers, grouped; Skills the skills block's directive and each skill it offers; Memory what memory sends and costs, read-only (`/memory` manages it); Project the working folder's notes file, read-only (`/code init` drafts one). Prompt and Project are rendered as Markdown. Prompt's ✏️ persona button (`p`) opens `persona.md` in your editor."),
             new("/usage persona [reset]", "Edit `persona.md` (the persona) in your editor, or reset it to the default."),
             new("/usage persona template [<id>]", "List the advisor templates, or write one's persona to `persona.md` after a yes."),
             new("/usage operata [reset]", "Edit `operata.md` (the operating rules) in your editor, or reset it to the default. A missing file is created with the rules in use now, the sentences for the tools that are on included."),

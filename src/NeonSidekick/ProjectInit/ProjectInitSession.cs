@@ -5,7 +5,7 @@ using NeonSidekick.Plans;
 namespace NeonSidekick.ProjectInit;
 
 /// <summary>
-/// One <c>/project-init</c> pass (2026-11-23): what was settled before the turn (<see cref="Start"/>), whether the pass's turn is running
+/// One <c>/code init</c> pass (2026-11-23): what was settled before the turn (<see cref="Start"/>), whether the pass's turn is running
 /// (<see cref="InPass"/>, which narrows its tools and cuts the prompt's memories, notes and skills), and its one answer. <see cref="Begin"/> as
 /// the turn is sent, <see cref="End"/> in the sender's <c>finally</c>, so an Esc, a dropped server or an error never leaves the narrowing on.
 /// </summary>

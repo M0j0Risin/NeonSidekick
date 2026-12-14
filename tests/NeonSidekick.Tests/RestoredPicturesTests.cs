@@ -33,7 +33,30 @@ public class RestoredPicturesTests
         Assert.True(turn.Any);
     }
 
-    /// <summary>A message led by an /imagine note: the first pictures, as many as its labels, are the user's, the rest /imagine's; without a note all are the user's.</summary>
+    /// <summary>
+    /// A session saved before 2026-12-14, when the command was <c>/imagine</c>: its note's old opening still splits the pictures, beside the new one.
+    /// </summary>
+    [Fact]
+    public void AnImagineNote_SavedBeforeTheRename_StillSplits()
+    {
+        var history = new ConversationHistory("");
+        string old = ComfyText.ImagineNotePrefixBefore20261214 + "generated 1 picture)";
+        Assert.NotEqual(ComfyText.ImagineNotePrefix, ComfyText.ImagineNotePrefixBefore20261214);
+        Assert.StartsWith(ComfyText.ImagineNotePrefix, ComfyText.ImagineNote("x"));
+        history.AddUser(old + "\n\nlook [Image #1]", [Picture("C:\\mine.png"), Picture("comfy\\b.png")]);
+        history.AddAssistant("Nice.");
+        history.AddUser(ComfyText.ImagineNote("generated 1 picture") + "\n\nno labels", [Picture("comfy\\c.png")]);
+        history.AddAssistant("Also nice.");
+
+        var turns = RestoredPictures.Turns(history.Messages);
+
+        Assert.Equal(["C:\\mine.png"], Paths(turns[0].Own));
+        Assert.Equal(["comfy\\b.png"], Paths(turns[0].Imagined));
+        Assert.Empty(turns[1].Own);
+        Assert.Equal(["comfy\\c.png"], Paths(turns[1].Imagined));
+    }
+
+    /// <summary>A message led by a /comfy imagine note: the first pictures, as many as its labels, are the user's, the rest /comfy imagine's; without a note all are the user's.</summary>
     [Fact]
     public void AnImagineNote_SplitsTheMessagesPictures_ByItsLabels()
     {

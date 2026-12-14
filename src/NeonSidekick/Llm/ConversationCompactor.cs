@@ -849,7 +849,7 @@ public static partial class ConversationCompactor
 
             if (userPictures && message.Role == ChatRole.User && message.Contents.Any(c => c is DataContent))
             {
-                // An older turn's own pictures (2026-10-03: pasted, /imagine's, the camera's), each its line naming the file, the text kept.
+                // An older turn's own pictures (2026-10-03: pasted, /comfy imagine's, the camera's), each its line naming the file, the text kept.
                 var kept = message.Clone();
                 kept.Contents = message.Contents.Select(c => c is DataContent picture ? PictureBudget.LeftOutPart(picture) : c).ToList();
                 int pictures = message.Contents.Count(c => c is DataContent);

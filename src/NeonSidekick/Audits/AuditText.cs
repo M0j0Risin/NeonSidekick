@@ -11,7 +11,7 @@ namespace NeonSidekick.Audits;
 /// stands (the pass and its limit, the reviewer chosen and this pass's, the clean streak and the count it ends on, the confirmation), whether
 /// it may ask the user, and its tool budget against the hard cap. <paramref name="LastLight"/> (2026-11-17, <see cref="Settings.AppSettingsData.CodeAuditLowKeepsStreak"/>):
 /// the low changes the last pass recorded, so a confirming pass after one is never told the last pass found nothing new.
-/// <paramref name="GitDiffCall"/> (2026-11-25, <c>/code-audit commit</c>): a commit scope's line naming the change, with the <c>gitlib_diff</c>
+/// <paramref name="GitDiffCall"/> (2026-11-25, <c>/code audit commit</c>): a commit scope's line naming the change, with the <c>gitlib_diff</c>
 /// call that shows it when that tool is offered (<see cref="AuditText.CommitChangeLine"/>); empty for every other scope.
 /// <paramref name="ChangedSince"/> (2026-11-25): the scope's files changed after the commits, so a pass reads them as they stand and never
 /// reports a problem a later change already fixed.
@@ -45,15 +45,18 @@ public sealed record AuditDirectiveState(
     IReadOnlyList<string>? ChangedSince = null);
 
 /// <summary>
-/// A code audit's words (2026-10-18, <c>/code-audit</c>, the user's idea: <c>/plan gaps</c>' engine for code): the command's words and
+/// A code audit's words (2026-10-18, <c>/code audit</c>, the user's idea: <c>/plan gaps</c>' engine for code): the command's words and
 /// refusals, the message each pass sends, the directive the system prompt carries during a pass (inside <see cref="DirectiveBudget"/>),
 /// <c>present_audit</c>'s description and results, the notices, the log lines, the done pane's rows and the report's passes line. Pinned
 /// by tests where they are a contract (the pass message, the directive's rules, the tool's results), not prose for prose's sake.
 /// </summary>
 public static class AuditText
 {
-    /// <summary>The command's word.</summary>
-    public const string Word = "/code-audit";
+    /// <summary>The word after <c>/code</c> that makes the line an audit's (2026-12-14, the user's ask: <c>/code-audit</c> until then, an unknown command now). Pinned.</summary>
+    public const string SubWord = "audit";
+
+    /// <summary>The command's words, <c>/code audit</c> (2026-12-14).</summary>
+    public const string Word = "/code " + SubWord;
 
     /// <summary>The strip's and the notices' glyph (U+1F50E, emoji-presentation: two cells, no selector). Pinned.</summary>
     public const string Glyph = "🔎";
@@ -117,42 +120,42 @@ public static class AuditText
     // ── The command's refusals and notices ───────────────────────────────────
 
     public static string BadPasses(string word) =>
-        $"'{word}' passes: /code-audit takes {N(Settings.AppSettingsData.MinCodeAuditPasses)} to {N(Settings.AppSettingsData.MaxCodeAuditPasses)}, 0 for no cap";
+        $"'{word}' passes: /code audit takes {N(Settings.AppSettingsData.MinCodeAuditPasses)} to {N(Settings.AppSettingsData.MaxCodeAuditPasses)}, 0 for no cap";
 
-    public const string TwoReviewers = "Name one reviewer: /code-audit takes model, advisor, any or confirm once";
-    public const string TwoCounts = "Give one pass count: /code-audit takes a number once";
+    public const string TwoReviewers = "Name one reviewer: /code audit takes model, advisor, any or confirm once";
+    public const string TwoCounts = "Give one pass count: /code audit takes a number once";
     public const string OneScope = "Name one scope: commit goes alone, without diff, staged, branch or a second commit";
     public const string AppFolderPath = "The app's own folder isn't audited: name a path outside .neon/";
     public static string NoSuchPath(string word) => $"No file or folder '{word}' in the working directory; put -- before a brief that holds a path-like word";
 
     /// <summary>A form that would start passes, typed while a <c>/botchat</c> runs (2026-10-18, the user's pick). Pinned.</summary>
-    public const string BotChatError = "A /botchat is running; end it first (Ctrl+Alt+B, or Esc until the chat ends), then /code-audit";
+    public const string BotChatError = "A /botchat is running; end it first (Ctrl+Alt+B, or Esc until the chat ends), then /code audit";
 
-    public const string PlanningError = "Plan mode is on: approve or cancel the plan first (/plan cancel), then /code-audit";
+    public const string PlanningError = "Plan mode is on: approve or cancel the plan first (/plan cancel), then /code audit";
     public const string NeedsToolsError = "A code audit needs the model's tools: switch Model › Offer tools on (/settings) and try again";
     public const string NeedsReadFileError = "A code audit needs read_file: switch File tools on, and read_file on /tools, then try again";
 
     public static string NoSuchReport(string name) =>
-        $"No report named '{name}' under {AuditFiles.Folder}/ — /code-audit open lists them; a brief that starts with open, fix or resume needs -- first (/code-audit -- fix the parser)";
+        $"No report named '{name}' under {AuditFiles.Folder}/ — /code audit open lists them; a brief that starts with open, fix or resume needs -- first (/code audit -- fix the parser)";
 
     public const string NoReportsNotice = Glyph + " No reports yet under " + AuditFiles.Folder + "/.";
     public static string NoOpenFindings(string name) => $"{name} has no open findings: nothing to fix";
     public static string ReportUnreadable(string path) => $"The report {path} could not be read whole";
-    public static string NoBaseBranch => "No base branch: main and master are missing; name one, /code-audit branch <base>";
+    public static string NoBaseBranch => "No base branch: main and master are missing; name one, /code audit branch <base>";
 
     // ── commit <rev> and commit <from>..<to> (2026-11-25, the user's ask and answers) ──
 
     /// <summary><c>commit</c> with no revision after it, a blank one, <c>--</c>, or a range with no start. Pinned.</summary>
-    public const string NoRevision = "Name the commits: /code-audit commit <rev>, or commit <from>..<to>";
+    public const string NoRevision = "Name the commits: /code audit commit <rev>, or commit <from>..<to>";
 
     /// <summary>A three-dot range, which git reads as both sides' own commits. Pinned.</summary>
-    public const string ThreeDots = "A range is <from>..<to>, not three dots; for a branch's own commits since its base, use /code-audit branch <base>";
+    public const string ThreeDots = "A range is <from>..<to>, not three dots; for a branch's own commits since its base, use /code audit branch <base>";
 
     /// <summary>A range whose sides share no history (an orphan branch). Pinned.</summary>
     public static string NoSharedHistory(string from, string to) => $"{from} and {to} share no history, so there are no commits between them";
 
     /// <summary>A range whose end is behind its start: nothing on it. Pinned.</summary>
-    public static string RangeBackwards(string from, string to) => $"{to} is behind {from}, so the range holds no commits; did you mean /code-audit commit {to}..{from}?";
+    public static string RangeBackwards(string from, string to) => $"{to} is behind {from}, so the range holds no commits; did you mean /code audit commit {to}..{from}?";
 
     /// <summary>
     /// A commit not on the checked-out branch (2026-11-24, the user's pick: refused, not audited against files that never held it); a detached
@@ -175,7 +178,7 @@ public static class AuditText
     /// An unknown revision typed on the line: a brief starting with <c>commit</c> took its next word as the revision, so the way out is said, as
     /// <see cref="NoSuchReport"/> says it for the verbs. Pinned.
     /// </summary>
-    public const string BriefAfterDashes = "a brief that starts with commit needs -- first (/code-audit -- commit messages are never checked)";
+    public const string BriefAfterDashes = "a brief that starts with commit needs -- first (/code audit -- commit messages are never checked)";
 
     /// <summary>A range whose start isn't behind its end, audited from their merge base (2026-11-24, the user's pick, said). Pinned.</summary>
     public static string RangeFromMergeBase(string from, string to, string mergeBase) =>
@@ -318,7 +321,7 @@ public static class AuditText
     public const string CleanTree = "the working tree has no changes";
     public const string NothingStaged = "nothing is staged";
     public static string NoCommits(string from, string to) => $"no commits on {to} since {from}";
-    public static string OnBase(string @base) => $"you are on {@base}; name another base (/code-audit branch <base>), or use diff";
+    public static string OnBase(string @base) => $"you are on {@base}; name another base (/code audit branch <base>), or use diff";
     public static string NoFilesLeft(string label, string skipped) =>
         skipped.Length == 0 ? $"no text file in {label}" : $"no text file left in {label} ({skipped} skipped)";
 
@@ -341,7 +344,7 @@ public static class AuditText
     /// A pass's message that never reached a turn (2026-10-20, a review: a picture the model cannot see, no assistant — the audit stayed mid-pass,
     /// every later turn narrowed to its tools): the audit stops. Pinned.
     /// </summary>
-    public static string PassNotSentNotice(string name) => $"{Glyph} The code audit's pass could not be sent, so it stops; /code-audit resume {name} runs more passes.";
+    public static string PassNotSentNotice(string name) => $"{Glyph} The code audit's pass could not be sent, so it stops; /code audit resume {name} runs more passes.";
 
     /// <summary>The line's pictures left out of an audit whose model cannot see them (2026-10-20, a review). Pinned.</summary>
     public const string PicturesUnseenNotice = Glyph + " The model cannot see pictures: the line's pictures are left out of the audit.";
@@ -353,14 +356,14 @@ public static class AuditText
     public const string ListingStoppedNotice = Glyph + " The listing was stopped; no audit was started.";
 
     /// <summary>An audit stopped with the conversation (a <c>/clear</c>, <c>/new</c>, a profile switch): the report lists as stopped. Pinned.</summary>
-    public static string LeftOnResetNotice(string name) => $"{Glyph} The code audit stopped with the conversation; /code-audit resume {name} runs more passes.";
+    public static string LeftOnResetNotice(string name) => $"{Glyph} The code audit stopped with the conversation; /code audit resume {name} runs more passes.";
 
     /// <summary>
     /// The working directory changed during an audit (2026-10-19, after the Ralph loop's reviews): its passes would read another folder's code, so it
     /// stopped, its report kept in the folder it ran in. Pinned.
     /// </summary>
     public static string WorkdirMovedNotice(string name, string root) =>
-        $"{Glyph} The code audit stopped: the working directory changed. Its report stays in {root}; /code-audit resume {name} there runs more passes.";
+        $"{Glyph} The code audit stopped: the working directory changed. Its report stays in {root}; /code audit resume {name} there runs more passes.";
 
     /// <summary><c>present_audit</c>'s answer once the working directory changed under the audit: nothing recorded. Pinned.</summary>
     public const string WorkdirMovedResult = "Error: the working directory changed during the audit, so nothing was recorded; the audit stops after this pass. Reply with one short line and call no more tools.";
@@ -410,7 +413,7 @@ public static class AuditText
 
     /// <summary>Headless: no Esc to stop an audit with no limit; <paramref name="fromCommand"/> when the 0 was typed on the line.</summary>
     public static string HeadlessCapNotice(int cap, bool fromCommand) => fromCommand
-        ? $"{Glyph} /code-audit 0 means no limit, but headless has no Esc: at most {N(cap)} passes."
+        ? $"{Glyph} /code audit 0 means no limit, but headless has no Esc: at most {N(cap)} passes."
         : $"{Glyph} Plans › Code audit › Max passes is 0 (no limit), but headless has no Esc: at most {N(cap)} passes.";
 
     public static string ResumedNotice(string name, bool newest) => newest ? $"{Glyph} Resuming {name} (the newest report)." : $"{Glyph} Resuming {name}.";
@@ -420,7 +423,7 @@ public static class AuditText
     public static string ScopeGone(string path) => NoSuchPath(path);
 
     /// <summary>
-    /// The requirement <c>Fix via plan</c> and <c>/code-audit fix</c> enter plan mode with. Pinned. Since 2026-11-22 (the session review: the model was
+    /// The requirement <c>Fix via plan</c> and <c>/code audit fix</c> enter plan mode with. Pinned. Since 2026-11-22 (the session review: the model was
     /// told to tick the report's boxes, which <c>WriteGuard</c> refuses under <c>.neon</c>, so no finding was ever settled) the app ticks them as each
     /// step passes; <see cref="FixReportOf"/> reads the report back from it, old wording and new.
     /// </summary>
@@ -494,7 +497,7 @@ public static class AuditText
     /// After a fix plan is done (2026-11-22, the session review: new audits were run instead, which never recheck a fix): the resume that does. The
     /// command bare, as the other pointers. Pinned.
     /// </summary>
-    public static string ReauditHint(string name) => $"{Glyph} /code-audit resume {name} checks the fixes held and looks for new problems.";
+    public static string ReauditHint(string name) => $"{Glyph} /code audit resume {name} checks the fixes held and looks for new problems.";
 
     // ── The pass ─────────────────────────────────────────────────────────────
 
@@ -579,7 +582,7 @@ public static class AuditText
               .Append(s.DeletedFiles ? " A file the change deletes may be reported with no line and no evidence.\n" : "\n");
         }
 
-        // A commit scope's change and the files changed after it (2026-11-25, /code-audit commit): the names fenced as the scope's are.
+        // A commit scope's change and the files changed after it (2026-11-25, /code audit commit): the names fenced as the scope's are.
         if (s.GitDiffCall.Length > 0)
         {
             sb.Append("- ").Append(s.GitDiffCall).Append('\n');
@@ -935,7 +938,7 @@ public static class AuditText
     /// The convergence (2026-10-18): with the share read, so a quick convergence over a big tree is never taken for a full audit. Since 2026-11-17
     /// (the gap-audit-reliability plan) "converged" only with the whole scope read, and the way on from the coverage: files past the listing's cap
     /// unread alone (<paramref name="unread"/> 0, the read short of the scope) name a narrower path, since more passes can't reach them; listed
-    /// files unread, More passes with a <paramref name="pane"/> to ask on, else <c>/code-audit resume</c>; the whole scope, More passes or
+    /// files unread, More passes with a <paramref name="pane"/> to ask on, else <c>/code audit resume</c>; the whole scope, More passes or
     /// nothing. <paramref name="light"/> (2026-11-17): the streak held low changes, said, never "nothing new". Pinned.
     /// </summary>
     public static string ConvergedNotice(string name, int passes, int clean, int read, int scope, bool pane, int unread = 0, bool light = false)
@@ -951,25 +954,25 @@ public static class AuditText
         }
 
         return pane ? head + "; More passes reads on."
-            : partial ? head + $"; /code-audit resume {name} reads on."
+            : partial ? head + $"; /code audit resume {name} reads on."
             : head + ".";
     }
 
     /// <summary>
-    /// Why the audit stopped (2026-10-18) and the way on, <c>/code-audit resume &lt;name&gt;</c>, as plan gaps' stop notices name <c>/plan gaps</c>;
+    /// Why the audit stopped (2026-10-18) and the way on, <c>/code audit resume &lt;name&gt;</c>, as plan gaps' stop notices name <c>/plan gaps</c>;
     /// a pass that ended without a report says so. <paramref name="lastLight"/> (2026-11-17): the last pass recorded low changes only. Pinned.
     /// </summary>
     public static string StopNotice(PlanGapStop reason, string name, int passes, bool lastLight = false, bool clicked = false) => reason switch
     {
         // 🔎's double-click on the lower rule (2026-11-23, the user's ask): stopped after the pass in progress, not for a message.
-        PlanGapStop.UserSpoke when clicked => $"{Glyph} Code audit stopped after {Passes(passes)}, as asked. /code-audit resume {name} runs more passes.",
-        PlanGapStop.Limit => $"{Glyph} Code audit stopped at its limit after {Passes(passes)}; the last pass still found something. /code-audit resume {name} runs more passes.",
-        PlanGapStop.Unconfirmed => $"{Glyph} Code audit stopped at its limit after {Passes(passes)}: the last pass found {NothingNew(lastLight)}, but no pass was left to check it again. /code-audit resume {name} runs more passes.",
-        PlanGapStop.Stalled => $"{Glyph} Code audit stopped after {Passes(passes)}: the same findings came back. /code-audit resume {name} runs more passes.",
-        PlanGapStop.NoRevision => $"{Glyph} Code audit stopped: pass {N(passes)} ended without calling present_audit, so no report came. /code-audit resume {name} runs more passes.",
-        PlanGapStop.UserSpoke => $"{Glyph} Code audit stopped after {Passes(passes)} for your message. /code-audit resume {name} runs more passes.",
-        PlanGapStop.Converged => $"{Glyph} Code audit done after {Passes(passes)}. /code-audit fix {name} plans the fixes.",
-        _ => $"{Glyph} Code audit stopped at pass {N(passes)} (interrupted). /code-audit resume {name} runs more passes.",
+        PlanGapStop.UserSpoke when clicked => $"{Glyph} Code audit stopped after {Passes(passes)}, as asked. /code audit resume {name} runs more passes.",
+        PlanGapStop.Limit => $"{Glyph} Code audit stopped at its limit after {Passes(passes)}; the last pass still found something. /code audit resume {name} runs more passes.",
+        PlanGapStop.Unconfirmed => $"{Glyph} Code audit stopped at its limit after {Passes(passes)}: the last pass found {NothingNew(lastLight)}, but no pass was left to check it again. /code audit resume {name} runs more passes.",
+        PlanGapStop.Stalled => $"{Glyph} Code audit stopped after {Passes(passes)}: the same findings came back. /code audit resume {name} runs more passes.",
+        PlanGapStop.NoRevision => $"{Glyph} Code audit stopped: pass {N(passes)} ended without calling present_audit, so no report came. /code audit resume {name} runs more passes.",
+        PlanGapStop.UserSpoke => $"{Glyph} Code audit stopped after {Passes(passes)} for your message. /code audit resume {name} runs more passes.",
+        PlanGapStop.Converged => $"{Glyph} Code audit done after {Passes(passes)}. /code audit fix {name} plans the fixes.",
+        _ => $"{Glyph} Code audit stopped at pass {N(passes)} (interrupted). /code audit resume {name} runs more passes.",
     };
 
     /// <summary>
@@ -1002,8 +1005,8 @@ public static class AuditText
 
     /// <summary>The way on with no pane to ask on (headless, no watcher): the fix and the open lines.</summary>
     public static IReadOnlyList<string> NoPaneLines(string name, bool anyOpen) => anyOpen
-        ? [$"{Glyph} /code-audit fix {name} plans the fixes; /code-audit open {name} shows the report."]
-        : [$"{Glyph} No finding is open. /code-audit open {name} shows the report; /code-audit resume {name} runs more passes."];
+        ? [$"{Glyph} /code audit fix {name} plans the fixes; /code audit open {name} shows the report."]
+        : [$"{Glyph} No finding is open. /code audit open {name} shows the report; /code audit resume {name} runs more passes."];
 
     /// <summary>
     /// The summary said at every stop with a pass recorded (2026-10-18, <see cref="PlanText.ReviewSummaryLines"/>' shape, the audit's nouns):
@@ -1121,7 +1124,7 @@ public static class AuditText
         return counts.Count == 0 ? "no open findings" : string.Join(", ", counts.Select(c => N(c.Count) + " " + AuditFinding.Word(c.Severity)));
     }
 
-    /// <summary>One row of <c>/code-audit open</c>'s list: the name, the status, the open findings by severity, the passes line, the last update.</summary>
+    /// <summary>One row of <c>/code audit open</c>'s list: the name, the status, the open findings by severity, the passes line, the last update.</summary>
     public static string ListLine(AuditListing listing)
     {
         ArgumentNullException.ThrowIfNull(listing);
@@ -1187,7 +1190,7 @@ public static class AuditText
 
     public static string DiscardQuestion(string path) => $"Delete {path} and its coverage file?";
     public static string DiscardedNotice(string path, bool recycled) => recycled ? $"{Glyph} {path} moved to the Recycle bin." : $"{Glyph} {path} deleted.";
-    public static string KeptNotice(string name) => $"{Glyph} {name} kept: /code-audit fix {name} plans the fixes, /code-audit resume {name} runs more passes.";
+    public static string KeptNotice(string name) => $"{Glyph} {name} kept: /code audit fix {name} plans the fixes, /code audit resume {name} runs more passes.";
 
     /// <summary>The findings table before the pane (2026-10-18): one row per open finding, most severe first, at most <see cref="TableRows"/>, then the rest counted.</summary>
     public static IReadOnlyList<(AuditSeverity Severity, string Line)> TableLines(IReadOnlyList<AuditFinding> open, string path)

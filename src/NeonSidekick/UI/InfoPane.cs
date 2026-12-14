@@ -354,7 +354,7 @@ public sealed class InfoPane
     /// pane, so they are the words a short row can spare). The pane passes its window's width less one, the Hints bar's room.
     /// </summary>
     /// <remarks>
-    /// <paramref name="part"/> (2026-11-29, the Project tab's <c>/project-init to draft</c> beside its new source toggle): the tab's
+    /// <paramref name="part"/> (2026-11-29, the Project tab's <c>/code init to draft</c> beside its new source toggle): the tab's
     /// <see cref="InfoTab.HintPart"/> before <c>Esc = close</c>; this branch dropped it until then.
     /// </remarks>
     public static string ButtonsHint(IReadOnlyList<(char Key, string Word)> buttons, bool tabs = true, int cells = int.MaxValue, bool find = true, string? part = null)

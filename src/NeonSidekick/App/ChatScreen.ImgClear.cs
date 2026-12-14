@@ -5,13 +5,13 @@ using NeonSidekick.UI;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>/imgclear</c> (2026-12-13, the user's ask): the six picture folders' purges at once, one count, one question, favorites kept and
+/// <c>/clear pictures</c> (2026-12-13, the user's ask): the six picture folders' purges at once, one count, one question, favorites kept and
 /// <c>splash</c> left alone. It reuses the single purge's parts (<see cref="WorkingDirectory.ListPurge"/>, <see cref="RunPurgeAsync"/>,
 /// <see cref="IRecycleBin.Probe"/>, the favorites' sparing) but not <see cref="PurgePictureFolderAsync"/>, which asks per folder.
 /// </summary>
 internal sealed partial class ChatScreen
 {
-    /// <summary>The folders <c>/imgclear</c> clears, in its order (Item #2's fixed names and the Home Assistant stills'). Pinned.</summary>
+    /// <summary>The folders <c>/clear pictures</c> clears, in its order (Item #2's fixed names and the Home Assistant stills'). Pinned.</summary>
     internal static IReadOnlyList<string> PictureFolderNames { get; } = SettingsMenu.FixedPictureFolders.Select(f => f.Name).ToList();
 
     private sealed record ImgClearFolder(string Name, string Full, PurgeListing Listing);

@@ -105,7 +105,7 @@ public sealed class SkillCatalog
     /// <summary>
     /// The project skills listed but not offered (2026-11-23, feature idea #16), each with its reason: not trusted, over the cap, linked outside the
     /// repo, only started by hand in Claude Code, a name too long or unprintable. Read by the <c>/skills</c> pane, the trust notice and
-    /// <c>/project-init</c>'s digest; never by the prompt, <c>load_skill</c> or a <c>#</c> completion.
+    /// <c>/code init</c>'s digest; never by the prompt, <c>load_skill</c> or a <c>#</c> completion.
     /// </summary>
     public IReadOnlyList<ProjectPendingSkill> ProjectPending { get { lock (_gate) { return _pending; } } }
 

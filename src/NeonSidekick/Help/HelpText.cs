@@ -414,8 +414,8 @@ public static class HelpText
     public const string LiveNoMcpServer = "no MCP server here offers it";
     public const string LiveAuditPass = "a code-audit pass offers only the tools that read";
 
-    /// <summary>A tool a <c>/project-init</c> pass doesn't offer (2026-11-23). Pinned.</summary>
-    public const string LiveProjectInitPass = "a /project-init pass offers only the file and git reads";
+    /// <summary>A tool a <c>/code init</c> pass doesn't offer (2026-11-23). Pinned.</summary>
+    public const string LiveProjectInitPass = "a /code init pass offers only the file and git reads";
     public const string LiveAuditWeb = "a code-audit pass leaves the web tools out while Plans › Web research is off";
     public const string LiveAuditAsk = "a code-audit pass leaves out the tools that ask while Plans › Code audit › Ask user is off";
     public const string LiveRalphAsk = "a Ralph loop pass leaves out the tools that ask the user while Plans › Checkpoint is 0";

@@ -347,7 +347,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Leaves <paramref name="line"/> for the idle line; always taken. Under a running <c>/botchat</c> a <c>/code-audit</c> that would start passes
+    /// Leaves <paramref name="line"/> for the idle line; always taken. Under a running <c>/botchat</c> a <c>/code audit</c> that would start passes
     /// is refused here instead (2026-10-18, the user's pick: a held audit would start an unattended chain of passes long after it was typed):
     /// every held line passes through this one place, the botchat drain's own interjections included. A line sent as text, and a multi-line
     /// or pasted draft (no <c>CommandText</c>), stays a message as everywhere else.
@@ -373,7 +373,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Why <see cref="Pend"/> would refuse <paramref name="line"/> now, or null (out of it on 2026-11-16, the review's #113, so the Queue tab's
-    /// Send now checks before it takes the line off the queue): under a running <c>/botchat</c>, a <c>/code-audit</c> that would start passes,
+    /// Send now checks before it takes the line off the queue): under a running <c>/botchat</c>, a <c>/code audit</c> that would start passes,
     /// and a Ralph loop (later on 2026-10-18), each held would start an unattended chain of passes long after it was typed. Any thread.
     /// </summary>
     private string? PendRefusal(SubmittedLine line)
@@ -499,7 +499,7 @@ internal sealed partial class ChatScreen
     /// (the user's call: the page's <c>/vault &lt;path&gt;</c> already lists a folder's contents, so the names reveal nothing new) the vault's
     /// folders too, its root read here once and nothing while <i>Obsidian tools</i> is off; the saved prompts and links read here once (the
     /// links' <c>unsave &lt;n&gt;</c> alone, since a number opens a window on the PC); the stopwatches. Since 2026-11-25 the recent commits for
-    /// <c>/code-audit commit </c> (the page may run <c>/code-audit</c>), read here once, eagerly, so libgit2 is never reached from a Kestrel thread,
+    /// <c>/code audit commit </c> (the page may run <c>/code audit</c>), read here once, eagerly, so libgit2 is never reached from a Kestrel thread,
     /// and only while <i>File tools</i> is on, as the paths are. Nothing here refreshes, probes or writes.
     /// </summary>
     private WebCompletionSnapshot WebCompletionsNow()

@@ -39,7 +39,7 @@ internal static class HelpToolCatalog
     public const string PlanGroup = "Plan";
     public const string AuditGroup = "Code audit";
     public const string RalphGroup = "Ralph loop";
-    public const string ProjectGroup = "Project notes";   // /project-init's (2026-11-23)
+    public const string ProjectGroup = "Project notes";   // /code init's (2026-11-23)
 
     /// <summary>The groups only a pass offers, listed last.</summary>
     public static readonly IReadOnlyList<string> PassGroups = [PlanGroup, AuditGroup, RalphGroup, ProjectGroup];
@@ -335,9 +335,9 @@ internal static class HelpToolCatalog
         T(AskUserTool.ToolName, QuestionsGroup, SettingsField.AskUser, "Asks the user questions on screen, a choice or free text, and waits for the answers.", headless: false, pane: true),
         // The passes' own
         T(PresentPlanTool.ToolName, PlanGroup, null, "Presents a plan for the user's approval and saves it in the working folder's `.neon` folder.", setup: "only while planning, under `/plan`"),
-        T(PresentAuditTool.ToolName, AuditGroup, null, "Records a code audit pass's findings in the audit's report.", setup: "only during a `/code-audit` pass"),
+        T(PresentAuditTool.ToolName, AuditGroup, null, "Records a code audit pass's findings in the audit's report.", setup: "only during a `/code audit` pass"),
         T(FinishStepTool.ToolName, RalphGroup, null, "Reports a Ralph loop pass's step as done, blocked or split.", setup: "only during a Ralph loop pass, under `/plan ralph`"),
-        T(PresentProjectNotesTool.ToolName, ProjectGroup, null, "Shows a draft of the working folder's `NEON.md` for the user to write, revise or cancel.", headless: false, pane: true, setup: "only during `/project-init`"),
+        T(PresentProjectNotesTool.ToolName, ProjectGroup, null, "Shows a draft of the working folder's `NEON.md` for the user to write, revise or cancel.", headless: false, pane: true, setup: "only during `/code init`"),
     ];
 
     private const string SqliteSetup = "needs a database in `sqlite.json` offered on `/tools sqlite`, or *SQLite sandbox files* on";

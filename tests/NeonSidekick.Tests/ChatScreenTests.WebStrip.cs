@@ -94,7 +94,7 @@ public partial class ChatScreenTests
             input =>
             {
                 subscription = Web.Events.Subscribe();
-                PushLine(input, "/imagine a cat --seed 5");
+                PushLine(input, "/comfy imagine a cat --seed 5");
             },
             input =>
             {
@@ -127,7 +127,7 @@ public partial class ChatScreenTests
         PaneOf40Rows();
         var followed = new List<string>();
         _followViewer = followed.Add;
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input =>
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input =>
         {
             _settings.Update(d => d.ComfyPictureStrip = false);
             PushLine(input, "/exit");
@@ -146,7 +146,7 @@ public partial class ChatScreenTests
         ComfyServer();
         PaneOf40Rows();
         WebEventHub.Subscription? subscription = null;
-        StepsWhenIdle(Line("/imagine a cat --seed 5"), input =>
+        StepsWhenIdle(Line("/comfy imagine a cat --seed 5"), input =>
         {
             subscription = Web.Events.Subscribe();
             input.Push(Keys.Right);

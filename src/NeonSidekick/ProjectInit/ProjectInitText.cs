@@ -5,14 +5,17 @@ using NeonSidekick.Llm.Tools;
 namespace NeonSidekick.ProjectInit;
 
 /// <summary>
-/// <c>/project-init</c>'s words (2026-11-23, the user's ask: Claude Code's <c>/init</c> for NeonSidekick, named <c>/project-init</c> by the
+/// <c>/code init</c>'s words (2026-11-23, the user's ask: Claude Code's <c>/init</c> for NeonSidekick, named <c>/code init</c> by the
 /// user's call of 2026-11-22): the refusals, the questions before the turn, the directive and the message, <c>present_project_notes</c>'
 /// description and results, the Write pane and the <c>--log</c> lines. The model's texts are pinned (prompt text stays pinned).
 /// </summary>
 public static class ProjectInitText
 {
-    /// <summary>The command.</summary>
-    public const string Word = "/project-init";
+    /// <summary>The word after <c>/code</c> that makes the line a notes draft's (2026-12-14, the user's ask: <c>/project-init</c> until then, an unknown command now). Pinned.</summary>
+    public const string SubWord = "init";
+
+    /// <summary>The command, <c>/code init</c> (2026-12-14).</summary>
+    public const string Word = "/code " + SubWord;
 
     /// <summary>The notes' size the directive aims under, in characters.</summary>
     public const int AimChars = 8_000;
@@ -22,31 +25,31 @@ public static class ProjectInitText
 
     // ── Refusals ──
 
-    public const string PlanningError = "/project-init doesn't run in plan mode; /plan cancel first.";
-    public const string NeedsToolsError = "/project-init needs tools offered to the model (Model › Offer tools in /settings).";
-    public const string NeedsReadFileError = "/project-init needs read_file: turn File tools on, and read_file on in /tools.";
-    public const string PassRunningError = "/project-init waits for the running gap review, audit or Ralph loop to end.";
-    public const string BotChatError = "/project-init doesn't run during /botchat.";
-    public const string NoPaneError = "/project-init needs the bottom pane to ask before it writes; nothing was sent.";
-    public const string RunningError = "/project-init is already running.";
-    public const string NotHeadlessError = "/project-init is part of the interactive screen: it asks before it writes.";
+    public const string PlanningError = "/code init doesn't run in plan mode; /plan cancel first.";
+    public const string NeedsToolsError = "/code init needs tools offered to the model (Model › Offer tools in /settings).";
+    public const string NeedsReadFileError = "/code init needs read_file: turn File tools on, and read_file on in /tools.";
+    public const string PassRunningError = "/code init waits for the running gap review, audit or Ralph loop to end.";
+    public const string BotChatError = "/code init doesn't run during /botchat.";
+    public const string NoPaneError = "/code init needs the bottom pane to ask before it writes; nothing was sent.";
+    public const string RunningError = "/code init is already running.";
+    public const string NotHeadlessError = "/code init is part of the interactive screen: it asks before it writes.";
 
     /// <summary>A target the write guard refuses (the home, a skill root, the install folder…).</summary>
-    public static string GuardError(string file) => $"/project-init can't write {file} in this folder: it's one the app keeps its own files in.";
+    public static string GuardError(string file) => $"/code init can't write {file} in this folder: it's one the app keeps its own files in.";
 
     /// <summary>An active audit or a plan being carried out, which a new conversation would end.</summary>
-    public static string ActiveWorkError(string what) => $"Finish or stop {what} first: /project-init starts a new conversation.";
+    public static string ActiveWorkError(string what) => $"Finish or stop {what} first: /code init starts a new conversation.";
 
-    public const string AuditWork = "the code audit (/code-audit)";
+    public const string AuditWork = "the code audit (/code audit)";
     public const string PlanWork = "the plan being carried out";
 
     /// <summary>The model's window too small for the file in play and the digest.</summary>
     public static string WindowError(int tokens) =>
-        $"This model's window ({tokens.ToString("N0", CultureInfo.InvariantCulture)} tokens) is too small for /project-init on a notes file this long.";
+        $"This model's window ({tokens.ToString("N0", CultureInfo.InvariantCulture)} tokens) is too small for /code init on a notes file this long.";
 
     // ── Before the turn ──
 
-    public const string TargetTitle = "/project-init › which file";
+    public const string TargetTitle = "/code init › which file";
     public static string TargetCaption(string file) => $"{file} holds this folder's notes. Update it, or create NEON.md, which is then read in its place?";
     public static string UpdateRow(string file) => "Update " + file;
     public const string CreateNeonRow = "Create NEON.md";
@@ -54,7 +57,7 @@ public static class ProjectInitText
     public const string ContinueRow = "Continue";
     public const string QuestionKeys = "Enter = choose · Esc = cancel";
 
-    public const string LongTitle = "/project-init › a long notes file";
+    public const string LongTitle = "/code init › a long notes file";
 
     /// <summary>
     /// The long file's question and caption line. <paramref name="beside"/>: NEON.md is written beside it (2026-11-23, review #98), so Write
@@ -66,20 +69,20 @@ public static class ProjectInitText
 
     /// <summary>The file in play there but not readable whole as text (2026-11-23, review #28): refused before anything is sent.</summary>
     public static string UnreadableNotice(string file) =>
-        $"/project-init can't read {file} as text (too big, or not text); nothing was sent. Fix or move it, then run /project-init again.";
+        $"/code init can't read {file} as text (too big, or not text); nothing was sent. Fix or move it, then run /code init again.";
 
-    public const string LoggingTitle = "/project-init › a new conversation";
+    public const string LoggingTitle = "/code init › a new conversation";
     public const string LoggingCaption = "This starts a new conversation, and the current one isn't saved (Session logging is off).";
 
     /// <summary>The same ask's caption while the conversation is private (2026-11-26, the review's #25).</summary>
     public const string PrivateCaption = "This starts a new conversation, and the current one is private, so it isn't saved.";
 
     public const string SurveyingSpinner = "surveying the folder";
-    public const string SurveyStoppedNotice = "(📝 /project-init stopped; nothing was sent)";
-    public const string CanceledBeforeNotice = "(📝 /project-init canceled; nothing was sent)";
+    public const string SurveyStoppedNotice = "(📝 /code init stopped; nothing was sent)";
+    public const string CanceledBeforeNotice = "(📝 /code init canceled; nothing was sent)";
 
     /// <summary>The line under the rule when the pass starts a new conversation.</summary>
-    public const string NewConversationNotice = "(new conversation: /project-init starts one; the last one is in /sessions)";
+    public const string NewConversationNotice = "(new conversation: /code init starts one; the last one is in /sessions)";
 
     // ── The turn ──
 
@@ -94,7 +97,7 @@ public static class ProjectInitText
         ArgumentNullException.ThrowIfNull(start);
         var lines = new List<string>
         {
-            "# Drafting this folder's project notes (/project-init)",
+            "# Drafting this folder's project notes (/code init)",
             $"You are writing {start.Target}, which NeonSidekick (and other coding assistants) read into every conversation in this folder. "
                 + (start.Mode == ProjectInitMode.Improve ? $"It exists: improve it, keeping what is still true and fixing what isn't." : "Write it fresh."),
             "- What belongs: the commands to build, test and lint, and to run a single test; the big-picture architecture that takes reading several files to see; conventions here that aren't obvious.",
@@ -135,16 +138,16 @@ public static class ProjectInitText
 
     /// <summary>The tool's description. Pinned.</summary>
     public const string ToolDescription =
-        "Only during /project-init: shows the user your draft of this folder's project notes, the whole file as Markdown, and returns their answer: written, a revision asked for, or canceled.";
+        "Only during /code init: shows the user your draft of this folder's project notes, the whole file as Markdown, and returns their answer: written, a revision asked for, or canceled.";
 
     public const string ContentDescription = "The whole notes file as Markdown, under 16,000 characters.";
 
-    public const string NotInPassResult = "Error: present_project_notes works only during /project-init.";
+    public const string NotInPassResult = "Error: present_project_notes works only during /code init.";
     public const string ContentRequired = "Error: content is required: the whole notes file as Markdown.";
     public const string StubSentResult = "Error: content holds a pruned stub, not the notes; write the whole file again.";
     public static string TooLongResult(int length) =>
         $"Error: the draft is {length.ToString("N0", CultureInfo.InvariantCulture)} characters, over the 16,000 the notes may hold; send a shorter one.";
-    public const string MovedResult = "Error: the working folder changed since /project-init began; nothing was written. Tell the user in one line and stop.";
+    public const string MovedResult = "Error: the working folder changed since /code init began; nothing was written. Tell the user in one line and stop.";
     public static string AlreadyDoneResult(bool written) =>
         (written ? "The notes are already written" : "The user canceled") + "; nothing more to do. Reply in one line and stop.";
     public const string CanceledResult = "The user canceled; nothing was written. Reply in one line and stop.";
@@ -166,29 +169,29 @@ public static class ProjectInitText
         ? "The user wants changes: " + UntrustedText.Fenced(words) + " Revise the draft and call present_project_notes again."
         : askUser
             ? "The user wants changes but didn't say which. Ask what to change with ask_user, then call present_project_notes again."
-            : "The user wants changes but didn't say which, and can't be asked here. Reply in one line suggesting /project-init <what to change>, and stop.";
+            : "The user wants changes but didn't say which, and can't be asked here. Reply in one line suggesting /code init <what to change>, and stop.";
 
     private static string TrimError(string sentence) => sentence.StartsWith("Error: ", StringComparison.Ordinal) ? sentence[7..] : sentence;
 
     // ── After the turn ──
 
-    public const string NoDraftNotice = "(📝 /project-init ended without a draft; try again with a narrower focus, like /project-init build and test)";
+    public const string NoDraftNotice = "(📝 /code init ended without a draft; try again with a narrower focus, like /code init build and test)";
 
     /// <summary>A Revise asked for, and the turn ended without a new draft (2026-11-23, review #97).</summary>
     /// <summary>A Write refused after the pane (2026-11-24, review #61): the user's words for both causes, no promise of what comes next.</summary>
     public static string WriteRefusedNotice(string file) => $"(📝 Nothing was written: {file} or the working folder changed while the draft was shown)";
 
-    public const string NoRevisedDraftNotice = "(📝 /project-init ended without a revised draft; nothing was written. Run /project-init again with what to change)";
+    public const string NoRevisedDraftNotice = "(📝 /code init ended without a revised draft; nothing was written. Run /code init again with what to change)";
     public static string CanceledNotice(string file) => $"(📝 {file} left as it was)";
     public static string WroteNotice(string file, int chars, string? turnedOn) =>
         $"(📝 wrote {file}, {chars.ToString("N0", CultureInfo.InvariantCulture)} characters" + (turnedOn is { } on ? $"; turned on {on} (/skills › Options)" : "") + ")";
     public static string UnchangedNotice(string file) => $"(📝 {file} already says this; nothing written)";
-    public static string WriteFailedNotice(string sentence) => "/project-init couldn't write the notes: " + TrimError(sentence);
+    public static string WriteFailedNotice(string sentence) => "/code init couldn't write the notes: " + TrimError(sentence);
     public const string NoPaneNotice = "(📝 nothing written: no pane to ask on; the draft stays above)";
 
     // ── The Write pane ──
 
-    public const string NotesTitle = "/project-init › the draft";
+    public const string NotesTitle = "/code init › the draft";
     public static string WriteRow(string file) => "Write " + file;
     public static string WriteAndTurnOnRow(string file, string what) => $"Write {file} and turn on {what}";
     public const string ViewRow = "View";

@@ -14,7 +14,7 @@ using Spectre.Console.Testing;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/code-audit</c> on the screen (2026-10-18): read-only passes, each one turn, until enough clean passes in a row; <c>present_audit</c>'s
+/// <c>/code audit</c> on the screen (2026-10-18): read-only passes, each one turn, until enough clean passes in a row; <c>present_audit</c>'s
 /// notices instead of its call line; the done pane's four choices; the stops, the refusals, and the refusal under a running <c>/botchat</c>.
 /// </summary>
 public partial class ChatScreenTests
@@ -71,7 +71,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_ThePassAndDoneLines_AreTheProgressStyle()
     {
         _settings.Update(d => d.CodeAuditCleanPasses = 2);   // the confirming pass is this test's subject (1 is the default since 2026-11-19)
-        AuditFixture(Line("/code-audit src security"), Key(Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Key(Keys.Enter), Line("/exit"));
         _console.EmitAnsiSequences();
         ThreePasses();
 
@@ -87,7 +87,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_ConvergesAfterTwoCleanPasses_ThePaneOpensOnKeep()
     {
         _settings.Update(d => d.CodeAuditCleanPasses = 2);   // the confirming pass is this test's subject (1 is the default since 2026-11-19)
-        AuditFixture(Line("/code-audit src security"), Key(Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Key(Keys.Enter), Line("/exit"));
         ThreePasses();
         var shadow = new List<string>();
         Action<NeonSidekick.Diagnostics.DiagnosticEvent> capture = e => { if (e.Message.StartsWith(AuditText.ShadowLogPrefix, StringComparison.Ordinal)) shadow.Add(e.Message); };
@@ -147,7 +147,7 @@ public partial class ChatScreenTests
         // 2026-11-17, phase 3 (Plans › Low keeps streak on): pass 2 adds only a low finding, so its finding shows and then the clean line
         // naming the low change; pass 3 confirms. Nothing calls pass 2 "nothing new".
         _settings.Update(d => d.CodeAuditLowKeepsStreak = true);
-        AuditFixture(Line("/code-audit src security"), Key(Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Key(Keys.Enter), Line("/exit"));
         _chat.Enqueue(ReadCall("r1"));
         _chat.Enqueue(FindingCall("a1"));
         _chat.EnqueueText("Pass 1 done.");
@@ -189,7 +189,7 @@ public partial class ChatScreenTests
         // change mid-audit sent its writes and coverage to the new folder's .neon/audits/, where an audit of the same name could be.
         string elsewhere = Path.Combine(_settings.ProfileDirectory, "elsewhere");
         Directory.CreateDirectory(elsewhere);
-        AuditFixture(Line("/code-audit src security"), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Line("/exit"));
         _chat.Enqueue(ReadCall("r1"));        // 0: pass 1 reads the file
         _chat.Enqueue(FindingCall("a1"));     // 1: the working directory moves first; then present_audit
         _chat.EnqueueText("Pass 1 done.");    // 2
@@ -223,7 +223,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_AMessageFromThePageDuringAPass_StopsItAfterThePass_ThenRuns()
     {
         // 2026-10-20, a review: only the PC's queue (and only when it drained) stopped an audit, so a page's message waited out every pass.
-        AuditFixture(Line("/code-audit src security"), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Line("/exit"));
         _chat.BeforeUpdateOf = (request, update, _) =>
         {
             if (request == 0 && update == 0)
@@ -248,12 +248,12 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// 🔎 on the lower rule (2026-11-23, the user's ask): a double-click there shows <c>· ending</c>, lets the pass finish and stops the audit
-    /// with its own notice, the report kept for <c>/code-audit resume</c>.
+    /// with its own notice, the report kept for <c>/code audit resume</c>.
     /// </summary>
     [Fact]
     public async Task CodeAudit_ADoubleClickOnTheLowerRule_StopsItAfterThePass()
     {
-        AuditFixture(Line("/code-audit src security"), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Line("/exit"));
         _console.Profile.Width = 80;
         _geometry = new ScreenGeometry(() => null, () => 100);   // the lower rule at 101
         bool item = false;
@@ -285,7 +285,7 @@ public partial class ChatScreenTests
         Assert.Contains("Code audit stopped after 1 pass, as asked.", output);   // the notice, wrapped at 80 columns after it
         Assert.DoesNotContain("for your message", output);
         Assert.Equal(AuditStatus.Stopped, AuditReportNow.Header.Status);
-        Assert.Equal($"🔎 Code audit stopped after 1 pass, as asked. /code-audit resume {name} runs more passes.", AuditText.StopNotice(PlanGapStop.UserSpoke, name, 1, clicked: true));
+        Assert.Equal($"🔎 Code audit stopped after 1 pass, as asked. /code audit resume {name} runs more passes.", AuditText.StopNotice(PlanGapStop.UserSpoke, name, 1, clicked: true));
     }
 
     /// <summary>
@@ -295,7 +295,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CodeAudit_ADoubleClickDuringAReportlessPass_StillFollowsUp_ThenStops()
     {
-        AuditFixture(Line("/code-audit src security"), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Line("/exit"));
         _console.Profile.Width = 80;
         _geometry = new ScreenGeometry(() => null, () => 100);   // the lower rule at 101
         _chat.BeforeUpdateOf = async (request, update, ct) =>
@@ -331,7 +331,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_FixViaPlan_EntersPlanMode_OnTheOpenFindings()
     {
         _settings.Update(d => d.CodeAuditCleanPasses = 2);   // the confirming pass is this test's subject (1 is the default since 2026-11-19)
-        AuditFixture(Line("/code-audit src/"), Keys2(Keys.Char('p'), Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Keys2(Keys.Char('p'), Keys.Enter), Line("/exit"));
         ThreePasses();
         _chat.EnqueueText("Here is how I'd fix it.");   // 7: plan mode's first turn
 
@@ -349,7 +349,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CodeAudit_Discard_AsksThenDeletesTheReportAndItsCoverage()
     {
-        AuditFixture(Line("/code-audit src/"), Keys2(Keys.Char('d'), Keys.Enter), Keys2(Keys.Char('y'), Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Keys2(Keys.Char('d'), Keys.Enter), Keys2(Keys.Char('y'), Keys.Enter), Line("/exit"));
         ThreePasses();
 
         string output = await RunAsync();
@@ -363,7 +363,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_MorePasses_RunsAFreshLoopOnTheSameReport()
     {
         _settings.Update(d => d.CodeAuditCleanPasses = 1);
-        AuditFixture(Line("/code-audit src/"), Keys2(Keys.Char('g'), Keys.Enter), Key(Keys.Escape), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Keys2(Keys.Char('g'), Keys.Enter), Key(Keys.Escape), Line("/exit"));
         _chat.Enqueue(ReadCall("r1"));        // 0
         _chat.Enqueue(FindingCall("a1"));     // 1
         _chat.EnqueueText("Pass 1.");         // 2
@@ -385,7 +385,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_AtTheLimit_ThePaneComesBack_AndANoReportPassStops()
     {
         _settings.Update(d => d.CodeAuditPasses = 1);
-        AuditFixture(Line("/code-audit src/"), Key(Keys.Escape), Line("/code-audit resume"), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Key(Keys.Escape), Line("/code audit resume"), Line("/exit"));
         _chat.Enqueue(ReadCall("r1"));        // 0
         _chat.Enqueue(FindingCall("a1"));     // 1
         _chat.EnqueueText("Pass 1.");         // 2: the limit: the pane; Esc keeps
@@ -408,7 +408,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_TheStrip_AndTheResumeOfAGoneScope()
     {
         _settings.Update(d => d.CodeAuditPasses = 1);
-        AuditFixture(Line("/code-audit src/"), Key(Keys.Escape), Line("/code-audit resume"), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Key(Keys.Escape), Line("/code audit resume"), Line("/exit"));
         _chat.Enqueue(ReadCall("r1"));
         _chat.Enqueue(FindingCall("a1"));
         _chat.BeforeUpdate = (i, _) =>
@@ -432,7 +432,7 @@ public partial class ChatScreenTests
     public async Task CodeAudit_WebResearchOn_OffersTheWeb_AndAskUserOff_NoAsking()
     {
         _settings.Update(d => { d.WebTools = true; d.CodeAuditWebResearch = true; d.CodeAuditAskUser = false; d.CodeAuditCleanPasses = 1; });
-        AuditFixture(Line("/code-audit src/"), Key(Keys.Escape), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Key(Keys.Escape), Line("/exit"));
         _chat.Enqueue(CleanCall("a1"));
         _chat.EnqueueText("Clean.");
 
@@ -447,7 +447,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CodeAudit_TheRefusals()
     {
-        AuditFixture(Line("/code-audit .neon"), Line("/code-audit src/nope.cs"), Line("/code-audit model advisor"), Line("/code-audit diff"), Line("/code-audit fix"), Line("/code-audit open"), Line("/plan Add a guide"), Line("/code-audit src/"), Line("/exit"));
+        AuditFixture(Line("/code audit .neon"), Line("/code audit src/nope.cs"), Line("/code audit model advisor"), Line("/code audit diff"), Line("/code audit fix"), Line("/code audit open"), Line("/plan Add a guide"), Line("/code audit src/"), Line("/exit"));
         _chat.EnqueueText("What should it cover?");
 
         string output = await RunAsync();
@@ -464,7 +464,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CodeAudit_RefusedWithToolsOff_AndWithReadFileOff()
     {
-        AuditFixture(Line("/code-audit src/"), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Line("/exit"));
         _settings.Update(d => d.ToolsDisabled = [ReadFileTool.ToolName]);
         string output = await RunAsync();
         Assert.Empty(_chat.Requests);
@@ -474,7 +474,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CodeAudit_RefusedWithOfferToolsOff()
     {
-        AuditFixture(Line("/code-audit src/"), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Line("/exit"));
         _settings.Update(d => d.LlmOfferTools = false);
         string output = await RunAsync();
         Assert.Empty(_chat.Requests);
@@ -486,7 +486,7 @@ public partial class ChatScreenTests
     {
         // 2026-10-19, the second review: the audit stopped, and the pass message came back on the row, so Enter sent it as an ordinary turn.
         _settings.Update(d => d.TtsOutput = false);
-        AuditFixture(Line("/code-audit src/"), Key(Keys.Enter), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Key(Keys.Enter), Line("/exit"));
         _chat.EnqueueText("Never shown.");
         _chat.BeforeUpdate = async (i, ct) =>
         {
@@ -514,7 +514,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CodeAudit_ARunawayReport_StopsThePass_WithTheResumeLine_NotAskAgain()
     {
-        AuditFixture(Line("/code-audit src security"), Line("/exit"));
+        AuditFixture(Line("/code audit src security"), Line("/exit"));
         int ceiling = PresentAuditTool.FixedArgumentChars + PresentAuditTool.PerScopeFileChars;   // the scope is one file
         var stream = new List<ChatResponseUpdate> { FakeChatClient.ArgumentDelta(0, "a1", PresentAuditTool.ToolName, "{\"findings\":[") };
         for (int i = 0; i <= ceiling / 1_000; i++)
@@ -531,7 +531,7 @@ public partial class ChatScreenTests
         string stopped = TurnText.RunawayNotice(PresentAuditTool.ToolName, ceiling);
         Assert.Contains(stopped, output);
         Assert.DoesNotContain(stopped + TurnText.AskAgain, output);
-        Assert.Contains("/code-audit resume " + Path.GetFileNameWithoutExtension(AuditPath), output);
+        Assert.Contains("/code audit resume " + Path.GetFileNameWithoutExtension(AuditPath), output);
         Assert.Empty(AuditReportNow.Open);
     }
 
@@ -557,7 +557,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CodeAudit_ANewMidPass_StopsIt_SayingHowToGoOn()
     {
-        AuditFixture(Line("/code-audit src/"), Line("/exit"));
+        AuditFixture(Line("/code audit src/"), Line("/exit"));
         _chat.Enqueue(ReadCall("r1"));
         _chat.EnqueueText("Reading on…");
         PushLineDuringTurn(2, "/new");
@@ -582,8 +582,8 @@ public partial class ChatScreenTests
         {
             if (_chat.Requests.Count == 1 && i == 1)
             {
-                PushLine("/code-audit src/");
-                PushLine("/code-audit open");
+                PushLine("/code audit src/");
+                PushLine("/code audit open");
                 for (int wait = 0; wait < 1000 && !Output.Contains(AuditText.BotChatError[..30], StringComparison.Ordinal); wait++)
                 {
                     await Task.Delay(10, CancellationToken.None);
@@ -617,14 +617,14 @@ public partial class ChatScreenTests
         Assert.True(AuditCommand.StartsPasses("src"));
         Assert.False(AuditCommand.StartsPasses("open"));
         // A multi-line draft or one holding a paste token is no command (CommandText null), so it is never refused.
-        Assert.Null(new SubmittedLine("/code-audit\nmore", "/code-audit\nmore", [], "").CommandText);
+        Assert.Null(new SubmittedLine("/code audit\nmore", "/code audit\nmore", [], "").CommandText);
     }
 
     [Fact]
     public async Task CodeAudit_ACommitScope_SaysItsNotice_AndWithGitLibOff_NamesTheChangeWithoutTheCall()
     {
-        // 2026-11-25, /code-audit commit: GitLib tools is off by default, so the directive names the change but never a tool the turn lacks.
-        AuditFixture(Line("/code-audit commit HEAD"), Key(Keys.Escape), Line("/exit"));
+        // 2026-11-25, /code audit commit: GitLib tools is off by default, so the directive names the change but never a tool the turn lacks.
+        AuditFixture(Line("/code audit commit HEAD"), Key(Keys.Escape), Line("/exit"));
         _settings.Update(d => { d.CodeAuditPasses = 1; d.GitLibTools = false; });   // the fixture opts in
         GitAccessTests.Init(AuditRoot);
         string sha = GitAccessTests.CommitFile(AuditRoot, "src/a.cs", AuditSource, "first");

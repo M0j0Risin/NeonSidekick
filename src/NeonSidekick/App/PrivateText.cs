@@ -127,8 +127,8 @@ public static class PrivateText
     /// <summary>Going private under <c>ask</c>.</summary>
     public const string AskNote = "You'll be asked about this conversation's pictures when it ends.";
 
-    /// <summary>Going private under <c>delete</c>.</summary>
-    public const string DeleteNote = "Pictures from this conversation are deleted when it ends. Copy any you want to keep.";
+    /// <summary>Going private under <c>delete</c>; a favorite is never deleted at the end, so the note offers that way too (2026-12-14, the user's words).</summary>
+    public const string DeleteNote = "Pictures from this conversation are deleted when it ends. Copy or favorite any you want to keep.";
 
     /// <summary>
     /// Going private under <c>Private deletes</c> <c>delete</c> (2026-12-03): the model's deletes skip the bin. Pinned. A file it deletes can still

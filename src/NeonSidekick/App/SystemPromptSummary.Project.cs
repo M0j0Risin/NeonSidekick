@@ -24,7 +24,7 @@ public static partial class SystemPromptSummary
 
     /// <summary>With skills and the project file on and no notes file in the folder. Pinned.</summary>
     public static string NoProjectNotesLine(string folder) =>
-        "No " + ProjectFile.PrimaryFileName + ", " + ProjectFile.SecondaryFileName + " or " + ProjectFile.TertiaryFileName + " in " + folder + ". /project-init drafts one.";
+        "No " + ProjectFile.PrimaryFileName + ", " + ProjectFile.SecondaryFileName + " or " + ProjectFile.TertiaryFileName + " in " + folder + ". /code init drafts one.";
 
     /// <summary>The notes were cut at <see cref="ProjectFile.MaxLength"/>. Pinned.</summary>
     public static string ProjectCutLine(int length) =>

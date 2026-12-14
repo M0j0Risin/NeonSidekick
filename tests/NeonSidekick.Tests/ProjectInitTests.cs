@@ -11,7 +11,7 @@ using NeonSidekick.WebUi;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/project-init</c>'s parts (2026-11-23): <c>present_project_notes</c>' checks and answers, the survey (<see cref="ProjectDigest"/>), the
+/// <c>/code init</c>'s parts (2026-11-23): <c>present_project_notes</c>' checks and answers, the survey (<see cref="ProjectDigest"/>), the
 /// session's turn and reply floor, the secrets' masks, the caption and cost, and the page's form of the Write pane.
 /// </summary>
 public sealed class ProjectInitTests : IDisposable
@@ -187,7 +187,7 @@ public sealed class ProjectInitTests : IDisposable
     {
         Assert.Equal("The user wants changes: " + UntrustedText.Fenced("shorter") + " Revise the draft and call present_project_notes again.", ProjectInitText.ReviseResult("shorter", askUser: true));
         Assert.Equal("The user wants changes but didn't say which. Ask what to change with ask_user, then call present_project_notes again.", ProjectInitText.ReviseResult(null, askUser: true));
-        Assert.Equal("The user wants changes but didn't say which, and can't be asked here. Reply in one line suggesting /project-init <what to change>, and stop.", ProjectInitText.ReviseResult(null, askUser: false));
+        Assert.Equal("The user wants changes but didn't say which, and can't be asked here. Reply in one line suggesting /code init <what to change>, and stop.", ProjectInitText.ReviseResult(null, askUser: false));
     }
 
     [Fact]

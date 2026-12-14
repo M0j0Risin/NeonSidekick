@@ -9,7 +9,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/imagine</c> behind the input line (2026-10-04, the user's report: while it ran, most keys and clicks waited for it): a
+/// <c>/comfy imagine</c> behind the input line (2026-10-04, the user's report: while it ran, most keys and clicks waited for it): a
 /// generation past the grace leaves the line to the user and is drawn at the loop top when it ends, in the order sent; the
 /// strip's double-click cancels it. A looped one stays in the foreground, under the reply's own watch.
 /// </summary>
@@ -69,7 +69,7 @@ public partial class ChatScreenTests
             {
                 case 0:
                     step++;
-                    PushLine(input, "/imagine a cat --seed 5");
+                    PushLine(input, "/comfy imagine a cat --seed 5");
                     StepPastTheGrace(() => Output.Contains(ComfyText.ImagineInBackground, StringComparison.Ordinal));
                     break;
                 case 1 when Output.Contains(ComfyText.ImagineInBackground, StringComparison.Ordinal):
@@ -100,7 +100,7 @@ public partial class ChatScreenTests
         Assert.Equal("hi", first.Text);                                  // sent while the picture was still being made
         Assert.Empty(first.Contents.OfType<DataContent>());
         var second = _chat.Requests[1].Last(m => m.Role == ChatRole.User);
-        Assert.StartsWith("(the user made a picture with /imagine", second.Text);
+        Assert.StartsWith("(the user made a picture with /comfy imagine", second.Text);
         Assert.EndsWith("what did you make?", second.Text);
         Assert.Single(second.Contents.OfType<DataContent>());
         Assert.True(File.Exists(Path.Combine(_settings.ProfileImagesDirectory, "comfy", "pony-5.png")));
@@ -120,12 +120,12 @@ public partial class ChatScreenTests
             {
                 case 0:
                     step++;
-                    PushLine(input, "/imagine a cat --seed 5");
+                    PushLine(input, "/comfy imagine a cat --seed 5");
                     StepPastTheGrace(() => CountOf(Output, ComfyText.ImagineInBackground) >= 1);
                     break;
                 case 1 when CountOf(Output, ComfyText.ImagineInBackground) == 1:
                     step++;
-                    PushLine(input, "/imagine a dog --seed 6");
+                    PushLine(input, "/comfy imagine a dog --seed 6");
                     StepPastTheGrace(() => CountOf(Output, ComfyText.ImagineInBackground) >= 2);
                     break;
                 case 2 when CountOf(Output, ComfyText.ImagineInBackground) == 2:
@@ -170,7 +170,7 @@ public partial class ChatScreenTests
             {
                 case 0:
                     step++;
-                    PushLine(input, "/imagine a cat --seed 5");
+                    PushLine(input, "/comfy imagine a cat --seed 5");
                     StepPastTheGrace(() => Output.Contains(ComfyText.ImagineInBackground, StringComparison.Ordinal));
                     break;
                 case 1 when Output.Contains(ComfyText.ImagineInBackground, StringComparison.Ordinal):
@@ -227,7 +227,7 @@ public partial class ChatScreenTests
             {
                 case 0:
                     step++;
-                    PushLine(input, "/imagine a cat --seed 5");
+                    PushLine(input, "/comfy imagine a cat --seed 5");
                     StepPastTheGrace(() => Output.Contains(ComfyText.ImagineInBackground, StringComparison.Ordinal));
                     break;
                 case 1 when Output.Contains(ComfyText.ImagineInBackground, StringComparison.Ordinal):
@@ -249,7 +249,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// <c>/help</c> typed in a looped <c>/imagine</c>'s wait opens there (the reply's own watch, 2026-10-04; it waited for the
+    /// <c>/help</c> typed in a looped <c>/comfy imagine</c>'s wait opens there (the reply's own watch, 2026-10-04; it waited for the
     /// loop's end until then), the next pass waits for the pane to close, and the ESC that closes it does not stop the loop.
     /// </summary>
     [Fact]
@@ -257,7 +257,7 @@ public partial class ChatScreenTests
     {
         UsePane();
         ComfyServer();
-        var input = LoopScript("/loop 2 30s /imagine a cat --seed 5", "/exit");
+        var input = LoopScript("/loop 2 30s /comfy imagine a cat --seed 5", "/exit");
         using var done = new CancellationTokenSource();
         var help = Task.Run(async () =>
         {

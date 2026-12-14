@@ -26,7 +26,7 @@ Settings in *italics* are in [SETTINGS.md](SETTINGS.md), with their values and d
 * **Headless** leaves some tools out, and refuses anything that would stop to ask you unless `--allow` names it: [Before you start](HEADLESS.md#before-you-start).
 * **Plan mode** ([COMMANDS.md](COMMANDS.md#plan-mode)) keeps the reading tools, `ask_user`, `camera_capture`, the screen tools and `neon_advisor`, and adds `present_plan`. `gitlib_tag`, `gitlib_branch` and `gitlib_stash` stay for listing only. It drops the MCP tools but `mcp_read`, and every tool that changes or starts something (`start_timer`, `open`, `process`, `image_edit`…).
 * **Code audit** ([COMMANDS.md](COMMANDS.md#code-audit)) keeps the file, picture, PDF and git reads, `neon_advisor`, `neon_help`, `get_current_time`, `load_skill`, `recall_memory` and `ask_user`, and adds `present_audit`. The web's reads join under *Plans › Web research*; an advisor in a pass gets the same set.
-* **/project-init** ([COMMANDS.md](COMMANDS.md#project-notes)) keeps `get_working_directory`, `search_files`, `file_info`, `read_file`, the git reads (`gitlib_status`, `gitlib_log`, `gitlib_show`, `gitlib_diff`, `gitlib_blame`) and `ask_user`, and adds `present_project_notes`. Nothing else, not even your memories.
+* **/code init** ([COMMANDS.md](COMMANDS.md#project-notes)) keeps `get_working_directory`, `search_files`, `file_info`, `read_file`, the git reads (`gitlib_status`, `gitlib_log`, `gitlib_show`, `gitlib_diff`, `gitlib_blame`) and `ask_user`, and adds `present_project_notes`. Nothing else, not even your memories.
 * **On a Mac:** what runs there is in [MAC.md](MAC.md#what-works); a group that behaves differently has its own "… on a Mac" section below.
 * **A misnamed argument is answered:** a call with an argument the tool doesn't take runs nothing and is told the likely name. A tool that takes no arguments runs, with a note; an MCP tool is checked only when its schema is closed.
 
@@ -548,7 +548,7 @@ Prefer source_anime; keep rating_safe unless asked.
 * **Space** offers or hides one, `a` / `n` all or none, **Del** deletes one (to the Recycle bin under *File › Delete to Recycle bin*), `c` checks them all against the server.
 * **Enter** opens one: **Edit** (the wizard's summary, over the installed files), **Test**, **Check against the server**, **Duplicate**, **Rename**, **Move** to the other folder, **Open** the JSON or the Markdown.
 * **Edit** changes only what it can change safely: a part it can't (two samplers, a value another node sets) shows why. Only the keys you change are written.
-* **Trigger words:** on the LoRAs page, `t` sets a LoRA's words. They go in front of every prompt for that workflow, `/imagine` and your own prompts too, never twice, and only while the LoRA is in play.
+* **Trigger words:** on the LoRAs page, `t` sets a LoRA's words. They go in front of every prompt for that workflow, `/comfy imagine` and your own prompts too, never twice, and only while the LoRA is in play.
 * **Off:** Space on the LoRAs page leaves a LoRA out of every run, with no trigger words, while the file keeps it, its strength and its words.
 * **Rename and delete** update the offered and Botchat lists of the loaded profile only. Other profiles lose the tick of a renamed global workflow.
 * **The check** marks a workflow `!` when it uses a node or a model the server doesn't list. A custom node may take more, so nothing is unticked.
@@ -556,7 +556,7 @@ Prefer source_anime; keep rating_safe unless asked.
 #### Prompts
 
 - **Describe what you want** and the model writes the prompt in the family's style (below), with its default negative; **give your own** ("use this prompt: …") and it passes it unchanged (`verbatim: true`). Either way, the workflow's LoRA trigger words go in front.
-- **Skip the model:** `/imagine score_9, score_8_up, source_anime, 1girl -- score_4, blurry --seed 42` ([Imagine options](COMMANDS.md#imagine-options)). *ComfyUI › Workflows* limits the choice.
+- **Skip the model:** `/comfy imagine score_9, score_8_up, source_anime, 1girl -- score_4, blurry --seed 42` ([Imagine options](COMMANDS.md#imagine-options)). *ComfyUI › Workflows* limits the choice.
 
 | Family | Prompt style the model writes |
 |---|---|
@@ -581,7 +581,7 @@ Prefer source_anime; keep rating_safe unless asked.
 A workflow can take up to three pictures.
 
 * **A face swap:** install the ReActor node pack, build two `LoadImage` nodes → `ReActorFaceSwap` → `SaveImage`, and **Import** its export. Name the roles in the `.md` (`image: the picture whose face is replaced`, `image2: the face to put in`).
-* Then ask "put my face from [Image #2] on the person in [Image #1]", or `/imagine faceswap --image target.png --image2 face.png`.
+* Then ask "put my face from [Image #2] on the person in [Image #1]", or `/comfy imagine faceswap --image target.png --image2 face.png`.
 * A Qwen-Image-Edit graph needs `{{prompt}}` put in by hand.
 
 #### The ComfyUI tools
@@ -1312,7 +1312,7 @@ Offered only in a [Ralph loop](COMMANDS.md#ralph-loop)'s pass, beside every othe
 
 ### Project notes
 
-Offered only during [`/project-init`](COMMANDS.md#project-notes), at the PC or on the Web UI page.
+Offered only during [`/code init`](COMMANDS.md#project-notes), at the PC or on the Web UI page.
 
 | Tool | Arguments | What it does |
 |---|---|---|

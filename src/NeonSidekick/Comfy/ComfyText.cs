@@ -7,7 +7,7 @@ namespace NeonSidekick.Comfy;
 /// <summary>
 /// The image tools' words (2026-09-24): the result sentences of <c>generate_image</c> (<c>set_splash_image</c>'s moved to
 /// <see cref="Images.ImageText"/> on 2026-10-12, with the tool) and
-/// <c>/imagine</c>, the failures, the <c>/comfy</c> lines and the tool description's parts. Pure; pinned by tests.
+/// <c>/comfy imagine</c>, the failures, the <c>/comfy</c> lines and the tool description's parts. Pure; pinned by tests.
 /// </summary>
 public static class ComfyText
 {
@@ -320,7 +320,7 @@ public static class ComfyText
     /// <summary>
     /// A generation's result, the first line the transcript's one tool line: <c>generated 2 pictures with
     /// pony-txt2img (seed 1234, 1024×1024): comfy\pony-txt2img-1234.png, comfy\pony-txt2img-1235.png — the
-    /// pictures are in the next message</c>; <paramref name="attached"/> false (the <c>/imagine</c> note, or a picture
+    /// pictures are in the next message</c>; <paramref name="attached"/> false (the <c>/comfy imagine</c> note, or a picture
     /// the codecs refused) drops the tail. The prompt follows on its own line, so what was sent is on record, and after it
     /// (2026-09-25, the user's ask) the line of <paramref name="parameters"/> (<see cref="Parameters"/>). Pinned.
     /// </summary>
@@ -374,11 +374,17 @@ public static class ComfyText
         return (lines[0], lines.Skip(1).Where(l => !string.IsNullOrWhiteSpace(l)).ToList());
     }
 
-    /// <summary>The note the conversation gets after <c>/imagine</c> (2026-09-24), so the model knows the picture exists and what made it. Pinned.</summary>
+    /// <summary>The note the conversation gets after <c>/comfy imagine</c> (2026-09-24), so the model knows the picture exists and what made it. Pinned.</summary>
     public static string ImagineNote(string result) => ImagineNotePrefix + result.Replace("\n", "; ", StringComparison.Ordinal) + ")";
 
-    /// <summary>How an <see cref="ImagineNote"/> opens: a restored message led by one carries /imagine's pictures after the user's own (2026-10-10, <c>App.RestoredPictures</c>). Pinned.</summary>
-    public const string ImagineNotePrefix = "(the user made a picture with /imagine; this note is from the app, not typed by the user: ";
+    /// <summary>How an <see cref="ImagineNote"/> opens: a restored message led by one carries <c>/comfy imagine</c>'s pictures after the user's own (2026-10-10, <c>App.RestoredPictures</c>). Pinned.</summary>
+    public const string ImagineNotePrefix = "(the user made a picture with /comfy imagine; this note is from the app, not typed by the user: ";
+
+    /// <summary>
+    /// How an <see cref="ImagineNote"/> opened before 2026-12-14, when the command was <c>/imagine</c>: <c>App.RestoredPictures</c> reads it too, so a
+    /// session saved before then still splits the user's pictures from the made ones on a restore or a rewind. Never written.
+    /// </summary>
+    public const string ImagineNotePrefixBefore20261214 = "(the user made a picture with /imagine; this note is from the app, not typed by the user: ";
 
     /// <summary>The spinner's label while a generation runs (<c>⠹ 🎨 00:12</c>; 2026-09-25, the user's wording — it read <c>Generating with &lt;workflow&gt;…</c>, then <c>ComfyUI:</c>, until later that day: the palette, <see cref="Glyph"/>'s, U+1F3A8, two cells, no variation selector). Since 2026-09-26 the image-to-image one; <see cref="TextToImageLabel"/> is the other. Pinned.</summary>
     public const string GeneratingLabel = "🎨";
@@ -415,22 +421,22 @@ public static class ComfyText
     public const string CancelledByUser = "Error: the user canceled this image generation. Do not generate it again unless the user asks.";
 
     /// <summary>
-    /// <c>/imagine</c>'s notice when its generation outlasts the half-second grace and goes behind the input line (2026-10-04, the
+    /// <c>/comfy imagine</c>'s notice when its generation outlasts the half-second grace and goes behind the input line (2026-10-04, the
     /// user's report: the line was held until it ended), so the missing spinner reads as running, and how to stop it. Led by
     /// <c>✨ imagining</c> since later that day (the user's wording; it read <c>generating behind the input line</c>). Pinned.
     /// </summary>
     public const string ImagineInBackground = "(✨ imagining: the picture shows here when it is done; double-click the 🖼️ / 🎨 on the lower rule to cancel)";
 
-    /// <summary><c>/imagine</c> with both a negative after <c>--</c> and <c>--no-negative</c> (later on 2026-09-24). Pinned.</summary>
+    /// <summary><c>/comfy imagine</c> with both a negative after <c>--</c> and <c>--no-negative</c> (later on 2026-09-24). Pinned.</summary>
     public const string NegativeAndNoNegative = "give a negative after -- or --no-negative, not both";
 
-    /// <summary><c>/imagine</c> with nothing after it. Pinned.</summary>
-    public const string ImagineUsage = "Usage: /imagine [workflow] <prompt> [-- <negative> | --no-negative] [--seed N] [--size WxH] [--steps N] [--cfg X] [--denoise X] [--image <path>] [--image2 <path>] [--image3 <path>]";
+    /// <summary><c>/comfy imagine</c> with nothing after it. Pinned.</summary>
+    public const string ImagineUsage = "Usage: /comfy imagine [workflow] <prompt> [-- <negative> | --no-negative] [--seed N] [--size WxH] [--steps N] [--cfg X] [--denoise X] [--image <path>] [--image2 <path>] [--image3 <path>]";
 
-    /// <summary>A flag <c>/imagine</c> could not read. Pinned.</summary>
+    /// <summary>A flag <c>/comfy imagine</c> could not read. Pinned.</summary>
     public static string BadFlag(string flag, string value) => $"{flag} takes {FlagShape(flag)}, not '{value}'";
 
-    /// <summary>What a flag's value is: <c>/imagine</c>'s error, and its note on the argument list (2026-10-27). Pinned.</summary>
+    /// <summary>What a flag's value is: <c>/comfy imagine</c>'s error, and its note on the argument list (2026-10-27). Pinned.</summary>
     internal static string FlagShape(string flag) => flag switch
     {
         "--size" => "WxH (1024x1024)",
@@ -562,7 +568,7 @@ public static class ComfyText
         return string.Join('\n', lines);
     }
 
-    /// <summary><c>/imagine</c>'s argument-list note for a workflow (later on 2026-09-24): <c>pony · text → image · 1024×1024</c>, then <c> · hidden from the model</c> when it is not offered. Pinned.</summary>
+    /// <summary><c>/comfy imagine</c>'s argument-list note for a workflow (later on 2026-09-24): <c>pony · text → image · 1024×1024</c>, then <c> · hidden from the model</c> when it is not offered. Pinned.</summary>
     public static string CompletionNote(ComfyWorkflow workflow, bool offered)
     {
         ArgumentNullException.ThrowIfNull(workflow);
@@ -603,7 +609,7 @@ public static class ComfyText
         running == 0 && pending == 0 ? "idle"
         : running.ToString(CultureInfo.InvariantCulture) + " running · " + pending.ToString(CultureInfo.InvariantCulture) + " waiting";
 
-    public const string DoctorToolsOff = "off: the model is offered no image tool (/imagine still works)";
+    public const string DoctorToolsOff = "off: the model is offered no image tool (/comfy imagine still works)";
 
     public static string DoctorToolsOn(int offered, int installed) =>
         "on · " + offered.ToString(CultureInfo.InvariantCulture) + " of " + installed.ToString(CultureInfo.InvariantCulture) + (installed == 1 ? " workflow" : " workflows") + " offered";
@@ -645,7 +651,7 @@ public static class ComfyText
     public const string DoctorTryNote = "run one workflow small first, its picture shown";
 
     /// <summary>The line <c>/comfy offered</c> opens with while <c>ComfyUI tools</c> is off. Pinned.</summary>
-    public const string ToolsOffLine = "ComfyUI tools is off on /tools › Apps › ComfyUI: the model is offered no image tool (/imagine still works)";
+    public const string ToolsOffLine = "ComfyUI tools is off on /tools › Apps › ComfyUI: the model is offered no image tool (/comfy imagine still works)";
 
     /// <summary><c>/comfy offered</c> with no workflow installed at all (2026-10-04). Pinned.</summary>
     public const string NoWorkflowInstalled = "no ComfyUI workflow is installed yet: add one under ComfyUI › Workflows on /tools › Apps › ComfyUI";

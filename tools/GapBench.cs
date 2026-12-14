@@ -1,7 +1,7 @@
 #:project ../src/NeonSidekick/NeonSidekick.csproj
 #:property PublishAot=false
 
-// GapBench: runs /plan gaps and /code-audit headless against planted material (tools/gapbench/) and scores what the model found
+// GapBench: runs /plan gaps and /code audit headless against planted material (tools/gapbench/) and scores what the model found
 // (2026-11-17, phase 2 of .notes/plan_gaps_and_code_audit_improvements.md, the small version: almost no real review history yet, so a
 // baseline on planted gaps and bugs answers whether reviews miss things, raise false ones or lose content often enough to improve).
 //
@@ -2096,7 +2096,7 @@ static class Bench
         }
         else
         {
-            script.Add("/code-audit");
+            script.Add("/code audit");
         }
 
         script.Add("/exit");

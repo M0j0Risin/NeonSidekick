@@ -163,7 +163,7 @@ public sealed record GitMergeBaseReport(GitOutcome Outcome, string Detail, strin
 }
 
 /// <summary>
-/// The commit a revision names (2026-11-25, <c>/code-audit commit</c>, <see cref="GitAccess.ResolveCommit"/>): its full sha, so an audit is pinned
+/// The commit a revision names (2026-11-25, <c>/code audit commit</c>, <see cref="GitAccess.ResolveCommit"/>): its full sha, so an audit is pinned
 /// to it and a resume never re-reads <c>HEAD~3</c>; null when refused.
 /// </summary>
 public sealed record GitCommitIdReport(GitOutcome Outcome, string Detail, string? Sha)

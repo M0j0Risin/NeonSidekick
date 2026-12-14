@@ -42,7 +42,7 @@ internal sealed partial class SettingsMenu
     public const string ComfyWizardCheckpointQuestion = "The checkpoint (the model) it loads, from the server's list.";
     public const string ComfyWizardFamilyQuestion = "The model family: it picks the prompt style the model writes in and the defaults below.";
     public const string ComfyWizardScopeQuestion = "Which comfy folder it goes in.";
-    public const string ComfyWizardNameQuestion = "Its name: what the model and /imagine call it (" + ComfyWorkflowFile.NameRule + ").";
+    public const string ComfyWizardNameQuestion = "Its name: what the model and /comfy imagine call it (" + ComfyWorkflowFile.NameRule + ").";
     public const string ComfyWizardClipSkipQuestion = "CLIP skip: Pony Diffusion XL is trained for 2; most other checkpoints want none.";
     public const string ComfyWizardSamplerQuestion = "The sampler.";
     public const string ComfyWizardSchedulerQuestion = "The scheduler.";

@@ -1,6 +1,6 @@
 # GapBench material
 
-Planted test material for `tools/GapBench.cs`, which runs `/plan gaps` and `/code-audit` headless against it and scores
+Planted test material for `tools/GapBench.cs`, which runs `/plan gaps` and `/code audit` headless against it and scores
 what the model found. **Every bug and gap here is on purpose.** Keep this folder out of any audit of this repository.
 
 - `repo/`: "shelf", a small Python lending library. Its tests pass (`python -m unittest discover -s tests -t .`) although

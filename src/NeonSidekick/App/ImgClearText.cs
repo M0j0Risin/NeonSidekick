@@ -5,12 +5,12 @@ using NeonSidekick.UI;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>/imgclear</c>'s words (2026-12-13, the user's ask: one command, one question, the six picture folders' purges at once, favorites kept,
+/// <c>/clear pictures</c>' words (2026-12-13, the user's ask, <c>/imgclear</c> until 2026-12-14: one command, one question, the six picture folders' purges at once, favorites kept,
 /// <c>splash</c> untouched). Pinned; every line fits 119 cells.
 /// </summary>
 public static class ImgClearText
 {
-    public const string Word = "/imgclear";
+    public const string Word = SlashCommands.ClearPicturesWord;
 
     /// <summary>The help line and the completion's note. Pinned.</summary>
     public const string HelpSummary = "clear picture folders, keeping favorites";
@@ -19,10 +19,10 @@ public static class ImgClearText
     public const string Counting = "Counting the picture folders' items";
 
     /// <summary>An argument: the command takes none. Pinned.</summary>
-    public const string Usage = "Usage: /imgclear (it takes no argument; it asks before it clears)";
+    public const string Usage = "Usage: /clear pictures (it takes no argument; it asks before it clears)";
 
     /// <summary>Headless: the question is the interactive app's. Pinned.</summary>
-    public const string NeedsScreen = "/imgclear needs the screen: its question is the interactive app's.";
+    public const string NeedsScreen = "/clear pictures needs the screen: its question is the interactive app's.";
 
     /// <summary>What the folders hold, as the purges count it: files, folders, size.</summary>
     public static string Contents(int files, int folders, long bytes) =>

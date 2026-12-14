@@ -3,7 +3,7 @@ using NeonSidekick.Files;
 namespace NeonSidekick.ProjectInit;
 
 /// <summary>
-/// How <c>/project-init</c> treats the folder's notes (2026-11-23): <see cref="Create"/> a new <c>NEON.md</c> (none there); <see cref="Improve"/>
+/// How <c>/code init</c> treats the folder's notes (2026-11-23): <see cref="Create"/> a new <c>NEON.md</c> (none there); <see cref="Improve"/>
 /// the file in play (a <c>NEON.md</c>, or the <c>AGENTS.md</c>/<c>CLAUDE.md</c> the user chose to update); <see cref="CreateBeside"/> a new
 /// <c>NEON.md</c> beside an <c>AGENTS.md</c> or <c>CLAUDE.md</c>, which it then hides from the prompt.
 /// </summary>
@@ -35,7 +35,7 @@ public enum ProjectInitAnswer
 }
 
 /// <summary>
-/// What <c>/project-init</c> settled before its turn (2026-11-23): the folder (to tell a <c>/cwd</c> before the Write), the file written and
+/// What <c>/code init</c> settled before its turn (2026-11-23): the folder (to tell a <c>/cwd</c> before the Write), the file written and
 /// how, the one it would hide, the digest the directive carries, the focus words, the file in play's length (for the reply floor and the
 /// long-file caption) and whether values in it were masked, whether the repo's root is above the folder, the digest's cut sections (the
 /// <c>--log</c> line) and the model's window in tokens (0 unknown).

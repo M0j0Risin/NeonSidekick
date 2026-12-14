@@ -5,7 +5,7 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.Audits;
 
-/// <summary>What a <c>/code-audit</c> line asks for.</summary>
+/// <summary>What a <c>/code audit</c> line asks for.</summary>
 public enum AuditVerb
 {
     /// <summary>A new audit: the scope, focus, reviewer, count and brief.</summary>
@@ -22,7 +22,7 @@ public enum AuditVerb
 }
 
 /// <summary>
-/// A <c>/code-audit</c> line taken apart (2026-10-18): the verb, a report's name, the reviewer and pass count when named, the scope (a
+/// A <c>/code audit</c> line taken apart (2026-10-18): the verb, a report's name, the reviewer and pass count when named, the scope (a
 /// start's; null for the other verbs), the focus when named (null for the setting's), the brief as typed, or the error that refuses it.
 /// </summary>
 public sealed record AuditArguments(
@@ -36,12 +36,12 @@ public sealed record AuditArguments(
     string? Error = null);
 
 /// <summary>
-/// <c>/code-audit</c>'s grammar (2026-10-18, <see cref="Pdf.PdfCommand"/>'s shape):
+/// <c>/code audit</c>'s grammar (2026-10-18, <see cref="Pdf.PdfCommand"/>'s shape):
 /// <code>
-/// /code-audit [model|advisor|any|confirm] [&lt;passes&gt;] [diff|staged|branch [&lt;base&gt;]|commit &lt;rev&gt;|commit &lt;from&gt;..&lt;to&gt;|&lt;path&gt; ...] [&lt;focus&gt; ...] [--] [&lt;brief&gt;]
-/// /code-audit open [&lt;name&gt;]
-/// /code-audit fix [&lt;name&gt;]
-/// /code-audit resume [&lt;name&gt;] [model|advisor|any|confirm] [&lt;passes&gt;]
+/// /code audit [model|advisor|any|confirm] [&lt;passes&gt;] [diff|staged|branch [&lt;base&gt;]|commit &lt;rev&gt;|commit &lt;from&gt;..&lt;to&gt;|&lt;path&gt; ...] [&lt;focus&gt; ...] [--] [&lt;brief&gt;]
+/// /code audit open [&lt;name&gt;]
+/// /code audit fix [&lt;name&gt;]
+/// /code audit resume [&lt;name&gt;] [model|advisor|any|confirm] [&lt;passes&gt;]
 /// </code>
 /// The line is split as <c>/pdf</c> splits its paths (<see cref="Printing.PrintCommand.Words"/>: blanks, a double-quoted stretch kept whole);
 /// words come in any order; the first word that is none of reviewer, count, scope, path or focus starts the brief, and <c>--</c> makes the

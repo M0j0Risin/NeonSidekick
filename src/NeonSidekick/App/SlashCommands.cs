@@ -65,11 +65,11 @@ public enum SlashCommand
     /// <summary><c>/memory</c>: list what is remembered, Enter offering edit, disable or forget; <c>/memory remember &lt;text&gt;</c> adds one (2026-11-20); <c>/memory read-write|read-only|off</c> sets Memory mode (<c>on|off</c> from 2026-10-03, the user's ask; <c>on</c> gone since 2026-11-20); <c>/memory forget</c> erases every one, after a confirmation (2026-09-22, the user's ask, twice: the wipe was <c>/forget</c>, its own command, until that morning, and <c>/memory copy &lt;profile&gt; [overwrite]</c> was <c>/memcopy</c> (2026-09-17) until later that day; both words are unknown commands now, and the copy itself went on 2026-10-13, <c>/profile push|pull memory</c> since).</summary>
     Memory,
 
-    /// <summary><c>/msgclear</c> (<c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10, the user's rename; the old word is an unknown command now): this profile's message history — the input line's Up/Down recall, stored in <c>sessions.db</c> under <c>Chat › Message history</c> — emptied, stored and in memory, after a confirmation. No argument.</summary>
+    /// <summary><c>/clear history</c> since 2026-12-14 (the user's ask; <c>/msgclear</c> until then, an unknown command now; <c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10, the user's rename; the old word is an unknown command now): this profile's message history — the input line's Up/Down recall, stored in <c>sessions.db</c> under <c>Chat › Message history</c> — emptied, stored and in memory, after a confirmation. No argument.</summary>
     MsgClear,
 
     /// <summary>
-    /// <c>/imgclear</c> (2026-12-13, the user's ask): every picture folder's purge at once (camera, screen, pasted, render, comfy and the Home
+    /// <c>/clear pictures</c> (2026-12-13, the user's ask; <c>/imgclear</c> until 2026-12-14, an unknown command now): every picture folder's purge at once (camera, screen, pasted, render, comfy and the Home
     /// Assistant stills), one count and one question, favorites kept and <c>splash</c> left alone. No argument.
     /// </summary>
     ImgClear,
@@ -227,15 +227,15 @@ public enum SlashCommand
     Plan,
 
     /// <summary>
-    /// <c>/code-audit [model|advisor|any|confirm] [passes] [diff|staged|branch [base]|commit rev|commit from..to|path …] [focus …] [--] [brief]</c> (2026-10-18, the user's idea:
-    /// <c>/plan gaps</c>' engine for code): read-only passes over the tree, a path or the git changes, each reporting through <c>present_audit</c> into
+    /// <c>/code audit [model|advisor|any|confirm] [passes] [diff|staged|branch [base]|commit rev|commit from..to|path …] [focus …] [--] [brief]</c> (2026-10-18, the user's idea:
+    /// <c>/plan gaps</c>' engine for code; <c>/code-audit</c> until 2026-12-14): read-only passes over the tree, a path or the git changes, each reporting through <c>present_audit</c> into
     /// <c>.neon/audits/&lt;name&gt;.md</c>, until enough passes in a row find nothing new; <c>open</c>, <c>fix</c> and <c>resume</c> work on a kept report.
     /// Waits for the idle line under a reply; refused under a running <c>/botchat</c> (but <c>open</c>).
     /// </summary>
     CodeAudit,
 
     /// <summary>
-    /// <c>/project-init [focus …]</c> (2026-11-23, the user's ask: Claude Code's <c>/init</c>, named by the user's call of 2026-11-22): a survey of the
+    /// <c>/code init [focus …]</c> (2026-11-23, the user's ask: Claude Code's <c>/init</c>, named by the user's call of 2026-11-22; <c>/project-init</c> until 2026-12-14): a survey of the
     /// working folder and one read-only turn, in a new conversation, that drafts its <c>NEON.md</c> (or improves the notes in play) and shows it
     /// on the Write pane through <c>present_project_notes</c>; nothing is written until Write. Interactive only; waits for the idle line under a reply.
     /// </summary>
@@ -309,7 +309,7 @@ public enum SlashCommand
     View,
 
 
-    /// <summary><c>/imagine [workflow] &lt;prompt&gt; [-- &lt;negative&gt;] [--seed N] …</c> (2026-09-24, the user's ask): the prompt sent to ComfyUI exactly as typed — no model in between — the picture drawn in the transcript and saved under the working directory, and handed to the model with the next message.</summary>
+    /// <summary><c>/comfy imagine [workflow] &lt;prompt&gt; [-- &lt;negative&gt;] [--seed N] …</c> (2026-09-24, the user's ask; <c>/imagine</c> until 2026-12-14): the prompt sent to ComfyUI exactly as typed — no model in between — the picture drawn in the transcript and saved under the working directory, and handed to the model with the next message.</summary>
     Imagine,
 
     /// <summary><c>/comfy</c> (2026-09-24): the ComfyUI server's status, the workflows found and the folders they go in; <c>/comfy edit json|markdown &lt;workflow&gt;</c> (later still that day, the user's ask) opens a workflow's <c>.json</c> or <c>.md</c> in the editor, its argument list completing the verb, the kind and the names; <c>/comfy offered</c> (2026-10-04) lists the offered workflows, and since 2026-12-12 opens the workflow manager (<i>Tools › Apps › ComfyUI › Workflows</i>, the user's ask), the list kept for the Web UI and without the pane.</summary>
@@ -562,14 +562,13 @@ public static class SlashCommands
             new("/claude", "ask Claude Code from the chat"),
             new(Camera.CameraText.Word, Camera.CameraText.HelpSummary),
             new(NeonSidekick.Screen.ScreenText.Word, NeonSidekick.Screen.ScreenText.HelpSummary),
-            new("/clear", "start over and clear the screen"),
+            new("/clear", "start over, or clear history or pictures"),   // "start over and clear the screen" until 2026-12-14 (/msgclear and /imgclear folded in)
             new(RewindText.Word, RewindText.HelpSummary),
             new(UndoText.Word, UndoText.HelpSummary),
             new("/cmd", "run a shell line yourself"),
-            new("/code", "open a folder or file in VS Code"),
-            new(Audits.AuditText.Word, Audits.AuditText.HelpSummary),
+            new("/code", "open in VS Code, audit or draft NEON.md"),   // "open a folder or file in VS Code" until 2026-12-14 (/code-audit and /project-init folded in)
             new("/collapse", "fold every item in the transcript"),
-            new("/comfy", "manage ComfyUI and its workflows"),
+            new("/comfy", "make pictures and manage ComfyUI"),   // "manage ComfyUI and its workflows" until 2026-12-14 (/imagine folded in)
             new(CustomCommands.CustomCommandText.Word, CustomCommands.CustomCommandText.HelpSummary),   // 2026-10-30, the custom commands plan
             new("/compact", "shrink the conversation's context"),
             new("/copy", "copy exchanges to the clipboard"),
@@ -594,8 +593,6 @@ public static class SlashCommands
             new("/header", HeaderToggle.HelpSummary),
             new("/help", "show commands and keys or look things up"),
             new("/hf", "search and browse Hugging Face models"),   // 2026-12-05
-            new("/imagine", "make a picture on ComfyUI"),
-            new(ImgClearText.Word, ImgClearText.HelpSummary),   // 2026-12-13
             new("/keycheck", "check which key chords are held"),
             new("/learn", "write or improve a skill"),
             new("/log", "show the diagnostic log"),
@@ -603,7 +600,6 @@ public static class SlashCommands
             new("/mcp", "manage MCP servers and their tools"),
             new("/memory", "manage the model's memory"),
             new("/model", "pick or set the model"),
-            new("/msgclear", "clear the profile's message history"),
             new("/new", "start over, keeping the screen"),
             new("/open", "open a file in its default app"),
             new("/delete", "delete a file or folder, after a yes"),
@@ -617,7 +613,6 @@ public static class SlashCommands
             new("/print", "print a file or the last reply"),
             new("/private", "a conversation that isn't saved"),
             new("/profile", "switch or manage profiles"),
-            new(ProjectInit.ProjectInitText.Word, ProjectInit.ProjectInitText.HelpSummary),
             new("/prompts", "prompts to send"),
             new(Favorites.FavoritesCommand.Word, "favorite pictures: sort, attach, view"),   // 2026-11-29
             new("/queue", "manage the queued messages"),
@@ -656,13 +651,13 @@ public static class SlashCommands
     /// <summary>
     /// The commands on <c>/help</c>'s <see cref="BasicTabTitle"/> tab (2026-09-27, the user's list): the everyday ones, so the
     /// first tab is a short list (it fit without scrolling until 2026-10-03, when <c>/about</c>, <c>/explore</c>, <c>/perfbar</c>,
-    /// <c>/stt</c>, <c>/toolbar</c>, <c>/tts</c> and <c>/wake</c> came over from the advanced tab, the user's pick; <c>/wake</c> folded into <c>/stt</c> on 2026-10-09; <c>/msgclear</c> came over on 2026-10-10 and <c>/avatar</c> on 2026-10-11, the user's picks; <c>/prompts</c> on 2026-10-13, offered in its review and kept; <c>/mark</c> and <c>/theme</c> on 2026-10-25, the user's pick; <c>/undo</c> beside <c>/rewind</c> on 2026-10-28, the user's pick; <c>/commands</c> on 2026-10-30, the custom commands plan; <c>/usage</c> on 2026-11-07, the user's pick, once it showed what the model is sent; <c>/remember</c> left on 2026-11-20, folded into <c>/memory</c>; <c>/ask</c> on 2026-11-29, the user's pick). Every other command (<c>/log</c> among them) is on
+    /// <c>/stt</c>, <c>/toolbar</c>, <c>/tts</c> and <c>/wake</c> came over from the advanced tab, the user's pick; <c>/wake</c> folded into <c>/stt</c> on 2026-10-09; <c>/msgclear</c> came over on 2026-10-10 and <c>/avatar</c> on 2026-10-11, the user's picks; <c>/prompts</c> on 2026-10-13, offered in its review and kept; <c>/mark</c> and <c>/theme</c> on 2026-10-25, the user's pick; <c>/undo</c> beside <c>/rewind</c> on 2026-10-28, the user's pick; <c>/commands</c> on 2026-10-30, the custom commands plan; <c>/usage</c> on 2026-11-07, the user's pick, once it showed what the model is sent; <c>/remember</c> left on 2026-11-20, folded into <c>/memory</c>; <c>/ask</c> on 2026-11-29, the user's pick; <c>/msgclear</c> left on 2026-12-14, <c>/clear history</c> since). Every other command (<c>/log</c> among them) is on
     /// <see cref="AdvancedTabTitle"/>. Only the pane is split: <see cref="HelpText"/>, <see cref="Completions"/> and
     /// <see cref="LabelWidth"/> stay the one A-to-Z list. Pinned.
     /// </summary>
     public static readonly IReadOnlySet<string> BasicCommands = new HashSet<string>(StringComparer.Ordinal)
     {
-        "/about", "/ask", "/avatar", "/clear", "/compact", "/copy", "/cwd", "/draft", "/exit", "/code", "/explore", "/help", "/mark", "/memory", "/model", "/msgclear", "/new", "/perfbar", "/profile",
+        "/about", "/ask", "/avatar", "/clear", "/compact", "/copy", "/cwd", "/draft", "/exit", "/code", "/explore", "/help", "/mark", "/memory", "/model", "/new", "/perfbar", "/profile",
         "/prompts", "/private", "/commands", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/shell", "/skills", "/stt", "/terminal", "/theme", "/toolbar",
         "/tools", "/tree", "/tts", "/undo", "/usage",
     };
@@ -746,7 +741,7 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/imgclear", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/downloads", "/terminal", "/code", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitors", "/midi", "/camera", "/screen", "/youtube", "/hf", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/downloads", "/terminal", "/code", "/shortcut", "/log", "/process", "/view", "/video", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitors", "/midi", "/camera", "/screen", "/youtube", "/hf", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
@@ -813,8 +808,6 @@ public static class SlashCommands
             "/memory" => SlashCommand.Memory,
             "/keycheck" => SlashCommand.KeyCheck,
             "/cmd" => SlashCommand.Cmd,
-            "/msgclear" => SlashCommand.MsgClear,
-            "/imgclear" => SlashCommand.ImgClear,
             "/usage" => SlashCommand.Usage,
             "/perfbar" => SlashCommand.Perf,
             "/homebar" => SlashCommand.HomeBar,
@@ -838,7 +831,6 @@ public static class SlashCommands
             "/code" => SlashCommand.Code,
             "/shortcut" => SlashCommand.Shortcut,
             "/view" => SlashCommand.View,
-            "/imagine" => SlashCommand.Imagine,
             "/comfy" => SlashCommand.Comfy,
             "/ha" => SlashCommand.HomeAssistant,
             "/docker" => SlashCommand.Docker,
@@ -867,8 +859,6 @@ public static class SlashCommands
             "/draft" => SlashCommand.Draft,
             "/loop" => SlashCommand.Loop,
             "/plan" => SlashCommand.Plan,
-            "/code-audit" => SlashCommand.CodeAudit,
-            "/project-init" => SlashCommand.ProjectInit,
             "/botchat" => SlashCommand.BotChat,
             "/claude" => SlashCommand.Claude,
             "/advisor" => SlashCommand.Advisor,
@@ -890,11 +880,12 @@ public static class SlashCommands
             _ => SlashCommand.Unknown,
         };
 
-        // /usage sessions is /sessions (2026-12-04, the user's ask: the picker a /usage tab, /sessions its shortcut), every form: read so here, once,
-        // every reader of the parse (the dispatch, the mid-turn policy, the Web UI's verdicts, headless) takes one for the other with no code of its own.
-        if (command == SlashCommand.Usage && FirstWord(args, out string sessionArgs) is { } word && string.Equals(word, UsageSessionsWord, StringComparison.OrdinalIgnoreCase))
+        // A command's first word that makes the line another command's (SubCommands): read so here, once, every reader of the parse (the dispatch,
+        // the mid-turn policy, the Web UI's verdicts, headless, /loop's inner line) takes one for the other with no code of its own.
+        if (args.Length > 0 && SubCommand(command, args, out string subArgs) is { } target)
         {
-            return (SlashCommand.Session, sessionArgs);
+            command = target;
+            args = subArgs;
         }
 
         if (command is not SlashCommand.Unknown && !TakesArgument(command) && args.Length > 0)
@@ -905,8 +896,63 @@ public static class SlashCommands
         return (command, args);
     }
 
-    /// <summary>The word after <c>/usage</c> that makes the line a <c>/sessions</c> one (2026-12-04, <see cref="UsageText.SessionsWord"/>).</summary>
-    private const string UsageSessionsWord = UsageText.SessionsWord;
+    /// <summary>
+    /// The commands that live under another's word (one table, the whole word only, case-blind): <c>/usage sessions</c> is <c>/sessions</c>
+    /// (2026-12-04, the user's ask: the picker a <c>/usage</c> tab, <c>/sessions</c> its shortcut); and since 2026-12-14 (the user's asks, the old
+    /// words unknown commands now) <c>/code audit</c> (<c>/code audit</c> until then), <c>/code init</c> (<c>/code init</c>), <c>/comfy imagine</c>
+    /// (<c>/comfy imagine</c>), <c>/clear history</c> (<c>/clear history</c>) and <c>/clear pictures</c> (<c>/clear pictures</c>). The rest of the line is the
+    /// command's argument, judged by <see cref="TakesArgument"/> as its own word's was: <c>/clear history now</c> is <see cref="SlashCommand.Overloaded"/>.
+    /// A folder named <c>audit</c> or <c>init</c> opens as <c>/code ./audit</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<(SlashCommand Parent, string Word, SlashCommand Command)> SubCommands =
+    [
+        (SlashCommand.Usage, UsageText.SessionsWord, SlashCommand.Session),
+        (SlashCommand.Code, Audits.AuditText.SubWord, SlashCommand.CodeAudit),
+        (SlashCommand.Code, ProjectInit.ProjectInitText.SubWord, SlashCommand.ProjectInit),
+        (SlashCommand.Comfy, ComfyImagineSubWord, SlashCommand.Imagine),
+        (SlashCommand.Clear, ClearHistorySubWord, SlashCommand.MsgClear),
+        (SlashCommand.Clear, ClearPicturesSubWord, SlashCommand.ImgClear),
+    ];
+
+    /// <summary>The <see cref="SubCommands"/> row <paramref name="command"/>'s argument <paramref name="args"/> starts with, its rest in <paramref name="rest"/>; null for none.</summary>
+    public static SlashCommand? SubCommand(SlashCommand command, string args, out string rest)
+    {
+        string word = FirstWord(args, out rest);
+        foreach (var (parent, subWord, target) in SubCommands)
+        {
+            if (command == parent && string.Equals(word, subWord, StringComparison.OrdinalIgnoreCase))
+            {
+                return target;
+            }
+        }
+
+        rest = args;
+        return null;
+    }
+
+    /// <summary>The word after <c>/comfy</c> that makes the line a picture's (2026-12-14, <c>/imagine</c> until then). Pinned.</summary>
+    public const string ComfyImagineSubWord = "imagine";
+
+    /// <summary><c>/comfy imagine</c> (2026-12-14, the user's ask).</summary>
+    public const string ComfyImagineWord = "/comfy " + ComfyImagineSubWord;
+
+    /// <summary>The word after <c>/clear</c> that empties the message history (2026-12-14, <c>/msgclear</c> until then). Pinned.</summary>
+    public const string ClearHistorySubWord = "history";
+
+    /// <summary>The word after <c>/clear</c> that empties the picture folders (2026-12-14, <c>/imgclear</c> until then). Pinned.</summary>
+    public const string ClearPicturesSubWord = "pictures";
+
+    /// <summary><c>/clear history</c> (2026-12-14, the user's ask).</summary>
+    public const string ClearHistoryWord = "/clear " + ClearHistorySubWord;
+
+    /// <summary><c>/clear pictures</c> (2026-12-14, the user's ask).</summary>
+    public const string ClearPicturesWord = "/clear " + ClearPicturesSubWord;
+
+    /// <summary>
+    /// What <c>/clear</c> with any other word says (2026-12-14, once it took <c>history</c> and <c>pictures</c>), in place of
+    /// <see cref="ChatScreen.NoArgumentError"/>'s "takes no argument". Pinned.
+    /// </summary>
+    public const string ClearUsageError = "Usage: /clear [history|pictures]; alone it starts a new conversation";
 
     /// <summary>
     /// <see cref="Parse(string)"/> with the custom commands (2026-10-30): an <see cref="SlashCommand.Unknown"/> whose word

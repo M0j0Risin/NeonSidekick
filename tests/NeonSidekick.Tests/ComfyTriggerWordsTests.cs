@@ -12,7 +12,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// A LoRA's trigger words (2026-11-26, the user's ask): kept per LoRA in the sidecar (<c>lora.&lt;name&gt;</c>), the ones in play put in front
-/// of every prompt, <c>/imagine</c> and verbatim ones too, never twice. Made-up names only.
+/// of every prompt, <c>/comfy imagine</c> and verbatim ones too, never twice. Made-up names only.
 /// </summary>
 public sealed class ComfyTriggerWordsTests : IDisposable
 {
