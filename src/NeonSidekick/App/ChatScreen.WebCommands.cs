@@ -524,6 +524,7 @@ internal sealed partial class ChatScreen
             Ad: AdChoices,
             Monitor: argText => MonitorChoices(argText).Where(c => Monitors.MonitorText.PageRuns(c.Text)).ToList(),   // 2026-11-30: only what the page runs
             Shell: ShellPageChoices,   // 2026-12-03 (the review's #63): only the reports the page runs
+            ComfyTry: false,   // 2026-12-13: the page refuses /comfy doctor --try (a picture made on the PC)
             Audits: () => audits,
             AuditCommits: () => commits,
             PlanState: PlanCompletionNow(web: true),   // 2026-10-20: only the /plan verbs that run, and no edit (the page refuses it)

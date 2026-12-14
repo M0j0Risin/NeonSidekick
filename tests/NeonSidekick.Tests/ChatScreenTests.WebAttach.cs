@@ -14,7 +14,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// Pictures and PDFs from the phone on the screen (2026-11-16, plan lucid-roaming-lantern #39): a held upload sent with a line reaches the turn
-/// (a picture as an image part, a PDF with its text), saved once under <i>Pasted images folder</i> as <c>phone-…</c> without its GPS, its
+/// (a picture as an image part, a PDF with its text), saved once under the <c>pasted</c> folder as <c>phone-…</c> without its GPS, its
 /// orientation kept; the model's text names the saved file, the › row and the page's feed read the bare label; a folder that refuses the write
 /// sends the picture all the same and leaves a PDF off, the page told in its own words with no PC path; a withdrawn line gives its chip back and
 /// its resend saves no second file; a PDF the send-time check refuses goes back to the page's draft with its chip.

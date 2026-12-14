@@ -22,7 +22,7 @@ public partial class ChatScreenTests
         var bin = new FakeRecycleBin();
         _recycleBin = bin;
         TwoPhotos(HomeStillsDir);
-        string other = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultCameraOutputFolder, "keep.jpg");
+        string other = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.CameraFolderName, "keep.jpg");
         Directory.CreateDirectory(Path.GetDirectoryName(other)!);
         File.WriteAllText(other, "stays");
         PushLine("/ha stills purge");

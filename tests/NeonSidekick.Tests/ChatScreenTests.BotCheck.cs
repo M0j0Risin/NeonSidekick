@@ -201,7 +201,7 @@ public partial class ChatScreenTests
 
         Assert.Equal([BrowserClear.History], _browserWindow.Clears);
         Assert.Contains(BotCheckText.ClearedHistory, output);
-        Assert.DoesNotContain(BotCheckText.ClearAllQuestion, output);
+        Assert.DoesNotContain(BotCheckText.ClearAllQuestion.Split('\n')[0], output);
     }
 
     /// <summary><c>/browser clear all</c> asks first at the idle line: a yes clears everything, a no keeps it.</summary>
@@ -221,7 +221,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(BotCheckText.ClearAllQuestion, output);
+        foreach (string line in BotCheckText.ClearAllQuestion.Split('\n'))   // a title and a caption on the pane since 2026-12-13
+            Assert.Contains(line, output);
         if (yes)
         {
             Assert.Equal([BrowserClear.All], _browserWindow.Clears);
@@ -249,7 +250,7 @@ public partial class ChatScreenTests
         Assert.Equal(2, output.Split(BotCheckText.ClearUsage).Length - 1);
         Assert.Contains(BotCheckText.ClearFailed(BrowserText.ClearDuringCheck), output);
         Assert.Equal([BrowserClear.History], _browserWindow.Clears);
-        Assert.Equal("Usage: /browser clear history|all — history clears the pages the Browser window visited; all also clears its cookies and sign-ins", BotCheckText.ClearUsage);
+        Assert.Equal("Usage: /browser clear history|all — history clears the pages the Browser window visited; all clears the history, all cookies and all site data", BotCheckText.ClearUsage);
         Assert.Equal("The Browser window was not cleared: x.", BotCheckText.ClearFailed("x"));
     }
 

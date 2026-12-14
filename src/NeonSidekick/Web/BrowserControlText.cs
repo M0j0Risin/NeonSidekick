@@ -15,6 +15,9 @@ public static class BrowserControlText
     /// </summary>
     public const string PageMarker = "Browser window · ";
 
+    /// <summary>Why the <c>browser_*</c> tools aren't offered on a system with no Browser window to drive (2026-12-13): the Offered tab's note. Pinned.</summary>
+    public const string NoWindowHere = "no Browser window here";
+
     /// <summary>What an older page answer is cut to after its first line (Item #4).</summary>
     public const string Superseded = "(the page as it was then; a later browser result shows it now)";
 

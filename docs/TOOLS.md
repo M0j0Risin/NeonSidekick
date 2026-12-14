@@ -9,7 +9,7 @@ Settings in *italics* are in [SETTINGS.md](SETTINGS.md), with their values and d
 ## Contents
 
 - [Where tools are offered](#where-tools-are-offered)
-- [Core](#core): [Web](#web), [Shell](#shell), [Clock](#clock), [Timers](#timers), [Skills](#skills), [Sessions](#sessions), [Ask](#ask), [Help](#help)
+- [Core](#core): [Shell](#shell), [Web](#web), [Skills](#skills), [Commands](#commands), [Sessions](#sessions), [Ask](#ask), [Help](#help), [Clock](#clock), [Timers](#timers)
 - [Files](#files): [File](#file), [Image](#image), [Video](#video), [UNC shares and outside folders](#unc-shares-and-outside-folders), [Git](#git)
 - [Apps](#apps): [Docker](#docker), [ComfyUI](#comfyui), [YouTube](#youtube), [Obsidian](#obsidian), [Hugging Face](#hugging-face)
 - [Admin](#admin): [Network](#network), [Event logs](#event-logs), [Services](#services), [Scheduled tasks](#scheduled-tasks), [Active Directory](#active-directory)
@@ -31,6 +31,48 @@ Settings in *italics* are in [SETTINGS.md](SETTINGS.md), with their values and d
 * **A misnamed argument is answered:** a call with an argument the tool doesn't take runs nothing and is told the likely name. A tool that takes no arguments runs, with a note; an MCP tool is checked only when its schema is closed.
 
 ## Core
+
+### Shell
+
+Under *Shell policy*. Commands run in the working directory, guarded by *Shell policy* and *Shell › Police* ([Shell guards](SETTINGS.md#shell-guards)).
+
+* `/cmd` runs your own line through the same guards, limits and isolation ([Your own shell line](COMMANDS.md#your-own-shell-line)); for an uncontained shell, use `/terminal`.
+* `/shell doctor` shows which tools run isolated and how to fix one that doesn't; `/shell check <line>` shows what a line would meet ([Shell commands](COMMANDS.md#shell-commands)).
+* Commands run hidden, with colors, pagers and input off; a line over 8,192 characters is cut.
+* A command that times out, or that you stop with Esc, stops with everything it started. A program it opens (`code .`) stays open until the app closes, even after a crash (on a Mac a crash leaves it).
+* Background commands stop when the app closes, even after a crash; `/process` lists them, and foreground ones while they run, which it can stop or move to the background ([process window](INTERFACE.md#the-process-window)).
+* **On a Mac,** a daemon a command starts can slip away, and a command that asks at the terminal (a `sudo` password) fails at once.
+* **Limits:** on Windows each command and everything it starts may hold at most 1,024 processes and 75% of the PC's memory. A command that reaches one goes on; its result says which limit it hit.
+* **Admin rights:** commands never run elevated, even when the app is. For an elevated prompt use `/terminal` (Ctrl+Alt+.). The app's own admin tools are unaffected.
+* **Exit codes:** a PowerShell line's exit code is its last program's.
+* **The watch** (*Shell › Police* `detective`, Windows only, not the default): also reads the programs a command starts and stops it when one breaks the police's rules. A tripwire that may miss a short-lived program, never a guarantee.
+* **What only isolation holds:** a program Windows starts for a command (a UAC prompt's Yes, Task Scheduler, WMI, Explorer) runs outside the limits and the watch. Elevation requests and WMI process starts are on the starter forbidden list.
+* **Isolation** (*Shell › Isolation*, off by default): a command can write only in the working directory and reach no local server or Docker; results say `isolated` ([Shell isolation](SETTINGS.md#shell-isolation)). It covers the app's shell tools on any server, not MCP servers. While it's on, [`/claude`](COMMANDS.md#claude-code-from-the-chat) skips the project's settings and `.mcp.json`, and your MCP servers too.
+* **Secrets stay out:** an isolated command starts without any variable whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CONNECTION` or `CREDENTIAL`, and without the SSH or gpg agent. `gh`, `npm publish` or an HTTPS push that needs one runs with isolation off; `/shell env` lists them.
+* **What fails isolated on Windows:** opening a URL or file in its app (`start`, `Start-Process`, `explorer`), refused before it runs, since Windows would show an error box and wait; cmd's `dir`, `vol` and `tree` (they read the drive's root), `ping`, WMI cmdlets such as `Test-NetConnection` and `Get-CimInstance`, and Git Bash with its tools. PowerShell's `Get-ChildItem` lists folders, and `curl.exe` tests a connection. A Store-installed pwsh can't run isolated, so isolated commands use Windows PowerShell 5.1.
+* **"Not recognized" isolated:** when an isolated command fails because a program you have installed is out of isolation's reach, its result says where the program is and how to open it up.
+* **PowerShell isolated** on Windows may show the working directory as `Work:\` (`Convert-Path .` gives its real path). `Remove-Item`, `Move-Item` and `Rename-Item` need that real path there; a failed one's result says how.
+* **Git isolated** works in a working directory just under a drive's root (`D:\project`), not deeper inside your user folder (the default one included): it checks every folder above. It gets only your name, email, global ignore file, line endings and default branch from your git settings, and `git config --global` changes made there don't last.
+* **Node isolated** on Windows: Node can't read the drive's root, so isolated commands get `--preserve-symlinks --preserve-symlinks-main` added to `NODE_OPTIONS`. A pnpm or `npm link` layout may resolve wrong.
+* **Package caches:** isolated commands get their own .NET, NuGet, npm and pip caches, one set per working directory, kept until `/shell isolation purge` or the profile's delete. On Windows `%APPDATA%` is an empty folder too, so private feeds don't apply.
+* **Python isolated** on Windows: `tempfile` and pip's wheel installs work through a small startup file put first on `PYTHONPATH` (recent Pythons lock a new temp folder to your account and administrators); your own `sitecustomize` still runs. `python -I` skips it.
+* **pip source builds** isolated: pip's build step drops `PYTHONPATH`, so a package with no wheel for your Python can fail to build there (setuptools ones do); `pip install --no-build-isolation` builds it.
+* **A program an administrator installed outside Program Files** (such as `C:\Git`), or inside it with its own permissions (such as Node.js): you can't add its folder until an administrator opens it to isolated commands once, with `icacls "C:\Git" /grant "*S-1-15-2-1:(OI)(CI)RX"` in an elevated terminal. That lets every app container read and run it, as most of Program Files does.
+* **Isolation changes permissions:** it adds its own entry on every file in the working directory, and takes it out when turned off or the folder moves. Background commands keep running across a `/cwd` and can reach both folders until they end.
+* **On a Mac,** isolation is a sandbox profile that blocks writes outside the working directory, the credential folders, the app's home, local servers, Docker, `open` and AppleScript, but leaves your other files readable ([MAC.md](MAC.md#shell-isolation)).
+* **Headless,** under `ask` only allow-listed commands run, and a run that refused one exits with code 3; `--yolo` allows all ([HEADLESS.md](HEADLESS.md)).
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `run_command` | `command, shell?, workdir?, timeout?, background?, notify?` | Runs a command in `powershell` (default), `cmd` or `bash`; on a Mac `zsh` (default), `bash` or `powershell`. `background` (or a long timeout) returns a `proc_…` id; `notify` tells you when it exits. |
+| `execute_code` | `language, code, timeout?` | Runs a one-off `python` (`python3` on a Mac), `node` or `powershell` script; a Python script imports the working folder's modules. It asks like `run_command`; allowing it for the session covers that language, never always ([headless: `--allow code`](HEADLESS.md#flags-in-headless-runs)). |
+| `process` | `action, session_id?, data?, timeout?, until?, offset?, limit?` | Up to 16 background commands (and the last 64 finished), by id prefix: `list`, `poll`, `log` (last 5,000 lines), `wait` (`until` a line holds a text), `kill`, `write` / `submit`, `close`. |
+
+* **The shell police also refuses** any line, script or `process` write naming `.git`, `.neon`, `.claude`, `.agents/skills`, a `.mcp.json`, the project file (while [its jurisdiction](SETTINGS.md#shell) has it), the app's home or the install folder, moving or copying a folder onto `.agents`, or a script run before it exists. It reads the text, not what runs.
+* **A `git` command** is held only to the install folder, since the rest is git's own business.
+* **Deleting or moving a folder** that holds the install or the home is refused too, from any working folder. A wildcard counts for a move or a recursive delete, so `rm -rf *` is refused there and `rm -f *` isn't.
+* **A word that resolves into an install folder**, from where the command runs, is refused for `.update`, `update-manifest.json`, a wildcard, a new `.dll`, `.dylib` or `.exe`, or a name that exists there. A home kept inside the folder keeps the home's rules.
+* **A `cmd` line with an unclosed quote** always asks, whatever the allow list holds.
 
 ### Web
 
@@ -95,68 +137,6 @@ Under *Web › Browser open* `browser-control`, the model reads and uses the pag
 * **Your clicks** in the window meanwhile change the page under the model; it lists the page again.
 * **The page's text** goes to the model's server, as any tool result does.
 
-### Shell
-
-Under *Shell policy*. Commands run in the working directory, guarded by *Shell policy* and *Shell › Police* ([Shell guards](SETTINGS.md#shell-guards)).
-
-* `/cmd` runs your own line through the same guards, limits and isolation ([Your own shell line](COMMANDS.md#your-own-shell-line)); for an uncontained shell, use `/terminal`.
-* `/shell doctor` shows which tools run isolated and how to fix one that doesn't; `/shell check <line>` shows what a line would meet ([Shell commands](COMMANDS.md#shell-commands)).
-* Commands run hidden, with colors, pagers and input off; a line over 8,192 characters is cut.
-* A command that times out, or that you stop with Esc, stops with everything it started. A program it opens (`code .`) stays open until the app closes, even after a crash (on a Mac a crash leaves it).
-* Background commands stop when the app closes, even after a crash; `/process` lists them, and foreground ones while they run, which it can stop or move to the background ([process window](INTERFACE.md#the-process-window)).
-* **On a Mac,** a daemon a command starts can slip away, and a command that asks at the terminal (a `sudo` password) fails at once.
-* **Limits:** on Windows each command and everything it starts may hold at most 1,024 processes and 75% of the PC's memory. A command that reaches one goes on; its result says which limit it hit.
-* **Admin rights:** commands never run elevated, even when the app is. For an elevated prompt use `/terminal` (Ctrl+.). The app's own admin tools are unaffected.
-* **Exit codes:** a PowerShell line's exit code is its last program's.
-* **The watch** (*Shell › Police* `detective`, Windows only, not the default): also reads the programs a command starts and stops it when one breaks the police's rules. A tripwire that may miss a short-lived program, never a guarantee.
-* **What only isolation holds:** a program Windows starts for a command (a UAC prompt's Yes, Task Scheduler, WMI, Explorer) runs outside the limits and the watch. Elevation requests and WMI process starts are on the starter forbidden list.
-* **Isolation** (*Shell › Isolation*, off by default): a command can write only in the working directory and reach no local server or Docker; results say `isolated` ([Shell isolation](SETTINGS.md#shell-isolation)). It covers the app's shell tools on any server, not MCP servers. While it's on, [`/claude`](COMMANDS.md#claude-code-from-the-chat) skips the project's settings and `.mcp.json`, and your MCP servers too.
-* **Secrets stay out:** an isolated command starts without any variable whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CONNECTION` or `CREDENTIAL`, and without the SSH or gpg agent. `gh`, `npm publish` or an HTTPS push that needs one runs with isolation off; `/shell env` lists them.
-* **What fails isolated on Windows:** opening a URL or file in its app (`start`, `Start-Process`, `explorer`), refused before it runs, since Windows would show an error box and wait; cmd's `dir`, `vol` and `tree` (they read the drive's root), `ping`, WMI cmdlets such as `Test-NetConnection` and `Get-CimInstance`, and Git Bash with its tools. PowerShell's `Get-ChildItem` lists folders, and `curl.exe` tests a connection. A Store-installed pwsh can't run isolated, so isolated commands use Windows PowerShell 5.1.
-* **"Not recognized" isolated:** when an isolated command fails because a program you have installed is out of isolation's reach, its result says where the program is and how to open it up.
-* **PowerShell isolated** on Windows may show the working directory as `Work:\` (`Convert-Path .` gives its real path). `Remove-Item`, `Move-Item` and `Rename-Item` need that real path there; a failed one's result says how.
-* **Git isolated** works in a working directory just under a drive's root (`D:\project`), not deeper inside your user folder (the default one included): it checks every folder above. It gets only your name, email, global ignore file, line endings and default branch from your git settings, and `git config --global` changes made there don't last.
-* **Node isolated** on Windows: Node can't read the drive's root, so isolated commands get `--preserve-symlinks --preserve-symlinks-main` added to `NODE_OPTIONS`. A pnpm or `npm link` layout may resolve wrong.
-* **Package caches:** isolated commands get their own .NET, NuGet, npm and pip caches, one set per working directory, kept until `/shell isolation purge` or the profile's delete. On Windows `%APPDATA%` is an empty folder too, so private feeds don't apply.
-* **Python isolated** on Windows: `tempfile` and pip's wheel installs work through a small startup file put first on `PYTHONPATH` (recent Pythons lock a new temp folder to your account and administrators); your own `sitecustomize` still runs. `python -I` skips it.
-* **pip source builds** isolated: pip's build step drops `PYTHONPATH`, so a package with no wheel for your Python can fail to build there (setuptools ones do); `pip install --no-build-isolation` builds it.
-* **A program an administrator installed outside Program Files** (such as `C:\Git`), or inside it with its own permissions (such as Node.js): you can't add its folder until an administrator opens it to isolated commands once, with `icacls "C:\Git" /grant "*S-1-15-2-1:(OI)(CI)RX"` in an elevated terminal. That lets every app container read and run it, as most of Program Files does.
-* **Isolation changes permissions:** it adds its own entry on every file in the working directory, and takes it out when turned off or the folder moves. Background commands keep running across a `/cwd` and can reach both folders until they end.
-* **On a Mac,** isolation is a sandbox profile that blocks writes outside the working directory, the credential folders, the app's home, local servers, Docker, `open` and AppleScript, but leaves your other files readable ([MAC.md](MAC.md#shell-isolation)).
-* **Headless,** under `ask` only allow-listed commands run, and a run that refused one exits with code 3; `--yolo` allows all ([HEADLESS.md](HEADLESS.md)).
-
-| Tool | Arguments | What it does |
-|---|---|---|
-| `run_command` | `command, shell?, workdir?, timeout?, background?, notify?` | Runs a command in `powershell` (default), `cmd` or `bash`; on a Mac `zsh` (default), `bash` or `powershell`. `background` (or a long timeout) returns a `proc_…` id; `notify` tells you when it exits. |
-| `execute_code` | `language, code, timeout?` | Runs a one-off `python` (`python3` on a Mac), `node` or `powershell` script; a Python script imports the working folder's modules. It asks like `run_command`; allowing it for the session covers that language, never always ([headless: `--allow code`](HEADLESS.md#flags-in-headless-runs)). |
-| `process` | `action, session_id?, data?, timeout?, until?, offset?, limit?` | Up to 16 background commands (and the last 64 finished), by id prefix: `list`, `poll`, `log` (last 5,000 lines), `wait` (`until` a line holds a text), `kill`, `write` / `submit`, `close`. |
-
-* **The shell police also refuses** any line, script or `process` write naming `.git`, `.neon`, `.claude`, `.agents/skills`, a `.mcp.json`, the project file (while [its jurisdiction](SETTINGS.md#shell) has it), the app's home or the install folder, moving or copying a folder onto `.agents`, or a script run before it exists. It reads the text, not what runs.
-* **A `git` command** is held only to the install folder, since the rest is git's own business.
-* **Deleting or moving a folder** that holds the install or the home is refused too, from any working folder. A wildcard counts for a move or a recursive delete, so `rm -rf *` is refused there and `rm -f *` isn't.
-* **A word that resolves into an install folder**, from where the command runs, is refused for `.update`, `update-manifest.json`, a wildcard, a new `.dll`, `.dylib` or `.exe`, or a name that exists there. A home kept inside the folder keeps the home's rules.
-* **A `cmd` line with an unclosed quote** always asks, whatever the allow list holds.
-
-### Clock
-
-Under *Clock tools* (on by default).
-
-| Tool | Arguments | What it does |
-|---|---|---|
-| `get_current_time` | `zone?` | The date, time, weekday and time zone, here or in an IANA zone. Called at the start of every conversation while *Clock tools* is on. |
-| `shift_date` | `date, days?, weeks?, months?, years?` | Moves a date by days, weeks, months or years and gives its weekday. |
-| `date_difference` | `from, to` | The days between two dates (negative when the second is earlier), plus years, months and days for longer gaps. |
-
-### Timers
-
-Under *Timer tools* (off by default); not offered headless. A timer going off rings *Timer tone*, whoever started it. The model can't start a stopwatch (`/timer stopwatch` is yours), but `list_timers` and `stop_timer` include them.
-
-| Tool | Arguments | What it does |
-|---|---|---|
-| `start_timer` | `name?, hours?, minutes?, seconds?` | Starts a named countdown that alerts you when it ends; several can run at once. |
-| `stop_timer` | `name` | Stops a running timer or stopwatch, or silences one that has gone off. |
-| `list_timers` | — | Every running timer and its time left (with the prompt it sends, if any), and every stopwatch and its time so far. |
-
 ### Skills
 
 Under *Agent skills*.
@@ -209,6 +189,26 @@ Under *Help tools* (on by default).
 | `neon_help` | `query?, kind?` | The app's own manual, narrowed by `kind` (`any`, `command`, `setting`, `pane`, `keys`, `tool`, `interface`, `startup`, `files`). It says whether a tool or switch it names is on now, and reads no other setting. |
 
 * `/help <words>` asks the model to use it; `/help <your command>` shows that command's card.
+
+### Clock
+
+Under *Clock tools* (on by default).
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `get_current_time` | `zone?` | The date, time, weekday and time zone, here or in an IANA zone. Called at the start of every conversation while *Clock tools* is on. |
+| `shift_date` | `date, days?, weeks?, months?, years?` | Moves a date by days, weeks, months or years and gives its weekday. |
+| `date_difference` | `from, to` | The days between two dates (negative when the second is earlier), plus years, months and days for longer gaps. |
+
+### Timers
+
+Under *Timer tools* (off by default); not offered headless. A timer going off rings *Timer tone*, whoever started it. The model can't start a stopwatch (`/timer stopwatch` is yours), but `list_timers` and `stop_timer` include them.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `start_timer` | `name?, hours?, minutes?, seconds?` | Starts a named countdown that alerts you when it ends; several can run at once. |
+| `stop_timer` | `name` | Stops a running timer or stopwatch, or silences one that has gone off. |
+| `list_timers` | — | Every running timer and its time left (with the prompt it sends, if any), and every stopwatch and its time so far. |
 
 ## Files
 
@@ -352,7 +352,7 @@ The render tools draw in a headless Edge, Chrome or Brave (or the one *Web › B
 
 * **Safe by design:** the model's SVG and HTML run no script and fetch nothing; the browser has no network. Mermaid, shipped inside the app, runs in its strict mode, so web icons (`fa:`) don't draw.
 * **Pictures in a page** come only from the working directory (`<img src="photo.jpg">`) or, by full path, the profile's `images` folder. Any not found or over the size budget are named in the answer.
-* **Output:** `diagram-<date>-<time>.png` (or `picture-`, `chart-`, `collage-…jpg`) in *Render output folder* ([SETTINGS](SETTINGS.md#image)); the answer gives its full path. Like camera photos, they stay off the Files tab and a private conversation deletes them. `/undo` takes it back, a favorite among them too (it then shows as missing).
+* **Output:** `diagram-<date>-<time>.png` (or `picture-`, `chart-`, `collage-…jpg`) in the profile's `images\render` folder; the answer gives its full path. Like camera photos, they stay off the Files tab and a private conversation deletes them. `/undo` takes it back, a favorite among them too (it then shows as missing).
 * **Using them:** copy, `print_file`, `convert_to_pdf` and `convert_to_docx` take a saved picture by its full path; copy doesn't in a private conversation.
 * **Limits:** at most 4,096 pixels a side (a taller or wider page is cut, and the answer says so); a chart takes 1,000 rows and 12 series, a pie 12 slices (the rest as Other).
 * **Collages** skip a file that isn't a picture, can't be read or is too large, and say why. A folder of more than 48 gives its first 48 in name order.
@@ -497,6 +497,7 @@ The same tools work over the engine's socket (Docker Desktop, OrbStack, Colima o
 ### ComfyUI
 
 Under *ComfyUI tools*. `generate_image` runs **your own ComfyUI › Workflows** on your server (*ComfyUI › URL*) and shows the pictures to the model.
+When a workflow isn't offered or doesn't work, `/comfy doctor` checks the server and each workflow ([Shell commands](COMMANDS.md#shell-commands)).
 
 #### Adding a workflow
 
@@ -587,7 +588,7 @@ A workflow can take up to three pictures.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `generate_image` | `prompt?, workflow?, negative?, negative_extra?, verbatim?, width?, height?, seed?, steps?, cfg?, denoise?, image?, image2?, image3?, count?` | Runs a workflow, saving 1 to *ComfyUI › Max images per call* pictures in *ComfyUI › Output folder* under the profile's `images` folder; they follow in the next message. |
+| `generate_image` | `prompt?, workflow?, negative?, negative_extra?, verbatim?, width?, height?, seed?, steps?, cfg?, denoise?, image?, image2?, image3?, count?` | Runs a workflow, saving 1 to *ComfyUI › Max images per call* pictures in the profile's `images\comfy` folder; they follow in the next message. |
 
 * `image` is a working-directory path, a saved picture's full path, or a pasted `[Image #N]`. A refused run names the node and input at fault (a missing checkpoint, a bad value).
 
@@ -1154,7 +1155,7 @@ Under *Camera tool*. Not offered headless, or when the embedded model can't see 
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `camera_capture` | `prompt` | Shows the model's request ("Hold the label up"), then waits for you to take the photo or allow it (*Camera › Shutter*). Saved in *Camera › Output folder* under the profile's `images` folder. |
+| `camera_capture` | `prompt` | Shows the model's request ("Hold the label up"), then waits for you to take the photo or allow it (*Camera › Shutter*). Saved in the profile's `images\camera` folder. |
 
 * A declined photo isn't asked for again that turn. See also [Camera](COMMANDS.md#camera).
 
@@ -1164,7 +1165,7 @@ Under *Screen tools*. Not offered headless, or when the embedded model can't see
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `screen_capture` | `target?, prompt` | Captures a monitor, every monitor or a window ([Screen capture](COMMANDS.md#screen-capture)), asking first per *Screen › Policy*. Saved in *Screen › Output folder* under the profile's `images` folder. |
+| `screen_capture` | `target?, prompt` | Captures a monitor, every monitor or a window ([Screen capture](COMMANDS.md#screen-capture)), asking first per *Screen › Policy*. Saved in the profile's `images\screen` folder. |
 | `screen_list` | — | The monitors and windows with their targets; titles and sizes only. |
 
 * A denied capture isn't asked for again that turn.

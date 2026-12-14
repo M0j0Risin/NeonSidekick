@@ -15,7 +15,7 @@ namespace NeonSidekick.Tests;
 /// </summary>
 public partial class ChatScreenTests
 {
-    private string CameraImagesDir => Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultCameraOutputFolder);
+    private string CameraImagesDir => Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.CameraFolderName);
 
     private void TwoPhotos(string dir)
     {
@@ -52,7 +52,7 @@ public partial class ChatScreenTests
         _settings.Update(d => d.TtsOutput = false);
         var bin = new FakeRecycleBin();
         _recycleBin = bin;
-        string dir = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultRenderOutputFolder);
+        string dir = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.RenderFolderName);
         TwoPhotos(dir);
         PushLine("/render purge");
         PickYes();
@@ -65,7 +65,6 @@ public partial class ChatScreenTests
         Assert.True(Directory.Exists(dir));
         Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
         Assert.Contains(ChatScreen.PurgedToBinNotice(dir, 2, 1, 8), output);
-        Assert.Equal("Render output folder", ChatScreen.RenderFolderLabel);
     }
 
     [Fact]
@@ -121,7 +120,7 @@ public partial class ChatScreenTests
         _settings.Update(d => d.TtsOutput = false);
         var bin = new FakeRecycleBin { ProbeAnswer = new RecycleResult(RecycleOutcome.NoBin) };
         _recycleBin = bin;
-        string dir = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultScreenOutputFolder);
+        string dir = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.ScreenFolderName);
         TwoPhotos(dir);
         PushLine("/screen purge");   // no screen capture in the fixture: the folder alone
         PickYes();
@@ -182,7 +181,7 @@ public partial class ChatScreenTests
         _settings.Update(d => d.TtsOutput = false);
         var bin = new FakeRecycleBin();
         _recycleBin = bin;
-        string dir = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultPastedImagesFolder);
+        string dir = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.PastedFolderName);
         TwoPhotos(dir);
         File.WriteAllText(Path.Combine(dir, "c.jpg"), "9");
         StepsWhenIdle(
@@ -241,21 +240,6 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task PastedPurge_AnEmptySetting_IsTheImagesFolder_AndRefused()
-    {
-        _settings.Update(d => { d.TtsOutput = false; d.PastedImagesFolder = ""; });
-        Directory.CreateDirectory(_settings.ProfileImagesDirectory);
-        File.WriteAllText(Path.Combine(_settings.ProfileImagesDirectory, "keep.png"), "stays");
-        PushLine("/pasted purge");
-        PushLine("/exit");
-
-        string output = await RunAsync();
-
-        Assert.Contains("  ✗ " + ChatScreen.PurgeHereError(ChatScreen.PastedFolderLabel), output);
-        Assert.True(File.Exists(Path.Combine(_settings.ProfileImagesDirectory, "keep.png")));
-    }
-
-    [Fact]
     public async Task SplashPurge_AMissingFolder_IsNothingIn_WithoutAsking()
     {
         _settings.Update(d => d.TtsOutput = false);
@@ -299,8 +283,8 @@ public partial class ChatScreenTests
         var browsed = new List<string>();
         _openViewer = viewed.Add;
         _openThumbs = (folder, _) => browsed.Add(folder);
-        string pasted = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultPastedImagesFolder);
-        string render = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultRenderOutputFolder);
+        string pasted = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.PastedFolderName);
+        string render = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.RenderFolderName);
         PushLine("/splash view");
         PushLine("/pasted thumbs");
         PushLine("/render view");

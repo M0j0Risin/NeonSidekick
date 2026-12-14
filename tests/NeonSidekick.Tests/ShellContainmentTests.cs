@@ -49,6 +49,19 @@ public sealed class ShellContainmentTests : IDisposable
     private static AppSettingsData Settings(bool isolation = false, bool watch = false, bool police = true) =>
         new() { ShellIsolation = isolation, ShellPoliceWatch = watch, ShellPolice = police, ShellPoliceForbiddenStrings = ["canary"] };
 
+    /// <summary>
+    /// Whether a run that starts now stays quiet about the grants (2026-12-13, the user's ask): only isolation on with Windows' containers,
+    /// which grant entries on the user's files; never a Mac's Seatbelt, a system with no backend, or isolation off.
+    /// </summary>
+    [Fact]
+    public void GrantsHere_OnlyWindowsIsolationOn_WithItsBackend()
+    {
+        Assert.True(ShellContainment.GrantsHere(Settings(isolation: true), Host(windows: true)));
+        Assert.False(ShellContainment.GrantsHere(Settings(isolation: false), Host(windows: true)));
+        Assert.False(ShellContainment.GrantsHere(Settings(isolation: true), Host(windows: false)));
+        Assert.False(ShellContainment.GrantsHere(Settings(isolation: true), Host(windows: true, backends: ShellBackends.None)));
+    }
+
     [Fact]
     public void IsolationOff_HasTheLimitsOnWindows_AndNoBackend()
     {

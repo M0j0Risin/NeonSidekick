@@ -5342,12 +5342,12 @@ public partial class ScreenPaneTests : IDisposable
         Assert.Equal("Type a message or /help fo…", ScreenPane.PlaceholderRow(Ghost, Tail, 0, 30, emojiButton: false));    // the narrow cut, as today
     }
 
-    /// <summary>The pool: /help's Basic list less the lead's five and /exit, A to Z (33 commands).</summary>
+    /// <summary>The pool: /help's Basic list less the lead's five and /exit, A to Z (34 commands since /code joined it, 2026-12-13).</summary>
     [Fact]
     public void ThePlaceholderPool_IsTheBasicListLessTheLeadAndExit()
     {
         var pool = NeonSidekick.App.ChatScreen.PlaceholderPool;
-        Assert.Equal(33, pool.Count);
+        Assert.Equal(34, pool.Count);
         Assert.Equal(pool.Order(StringComparer.Ordinal), pool);
         foreach (string lead in new[] { "/help", "/settings", "/tools", "/usage", "/about" })
         {

@@ -69,31 +69,8 @@ internal sealed partial class SettingsMenu
         string? failure = null;
         var (done, _) = await ComfyBusyAsync(ComfyCheckingLabel, async token =>
         {
-            using var gate = new SemaphoreSlim(ComfyCheck.Parallel);
-            var reads = wanted.Select(async nodeClass =>
-            {
-                await gate.WaitAsync(token).ConfigureAwait(false);
-                try
-                {
-                    var (info, error) = await client.ObjectInfoAsync(nodeClass, token).ConfigureAwait(false);
-                    lock (_comfyInfo)
-                    {
-                        if (info is not null)
-                        {
-                            _comfyInfo[nodeClass] = info;
-                        }
-                        else
-                        {
-                            failure ??= error;
-                        }
-                    }
-                }
-                finally
-                {
-                    gate.Release();
-                }
-            }).ToList();
-            await Task.WhenAll(reads).ConfigureAwait(false);
+            // The shared read since 2026-12-13 (/comfy doctor's too): what it read stays in _comfyInfo on a cancel.
+            (_, failure) = await ComfyServerCheck.ReadClassesAsync(client, wanted, _comfyInfo, token).ConfigureAwait(false);
             return true;
         }, cancellationToken).ConfigureAwait(false);
 

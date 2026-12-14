@@ -12,7 +12,7 @@ namespace NeonSidekick.Llm.Tools;
 /// What <c>render_picture</c>, <c>render_chart</c> and <c>render_collage</c> share (2026-11-16, plan sharded-hugging-puppy #9): the picture's
 /// width, scale, ground and style read and held to their ranges, the draw through <see cref="PictureRendering"/>, and the save — the kind and
 /// the local time it was drawn (<c>diagram-20261128-143012.png</c>, then <c>-2</c> within the same second; 2026-11-28, the a9235f1e review's
-/// #13: <c>diagram.png</c>, <c>diagram-2.png</c>… until then) in the profile's images folder under <c>Render output folder</c> (<c>render</c>), never over
+/// #13: <c>diagram.png</c>, <c>diagram-2.png</c>… until then) in the profile's images folder under <c>render</c> folder (<c>render</c>), never over
 /// anything, off the Files tab and told to a private conversation by the images folder's own hook, as the camera's photos are (2026-11-27, the
 /// user's ask: no <c>to</c> or <c>overwrite</c> since; the working directory's top until then, and still its <c>render</c> folder where a
 /// tool has no images folder). The answer names the file's full path, which the picture tools take. The answer is always the picture fitted for the model beside the line
@@ -42,7 +42,7 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
 
     private readonly TimeProvider _time;
 
-    /// <param name="effective">The settings, read at each save for <c>Render output folder</c>; null reads its default.</param>
+    /// <param name="effective">The settings, read at each save for <c>render</c> folder; null reads its default.</param>
     /// <param name="time">The clock a saved picture's name is stamped from (2026-11-28, #13); null is the system's.</param>
     protected RenderTool(WorkingDirectory files, WorkingDirectory? images, PictureRendering rendering, Func<Settings.AppSettingsData>? effective = null, TimeProvider? time = null) : base(files, images)
     {
@@ -56,8 +56,8 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
     /// <summary>Where the pictures are saved: the images folder, else the working directory.</summary>
     protected WorkingDirectory SaveRoot => Images ?? Files;
 
-    /// <summary>The <c>Render output folder</c> setting as a folder under <see cref="SaveRoot"/> (<c>.</c> for its top), read now.</summary>
-    protected string RenderFolder => Camera.CameraCapture.OutputFolder(_effective?.Invoke().RenderOutputFolder ?? Settings.AppSettingsData.DefaultRenderOutputFolder);
+    /// <summary>The <c>render</c> folder setting as a folder under <see cref="SaveRoot"/> (<c>.</c> for its top), read now.</summary>
+    protected string RenderFolder => Camera.CameraCapture.OutputFolder(Settings.AppSettingsData.RenderFolderName);
 
     public int MaxArgumentChars => MaxChars;
 

@@ -96,14 +96,14 @@ public static class BotCheckText
     public const string ClearAllWord = "all";
 
     /// <summary>A <c>/browser clear</c> without <c>history</c> or <c>all</c>. Pinned.</summary>
-    public const string ClearUsage = "Usage: /browser clear history|all — history clears the pages the Browser window visited; all also clears its cookies and sign-ins";
+    public const string ClearUsage = "Usage: /browser clear history|all — history clears the pages the Browser window visited; all clears the history, all cookies and all site data";
 
     /// <summary>The question before <c>/browser clear all</c>: sign-ins go. Pinned.</summary>
-    public const string ClearAllQuestion = "Clear everything the Browser window keeps for this profile — history, cookies and sign-ins? Your links stay.";
+    public const string ClearAllQuestion = "Clear the Browser window's history, all cookies and all site data?\nIt signs you out of every site there. Your links stay.";
 
     /// <summary>The notices after a clear. Pinned.</summary>
-    public const string ClearedHistory = "Cleared the Browser window's history.";
-    public const string ClearedAll = "Cleared everything the Browser window kept: history, cookies and sign-ins. Your links stay.";
+    public const string ClearedHistory = "Cleared the pages the Browser window visited.";
+    public const string ClearedAll = "Cleared the Browser window's history, all cookies and all site data. Your links stay.";
 
     /// <summary>A clear that could not be done, with why. Pinned.</summary>
     public static string ClearFailed(string why) => "The Browser window was not cleared: " + why + ".";

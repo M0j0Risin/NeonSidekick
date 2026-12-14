@@ -79,8 +79,8 @@ public partial class ChatScreenTests
         // picture attached after a restart (this run never saw it taken) is marked by its folder.
         string images = _settings.ProfileImagesDirectory;
         string still = Path.Combine(images, NeonSidekick.HomeAssistant.HaCamera.FolderName, "porch-20261027-120000.jpg");
-        string photo = Path.Combine(images, Settings.AppSettingsData.DefaultCameraOutputFolder, "photo.jpg");
-        string shot = Path.Combine(images, Settings.AppSettingsData.DefaultScreenOutputFolder, "shot.jpg");
+        string photo = Path.Combine(images, Settings.AppSettingsData.CameraFolderName, "photo.jpg");
+        string shot = Path.Combine(images, Settings.AppSettingsData.ScreenFolderName, "shot.jpg");
         string other = Path.Combine(images, "comfy", "art.png");
         foreach (string file in new[] { still, photo, shot, other })
         {

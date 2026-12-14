@@ -637,7 +637,7 @@ public sealed class ComfyTests : IDisposable
     public async Task GenerateImage_APastedPicturesLabel_UploadsItsOriginal_UnderItsFilesName_AndSaysWhere()
     {
         // A paste as the input (later still on 2026-09-24, the user's ask): [Image #1] is the paste at full size. Since 2026-10-09 the
-        // screen saves a clipboard picture (the Pasted images folder) and hands its path along: nothing is written here, the upload
+        // screen saves a clipboard picture (the profile's pasted folder) and hands its path along: nothing is written here, the upload
         // carries the file's name and the result says where it lives. Asked at every use.
         Workflow("restyle", Img2Img);
         ServeOnePicture();
@@ -984,7 +984,7 @@ public sealed class ComfyTests : IDisposable
         _settings.ComfyWorkflowsOffered = [];
         Assert.Equal(ComfyText.NoneOffered, (string?)await tool.InvokeAsync(Args(("prompt", "x"))));
         Assert.False(ChatScreen.ComfyOffered(_settings, _studio));
-        Assert.Contains("  pony-txt2img · pony · text → image · 1024×1024 · {{cfg}} {{height}} {{negative}} {{prompt}} {{seed}} {{steps}} {{width}} · hidden", ComfyText.StatusLines(_studio.Catalog.Workflows, [], [], true, []));
+        Assert.Contains(ComfyDoctor.Build(ComfyDoctorTests.Facts(_studio.Catalog.Workflows, []), copyGlyphs: false).Lines, l => l.Plain.StartsWith("  ✓ 2 hidden workflows ", StringComparison.Ordinal));   // /comfy doctor folds them (2026-12-13)
         Assert.Equal("pony · text → image · 1024×1024 · hidden from the model", ComfyText.CompletionNote(_studio.Catalog.Workflows[1], offered: false));
     }
 

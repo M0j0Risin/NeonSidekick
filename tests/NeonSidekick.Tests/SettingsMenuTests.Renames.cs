@@ -68,8 +68,8 @@ public partial class SettingsMenuTests
         var file = MenuFields(ToolsText.FileMenuTitle).ToList();
         Assert.Equal([SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode],
             file.Skip(file.IndexOf(SettingsField.FileBrowserMode)).Take(4));
-        Assert.Equal(["Editing", "Folders", "Outside apps"], MenuSections(ToolsText.ImageMenuTitle).Select(s => s.Title));
-        Assert.Equal(SettingsField.PastedImagesFolder, MenuSections(ToolsText.ImageMenuTitle)[1].First);   // Edit output ends Editing
+        Assert.Equal(["Editing", "Outside apps"], MenuSections(ToolsText.ImageMenuTitle).Select(s => s.Title));   // Folders went 2026-12-13 (fixed picture folders)
+        Assert.Equal(SettingsField.ImageEditor, MenuSections(ToolsText.ImageMenuTitle)[1].First);   // Edit output ends Editing
         Assert.Equal(["Access", "Searches"], MenuSections(ToolsText.EventLogTabTitle).Select(s => s.Title));
         Assert.Equal(["Access"], MenuSections(ToolsText.ServicesMenuTitle).Select(s => s.Title));
         Assert.Equal(["Access"], MenuSections(ToolsText.TasksMenuTitle).Select(s => s.Title));

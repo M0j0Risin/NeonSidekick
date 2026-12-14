@@ -372,8 +372,6 @@ public enum SettingsField
     /// <summary>Typed: seconds one generation may take, 10 to 3600 (<see cref="Settings.AppSettingsData.ComfyTimeoutSeconds"/>). The ComfyUI tab's third row (2026-09-24); no reconnect.</summary>
     ComfyTimeoutSeconds,
 
-    /// <summary>Typed: the folder under the working directory the pictures are saved in (<see cref="Settings.AppSettingsData.ComfyOutputFolder"/>). The ComfyUI tab's last row (2026-09-24); no reconnect.</summary>
-    ComfyOutputFolder,
 
     /// <summary>A checklist: which installed ComfyUI workflows the model is offered (<see cref="Settings.AppSettingsData.ComfyWorkflowsOffered"/>). The ComfyUI tab's third row (later on 2026-09-24); no reconnect (read at each call). Last in the enum, as every newcomer.</summary>
     ComfyWorkflowsOffered,
@@ -778,8 +776,6 @@ public enum SettingsField
     /// <summary>A toggle: whether the <c>/botchat</c> bots see the user's camera (<see cref="Settings.AppSettingsData.BotChatCamera"/>). The Botchat tab's last row (2026-10-02); no reconnect (read at the chat's start). Last in the enum, as every newcomer.</summary>
     BotChatCamera,
 
-    /// <summary>Typed: the folder under the working directory the camera's photos are saved in (<see cref="Settings.AppSettingsData.CameraOutputFolder"/>). The Camera tab (2026-10-02), the ComfyUI output folder's shape; no reconnect. Last in the enum, as every newcomer.</summary>
-    CameraOutputFolder,
 
     /// <summary>A toggle (the <c>Themed background</c> row): whether the terminal's page wears the theme's background (<see cref="Settings.AppSettingsData.ThemedBackground"/>). The Chat tab, under <see cref="Theme"/> (2026-10-03, the user's ask, name and place); no reconnect (read on every frame). Last in the enum, as every newcomer.</summary>
     ThemedBackground,
@@ -835,8 +831,6 @@ public enum SettingsField
     /// <summary>A toggle: whether the viewer opens on each screenshot (<see cref="Settings.AppSettingsData.ScreenPreview"/>). The Screen tab (2026-10-04).</summary>
     ScreenPreview,
 
-    /// <summary>Typed: the folder under the working directory the screenshots are saved in (<see cref="Settings.AppSettingsData.ScreenOutputFolder"/>). The Screen tab (2026-10-04), the Camera output folder's shape.</summary>
-    ScreenOutputFolder,
 
     /// <summary>A toggle: whether a stored session keeps the screenshots (<see cref="Settings.AppSettingsData.ScreenKeepInSessions"/>). The Screen tab's last row (2026-10-04).</summary>
     ScreenKeepInSessions,
@@ -942,8 +936,6 @@ public enum SettingsField
     /// <summary>Typed: the language a search favours, empty for none (<see cref="Settings.AppSettingsData.YouTubeLanguage"/>). The YouTube tab's last row (2026-10-08); no reconnect.</summary>
     YouTubeLanguage,
 
-    /// <summary>Typed: the folder under the profile's images folder a clipboard picture is saved in when its message is sent (<see cref="Settings.AppSettingsData.PastedImagesFolder"/>). The Files tab's last row (2026-10-09), the Image menu's since 2026-10-10; the Camera output folder's rule; no reconnect. Last in the enum, as every newcomer.</summary>
-    PastedImagesFolder,
 
     /// <summary>Whether a turn offers the picture tools, view_image, image_info and image_edit, and the render tools with a browser found (2026-11-16) (<see cref="Settings.AppSettingsData.ImageTools"/>): their own group since 2026-10-10 (the user's ask; on File tools until then), the Image menu's first row on <c>/tools</c> › Files; a toggle, no reconnect (read at each turn). Last in the enum until <see cref="Advisors"/>.</summary>
     ImageTools,
@@ -1348,12 +1340,6 @@ public enum SettingsField
     /// </summary>
     AskRepeatGuard,
 
-    /// <summary>
-    /// Typed: the folder under the profile's images folder the render tools save into (<see cref="Settings.AppSettingsData.RenderOutputFolder"/>,
-    /// 2026-11-27, the user's ask). <c>/tools</c> › Image, under Folders after <see cref="PastedImagesFolder"/>; the Camera output folder's rule;
-    /// read at each save, no reconnect.
-    /// </summary>
-    RenderOutputFolder,
 
     /// <summary>
     /// A toggle: whether this profile reads the global custom commands, <c>&lt;home&gt;\commands</c> (<see cref="Settings.AppSettingsData.GlobalCommands"/>,
@@ -1489,9 +1475,15 @@ public enum SettingsField
     /// <summary>
     /// A toggle over <see cref="Settings.AppSettingsData.ToolsDisabled"/> (2026-12-13, the user's pick: <c>command_editor</c>, on by default), the
     /// <see cref="SkillEditor"/> row's twin under it: on while <c>command_editor</c> isn't switched off there; no property of its own. Unlike Skill
-    /// editor it doesn't need Agent skills. Last in the enum, as every newcomer.
+    /// editor it doesn't need Agent skills.
     /// </summary>
     CommandEditor,
+
+    /// <summary>
+    /// Typed: the program <c>/code</c> opens a folder or file with, or empty for VS Code (<see cref="Settings.AppSettingsData.CodeEditor"/>,
+    /// 2026-12-13, the user's ask), under <see cref="DraftEditor"/> in the File tab's Outside apps. Last in the enum, as every newcomer.
+    /// </summary>
+    CodeEditor,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -2170,12 +2162,12 @@ internal sealed partial class SettingsMenu
         [SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices],
         [SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes],
         [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
-        [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor],
-        [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder, SettingsField.RenderOutputFolder, SettingsField.ImageEditor],
+        [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor, SettingsField.CodeEditor],
+        [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.ImageEditor],
         [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncStarMention],
         [SettingsField.PrintTools, SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize, SettingsField.PdfEngine],
-        [SettingsField.CameraTools, SettingsField.CameraShutter, SettingsField.CameraPreview, SettingsField.CameraDevice, SettingsField.CameraResolution, SettingsField.CameraOutputFolder, SettingsField.CameraKeepInSessions, SettingsField.CameraWatchSeconds, SettingsField.CameraWatchThreshold, SettingsField.CameraWatchUnprompted, SettingsField.CameraWatchMinGapSeconds],
-        [SettingsField.ScreenTools, SettingsField.ScreenAsk, SettingsField.ScreenPreview, SettingsField.ScreenOutputFolder, SettingsField.ScreenKeepInSessions],
+        [SettingsField.CameraTools, SettingsField.CameraShutter, SettingsField.CameraPreview, SettingsField.CameraKeepInSessions, SettingsField.CameraDevice, SettingsField.CameraResolution, SettingsField.CameraWatchSeconds, SettingsField.CameraWatchThreshold, SettingsField.CameraWatchUnprompted, SettingsField.CameraWatchMinGapSeconds],
+        [SettingsField.ScreenTools, SettingsField.ScreenAsk, SettingsField.ScreenPreview, SettingsField.ScreenKeepInSessions],
         [SettingsField.ObsidianTools, SettingsField.ObsidianVault, SettingsField.ObsidianAllowDelete],
         [SettingsField.SqlTools, SettingsField.SqlMode, SettingsField.SqlStatementsAllowed, SettingsField.SqlConnectionsOffered, SettingsField.SqlPercentMention, SettingsField.SqlQueryMaxRows, SettingsField.SqlQueryTimeoutSeconds, SettingsField.QueryResultMaxChars],
         [SettingsField.MySqlTools, SettingsField.MySqlMode, SettingsField.MySqlStatementsAllowed, SettingsField.MySqlConnectionsOffered, SettingsField.MySqlPercentMention, SettingsField.MySqlQueryMaxRows, SettingsField.MySqlQueryTimeoutSeconds],
@@ -2184,7 +2176,7 @@ internal sealed partial class SettingsMenu
         [SettingsField.OracleTools, SettingsField.OracleMode, SettingsField.OracleStatementsAllowed, SettingsField.OracleConnectionsOffered, SettingsField.OraclePercentMention, SettingsField.OracleQueryMaxRows, SettingsField.OracleQueryTimeoutSeconds],
         [SettingsField.DockerTools, SettingsField.DockerWrites, SettingsField.DockerEnginePipe],
         [SettingsField.HomeAssistantTools, SettingsField.HomeAssistantUrl, SettingsField.HomeAssistantToken, SettingsField.HomeAssistantTest, SettingsField.HomeAssistantActionPolicy, SettingsField.HomeAssistantAssistAgent, SettingsField.HomeAssistantTimeoutSeconds],
-        [SettingsField.ComfyTools, SettingsField.ComfyUrl, SettingsField.ComfyTest, SettingsField.ComfyWorkflowsOffered, SettingsField.ComfyCaretMention, SettingsField.ComfyTimeoutSeconds, SettingsField.ComfyMaxPicturesPerCall, SettingsField.ComfyReinforceNegatives, SettingsField.ComfyShowPrompts, SettingsField.ComfyPictureStrip, SettingsField.ComfyOutputFolder],
+        [SettingsField.ComfyTools, SettingsField.ComfyUrl, SettingsField.ComfyTest, SettingsField.ComfyWorkflowsOffered, SettingsField.ComfyCaretMention, SettingsField.ComfyTimeoutSeconds, SettingsField.ComfyMaxPicturesPerCall, SettingsField.ComfyReinforceNegatives, SettingsField.ComfyShowPrompts, SettingsField.ComfyPictureStrip],
         [SettingsField.YouTubeTools, SettingsField.YouTubeApiKey, SettingsField.YouTubeSearchMaxResults, SettingsField.YouTubeSearchOrder, SettingsField.YouTubeSafeSearch, SettingsField.YouTubeRegion, SettingsField.YouTubeLanguage, SettingsField.YouTubeOpenLinksIn, SettingsField.YouTubeAutoplay, SettingsField.YouTubeVoice],
         [SettingsField.GitLibTools, SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits, SettingsField.GitLibEmail, SettingsField.GitLibName],
         [SettingsField.ToolsDollarMention, SettingsField.ToolCollapseCount, SettingsField.CodeCollapseCount, SettingsField.ShowFileDiffs, SettingsField.DiffMaxLines, SettingsField.DiffCollapseCount],
@@ -2893,11 +2885,9 @@ internal sealed partial class SettingsMenu
         SettingsField.CameraDevice => "Device",   // "Camera device" until 2026-12-12 (the user's ask)
         SettingsField.CameraResolution => "Resolution",   // "Camera resolution" until 2026-12-12 (the user's ask)
         SettingsField.CameraKeepInSessions => "Keep in sessions",   // "Camera keep in sessions" until 2026-12-12 (the user's ask)
-        SettingsField.CameraOutputFolder => "Output folder",   // "Camera output folder" until 2026-12-12 (the user's ask)
         SettingsField.ScreenTools => "Screen tools",
         SettingsField.ScreenAsk => "Policy",   // "Screen policy" until 2026-12-12 (the user's ask)
         SettingsField.ScreenPreview => "Preview",   // "Screen preview" until 2026-12-12 (the user's ask)
-        SettingsField.ScreenOutputFolder => "Output folder",   // "Screen output folder" until 2026-12-12 (the user's ask)
         SettingsField.ScreenKeepInSessions => "Keep in sessions",   // "Screen keep in sessions" until 2026-12-12 (the user's ask)
         SettingsField.CameraWatchSeconds => "Watch interval (s)",   // "Camera watch interval (s)" until 2026-12-12 (the user's ask)
         SettingsField.CameraWatchThreshold => "Watch change (%)",   // "Camera watch change (%)" until 2026-12-12 (the user's ask)
@@ -2921,6 +2911,7 @@ internal sealed partial class SettingsMenu
         SettingsField.WorkingDirectory => "Working directory (cwd)",
         SettingsField.UserLineStyle => "User line style",
         SettingsField.DraftEditor => "Draft editor",
+        SettingsField.CodeEditor => "Code editor",   // 2026-12-13 (the user's ask)
         SettingsField.ImageEditor => "Image viewer",   // "Image editor" until later still on 2026-09-24 (the user's call); the field and the setting keep the old name
         SettingsField.FileViewImageMaxPerCall => "Max view image",   // "File view image max images" until 2026-12-12 (the user's ask)
         SettingsField.FileSearchMaxResults => "Max search results",   // "File search max results" until 2026-12-12 (the user's ask)
@@ -2930,8 +2921,6 @@ internal sealed partial class SettingsMenu
         SettingsField.VideoTools => "Video tools",
         SettingsField.VideoFilesPlayIn => "Video player",   // "Video files play in" until 2026-12-12 (the user's ask)
         SettingsField.ImageEditOutputFolder => "Edit output",   // "Image edit output folder" until 2026-12-12 (the user's ask)
-        SettingsField.PastedImagesFolder => "Pasted images folder",
-        SettingsField.RenderOutputFolder => "Render output folder",
         SettingsField.McpServers => "MCP servers enabled",
         SettingsField.McpConnectTimeoutSeconds => "MCP connect timeout (s)",
         SettingsField.McpKeepInSessions => "MCP keep in sessions",
@@ -3074,7 +3063,6 @@ internal sealed partial class SettingsMenu
         SettingsField.BotChatLimitedSkills => "Botchat limited skills",
         SettingsField.BotChatMemory => "Botchat memory enabled",
         SettingsField.BotChatMemoryMode => "Botchat memory mode",
-        SettingsField.ComfyOutputFolder => "Output folder",   // "ComfyUI output folder" until 2026-12-12 (the user's ask)
         SettingsField.ComfyWorkflowsOffered => "Workflows",   // "ComfyUI workflows offered" until 2026-11-25 (the workflow manager); "ComfyUI workflows" until 2026-12-12 (the user's ask)
         SettingsField.ComfyTest => "Test connection",   // "ComfyUI test connection" until 2026-12-12 (the user's ask)
         SettingsField.SqlConnectionsOffered => "SQL connections",   // "SQL connections offered" until 2026-11-27 (the connection managers)
@@ -3334,11 +3322,9 @@ internal sealed partial class SettingsMenu
             SettingsField.CameraResolution => data.CameraResolution,
             SettingsField.CameraKeepInSessions => OnOff(data.CameraKeepInSessions),
             SettingsField.McpKeepInSessions => OnOff(data.McpKeepInSessions),
-            SettingsField.CameraOutputFolder => string.IsNullOrWhiteSpace(data.CameraOutputFolder) ? CameraOutputHereLabel : data.CameraOutputFolder,
             SettingsField.ScreenTools => OnOff(data.ScreenTools),
             SettingsField.ScreenAsk => data.ScreenAsk,
             SettingsField.ScreenPreview => OnOff(data.ScreenPreview),
-            SettingsField.ScreenOutputFolder => string.IsNullOrWhiteSpace(data.ScreenOutputFolder) ? CameraOutputHereLabel : data.ScreenOutputFolder,
             SettingsField.ScreenKeepInSessions => OnOff(data.ScreenKeepInSessions),
             SettingsField.CameraWatchSeconds => Seconds(data.CameraWatchSeconds),
             SettingsField.CameraWatchThreshold => data.CameraWatchThreshold.ToString(CultureInfo.InvariantCulture) + "%",
@@ -3515,7 +3501,6 @@ internal sealed partial class SettingsMenu
             SettingsField.BotChatLimitedSkills => LimitedNamesValue(data.BotChatLimitedSkills),
             SettingsField.BotChatMemory => OnOff(data.BotChatMemory),
             SettingsField.BotChatMemoryMode => data.BotChatMemoryMode,
-            SettingsField.ComfyOutputFolder => string.IsNullOrWhiteSpace(data.ComfyOutputFolder) ? ComfyOutputHereLabel : data.ComfyOutputFolder,
             SettingsField.ComfyWorkflowsOffered => ComfyWorkflowsValue(data.ComfyWorkflowsOffered, InstalledComfyWorkflows(profileDirectory)),
             SettingsField.ComfyTest => ComfyTestConnectionLabel,
             SettingsField.SqlConnectionsOffered => SqlOfferedValue(data.SqlConnectionsOffered, Sql.SqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
@@ -3588,6 +3573,7 @@ internal sealed partial class SettingsMenu
             SettingsField.WebBrowserHomePage => string.IsNullOrWhiteSpace(data.WebBrowserHomePage) ? BlankHomePageLabel : data.WebBrowserHomePage,
             SettingsField.WebBrowserPath => string.IsNullOrWhiteSpace(data.WebBrowserPath) ? AutoBrowserLabel(locatedBrowser) : data.WebBrowserPath,
             SettingsField.DraftEditor => string.IsNullOrWhiteSpace(data.DraftEditor) ? DefaultDraftEditorLabel : data.DraftEditor,
+            SettingsField.CodeEditor => string.IsNullOrWhiteSpace(data.CodeEditor) ? (CodeEditorFound() ? DefaultCodeEditorLabel : CodeEditorMissingLabel) : data.CodeEditor,
             SettingsField.ImageEditor => string.IsNullOrWhiteSpace(data.ImageEditor) ? DefaultImageEditorLabel : data.ImageEditor,
             SettingsField.FileViewImageMaxPerCall => Pictures(data.FileViewImageMaxPerCall),
             SettingsField.FileSearchMaxResults => Results(data.FileSearchMaxResults),
@@ -3595,8 +3581,6 @@ internal sealed partial class SettingsMenu
             SettingsField.ImageEditMetadata => Images.ImageWords.MetadataName(data.ImageEditMetadata),
             SettingsField.ImageEditMode => Images.ImageWords.EditModeName(data.ImageEditMode),
             SettingsField.ImageEditOutputFolder => string.IsNullOrWhiteSpace(data.ImageEditOutputFolder) ? ImageEditBesideLabel : data.ImageEditOutputFolder,
-            SettingsField.PastedImagesFolder => string.IsNullOrWhiteSpace(data.PastedImagesFolder) ? CameraOutputHereLabel : data.PastedImagesFolder,
-            SettingsField.RenderOutputFolder => string.IsNullOrWhiteSpace(data.RenderOutputFolder) ? CameraOutputHereLabel : data.RenderOutputFolder,
             SettingsField.McpServers => OnOff(data.McpServers),
             SettingsField.McpConnectTimeoutSeconds => Seconds(data.McpConnectTimeoutSeconds),
             SettingsField.WebBrowserNetworkMode => data.WebBrowserNetworkMode,
@@ -3851,6 +3835,18 @@ internal sealed partial class SettingsMenu
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.DraftEditor"/>: <c>/draft</c> hands the file to whatever Windows opens a <c>.txt</c> with. Pinned.</summary>
     public const string DefaultDraftEditorLabel = "(default .txt editor)";
 
+    /// <summary>How the menu shows an empty <see cref="AppSettingsData.CodeEditor"/> (2026-12-13): <c>/code</c> finds VS Code. Pinned.</summary>
+    public const string DefaultCodeEditorLabel = "(VS Code)";
+
+    /// <summary>An empty <see cref="AppSettingsData.CodeEditor"/> with no VS Code where its installers put it (2026-12-13). Pinned.</summary>
+    public const string CodeEditorMissingLabel = "(VS Code not found)";
+
+    /// <summary>
+    /// Whether VS Code is installed, for <see cref="DefaultCodeEditorLabel"/> (2026-12-13): <see cref="Files.CodeEditorFinder.Here"/> by
+    /// default; tests set it, so the suite never reads the real disk. Process-wide: a test puts it back.
+    /// </summary>
+    internal static Func<bool> CodeEditorFound { get; set; } = () => Files.CodeEditorFinder.Here() is not null;
+
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.ImageEditor"/>: a double-clicked picture opens in the built-in viewer (later on 2026-09-27, the user's call; "(default image viewer)", the app Windows registers, before). Pinned.</summary>
     public const string DefaultImageEditorLabel = "(built-in viewer)";
 
@@ -4006,14 +4002,8 @@ internal sealed partial class SettingsMenu
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.TtsHttpUrl"/> (2026-10-05, the default since then, as ComfyUI › URL's). Pinned.</summary>
     public const string NoTtsUrlLabel = "(not set)";
 
-    /// <summary>How the menu shows an empty <see cref="AppSettingsData.ComfyOutputFolder"/> (2026-09-24): the pictures land in the profile's images folder itself (the working directory until 2026-10-09). Pinned.</summary>
-    public const string ComfyOutputHereLabel = "(the profile's images folder)";
-
     /// <summary>The settings-menu wording for a bad <see cref="SettingsField.ComfyUrl"/>. Pinned.</summary>
     public const string ComfyUrlError = "must be an http or https URL (http://host:8188), or empty";
-
-    /// <summary>The settings-menu wording for a bad <see cref="SettingsField.ComfyOutputFolder"/> (under the images folder since 2026-10-09). Pinned.</summary>
-    public const string ComfyOutputFolderError = "must be a folder under the profile's images folder (a relative path), or empty";
 
     /// <summary>How the menu shows <see cref="AppSettingsData.ComfyMaxPicturesPerCall"/>. Pinned.</summary>
     public static string ComfyPictures(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " picture" : " pictures");
@@ -4049,15 +4039,19 @@ internal sealed partial class SettingsMenu
     /// <summary>A picture folder another picture setting already saves into (2026-11-28, the a9235f1e review's #60): each folder has its own purge.</summary>
     public static string PictureFolderShared(string other) => $"is the same folder as {other}: each picture folder needs its own, since each has a purge";
 
-    /// <summary>The six picture-folder settings and the folder each names, for <see cref="PictureFolderProblem"/>.</summary>
-    private static IEnumerable<(SettingsField Field, string? Value)> PictureFolders(AppSettingsData data) =>
+    /// <summary>
+    /// The app's picture folders under the profile's images folder, each with the phrase that names its owner (2026-12-13, Item #2: fixed
+    /// names since their settings went): camera, screen, pasted, render, comfy and the Home Assistant stills, in <c>/imgclear</c>'s order.
+    /// <c>splash</c> isn't one: it holds the splash pictures, never purged with the rest. Pinned.
+    /// </summary>
+    internal static readonly IReadOnlyList<(string Name, string Owner)> FixedPictureFolders =
     [
-        (SettingsField.ComfyOutputFolder, data.ComfyOutputFolder),
-        (SettingsField.CameraOutputFolder, data.CameraOutputFolder),
-        (SettingsField.ScreenOutputFolder, data.ScreenOutputFolder),
-        (SettingsField.ImageEditOutputFolder, data.ImageEditOutputFolder),
-        (SettingsField.PastedImagesFolder, data.PastedImagesFolder),
-        (SettingsField.RenderOutputFolder, data.RenderOutputFolder),
+        (AppSettingsData.CameraFolderName, "the camera's photos (" + AppSettingsData.CameraFolderName + ")"),
+        (AppSettingsData.ScreenFolderName, "the screenshots (" + AppSettingsData.ScreenFolderName + ")"),
+        (AppSettingsData.PastedFolderName, "the pasted pictures (" + AppSettingsData.PastedFolderName + ")"),
+        (AppSettingsData.RenderFolderName, "the rendered pictures (" + AppSettingsData.RenderFolderName + ")"),
+        (AppSettingsData.ComfyFolderName, "the ComfyUI pictures (" + AppSettingsData.ComfyFolderName + ")"),
+        (HomeAssistant.HaCamera.FolderName, HomeAssistant.HaText.StillsFolderOwner),
     ];
 
     /// <summary>A folder setting as a comparable key: its segments trimmed, blanks and <c>.</c> dropped, joined by <c>/</c> (empty: the images folder itself).</summary>
@@ -4086,16 +4080,12 @@ internal sealed partial class SettingsMenu
             return null;
         }
 
-        if (string.Equals(key, HomeAssistant.HaCamera.FolderName, StringComparison.OrdinalIgnoreCase))
+        // The app's fixed picture folders (2026-12-13, Item #2: their settings went, so Edit output is the one row left to check).
+        foreach (var (name, owner) in FixedPictureFolders)
         {
-            return PictureFolderShared(HomeAssistant.HaText.StillsFolderOwner);
-        }
-
-        foreach (var (other, value) in PictureFolders(data))
-        {
-            if (other != field && string.Equals(PictureFolderKey(value), key, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(key, name, StringComparison.OrdinalIgnoreCase))
             {
-                return PictureFolderShared(QualifiedName(other));   // the tab too (2026-12-12): three folder rows read "Output folder"
+                return PictureFolderShared(owner);
             }
         }
 
@@ -4971,18 +4961,16 @@ internal sealed partial class SettingsMenu
         SettingsField.DockerServerReadyTimeoutSeconds => data.DockerServerReadyTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
         SettingsField.HomeAssistantTimeoutSeconds => data.HomeAssistantTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
         SettingsField.PrintFontSize => data.PrintFontSize.ToString(CultureInfo.InvariantCulture),
-        SettingsField.ComfyOutputFolder => data.ComfyOutputFolder,
         SettingsField.ComfyTimeoutSeconds => data.ComfyTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
         SettingsField.ComfyMaxPicturesPerCall => data.ComfyMaxPicturesPerCall.ToString(CultureInfo.InvariantCulture),
         SettingsField.DraftEditor => data.DraftEditor,
+        SettingsField.CodeEditor => data.CodeEditor,
         SettingsField.ImageEditor => data.ImageEditor,
         SettingsField.Theme => data.Theme,
         SettingsField.FileViewImageMaxPerCall => data.FileViewImageMaxPerCall.ToString(CultureInfo.InvariantCulture),
         SettingsField.FileSearchMaxResults => data.FileSearchMaxResults.ToString(CultureInfo.InvariantCulture),
         SettingsField.ImageEditQuality => data.ImageEditQuality.ToString(CultureInfo.InvariantCulture),
         SettingsField.ImageEditOutputFolder => data.ImageEditOutputFolder,
-        SettingsField.PastedImagesFolder => data.PastedImagesFolder,
-        SettingsField.RenderOutputFolder => data.RenderOutputFolder,
         SettingsField.McpConnectTimeoutSeconds => data.McpConnectTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
         SettingsField.WebSearchMaxResults => data.WebSearchMaxResults.ToString(CultureInfo.InvariantCulture),
         SettingsField.YouTubeSearchMaxResults => data.YouTubeSearchMaxResults.ToString(CultureInfo.InvariantCulture),
@@ -5022,8 +5010,6 @@ internal sealed partial class SettingsMenu
         SettingsField.ObsidianVault => data.ObsidianVault,
         SettingsField.AskMaxQuestions => data.AskMaxQuestions.ToString(CultureInfo.InvariantCulture),
         SettingsField.CameraWatchSeconds => data.CameraWatchSeconds.ToString(CultureInfo.InvariantCulture),
-        SettingsField.CameraOutputFolder => data.CameraOutputFolder,
-        SettingsField.ScreenOutputFolder => data.ScreenOutputFolder,
         SettingsField.CameraWatchThreshold => data.CameraWatchThreshold.ToString(CultureInfo.InvariantCulture),
         SettingsField.CameraWatchMinGapSeconds => data.CameraWatchMinGapSeconds.ToString(CultureInfo.InvariantCulture),
         SettingsField.AskMaxChoices => data.AskMaxChoices.ToString(CultureInfo.InvariantCulture),
@@ -7542,9 +7528,9 @@ internal sealed partial class SettingsMenu
             return await PickVoskModelAsync(saved, cancellationToken).ConfigureAwait(false);
         }
 
-        bool allowEmpty = field is SettingsField.LlmUrl or SettingsField.LlmModel or SettingsField.TtsHttpUrl or SettingsField.TtsVoice2 or SettingsField.WorkingDirectory or SettingsField.WebBrowserPath or SettingsField.WebSearxngUrl or SettingsField.WebBrowserHomePage or SettingsField.DraftEditor or SettingsField.ImageEditor or SettingsField.GitLibEmail or SettingsField.GitLibName or SettingsField.ObsidianVault or SettingsField.ComfyUrl or SettingsField.ComfyOutputFolder or SettingsField.ClaudeCodeExecutable or SettingsField.ClaudeCodeModel
+        bool allowEmpty = field is SettingsField.LlmUrl or SettingsField.LlmModel or SettingsField.TtsHttpUrl or SettingsField.TtsVoice2 or SettingsField.WorkingDirectory or SettingsField.WebBrowserPath or SettingsField.WebSearxngUrl or SettingsField.WebBrowserHomePage or SettingsField.DraftEditor or SettingsField.CodeEditor or SettingsField.ImageEditor or SettingsField.GitLibEmail or SettingsField.GitLibName or SettingsField.ObsidianVault or SettingsField.ComfyUrl or SettingsField.ClaudeCodeExecutable or SettingsField.ClaudeCodeModel
             or SettingsField.OpenAIApiOrganization or SettingsField.OpenAIApiProject
-            or SettingsField.HomeAssistantUrl or SettingsField.HomeAssistantAssistAgent or SettingsField.DockerEnginePipe or SettingsField.CameraOutputFolder or SettingsField.ScreenOutputFolder or SettingsField.ImageEditOutputFolder or SettingsField.PastedImagesFolder or SettingsField.RenderOutputFolder
+            or SettingsField.HomeAssistantUrl or SettingsField.HomeAssistantAssistAgent or SettingsField.DockerEnginePipe or SettingsField.ImageEditOutputFolder
             or SettingsField.YouTubeRegion or SettingsField.YouTubeLanguage
             or SettingsField.WebUiHttpsAddress;   // blank is auto (2026-11-01, the webui-https review's P5-3)
         var result = await EditTextAsync(field, page, row, EditableValue(field, saved), allowEmpty, cancellationToken).ConfigureAwait(false);
@@ -8524,39 +8510,6 @@ internal sealed partial class SettingsMenu
                 Apply(field, d => d.ComfyUrl = text);
                 return true;
 
-            case SettingsField.ComfyOutputFolder:
-                // Under the profile's images folder only (the sandbox until 2026-10-09): a rooted path or one climbing out would be refused at every call, so it is refused here once.
-                if (PictureFolderProblem(field, text, saved, ComfyOutputFolderError) is { } comfyOutputFolderProblem)
-                {
-                    Sink.Error($"{FieldName(field)} {comfyOutputFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
-                    return false;
-                }
-
-                Apply(field, d => d.ComfyOutputFolder = text);
-                return true;
-
-            case SettingsField.CameraOutputFolder:
-                // The ComfyUI output folder's rule (2026-10-02): under the images folder only (the sandbox until 2026-10-09), refused here once rather than at every shot.
-                if (PictureFolderProblem(field, text, saved, CameraOutputFolderError) is { } cameraOutputFolderProblem)
-                {
-                    Sink.Error($"{FieldName(field)} {cameraOutputFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
-                    return false;
-                }
-
-                Apply(field, d => d.CameraOutputFolder = text);
-                return true;
-
-            case SettingsField.ScreenOutputFolder:
-                // The Camera output folder's rule (2026-10-04): under the images folder only (the sandbox until 2026-10-09).
-                if (PictureFolderProblem(field, text, saved, CameraOutputFolderError) is { } screenOutputFolderProblem)
-                {
-                    Sink.Error($"{FieldName(field)} {screenOutputFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
-                    return false;
-                }
-
-                Apply(field, d => d.ScreenOutputFolder = text);
-                return true;
-
             case SettingsField.ImageEditOutputFolder:
                 // The Camera output folder's rule (2026-10-04): under the images folder only since 2026-10-10 (the sandbox until then); empty is beside the source.
                 if (PictureFolderProblem(field, text, saved, ImageEditOutputFolderError) is { } imageEditOutputFolderProblem)
@@ -8568,28 +8521,6 @@ internal sealed partial class SettingsMenu
                 Apply(field, d => d.ImageEditOutputFolder = text);
                 return true;
 
-            case SettingsField.PastedImagesFolder:
-                // The Camera output folder's rule (2026-10-09): under the profile's images folder only.
-                if (PictureFolderProblem(field, text, saved, CameraOutputFolderError) is { } pastedImagesFolderProblem)
-                {
-                    Sink.Error($"{FieldName(field)} {pastedImagesFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
-                    return false;
-                }
-
-                Apply(field, d => d.PastedImagesFolder = text);
-                return true;
-
-            case SettingsField.RenderOutputFolder:
-                // The Camera output folder's rule (2026-11-27): under the profile's images folder only.
-                if (PictureFolderProblem(field, text, saved, CameraOutputFolderError) is { } renderOutputFolderProblem)
-                {
-                    Sink.Error($"{FieldName(field)} {renderOutputFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
-                    return false;
-                }
-
-                Apply(field, d => d.RenderOutputFolder = text);
-                return true;
-
             case SettingsField.ImageEditor:
                 // A command line, as the draft editor's: a word cmd cannot find shows at the next double-click.
                 Apply(field, d => d.ImageEditor = text);
@@ -8598,6 +8529,11 @@ internal sealed partial class SettingsMenu
             case SettingsField.DraftEditor:
                 // A command line, not a path: nothing to check here — a word cmd cannot find shows at the next /draft.
                 Apply(field, d => d.DraftEditor = text);
+                return true;
+
+            case SettingsField.CodeEditor:
+                // A command line, as the draft editor's (2026-12-13): nothing checked here, and empty means "find VS Code".
+                Apply(field, d => d.CodeEditor = text);
                 return true;
 
             case SettingsField.GitLibEmail:
@@ -10421,10 +10357,10 @@ internal sealed partial class SettingsMenu
         SettingsField.DockerTools => on ? "docker tools enabled" : "docker tools disabled",   // the user's wording, 2026-10-03
         SettingsField.EventLogTools => on ? "event log tools enabled" : "event log tools disabled",
         SettingsField.CameraTools => on ? "camera tool enabled" : "camera tool disabled",   // the user's wording, 2026-10-03
-        SettingsField.CameraKeepInSessions => on ? "stored sessions keep the camera's pictures" : "stored sessions name the photos; files stay in the output folder",
+        SettingsField.CameraKeepInSessions => on ? "stored sessions keep the camera's pictures" : "stored sessions name the photos; files stay in the camera folder",
         SettingsField.ScreenTools => on ? "screen capture tool enabled" : "screen capture tool disabled",
         SettingsField.ScreenPreview => on ? "the viewer shows each screenshot sent" : "screenshots are sent without a preview",
-        SettingsField.ScreenKeepInSessions => on ? "stored sessions keep the screenshots" : "stored sessions name the screenshots; files stay in the output folder",
+        SettingsField.ScreenKeepInSessions => on ? "stored sessions keep the screenshots" : "stored sessions name the screenshots; files stay in the screen folder",
         SettingsField.CameraWatchUnprompted => on ? "watch mode shows the model a change by itself, now and then" : "watch mode's changes ride your next message",
         SettingsField.BotChatCamera => on ? "each bot sees a fresh picture from your camera (vision models)" : "the bots do not see your camera",
         SettingsField.BotChatRecentContext => on ? "the bots are told the last messages of this chat" : "the bots start fresh on the topic",

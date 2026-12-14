@@ -11,9 +11,9 @@ namespace NeonSidekick.App;
 /// <summary>
 /// The clipboard's pictures saved (2026-10-09, the user's ask: every picture kept under the profile's <c>images</c> folder, out of the
 /// working directory). A picture pasted from the clipboard lived in the input line's store alone until then — written only as
-/// <c>generate_image</c>'s input (into the ComfyUI output folder's <c>.pasted</c>) or into the temp folder for a double-click. Now it
+/// <c>generate_image</c>'s input (into the <c>comfy</c> folder's <c>.pasted</c>) or into the temp folder for a double-click. Now it
 /// is written once, when its message is sent (the user's pick over at paste time: a paste deleted from the draft never reaches the
-/// disk), into the <c>Pasted images folder</c> as <c>pasted-yyyyMMdd-HHmmss.png</c> (<see cref="ComfyStudio.PastedStem"/>, a
+/// disk), into the <c>pasted</c> folder as <c>pasted-yyyyMMdd-HHmmss.png</c> (<see cref="ComfyStudio.PastedStem"/>, a
 /// <c>-2</c>… on a clash), its own bytes at full size; the sent text's <c>[Image #N]</c> becomes <c>[Image #N, saved as &lt;path&gt;]</c>
 /// (<see cref="PasteBlocks.SavedLabel"/>, the user's pick) so the picture tools can reach the file. A dropped file keeps its own and is
 /// not copied. A resend, <c>/rewind</c> or a <c>generate_image</c> input reuses the file while it is there. A write the folder
@@ -94,7 +94,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Clipboard picture <paramref name="number"/> saved into the <c>Pasted images folder</c> once, its full path; the file it was saved
+    /// Clipboard picture <paramref name="number"/> saved into the <c>pasted</c> folder once, its full path; the file it was saved
     /// as before while that is still there. Null for a picture that is no clipboard paste (a dropped file) and for a write refused —
     /// that one warned through the flow, so it waits for a running reply. Any thread.
     /// </summary>
@@ -115,7 +115,7 @@ internal sealed partial class ChatScreen
             return null;
         }
 
-        string stem = CameraCapture.Under(CameraCapture.OutputFolder(_effective().PastedImagesFolder), ComfyStudio.PastedStem(_time.GetLocalNow()));
+        string stem = CameraCapture.Under(CameraCapture.OutputFolder(Settings.AppSettingsData.PastedFolderName), ComfyStudio.PastedStem(_time.GetLocalNow()));
         var (written, why) = Images.ImageOutput.WriteNumbered(_images, stem, ImageFile.ExtensionOf(picture.Bytes), picture.Bytes);
         if (why is not null)
         {

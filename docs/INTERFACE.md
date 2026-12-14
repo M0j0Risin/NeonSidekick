@@ -93,6 +93,7 @@ From top to bottom:
 * **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them. A running command's output streams under it (*Chat › Show command output*).
 * **Code blocks:** ⧉ on a block's label, or a right-click anywhere on the block, copies it.
 * **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path (a tool's folder, ready for *Shell › Isolation read folders*, or the outside write's folder), or an `icacls` line's command.
+* **`/comfy doctor`:** ⧉ copies a folder's path or the try's picture; a click on a dim note runs what it says (`/tools comfy`, `/comfy offered`).
 * **A `+` note** in `/shell doctor`: a click adds that tool's folder to *Shell › Isolation read folders* after a yes, and runs the doctor again. With isolation off and no other copy holding the container, a click on the 🗑️ line runs `/shell isolation purge` (asks first). The `try:` line runs `/shell doctor --try`.
 * **Tables** too wide for the window show each row as a card of header and value lines, every other card shaded (with no color, a line between cards).
 * **During `/read`** (📖): Space on an empty line pauses and resumes; ←/→ step a sentence.
@@ -101,7 +102,7 @@ From top to bottom:
 ### Pasting a picture or a PDF
 
 * **A picture:** a right-click on the line or Alt+V pastes a copied picture as `[Image #n]`; so does Ctrl+V where the terminal passes it on (Windows Terminal keeps it for text). With no picture, the text is pasted.
-* Once sent, the picture is saved in *Pasted images folder* under the profile's `images` folder, and the model gets its path.
+* Once sent, the picture is saved in the profile's `images\pasted` folder, and the model gets its path.
 * **A network share path** (`\\server\share\…`) is attached only when its server is a configured UNC share's or a mapped drive's. Any other stays text, unopened, and the line says so: a stranger's path is never signed in to.
 * **A PDF** dropped on the line (or its path pasted) is attached as `[PDF #n report.pdf]`; on a `/command` line it stays a path. Sending waits while its text is read (*Reading the attached PDF*; Esc keeps the draft).
   * The Anthropic and OpenAI APIs get the PDF itself (Anthropic reads 100 pages at most and warns of more).
@@ -157,7 +158,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | Info panes (`/help`, `/usage`, `/about`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
 | `/usage` › Sessions | ↑/↓ the sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
-| `/usage` › System › Prompt, Project | Rendered as Markdown · Alt+S shows the exact text sent, and back · Alt+P (Prompt) opens `persona.md` in your editor |
+| `/usage` › System › Prompt, Project | Rendered as Markdown · Alt+P (Prompt) opens `persona.md` in your editor |
 | `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
@@ -190,6 +191,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/tools files` · `image` · `obsidian` · `advisors` · `print` | `b` *File › Hidden files* · `e` *Image › Edit mode* · `v` *Obsidian › Vault* · `a` *Advisor list* · `p` *Print › Default printer* |
 | `/tools` › Files › Video | `p` *Video › Video player* |
 | `/tools` › Core › Shell | `d` runs `/shell doctor`, `e` runs `/shell env` (the pane closes, the report lands in the transcript) |
+| `/tools` › Apps › ComfyUI | `d` runs `/comfy doctor` (the pane closes, the report lands in the transcript) |
 | `/tools camera` | `w` watch · `l` live · `s` snap · `c` screen |
 | *ComfyUI › Workflows* | Space offers or hides · `a` all · `n` none · `c` checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
 | The connection lists (*SQL connections* … *UNC shares*, *EventLog › Computers*, *Services › Computers*, *Tasks › Computers*, *Directory › Domains*) | Space offers or hides · `a` all · `n` none · `o` opens a file · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
@@ -316,7 +318,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 
 | Shortcut | Runs | During a reply |
 |---|---|---|
-| Ctrl+. | `/terminal` | at once |
+| Ctrl+. | `/code` | at once |
 | Ctrl+/ | `/settings` | over it |
 | Ctrl+B | `/browser` (the [Browser window](#the-browser-window)) | at once |
 | Ctrl+E | `/explore` | at once |
@@ -335,6 +337,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+T | `/tools` | over it |
 | Ctrl+U | `/usage` | over it |
 | Ctrl+W | `/webui browser` (the [Web UI](#web-ui) on the app's computer) | at once |
+| Ctrl+Alt+. | `/terminal` | at once |
 | Ctrl+Alt+B | `/botchat --resume` | ends a running botchat at once, else waits |
 | Ctrl+Alt+C | `/clear` | stops it first |
 | Ctrl+Alt+D | `/mcp` | over it |
@@ -355,13 +358,13 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | F9 | `/camera snap`, attached to the line | waits |
 | F10 | `/screen`, attached to the line | waits |
 
-* **In a pane** a shortcut closes the pane and runs. Ctrl+., Ctrl+E, Ctrl+W, Ctrl+L, the window chords and Ctrl+Alt+X leave it open; Ctrl+F in a find closes it. A pane that asks you something ignores them all.
+* **In a pane** a shortcut closes the pane and runs. Ctrl+., Ctrl+Alt+., Ctrl+E, Ctrl+W, Ctrl+L, the window chords and Ctrl+Alt+X leave it open; Ctrl+F in a find closes it. A pane that asks you something ignores them all.
 * **Window chords** (Ctrl+G, Ctrl+B, Ctrl+Alt+U, Ctrl+Alt+V) close their window when pressed again (Ctrl+B a minimized Browser window too); the typed command only opens it. Ctrl+B leaves the Browser window open while a bot check waits in it.
 * **A MIDI button** you bound runs its command as a shortcut does, here and during a reply, even with the terminal in the background ([The MIDI pane](#the-midi-pane)).
 * **Bars** have no shortcut: `/perfbar`, `/toolbar`, `/homebar` and `/header` show or hide them.
 * **Ctrl+Alt+X** twice within two seconds unloads the embedded model, canceling any reply, load or botchat on it. If it was in use, pick a server again (*Model › Server* is kept); another server stays ([LLM one local model](SETTINGS.md#llm)).
 * **F9 and F10** need no modifier; the picture viewer and thumbnail browser use them for their own keys.
-* **On a Mac**, Ctrl+] stands in for Ctrl+., Ctrl+D for Ctrl+M and Ctrl+Option+A for Ctrl+Alt+M (the originals work in the app's windows). Ctrl+Option chords need Option as Meta ([What differs](MAC.md#what-differs)).
+* **On a Mac**, Ctrl+] stands in for Ctrl+Alt+. (`/terminal`), Ctrl+D for Ctrl+M and Ctrl+Option+A for Ctrl+Alt+M (the originals work in the app's windows). Ctrl+Option chords need Option as Meta ([What differs](MAC.md#what-differs)).
 * **A chord that does nothing** may be another program's global hotkey: `/keycheck`, or `k` on `/help`'s Keys tab, lists what holds each one.
 
 ## Commands typed during a reply
@@ -372,7 +375,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
   * Conversation: `/memory`, `/queue`, `/sessions`, `/sessions here`, `/sessions title`, `/rename`, `/msgclear`, `/prompts`
   * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitors`, `/midi` (and `learn`), `/ad`, `/youtube`, `/hf`, `/shopping`, `/browser links`, `/camera list`, `/ha states`, `/process`, `/downloads`, `/update`, `/update rollback`
 * **Run at once:**
-  * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window`, `/log`, `/terminal`, `/shortcut`, `/explore`, `/open`, `/cwd`
+  * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window`, `/log`, `/terminal`, `/code`, `/shortcut`, `/explore`, `/open`, `/cwd`
   * Voice and camera: `/tts`, `/stt` (and `wake`, `interrupt`), `/camera live`, `watch`, `off`, `use`, `view` and `thumbs`, `/screen view` and `thumbs`
   * Pictures: `/view <path>` (and `--thumbs`), and `view` or `thumbs` after `/comfy`, `/splash`, `/pasted`, `/render` or `/ha stills`
   * The reply's settings: `/reasoning <level>`, `/sampling <field> <value>`, `/sampling off|on`, `/queue clear`, `/queue send`, `/queue mode <word>`, `/queue cancel <word>`
@@ -655,7 +658,7 @@ A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebK
 * **Links** (☆, ★ on a saved page): up to 190, the first 15 on the menu, the rest in submenus, all on `/browser links` (⭐). Kept in `<profile>\configs\browser-links.json`.
 * An address holding a user name or password is never saved. The model reaches the links with `web_links` and `web_save_link` ([TOOLS.md](TOOLS.md#web)).
 * **Per profile:** sign-ins and solved checks are kept per profile (a Mac's: [MAC.md](MAC.md#the-browser-window-on-a-mac)); switching profiles closes the window. Two copies of the app can each open it on different profiles; a second copy on the same profile can't open it.
-* **Clearing:** `/browser clear history` clears the history now. `/browser clear all` asks, then clears the history, cookies, sign-ins, cache and site settings; your links stay.
+* **Clearing:** `/browser clear history` clears the pages it visited. `/browser clear all` asks, then clears the history, all cookies and all site data; your links stay.
 * **A PDF:** `/view report.pdf` shows a working-directory PDF in the window's viewer, from a copy deleted when the window closes; the open button opens the file in its own program.
   * Not kept in the history, can't be saved as a link, hands no cookies over. A policy that makes Edge download PDFs makes the window download it.
   * Where the window can't take it (a bot check waiting, no WebView2 runtime, a Mac before macOS 14 or over SSH), it opens in its own program (Preview on a Mac).
@@ -764,7 +767,7 @@ The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real ce
 * **Drafts:** the page and the PC never see each other's drafts (one set aside with Esc at the PC included). Sent lines share the profile's message history, so ↑/↓ on either side bring them back.
 * **Sending:** Enter sends on a desktop; on a phone it adds a line (tap ➤). ✕ clears the box and *Undo* puts it back. Stop (■) shows while a reply runs or this page's voice plays on.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
-* **Attachments are saved** under *Pasted images folder*, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
+* **Attachments are saved** in the profile's `images\pasted` folder, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
 * **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI › Connection details* adds a `%` or `*` connection's server and database.
 * **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and on the [Queue tab](#queue-prompts-history-and-memory), not in `/queue`) and goes when the reply ends, even under *Queue mode* `manual`. At most 20 wait, 48 KB each.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
@@ -892,10 +895,10 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 
 | Kind | Commands | On the page |
 |---|---|---|
-| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code-audit …`, `/project-init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/msgclear`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
+| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code-audit …`, `/project-init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/msgclear`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/comfy doctor` (not `--try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
-| List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code-audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy status`, `/comfy offered` | A card with the lines; Close |
-| Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/downloads`, `/settings export\|import`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
+| List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code-audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy offered` | A card with the lines; Close |
+| Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/downloads`, `/settings export\|import`, `/imgclear`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
 | Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens the [queue and prompts sheet](#queue-prompts-history-and-memory) on its Prompts or Queue tab, or the 🗂️ sheet on its Sessions tab (the sheets' buttons do too, even with *Web UI › Commands* off) |
 | Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, bare `/compact auto`, `/advisor list`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
 

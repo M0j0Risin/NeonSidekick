@@ -4408,7 +4408,7 @@ public sealed class WorkingDirectory
 
     /// <summary>
     /// Deletes everything under <paramref name="relative"/> for good; the folder itself stays (2026-09-24, the user's
-    /// ask: <c>/comfy purge</c> empties the ComfyUI output folder, its <c>.pasted</c> inputs included), reached only by
+    /// ask: <c>/comfy purge</c> empties the <c>comfy</c> folder, its <c>.pasted</c> inputs included), reached only by
     /// a slash command after a typed confirmation, never by a tool. Refused outside the sandbox, on the root itself (an
     /// empty output folder setting means the working directory — purging that would take everything) and on a file.
     /// A missing folder is nothing to do. <see cref="ListPurge"/> then <see cref="PurgeFolder(PurgeListing, IRecycleBin?, CancellationToken)"/>

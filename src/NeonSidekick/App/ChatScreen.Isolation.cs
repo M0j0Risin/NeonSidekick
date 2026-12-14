@@ -20,8 +20,10 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The shell tools' <c>preparing</c> callback (§4): the grants notice queued once a run, ahead of the first grant (isolation can come on
-    /// without the toggle: the env switch, an import, a profile switch, a hand edit), unless the toggle already showed it; then the lower
-    /// rule's item for as long as the handle lives. Any thread: it only queues and wakes.
+    /// without the toggle: an import, a profile switch, a hand edit), unless the toggle already showed it, or isolation was already in force
+    /// when the run started (2026-12-13, the user's ask: <see cref="RunAsync"/> marks it shown then, since every start re-grants what the last
+    /// exit took off, and the notice said it each time); then the lower rule's item for as long as the handle lives. Any thread: it only queues
+    /// and wakes.
     /// </summary>
     private IDisposable ShellPreparingFor(string label)
     {

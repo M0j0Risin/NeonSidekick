@@ -116,7 +116,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The toolbar's 🪟 (2026-10-04, the user's ask): a double-click opens the browser on the ComfyUI output folder, the next closes
+    /// The toolbar's 🪟 (2026-10-04, the user's ask): a double-click opens the browser on the <c>comfy</c> folder, the next closes
     /// it, as 🎞️ does the viewer; the typed <c>/comfy thumbs</c> only opens. 🧮 opens <c>/theme</c>'s picker, which wears it.
     /// </summary>
     [Fact]

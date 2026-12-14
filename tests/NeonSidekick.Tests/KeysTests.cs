@@ -299,17 +299,20 @@ public class KeysTests
     }
 
     [Fact]
-    public void ShortcutLine_CtrlPeriod_IsTerminal_AndATypedPeriodStaysAPeriod()
+    public void ShortcutLine_CtrlPeriod_IsCode_CtrlAltPeriodTerminal_AndATypedPeriodStaysAPeriod()
     {
         // 2026-10-03 (the user's ask, Ctrl+. over Ctrl+Shift+.): Ctrl+/'s shape on OemPeriod with no character; a typed "."
-        // carries its character, and Shift, Alt and Ctrl+Alt are no chord.
-        Assert.Equal("/terminal", Keys.ShortcutLine(Keys.CtrlPeriod));
-        Assert.Equal("/terminal", Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.OemPeriod, shift: false, alt: false, control: true)));
+        // carries its character, and Shift and Alt are no chord. Since 2026-12-13 (the user's pick) Ctrl+. is /code and Ctrl+Alt+. /terminal;
+        // an AltGr+. that types a character types it.
+        Assert.Equal("/code", Keys.ShortcutLine(Keys.CtrlPeriod));
+        Assert.Equal("/code", Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.OemPeriod, shift: false, alt: false, control: true)));
+        Assert.Equal("/terminal", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.OemPeriod)));
+        Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('·', ConsoleKey.OemPeriod, shift: false, alt: true, control: true)));
+        Assert.Contains("/code", NeonSidekick.App.SlashCommands.Words);
         Assert.Contains("/terminal", NeonSidekick.App.SlashCommands.Words);
         Assert.Null(Keys.ShortcutLine(Keys.Char('.')));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('.', ConsoleKey.OemPeriod, shift: false, alt: false, control: true)));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.OemPeriod, shift: true, alt: false, control: true)));   // Ctrl+> on a US layout
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.OemPeriod)));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.OemPeriod, shift: false, alt: true, control: false)));
         Assert.False(Keys.IsInterrupt(Keys.CtrlPeriod));
         Assert.False(Keys.IsToolToggle(Keys.CtrlPeriod));

@@ -216,7 +216,7 @@ internal sealed partial class ChatScreen
         SlashCommand.Custom => MidTurnClass.Deferred,   // a custom command (2026-10-30) sends a message, as /help <words> does
         SlashCommand.Cwd => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Quick,
         SlashCommand.Tts or SlashCommand.Voice or SlashCommand.Copy
-            or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Browser or SlashCommand.Prompts or SlashCommand.Terminal or SlashCommand.Shortcut or SlashCommand.Log or SlashCommand.Timer or SlashCommand.Expand or SlashCommand.Collapse or SlashCommand.Window
+            or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Browser or SlashCommand.Prompts or SlashCommand.Terminal or SlashCommand.Code or SlashCommand.Shortcut or SlashCommand.Log or SlashCommand.Timer or SlashCommand.Expand or SlashCommand.Collapse or SlashCommand.Window
             or SlashCommand.Perf or SlashCommand.Toolbar or SlashCommand.Header or SlashCommand.Ask or SlashCommand.Mark or SlashCommand.Unknown or SlashCommand.Overloaded => MidTurnClass.Quick,   // /mark (2026-10-18): the rules' color, display only
         SlashCommand.Clear or SlashCommand.New or SlashCommand.Splash or SlashCommand.Rewind or SlashCommand.Undo or SlashCommand.Exit => MidTurnClass.Cancel,
         _ => MidTurnClass.Deferred,
@@ -996,6 +996,9 @@ internal sealed partial class ChatScreen
                 break;
             case SlashCommand.Terminal:
                 HandleTerminal(args);
+                break;
+            case SlashCommand.Code:
+                HandleCode(args);
                 break;
             case SlashCommand.Shortcut:
                 HandleShortcut(args);

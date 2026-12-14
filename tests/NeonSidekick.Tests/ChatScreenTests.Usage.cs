@@ -20,11 +20,8 @@ public partial class ChatScreenTests
     /// </summary>
     private static string UsagePaneTitle => UsageText.Label + " │ " + UsageText.ContextTabTitle + " · " + UsageText.SessionsTabTitle + " · " + UsageText.DatabaseTabTitle + " · " + UsageText.BenchTabTitle + " · " + UsageText.SystemTabTitle + " ";
 
-    /// <summary>The root strip on Prompt or Project, whose source toggle (2026-11-29, Item #25) follows the titles.</summary>
-    private static string UsagePaneTitleWithSource => UsagePaneTitle + InfoPane.ToggleSeparator + " " + UsageText.SourceToggleTitle + " ";
-
-    /// <summary>The root strip on the Prompt tab (2026-12-12, /sys folded in): the source toggle, then its ✏️ persona button.</summary>
-    private static string UsagePromptPaneTitle => UsagePaneTitleWithSource
+    /// <summary>The root strip on the Prompt tab (2026-12-12, /sys folded in): its ✏️ persona button (the source toggle before it went 2026-12-13).</summary>
+    private static string UsagePromptPaneTitle => UsagePaneTitle
         + InfoPane.ToggleSeparator + " " + UsageText.PromptPersonaButton + " ";
 
     /// <summary>The strip on the Sessions tab (2026-12-04): its 📁 here button after the tabs.</summary>

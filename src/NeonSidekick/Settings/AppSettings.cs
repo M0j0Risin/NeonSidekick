@@ -181,8 +181,8 @@ public sealed class AppSettings : IDisposable
 
     /// <summary>
     /// The loaded profile's images folder: <c>images</c> under <see cref="ProfileDirectory"/> (2026-10-09, the user's ask: the camera's,
-    /// the screen's, ComfyUI's and the pasted pictures kept out of the working directory). The <c>Camera › Output folder</c>, <c>Screen
-    /// capture output folder</c>, <c>ComfyUI › Output folder</c> and <c>Pasted images folder</c> settings name folders under it.
+    /// the screen's, ComfyUI's and the pasted pictures kept out of the working directory). The <c>camera</c> folder, <c>Screen
+    /// capture output folder</c>, <c>comfy</c> folder and <c>pasted</c> folder settings name folders under it.
     /// </summary>
     public string ProfileImagesDirectory => Path.Combine(ProfileDirectory, ImagesFolderName);
 
@@ -1080,6 +1080,7 @@ public sealed class AppSettings : IDisposable
         UserAvatar = source.UserAvatar,
         UserLineStyle = source.UserLineStyle,
         DraftEditor = source.DraftEditor,
+        CodeEditor = source.CodeEditor,
         ImageEditor = source.ImageEditor,
         ThemedBackground = source.ThemedBackground,
         ThemedExternalWindows = source.ThemedExternalWindows,
@@ -1270,7 +1271,6 @@ public sealed class AppSettings : IDisposable
         CameraDevice = source.CameraDevice,
         CameraResolution = source.CameraResolution,
         CameraKeepInSessions = source.CameraKeepInSessions,
-        CameraOutputFolder = source.CameraOutputFolder,
         CameraWatchSeconds = source.CameraWatchSeconds,
         CameraWatchThreshold = source.CameraWatchThreshold,
         CameraWatchUnprompted = source.CameraWatchUnprompted,
@@ -1279,7 +1279,6 @@ public sealed class AppSettings : IDisposable
         ScreenAsk = source.ScreenAsk,
         ScreenPreview = source.ScreenPreview,
         ScreenKeepInSessions = source.ScreenKeepInSessions,
-        ScreenOutputFolder = source.ScreenOutputFolder,
         FileMentionFolderMode = source.FileMentionFolderMode,
         FileBrowserMode = source.FileBrowserMode,
         FileTools = source.FileTools,
@@ -1302,8 +1301,6 @@ public sealed class AppSettings : IDisposable
         VideoTools = source.VideoTools,
         VideoFilesPlayIn = source.VideoFilesPlayIn,
         ImageEditOutputFolder = source.ImageEditOutputFolder,
-        PastedImagesFolder = source.PastedImagesFolder,
-        RenderOutputFolder = source.RenderOutputFolder,
         GitLibDiffMaxLines = source.GitLibDiffMaxLines,
         GitLibLogMaxCommits = source.GitLibLogMaxCommits,
         GitLibTools = source.GitLibTools,
@@ -1399,7 +1396,6 @@ public sealed class AppSettings : IDisposable
         ComfyReinforceNegatives = source.ComfyReinforceNegatives,
         ComfyShowPrompts = source.ComfyShowPrompts,
         ComfyPictureStrip = source.ComfyPictureStrip,
-        ComfyOutputFolder = source.ComfyOutputFolder,
         BotChatLlmMode = source.BotChatLlmMode,
         BotChatMultiEmbedded = source.BotChatMultiEmbedded,
         BotChatMultiEmbeddedKill = source.BotChatMultiEmbeddedKill,

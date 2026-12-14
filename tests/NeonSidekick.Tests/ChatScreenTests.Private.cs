@@ -379,7 +379,7 @@ public partial class ChatScreenTests
         _browser.Executable = OperatingSystem.IsWindows() ? @"C:\edge\msedge.exe" : "/Applications/Edge.app";
         _chat.Enqueue(FakeChatClient.Call("c1", NeonSidekick.Llm.Tools.RenderPictureTool.ToolName, new Dictionary<string, object?> { ["mermaid"] = "graph TD\nA-->B" }))
             .EnqueueText("Drawn.");
-        string folder = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultRenderOutputFolder);
+        string folder = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.RenderFolderName);
         string[] Drawn() => Directory.Exists(folder) ? Directory.GetFiles(folder, "diagram-*.png") : [];   // stamped since 2026-11-28 (#13)
         bool there = false;
         StepsWhenIdle(
@@ -654,7 +654,7 @@ public partial class ChatScreenTests
         _browser.Executable = OperatingSystem.IsWindows() ? @"C:\edge\msedge.exe" : "/Applications/Edge.app";
         _chat.Enqueue(FakeChatClient.Call("c1", NeonSidekick.Llm.Tools.RenderPictureTool.ToolName, new Dictionary<string, object?> { ["mermaid"] = "graph TD\nA-->B" }))
             .EnqueueText("Drawn.");
-        string folder = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultRenderOutputFolder);
+        string folder = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.RenderFolderName);
         return (() => Directory.Exists(folder) ? Directory.GetFiles(folder, "diagram-*.png") : [], folder);
     }
 

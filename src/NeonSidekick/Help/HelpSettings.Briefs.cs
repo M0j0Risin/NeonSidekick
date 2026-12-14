@@ -304,6 +304,7 @@ public static partial class HelpSettings
         SettingsField.FileBrowserMode => "Hidden files in the folder browsers and /tree: hide-hidden leaves out hidden and system entries and dot-folders; show-hidden lists them.",
         SettingsField.FileViewImageMaxPerCall => "The most pictures one view_image call loads, and pages one read_pdf call draws (1–100).",
         SettingsField.FileSearchMaxResults => "The most rows one search_files or unc_search call returns, whatever it asks for (1–5000).",
+        SettingsField.CodeEditor => "The program /code opens a folder or file with (such as cursor). Empty finds VS Code. Works with File tools off.",
         SettingsField.DraftEditor => "The program /draft opens your draft in (such as code --wait); it must wait until the file is closed. Empty uses your default editor for .txt files. Works with File tools off.",
 
         // /tools › Files › Image
@@ -312,8 +313,6 @@ public static partial class HelpSettings
         SettingsField.ImageEditMetadata => "The metadata image_edit keeps: none, basic (author, date, camera…) or all, which also keeps the GPS position.",
         SettingsField.ImageEditMode => "Where an edited picture goes: beside-original writes a new file; overwrite-original replaces the source. No confirmation either way.",
         SettingsField.ImageEditOutputFolder => "Where image_edit writes when the model names no file: a folder under the profile's images folder. Empty writes beside the source.",
-        SettingsField.PastedImagesFolder => "The folder under the profile's images folder where pictures pasted from the clipboard, or sent from the Web UI, are saved. Empty uses the images folder itself.",
-        SettingsField.RenderOutputFolder => "The folder under the profile's images folder where the drawn diagrams, charts and collages are saved. Empty uses the images folder itself.",
         SettingsField.ImageEditor => "Where a picture you double-click, or the model opens, is shown. Empty: the built-in viewer. system: your system's app for the file type. Anything else: a command. Works with Image tools off.",
 
         // /tools › Files › Video
@@ -349,7 +348,6 @@ public static partial class HelpSettings
         SettingsField.ComfyReinforceNegatives => "When the model writes the prompt, adds a few tags to the negative prompt where the image model tends to drift.",
         SettingsField.ComfyShowPrompts => "Shows the prompt, negative prompt and parameters under each picture. The model sees the same either way.",
         SettingsField.ComfyPictureStrip => "Keeps the session's ComfyUI pictures as thumbnails in a strip above the input line, to open or attach to a message.",
-        SettingsField.ComfyOutputFolder => "The folder under the profile's images folder where the pictures are saved. Empty uses the images folder itself.",
 
         // /tools › Apps › YouTube
         SettingsField.YouTubeTools => "Gives the model the YouTube tools: search, play videos and playlists, and keep saved videos and playlists. Listing a playlist needs a API key.",
@@ -461,7 +459,6 @@ public static partial class HelpSettings
         SettingsField.CameraPreview => "The view while you take a photo: live shows the camera in a window of its own; post opens the viewer on the photo once taken; off shows nothing.",
         SettingsField.CameraDevice => "The camera to use, picked from those connected. (first camera) uses the first one.",
         SettingsField.CameraResolution => "The size the camera is asked for: 640x480, 1280x720 or 1920x1080.",
-        SettingsField.CameraOutputFolder => "The folder under the profile's images folder where photos are saved. Empty uses the images folder itself.",
         SettingsField.CameraKeepInSessions => "Keeps camera photos in saved sessions. Off, a saved session keeps only a line naming the photo, so a resumed session doesn't carry your face.",
         SettingsField.CameraWatchSeconds => "The time between /camera watch's looks (2–3600 s).",
         SettingsField.CameraWatchThreshold => "The share of the picture that must change for watch mode to keep a frame (1–100 %). Changes in brightness don't count.",
@@ -472,7 +469,6 @@ public static partial class HelpSettings
         SettingsField.ScreenTools => "Lets the model see a monitor, every monitor or one window (screen_capture). Not offered headless, or to an embedded model without vision.",
         SettingsField.ScreenAsk => "ask: each capture asks first, naming what it would capture and why; allow: captures are taken without asking.",
         SettingsField.ScreenPreview => "Opens the picture viewer on each screenshot taken, so you see exactly what was sent.",
-        SettingsField.ScreenOutputFolder => "The folder under the profile's images folder where screenshots are saved. Empty uses the images folder itself.",
         SettingsField.ScreenKeepInSessions => "Keeps screenshots in saved sessions. Off, a saved session keeps only a line naming the file, since a screenshot can hold anything that was on the screen.",
         SettingsField.MonitorTools => "Gives the model tools to list monitors, switch a monitor's input, change the layout and apply a saved setup. Each change asks you first.",
         SettingsField.MonitorProfileSetup => "The saved monitor setup applied when this profile loads, at start or on a switch; none leaves the monitors alone. Works whatever Monitor tools says.",

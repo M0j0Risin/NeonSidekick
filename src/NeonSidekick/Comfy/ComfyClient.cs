@@ -86,18 +86,36 @@ public sealed class ComfyClient : IDisposable
     /// </summary>
     public async Task<(bool Ok, string Text)> StatusAsync(CancellationToken cancellationToken)
     {
+        var (body, error) = await SystemStatsAsync(cancellationToken).ConfigureAwait(false);
+        return body is null ? (false, error!) : (true, ComfyText.Stats(body));
+    }
+
+    /// <summary>
+    /// <c>GET /system_stats</c>'s body (2026-12-13, <c>/comfy doctor</c> reads it whole through <see cref="ComfyText.ServerStats"/>; Test
+    /// connection through <see cref="StatusAsync"/>), or the failure as a sentence. Never throws but the caller's cancellation.
+    /// </summary>
+    public Task<(string? Body, string? Error)> SystemStatsAsync(CancellationToken cancellationToken) => GetTextAsync("/system_stats", cancellationToken);
+
+    /// <summary>
+    /// <c>GET /queue</c> counted (2026-12-13, <c>/comfy doctor</c>'s Queue row): the jobs running and waiting, or the failure as a sentence (an
+    /// answer that holds neither list is a bad answer). Never throws but the caller's cancellation.
+    /// </summary>
+    public async Task<(ComfyQueue? Queue, string? Error)> QueueAsync(CancellationToken cancellationToken)
+    {
+        var (body, error) = await GetTextAsync("/queue", cancellationToken).ConfigureAwait(false);
+        return body is null ? (null, error) : ComfyDoctor.ParseQueue(body) is { } queue ? (queue, null) : (null, ComfyText.BadAnswer("/queue"));
+    }
+
+    /// <summary>A GET within <see cref="DefaultStatusTimeout"/>: the body of a success, or the failure as a sentence.</summary>
+    private async Task<(string? Body, string? Error)> GetTextAsync(string endpoint, CancellationToken cancellationToken)
+    {
         try
         {
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             budget.CancelAfter(DefaultStatusTimeout);
-            using var response = await _http.GetAsync(Url("/system_stats"), budget.Token).ConfigureAwait(false);
+            using var response = await _http.GetAsync(Url(endpoint), budget.Token).ConfigureAwait(false);
             string body = await response.Content.ReadAsStringAsync(budget.Token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                return (false, ComfyText.HttpError((int)response.StatusCode, "/system_stats", body));
-            }
-
-            return (true, ComfyText.Stats(body));
+            return response.IsSuccessStatusCode ? (body, null) : (null, ComfyText.HttpError((int)response.StatusCode, endpoint, body));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -105,11 +123,11 @@ public sealed class ComfyClient : IDisposable
         }
         catch (OperationCanceledException)
         {
-            return (false, ComfyText.NoAnswer(LlmTimeouts.Format(DefaultStatusTimeout)));
+            return (null, ComfyText.NoAnswer(LlmTimeouts.Format(DefaultStatusTimeout)));
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
-            return (false, ComfyText.Unreachable(BaseUrl, ex.Message));
+            return (null, ComfyText.Unreachable(BaseUrl, ex.Message));
         }
     }
 

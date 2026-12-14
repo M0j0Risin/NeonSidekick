@@ -56,16 +56,16 @@ internal static class SkillView
     /// <paramref name="rendered"/> (the markdown <paramref name="text"/> drawn) under a warning line when the text holds link reference
     /// definitions, which the rendering drops (2026-11-24, the last-7 review's #7: <c>[//]: # (…)</c> can hide words the model reads), naming
     /// the Source tab; as it is without any. The trust View and <c>/project-init</c>'s draft View share it, and since 2026-11-29 <c>/usage</c>'s
-    /// Prompt and Project tabs, whose source is the <paramref name="toggleKey"/> toggle the warning names. Pure.
+    /// Prompt and Project tabs, which have no Source tab (<paramref name="sourceTab"/> false: the warning ends at "hidden text."). Pure.
     /// </summary>
-    public static IRenderable Warned(IRenderable rendered, string text, char? toggleKey = null)
+    public static IRenderable Warned(IRenderable rendered, string text, bool sourceTab = true)
     {
         ArgumentNullException.ThrowIfNull(rendered);
         ArgumentNullException.ThrowIfNull(text);
         int hidden = MarkdigParser.LinkDefinitionCount(text);
         return hidden == 0
             ? rendered
-            : new Rows(new Markup($"[{Theme.WarnText.ToMarkup()}]{Markup.Escape(App.SkillsText.HiddenLinesWarning(hidden, toggleKey: toggleKey))}[/]"), rendered);
+            : new Rows(new Markup($"[{Theme.WarnText.ToMarkup()}]{Markup.Escape(App.SkillsText.HiddenLinesWarning(hidden, source: sourceTab))}[/]"), rendered);
     }
 
     /// <summary>

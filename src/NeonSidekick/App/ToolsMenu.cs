@@ -122,7 +122,7 @@ internal sealed class ToolsMenu
         return MenuPage.Tabbed(ToolsText.Label, tabs, tab, SettingsMenu.TabKeys) with
         {
             SpaceToggles = true,
-            Buttons = ShellButtons(),   // Core › Shell's d and e (2026-12-02), keys only there
+            Buttons = [.. ShellButtons(), .. ComfyButtons()],   // Core › Shell's d and e (2026-12-02), Apps › ComfyUI's d (2026-12-13), keys only there
             TabCursors = [ToolsText.FirstToolRow(offered), .. Enumerable.Repeat(0, tabs.Length - 1)],
             // The Offered tab's band says the cursor's tool (2026-10-05): a heading, a gap, the off line and the no-match row name none.
             // A group's menus say their own rows (2026-10-10, each sub-tab's Footer).
@@ -152,8 +152,9 @@ internal sealed class ToolsMenu
             {
                 Footer = row => SettingsMenu.SectionedField(fields, sections, row) is { } field ? menu.FieldFooter(field, saved) : null,
                 Off = switches[i] == false,
-                Caption = ToolsText.MenuTitles[m] == ToolsText.SkillsMenuTitle ? ToolsText.SkillsMenuCaption : null,   // 2026-11-30
-                Hint = ToolsText.MenuTitles[m] == ToolsText.ShellTabTitle ? ToolsText.ShellTabKeys : null,   // d and e (2026-12-02)
+                Hint = ToolsText.MenuTitles[m] == ToolsText.ShellTabTitle ? ToolsText.ShellTabKeys   // d and e (2026-12-02)
+                    : ToolsText.MenuTitles[m] == ToolsText.ComfyTabTitle ? ToolsText.ComfyTabKeys   // d (2026-12-13)
+                    : null,
             };
         }).ToList();
         var known = switches.OfType<bool>().ToList();
@@ -229,7 +230,7 @@ internal sealed class ToolsMenu
     /// </param>
     /// <summary>
     /// Core › Shell's two keys (2026-12-02, the user's ask): <see cref="ToolsText.ShellDoctorKey"/> and <see cref="ToolsText.ShellEnvKey"/>, tied to that
-    /// menu's tab and sub-tab, hidden (no strip to draw them on). Their order is <see cref="ShellButtonLines"/>'. Pinned.
+    /// menu's tab and sub-tab, hidden (no strip to draw them on). Their order is <see cref="ButtonLines"/>'. Pinned.
     /// </summary>
     internal static IReadOnlyList<MenuButton> ShellButtons()
     {
@@ -244,8 +245,21 @@ internal sealed class ToolsMenu
         ];
     }
 
-    /// <summary>The lines <see cref="ShellButtons"/> run, in order: <c>/shell doctor</c> and <c>/shell env</c>.</summary>
-    internal static readonly string[] ShellButtonLines = [Shell.ShellText.Word + " " + Shell.ShellText.DoctorWord, Shell.ShellText.Word + " " + Shell.ShellText.EnvWord];
+    /// <summary>
+    /// Apps › ComfyUI's key (2026-12-13, the user's ask, the shell's twin): <see cref="ToolsText.ComfyDoctorKey"/> runs <c>/comfy doctor</c>, tied to
+    /// that menu's tab and sub-tab, hidden. After <see cref="ShellButtons"/> in the pane's list, as its line is in <see cref="ButtonLines"/>. Pinned.
+    /// </summary>
+    internal static IReadOnlyList<MenuButton> ComfyButtons()
+    {
+        int menu = ToolsText.MenuIndex(ToolsText.ComfyTabTitle);
+        int tab = ToolsText.TabOfMenu(menu);
+        var menus = ToolsText.ShownMenus(tab);
+        int? sub = menus.Count > 1 ? menus.ToList().IndexOf(menu) : null;
+        return [new MenuButton(ChatScreen.ComfyDoctorWord, ToolsText.ComfyDoctorKey) { Hidden = true, Tab = tab, Sub = sub }];
+    }
+
+    /// <summary>The lines the pane's keys run, in its buttons' order: <c>/shell doctor</c>, <c>/shell env</c>, then <c>/comfy doctor</c> (2026-12-13).</summary>
+    internal static readonly string[] ButtonLines = [Shell.ShellText.Word + " " + Shell.ShellText.DoctorWord, Shell.ShellText.Word + " " + Shell.ShellText.EnvWord, ChatScreen.ComfyDoctorLine];
 
     /// <summary>
     /// Runs a line as typed once the pane has closed (2026-12-02, Core › Shell's <c>d</c> and <c>e</c>): the screen's, pended to the idle line or
@@ -347,12 +361,13 @@ internal sealed class ToolsMenu
                     continue;
                 }
 
-                if (pick.Button is int pressed and >= 0 && pressed < ShellButtonLines.Length)
+                if (pick.Button is int pressed and >= 0 && pressed < ButtonLines.Length)
                 {
-                    // Core › Shell's d or e (2026-12-02, the user's ask): the pane closes and the report runs as typed, landing in the transcript.
+                    // Core › Shell's d or e (2026-12-02, the user's ask), Apps › ComfyUI's d (2026-12-13): the pane closes and the report runs as
+                    // typed, landing in the transcript.
                     if (RunTyped is { } run)
                     {
-                        run(ShellButtonLines[pressed]);
+                        run(ButtonLines[pressed]);
                         return changes;
                     }
 

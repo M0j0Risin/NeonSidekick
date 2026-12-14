@@ -321,9 +321,6 @@ public static class ToolsText
     /// </summary>
     public const string SkillsMenuTitle = "Skills";
 
-    /// <summary>The Skills menu's caption (2026-11-30): where the rest of the skills' settings are (all of reflection's since 2026-12-02).</summary>
-    public const string SkillsMenuCaption = "Reflection, installing and trust: /skills";
-
     /// <summary>
     /// Core › Shell's keys (2026-12-02, the user's ask): <c>d</c> runs <c>/shell doctor</c> and <c>e</c> <c>/shell env</c> as typed, the pane closed
     /// so the report lands in the transcript. Keys only: a tabbed pane's strip draws no buttons (it would lose the tabs' badges). Pinned.
@@ -333,6 +330,12 @@ public static class ToolsText
 
     /// <summary>The Shell menu's hint, its two keys named. Pinned by the hint's fit test.</summary>
     public const string ShellTabKeys = "Enter = edit · Space = flip · d = doctor · e = env · ←/→ tabs · Esc = close";
+
+    /// <summary>Apps › ComfyUI's key (2026-12-13, the user's ask): <c>d</c> runs <c>/comfy doctor</c>, the pane closed. Pinned.</summary>
+    public const char ComfyDoctorKey = 'd';
+
+    /// <summary>The ComfyUI menu's hint, its key named. Pinned by the hint's fit test.</summary>
+    public const string ComfyTabKeys = "Enter = edit · Space = flip · d = doctor · ←/→ tabs · Esc = close";
 
     /// <summary>The tabs in strip order — Offered, Ask, Web, Shell, Files, UNC, Print, Camera, Screen (2026-10-04), Obsidian, SQL, MySQL, Oracle, ClaudeCLI, Docker, HA, ComfyUI, GitLib, Options, the user's order since 2026-10-03 (ClaudeCLI "Claude" until 2026-10-04); before it (Camera after Ask since 2026-10-02; Docker after UNC since 2026-10-02; Home Assistant second to last, before Options, since later on 2026-10-01, the user's ask, and Print after Claude with it; Home Assistant after Claude from 2026-09-28 and Print after it later that day; Oracle after SQL, MySQL after Oracle and UNC after MySQL since 2026-09-30): Offered, Web, Files, Shell, Ask, Claude, Obsidian, ComfyUI, SQL, Oracle, Git (native), Options — the user's order since 2026-09-27 (Ask, Git (native), Obsidian, SQL, ComfyUI, Claude before); Options last since later on 2026-09-22 (the user's ask; second, after Offered, before); alphabetical before 2026-09-21; the last ten index <see cref="SettingsMenu.ToolsTabFields"/> one down until 2026-10-09.
     /// Since then (the user's call) the five database tabs are menus on one Database tab, where SQL stood, and Print, Camera, Screen,
@@ -352,7 +355,7 @@ public static class ToolsText
     /// 2026-10-23 (the monitors plan) Home is HomeAssistant, Shopping, Monitors (Monitors Windows only); later that day (the user's ask)
     /// Monitors is on Devices between Screen and Print (Camera, Screen, Monitors, Print), Home back to HomeAssistant, Shopping. Since
     /// 2026-11-21 (the user's ask) Core is Web, Shell, Clock, Timers, Sessions, Ask, Help, Options; since 2026-11-30 (the user's pick) Web, Shell, Clock,
-    /// Timers, Skills, Sessions, Ask, Help, Options.</summary>
+    /// Timers, Skills, Sessions, Ask, Help, Options; since 2026-12-13 (the user's order) Shell, Web, Skills, Sessions, Ask, Help, Clock, Timers, Options.</summary>
     public static readonly IReadOnlyList<string> TabTitles = [OfferedTabTitle, CoreTabTitle, FilesTabTitle, AppsTabTitle, AdminTabTitle, DatabaseTabTitle, DevicesTabTitle, HomeTabTitle];
 
     /// <summary>
@@ -360,7 +363,7 @@ public static class ToolsText
     /// one for a plain tab, its rows the tab's; more for a group tab — <see cref="CoreTabTitle"/> (later on 2026-10-10), <see cref="FilesTabTitle"/>, <see cref="AppsTabTitle"/> (2026-10-10),
     /// <see cref="DatabaseTabTitle"/>, <see cref="DevicesTabTitle"/> and <see cref="HomeTabTitle"/> (2026-10-11) — whose menus are sub-tabs on a second strip (<see cref="ToolsMenu"/>). Pinned.
     /// </summary>
-    public static readonly IReadOnlyList<IReadOnlyList<int>> TabMenus = [[1, 2, 28, 23, 34, 33, 0, 29, 20], [3, 4, 32, 5, 19], [15, 17, 18, 9, 35], [24, 22, 25, 26, 27], [10, 11, 13, 14, 12, 31], [7, 8, 30, 6], [16, 21]];
+    public static readonly IReadOnlyList<IReadOnlyList<int>> TabMenus = [[2, 1, 34, 33, 0, 29, 28, 23, 20], [3, 4, 32, 5, 19], [15, 17, 18, 9, 35], [24, 22, 25, 26, 27], [10, 11, 13, 14, 12, 31], [7, 8, 30, 6], [16, 21]];
 
     /// <summary>
     /// The menus whose family only Windows has (2026-10-22, the user's ask): Services and Tasks — a Mac has no Service Control Manager or

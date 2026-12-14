@@ -899,6 +899,22 @@ public static partial class ShellText
         return new ShellReportLine(_ => markup, indent + text, warning, Action: button ? action : null);
     }
 
+    /// <summary>
+    /// A note that copies a path (2026-12-13, <c>/comfy doctor --try</c>'s picture): <c>└ ⧉ &lt;path&gt;</c> at <paramref name="noteColumn"/>, the └
+    /// kept (unlike <see cref="DoctorCommandLine"/>, which puts the ⧉ in its place), the ⧉ dim with <paramref name="copyGlyphs"/>, the path cut
+    /// in the middle to the width; it copies the whole path. The plain text is <c>└ &lt;path&gt;</c>. Pure.
+    /// </summary>
+    public static ShellReportLine DoctorCopyNoteLine(int noteColumn, string path, bool copyGlyphs)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        string indent = new(' ', noteColumn);
+        int column = noteColumn + TextCells.Width(Bench.BenchText.TreeLast) + CopyLeadCells(copyGlyphs);
+        string lead = indent + Theme.StyleMarkup(Theme.DimText, Bench.BenchText.TreeLast) + (copyGlyphs ? Theme.StyleMarkup(Theme.DimText, CopyLead) : "");
+        return new ShellReportLine(
+            width => lead + Markup.Escape(ShortPath(path, Math.Max(8, width - 1 - column))),
+            indent + Bench.BenchText.TreeLast + path, Copy: path);
+    }
+
     /// <summary>The doctor's add button before a note (2026-12-03, the user's pick: a plain <c>+</c>, ➕ until then), with its blank.</summary>
     public const string AddGlyph = "+ ";
 

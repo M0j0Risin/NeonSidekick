@@ -49,7 +49,7 @@ public sealed record ComfyGeneration(string Text, IReadOnlyList<ImageAttachment>
 /// <summary>
 /// The image tools' engine (2026-09-24): picks the workflow, uploads the input picture, fills the template, runs it on
 /// the ComfyUI server named by <c>ComfyUI › URL</c> (<see cref="ComfyClient"/>) and saves what comes back under the
-/// working directory's <c>ComfyUI › Output folder</c> — <c>comfy\pony-txt2img-1234.png</c>, a number added when the
+/// working directory's <c>comfy</c> folder — <c>comfy\pony-txt2img-1234.png</c>, a number added when the
 /// name is taken, never an overwrite. One engine for the tool and <c>/imagine</c>, so a picture is made, named and
 /// reported the same way whoever asked. The client is kept while the URL stays the same.
 /// </summary>
@@ -95,7 +95,7 @@ public sealed class ComfyStudio : IDisposable
     /// <param name="pasted">The session's pasted pictures at full size by number (<c>UI.PasteBlocks.Original</c> in the app, later still on 2026-09-24): what an <c>image</c> of <c>[Image #N]</c> reads; null = no paste is ever an input (headless, tests that pass none).</param>
     /// <param name="time">The clock a clipboard paste's upload name is stamped from when it has no file (<see cref="PastedStem"/>); null = the system's.</param>
     /// <param name="images">
-    /// The profile's images folder (2026-10-09, the user's ask): the <c>ComfyUI › Output folder</c> is under it, and an input picture named by
+    /// The profile's images folder (2026-10-09, the user's ask): the <c>comfy</c> folder is under it, and an input picture named by
     /// its full path there is read from it. Null = the working directory holds both, as before (the tests that pass none).
     /// </param>
     /// <param name="pastedSource">
@@ -421,7 +421,7 @@ public sealed class ComfyStudio : IDisposable
                 var picture = run.Images[j];
                 string extension = Path.GetExtension(picture.FileName) is { Length: > 0 } e ? e.ToLowerInvariant() : ".png";
                 string stem = SafeName(workflow.Name) + "-" + thisSeed.ToString(CultureInfo.InvariantCulture) + (run.Images.Count > 1 ? "-" + (j + 1).ToString(CultureInfo.InvariantCulture) : "");
-                var (relative, saveError) = Save(effective.ComfyOutputFolder, stem, extension, picture.Bytes);
+                var (relative, saveError) = Save(Settings.AppSettingsData.ComfyFolderName, stem, extension, picture.Bytes);
                 if (relative is null)
                 {
                     return saved.Count == 0 ? Fail(saveError!) : new ComfyGeneration(Report(workflow, seed, asSent, saved, negative, images.Count > 0, inputNote, parameters) + "\n" + saveError, images);
@@ -564,7 +564,7 @@ public sealed class ComfyStudio : IDisposable
 
     /// <summary>
     /// A clipboard paste's file stem, stamped with the local time it was saved (later still on 2026-09-24, the user's call over
-    /// <c>pasted-N</c>, whose N began again with every run): <c>pasted-20260924-153012</c>. The <c>Pasted images folder</c>'s
+    /// <c>pasted-N</c>, whose N began again with every run): <c>pasted-20260924-153012</c>. The <c>pasted</c> folder's
     /// names since 2026-10-09. Pinned.
     /// </summary>
     public static string PastedStem(DateTimeOffset local) => PastedStem("pasted-", local);
@@ -576,7 +576,7 @@ public sealed class ComfyStudio : IDisposable
     /// A pasted picture as the input (later still on 2026-09-24): the paste's own bytes — a clipboard picture before the 2048
     /// downscale the model saw, a dropped file read again — uploaded under its file's name. Where it lives comes back so the result
     /// can name it: a dropped file's own path, or the file the screen saved a clipboard picture as (the <c>pasted</c> hook saves one
-    /// not yet sent, 2026-10-09: the <c>.pasted</c> subfolder this wrote into until then went with the <c>Pasted images folder</c>). A
+    /// not yet sent, 2026-10-09: the <c>.pasted</c> subfolder this wrote into until then went with the <c>pasted</c> folder). A
     /// clipboard picture with no file (the write refused, a host that saves none) is uploaded under a <see cref="PastedStem"/> name.
     /// </summary>
     private (byte[]? Bytes, string? FileName, string? Saved, string? Error) ReadPasted(int number)

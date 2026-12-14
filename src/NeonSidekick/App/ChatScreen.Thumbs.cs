@@ -82,8 +82,8 @@ internal sealed partial class ChatScreen
         OpenThumbs(folder ? full : Path.GetDirectoryName(full) ?? full, folder ? null : full);
     }
 
-    /// <summary><c>/comfy thumbs</c>: the browser on the ComfyUI output folder, made when it is not there yet (<see cref="OpenViewer"/>'s twin). Any thread.</summary>
-    private void OpenComfyThumbs() => OpenThumbsOn(_effective().ComfyOutputFolder);
+    /// <summary><c>/comfy thumbs</c>: the browser on the <c>comfy</c> folder, made when it is not there yet (<see cref="OpenViewer"/>'s twin). Any thread.</summary>
+    private void OpenComfyThumbs() => OpenThumbsOn(Settings.AppSettingsData.ComfyFolderName);
 
     /// <summary>
     /// The browser on <paramref name="folderSetting"/>'s folder under the profile's images folder (<c>/comfy thumbs</c>; <c>/camera thumbs</c> and

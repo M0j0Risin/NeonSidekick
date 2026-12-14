@@ -344,7 +344,7 @@ public sealed class ImageStoreTests : IDisposable
     public void TheImagesFolder_IsUnderTheProfile()
     {
         Assert.Equal("images", AppSettings.ImagesFolderName);
-        Assert.Equal("pasted", AppSettingsData.DefaultPastedImagesFolder);
+        Assert.Equal("pasted", AppSettingsData.PastedFolderName);
         Assert.True(WorkingDirectoryOptions.Images.FullPaths);
         Assert.False(WorkingDirectoryOptions.Sandbox.FullPaths);
     }

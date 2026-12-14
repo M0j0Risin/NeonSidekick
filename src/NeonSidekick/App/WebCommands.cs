@@ -203,6 +203,7 @@ public static class WebCommands
                 or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Bench or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Imagine => WebCommandVerdict.Run,
             // 2026-10-16, the user's ask: the page shares the message history now, so it may clear it; the yes is asked on the page and the PC.
             SlashCommand.MsgClear => WebCommandVerdict.Run,
+            SlashCommand.ImgClear => Refused(WebUiText.PcOnly(word)),   // 2026-12-13: every purge is the PC's
             SlashCommand.Rewind => WebCommandVerdict.Pick,
             // 2026-10-28 (the checkpoints plan): /undo asks one yes/no, raced on the page and the PC; its purges are the PC's, as every purge is.
             SlashCommand.Undo when UndoText.Parse(args) is { Purge: true } => Pane(word + " " + UndoText.PurgeWord, null),
@@ -296,8 +297,14 @@ public static class WebCommands
             // 2026-11-04, self-update: installing happens at the PC. Notes only read, and the "Updated" line names them.
             // Its own first word (2026-11-04, review P14-8): "/update notes x" read as a PC-only command, where the screen's usage line is the answer.
             SlashCommand.Update => string.Equals(first, Updates.UpdateText.NotesWord, StringComparison.OrdinalIgnoreCase) ? WebCommandVerdict.Run : Refused(WebUiText.PcOnly(text.Length == 0 ? word : word + " " + first)),
-            // 2026-10-18: the bare word is /tools comfy (a page on the PC); the status it showed is /comfy status, a list as before.
-            SlashCommand.Comfy => Is(text, ChatScreen.ComfyStatusWord) || Is(text, ChatScreen.ComfyOfferedWord) ? WebCommandVerdict.List : Pane(word, "/comfy status or /comfy offered"),
+            // 2026-10-18: the bare word is /tools comfy (a page on the PC). 2026-12-13: /comfy doctor in /comfy status's place, its report lines
+            // reaching the page as /shell doctor's do; --try makes a picture on the PC, so the PC alone runs it.
+            SlashCommand.Comfy => ChatScreen.ComfyDoctorArgs(text) switch
+            {
+                false => WebCommandVerdict.Run,
+                true => Refused(WebUiText.ComfyTryPcOnly),
+                _ => Is(text, ChatScreen.ComfyOfferedWord) ? WebCommandVerdict.List : Pane(word, "/comfy doctor or /comfy offered"),
+            },
             SlashCommand.Loop => LoopVerdict(args, settings),
             // 2026-11-12 (plan what-would-it-take-tingly-ullman): every form runs; the chat mirrors to the page (its voices on that page under Web UI voice, 2026-11-13), and a
             // chat the page starts never turns on the PC's webcam (HandleBotChatAsync). Usage errors land on the page as notices.

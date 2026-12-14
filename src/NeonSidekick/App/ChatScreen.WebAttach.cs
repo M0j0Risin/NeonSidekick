@@ -10,7 +10,7 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// Pictures and PDFs sent from the phone (2026-11-16, plan lucid-roaming-lantern #39). The page's uploads ride its line from the session; as the
-/// line goes to its turn (the idle line's take, or a botchat's interjection take), each is saved once into <i>Pasted images folder</i> as
+/// line goes to its turn (the idle line's take, or a botchat's interjection take), each is saved once into the <c>pasted</c> folder as
 /// <c>phone-yyyyMMdd-HHmmss.&lt;ext&gt;</c> (a picture without its metadata, its orientation kept; a PDF as it came), and the line is built with the
 /// labels a sent PC paste ends with, ahead of what was typed: the model's text names the saved files, the › row and the Queue read the bare labels.
 /// A save that fails sends a picture all the same, unnamed (the PC's warning names the file; the page's words never a PC path); a PDF can't go
@@ -100,7 +100,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <paramref name="attachment"/> saved into <i>Pasted images folder</i>, its full path in <see cref="WebHeldAttachment.Saved"/>; as it was when
+    /// <paramref name="attachment"/> saved into the <c>pasted</c> folder, its full path in <see cref="WebHeldAttachment.Saved"/>; as it was when
     /// the write failed (warned at the PC with the reason, on the page in its own words).
     /// </summary>
     private WebHeldAttachment SavePhone(WebHeldAttachment attachment, int number, string? page)
@@ -126,7 +126,7 @@ internal sealed partial class ChatScreen
             extension = ImageFile.ExtensionFor(picture.MediaType, picture.Bytes);
         }
 
-        string stem = CameraCapture.Under(CameraCapture.OutputFolder(_effective().PastedImagesFolder), PhoneStem(_time.GetLocalNow()));
+        string stem = CameraCapture.Under(CameraCapture.OutputFolder(Settings.AppSettingsData.PastedFolderName), PhoneStem(_time.GetLocalNow()));
         var (written, why) = Images.ImageOutput.WriteNumbered(_images, stem, extension, bytes);
         bool pdf = attachment.Kind == WebAttachKind.Pdf;
         if (why is not null)

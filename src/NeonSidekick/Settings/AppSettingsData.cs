@@ -100,6 +100,13 @@ public sealed class AppSettingsData
     public string DraftEditor { get; set; } = "";
 
     /// <summary>
+    /// The program <c>/code</c> (and Ctrl+.) opens a folder or a file with (2026-12-13, the user's ask): a command line with the path appended,
+    /// run as <see cref="DraftEditor"/> is (<c>code</c>, <c>cursor</c>, a quoted path); empty = VS Code, found where its installers put it
+    /// (<see cref="Files.CodeEditorFinder"/>). Not waited for. Read at each <c>/code</c>. No variable.
+    /// </summary>
+    public string CodeEditor { get; set; } = "";
+
+    /// <summary>
     /// The command line a double-clicked picture in the transcript opens in (later on 2026-09-24, the user's ask; the menu's
     /// <c>Image viewer</c> row since later still that day, <c>Image editor</c> before, the name kept so saved profiles read), the
     /// file's path appended, run through <c>cmd.exe</c> as <see cref="DraftEditor"/> is (<c>mspaint</c>,
@@ -2049,18 +2056,11 @@ public sealed class AppSettingsData
     public bool CameraKeepInSessions { get; set; }
 
     /// <summary>
-    /// The folder the camera's photos are saved in (2026-10-02, the user's call: the <see cref="ComfyOutputFolder"/> shape, so it
-    /// may even be the same folder), made on first use. Under the profile's images folder since 2026-10-09 (the user's ask: kept
-    /// out of the working directory; <see cref="AppSettings.ProfileImagesDirectory"/>), under the working directory until then — no
-    /// migration, no files moved; empty = the images folder itself. Watch mode's double-clicked pictures go in its <c>.watch</c>
-    /// subfolder. A path that leaves the folder is refused on the settings row and at every save. <c>camera</c>, after <c>comfy</c>.
-    /// <c>camera_images</c> until 2026-10-20 (the user's call: every picture folder is under <c>images</c>, so the suffix said nothing,
-    /// <see cref="DefaultCameraOutputFolder"/> and its three siblings shortened together); no migration — a profile saved with the old
-    /// word keeps it.
+    /// The camera's photos' folder under the profile's images folder (<see cref="AppSettings.ProfileImagesDirectory"/>), made on first use;
+    /// watch mode's double-clicked pictures go in its <c>.watch</c> subfolder. A fixed name since 2026-12-13 (the user's pick: the
+    /// <i>Output folder</i> setting went with the other picture folders' settings, none ever changed); a setting from 2026-10-02 until then.
     /// </summary>
-    public string CameraOutputFolder { get; set; } = DefaultCameraOutputFolder;
-
-    public const string DefaultCameraOutputFolder = "camera";
+    public const string CameraFolderName = "camera";
 
     /// <summary>Watch mode's sampling interval in seconds (2026-10-02): <see cref="MinCameraWatchSeconds"/>–<see cref="MaxCameraWatchSeconds"/>.</summary>
     public int CameraWatchSeconds { get; set; } = DefaultCameraWatchSeconds;
@@ -2118,20 +2118,13 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// Whether a stored session keeps the screenshots (2026-10-04): off (the default), <c>sessions.db</c> gets a line naming the
-    /// file instead (it stays in <see cref="ScreenOutputFolder"/>); on, they are stored like any picture. A privacy default, as
+    /// file instead (it stays in <see cref="ScreenFolderName"/>); on, they are stored like any picture. A privacy default, as
     /// <see cref="CameraKeepInSessions"/>: a screenshot can hold anything that was on the screen.
     /// </summary>
     public bool ScreenKeepInSessions { get; set; }
 
-    /// <summary>
-    /// The folder the screenshots are saved in (2026-10-04, <see cref="CameraOutputFolder"/>'s shape), made on first use: under the
-    /// profile's images folder since 2026-10-09, as the camera's; empty = the images folder itself. A path that leaves the folder is
-    /// refused on the settings row and at every save. <c>screen</c>; <c>screen_images</c> until 2026-10-20 (<see cref="CameraOutputFolder"/>'s
-    /// note), no migration.
-    /// </summary>
-    public string ScreenOutputFolder { get; set; } = DefaultScreenOutputFolder;
-
-    public const string DefaultScreenOutputFolder = "screen";
+    /// <summary>The screenshots' folder under the profile's images folder, made on first use; a fixed name since 2026-12-13 (<see cref="CameraFolderName"/>'s note).</summary>
+    public const string ScreenFolderName = "screen";
 
     // ─── Files ──────────────────────────────────────────────────────────────────
 
@@ -2342,26 +2335,17 @@ public sealed class AppSettingsData
     public string ImageEditOutputFolder { get; set; } = "";
 
     /// <summary>
-    /// The folder a picture pasted from the clipboard is saved in when its message is sent (2026-10-09, the user's ask; until then a
-    /// paste lived in memory, written only as <c>generate_image</c>'s input or for a double-click): under the profile's images folder
-    /// (<see cref="AppSettings.ProfileImagesDirectory"/>), made on first use; empty = the images folder itself. The sent text names the
-    /// file (<c>[Image #1, saved as …]</c>) so the picture tools can reach it. A dropped file keeps its own and is not copied. A path
-    /// that leaves the folder is refused on the settings row. Read at each send. No variable. <c>pasted</c>; <c>pasted_images</c> until
-    /// 2026-10-20 (<see cref="CameraOutputFolder"/>'s note), no migration.
+    /// The folder under the profile's images folder a picture pasted from the clipboard, or a picture or PDF sent from the Web UI, is saved
+    /// in when its message is sent, made on first use; the sent text names the file (<c>[Image #1, saved as …]</c>). A fixed name since
+    /// 2026-12-13 (<see cref="CameraFolderName"/>'s note).
     /// </summary>
-    public string PastedImagesFolder { get; set; } = DefaultPastedImagesFolder;
-
-    public const string DefaultPastedImagesFolder = "pasted";
+    public const string PastedFolderName = "pasted";
 
     /// <summary>
-    /// The folder <c>render_picture</c>, <c>render_chart</c> and <c>render_collage</c> save into (2026-11-27, the user's ask: they wrote to
-    /// the working directory's top until then, unlike every other picture): under the profile's images folder, made on first use; empty =
-    /// the images folder itself. Kept off the Files tab and deleted by a private conversation, as the camera's photos are. A path that leaves
-    /// the folder is refused on the settings row and at every save. Read at each save. No variable. <c>render</c>.
+    /// The folder under the profile's images folder <c>render_picture</c>, <c>render_chart</c> and <c>render_collage</c> save into, made on
+    /// first use. A fixed name since 2026-12-13 (<see cref="CameraFolderName"/>'s note).
     /// </summary>
-    public string RenderOutputFolder { get; set; } = DefaultRenderOutputFolder;
-
-    public const string DefaultRenderOutputFolder = "render";
+    public const string RenderFolderName = "render";
 
     // ─── GitLib ─────────────────────────────────────────────────────────────────
     // Renamed Git native … on 2026-09-21 (the user's call): the in-process LibGit2Sharp tools as
@@ -3106,17 +3090,8 @@ public sealed class AppSettingsData
     public const int MaxComfyMaxPicturesPerCall = 16;
     public const int DefaultComfyMaxPicturesPerCall = 5;
 
-    /// <summary>
-    /// The folder the generated pictures are saved in (2026-09-24), made on first use: under the profile's images folder since
-    /// 2026-10-09 (the user's ask; <see cref="AppSettings.ProfileImagesDirectory"/>), under the working directory until then — no
-    /// migration; empty = the images folder itself. A path that leaves the folder is refused at the call.
-    /// <c>comfy_images</c> from later still on 2026-09-24 (the user's call: <c>images</c> said nothing of where they came
-    /// from); a profile saved with the old <c>images</c> keeps it — no migration, no files moved. <c>comfy</c> since 2026-10-20
-    /// (<see cref="CameraOutputFolder"/>'s note: under <c>images</c> the suffix said nothing), no migration again.
-    /// </summary>
-    public string ComfyOutputFolder { get; set; } = DefaultComfyOutputFolder;
-
-    public const string DefaultComfyOutputFolder = "comfy";
+    /// <summary>The folder under the profile's images folder ComfyUI's pictures are saved in, made on first use; a fixed name since 2026-12-13 (<see cref="CameraFolderName"/>'s note).</summary>
+    public const string ComfyFolderName = "comfy";
 
     // ─── Shell ──────────────────────────────────────────────────────────────────
 

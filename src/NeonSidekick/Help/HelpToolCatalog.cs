@@ -111,7 +111,7 @@ internal static class HelpToolCatalog
         T(ImageInfoTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Reads facts about pictures without loading them: format, size, frames, orientation and the metadata they carry."),
         T(ImageEditTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Edits a picture and writes a new file: resize, crop, rotate, flip, color, blur, sharpen, a border, another format."),
         T(SetSplashImageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Adds a picture to the profile's splash pictures, shown at start and by `/splash`."),
-        T(RenderPictureTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a Mermaid diagram, or the model's own SVG or HTML, to a PNG in the profile's images folder (*Render output folder*).", setup: BrowserSetup),
+        T(RenderPictureTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a Mermaid diagram, or the model's own SVG or HTML, to a PNG in the profile's images folder (`render`).", setup: BrowserSetup),
         T(RenderChartTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a bar, line or pie chart of a table, given as text or a CSV, TSV or JSON file, to a PNG in the profile's images folder.", setup: BrowserSetup),
         T(RenderCollageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Lays pictures out in a grid with captions and a title, saved as one JPEG or PNG in the profile's images folder.", setup: BrowserSetup),
         // The picture favorites (2026-11-29): the user's marked pictures, by number, never by a path the model picks.

@@ -491,12 +491,6 @@ public static partial class UsageText
     /// <summary>The argument list's note beside <see cref="ProjectWord"/>.</summary>
     public const string ProjectWordNote = "the project notes the next turn sends";
 
-    /// <summary>The Prompt and Project tabs' toggle to the exact text (2026-11-29, the user's pick): its strip title, key and hint word. Pinned.</summary>
-    public const string SourceToggleTitle = "source";
-
-    public const char SourceToggleKey = 's';
-
-    public const string SourceToggleWord = "source";
 
     /// <summary>The Project tab's part of the plain hint (2026-11-28, Item #18): it is read-only. Pinned by the hint's fit test.</summary>
     public const string ProjectHint = "/project-init to draft";

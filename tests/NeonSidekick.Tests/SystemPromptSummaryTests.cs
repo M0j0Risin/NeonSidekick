@@ -567,12 +567,12 @@ public class SystemPromptSummaryTests : IDisposable
     {
         using var console = new TestConsole();
         console.Profile.Width = 2000;
-        console.Write(SystemPromptSummary.PromptTab(Facts(persona: "You are [Rex]."), source: true));
+        console.Write(SystemPromptSummary.PromptTab(Facts(persona: "You are [Rex].")));
 
-        // Each heading a rule to the edge, its status between two runs of it, the text two cells in (2026-10-03); the source form, exact (2026-11-29).
+        // Each heading a rule to the edge, its status between two runs of it, the text two cells in (2026-10-03); rendered since 2026-11-29, a plain line as written.
         string[] lines = console.Output.Split('\n');
         Assert.Equal(RuleLine("── Persona ── persona.md (14 chars)", 2000), lines[0]);
-        Assert.Equal("  You are [Rex].", lines[1]);
+        Assert.Equal("  You are [Rex].", lines[1]);   // a bracket with no link stays as written
         Assert.Equal(" ", lines[2]);
         Assert.Equal(RuleLine("── " + SystemPromptSummary.OperataLabel + " ── default", 2000), lines[3]);
         Assert.Equal("  " + Assistant.OperatingRules, lines[4]);
@@ -1309,10 +1309,10 @@ public class SystemPromptSummaryTests : IDisposable
 
     /// <summary>
     /// The Prompt tab renders its text as Markdown (2026-11-29, Item #25, the user's pick): no <c>#</c> or <c>-</c> left, a link as
-    /// <c>text (url)</c>, a hidden link-definition line warned of with the toggle's key; the source form exactly as written.
+    /// <c>text (url)</c>, a hidden link-definition line warned of, the warning ending at "hidden text." since the source toggle went (2026-12-13).
     /// </summary>
     [Fact]
-    public void PromptTab_RendersMarkdown_TheSourceToggleShowsItAsWritten_AHiddenLineWarned()
+    public void PromptTab_RendersMarkdown_AHiddenLineWarned()
     {
         static string Draw(Spectre.Console.Rendering.IRenderable shown)
         {
@@ -1329,18 +1329,13 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.DoesNotContain("- short answers", rendered);
         Assert.Contains("short answers", rendered);
         Assert.Contains("x (http://e.example)", rendered);
-        Assert.Contains(SkillsText.HiddenLinesWarning(1, toggleKey: UsageText.SourceToggleKey), rendered);
+        Assert.Contains(SkillsText.HiddenLinesWarning(1, source: false), rendered);
         Assert.DoesNotContain("secret", rendered);
-        Assert.EndsWith("press s for source.", SkillsText.HiddenLinesWarning(1, toggleKey: 's'));
-
-        string source = Draw(SystemPromptSummary.PromptTab(Facts(persona: Persona), source: true));
-        Assert.Contains("  # Neon", source);
-        Assert.Contains("- short answers", source);
-        Assert.Contains("[//]: # (secret)", source);
+        Assert.DoesNotContain("for source", rendered);
 
         var project = ProjectFacts(Facts(project: new ProjectNotes("NEON.md", "## Build\n\n- run `build.ps1`")), present: true);
         Assert.DoesNotContain("## Build", Draw(SystemPromptSummary.ProjectTab(project)));
-        Assert.Contains("## Build", Draw(SystemPromptSummary.ProjectTab(project, source: true)));
+        Assert.Contains("Build", Draw(SystemPromptSummary.ProjectTab(project)));
     }
 
     // ── The Project tab (2026-11-28, Item #18 of the /usage cleanup) ─────────────

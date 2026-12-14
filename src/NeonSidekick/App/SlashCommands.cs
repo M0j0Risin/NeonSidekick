@@ -69,6 +69,12 @@ public enum SlashCommand
     MsgClear,
 
     /// <summary>
+    /// <c>/imgclear</c> (2026-12-13, the user's ask): every picture folder's purge at once (camera, screen, pasted, render, comfy and the Home
+    /// Assistant stills), one count and one question, favorites kept and <c>splash</c> left alone. No argument.
+    /// </summary>
+    ImgClear,
+
+    /// <summary>
     /// <c>/cmd [--shell &lt;shell&gt;] &lt;command&gt;</c> (2026-10-09, the user's ask): a shell line the user types, run in the working
     /// directory and drawn live, through what <c>run_command</c>'s line passes — the policy, the police, the allow list and the approval
     /// pane — then into the history as a tagged pair, so the model sees it. Waits for a reply's end.
@@ -187,9 +193,16 @@ public enum SlashCommand
 
     /// <summary>
     /// <c>/terminal</c> (2026-10-03, the user's ask: "similar to /explore"): a new Windows Terminal window in the working
-    /// directory, or <c>/terminal &lt;folder&gt;</c> in a folder under it (<see cref="Llm.PersonaFile.OpenTerminal"/>). Ctrl+. runs it.
+    /// directory, or <c>/terminal &lt;folder&gt;</c> in a folder under it (<see cref="Llm.PersonaFile.OpenTerminal"/>). Ctrl+Alt+. runs it
+    /// (Ctrl+. until 2026-12-13, when it went to <see cref="Code"/>).
     /// </summary>
     Terminal,
+
+    /// <summary>
+    /// <c>/code [path]</c> (2026-12-13, the user's ask): the working directory, or a folder or file under it, opened in the code editor
+    /// (<i>Code editor</i>, VS Code when empty; <see cref="Llm.PersonaFile.OpenCode"/>). Ctrl+. runs it.
+    /// </summary>
+    Code,
 
     /// <summary>
     /// <c>/shortcut [profile] [--log]</c> (2026-10-07, the user's ask): a desktop shortcut that starts this exe on the loaded profile,
@@ -476,13 +489,13 @@ public enum SlashCommand
 
     /// <summary>
     /// <c>/pasted view|thumbs|purge</c> (2026-10-18, the user's ask: every picture folder under the profile's <c>images</c> folder with
-    /// <c>/comfy</c>'s three words): the <c>Pasted images folder</c> in the picture viewer or the thumbnail browser, or emptied after a yes
+    /// <c>/comfy</c>'s three words): the <c>pasted</c> folder in the picture viewer or the thumbnail browser, or emptied after a yes
     /// (<c>Images.PastedCommand</c>). Bare or another word is the usage error. Not headless.
     /// </summary>
     Pasted,
 
     /// <summary>
-    /// <c>/render view|thumbs|purge</c> (2026-11-27, the user's pick: <see cref="Pasted"/>'s three words): the <c>Render output folder</c>, where
+    /// <c>/render view|thumbs|purge</c> (2026-11-27, the user's pick: <see cref="Pasted"/>'s three words): the <c>render</c> folder, where
     /// the render tools save their pictures, in the picture viewer or the thumbnail browser, or emptied after a yes (<c>Render.RenderCommand</c>).
     /// Bare or another word is the usage error. Not headless.
     /// </summary>
@@ -553,6 +566,7 @@ public static class SlashCommands
             new(RewindText.Word, RewindText.HelpSummary),
             new(UndoText.Word, UndoText.HelpSummary),
             new("/cmd", "run a shell line yourself"),
+            new("/code", "open a folder or file in VS Code"),
             new(Audits.AuditText.Word, Audits.AuditText.HelpSummary),
             new("/collapse", "fold every item in the transcript"),
             new("/comfy", "manage ComfyUI and its workflows"),
@@ -581,6 +595,7 @@ public static class SlashCommands
             new("/help", "show commands and keys or look things up"),
             new("/hf", "search and browse Hugging Face models"),   // 2026-12-05
             new("/imagine", "make a picture on ComfyUI"),
+            new(ImgClearText.Word, ImgClearText.HelpSummary),   // 2026-12-13
             new("/keycheck", "check which key chords are held"),
             new("/learn", "write or improve a skill"),
             new("/log", "show the diagnostic log"),
@@ -647,7 +662,7 @@ public static class SlashCommands
     /// </summary>
     public static readonly IReadOnlySet<string> BasicCommands = new HashSet<string>(StringComparer.Ordinal)
     {
-        "/about", "/ask", "/avatar", "/clear", "/compact", "/copy", "/cwd", "/draft", "/exit", "/explore", "/help", "/mark", "/memory", "/model", "/msgclear", "/new", "/perfbar", "/profile",
+        "/about", "/ask", "/avatar", "/clear", "/compact", "/copy", "/cwd", "/draft", "/exit", "/code", "/explore", "/help", "/mark", "/memory", "/model", "/msgclear", "/new", "/perfbar", "/profile",
         "/prompts", "/private", "/commands", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/shell", "/skills", "/stt", "/terminal", "/theme", "/toolbar",
         "/tools", "/tree", "/tts", "/undo", "/usage",
     };
@@ -731,7 +746,7 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/downloads", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitors", "/midi", "/camera", "/screen", "/youtube", "/hf", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/imgclear", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/downloads", "/terminal", "/code", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitors", "/midi", "/camera", "/screen", "/youtube", "/hf", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
@@ -799,6 +814,7 @@ public static class SlashCommands
             "/keycheck" => SlashCommand.KeyCheck,
             "/cmd" => SlashCommand.Cmd,
             "/msgclear" => SlashCommand.MsgClear,
+            "/imgclear" => SlashCommand.ImgClear,
             "/usage" => SlashCommand.Usage,
             "/perfbar" => SlashCommand.Perf,
             "/homebar" => SlashCommand.HomeBar,
@@ -819,6 +835,7 @@ public static class SlashCommands
             "/delete" => SlashCommand.Delete,
             "/browser" => SlashCommand.Browser,
             "/terminal" => SlashCommand.Terminal,
+            "/code" => SlashCommand.Code,
             "/shortcut" => SlashCommand.Shortcut,
             "/view" => SlashCommand.View,
             "/imagine" => SlashCommand.Imagine,
@@ -944,7 +961,7 @@ public static class SlashCommands
         or SlashCommand.Tts or SlashCommand.Voice or SlashCommand.Read or SlashCommand.View or SlashCommand.Imagine or SlashCommand.Comfy or SlashCommand.Echo
         or SlashCommand.Learn
         or SlashCommand.Memory or SlashCommand.Profile or SlashCommand.Prompts or SlashCommand.Favorites or SlashCommand.Private or SlashCommand.Commands or SlashCommand.Custom or SlashCommand.Timer
-        or SlashCommand.Cwd or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Browser or SlashCommand.Terminal or SlashCommand.Shortcut or SlashCommand.Copy or SlashCommand.Session or SlashCommand.Rename or SlashCommand.GitUser
+        or SlashCommand.Cwd or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Browser or SlashCommand.Terminal or SlashCommand.Code or SlashCommand.Shortcut or SlashCommand.Copy or SlashCommand.Session or SlashCommand.Rename or SlashCommand.GitUser
         or SlashCommand.Loop or SlashCommand.Plan or SlashCommand.CodeAudit or SlashCommand.ProjectInit or SlashCommand.BotChat or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Cmd or SlashCommand.Queue or SlashCommand.Skills or SlashCommand.Bench or SlashCommand.Shell
         or SlashCommand.HomeAssistant or SlashCommand.Docker or SlashCommand.EventLog or SlashCommand.Net or SlashCommand.Services or SlashCommand.Tasks or SlashCommand.Ad or SlashCommand.Monitor or SlashCommand.Midi or SlashCommand.Camera or SlashCommand.Screen or SlashCommand.YouTube or SlashCommand.Video or SlashCommand.Shopping or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Perf or SlashCommand.HomeBar or SlashCommand.Toolbar or SlashCommand.Header or SlashCommand.Ask or SlashCommand.Rewind or SlashCommand.Undo
         or SlashCommand.Log or SlashCommand.Process or SlashCommand.Downloads or SlashCommand.Tools or SlashCommand.Settings or SlashCommand.Find or SlashCommand.WebUi

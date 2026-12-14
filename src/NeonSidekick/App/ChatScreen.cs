@@ -768,6 +768,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>Opens a new terminal window in a folder (<c>/terminal</c>, 2026-10-03): <see cref="PersonaFile.OpenTerminal"/> in the app on Windows and, since 2026-10-07, on a Mac; null = <c>/terminal</c> answers <see cref="TerminalUnavailableError"/>.</summary>
     private readonly Action<string>? _openTerminal;
+    private readonly Action<string, string>? _openCode;
 
     /// <summary>The <c>--log</c> file, full path (2026-09-22): <c>/log file</c> opens it (the bare <c>/log</c> until 2026-10-02, and only a command while it was set). Null = started without <c>--log</c>.</summary>
     private readonly string? _logFile;
@@ -1468,6 +1469,7 @@ internal sealed partial class ChatScreen
         Func<bool>? closeLogWindow = null,
         Func<bool>? closeViewer = null,
         Action<string>? openTerminal = null,
+        Action<string, string>? openCode = null,
         Screen.IScreenSystem? screenSystem = null, Hotkeys.IHotkeyProbe? hotkeyProbe = null,
         Shortcuts.IShortcutWriter? shortcutWriter = null,
         Action<string, string?>? openThumbs = null,
@@ -1519,6 +1521,7 @@ internal sealed partial class ChatScreen
         _openDockerLogWindow = openDockerLogWindow;
         _closeDockerLogWindow = closeDockerLogWindow;
         _openTerminal = openTerminal;
+        _openCode = openCode;
         _openLogWindow = openLogWindow;
         _openLogWindowBehind = openLogWindowBehind;
         _openViewerBehind = openViewerBehind;
@@ -1705,7 +1708,7 @@ internal sealed partial class ChatScreen
         _monitorTools = MonitorTools(_monitors, () => _effective(), ConfirmMonitorAsync);
         // The camera (2026-10-02): one shared stream; photos into the Camera output folder; the model's tool asks on the pane.
         _camera = new CameraSession(camera, () => CameraSettings.Options(_effective()), _time);
-        _cameraCapture = new CameraCapture(_camera, () => _images, () => _effective().CameraOutputFolder, () => CameraSettings.Options(_effective()), _time);
+        _cameraCapture = new CameraCapture(_camera, () => _images, () => AppSettingsData.CameraFolderName, () => CameraSettings.Options(_effective()), _time);
         _cameraTools = CameraTools(ShootForModelAsync);
         _cameraWatch = new CameraWatch(_camera, _time, () => _effective().CameraWatchThreshold, OnWatchChanged);
         _liveView = liveView;
@@ -1715,7 +1718,7 @@ internal sealed partial class ChatScreen
         _hotkeyProbe = hotkeyProbe;
         // /shortcut (2026-10-07): the shell's ShellLink in the app on Windows, a .command file on a Mac (2026-10-08), a fake in tests, none elsewhere.
         _shortcutWriter = shortcutWriter;
-        _screenCapture = screenSystem is null ? null : new Screen.ScreenCapture(screenSystem, () => _images, () => _effective().ScreenOutputFolder, _time);
+        _screenCapture = screenSystem is null ? null : new Screen.ScreenCapture(screenSystem, () => _images, () => AppSettingsData.ScreenFolderName, _time);
         _screenTools = ScreenTools(CaptureForModelAsync, screenSystem);
         // The YouTube tools (2026-10-05): the Data API over the web tools' client, the video window when there is one. Since 2026-10-16
         // (YouTube › Open links in) every path reads the router over the window and the Web UI's player, never the window itself; the tools
@@ -2897,6 +2900,9 @@ internal sealed partial class ChatScreen
             case SlashCommand.Terminal:
                 RunOrPost(() => HandleTerminal(""));
                 return true;
+            case SlashCommand.Code:
+                RunOrPost(() => HandleCode(""));
+                return true;
             case SlashCommand.Log:
                 RunOrPost(() => { if (!CloseByChord(command, args)) ByChord(true, () => HandleLog("")); });
                 return true;
@@ -3656,7 +3662,8 @@ internal sealed partial class ChatScreen
         // A Mac's stand-ins (2026-10-07, the user's picks) for the chords its terminals cannot send; the originals still work in the
         // app's own windows, which hand their chords on.
         int ctrl = rows.Count;
-        rows.Add(new("Ctrl+.", mac ? "open a terminal (in the app's windows; Ctrl+] in the terminal)" : "open a terminal in the working directory", "/terminal"));
+        // Ctrl+. is /code since 2026-12-13 (the user's pick), /terminal on Ctrl+Alt+. (first in its group: "." sorts before the letters).
+        rows.Add(new("Ctrl+.", mac ? "open the working directory in VS Code (in the app's windows)" : "open the working directory in VS Code", "/code"));
         if (mac)
         {
             rows.Add(new("Ctrl+]", "open a terminal in the working directory", "/terminal"));
@@ -3692,6 +3699,7 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+U", "open the usage pane", "/usage"));
         rows.Add(new("Ctrl+W", "open the Web UI in a browser, signed in", "/webui browser"));   // 2026-10-18, the user's pick
         int ctrlAlt = rows.Count;
+        rows.Add(new("Ctrl+Alt+.", mac ? "open a terminal (in the app's windows; Ctrl+] in the terminal)" : "open a terminal in the working directory", "/terminal"));
         if (mac)
         {
             rows.Add(new("Ctrl+Alt+A", "open the memory pane", "/memory"));
@@ -3898,11 +3906,10 @@ internal sealed partial class ChatScreen
             // reading them through UsageText's indices.
             InfoTab.Group(UsageText.SystemTabTitle,
             [
-                // Rendered as Markdown, the exact text on the s toggle (2026-11-29, the user's pick).
+                // Rendered as Markdown (2026-11-29, the user's pick); the s toggle to the exact text went 2026-12-13 (the user's ask): the
+                // hidden-lines warning stays, and the file itself is a key away.
                 new(SystemPromptSummary.PromptTabTitle, () => SystemPromptSummary.PromptTab(SystemPromptFacts()))
                 {
-                    Toggle = new UI.InfoToggle(UsageText.SourceToggleTitle, UsageText.SourceToggleKey, UsageText.SourceToggleWord,
-                        () => SystemPromptSummary.PromptTab(SystemPromptFacts(), source: true)),
                     // The persona file (2026-12-12, the user's ask: /sys folded in): it opens in your editor, then the tab comes back. The rules and voice
                     // files' buttons went the same day (the user's call): /usage operata and /usage vocalia, for advanced users.
                     Buttons =
@@ -3919,8 +3926,6 @@ internal sealed partial class ChatScreen
                 new(SystemPromptSummary.ProjectTabTitle, () => SystemPromptSummary.ProjectTab(ProjectTabFacts()))
                 {
                     HintPart = UsageText.ProjectHint,
-                    Toggle = new UI.InfoToggle(UsageText.SourceToggleTitle, UsageText.SourceToggleKey, UsageText.SourceToggleWord,
-                        () => SystemPromptSummary.ProjectTab(ProjectTabFacts(), source: true)),
                 },
             ]),
         ];
@@ -6178,7 +6183,8 @@ internal sealed partial class ChatScreen
         Func<IReadOnlyList<CompletionItem>>? CustomThemes = null, Func<IReadOnlyList<CompletionItem>>? AdvisorTemplates = null,
         bool AdvisorPane = false, Func<IReadOnlyList<CompletionItem>>? AuditCommits = null, Func<IReadOnlyList<Bench.BenchRun>>? BenchRuns = null,
         bool GlobalCommandsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Favorites = null,
-        Func<IReadOnlyList<CompletionItem>>? Commands = null, bool GlobalSkillsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Shell = null);
+        Func<IReadOnlyList<CompletionItem>>? Commands = null, bool GlobalSkillsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Shell = null,
+         bool ComfyTry = true);   // 2026-12-13: /comfy doctor --try offered after doctor, never on the page (it refuses it)
 
     /// <summary>The note beside <c>on</c> / <c>off</c> on a switch's list: what the switch is. Pinned.</summary>
     public static string SwitchSubject(SlashCommand command) => command switch
@@ -6530,7 +6536,12 @@ internal sealed partial class ChatScreen
                     return MentionCompleter.Matches([new(ComfyEditWord + " " + ComfyJsonWord, ComfyJsonNote), new(ComfyEditWord + " " + ComfyMarkdownWord, ComfyMarkdownNote), new(ComfyEditWord + " " + ComfyMdWord, ComfyMarkdownNote)], argText);
                 }
 
-                return MentionCompleter.Matches([new(ComfyEditWord, ComfyEditNote), new(ComfyOfferedWord, ComfyOfferedNote), new(ComfyPurgeWord, ComfyPurgeNote), new(ComfyStatusWord, ComfyStatusNote), new(ThumbsText.ThumbsWord, ThumbsText.ThumbsNote), new(ViewerText.ViewWord, ViewerText.ViewNote)], argText);
+                if (sources.ComfyTry && argText.StartsWith(ComfyDoctorWord + " ", StringComparison.OrdinalIgnoreCase))
+                {
+                    return MentionCompleter.Matches([new(ComfyDoctorWord + " " + ComfyTryFlag, ComfyText.DoctorTryNote)], argText);
+                }
+
+                return MentionCompleter.Matches([new(ComfyDoctorWord, ComfyDoctorNote), new(ComfyEditWord, ComfyEditNote), new(ComfyOfferedWord, ComfyOfferedNote), new(ComfyPurgeWord, ComfyPurgeNote), new(ThumbsText.ThumbsWord, ThumbsText.ThumbsNote), new(ViewerText.ViewWord, ViewerText.ViewNote)], argText);
             }
 
             case SlashCommand.Imagine:
@@ -7258,7 +7269,7 @@ internal sealed partial class ChatScreen
     public static bool TakesPathArgument(string command) =>
         SlashCommands.Parse(command).Command is SlashCommand.Read or SlashCommand.View or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx
             or SlashCommand.Tree or SlashCommand.Explore or SlashCommand.Terminal or SlashCommand.Vault or SlashCommand.Cwd
-            or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Video;
+            or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Video or SlashCommand.Code;
 
     /// <summary>
     /// The path list for a command whose argument is a sandbox path — <c>/read</c> (2026-09-17),
@@ -7328,7 +7339,7 @@ internal sealed partial class ChatScreen
         }
 
         // /tree takes a file as well as a folder, and /delete either (2026-12-05): /open's list of both.
-        if (kind is SlashCommand.Open or SlashCommand.Tree or SlashCommand.Delete)
+        if (kind is SlashCommand.Open or SlashCommand.Tree or SlashCommand.Delete or SlashCommand.Code)
         {
             return OpenPaths(argText, sources);
         }
@@ -7865,7 +7876,7 @@ internal sealed partial class ChatScreen
     /// <remarks><paramref name="skillInstalled"/> (2026-10-25): null scans the skill folders as before; the manual's live line passes the last scan's answer.</remarks>
     private IReadOnlyList<ToolGroup> ToolsGroups(AppSettingsData effective, IReadOnlySet<string> disabled, bool? skillInstalled = null)
     {
-        var groups = SystemPromptSummary.ToolGroups(_clockTools, _timerTools, _fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, _webTools, effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), skillInstalled: skillInstalled ?? Catalog(effective).Count > 0, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianToolsFor(_vaultTools, effective), obsidianEnabled: ObsidianOffered(effective), sql: SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()), sqlEnabled: SqlOffered(effective, _sql), comfy: _comfyTools, comfyEnabled: ComfyOffered(effective, _comfy), advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: _haTools, homeAssistantEnabled: HomeAssistantOffered(effective), print: _printTools, printEnabled: PrintOffered(effective), oracle: OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()), oracleEnabled: OracleOffered(effective, _oracle), mysql: MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()), mysqlEnabled: MySqlOffered(effective, _mysql), unc: UncToolsFor(_uncTools, effective, _unc.Catalog(), effective.FileTools), uncEnabled: UncOffered(effective, _unc), docker: DockerToolsFor(_dockerTools, effective), dockerEnabled: DockerOffered(effective), camera: _cameraTools, cameraEnabled: CameraOffered(effective), help: _helpTools, screen: _screenTools, screenEnabled: ScreenOffered(effective), images: _imageTools, imagesEnabled: effective.ImageTools, video: _videoTools, videoEnabled: VideoOffered(effective), sqlite: SqliteToolsFor(_sqliteTools, effective, _pane.Enabled), sqliteEnabled: SqliteOffered(effective, _sqlite), duckDb: DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled), duckDbEnabled: DuckDbOffered(effective, _duckDb), postgres: PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()), postgresEnabled: PostgresOffered(effective, _postgres), youTube: _youTubeTools, youTubeEnabled: YouTubeOffered(effective, _youTubeTools), huggingFace: _huggingFaceTools, huggingFaceEnabled: HuggingFaceOffered(effective, _huggingFaceTools), youTubeKey: YouTube.YouTubeDataApi.Key(effective) is not null, shopping: _shoppingTools, shoppingEnabled: ShoppingOffered(effective), eventLog: _eventLogTools, eventLogEnabled: EventLogOffered(effective, _eventLog, _macLog), eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective), commands: CommandTools());
+        var groups = SystemPromptSummary.ToolGroups(_clockTools, _timerTools, _fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, _webTools, effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), skillInstalled: skillInstalled ?? Catalog(effective).Count > 0, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianToolsFor(_vaultTools, effective), obsidianEnabled: ObsidianOffered(effective), sql: SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()), sqlEnabled: SqlOffered(effective, _sql), comfy: _comfyTools, comfyEnabled: ComfyOffered(effective, _comfy), advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: _haTools, homeAssistantEnabled: HomeAssistantOffered(effective), print: _printTools, printEnabled: PrintOffered(effective), oracle: OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()), oracleEnabled: OracleOffered(effective, _oracle), mysql: MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()), mysqlEnabled: MySqlOffered(effective, _mysql), unc: UncToolsFor(_uncTools, effective, _unc.Catalog(), effective.FileTools), uncEnabled: UncOffered(effective, _unc), docker: DockerToolsFor(_dockerTools, effective), dockerEnabled: DockerOffered(effective), camera: _cameraTools, cameraEnabled: CameraOffered(effective), help: _helpTools, screen: _screenTools, screenEnabled: ScreenOffered(effective), images: _imageTools, imagesEnabled: effective.ImageTools, video: _videoTools, videoEnabled: VideoOffered(effective), sqlite: SqliteToolsFor(_sqliteTools, effective, _pane.Enabled), sqliteEnabled: SqliteOffered(effective, _sqlite), duckDb: DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled), duckDbEnabled: DuckDbOffered(effective, _duckDb), postgres: PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()), postgresEnabled: PostgresOffered(effective, _postgres), youTube: _youTubeTools, youTubeEnabled: YouTubeOffered(effective, _youTubeTools), huggingFace: _huggingFaceTools, huggingFaceEnabled: HuggingFaceOffered(effective, _huggingFaceTools), youTubeKey: YouTube.YouTubeDataApi.Key(effective) is not null, shopping: _shoppingTools, shoppingEnabled: ShoppingOffered(effective), eventLog: _eventLogTools, eventLogEnabled: EventLogOffered(effective, _eventLog, _macLog), eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective), commands: CommandTools(), browserNote: BrowserControlNote(effective));
         return groups;
     }
 
@@ -12267,6 +12278,48 @@ internal sealed partial class ChatScreen
         _transcript.Notice(TerminalOpenedNotice(result.Relative));
     }
 
+    /// <summary><c>/code</c> where nothing opens a code editor (neither Windows nor a Mac). Pinned.</summary>
+    public const string CodeUnavailableError = "/code opens a code editor, which this system can't start.";
+
+    /// <summary><c>/code</c> with an empty <i>Code editor</i> and no VS Code where its installers put it (2026-12-13). Pinned.</summary>
+    public static string CodeNotFoundError => "VS Code was not found: install it, or set " + SettingsMenu.QualifiedName(SettingsField.CodeEditor) + " on /tools › Files › File";
+
+    /// <summary>The notice after <c>/code</c> (2026-12-13): the folder's or the file's glyph, the name, and which editor. Pinned.</summary>
+    public static string CodeOpenedNotice(string relative, bool folder, bool custom) =>
+        "(" + (folder ? NoticeGlyphs.Folder : NoticeGlyphs.OpenFile) + "opened " + FileText.Name(relative) + (custom ? " in your code editor)" : " in VS Code)");
+
+    /// <summary>
+    /// <c>/code [path]</c> (2026-12-13, the user's ask): the working directory, or a folder or file under it, in the code editor, resolved
+    /// through the sandbox as <see cref="HandleTerminal"/>'s folder is (a path outside it or missing is the same error). An empty
+    /// <i>Code editor</i> needs VS Code, decided before anything is opened (<see cref="CodeNotFoundError"/>). Not waited for.
+    /// </summary>
+    private void HandleCode(string args)
+    {
+        if (_openCode is not { } openCode)
+        {
+            _transcript.Error(CodeUnavailableError);
+            return;
+        }
+
+        string command = _effective().CodeEditor;
+        bool custom = !string.IsNullOrWhiteSpace(command);
+        if (!custom && !SettingsMenu.CodeEditorFound())
+        {
+            _transcript.Error(CodeNotFoundError);
+            return;
+        }
+
+        bool folder = false;
+        var result = _files.Open(args, path => { folder = Directory.Exists(path); openCode(path, command); });
+        if (result.Outcome != FileOutcome.Ok)
+        {
+            _transcript.Error(FileText.Opened(result));
+            return;
+        }
+
+        _transcript.Notice(CodeOpenedNotice(result.Relative, folder, custom));
+    }
+
     // ── /read (2026-09-17) ─────────────────────────────────────────────────
 
     /// <summary>A bare <c>/read</c> with nothing to resume. Pinned.</summary>
@@ -12889,20 +12942,13 @@ internal sealed partial class ChatScreen
 
     /// <summary><c>/comfy purge</c> (later still on 2026-09-24, the user's ask): the output folder emptied, <c>.pasted</c> included. Pinned.</summary>
     public const string ComfyPurgeWord = "purge";
-    public const string ComfyPurgeNote = "delete every picture in the ComfyUI output folder";
+    public const string ComfyPurgeNote = "delete every picture in the profile's comfy folder";
 
     /// <summary>
     /// <c>/comfy offered</c> (2026-10-04, the user's ask): the workflow manager since 2026-12-12 (<i>Tools › Apps › ComfyUI › Workflows</i>, the
     /// user's ask); the offered workflows as a bulleted list (<see cref="ComfyText.OfferedLines"/>) on the Web UI and without the pane. Pinned.
     /// </summary>
     public const string ComfyOfferedWord = "offered";
-
-    /// <summary>
-    /// <c>/comfy status</c> (2026-10-18): the server's status pane, the bare <c>/comfy</c>'s until then — the bare word opens <c>/tools comfy</c>
-    /// since (the user's ask), the ComfyUI group's on/off page with its offered button. Pinned.
-    /// </summary>
-    public const string ComfyStatusWord = "status";
-    public const string ComfyStatusNote = "the ComfyUI server's status and the workflows found";
 
     /// <summary>The line a bare <c>/comfy</c> runs (2026-10-18, the user's ask): the ComfyUI tools' page. Pinned.</summary>
     public const string ComfyToolsLine = "/tools " + ToolbarItems.Comfy;
@@ -12921,7 +12967,7 @@ internal sealed partial class ChatScreen
     public const string ComfyMarkdownNote = "open a workflow's .md (its settings and tips) in your editor";
 
     /// <summary>A <c>/comfy</c> argument that is not <c>edit json|markdown &lt;workflow&gt;</c>. Pinned.</summary>
-    public const string ComfyUsageError = "Usage: /comfy, /comfy status, /comfy offered, /comfy purge, /comfy view, /comfy thumbs, or /comfy edit json|markdown <workflow>";   // status and thumbs named since 2026-10-18
+    public const string ComfyUsageError = "Usage: /comfy, /comfy doctor [--try], /comfy offered, /comfy purge, /comfy view, /comfy thumbs, or /comfy edit json|markdown <workflow>";   // doctor in status's place since 2026-12-13
 
     /// <summary>The line after <c>/comfy edit</c> opened a workflow's file; <paramref name="created"/> when an <c>.md</c> had to be made first. Pinned.</summary>
     public static string ComfyEditNotice(string name, string path, bool json, bool created) =>
@@ -13039,7 +13085,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A purge whose folder setting is the profile's images folder itself (the working directory until 2026-10-09): refused, it would take
-    /// every other folder's pictures too. <c>ComfyPurgeHereError</c> until 2026-10-18, the ComfyUI output folder's alone. Pinned.
+    /// every other folder's pictures too. <c>ComfyPurgeHereError</c> until 2026-10-18, the <c>comfy</c> folder's alone. Pinned.
     /// </summary>
     public static string PurgeHereError(string folderLabel) => $"Not purging: the {folderLabel} is the profile's images folder itself; set a folder under it first.";
 
@@ -13057,19 +13103,17 @@ internal sealed partial class ChatScreen
     /// <summary>The spinner's label while a purge deletes its items for good (2026-10-20: off the screen's thread, Esc stops it). Pinned.</summary>
     public static string PurgeDeletingLabel(int entries) => $"Deleting {Plural(entries, "item")}";
 
-    /// <summary>The folder labels the purges name (2026-10-18): the settings' own names, and the splash's fixed folder. Pinned.</summary>
-    public const string ComfyFolderLabel = "ComfyUI › Output folder";
-    public const string CameraFolderLabel = "Camera › Output folder";
-    public const string ScreenFolderLabel = "Screen › Output folder";
-    public const string PastedFolderLabel = "Pasted images folder";
-    public const string RenderFolderLabel = "Render output folder";
+    /// <summary>
+    /// The folder labels the purges name (2026-10-18): the splash's and the stills' fixed folders. The five that named a setting went with
+    /// their settings (2026-12-13, Item #2): those purges name their fixed folder (<c>comfy</c>, <c>camera</c>…). Pinned.
+    /// </summary>
     public const string SplashFolderLabel = "splash pictures folder";
     public const string HomeStillsFolderLabel = "Home Assistant stills folder";
 
     private static string Plural(int n, string noun) => n.ToString("N0", CultureInfo.InvariantCulture) + " " + noun + (n == 1 ? "" : "s");
 
     /// <summary>
-    /// <c>/comfy purge</c> (later still on 2026-09-24, the user's ask): everything in the ComfyUI output folder — the pictures,
+    /// <c>/comfy purge</c> (later still on 2026-09-24, the user's ask): everything in the <c>comfy</c> folder — the pictures,
     /// the <c>.pasted</c> inputs, anything else put there — deleted for good, the folder kept; shaped like <c>/emptytrash</c> was
     /// (the count, one typed confirmation, then <see cref="WorkingDirectory.PurgeFolder(PurgeListing, IRecycleBin?, CancellationToken)"/>). An output folder that is the working
     /// directory itself is refused rather than asked about. A paste saved before is written again at its next use.
@@ -13262,38 +13306,6 @@ internal sealed partial class ChatScreen
         {
             _transcript.Error(PurgeFailedError(full, result.Detail.Length > 0 ? result.Detail : result.Outcome.ToString()));
         }
-    }
-
-    /// <summary>
-    /// <c>/comfy</c> (2026-09-24): the ComfyUI server's status (<c>/system_stats</c>), the workflows found with their family, input,
-    /// size and placeholders, the files skipped and why, and the folders a workflow goes in — what to look at when the image tools are
-    /// not offered.
-    /// </summary>
-    private async Task HandleComfyAsync(CancellationToken cancellationToken)
-    {
-        var effective = _effective();
-        var lines = new List<string>();
-        if (_comfy.Client() is { } client)
-        {
-            var (ok, status) = await _transcript.WithSpinnerAsync(ComfyText.CheckingServer, () => client.StatusAsync(cancellationToken)).ConfigureAwait(false);
-            if (ok)
-            {
-                lines.Add(ComfyText.Glyph + client.BaseUrl + " — " + status);
-            }
-            else
-            {
-                _transcript.Error(status);
-            }
-        }
-        else
-        {
-            _transcript.Error(ComfyText.NoServer);
-        }
-
-        // On the info pane since 2026-10-04 (the user's pick): a server that did not answer stays an error line in the chat.
-        var (workflows, problems) = _comfy.Catalog.Scan();
-        lines.AddRange(ComfyText.StatusLines(workflows, problems, _comfy.Catalog.Roots, effective.ComfyTools, effective.ComfyWorkflowsOffered));
-        await ShowLinesAsync("/comfy", lines, _transcript, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -13933,6 +13945,12 @@ internal sealed partial class ChatScreen
     {
         _lifetime = cancellationToken;   // the embedded picks' jobs run on it (2026-12-08, review #95)
         // Shell isolation's start-up reconcile (2026-11-30): a dead copy's holder and the grants nothing wants any more taken out, behind the line.
+        // Isolation already in force at the start never says the grants notice this run (2026-12-13, the user's ask), not at a /cwd move either.
+        if (ShellContainment.GrantsHere(_effective(), IsolationHost))
+        {
+            Interlocked.Exchange(ref _isolationNoticeShown, 1);
+        }
+
         ReconcileIsolation();
         bool previousEcho = DiagnosticLog.EchoToConsole;
         DiagnosticLog.EchoToConsole = false;
@@ -17342,6 +17360,10 @@ internal sealed partial class ChatScreen
                 HandleTerminal(args);
                 return false;
 
+            case SlashCommand.Code:
+                HandleCode(args);
+                return false;
+
             case SlashCommand.Shortcut:
                 HandleShortcut(args);
                 return false;
@@ -17374,7 +17396,7 @@ internal sealed partial class ChatScreen
             case SlashCommand.Comfy:
                 if (string.Equals(args.Trim(), ComfyPurgeWord, StringComparison.OrdinalIgnoreCase))
                 {
-                    await PurgePictureFolderAsync(_effective().ComfyOutputFolder, ComfyFolderLabel, cancellationToken).ConfigureAwait(false);
+                    await PurgePictureFolderAsync(AppSettingsData.ComfyFolderName, AppSettingsData.ComfyFolderName, cancellationToken).ConfigureAwait(false);
                     return false;
                 }
 
@@ -17413,9 +17435,10 @@ internal sealed partial class ChatScreen
                     return false;
                 }
 
-                if (string.Equals(args.Trim(), ComfyStatusWord, StringComparison.OrdinalIgnoreCase))
+                // /comfy doctor [--try] (2026-12-13, the user's ask): /comfy status's place; status itself is gone, with no alias.
+                if (ComfyDoctorArgs(args) is { } tryRun)
                 {
-                    await HandleComfyAsync(cancellationToken).ConfigureAwait(false);
+                    await ComfyDoctorAsync(tryRun, cancellationToken).ConfigureAwait(false);
                     return false;
                 }
 
@@ -17425,7 +17448,7 @@ internal sealed partial class ChatScreen
                     return false;
                 }
 
-                // The bare word is /tools comfy (2026-10-18, the user's ask); the status it showed until then is /comfy status.
+                // The bare word is /tools comfy (2026-10-18, the user's ask); the status it showed until then is /comfy doctor's report since 2026-12-13.
                 return await HandleOnceAsync(ComfyToolsLine, images, cancellationToken).ConfigureAwait(false);
 
             case SlashCommand.Echo:
@@ -17538,6 +17561,18 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.MsgClear:
                 await MsgClearAsync(cancellationToken).ConfigureAwait(false);
+                return false;
+
+            case SlashCommand.ImgClear:
+                if (args.Trim().Length > 0)
+                {
+                    _flow.Error(ImgClearText.Usage);
+                }
+                else
+                {
+                    await ClearPictureFoldersAsync(cancellationToken).ConfigureAwait(false);
+                }
+
                 return false;
 
             case SlashCommand.Log:
@@ -20474,7 +20509,7 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        // The clipboard's pictures saved into the Pasted images folder (2026-10-09, the user's ask), each label in the sent text naming its file.
+        // The clipboard's pictures saved into the profile's pasted folder (2026-10-09, the user's ask), each label in the sent text naming its file.
         (text, images) = SavePastedPictures(text, images);
         // The camera's photos (2026-10-02): marked so a stored session keeps a line instead; watch mode's changed picture rides along.
         images = MarkScreenImages(MarkCameraImages(images));
@@ -21941,12 +21976,12 @@ internal sealed partial class ChatScreen
     private FileOutcome ResolvePicture(string path, out string full) => FileTool.For(_files, _images, path).Resolve(path, forWrite: false, out full);
 
     /// <summary>
-    /// The picture viewer on the ComfyUI output folder (2026-09-27, the user's ask): <c>/comfy view</c>, the toolbar's 🎞️ and the chord.
+    /// The picture viewer on the <c>comfy</c> folder (2026-09-27, the user's ask): <c>/comfy view</c>, the toolbar's 🎞️ and the chord.
     /// The folder resolves in the sandbox as <c>/comfy purge</c>'s does and is made when it is not there yet, so the window
     /// can watch it before the first picture. It says so each time (only a click on the strip's own button, gone 2026-11-25, opened it
     /// silently). Errors go through the flow sink, so they wait for a running reply. Any thread.
     /// </summary>
-    private void OpenViewer() => OpenViewerOn(_effective().ComfyOutputFolder);
+    private void OpenViewer() => OpenViewerOn(AppSettingsData.ComfyFolderName);
 
     /// <summary>
     /// The picture viewer on <paramref name="folderSetting"/>'s folder under the profile's images folder (<see cref="OpenViewer"/>'s body;

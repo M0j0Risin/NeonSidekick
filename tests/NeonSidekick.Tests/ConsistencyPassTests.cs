@@ -67,10 +67,10 @@ public class ConsistencyPassTests
             "Space = on/off · - = collapse all", "Enter = read · - = collapse all", "Enter = Tools tab · - = collapse all", "Enter = compact · - = collapse all",
             "Space = on/off · Enter = choose" }.Select(keys => InfoPane.StopsHint(keys)),
         InfoPane.PlainHint(true, UsageText.MemoryManageHint),   // /usage › System › Memory, read-only (2026-11-28, Item #9 of the /usage cleanup)
-        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.ProjectHint),   // /usage › System › Project, read-only (2026-11-28, Item #18), its source toggle since 2026-11-29
-        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord),   // /usage › System › Prompt's source toggle (2026-11-29)
-        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.PromptEditKeys),   // the Prompt tab's, its edit button's key (2026-12-12)
+        InfoPane.PlainHint(true, UsageText.ProjectHint),   // /usage › System › Project, read-only (2026-11-28, Item #18); its source toggle 2026-11-29 to 2026-12-13
+        InfoPane.PlainHint(true, UsageText.PromptEditKeys),   // the Prompt tab's, its edit button's key (2026-12-12)
         ToolsText.ShellTabKeys,   // Core › Shell's d and e (2026-12-02)
+        ToolsText.ComfyTabKeys,   // Apps › ComfyUI's d (2026-12-13)
         EmbeddedLlmText.AliasKeys,   // the model page's alias edit (2026-12-11)
         // /hf's hints (2026-12-06, the 2026-12-06 UI asks: none was here, so the 119 cells and the key spelling never saw them).
         NeonSidekick.HuggingFace.HfText.HintIdle, NeonSidekick.HuggingFace.HfText.HintTyped, NeonSidekick.HuggingFace.HfText.HintOffer,

@@ -102,7 +102,7 @@ public class VtInputParserTests
         Assert.Equal(mac ? "/memory" : null, Keys.ShortcutLine(keys[2]));
         Assert.Null(Keys.ShortcutLine(keys[3]));
         Assert.Equal("/model", Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.M)));   // Windows' own chords stay, everywhere
-        Assert.Equal("/terminal", Keys.ShortcutLine(Keys.CtrlPeriod));
+        Assert.Equal("/code", Keys.ShortcutLine(Keys.CtrlPeriod));   // /terminal until 2026-12-13, now Ctrl+Alt+.
 
         // ESC ENQ is Ctrl+Option+E, /sessions since 2026-11-29 (on every OS: no stand-in, Ctrl+Alt+E's own shape); SUB and EM are the
         // line's undo and redo, no chord.

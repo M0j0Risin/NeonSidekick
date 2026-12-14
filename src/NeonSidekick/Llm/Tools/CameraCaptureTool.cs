@@ -33,7 +33,7 @@ public abstract record CameraAnswer
 /// <summary>
 /// <c>camera_capture(prompt)</c> (2026-10-02, the user's ask: the model asks for a photo when it needs to see something): the
 /// prompt is shown to the user, who takes the photo on the shutter pane (or allows the app to take it, by the <c>Camera
-/// shutter</c> setting); the photo is saved in the profile's images folder (the <c>Camera › Output folder</c> under it, 2026-10-09) and comes back the
+/// shutter</c> setting); the photo is saved in the profile's images folder (the <c>camera</c> folder under it, 2026-10-09) and comes back the
 /// <c>view_image</c> way — a result line, then the picture in the carrier message. A decline is a sentence that tells the model
 /// to carry on, and the rest of the turn's calls answer it without asking again (the screen keeps the turn's stamp). Read-only
 /// in the plan-mode sense, like <c>ask_user</c>: it asks the user, it changes nothing of theirs.

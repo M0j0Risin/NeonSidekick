@@ -457,7 +457,15 @@ public partial class ChatScreenTests
         Assert.Equal(1, MenuPane.ButtonFor(buttons, ToolsText.ShellEnvKey, tab, shellSub));
         Assert.Null(MenuPane.ButtonFor(buttons, ToolsText.ShellDoctorKey, tab, otherSub));
         Assert.Null(MenuPane.ButtonFor(buttons, ToolsText.ShellDoctorKey, tab + 1, 0));
-        Assert.Equal(["/shell doctor", "/shell env"], ToolsMenu.ShellButtonLines);
+        Assert.Equal(["/shell doctor", "/shell env", "/comfy doctor"], ToolsMenu.ButtonLines);
+
+        // Apps › ComfyUI's d (2026-12-13): its own tab and sub-tab, the third line.
+        var comfy = (IReadOnlyList<MenuButton>)[.. buttons, .. ToolsMenu.ComfyButtons()];
+        int comfyMenu = ToolsText.MenuIndex(ToolsText.ComfyTabTitle);
+        int comfyTab = ToolsText.TabOfMenu(comfyMenu);
+        int comfySub = ToolsText.ShownMenus(comfyTab).ToList().IndexOf(comfyMenu);
+        Assert.Equal(2, MenuPane.ButtonFor(comfy, ToolsText.ComfyDoctorKey, comfyTab, comfySub));
+        Assert.Equal(0, MenuPane.ButtonFor(comfy, ToolsText.ShellDoctorKey, tab, shellSub));
     }
 
     /// <summary><c>/shell env</c> (2026-12-01): its heading, then the variables every shell child gets, <c>NoDefaultCurrentDirectoryInExePath</c> among them.</summary>

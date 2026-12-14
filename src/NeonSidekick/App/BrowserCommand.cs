@@ -69,7 +69,7 @@ public static class BrowserCommand
         (SaveWord, WindowHere() ? "save the page the Browser window shows, or /browser save <url> [name]" : "save a link: /browser save <url> [name]"),
         (LinksWord, WindowHere() ? "your links: Enter opens one in the Browser window; /browser links --clear empties it" : "your links: Enter opens one in your browser; /browser links --clear empties it"),
         (UnsaveWord, "take a link off the list: /browser unsave <n|url>"),
-        (BotCheckText.ClearWord, "clear the Browser window's history, or everything it keeps: /browser clear history|all"),
+        (BotCheckText.ClearWord, "clear the pages it visited, or those plus all cookies and all site data: /browser clear history|all"),
     ];
 
     public static BrowserCommandLine Parse(string? args)
@@ -185,7 +185,7 @@ public static class BrowserCommand
             return UI.MentionCompleter.Matches(
             [
                 new(BotCheckText.ClearWord + " " + BotCheckText.ClearHistoryWord, "the pages the Browser window visited"),
-                new(BotCheckText.ClearWord + " " + BotCheckText.ClearAllWord, "everything it keeps for this profile, after a yes; your links stay"),
+                new(BotCheckText.ClearWord + " " + BotCheckText.ClearAllWord, "the history, all cookies and all site data, after a yes; your links stay"),
             ], argText);
         }
 

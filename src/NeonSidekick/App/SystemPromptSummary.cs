@@ -773,9 +773,9 @@ public static partial class SystemPromptSummary
     /// The Prompt tab: every section's heading as a rule (<see cref="SectionRule"/>, 2026-10-03, the user's ask: the
     /// Tools tab's look) — its label, then its status dim between two runs of the rule — and, when it has one, its text
     /// <see cref="BodyIndent"/> cells in under it. Since 2026-11-29 (the user's pick) the text is rendered as Markdown, safe for any file
-    /// (<see cref="Body"/>), and <paramref name="source"/> (the tab's <c>s</c> toggle) shows it exactly as the model is sent it.
+    /// (<see cref="Body"/>); the tab's <c>s</c> toggle to the exact text went 2026-12-13 (the user's ask).
     /// </summary>
-    public static IRenderable PromptTab(SystemPromptFacts facts, bool source = false)
+    public static IRenderable PromptTab(SystemPromptFacts facts)
     {
         var rows = new List<IRenderable>();
         foreach (var section in PromptTabSections(facts))
@@ -783,7 +783,7 @@ public static partial class SystemPromptSummary
             rows.Add(new SectionRule(SectionRule.Markup(section.Label, note: section.Status)));
             if (section.Body.Length > 0)
             {
-                rows.Add(new Indented(Body(section.Body, source), BodyIndent));
+                rows.Add(new Indented(Body(section.Body), BodyIndent));
             }
 
             // A space, not an empty Text: Rows adds a line break only after a child that rendered something.
@@ -794,12 +794,12 @@ public static partial class SystemPromptSummary
     }
 
     /// <summary>
-    /// A section's text on the Prompt or Project tab (2026-11-29, the user's pick: rendered by default, the exact source a toggle away): as
-    /// Markdown the way the trust View draws a <c>SKILL.md</c> (a link as <c>text (url)</c>, HTML off, no path links), under the hidden-lines
-    /// warning that names <see cref="UsageText.SourceToggleKey"/>; with <paramref name="source"/> the plain text, as today.
+    /// A section's text on the Prompt or Project tab (2026-11-29, the user's pick): as Markdown the way the trust View draws a <c>SKILL.md</c>
+    /// (a link as <c>text (url)</c>, HTML off, no path links), under the hidden-lines warning, which ends at "hidden text." since the source
+    /// toggle went (2026-12-13, the user's pick: the file itself is where to read it).
     /// </summary>
-    internal static IRenderable Body(string text, bool source) =>
-        source ? new Text(text, Theme.Body) : Skills.SkillView.Warned(UI.Markdown.MarkdownView.Of(text), text, UsageText.SourceToggleKey);
+    internal static IRenderable Body(string text) =>
+        Skills.SkillView.Warned(UI.Markdown.MarkdownView.Of(text), text, sourceTab: false);
 
     /// <summary>The Prompt tab as plain lines, for a console without the pane (the skills catalog under <see cref="SkillsLines"/> since 2026-11-07).</summary>
     public static IEnumerable<string> PromptLines(SystemPromptFacts facts)
@@ -929,7 +929,8 @@ public static partial class SystemPromptSummary
     /// own reason first). Since 2026-09-19 a tool switched off by name (<paramref name="disabled"/>,
     /// <c>/tools</c>) is noted on its row (<see cref="ToolGroup.ToolNotes"/>) and the group's name counts
     /// what is left — <c>Files (12 of 14)</c>; <paramref name="skillInstalled"/> false notes <c>load_skill</c>
-    /// as dropped (the <c>/tools</c> list passes it; <c>/usage</c> keeps the plain names). Pinned.
+    /// as dropped (the <c>/tools</c> list passes it; <c>/usage</c> keeps the plain names). Pinned. <paramref name="browserNote"/> (2026-12-13):
+    /// why the <c>browser_</c> tools in a whole web list aren't offered, null while they are.
     /// </summary>
     public static IReadOnlyList<ToolGroup> ToolGroups(
         IReadOnlyList<AIFunction> clock,
@@ -1012,7 +1013,8 @@ public static partial class SystemPromptSummary
         IReadOnlySet<string>? withheld = null,
         IReadOnlyList<AIFunction>? huggingFace = null,
         bool huggingFaceEnabled = false,
-        IReadOnlyList<AIFunction>? commands = null)
+        IReadOnlyList<AIFunction>? commands = null,
+        string? browserNote = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(timers);
@@ -1230,6 +1232,17 @@ public static partial class SystemPromptSummary
         {
             // download_file rides only with the file tools (2026-09-18): a whole web list under File tools off notes it (the /tools list; /usage passes the list already cut).
             var notes = !filesEnabled && web.Any(t => t is DownloadFileTool) ? new Dictionary<string, string>(StringComparer.Ordinal) { [DownloadFileTool.ToolName] = NotOffered(FilesOffSuffix) } : null;
+            // The browser_ tools ride only while the window can be driven (2026-12-13, the user's question): a whole web list notes each with
+            // the first reason (browserNote, null while offered), so the Offered tab stops drawing them bright; their own switch still shows.
+            if (browserNote is not null && web.Any(t => t is BrowserTool))
+            {
+                notes ??= new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var tool in web.OfType<BrowserTool>())
+                {
+                    notes[tool.Name] = NotOffered(browserNote);
+                }
+            }
+
             groups.Add(Group("Web", web, webNote, webEnabled && toolsEnabled, SettingsField.WebTools, disabled, notes));
         }
 

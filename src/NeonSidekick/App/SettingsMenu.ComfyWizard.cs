@@ -114,9 +114,9 @@ internal sealed partial class SettingsMenu
     public const string ComfyWizardUnset = "—";
 
     /// <summary>The prompt a test runs by default, at most <see cref="ComfyWizardTestSide"/> square and <see cref="ComfyWizardTestSteps"/> steps when small.</summary>
-    public const string ComfyWizardTestPrompt = "a test picture";
-    public const int ComfyWizardTestSide = 512;
-    public const int ComfyWizardTestSteps = 8;
+    public const string ComfyWizardTestPrompt = ComfyTestRun.Prompt;   // ComfyTestRun's since 2026-12-13 (/comfy doctor --try runs the same test)
+    public const int ComfyWizardTestSide = ComfyTestRun.Side;
+    public const int ComfyWizardTestSteps = ComfyTestRun.Steps;
 
     /// <summary>The warning when Build is given a family that usually loads as split files (later still on 2026-09-24). Pinned.</summary>
     public static string ComfyWizardSplitWarning(string family) =>

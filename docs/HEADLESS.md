@@ -81,7 +81,7 @@ You:
 
 - First the version, `Headless mode` and the server (or `LLM: no server …` and what to do), then a line on the MCP servers if any are set up.
 - A dropped MCP server reconnects at its next call, with a `[notice]`; one that doesn't come back stays down until the next start.
-- **Shell notices:** a `[notice]` the first time an elevated run starts a shell (commands run without admin rights), and one when isolation first sets up the working directory (it adds its own permission entry to its files).
+- **Shell notices:** a `[notice]` the first time an elevated run starts a shell (commands run without admin rights), and one when isolation comes on during the run and first sets up the working directory (it adds its own permission entry to its files).
 - **Claude Code plan:** near or at a plan limit, a `[notice]` before the next prompt says so, once per window.
 - **Isolation at the end:** a run ends only once isolation's permission entries are added or taken out, which takes seconds for a large folder.
 - A server that needs a sign-in can't sign in here: sign in from the interactive app first, and headless runs use that sign-in. A call to one still needing it fails the run.
@@ -196,7 +196,7 @@ Any other `/…` line is sent to the model as a message, so `/model gemma` switc
 | `/memory`, `/sessions`, `/imagine`, `/process`, `/tree`, `/vault` | Ask the model: it has the memory, session, ComfyUI, `process`, file and Obsidian tools when they're on ([which](#before-you-start)). `/sessions export` (or `/usage sessions export`) is an `[error]`: it works on the screen only. |
 | `/loop` | Repeat the line, or loop in the script. |
 | `/usage` | `--log` records the run. Its `persona`, `operata` and `vocalia` forms need an editor: not available. |
-| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/terminal`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash view\|thumbs\|purge`, `/pasted`, `/render`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
+| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/terminal`, `/code`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash view\|thumbs\|purge`, `/pasted`, `/render`, `/imgclear`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
 
 ## Flags in headless runs
 

@@ -26,7 +26,7 @@ public sealed record WebHeldAttachment(string Id, WebAttachKind Kind, byte[] Byt
     /// </summary>
     public long Epoch { get; init; }
 
-    /// <summary>The full path it was saved as under <i>Pasted images folder</i>; null until then, or when the save failed.</summary>
+    /// <summary>The full path it was saved as under the <c>pasted</c> folder; null until then, or when the save failed.</summary>
     public string? Saved { get; init; }
 
     /// <summary>A favorite held from the Favorites sheet (2026-11-29, L1): sent as "from &lt;path&gt;", its file never copied.</summary>

@@ -358,14 +358,14 @@ internal sealed partial class ChatScreen
                 return;
             case CameraVerb.View:
                 // /comfy view's twin (2026-10-09, the user's ask): the viewer on the Camera output folder; a window of its own.
-                OpenViewerOn(_effective().CameraOutputFolder);
+                OpenViewerOn(AppSettingsData.CameraFolderName);
                 return;
             case CameraVerb.Thumbs:
-                OpenThumbsOn(_effective().CameraOutputFolder);
+                OpenThumbsOn(AppSettingsData.CameraFolderName);
                 return;
             case CameraVerb.Purge:
                 // /comfy purge's twin (2026-10-18, the user's ask); no camera needed, only its folder.
-                await PurgePictureFolderAsync(_effective().CameraOutputFolder, CameraFolderLabel, cancellationToken).ConfigureAwait(false);
+                await PurgePictureFolderAsync(AppSettingsData.CameraFolderName, AppSettingsData.CameraFolderName, cancellationToken).ConfigureAwait(false);
                 return;
             default:
                 _transcript.Error(parsed.Error ?? CameraText.Usage);
@@ -508,7 +508,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>The watch folder (<see cref="CameraWatch.FolderFor"/> the Camera output folder, under the profile's images folder since 2026-10-09) as a full path; null when that folder refuses it (the temp folder is used then).</summary>
     private string? WatchFolderPath() =>
-        _images.Resolve(CameraWatch.FolderFor(_effective().CameraOutputFolder), forWrite: true, out string full) == FileOutcome.Ok ? full : null;
+        _images.Resolve(CameraWatch.FolderFor(AppSettingsData.CameraFolderName), forWrite: true, out string full) == FileOutcome.Ok ? full : null;
 
     /// <summary>
     /// Deletes the watch folder (<see cref="CameraWatch.FolderFor"/>) and the watch pictures a double-click wrote there (2026-10-02,

@@ -104,9 +104,9 @@ public static partial class SystemPromptSummary
 
     /// <summary>
     /// The Project tab: the heading (<see cref="ProjectHeadingNote"/>), the dim lines, then the section's text as the prompt carries it,
-    /// rendered as Markdown since 2026-11-29 (<see cref="Body"/>; <paramref name="source"/> the exact text). Read-only.
+    /// rendered as Markdown since 2026-11-29 (<see cref="Body"/>). Read-only.
     /// </summary>
-    public static IRenderable ProjectTab(ProjectTabFacts facts, bool source = false)
+    public static IRenderable ProjectTab(ProjectTabFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
         var section = ProjectSection(facts);
@@ -120,7 +120,7 @@ public static partial class SystemPromptSummary
         if (body.Length > 0)
         {
             rows.Add(new Text(" "));
-            rows.Add(new Indented(Body(body, source), BodyIndent));
+            rows.Add(new Indented(Body(body), BodyIndent));
         }
 
         return new Rows(rows);

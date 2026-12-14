@@ -157,7 +157,7 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);   // the reply ran on
     }
 
-    private string CameraFolder => Path.Combine(_settings.ProfileImagesDirectory, _settings.Current.CameraOutputFolder);
+    private string CameraFolder => Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.CameraFolderName);
 
     private string[] CameraFiles() => Directory.Exists(CameraFolder) ? Directory.GetFiles(CameraFolder) : [];
 
@@ -266,17 +266,16 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task CameraSnap_SavesInTheCameraOutputFolder_EvenTheComfyOne()
+    public async Task CameraSnap_SavesInTheCameraFolder()
     {
         _cameraSystem = new FakeCameraSystem();
-        _settings.Update(d => d.CameraOutputFolder = d.ComfyOutputFolder);
         PushLine("/camera snap");
         PushLine("/exit");
 
         string output = await RunAsync();
 
         string file = Assert.Single(CameraFiles());
-        Assert.Equal(Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultComfyOutputFolder), Path.GetDirectoryName(file));
+        Assert.Equal(Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.CameraFolderName), Path.GetDirectoryName(file));   // the fixed folder since 2026-12-13
         Assert.Contains(CameraText.Attached(file), output);
     }
 

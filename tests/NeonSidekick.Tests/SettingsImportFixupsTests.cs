@@ -185,17 +185,19 @@ public sealed class SettingsImportFixupsTests
     [Fact]
     public void AcrossSystems_TheShellPipeAndEditorsReset_AndOnTheSameSystemTheyStay()
     {
-        const string json = """{ "ShellDefault": "cmd", "DockerEnginePipe": "my_pipe", "ImageEditor": "mspaint.exe", "DraftEditor": "notepad" }""";
+        const string json = """{ "ShellDefault": "cmd", "DockerEnginePipe": "my_pipe", "ImageEditor": "mspaint.exe", "DraftEditor": "notepad", "CodeEditor": "cursor" }""";
         var (cross, crossReset) = Apply(json, Context(SettingsArchive.MacOs, SettingsArchive.WindowsOs));
         Assert.Equal("zsh", (string?)cross["ShellDefault"]);
         Assert.Equal(Docker.DockerPipe.DefaultName, (string?)cross["DockerEnginePipe"]);
         Assert.Equal("", (string?)cross["ImageEditor"]);
         Assert.Equal("", (string?)cross["DraftEditor"]);
-        Assert.Equal(["ShellDefault", "DockerEnginePipe", "ImageEditor", "DraftEditor"], crossReset);
+        Assert.Equal("", (string?)cross["CodeEditor"]);   // 2026-12-13, as the draft editor
+        Assert.Equal(["ShellDefault", "DockerEnginePipe", "ImageEditor", "DraftEditor", "CodeEditor"], crossReset);
 
         var (same, sameReset) = Apply(json, Context());
         Assert.Equal("cmd", (string?)same["ShellDefault"]);
         Assert.Equal("notepad", (string?)same["DraftEditor"]);
+        Assert.Equal("cursor", (string?)same["CodeEditor"]);
         Assert.Empty(sameReset);
     }
 

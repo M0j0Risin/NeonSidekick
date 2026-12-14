@@ -500,6 +500,9 @@ public static class WebUiText
     /// <summary><c>/shell doctor --try</c> from the page (2026-12-04): it runs a shell line through <c>/cmd</c>, which is the PC's. Pinned.</summary>
     public const string ShellTryPcOnly = "/shell doctor --try runs a shell line, so it runs at the PC only.";
 
+    /// <summary>The page's refusal of <c>/comfy doctor --try</c> (2026-12-13). Pinned.</summary>
+    public const string ComfyTryPcOnly = "/comfy doctor --try makes a picture on the PC, so it runs at the PC only.";
+
     /// <summary>A form that opens a window or a pane only the PC has, and the form that works here when there is one.</summary>
     public static string OpensPane(string word, string? works) =>
         word + " opens a pane or a window at the PC, so it runs there." + (works is null ? "" : " Here: " + works + ".");

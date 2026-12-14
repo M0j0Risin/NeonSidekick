@@ -14,7 +14,7 @@ public partial class ChatScreenTests
     /// <summary>The fake screen the chat screen gets; null (the default) is a screen with no screen layer.</summary>
     private FakeScreenSystem? _screenSystem;
 
-    private string ScreenFolder => Path.Combine(_settings.ProfileImagesDirectory, _settings.Current.ScreenOutputFolder);
+    private string ScreenFolder => Path.Combine(_settings.ProfileImagesDirectory, Settings.AppSettingsData.ScreenFolderName);
 
     private string[] ScreenFiles() => Directory.Exists(ScreenFolder) ? Directory.GetFiles(ScreenFolder) : [];
 

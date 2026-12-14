@@ -1,4 +1,5 @@
 using NeonSidekick.App;
+using NeonSidekick.UI;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.Viewer;
 using NeonSidekick.YouTube;
@@ -343,6 +344,27 @@ public sealed class BrowserLinksTests : IDisposable
         Assert.Empty(BrowserCommand.Complete("list "));   // the old verb is never offered (2026-12-05)
         Assert.Equal(["clear history", "clear all"], BrowserCommand.Complete("clear ").Select(c => c.Text));
         Assert.Empty(BrowserCommand.Complete("save example.com "));
+    }
+
+    /// <summary>
+    /// Every <c>/browser</c> and <c>/browser clear </c> completion row fits a 120-column window (2026-12-13, Item #5): the rows as the list
+    /// draws them, the word padded to the list's own column, the notes in the user's words for what each form clears.
+    /// </summary>
+    [Fact]
+    public void Complete_EveryRow_FitsA120ColumnWindow_AndSaysWhatEachClearClears()
+    {
+        foreach (string arg in new[] { "", "clear " })
+        {
+            var items = BrowserCommand.Complete(arg);
+            int column = items.Max(i => TextCells.Width(i.Text)) + 2;
+            foreach (var item in items)
+            {
+                Assert.True(TextCells.Width(MentionCompleter.WordRowText(item.Text, item.Note, column, active: true)) <= 119, item.Text);
+            }
+        }
+
+        Assert.Equal("the pages the Browser window visited", BrowserCommand.Complete("clear ")[0].Note);
+        Assert.StartsWith("the history, all cookies and all site data", BrowserCommand.Complete("clear ")[1].Note, StringComparison.Ordinal);
     }
 
     /// <summary>The saved links by number (2026-10-27, the completion survey): after the verbs and after <c>unsave </c>, noted by the name, else the address; the page's list only <c>unsave</c>.</summary>

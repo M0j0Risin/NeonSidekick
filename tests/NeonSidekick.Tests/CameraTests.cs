@@ -811,7 +811,10 @@ public sealed class CameraCaptureTests : IDisposable
         }
     }
 
-    private CameraCapture Capture() => new(_session, () => _files, () => _settings.CameraOutputFolder, () => CameraSettings.Options(_settings), _time);
+    /// <summary>The capture's folder (the fixed <c>camera</c> since 2026-12-13); the capture still reads it at each shot.</summary>
+    private string _cameraFolder = AppSettingsData.CameraFolderName;
+
+    private CameraCapture Capture() => new(_session, () => _files, () => _cameraFolder, () => CameraSettings.Options(_settings), _time);
 
     [Fact]
     public async Task ASnap_IsSavedUnderCamera_StampedLocally_AClashNumbered_AndADiscardDeletesIt()
@@ -844,11 +847,11 @@ public sealed class CameraCaptureTests : IDisposable
         var capture = Capture();
         using var lease = _session.Acquire("test");
 
-        _settings.CameraOutputFolder = AppSettingsData.DefaultComfyOutputFolder;
+        _cameraFolder = AppSettingsData.ComfyFolderName;
         var shared = await capture.SnapAsync(lease, CancellationToken.None);
-        _settings.CameraOutputFolder = " shots/today ";
+        _cameraFolder = " shots/today ";
         var nested = await capture.SnapAsync(lease, CancellationToken.None);
-        _settings.CameraOutputFolder = "";
+        _cameraFolder = "";
         var here = await capture.SnapAsync(lease, CancellationToken.None);
 
         Assert.Equal(Path.Combine(_dir, "comfy"), Path.GetDirectoryName(shared.FullPath));
@@ -860,7 +863,7 @@ public sealed class CameraCaptureTests : IDisposable
     [Fact]
     public void TheOutputFolder_AndTheWatchFolderUnderIt_ReadTheSetting()
     {
-        Assert.Equal("camera", new AppSettingsData().CameraOutputFolder);
+        Assert.Equal("camera", AppSettingsData.CameraFolderName);
         Assert.Equal("camera", CameraCapture.OutputFolder("camera"));
         Assert.Equal(".", CameraCapture.OutputFolder("  "));
         Assert.Equal(".", CameraCapture.OutputFolder(null));

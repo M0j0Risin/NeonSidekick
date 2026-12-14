@@ -122,6 +122,45 @@ public sealed class PersonaFile : PromptFile
     }
 
     /// <summary>
+    /// Opens <paramref name="path"/>, a folder or a file, in the code editor (<c>/code</c> and Ctrl+., 2026-12-13, the user's ask), not waited
+    /// for. A <paramref name="editorCommand"/> runs as <see cref="OpenImage"/>'s does (<see cref="App.DraftFile.EditorStart"/>: <c>code</c>,
+    /// <c>cursor</c>, a quoted path); empty finds VS Code (<see cref="Files.CodeEditorFinder"/>) and starts it with the path as its one
+    /// argument, as Explorer's "Open with Code" does; on a Mac <c>open -a</c> the app. Sets <see cref="NoAttachConsoleVariable"/> first (VS Code
+    /// is Electron). Throws when VS Code isn't there or the launch fails; the screen prints the detail. No new process-start site.
+    /// </summary>
+    public static void OpenCode(string path, string editorCommand)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(editorCommand);
+        Environment.SetEnvironmentVariable(NoAttachConsoleVariable, "1");
+        if (!string.IsNullOrWhiteSpace(editorCommand))
+        {
+            using var editor = System.Diagnostics.Process.Start(App.DraftFile.EditorStart(editorCommand.Trim(), path));
+            return;
+        }
+
+        string found = Files.CodeEditorFinder.Here() ?? throw new InvalidOperationException(App.ChatScreen.CodeNotFoundError);
+        if (OperatingSystem.IsMacOS())
+        {
+            StartOpen(CodeOpenArguments(found, path));
+            return;
+        }
+
+        using var code = System.Diagnostics.Process.Start(CodeStart(found, path));
+    }
+
+    /// <summary>VS Code's start on Windows: the program with <paramref name="path"/> as its one argument, quoted for us. Pure; pinned.</summary>
+    public static System.Diagnostics.ProcessStartInfo CodeStart(string program, string path)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(program) { UseShellExecute = false };
+        start.ArgumentList.Add(path);
+        return start;
+    }
+
+    /// <summary>The Mac's <c>open</c> arguments for VS Code: <c>-a &lt;app&gt; &lt;path&gt;</c>. Pure; pinned.</summary>
+    public static IReadOnlyList<string> CodeOpenArguments(string app, string path) => ["-a", app, path];
+
+    /// <summary>
     /// <c>wt.exe</c>'s command line for <see cref="OpenTerminal"/>: a new window (<c>-w new</c>) starting in <paramref name="folder"/>
     /// (<c>-d</c>), the folder quoted by the argv rules (a backslash run before the closing quote doubled, so <c>D:\</c> stays
     /// <c>D:\</c>) and each <c>;</c> escaped as <c>\;</c>, since <c>wt</c> splits its commands at a bare one. Pure; pinned.

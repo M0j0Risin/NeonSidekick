@@ -187,11 +187,11 @@ internal sealed partial class ChatScreen
         {
             if (string.Equals(args.Trim(), ScreenText.ViewWord, StringComparison.OrdinalIgnoreCase))
             {
-                OpenViewerOn(_effective().ScreenOutputFolder);
+                OpenViewerOn(AppSettingsData.ScreenFolderName);
             }
             else
             {
-                OpenThumbsOn(_effective().ScreenOutputFolder);
+                OpenThumbsOn(AppSettingsData.ScreenFolderName);
             }
 
             return;
@@ -201,7 +201,7 @@ internal sealed partial class ChatScreen
         // which would read the word as a window's title.
         if (ScreenText.IsPurgeWord(args))
         {
-            await PurgePictureFolderAsync(_effective().ScreenOutputFolder, ScreenFolderLabel, cancellationToken).ConfigureAwait(false);
+            await PurgePictureFolderAsync(AppSettingsData.ScreenFolderName, AppSettingsData.ScreenFolderName, cancellationToken).ConfigureAwait(false);
             return;
         }
 

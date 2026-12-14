@@ -31,10 +31,10 @@ public static partial class ShellText
 
     /// <summary>The refusal when the app is elevated and the normal-user token couldn't be made: fail closed. Pinned.</summary>
     public static string CouldNotDropAdmin(string detail) =>
-        $"Error: the app runs as administrator and couldn't start the command without admin rights ({detail}); it wasn't run. For an elevated prompt, the user can use /terminal (Ctrl+.)";
+        $"Error: the app runs as administrator and couldn't start the command without admin rights ({detail}); it wasn't run. For an elevated prompt, the user can use /terminal (Ctrl+Alt+.)";
 
     /// <summary>The once-per-session line when an elevated app starts its first shell (Info, the transcript, headless's <c>[notice]</c>). Pinned.</summary>
-    public const string AdminDroppedNote = "Shell commands run without admin rights, even though the app is elevated. For an elevated prompt, use /terminal (Ctrl+.)";
+    public const string AdminDroppedNote = "Shell commands run without admin rights, even though the app is elevated. For an elevated prompt, use /terminal (Ctrl+Alt+.)";
 
     // ── The descendant watch (§2) ────────────────────────────────────────────
 

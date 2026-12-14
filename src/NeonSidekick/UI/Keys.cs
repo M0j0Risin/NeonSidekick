@@ -100,7 +100,7 @@ public static class Keys
     /// <summary>Ctrl+/ as the console delivers it on a US layout: no character, the Oem2 key with Control (<c>/settings</c>).</summary>
     public static ConsoleKeyInfo CtrlSlash => new('\0', ConsoleKey.Oem2, false, false, true);
 
-    /// <summary>Ctrl+. as the console delivers it: no character, the OemPeriod key with Control (<c>/terminal</c>, 2026-10-03).</summary>
+    /// <summary>Ctrl+. as the console delivers it: no character, the OemPeriod key with Control (<c>/terminal</c> from 2026-10-03, <c>/code</c> since 2026-12-13).</summary>
     public static ConsoleKeyInfo CtrlPeriod => new('\0', ConsoleKey.OemPeriod, false, false, true);
 
     /// <summary>
@@ -235,7 +235,7 @@ public static class Keys
                 (ConsoleKey.W, '\0' or '\x17') => "/webui browser",   // 2026-10-18, the user's pick (/homebar until then)
                 // Ctrl+Y and Ctrl+Z are the line's redo and undo since 2026-11-29 (the user's pick): /sessions and /theme moved to Ctrl+Alt+E and H.
                 (ConsoleKey.Oem2, '\0' or '\x1f') => "/settings",
-                (ConsoleKey.OemPeriod, '\0') => "/terminal",
+                (ConsoleKey.OemPeriod, '\0') => "/code",   // 2026-12-13, the user's pick (/terminal until then, now Ctrl+Alt+.)
                 (ConsoleKey.Oem6, '\0' or '\x1d') when OperatingSystem.IsMacOS() => "/terminal",
                 (ConsoleKey.D, '\0' or '\x04') when OperatingSystem.IsMacOS() => "/model",
                 _ => null,
@@ -249,6 +249,7 @@ public static class Keys
 
         return (key.Key, key.KeyChar) switch
         {
+            (ConsoleKey.OemPeriod, '\0') => "/terminal",   // 2026-12-13, the user's pick (Ctrl+. until then); an AltGr+. that types a character types it
             (ConsoleKey.B, '\0' or '\x02') => App.BotChat.ResumeLine,
             (ConsoleKey.C, '\0' or '\x03') => "/clear",
             (ConsoleKey.K, '\0' or '\x0b') => App.BotChat.KillLine,

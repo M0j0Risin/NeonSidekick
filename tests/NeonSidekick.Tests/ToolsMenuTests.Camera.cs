@@ -12,22 +12,20 @@ public partial class ToolsMenuTests
     private void OpenCameraRow(int row) => Push([.. ToTab(ToolsText.CameraTabTitle), .. Enumerable.Repeat(Keys.Down, row), Keys.Enter]);
 
     [Fact]
-    public void TheCameraTab_SitsAfterPrint_WithItsElevenRows()
+    public void TheCameraTab_SitsAfterPrint_WithItsTenRows()
     {
         int tab = ToolsText.MenuIndex(ToolsText.CameraTabTitle) + 1;   // a menu on Media since 2026-10-09, its rows ToolsTabFields' as before
 
         Assert.Equal(ToolsText.MenuIndex(ToolsText.PrintTabTitle) + 2, tab);   // the user's order since 2026-10-03 (after Ask from 2026-10-02); after Print on Media since 2026-10-09
         Assert.Equal(ToolsText.DevicesTabTitle, ToolsText.TabTitles[TabIndex(ToolsText.CameraTabTitle)]);
         Assert.Equal(
-            ["Camera tool", "Shutter", "Preview", "Device", "Resolution", "Output folder", "Keep in sessions", "Watch interval (s)", "Watch change (%)", "Watch unprompted", "Watch min gap (s)"],
+            ["Camera tool", "Shutter", "Preview", "Keep in sessions", "Device", "Resolution", "Watch interval (s)", "Watch change (%)", "Watch unprompted", "Watch min gap (s)"],
             SettingsMenu.ToolsTabFields[tab - 1].Select(SettingsMenu.FieldName));
         Assert.Equal([SettingsField.CameraTools, SettingsField.CameraKeepInSessions, SettingsField.CameraWatchUnprompted], SettingsMenu.ToolsTabFields[tab - 1].Where(SettingsMenu.IsToggle));
         Assert.DoesNotContain(SettingsMenu.ToolsTabFields[tab - 1], SettingsMenu.RefusedMidTurn);
         var data = new AppSettingsData();
         Assert.Equal(SettingsMenu.FirstCameraLabel, SettingsMenu.FieldValue(SettingsField.CameraDevice, data, _settings.ProfileDirectory));
         Assert.Equal("8%", SettingsMenu.FieldValue(SettingsField.CameraWatchThreshold, data, _settings.ProfileDirectory));
-        Assert.Equal("camera", SettingsMenu.FieldValue(SettingsField.CameraOutputFolder, data, _settings.ProfileDirectory));
-        Assert.Equal(SettingsMenu.CameraOutputHereLabel, SettingsMenu.FieldValue(SettingsField.CameraOutputFolder, new AppSettingsData { CameraOutputFolder = "" }, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.BotChatCamera, data, _settings.ProfileDirectory));
         Assert.Equal("Botchat camera", SettingsMenu.FieldName(SettingsField.BotChatCamera));
     }
@@ -40,7 +38,7 @@ public partial class ToolsMenuTests
         Push(Keys.Up, Keys.Enter);                 // on
         Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Camera › Shutter: user → model
         Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Camera › Preview: live → post
-        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Up, Keys.Enter);   // Camera › Resolution: 1280x720 → 640x480
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Up, Keys.Enter);   // Camera › Resolution: 1280x720 → 640x480 (Keep in sessions above Device since 2026-12-13)
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
@@ -59,7 +57,7 @@ public partial class ToolsMenuTests
     {
         var (menu, pane, settings) = PaneMenu();
         settings.Cameras = () => [new CameraDevice("MX Brio", "a"), new CameraDevice("Laptop Camera", "b")];
-        OpenCameraRow(3);
+        OpenCameraRow(4);   // Device, after Keep in sessions since 2026-12-13
         Push(Keys.Down, Keys.Down, Keys.Enter);    // (first camera) → MX Brio → Laptop Camera
         OpenAgain();
         Push(Keys.Up, Keys.Up, Keys.Enter);        // back to (first camera)
@@ -81,7 +79,7 @@ public partial class ToolsMenuTests
     {
         var (menu, pane, settings) = PaneMenu();
         settings.Cameras = () => [new CameraDevice("MX Brio", "a"), new CameraDevice("Cam Link", "b"), new CameraDevice("Cam Link", "c")];
-        OpenCameraRow(3);
+        OpenCameraRow(4);   // Device, after Keep in sessions since 2026-12-13
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // (first camera) → MX Brio → Cam Link (2) → Cam Link (3)
         Push(Keys.Escape, Keys.Escape);
 
@@ -98,7 +96,7 @@ public partial class ToolsMenuTests
     {
         var (menu, pane, settings) = PaneMenu();
         settings.Cameras = () => throw new CameraException(CameraFailure.NoMediaFoundation, null);
-        OpenCameraRow(3);
+        OpenCameraRow(4);   // Device, after Keep in sessions since 2026-12-13
         Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
@@ -109,34 +107,10 @@ public partial class ToolsMenuTests
     }
 
     [Fact]
-    public async Task OnThePane_TheOutputFolder_IsTyped_AFolderOutsideRefused_EmptyAllowed()
-    {
-        var (menu, pane, _) = PaneMenu();
-        OpenCameraRow(5);
-        Push([.. Enumerable.Repeat(Keys.Backspace, 20)]);
-        Type("../elsewhere");                      // refused: it climbs out
-        Push([Keys.Enter, .. Enumerable.Repeat(Keys.Backspace, 20)]);
-        Type("comfy");                             // the ComfyUI folder: refused, each folder has its own purge (2026-11-28, #60)
-        Push([Keys.Enter, .. Enumerable.Repeat(Keys.Backspace, 20)]);
-        Type("photos");                            // a folder of its own is fine
-        Push([Keys.Enter, .. Enumerable.Repeat(Keys.Backspace, 20)]);
-        Push(Keys.Enter);                          // empty: the working directory
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
-
-        await menu.ShowAsync(CancellationToken.None);
-
-        Assert.Equal("", _settings.Current.CameraOutputFolder);
-        Assert.Contains("Output folder " + SettingsMenu.CameraOutputFolderError + "; keeping camera.", Output);
-        Assert.Contains("Output folder " + SettingsMenu.PictureFolderShared("ComfyUI › Output folder") + "; keeping ", Output);   // its own row short, the other tab's by path (2026-12-12)
-        Assert.Contains("  · Output folder: photos", Output);
-        pane.Dispose();
-    }
-
-    [Fact]
     public async Task OnThePane_TheWatchValues_AreTyped_OutOfRangeRefused()
     {
         var (menu, pane, _) = PaneMenu();
-        OpenCameraRow(7);
+        OpenCameraRow(6);   // Watch interval (s), one up since Output folder went (2026-12-13)
         Push([.. Enumerable.Repeat(Keys.Backspace, 3)]);
         Type("1");                                 // refused: under 2
         Push([Keys.Enter, .. Enumerable.Repeat(Keys.Backspace, 3)]);

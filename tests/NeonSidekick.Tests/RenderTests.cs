@@ -27,7 +27,7 @@ public sealed class RenderTests : IDisposable
     private readonly WorkingDirectory _files;
 
     /// <summary>Where a tool with no images folder saves (2026-11-27): the working directory's <c>render</c> folder.</summary>
-    private string Saved(string name) => Path.Combine(_root, Settings.AppSettingsData.DefaultRenderOutputFolder, name);
+    private string Saved(string name) => Path.Combine(_root, Settings.AppSettingsData.RenderFolderName, name);
     private readonly PictureRendering _rendering;
 
     /// <summary>The render tools' clock (2026-11-28, #13): their names carry its local time, <see cref="Stamp"/>.</summary>
@@ -353,7 +353,7 @@ public sealed class RenderTests : IDisposable
 
     /// <summary>
     /// The render tools save in the images folder under <i>Render output folder</i> (2026-11-27, the user's ask), never over a file, off the
-    /// Files tab (<c>MadeFilesTests</c>), the images folder's own hook told; an empty setting is the images folder itself, and one that leaves it is refused.
+    /// Files tab (<c>MadeFilesTests</c>), the images folder's own hook told; the folder fixed since 2026-12-13.
     /// </summary>
     [Fact]
     public async Task RenderPicture_SavesInTheImagesFolder_UnderRenderOutputFolder_NeverOverAFile_OffTheFilesTab()
@@ -369,15 +369,9 @@ public sealed class RenderTests : IDisposable
         Assert.StartsWith("Drew " + Path.Combine(imagesRoot, "render", Named("diagram", ".png", 2)), first, StringComparison.Ordinal);
         Assert.Equal([9, 9], File.ReadAllBytes(Path.Combine(imagesRoot, "render", Named("diagram", ".png"))));
 
-        settings.RenderOutputFolder = "";
-        Assert.StartsWith("Drew " + Path.Combine(imagesRoot, Named("diagram", ".png")), TextOf(await tool.InvokeAsync(Args(("mermaid", "graph TD")))), StringComparison.Ordinal);
-
-        settings.RenderOutputFolder = "../out";
-        Assert.DoesNotContain("Drew", TextOf(await tool.InvokeAsync(Args(("mermaid", "graph TD")))), StringComparison.Ordinal);
-        Assert.False(Directory.Exists(Path.Combine(_dir, "out")));
 
         // The images folder's hook heard both, which tells a private conversation (MadeFilesTests holds them off the Files tab).
-        Assert.Equal([Path.Combine(imagesRoot, "render", Named("diagram", ".png", 2)), Path.Combine(imagesRoot, Named("diagram", ".png"))], made);
+        Assert.Equal([Path.Combine(imagesRoot, "render", Named("diagram", ".png", 2))], made);   // render is a fixed folder since 2026-12-13
         Assert.False(Directory.Exists(Path.Combine(_root, "render")));
     }
 

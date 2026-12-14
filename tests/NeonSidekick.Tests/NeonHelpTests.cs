@@ -310,7 +310,7 @@ public class NeonHelpTests
         string text = Invoke(query);
 
         Assert.StartsWith("Tab /tools › Devices › Camera:\n", text, StringComparison.Ordinal);   // a menu on Media since 2026-10-09, answered as its tab was
-        Assert.Equal(11, HelpLocation.InMenu("/tools", ToolsText.CameraTabTitle).Count);
+        Assert.Equal(10, HelpLocation.InMenu("/tools", ToolsText.CameraTabTitle).Count);   // Output folder went 2026-12-13
         foreach (var row in HelpLocation.InMenu("/tools", ToolsText.CameraTabTitle))
         {
             Assert.Contains("\n- " + row.Label + " (default " + HelpLocation.Default(row.Field) + "): ", text);
@@ -379,7 +379,6 @@ public class NeonHelpTests
     {
         Assert.StartsWith("Tab /tools › Files › Image:", Invoke("/tools image"), StringComparison.Ordinal);
         Assert.Contains("\n  Where: /tools › Files › Image › Edit mode (open /tools, go to the Files tab, then Image on the second row of tabs, Enter on the row edits it)\n", Invoke("Edit mode", "setting"));
-        Assert.Contains("\n  Where: /tools › Files › Image › Pasted images folder ", Invoke("Pasted images folder", "setting"));
     }
 
     /// <summary>A group tab (2026-10-09) lists its menus and their rows' names, and says how to ask for one. Pinned.</summary>
@@ -392,7 +391,7 @@ public class NeonHelpTests
         Assert.Contains("\n- Oracle: Oracle tools, ", text);
         Assert.EndsWith("\nAsk for one menu (/tools sql) for its rows' defaults and what each does.", text, StringComparison.Ordinal);
         Assert.Equal("the menus Print, Camera (a second row of tabs under the tab; ←/→ step through them)", HelpText.MenusTab(["Print", "Camera"]));
-        Assert.Equal([(ToolsText.CoreTabTitle, "Web"), (ToolsText.CoreTabTitle, "Shell"), (ToolsText.CoreTabTitle, ToolsText.ClockMenuTitle), (ToolsText.CoreTabTitle, ToolsText.TimersMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SkillsMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SessionsMenuTitle), (ToolsText.CoreTabTitle, "Ask"), (ToolsText.CoreTabTitle, ToolsText.HelpMenuTitle), (ToolsText.CoreTabTitle, "Options"), (ToolsText.FilesTabTitle, "File")], HelpLocation.Menus("/tools").Take(10));   // Skills after Timers since 2026-11-30 (the user's pick); Sessions between Timers and Ask since 2026-11-21; Clock and Help since 2026-10-18   // the user's order since 2026-10-16 (Network to Admin)   // Network after Web later still on 2026-10-15 (the admin-tools plan)   // Timers before Options since later on 2026-10-15   // the Standard group first since later on 2026-10-10, then Files; Shopping before Options on 2026-10-11 until it went to Home later that day
+        Assert.Equal([(ToolsText.CoreTabTitle, "Shell"), (ToolsText.CoreTabTitle, "Web"), (ToolsText.CoreTabTitle, ToolsText.SkillsMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SessionsMenuTitle), (ToolsText.CoreTabTitle, "Ask"), (ToolsText.CoreTabTitle, ToolsText.HelpMenuTitle), (ToolsText.CoreTabTitle, ToolsText.ClockMenuTitle), (ToolsText.CoreTabTitle, ToolsText.TimersMenuTitle), (ToolsText.CoreTabTitle, "Options"), (ToolsText.FilesTabTitle, "File")], HelpLocation.Menus("/tools").Take(10));   // Skills after Timers since 2026-11-30 (the user's pick); Sessions between Timers and Ask since 2026-11-21; Clock and Help since 2026-10-18   // the user's order since 2026-10-16 (Network to Admin)   // Network after Web later still on 2026-10-15 (the admin-tools plan)   // Timers before Options since later on 2026-10-15   // the Standard group first since later on 2026-10-10, then Files; Shopping before Options on 2026-10-11 until it went to Home later that day
         Assert.Equal([(SettingsMenu.ClientTabTitle, "Chat"), (SettingsMenu.ClientTabTitle, SettingsMenu.LlmTabTitle), (SettingsMenu.ClientTabTitle, "Sessions"), (SettingsMenu.ClientTabTitle, SettingsMenu.WebUiTabTitle), (SettingsMenu.ClientTabTitle, "TTS"), (SettingsMenu.ClientTabTitle, "STT")], HelpLocation.Menus("/settings").Take(6));   // Botchat off Client, a root tab, since 2026-12-07   // LLM second under Client since 2026-12-06   // TTS and STT under Client since 2026-12-05   // Self-hosted after Common (Embedded there for part of 2026-12-04)   // Web UI before Botchat, Toolbars a root tab, 2026-11-29   // the Servers and Voice groups since 2026-10-10; Common and Http (the Model tab) later that day; the Client group first later still; Web UI under Client since 2026-10-14; Toolbars after it since 2026-11-21
     }
 

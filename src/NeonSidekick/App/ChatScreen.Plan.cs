@@ -983,10 +983,10 @@ internal sealed partial class ChatScreen
 
     /// <summary>Whether <paramref name="full"/> lies in the camera's output folder or the Home Assistant stills' <c>home-cameras</c> (2026-10-27, the review).</summary>
     private bool InCameraFolder(string full) =>
-        InPictureFolder(full, _effective().CameraOutputFolder) || InPictureFolder(full, NeonSidekick.HomeAssistant.HaCamera.FolderName);
+        InPictureFolder(full, AppSettingsData.CameraFolderName) || InPictureFolder(full, NeonSidekick.HomeAssistant.HaCamera.FolderName);
 
     /// <summary>Whether <paramref name="full"/> lies in the screen capture's output folder.</summary>
-    private bool InScreenFolder(string full) => InPictureFolder(full, _effective().ScreenOutputFolder);
+    private bool InScreenFolder(string full) => InPictureFolder(full, AppSettingsData.ScreenFolderName);
 
     /// <summary>For the tests: where a pruned picture would be read again from (<see cref="PictureToReload"/>).</summary>
     internal string? PictureToReloadForTests(string path) => PictureToReload(path);

@@ -310,7 +310,10 @@ public sealed class ScreenCaptureTests : IDisposable
         }
     }
 
-    private ScreenCapture Capture() => new(_screen, () => _files, () => _settings.ScreenOutputFolder, _time);
+    /// <summary>The capture's folder: the fixed <c>screen</c> since 2026-12-13; a test sets another to see a save refused.</summary>
+    private string _screenFolder = AppSettingsData.ScreenFolderName;
+
+    private ScreenCapture Capture() => new(_screen, () => _files, () => _screenFolder, _time);
 
     [Fact]
     public async Task AShot_IsSavedUnderTheOutputFolder_StampedLocally_AndAClashNumbered()
@@ -332,10 +335,6 @@ public sealed class ScreenCaptureTests : IDisposable
         Assert.Equal($"screenshot of window \"notes.txt - Notepad\" (Notepad) as 640x480, saved as {first.RelativePath}: the picture is in the next message", ScreenText.Taken(first));
         Assert.Same(_screen, capture.Screen);
 
-        _settings.ScreenOutputFolder = "";
-        var here = await capture.TakeAsync(await capture.AimAsync(new ScreenTarget(ScreenTargetKind.Monitor, "1", 1), CancellationToken.None), CancellationToken.None);
-        Assert.Equal(_dir, Path.GetDirectoryName(here.FullPath));
-        Assert.Equal("area 0,0 1920x1080", _screen.Captures[^1]);
     }
 
     [Fact]
@@ -346,7 +345,7 @@ public sealed class ScreenCaptureTests : IDisposable
         _screen.Fail = ScreenText.WindowMinimized;
         Assert.Equal(ScreenText.WindowMinimized, (await Assert.ThrowsAsync<ScreenException>(() => capture.TakeAsync(aim, CancellationToken.None))).Message);
 
-        _settings.ScreenOutputFolder = "../outside";
+        _screenFolder = "../outside";
         var e = await Assert.ThrowsAsync<ScreenException>(() => capture.TakeAsync(aim, CancellationToken.None));
         Assert.StartsWith("The screenshot could not be saved: ", e.Message);
     }

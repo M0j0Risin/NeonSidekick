@@ -43,6 +43,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 | The Browser window (`/browser`) and bot checks in a window | Works (macOS 14+) | WebKit ([below](#the-browser-window-on-a-mac)); without it (before 14, over SSH), links open in your default browser, bot checks are refused and `/view report.pdf` opens in Preview. |
 | Performance bar | Works | VRAM shows as **GMEM** ([The performance bar](INTERFACE.md#the-performance-bar)). |
 | `/terminal` | Works | A new Terminal window, or an iTerm2 tab. |
+| `/code` | Works | VS Code in Applications. |
 | `/shortcut` | Works | A `.command` file on the Desktop, opening in iTerm2 or Terminal. |
 | Printing | Works (CUPS) | System Settings › Printers & Scanners' printers; no Office files ([below](#files--printing)). |
 | PDFs: `convert_to_pdf`, `/pdf`, `read_pdf`, `pdf_edit`, `compare_documents` (a PDF side), attaching | Works, browser only | Edge, Chrome, Brave or Chromium in `/Applications`, or *Web › Browser path*'s; no `printer` engine. |

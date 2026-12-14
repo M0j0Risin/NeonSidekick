@@ -70,6 +70,8 @@ public partial class ChatScreenTests : IDisposable
     private readonly List<string> _openedFiles = new();
     private Action<string>? _openFile;
     private readonly List<string> _openedTerminals = new();   // /terminal's folders (2026-10-03)
+    private readonly List<(string Path, string Command)> _openedCode = new();   // /code's paths and commands (2026-12-13)
+    private Action<string, string>? _openCode;   // null = record in _openedCode
     private Action<string>? _openTerminal;
 
     /// <summary>What /draft opens its temporary file with (2026-09-19): a lambda that writes the file and returns, or waits on the token; null = the screen has no editor.</summary>
@@ -346,7 +348,7 @@ public partial class ChatScreenTests : IDisposable
     private async Task<string> RunAsync(IAnsiConsoleInput input, CancellationToken cancellationToken = default)
     {
         _keys = new KeySource(input, TimeSpan.FromMilliseconds(1));
-        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, tailscaleServe: _tailscaleServe, updater: _updater, midiSystem: _midiSystem, ghostStart: _ => 0);
+        var screen = new ChatScreen(_console, _settings, () => _settings.Current, _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, openCode: _openCode ?? ((path, command) => _openedCode.Add((path, command))), screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, tailscaleServe: _tailscaleServe, updater: _updater, midiSystem: _midiSystem, ghostStart: _ => 0);
         screen.UserProfileFolder = _userProfile;
         screen.ToolbarItemHere = _toolbarHere;
         screen.SessionLoadForTests = _sessionLoad;
@@ -356,6 +358,7 @@ public partial class ChatScreenTests : IDisposable
         screen.BareLaunchProfile = _bareProfile;
         screen.ImportEnvironmentForTests = _importEnvironment;
         screen.PassRetryWaitForTests = TimeSpan.Zero;   // the tests' clock is manual (2026-11-17)
+        screen.ComfyTestFolderForTests = Path.Combine(_dir, "comfy-test");   // never the user's temp (2026-12-13, /comfy doctor --try)
         screen.FolderExistsForTests = _folderExists;
         if (_folderCheckWait is { } folderWait)
         {
@@ -5201,7 +5204,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n▸ $-mention enabled    on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
         Assert.Contains("\n▸ Ask user                  on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
-        Assert.Contains("\n▸ Image tools           off\n  Edit quality          90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
+        Assert.Contains("\n▸ Image tools    off\n  Edit quality   90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
         Assert.Contains("\n▸ GitLib tools     on\n  Diff max lines   500 lines\n  Log max commits  20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  User email       (not set)\n  User name        (not set)\n", output);
         Assert.Contains("\n▸ Shell policy              🔒 ask\n  Allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Police                    👮 patrol\n  Police jurisdiction       all 5\n  Police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Isolation                 🦋 unisolated\n  Isolation network         🧱 none\n  Isolation read folders    none\n  \n" + HeadingRow("── Commands") + "\n  Prefer native tools       on\n  Default shell             powershell\n  Default timeout (s)       180\n  Max timeout (s)           600\n  Output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Code languages            powershell, python, node\n  Code default timeout (s)  300\n", output);
         Assert.Contains("\n▸ Web tools                 on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
@@ -5261,7 +5264,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n▸ $-mention enabled    on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
         Assert.Contains("\n▸ Ask user                      on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
-        Assert.Contains("\n▸ Image tools           off\n  Edit quality          90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
+        Assert.Contains("\n▸ Image tools    off\n  Edit quality   90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
         Assert.Contains("\n▸ GitLib tools     on\n  Diff max lines   500 lines\n  Log max commits  20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  User email       (not set)\n  User name        (not set)\n", output);
         Assert.Contains("\n▸ Shell policy              🔒 ask\n  Allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Police                    👮 patrol\n  Police jurisdiction       all 5\n  Police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Isolation                 🦋 unisolated\n  Isolation network         🧱 none\n  \n" + HeadingRow("── Commands") + "\n  Prefer native tools       on\n  Default shell             zsh\n  Default timeout (s)       180\n  Max timeout (s)           600\n  Output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Code languages            powershell, python, node\n  Code default timeout (s)  300\n", output);   // the Windows rows but zsh (2026-10-17, the Mac pass: the twin had kept rows from before the bin's column)
         Assert.Contains("\n▸ Web tools                     on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
@@ -5637,7 +5640,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  ·     zip                   off  ", output);
         Assert.Contains("  ·   Questions (1) (off: no pane)\n", output);
         Assert.Contains("  ·   Options\n  ·     $-mention enabled: on\n", output);
-        Assert.Contains("  · Core\n  ·   Web\n  ·     Web tools: on\n", output);   // Web first since 2026-10-16 (the user's order; Ask until then)
+        Assert.Contains("  · Core\n  ·   Shell\n", output);   // Shell first since 2026-12-13 (the user's order; Web from 2026-10-16, Ask until then)
         Assert.Contains("  ·   Ask\n  ·     Ask user: on\n", output);
         Assert.Contains("  · Files\n  ·   File\n  ·     File tools: on\n", output);   // the Files group's File menu since 2026-10-10
         Assert.Contains("  ·   Web\n  ·     Web tools: on\n", output);
@@ -5693,7 +5696,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  ·     zip                   off  ", output);
         Assert.Contains("  ·   Questions (1) (off: no pane)\n", output);
         Assert.Contains("  ·   Options\n  ·     $-mention enabled: on\n", output);
-        Assert.Contains("  · Core\n  ·   Web\n  ·     Web tools: on\n", output);   // Web first since 2026-10-16 (the user's order; Ask until then)
+        Assert.Contains("  · Core\n  ·   Shell\n", output);   // Shell first since 2026-12-13 (the user's order; Web from 2026-10-16, Ask until then)
         Assert.Contains("  ·   Ask\n  ·     Ask user: on\n", output);
         Assert.Contains("  · Files\n  ·   File\n  ·     File tools: on\n", output);   // the Files group's File menu since 2026-10-10
         Assert.Contains("  ·   Web\n  ·     Web tools: on\n", output);
@@ -7046,14 +7049,13 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Height = 110;   // the Git group (2026-09-20) makes the Tools tab eleven rows taller
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
-        _console.Input.PushKey(Keys.Alt(UsageText.SourceToggleKey));   // the text as sent (rendered as Markdown since 2026-11-30)
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Contains("\n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default (Model › Offer tools is off)") + "\n" + Indent(Assistant.MarkdownRule) + "\n \n", output);
+        Assert.Contains("\n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default (Model › Offer tools is off)") + "\n" + Indent(Assistant.MarkdownRule.Replace("**bold**", "bold", StringComparison.Ordinal)) + "\n \n", output);   // rendered as Markdown (the source toggle went 2026-12-13)
         Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         Assert.DoesNotContain("Reply format", output);   // 2026-09-26: the rules say it
         Assert.DoesNotContain("Opening clock call", output);
@@ -12238,7 +12240,6 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Height = 150;   // ask_user's text questions, option objects and skips (2026-11-24) more; the Office converters (2026-10-29) two rows more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; skill_editor's file-actions sentence (2026-09-27) a row more; convert_to_pdf (2026-10-03) more again; date_difference's years-and-months sentence (2026-10-05) a row more; the picture tools' saved-picture paths (2026-10-09) more; the images folder's path in search_files, file_info and view_image (later on 2026-10-09) more again
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
-        _console.Input.PushKey(Keys.Alt(UsageText.SourceToggleKey));   // the text as sent (rendered as Markdown since 2026-11-30)
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Right);   // the Skills tab (2026-11-07)
         _console.Input.PushKey(Keys.Escape);
@@ -12249,7 +12250,7 @@ public partial class ChatScreenTests : IDisposable
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The /usage Prompt tab: the default persona, the rules, memory on with nothing stored — and nothing after the memory (2026-09-26; the skills on their own tab since 2026-11-07): no voice heading on a silent turn, no Also sent part.
         Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under System's second strip since 2026-11-28
-        Assert.Contains("\n" + Indent(Assistant.DefaultPersona.Split('\n')[^1]) + "\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
+        Assert.Contains("\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona rendered as Markdown above it (its source toggle went 2026-12-13)   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
         Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         // The skills catalog on a tab of its own since 2026-11-07: never on the Prompt tab, so its heading is first drawn after the Tools tab.
         int toolsTab = output.IndexOf(HeadingRow("── Clock · 3"), StringComparison.Ordinal);
@@ -12286,7 +12287,6 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Height = 150;   // as on Windows (2026-12-01, the Mac CI leg: ask_user's text questions, 2026-11-24); the Office converters (2026-10-29) two rows more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; skill_editor's file-actions sentence (2026-09-27) a row more; convert_to_pdf (2026-10-03) more again; date_difference's years-and-months sentence (2026-10-05) a row more; the picture tools' saved-picture paths (2026-10-09) more; the images folder's path in search_files, file_info and view_image (later on 2026-10-09) more again
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
-        _console.Input.PushKey(Keys.Char(UsageText.SourceToggleKey));   // the text as sent, as on Windows (rendered as Markdown since 2026-11-30)
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Right);   // the Skills tab (2026-11-07)
         _console.Input.PushKey(Keys.Escape);
@@ -12297,7 +12297,7 @@ public partial class ChatScreenTests : IDisposable
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The /usage Prompt tab: the default persona, the rules, memory on with nothing stored — and nothing after the memory (2026-09-26; the skills on their own tab since 2026-11-07): no voice heading on a silent turn, no Also sent part.
         Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under System's second strip since 2026-11-28
-        Assert.Contains("\n" + Indent(Assistant.DefaultPersona.Split('\n')[^1]) + "\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
+        Assert.Contains("\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona rendered as Markdown above it (its source toggle went 2026-12-13)   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
         Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         // The skills catalog on a tab of its own since 2026-11-07: never on the Prompt tab, so its heading is first drawn after the Tools tab.
         int toolsTab = output.IndexOf(HeadingRow("── Clock · 3"), StringComparison.Ordinal);
@@ -12342,8 +12342,8 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        string strip = rule + "\n" + Titled(UsagePromptPaneTitle) + "\n";   // the Prompt tab's source toggle (2026-11-29)
-        string hint = InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.PromptEditKeys);
+        string strip = rule + "\n" + Titled(UsagePromptPaneTitle) + "\n";   // the Prompt tab's persona button (its source toggle 2026-11-29 to 2026-12-13)
+        string hint = InfoPane.PlainHint(true, UsageText.PromptEditKeys);
         int top = output.IndexOf(strip, StringComparison.Ordinal);
         Assert.True(top >= 0, output);
         int bottom = output.IndexOf("\n" + rule + "\n" + hint + "\n", top, StringComparison.Ordinal);
@@ -12379,7 +12379,7 @@ public partial class ChatScreenTests : IDisposable
         // 12 rows, 7 of them the pane's under the strip: less the spacer, System's second strip (2026-11-28, Item #19 of the /usage cleanup)
         // and the more row, the first page is three lines (four until the second strip).
         Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n ▼ 1–3 of ", output);
-        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.PromptEditKeys) + "\n" + Row(ChatScreen.HintLine(), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
+        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.PlainHint(true, UsageText.PromptEditKeys) + "\n" + Row(ChatScreen.HintLine(), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
         Assert.DoesNotContain("── Memory ── read-write", output[..output.IndexOf("\n ▼ 1–", StringComparison.Ordinal)]);
         // Paged to the end: the voice directive last (speech on); the memory on the Memory tab since 2026-11-28 (Item #9), its list never the Prompt tab's (2026-09-26).
         Assert.DoesNotContain("── Memory ── read-write", output);
@@ -13533,16 +13533,16 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(new KeyRow("Ctrl+V / Alt+V", "paste text, pictures or PDFs (Cmd+V is the terminal's: text only)"), mac[15]);   // pictures off the pasteboard, 2026-10-07; after Ctrl+Z and Y since 2026-11-29
         Assert.Equal(new KeyRow("Ctrl+Z", "undo the last edit on the line (a word at a time; Cmd+Z is the terminal's)"), mac[13]);   // 2026-11-29, the line's undo
         Assert.Equal(new KeyRow("Ctrl+Enter", "start a new line in the message"), mac[1]);   // a Mac terminal sends Shift+Enter as Return (2026-12-06)
-        Assert.Equal(windows.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Ctrl+Backspace / Delete" or "Ctrl+V" or "Alt+V" or "Ctrl+J" or "Ctrl+Z" or "Ctrl+Enter / Shift+Enter")),
-            mac.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Option+Delete" or "Ctrl+]" or "Ctrl+D" or "Ctrl+Alt+A" or "Ctrl+V / Alt+V" or "Option+Up / Down" or "Option+Left / Right" or "Ctrl+Z" or "Ctrl+Enter")));
+        Assert.Equal(windows.Where(r => r.Key is not ("Ctrl+." or "Ctrl+Alt+." or "Ctrl+M" or "Ctrl+Alt+M" or "Ctrl+Backspace / Delete" or "Ctrl+V" or "Alt+V" or "Ctrl+J" or "Ctrl+Z" or "Ctrl+Enter / Shift+Enter")),
+            mac.Where(r => r.Key is not ("Ctrl+." or "Ctrl+Alt+." or "Ctrl+M" or "Ctrl+Alt+M" or "Option+Delete" or "Ctrl+]" or "Ctrl+D" or "Ctrl+Alt+A" or "Ctrl+V / Alt+V" or "Option+Up / Down" or "Option+Left / Right" or "Ctrl+Z" or "Ctrl+Enter")));
         Assert.Equal(new KeyRow("Option+Up / Down", "jump to the previous or next message (Mission Control may hold Ctrl+Up / Down)"), mac[Array.IndexOf(keys, "Ctrl+Up / Down") + 1]);
         Assert.Equal("Option+Left / Right", mac[Array.IndexOf(keys, "Ctrl+Left / Right") + 1].Key);   // in Editing since 2026-11-24 (the last-7 review's #5)
     }
 
     [Theory]
-    [InlineData(false, false, 58)]   // Ctrl+V joined 2026-12-04 (Windows Terminal's paste)   // Ctrl+Alt+O and T went 2026-12-01 (the police and allowed pages became rows, /shell)   // Ctrl+Alt+L joined 2026-11-30 (/learn)   // Ctrl+Alt+E and H joined 2026-11-29 (/sessions and /theme moved there; Ctrl+Z and Y became the line's undo and redo, two Editing rows)   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
-    [InlineData(true, false, 59)]
-    [InlineData(true, true, 60)]   // the word moves and deletes joined (2026-10-04)
+    [InlineData(false, false, 59)]   // Ctrl+Alt+. joined 2026-12-13 (/terminal; Ctrl+. is /code)   // Ctrl+V joined 2026-12-04 (Windows Terminal's paste)   // Ctrl+Alt+O and T went 2026-12-01 (the police and allowed pages became rows, /shell)   // Ctrl+Alt+L joined 2026-11-30 (/learn)   // Ctrl+Alt+E and H joined 2026-11-29 (/sessions and /theme moved there; Ctrl+Z and Y became the line's undo and redo, two Editing rows)   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
+    [InlineData(true, false, 60)]
+    [InlineData(true, true, 61)]   // the word moves and deletes joined (2026-10-04)
     public void KeyRows_ListWhatApplies(bool voiceOn, bool wakeReady, int count)
     {
         var rows = ChatScreen.KeyRows(voiceOn, ConsoleKey.F8, wakeReady, "hey neon", mac: false);   // Windows' list on any machine (2026-10-07)
@@ -13593,7 +13593,7 @@ public partial class ChatScreenTests : IDisposable
         [
             new("F9", "take a photo with the camera and attach it", "/camera snap"),
             new("F10", "capture the screen and attach it", "/screen"),
-            new("Ctrl+.", "open a terminal in the working directory", "/terminal"),   // 2026-10-03, the user's ask
+            new("Ctrl+.", "open the working directory in VS Code", "/code"),   // 2026-12-13, the user's pick (/terminal from 2026-10-03, now Ctrl+Alt+.)
             new("Ctrl+/", "open the settings", "/settings"),   // later still on 2026-10-01
             new("Ctrl+B", "show or hide the Browser window", "/browser"),   // 2026-10-18, the user's pick
             new("Ctrl+E", "open the working directory in the file browser", "/explore"),   // later on 2026-10-01
@@ -13612,7 +13612,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+T", "open the tools pane", "/tools"),   // 2026-10-18, the user's pick (Ctrl+Alt+T until then; /toolbar before)
             new("Ctrl+U", "open the usage pane", "/usage"),   // from Ctrl+Alt+G
             new("Ctrl+W", "open the Web UI in a browser, signed in", "/webui browser"),   // 2026-10-18, the user's pick (/homebar until then)
-        ], rows[^38..^17]);   // ^40..^19 until Ctrl+Alt+O and T went (2026-12-01); ^39..^18 until Ctrl+Alt+L joined (2026-11-30); ^40 until Ctrl+Y's row went (2026-11-07); ^17 until /sessions came to Ctrl+Y (2026-11-08); ^16 until Ctrl+Y and Z left for Editing (2026-11-29)
+        ], rows[^39..^18]);   // ^38..^17 until Ctrl+Alt+. joined (2026-12-13)   // ^40..^19 until Ctrl+Alt+O and T went (2026-12-01); ^39..^18 until Ctrl+Alt+L joined (2026-11-30); ^40 until Ctrl+Y's row went (2026-11-07); ^17 until /sessions came to Ctrl+Y (2026-11-08); ^16 until Ctrl+Y and Z left for Editing (2026-11-29)
 
         // The command chords after them (2026-09-30), one block A to Z by the letter since the pane chords joined later that day.
         Assert.Equal(
@@ -13643,6 +13643,7 @@ public partial class ChatScreenTests : IDisposable
             ["F9"] = new('\0', ConsoleKey.F9, false, false, false),
             ["F10"] = new('\0', ConsoleKey.F10, false, false, false),
             ["Ctrl+."] = Keys.CtrlPeriod,
+            ["Ctrl+Alt+."] = Keys.CtrlAlt(ConsoleKey.OemPeriod),   // /terminal since 2026-12-13
             ["Ctrl+/"] = Keys.CtrlSlash,
             ["Ctrl+B"] = Keys.Ctrl(ConsoleKey.B),   // 2026-10-18
             ["Ctrl+E"] = Keys.CtrlE,
@@ -13662,7 +13663,7 @@ public partial class ChatScreenTests : IDisposable
             ["Ctrl+Y"] = Keys.Ctrl(ConsoleKey.Y),   // the line's redo since 2026-11-29: no command, no chord
             ["Ctrl+Z"] = Keys.Ctrl(ConsoleKey.Z),   // the line's undo
         };
-        foreach (var row in rows.Where(r => r.Key.StartsWith("Ctrl+Alt+", StringComparison.Ordinal)))
+        foreach (var row in rows.Where(r => r.Key.StartsWith("Ctrl+Alt+", StringComparison.Ordinal) && r.Key != "Ctrl+Alt+."))
         {
             chords[row.Key] = Keys.CtrlAlt(Enum.Parse<ConsoleKey>(row.Key[^1..]));
         }
@@ -13698,7 +13699,7 @@ public partial class ChatScreenTests : IDisposable
         string[] advanced = CommandsTabLines(advanced: true);
         var basicEntries = SlashCommands.HelpEntries.Where(SlashCommands.IsBasic).ToArray();
         var advancedEntries = SlashCommands.HelpEntries.Where(e => !SlashCommands.IsBasic(e)).ToArray();
-        Assert.Equal(39, basicEntries.Length);   // /sys gone 2026-12-12; /shell 2026-12-01; /ask 2026-11-29 (the user's pick); /private 2026-11-25; /remember left 2026-11-20 (into /memory); /usage 2026-11-07; /commands 2026-10-30; /undo 2026-10-28; /mark and /theme 2026-10-25; /prompts 2026-10-13; /avatar 2026-10-11; /msgclear 2026-10-10; /wake gone 2026-10-09 (into /stt); /rename 2026-10-05; seven more from the advanced tab on 2026-10-03, the user's pick; /terminal later that day
+        Assert.Equal(40, basicEntries.Length);   // /code 2026-12-13; /sys gone 2026-12-12; /shell 2026-12-01; /ask 2026-11-29 (the user's pick); /private 2026-11-25; /remember left 2026-11-20 (into /memory); /usage 2026-11-07; /commands 2026-10-30; /undo 2026-10-28; /mark and /theme 2026-10-25; /prompts 2026-10-13; /avatar 2026-10-11; /msgclear 2026-10-10; /wake gone 2026-10-09 (into /stt); /rename 2026-10-05; seven more from the advanced tab on 2026-10-03, the user's pick; /terminal later that day
         Assert.Equal(SlashCommands.HelpEntries.Count, basicEntries.Length + advancedEntries.Length);
         // Three columns since 2026-10-05 (the user's ask): label, description, forms — each further form on a line of its own.
         Assert.Equal(basicEntries.SelectMany(HelpRows), basic.Select(l => l.TrimEnd()));
@@ -13706,7 +13707,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Equal(
         [
-            "/about", "/ask", "/avatar", "/clear", "/commands", "/compact", "/copy", "/cwd", "/draft", "/exit", "/explore", "/help", "/mark", "/memory", "/model", "/msgclear", "/new", "/perfbar", "/private",
+            "/about", "/ask", "/avatar", "/clear", "/code", "/commands", "/compact", "/copy", "/cwd", "/draft", "/exit", "/explore", "/help", "/mark", "/memory", "/model", "/msgclear", "/new", "/perfbar", "/private",
             "/profile", "/prompts", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/shell", "/skills", "/stt", "/terminal", "/theme",
             "/toolbar", "/tools", "/tree", "/tts", "/undo", "/usage",
         ], basicEntries.Select(e => e.Command));   // /shell since 2026-12-01   // /usage since 2026-11-07 (the user's pick: where what the model is sent shows)
@@ -17531,14 +17532,15 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Fact]
-    public async Task CtrlPeriod_OpensATerminal_AsSlashTerminal_TheDraftKept()
+    public async Task CtrlAltPeriod_OpensATerminal_AsSlashTerminal_TheDraftKept()
     {
-        // 2026-10-03 (the user's ask): the plain-Ctrl chord through the dispatch as the bare command, no transcript row, the draft kept.
+        // 2026-10-03 (the user's ask): the chord through the dispatch as the bare command, no transcript row, the draft kept. Ctrl+. until
+        // 2026-12-13, when /terminal moved to Ctrl+Alt+. (the user's pick) and Ctrl+. became /code.
         _settings.Update(d => d.TtsOutput = false);
         string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
         _chat.EnqueueText("one");
         StepsWhenIdle(
-            input => { input.Push("keep".Select(Keys.Char).ToArray()); input.Push(Keys.CtrlPeriod); },
+            input => { input.Push("keep".Select(Keys.Char).ToArray()); input.Push(Keys.CtrlAlt(ConsoleKey.OemPeriod)); },
             Key(Keys.Enter),
             Line("/exit"));
 
@@ -17551,7 +17553,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Fact]
-    public async Task CtrlPeriod_InThePane_OpensATerminal_WithThePaneLeftOpen()
+    public async Task CtrlAltPeriod_InThePane_OpensATerminal_WithThePaneLeftOpen()
     {
         // In place, as Ctrl+E: the pane stays, so the "x" after the chord is the pane's (nothing).
         _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });
@@ -17559,7 +17561,7 @@ public partial class ChatScreenTests : IDisposable
         _geometry = new ScreenGeometry(() => null);
         string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
         StepsWhenIdle(
-            input => { PushLine(input, "/help"); input.Push(Keys.CtrlPeriod, Keys.Char('x'), Keys.Escape, Keys.Escape, Keys.Enter); },   // the x a find since 2026-10-07: the first ESC clears it
+            input => { PushLine(input, "/help"); input.Push(Keys.CtrlAlt(ConsoleKey.OemPeriod), Keys.Char('x'), Keys.Escape, Keys.Escape, Keys.Enter); },   // the x a find since 2026-10-07: the first ESC clears it
             Line("/exit"));
 
         string output = await RunAsync();
@@ -19559,8 +19561,8 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string camera = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultCameraOutputFolder);
-        string screen = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultScreenOutputFolder);
+        string camera = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.CameraFolderName);
+        string screen = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.ScreenFolderName);
         Assert.Equal([camera, screen], viewed);
         Assert.Equal([camera, screen], browsed);
         Assert.True(Directory.Exists(camera) && Directory.Exists(screen));
@@ -19768,7 +19770,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Empty(_chat.Requests);
     }
 
-    private string ComfyImagesDir => Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultComfyOutputFolder);
+    private string ComfyImagesDir => Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.ComfyFolderName);
 
     /// <summary>/comfy purge (later still on 2026-09-24, the user's ask): the output folder emptied after a yes, a subfolder included; anything else keeps.</summary>
     [Fact]
@@ -19807,34 +19809,18 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Fact]
-    public async Task ComfyPurge_OutputFolderIsTheWorkingDirectory_IsRefused()
-    {
-        _settings.Update(d => { d.TtsOutput = false; d.ComfyOutputFolder = ""; });
-        string root = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
-        Directory.CreateDirectory(root);
-        File.WriteAllText(Path.Combine(root, "keep.txt"), "stays");
-        PushLine("/comfy purge");
-        PushLine("/exit");
-
-        string output = await RunAsync();
-
-        Assert.Contains("  ✗ " + ChatScreen.PurgeHereError(ChatScreen.ComfyFolderLabel), output);
-        Assert.Equal("stays", File.ReadAllText(Path.Combine(root, "keep.txt")));
-    }
-
-    [Fact]
     public void ComfyPurge_Wording_IsPinned()
     {
         Assert.Equal(@"🗑️ Delete everything in D:\x\comfy for good — 3 files, 1 folder, 1.2 KB?", ChatScreen.PurgePrompt(@"D:\x\comfy", 3, 1, 1_234));
         Assert.Equal(@"(🗑️ purged D:\x\comfy: 2 files, 1 folder, 8 B)", ChatScreen.PurgedNotice(@"D:\x\comfy", 2, 1, 8));
         Assert.Equal(@"(🗑️ nothing in D:\x\comfy)", ChatScreen.PurgeEmptyNotice(@"D:\x\comfy"));
-        Assert.Equal("Usage: /comfy, /comfy status, /comfy offered, /comfy purge, /comfy view, /comfy thumbs, or /comfy edit json|markdown <workflow>", ChatScreen.ComfyUsageError);
+        Assert.Equal("Usage: /comfy, /comfy doctor [--try], /comfy offered, /comfy purge, /comfy view, /comfy thumbs, or /comfy edit json|markdown <workflow>", ChatScreen.ComfyUsageError);
         // Through the bin (2026-10-18): the bin's name is this system's (the Trash on a Mac).
         string bin = FileText.RecycleBinName;
         Assert.Equal(@"🗑️ Send everything in D:\x\camera to the " + bin + " — 3 files, 1 folder, 1.2 KB?", ChatScreen.PurgePrompt(@"D:\x\camera", 3, 1, 1_234, toBin: true));
         Assert.Equal(@"(🗑️ sent D:\x\camera's contents to the " + bin + ": 2 files, 1 folder, 8 B)", ChatScreen.PurgedToBinNotice(@"D:\x\camera", 2, 1, 8));
         Assert.Equal(@"The purge of D:\x\camera stopped after 1 of 3 items: too long. The rest are still there.", ChatScreen.PurgeStoppedError(@"D:\x\camera", 1, 3, "too long"));
-        Assert.Equal("Not purging: the Pasted images folder is the profile's images folder itself; set a folder under it first.", ChatScreen.PurgeHereError(ChatScreen.PastedFolderLabel));
+        Assert.Equal("Not purging: the splash pictures folder is the profile's images folder itself; set a folder under it first.", ChatScreen.PurgeHereError(ChatScreen.SplashFolderLabel));   // the profile's pasted folder's until its setting went (2026-12-13)
         Assert.Equal("Moving 1 item to the " + bin, ChatScreen.PurgeMovingLabel(1));
         // 2026-10-20, the code review: the way known before the question (a drive with no bin says so and for good), links and items gone counted
         // apart, the items left, Esc's stop, and the label of a purge for good.
@@ -19856,7 +19842,9 @@ public partial class ChatScreenTests : IDisposable
         var sources = new ChatScreen.ArgumentSources(() => [], "default", [], _ => [], None, None,
             Workflows: () => [new("juggernaut-xl", "juggernaut · text → image · 1024×1024"), new("pony-txt2img", "pony · text → image · 1024×1024")]);
 
-        Assert.Equal([ChatScreen.ComfyEditWord, ChatScreen.ComfyOfferedWord, ChatScreen.ComfyPurgeWord, ChatScreen.ComfyStatusWord, NeonSidekick.Viewer.ThumbsText.ThumbsWord, NeonSidekick.Viewer.ViewerText.ViewWord], ChatScreen.ArgumentItems("/comfy", "", sources).Select(i => i.Text));
+        Assert.Equal([ChatScreen.ComfyDoctorWord, ChatScreen.ComfyEditWord, ChatScreen.ComfyOfferedWord, ChatScreen.ComfyPurgeWord, NeonSidekick.Viewer.ThumbsText.ThumbsWord, NeonSidekick.Viewer.ViewerText.ViewWord], ChatScreen.ArgumentItems("/comfy", "", sources).Select(i => i.Text));
+        Assert.Equal(["doctor --try"], ChatScreen.ArgumentItems("/comfy", "doctor ", sources).Select(i => i.Text));   // 2026-12-13
+        Assert.Empty(ChatScreen.ArgumentItems("/comfy", "doctor ", sources with { ComfyTry = false }));   // the page refuses --try
         Assert.Equal(["view"], ChatScreen.ArgumentItems("/comfy", "v", sources).Select(i => i.Text));
         Assert.Equal(["purge"], ChatScreen.ArgumentItems("/comfy", "pu", sources).Select(i => i.Text));
         Assert.Equal(["edit"], ChatScreen.ArgumentItems("/comfy", "ed", sources).Select(i => i.Text));
@@ -19868,17 +19856,18 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("pony · text → image · 1024×1024", ChatScreen.ArgumentItems("/comfy", "edit markdown po", sources).Single().Note);
     }
 
+    /// <summary><c>/comfy status</c> is gone with no alias (2026-12-13, the user's pick): it falls to the verbs' usage error, which names the doctor.</summary>
     [Fact]
-    public async Task Comfy_ShowsTheServer_AndTheWorkflows()
+    public async Task ComfyStatus_IsGone_TheUsageNamesTheDoctor()
     {
         ComfyServer();
-        PushLine("/comfy status");   // the bare word's until 2026-10-18
+        PushLine("/comfy status");
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Contains("http://comfy.lan:8188 — ComfyUI 0.3.40", output);
-        Assert.Contains("pony · pony · text → image · 1024×1024 · {{negative}} {{prompt}} {{seed}}", output);
+        Assert.Contains("/comfy doctor [--try]", ChatScreen.ComfyUsageError);
+        Assert.Contains(ChatScreen.ComfyUsageError[..40], output);
         Assert.Empty(_chat.Requests);
     }
 
@@ -22472,9 +22461,9 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync(input);
 
-        // Saved as the message went (2026-10-09): the clipboard's own bytes in the Pasted images folder, the sent label naming the file;
+        // Saved as the message went (2026-10-09): the clipboard's own bytes in the profile's pasted folder, the sent label naming the file;
         // the transcript's line keeps the plain label.
-        string saved = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultPastedImagesFolder, "pasted-20260911-140530.bmp");
+        string saved = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.PastedFolderName, "pasted-20260911-140530.bmp");
         Assert.Equal(SmokeChecks.SolidBmp(4, 4), File.ReadAllBytes(saved));
         var first = Assert.Single(_chat.Requests).Single(ConversationHistory.IsTurnStart);
         Assert.Equal("what is " + PasteBlocks.SavedLabel(1, saved) + "?", first.Text);
@@ -22482,11 +22471,11 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(ImageFile.Png, part.MediaType);
         Assert.Contains("› what is [Image #1]?\n  ▀▀▀▀\n  ▀▀▀▀\n", output);
         Assert.DoesNotContain("clipboard-1.png", output);
-        Assert.False(Directory.Exists(Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName, AppSettingsData.DefaultPastedImagesFolder)));
+        Assert.False(Directory.Exists(Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName, AppSettingsData.PastedFolderName)));
         Assert.StartsWith(ClipboardLines("> what is [Image #1]?\r\n\r\nA pink square."), Assert.Single(_copied));
     }
 
-    private string PastedFolder => Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultPastedImagesFolder);
+    private string PastedFolder => Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.PastedFolderName);
 
     /// <summary>
     /// A clipboard picture is saved when its message goes, once (2026-10-09): one pasted and deleted from the draft never reaches the disk,
@@ -22514,7 +22503,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("a" + PasteBlocks.SavedLabel(2, saved), _chat.Requests[1].Last(m => m.Role == ChatRole.User).Text);
     }
 
-    /// <summary>A dropped picture file keeps its own: nothing is copied into the Pasted images folder and its label is sent as typed.</summary>
+    /// <summary>A dropped picture file keeps its own: nothing is copied into the profile's pasted folder and its label is sent as typed.</summary>
     [Fact]
     public async Task ADroppedPicture_IsNotCopied()
     {

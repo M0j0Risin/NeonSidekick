@@ -71,6 +71,16 @@ internal sealed partial class ChatScreen
     private bool BrowserControlOffered(AppSettingsData effective) =>
         effective.WebTools && OpenLinksIn.Resolve(effective) == OpenLinksInKind.BrowserControl && _browserControl is not null && _pane.Enabled;
 
+    /// <summary>
+    /// Why the <c>browser_*</c> tools aren't offered now, the first reason (2026-12-13, the user's question: the Offered tab drew them bright
+    /// under <c>browser-window</c>), or null while they are, and with <i>Web tools</i> off, whose group says it itself.
+    /// </summary>
+    private string? BrowserControlNote(AppSettingsData effective) =>
+        BrowserControlOffered(effective) || !effective.WebTools ? null
+        : OpenLinksIn.Resolve(effective) != OpenLinksInKind.BrowserControl ? Help.HelpToolCatalog.NeedReason(SettingsField.WebOpenLinksIn)
+        : _browserControl is null ? BrowserControlText.NoWindowHere
+        : SystemPromptSummary.NoPaneSuffix;
+
     /// <summary>The turn's end: the drive over, the window the user's (Item #1).</summary>
     private void EndBrowserDrive() => _browserControl?.End();
 
@@ -297,7 +307,7 @@ internal sealed partial class ChatScreen
             }
             else
             {
-                string relative = Camera.CameraCapture.Under(Camera.CameraCapture.OutputFolder(_effective().ScreenOutputFolder), stem);
+                string relative = Camera.CameraCapture.Under(Camera.CameraCapture.OutputFolder(Settings.AppSettingsData.ScreenFolderName), stem);
                 var (written, error) = MadeFiles.Unlisted(() => Images.ImageOutput.WriteNumbered(_images, relative, ".jpg", shot.Jpeg));
                 if (error is not null)
                 {

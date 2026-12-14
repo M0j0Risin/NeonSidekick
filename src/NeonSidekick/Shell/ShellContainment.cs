@@ -369,6 +369,17 @@ public sealed record ShellContainment
         return !effective.ShellIsolation || Unavailability(host ?? ShellHost.Here) is null;
     }
 
+    /// <summary>
+    /// Whether isolation is on here with Windows' containers, which grant their entries on the user's files (2026-12-13, the user's ask): read
+    /// at a run's start, so a run that starts with isolation already in force never says the grants notice (a Mac's Seatbelt grants nothing).
+    /// </summary>
+    public static bool GrantsHere(AppSettingsData effective, ShellHost host)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        ArgumentNullException.ThrowIfNull(host);
+        return effective.ShellIsolation && host.Windows && host.Backends.HasFlag(ShellBackends.Isolation) && Available(effective, host);
+    }
+
     /// <summary>Why this system has no isolation backend (none at all, or a Mac without <c>sandbox-exec</c>), else null. Pure over the host.</summary>
     internal static string? Unavailability(ShellHost host)
     {

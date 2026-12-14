@@ -91,7 +91,7 @@ public static class HelpCommands
         new("/browser",
         [
             new("/browser [<url>]", "Open the page, or *Web › Browser home page* (a blank page when that is empty), in the Browser window, the app's own browser, to sign in to a site or get past its bot check. When you close it, its cookies for the sites it visited go to the web tools for this run, so `web_fetch` and `download_file` reach those sites as you did; the window keeps its own cookies between runs in the profile's `webview2-browser` folder, each profile its own. Its bar has back, forward, reload, home, history (🕘), links (☆, ★ on a saved page), an address box (words search with *Web › Search method*) and a button that opens the page in your default browser. Ctrl+W closes it, F5 reloads, Alt+← and Alt+→ go back and forward, Ctrl+L goes to the address box, Ctrl+H opens the history, Ctrl+D saves or unsaves the page, Ctrl+Shift+O opens the links and F11 goes full screen (Esc leaves it). The web tools open the same window on a bot check they cannot get past, per *Web › Browser botcheck window*. Ctrl+B opens it on the home page and closes it again. Works while a reply runs. Not headless."),
-            new("/browser clear history|all", "Clear the Browser window's history, its list of visits too (`history`), or everything it keeps for this profile: history, cookies, sign-ins, cache and site settings (`all`, after a yes). Your links stay. The web tools also forget the cookies the window gave them. The window opens hidden for it when it isn't open. *Web › Browser privacy* `clear-history` clears the history by itself at each close."),
+            new("/browser clear history|all", "Clear the pages the Browser window visited, its list of visits too (`history`), or after a yes the history, all cookies (sign-ins go with them) and all site data: the cache, site storage, autofill and site settings (`all`). Your links stay. The web tools also forget the cookies the window gave them. The window opens hidden for it when it isn't open. *Web › Browser privacy* `clear-history` clears the history by itself at each close."),
             new("/browser <n>", "Open link n, its number in `/browser links`, in the Browser window."),
             new("/browser save [<url> [<name>]]", "Save a link to the profile's links: the address with the words after it as its name, or with no address the page the Browser window shows, its title as the name. A link saved by its address alone takes its page's title once the window visits it. Headless, give the address."),
             new("/browser links", "Show your links on a pane: Enter or a double-click opens one in the Browser window. Alt+A adds an address, Alt+N renames, Alt+E changes the address, Alt+D removes and Alt+C or Shift+Del clears the list (each removal after a yes); Shift+↑↓ and Shift+Home/End move a link. Type to filter. The toolbar's ⭐ opens it too. Headless, the list is printed."),
@@ -100,16 +100,16 @@ public static class HelpCommands
         ]),
         new("/camera",
         [
-            new("/camera", "Open the camera pane to take a photo: Space takes it, `r` takes it again, Enter puts it on the input line as `[Image #N]`, Esc drops it. Under *Camera › Preview* `live` a camera window of its own shows the shot as you frame it. The photo is saved in the *Camera › Output folder* under the profile's `images` folder. Without the pane, it takes one at once."),
+            new("/camera", "Open the camera pane to take a photo: Space takes it, `r` takes it again, Enter puts it on the input line as `[Image #N]`, Esc drops it. Under *Camera › Preview* `live` a camera window of its own shows the shot as you frame it. The photo is saved in the profile's `camera` picture folder under the profile's `images` folder. Without the pane, it takes one at once."),
             new("/camera snap", "Take a photo at once and put it on the input line."),
             new("/camera list", "List the cameras in a pane, numbered, the chosen one marked."),
             new("/camera use <n>|<name>", "Choose the camera by its number in the list, its name, or the start of its name (*Camera › Device*)."),
             new("/camera live", "Show the camera live in its own window until you close the window or `/camera off`."),
             new("/camera watch [<seconds>|off]", "Start watch mode: the camera looks every *Camera › Watch interval (s)* seconds (or the seconds given, 2–3600), and a picture that changed rides your next message. With *Camera › Watch unprompted* on, the model may also be shown it unasked. Watch mode never starts on its own; `/camera watch off` stops it."),
             new("/camera off", "Stop `/camera live` and watch mode; the camera closes a few seconds later."),
-            new("/camera view", "Open the picture viewer on the *Camera › Output folder*. Works while a reply runs."),
-            new("/camera thumbs", "Open the thumbnail browser on the *Camera › Output folder*. Works while a reply runs."),
-            new("/camera purge", "Delete every photo in the *Camera output folder*, to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Refused when the folder is the profile's `images` folder itself. Waits for a running reply."),
+            new("/camera view", "Open the picture viewer on the profile's `camera` picture folder. Works while a reply runs."),
+            new("/camera thumbs", "Open the thumbnail browser on the profile's `camera` picture folder. Works while a reply runs."),
+            new("/camera purge", "Delete every photo in the profile's `camera` picture folder, to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Waits for a running reply."),
         ]),
         new("/claude",
         [
@@ -126,6 +126,10 @@ public static class HelpCommands
             new("/cmd --shell <shell> <command>", "Run the line in another shell: `powershell`, `cmd` or `bash` on Windows; `zsh`, `bash` or `powershell` on a Mac."),
             new("/cmd --bg <command>", "Run the line in the background while you chat, after the same checks (with `--shell` too, in either order). `/process` lists it and its window shows the output live; Ctrl+K twice there stops it. When it ends or is stopped, its output is shown (cut at *Shell › Output max chars*, the whole in `.neon\\shell\\proc_….log`) and goes into the conversation before your next message; the model's process tool never sees it."),
         ]),
+        new("/code",
+        [
+            new("/code [<path>]", "Open the working directory in VS Code, or a folder or file under it (Tab completes the path). *Code editor* names another program. Ctrl+. runs it too."),
+        ]),
         new("/code-audit",
         [
             new("/code-audit [model|advisor|any|confirm] [<passes>] [diff|staged|branch [<base>]|commit <rev>|commit <from>..<to>|<path> ...] [<focus> ...] [--] [<brief>]", "Audit the code in read-only passes, each reporting through `present_audit` into a report under `.neon/audits/`, until *Plans › Code audit › Clean streak* passes in a row find nothing new. The scope is the whole working directory, a path (quote one with blanks), `diff`, `staged`, `branch` (main, else master) or `commit` (one commit, or a range, on the checked-out branch); the focus is security, correctness, performance, maintainability or tests (*Plans › Focus* by default); the reviewers are `/plan gaps`' words; a number caps the passes (0–100); the first other word, or everything after `--`, is the brief (a second scope beside `commit` is refused). It starts in a new conversation. The done pane offers Fix via plan (each step names the findings it closes, and the app ticks them as steps pass), More passes…, Keep and Discard. A report is locked while it is audited, so a second NeonSidekick can't start, resume, fix or discard it; a lock left by one that crashed is taken over."),
@@ -140,12 +144,13 @@ public static class HelpCommands
         new("/comfy",
         [
             new("/comfy", "Open the ComfyUI tools' page, as `/tools comfy` does: the switch and its offered button. Opens over a reply too."),
-            new("/comfy status", "Show the ComfyUI server's status in a pane: the workflows found (family, input, size, placeholders), the skipped files and where workflows go. A server that does not answer is an error line in the chat."),
+            new("/comfy doctor", "Check ComfyUI and every workflow: the server, its GPU and queue, the tools' switch, the folders and the output's pictures, then each offered workflow against the server's nodes and models (hidden ones folded into one row), stale offered names and skipped files. Waits for a running reply; Esc cancels."),
+            new("/comfy doctor --try", "Run one offered workflow small first (512 on the longer side, 8 steps), show its picture, then the doctor. At the PC only."),
             new("/comfy offered", "Open the workflow manager, *Tools › Apps › ComfyUI › Workflows*: offer or hide each workflow, edit, test, rename, move or delete one, or add a new one. On the Web UI or without the pane, the offered workflows as a list."),
             new("/comfy edit json|markdown|md <workflow>", "Open a workflow's graph, or its `.md`, in your editor; a missing `.md` is created with the family filled in."),
-            new("/comfy view", "Open the picture viewer on the output folder. Ctrl+Alt+U opens it behind the terminal, which keeps the keyboard, or closes it. Works while a reply runs."),
-            new("/comfy thumbs", "Open the thumbnail browser on the output folder. Works while a reply runs."),
-            new("/comfy purge", "Delete everything in the output folder (under the profile's `images` folder), to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Refused when the output folder is the `images` folder itself."),
+            new("/comfy view", "Open the picture viewer on the profile's `comfy` picture folder. Ctrl+Alt+U opens it behind the terminal, which keeps the keyboard, or closes it. Works while a reply runs."),
+            new("/comfy thumbs", "Open the thumbnail browser on the profile's `comfy` picture folder. Works while a reply runs."),
+            new("/comfy purge", "Delete everything in the profile's `comfy` picture folder, to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes."),
         ]),
         new("/commands",
         [
@@ -286,6 +291,10 @@ public static class HelpCommands
             new("/imagine <prompt> [--seed <n>] [--size <w>x<h>] [--steps <n>] [--count <n>]", "Set the seed, size, steps and picture count (at most *ComfyUI › Max images per call*). The size's `x` may be `X` or `*`. Flags go anywhere on the line, in any case; a value with spaces goes in double quotes."),
             new("/imagine <prompt> [--cfg <x>] [--denoise <x>] [--image <path>] [--image2 <path>] [--image3 <path>]", "Set the guidance and denoise strength, and up to three input pictures (a path, or a pasted picture's label such as `\"[Image #1]\"`); `--image2` needs `--image`, and `--image3` needs `--image2`."),
         ]),
+        new("/imgclear",
+        [
+            new("/imgclear", "Empty every picture folder at once after one yes: camera, screen, pasted, render, comfy and the Home Assistant stills. Favorites stay, and `splash` isn't touched. Through the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good)."),
+        ]),
         new("/keycheck",
         [
             new("/keycheck", "List the app's key chords and whether another program holds each as a global hotkey, the held ones first; `/help`'s Keys tab shows this list too. A held chord may not reach the app (one it has received this session reads `held · passed`): free it in the program that holds it, such as a graphics card's overlay. Only hotkeys registered with the system show; a keyboard hook or a terminal key binding can still take a key."),
@@ -377,9 +386,9 @@ public static class HelpCommands
         ]),
         new("/pasted",
         [
-            new("/pasted view", "Open the picture viewer on the *Pasted images folder*, where pasted pictures and the Web UI's attachments are saved as their messages are sent. Works while a reply runs."),
-            new("/pasted thumbs", "Open the thumbnail browser on the *Pasted images folder*. Works while a reply runs."),
-            new("/pasted purge", "Delete every file in the *Pasted images folder* (pictures, and PDFs sent from the Web UI), to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Refused when the folder is the profile's `images` folder itself. Waits for a running reply."),
+            new("/pasted view", "Open the picture viewer on the profile's `pasted` picture folder, where pasted pictures and the Web UI's attachments are saved as their messages are sent. Works while a reply runs."),
+            new("/pasted thumbs", "Open the thumbnail browser on the profile's `pasted` picture folder. Works while a reply runs."),
+            new("/pasted purge", "Delete every file in the profile's `pasted` picture folder (pictures, and PDFs sent from the Web UI), to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Waits for a running reply."),
         ]),
         new("/pdf",
         [
@@ -497,9 +506,9 @@ public static class HelpCommands
         ]),
         new("/render",
         [
-            new("/render view", "Open the picture viewer on the *Render output folder*, where `render_picture`, `render_chart` and `render_collage` save their pictures. Works while a reply runs."),
-            new("/render thumbs", "Open the thumbnail browser on the *Render output folder*. Works while a reply runs."),
-            new("/render purge", "Delete every file in the *Render output folder*, to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Refused when the folder is the profile's `images` folder itself. Waits for a running reply."),
+            new("/render view", "Open the picture viewer on the profile's `render` picture folder, where `render_picture`, `render_chart` and `render_collage` save their pictures. Works while a reply runs."),
+            new("/render thumbs", "Open the thumbnail browser on the profile's `render` picture folder. Works while a reply runs."),
+            new("/render purge", "Delete every file in the profile's `render` picture folder, to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Waits for a running reply."),
         ]),
         new("/rewind",
         [
@@ -517,15 +526,15 @@ public static class HelpCommands
         ]),
         new("/screen",
         [
-            new("/screen", "Capture the monitor the app is on and put the screenshot on the input line as `[Image #N]`. It is saved in the *Screen › Output folder* under the profile's `images` folder, and opens in the picture viewer under *Screen › Preview*. As your own command, it skips *Screen tools* and *Screen › Policy*."),
+            new("/screen", "Capture the monitor the app is on and put the screenshot on the input line as `[Image #N]`. It is saved in the profile's `screen` picture folder, and opens in the picture viewer under *Screen › Preview*. As your own command, it skips *Screen tools* and *Screen › Policy*."),
             new("/screen all|desktop", "Capture every monitor as one picture."),
             new("/screen monitor:<n>", "Capture monitor n (`/screen list` numbers them; `monitor <n>` works too)."),
             new("/screen window:<id>|<title-words>", "Capture one window, even when another covers it: by its id from `/screen list`, or words of its title (or its process name)."),
             new("/screen behind", "Capture the window right behind the app's own: the one you were just in."),
             new("/screen list", "List the monitors and the windows (front to back) in a pane, with the target that names each; the argument list after `/screen ` offers them too."),
-            new("/screen view", "Open the picture viewer on the *Screen › Output folder*. Works while a reply runs."),
-            new("/screen thumbs", "Open the thumbnail browser on the *Screen › Output folder*. Works while a reply runs."),
-            new("/screen purge", "Delete every screenshot in the *Screen output folder*, to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Refused when the folder is the profile's `images` folder itself. Waits for a running reply."),
+            new("/screen view", "Open the picture viewer on the profile's `screen` picture folder. Works while a reply runs."),
+            new("/screen thumbs", "Open the thumbnail browser on the profile's `screen` picture folder. Works while a reply runs."),
+            new("/screen purge", "Delete every screenshot in the profile's `screen` picture folder, to the Recycle bin while *File › Delete to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Waits for a running reply."),
         ]),
         new("/server",
         [
@@ -612,7 +621,7 @@ public static class HelpCommands
         ]),
         new("/terminal",
         [
-            new("/terminal [<folder>]", "Open a terminal window in the working directory, or in a folder under it (Tab completes the folder): Windows Terminal, or a console window without it. Ctrl+. runs it too."),
+            new("/terminal [<folder>]", "Open a terminal window in the working directory, or in a folder under it (Tab completes the folder): Windows Terminal, or a console window without it. Ctrl+Alt+. runs it too."),
         ]),
         new("/theme",
         [
@@ -666,7 +675,7 @@ public static class HelpCommands
             new("/usage sessions [here]", "Open it on the Sessions tab: the stored conversations, newest first (type to filter; the cursor's session in full under the list). Enter opens a session's page (restore, rename, export, purge), Del purges it after a yes; 📁 here (Alt+H) keeps to the working folder's. `/sessions` is its shortcut, every form."),
             new("/usage database", "Open it on the Database tab: the session database (its file and free space, what it holds, retention and logging, how much is measured, turns a week), then each model across the saved sessions (turns, sessions, tool calls a turn, error and cancel rates, output a turn and speed; turns a command answered are left out)."),
             new("/usage sysprompt [conversation] [to=<path>]", "Write the system message and every tool offered to `neon-sysprompt-<timestamp>.md` in the working folder, or at `to=` (a file or a folder in it), never over a file. With `conversation`, this conversation's messages too (pictures as placeholders): mind it before a commit."),
-            new("/usage system|prompt|tools|skills|memory|project", "Open it on the System tab, on that sub-tab (Prompt for `system`): Prompt is the system message's persona, rules, and plan mode, MCP server notes or the voice directive when they apply; Tools each tool it offers, grouped; Skills the skills block's directive and each skill it offers; Memory what memory sends and costs, read-only (`/memory` manages it); Project the working folder's notes file, read-only (`/project-init` drafts one). Prompt and Project are rendered as Markdown; `s` shows the exact text sent. Prompt's ✏️ persona button (`p`) opens `persona.md` in your editor."),
+            new("/usage system|prompt|tools|skills|memory|project", "Open it on the System tab, on that sub-tab (Prompt for `system`): Prompt is the system message's persona, rules, and plan mode, MCP server notes or the voice directive when they apply; Tools each tool it offers, grouped; Skills the skills block's directive and each skill it offers; Memory what memory sends and costs, read-only (`/memory` manages it); Project the working folder's notes file, read-only (`/project-init` drafts one). Prompt and Project are rendered as Markdown. Prompt's ✏️ persona button (`p`) opens `persona.md` in your editor."),
             new("/usage persona [reset]", "Edit `persona.md` (the persona) in your editor, or reset it to the default."),
             new("/usage persona template [<id>]", "List the advisor templates, or write one's persona to `persona.md` after a yes."),
             new("/usage operata [reset]", "Edit `operata.md` (the operating rules) in your editor, or reset it to the default. A missing file is created with the rules in use now, the sentences for the tools that are on included."),

@@ -129,17 +129,17 @@ internal sealed partial class ChatScreen
                     await HandleCmdAsync(ShellText.ContainerTryLine, cancellationToken).ConfigureAwait(false);
                 }
 
-                WriteShellReport(await ShellDoctorAsync(cancellationToken).ConfigureAwait(false));
+                WriteReport(await ShellDoctorAsync(cancellationToken).ConfigureAwait(false));
                 return SettingsChanges.None;
             case ShellVerb.Check:
                 if (ShellCheckReport(parsed.Value, sink) is { } check)
                 {
-                    WriteShellReport(check);
+                    WriteReport(check);
                 }
 
                 return SettingsChanges.None;
             default:
-                WriteShellReport(await ShellEnvAsync(cancellationToken).ConfigureAwait(false));
+                WriteReport(await ShellEnvAsync(cancellationToken).ConfigureAwait(false));
                 return SettingsChanges.None;
         }
     }
@@ -161,7 +161,7 @@ internal sealed partial class ChatScreen
 
         if (_menu.AddReadFolder(folder, sink))
         {
-            WriteShellReport(await ShellDoctorAsync(cancellationToken).ConfigureAwait(false));
+            WriteReport(await ShellDoctorAsync(cancellationToken).ConfigureAwait(false));
         }
     }
 
@@ -242,7 +242,7 @@ internal sealed partial class ChatScreen
     /// A report in the transcript: the heading and its rule, then a line each, one batch, as <c>/bench</c> writes its block. A blank line is
     /// the screen's only (2026-12-02, <see cref="TranscriptRenderer.Blank"/>): the page's feed has no empty entries.
     /// </summary>
-    private void WriteShellReport(ShellReport report)
+    private void WriteReport(ShellReport report)
     {
         using (_pane.Batch())
         {

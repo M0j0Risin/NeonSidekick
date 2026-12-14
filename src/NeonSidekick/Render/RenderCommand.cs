@@ -4,7 +4,7 @@ namespace NeonSidekick.Render;
 
 /// <summary>
 /// <c>/render view|thumbs|purge</c> (2026-11-27, the user's pick: the render tools' pictures moved into the profile's images folder, and every
-/// picture folder there has <c>/comfy</c>'s three words): the <c>Render output folder</c>, opened in the picture viewer or the thumbnail browser,
+/// picture folder there has <c>/comfy</c>'s three words): the <c>render</c> folder, opened in the picture viewer or the thumbnail browser,
 /// or emptied after a yes, as <c>/pasted</c>'s is. Bare, or any other word, is the usage error. An empty setting is the profile's <c>images</c>
 /// folder itself, which <c>view</c> and <c>thumbs</c> open and <c>purge</c> refuses.
 /// </summary>

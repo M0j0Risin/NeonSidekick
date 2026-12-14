@@ -252,4 +252,31 @@ public partial class ChatScreenTests
         Assert.Contains(_chat.Requests.Last().SelectMany(m => m.Contents), c => c is DataContent { MediaType: "image/jpeg" });
         Assert.Equal(before, BrowserShotsUnder(ChatScreen.PictureTempFolder));   // written there, and deleted at the exit's private end
     }
+
+    /// <summary>
+    /// The Offered tab marks the <c>browser_*</c> tools it can't offer (2026-12-13, the user's question): dim with the first reason, their own
+    /// switch still on; bright with no note under <c>browser-control</c>.
+    /// </summary>
+    [Theory]
+    [InlineData(OpenLinksIn.BrowserWindow, true)]
+    [InlineData(OpenLinksIn.DefaultBrowser, true)]
+    [InlineData(OpenLinksIn.BrowserControl, false)]
+    public async Task ToolsOffered_NotesTheBrowserTools_UnlessBrowserControl(string openLinksIn, bool noted)
+    {
+        _browserWindow = new FakeBrowserWindow { Driver = new FakeBrowserDriver() };
+        _settings.Update(d => { d.TtsOutput = false; d.WebTools = true; d.WebOpenLinksIn = openLinksIn; });
+        _console.Profile.Height = 400;
+        _console.Profile.Width = 400;
+        _geometry = new ScreenGeometry(() => null);
+        PushLine("/tools");
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        string note = "not offered: " + Help.HelpToolCatalog.NeedReason(SettingsField.WebOpenLinksIn);
+        Assert.Contains(BrowserTools.Names[0], output);
+        Assert.Equal(noted, output.Contains(note, StringComparison.Ordinal));
+        Assert.Matches("── Web · 1[0-9] ", output);   // the heading keeps its plain count
+    }
 }

@@ -275,12 +275,12 @@ public sealed class ComfyTriggerWordsTests : IDisposable
     }
 
     [Fact]
-    public void TheStatus_ShowsTheWords_TheOfferedList_DoesNot()
+    public void TheDoctor_ShowsTheWords_TheOfferedList_DoesNot()
     {
         Install(Graph);
         var workflows = _studio.Catalog.Workflows;
 
-        Assert.Contains(ComfyText.StatusLines(workflows, [], [], true, ["style-txt2img"]), l => l.Contains(" · trigger words: xyz_style, glowing eyes, fine detail", StringComparison.Ordinal) && !l.Contains("hidden", StringComparison.Ordinal));
+        Assert.Contains(ComfyDoctor.Build(ComfyDoctorTests.Facts(workflows, ["style-txt2img"]), copyGlyphs: false).Lines, l => l.Plain == "    └ trigger words: xyz_style, glowing eyes, fine detail");   // /comfy doctor's note (2026-12-13)
         Assert.DoesNotContain(ComfyText.OfferedLines(workflows, ["style-txt2img"], true), l => l.Contains("trigger words", StringComparison.Ordinal));
         // The catalog hands back the same instance, so Offered's Contains still finds a workflow with words.
         Assert.Single(ComfyWorkflowCatalog.Offered(workflows, ["style-txt2img"]));

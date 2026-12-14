@@ -350,7 +350,8 @@ public class KeyCheckTests
         // A Mac's Option rows in their own groups (2026-11-24, the last-7 review's #5): the word moves in Editing, the jumps last in Transcript.
         Assert.Equal(mac, sections[1].Rows.Any(r => r.Key == "Option+Left / Right"));
         Assert.Equal(mac ? "Option+Up / Down" : "Ctrl+Up / Down", sections[2].Rows[^1].Key);
-        Assert.Equal(mac ? "Ctrl+Alt+A" : "Ctrl+Alt+B", sections[5].Rows[0].Key);
+        Assert.Equal("Ctrl+Alt+.", sections[5].Rows[0].Key);   // /terminal heads the group since 2026-12-13 ("." before the letters)
+        Assert.Equal(mac ? "Ctrl+Alt+A" : "Ctrl+Alt+B", sections[5].Rows[1].Key);
         Assert.All(sections[4].Rows, r => Assert.StartsWith("Ctrl+", r.Key, StringComparison.Ordinal));
         Assert.All(sections[4].Rows, r => Assert.False(r.Key.StartsWith("Ctrl+Alt+", StringComparison.Ordinal)));
     }
@@ -377,7 +378,7 @@ public class KeyCheckTests
         Assert.Equal(at.Order(), at);
         var lines = drawn.Split('\n');
         int camera = lines.Single(l => l.StartsWith("F9 ", StringComparison.Ordinal)).IndexOf("/camera snap", StringComparison.Ordinal);
-        int terminal = lines.Single(l => l.StartsWith("Ctrl+. ", StringComparison.Ordinal)).IndexOf("/terminal", StringComparison.Ordinal);
+        int terminal = lines.Single(l => l.StartsWith("Ctrl+. ", StringComparison.Ordinal)).IndexOf("/code", StringComparison.Ordinal);   // /code since 2026-12-13
         Assert.Equal(camera, terminal);
 
         var narrow = new Spectre.Console.Testing.TestConsole();

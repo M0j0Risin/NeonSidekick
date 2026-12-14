@@ -554,26 +554,6 @@ Every tool, grouped, with the description the model reads. Enter or Space switch
 
 The tools most profiles use, and the pane's own options.
 
-#### Web
-
-| Setting | What it does | Default |
-|---|---|---|
-| Web tools | Offers `web_search`, `web_fetch`, `open_url`, `web_links`, `web_save_link` and `download_file`; the link tools read and change the profile's links ([Web](TOOLS.md#web)). | off |
-| Browser mode | `auto`: HTTP, falling back to a headless browser for a blocked or empty page. `http`: never falls back. `browser`: the browser for every page but a PDF (over HTTP). | `auto` |
-| Browser path | The Chromium-based browser for headless fetches and for making, reading and editing PDFs. Empty finds Edge, Chrome or Brave (on a Mac, Chromium too, in `/Applications`). | empty (found) |
-| Browser botcheck window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
-| Browser home page | Where the Browser window's home button and a bare `/browser` go: an address (`example.com`, `localhost:3000`), or empty for a blank page. | empty |
-| Browser privacy | `keep-history` keeps the Browser window's visited pages for its history menu; `clear-history` clears them on close. Cookies and sign-ins stay (`/browser clear all` removes them). | `clear-history` |
-| Browser open | Where `open_url` links go: `default-browser`, `browser-window` (the app's Browser window, one page at a time; else the default browser), or `browser-control` (the window, and the model drives it: [TOOLS.md](TOOLS.md#driving-the-browser-window)). A YouTube link follows *YouTube › Open links in*. | `browser-window` |
-| Browser network mode | Where a fetch may reach: `internet` (public addresses), `lan` (the app's computer and the LAN, its adapters' prefixes included) or `both`. Under `browser-control`, a local page asks instead ([TOOLS.md](TOOLS.md#driving-the-browser-window)). | `internet` |
-| Search method | `metasearch` (built in: asks the engines in *Metasearch engines*, never opens a bot check, skips an engine that refuses) or `searxng`. A profile keeps its saved method; the old `duckduckgo` reads as `metasearch`. | `metasearch` |
-| Search max results | Hits per search (1–20). | 20 |
-| Metasearch engines | Which engines `metasearch` asks: Bing, Brave, DuckDuckGo, Startpage and Wikipedia. With none on, a search asks nobody; only some filter by date ([`since`](TOOLS.md#web)). | all |
-| Metasearch safe search | The filter `metasearch` asks for: `off`, `moderate` or `strict`. It reaches Bing, Brave and Startpage, and can't change DuckDuckGo's own default. | `off` |
-| Metasearch Brave API key | A [Brave Search API](https://brave.com/search/api/) key. While set, Brave is asked through its API instead of its results page; searches count against your Brave plan. Saved encrypted. | empty |
-| SearXNG URL | The SearXNG instance, for `searxng`. With no usable address, `searxng` uses the metasearch. | empty |
-| Download max (MB) | The largest file `download_file` saves (1–102,400). | 50 |
-
 #### Shell
 
 | Setting | What it does | Default |
@@ -637,20 +617,25 @@ The tools most profiles use, and the pane's own options.
 * **Drives without permissions** (FAT32 or exFAT sticks and cards) are open to isolated commands, as to every program.
 * **Remote git and local servers** need isolation off; for an uncontained shell use `/terminal`. `NEONSIDEKICK_SHELL_ISOLATION` sets it for one launch. On a Mac it works differently: see [MAC.md](MAC.md#shell-isolation).
 
-#### Clock
+#### Web
 
 | Setting | What it does | Default |
 |---|---|---|
-| Clock tools | Offers `get_current_time`, `shift_date` and `date_difference`. Off, the prompt drops the clock sentence and a conversation no longer opens with the time. `/tools clock` opens its on/off page. | on |
-
-#### Timers
-
-| Setting | What it does | Default |
-|---|---|---|
-| Timer tools | Offers `start_timer`, `stop_timer` and `list_timers`. Off, the prompt drops the timer sentence; `/timer` and running timers keep working. `/tools timers` opens its on/off page. | off |
-| Timer tone | What a timer rings at each repeat until silenced or stopped, mid-reply too: `silent`, `chime`, `bell`, `beep` or `alarm`. For `/timer`'s and the model's timers, even with *Timer tools* off; never a stopwatch or on the Web UI. The picker plays each. | silent |
-| Command priority | How a timer's prompt (`/timer … -- <prompt>`) goes when it ends. `queue-bypass`: at the idle line, whatever *Queue mode* says. `queue-honor`: queued as a typed message, so `manual` holds it and *Queue cancel mode* applies. | queue-bypass |
-| Loop priority | A timer's prompt that ends during a Ralph loop, gap review, code audit or `/loop`. `loop-wait`: sent when the run ends. `loop-pause`: sent at once, pausing the run; a `/loop` ends after its pass. | loop-wait |
+| Web tools | Offers `web_search`, `web_fetch`, `open_url`, `web_links`, `web_save_link` and `download_file`; the link tools read and change the profile's links ([Web](TOOLS.md#web)). | off |
+| Browser mode | `auto`: HTTP, falling back to a headless browser for a blocked or empty page. `http`: never falls back. `browser`: the browser for every page but a PDF (over HTTP). | `auto` |
+| Browser path | The Chromium-based browser for headless fetches and for making, reading and editing PDFs. Empty finds Edge, Chrome or Brave (on a Mac, Chromium too, in `/Applications`). | empty (found) |
+| Browser botcheck window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
+| Browser home page | Where the Browser window's home button and a bare `/browser` go: an address (`example.com`, `localhost:3000`), or empty for a blank page. | empty |
+| Browser privacy | `keep-history` keeps the Browser window's visited pages for its history menu; `clear-history` clears them on close. Cookies and sign-ins stay (`/browser clear all` removes them). | `clear-history` |
+| Browser open | Where `open_url` links go: `default-browser`, `browser-window` (the app's Browser window, one page at a time; else the default browser), or `browser-control` (the window, and the model drives it: [TOOLS.md](TOOLS.md#driving-the-browser-window)). A YouTube link follows *YouTube › Open links in*. | `browser-window` |
+| Browser network mode | Where a fetch may reach: `internet` (public addresses), `lan` (the app's computer and the LAN, its adapters' prefixes included) or `both`. Under `browser-control`, a local page asks instead ([TOOLS.md](TOOLS.md#driving-the-browser-window)). | `internet` |
+| Search method | `metasearch` (built in: asks the engines in *Metasearch engines*, never opens a bot check, skips an engine that refuses) or `searxng`. A profile keeps its saved method; the old `duckduckgo` reads as `metasearch`. | `metasearch` |
+| Search max results | Hits per search (1–20). | 20 |
+| Metasearch engines | Which engines `metasearch` asks: Bing, Brave, DuckDuckGo, Startpage and Wikipedia. With none on, a search asks nobody; only some filter by date ([`since`](TOOLS.md#web)). | all |
+| Metasearch safe search | The filter `metasearch` asks for: `off`, `moderate` or `strict`. It reaches Bing, Brave and Startpage, and can't change DuckDuckGo's own default. | `off` |
+| Metasearch Brave API key | A [Brave Search API](https://brave.com/search/api/) key. While set, Brave is asked through its API instead of its results page; searches count against your Brave plan. Saved encrypted. | empty |
+| SearXNG URL | The SearXNG instance, for `searxng`. With no usable address, `searxng` uses the metasearch. | empty |
+| Download max (MB) | The largest file `download_file` saves (1–102,400). | 50 |
 
 #### Skills
 
@@ -683,6 +668,21 @@ Reflection, installing and trust are on [`/skills`](#skills-settings-skills).
 | Setting | What it does | Default |
 |---|---|---|
 | Help tools | Offers `neon_help`, the app's manual. Off, the prompt drops the manual's sentence and `/help <words>` shows the manual's own answer. `/tools help` opens its on/off page. | on |
+
+#### Clock
+
+| Setting | What it does | Default |
+|---|---|---|
+| Clock tools | Offers `get_current_time`, `shift_date` and `date_difference`. Off, the prompt drops the clock sentence and a conversation no longer opens with the time. `/tools clock` opens its on/off page. | on |
+
+#### Timers
+
+| Setting | What it does | Default |
+|---|---|---|
+| Timer tools | Offers `start_timer`, `stop_timer` and `list_timers`. Off, the prompt drops the timer sentence; `/timer` and running timers keep working. `/tools timers` opens its on/off page. | off |
+| Timer tone | What a timer rings at each repeat until silenced or stopped, mid-reply too: `silent`, `chime`, `bell`, `beep` or `alarm`. For `/timer`'s and the model's timers, even with *Timer tools* off; never a stopwatch or on the Web UI. The picker plays each. | silent |
+| Command priority | How a timer's prompt (`/timer … -- <prompt>`) goes when it ends. `queue-bypass`: at the idle line, whatever *Queue mode* says. `queue-honor`: queued as a typed message, so `manual` holds it and *Queue cancel mode* applies. | queue-bypass |
+| Loop priority | A timer's prompt that ends during a Ralph loop, gap review, code audit or `/loop`. `loop-wait`: sent when the run ends. `loop-pause`: sent at once, pausing the run; a `/loop` ends after its pass. | loop-wait |
 
 #### Options
 
@@ -718,6 +718,7 @@ The file tools and the places beyond the working directory they reach.
 | Max view image | Pictures one `view_image` call loads, and pages one `read_pdf` call with pictures draws (1–100). | 10 |
 | Max search results | The most rows one `search_files` or `unc_search` call returns (1–5000). | 200 |
 | Draft editor | The program `/draft` opens (`code --wait`, `notepad`…); it must wait for the file to close. Works with *File tools* off. | empty (the system's editor for `.txt` files) |
+| Code editor | The program `/code` opens a folder or file with (`code`, `cursor`, a quoted path). Works with *File tools* off. | empty (VS Code) |
 
 What *Delete to Recycle bin* can't send to the bin is gone for good: a file on a share or removable drive (a purge there asks first), one too big for the bin, and a command's or script's deletes.
 
@@ -729,9 +730,7 @@ What *Delete to Recycle bin* can't send to the bin is gone for good: a file on a
 | Edit quality | The JPEG (or JPEG XL, HEIF) quality `image_edit` uses when the model gives none (1–100). A Mac writes no JPEG XL. | 90 |
 | Keep metadata | Metadata `image_edit` keeps: `none`, `basic` (author, date taken, camera…) or `all` (basic plus GPS position). | `none` |
 | Edit mode | `beside-original` writes an edit to a new file beside the source; `overwrite-original` replaces the source without asking. For `image_edit` and the picture windows' right-click menu. | `beside-original` |
-| Edit output | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. Not another picture setting's folder. | empty (beside the source) |
-| Pasted images folder | Where a pasted picture, or a picture or PDF sent from the Web UI, is saved, under the profile's `images`, for the picture tools. `/pasted view`, `thumbs` and `purge` open or empty it. Not another picture setting's folder. | `pasted` |
-| Render output folder | Where the render tools save their diagrams, charts and collages, under the profile's `images`; off the Files tab, deleted by a private conversation. `/render view`, `thumbs` and `purge` open or empty it. Not another picture setting's folder. | `render` |
+| Edit output | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. Not one of the app's picture folders (`comfy`, `camera`, `screen`, `pasted`, `render`, `home-cameras`). | empty (beside the source) |
 | Image viewer | Where a double-clicked picture opens: empty for the [picture viewer](INTERFACE.md#the-picture-viewer), `system` for the system's app, or a command given the path (`mspaint`). Works with *Image tools* off. | empty (the picture viewer) |
 
 #### Video
@@ -788,7 +787,6 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | Reinforce negatives | When the model writes the prompt, adds a few negative tags where the image model tends to drift. | on |
 | Show prompts | Shows the `prompt:`, `negative:` and `params:` lines under each picture. | on |
 | Picture strip | The session's pictures as thumbnails above the input line: with the line empty, ←/→ highlight one, Enter opens it; **×**, or **🎞️** on the rule under it, hides the strip until **🎞️**. Also rules the Web UI's picture drawer. | on |
-| Output folder | Where pictures are saved, under the profile's `images` folder. Not another picture setting's folder. | `comfy` |
 
 #### YouTube
 
@@ -974,7 +972,6 @@ The camera, screen, monitor and printer tools.
 | Preview | `live`: a [camera window](INTERFACE.md#the-camera-window) shows the picture while you frame it. `post`: the picture viewer opens on the photo. `off`: no window. | `live` |
 | Device | The camera, by its system name (of two with one name, the one chosen). `(first camera)`, or one not connected, uses the first. | empty (the first camera) |
 | Resolution | The size asked for (`640x480`, `1280x720` or `1920x1080`); the camera uses its nearest. | `1280x720` |
-| Output folder | Where photos are saved, under the profile's `images` folder. Not another picture setting's folder. | `camera` |
 | Keep in sessions | Keeps photos, and Home Assistant camera stills, in stored sessions. Off, a line naming the photo is kept instead. | off |
 | Watch interval (s) | How often `/camera watch` looks (2–3600). | 10 |
 | Watch change (%) | How much of the picture must change to count (1–100). `--camera-check` prints your camera's noise. | 8% |
@@ -988,7 +985,6 @@ The camera, screen, monitor and printer tools.
 | Screen tools | Offers `screen_capture` and `screen_list`, so the model can see a monitor or window; never headless or to an embedded model without vision. On a Mac: macOS 14 or later, with the [Screen Recording permission](MAC.md#install-and-first-run). | off |
 | Policy | `ask`: asks you first, naming what would be captured and why. `allow`: taken without asking. | `ask` |
 | Preview | The picture viewer opens on each screenshot, so you see what was sent. | on |
-| Output folder | Where screenshots are saved, under the profile's `images` folder. Not another picture setting's folder. | `screen` |
 | Keep in sessions | Keeps screenshots in stored sessions. Off, a line naming the screenshot is kept instead. | off |
 
 #### Monitors

@@ -87,7 +87,7 @@ Elsewhere:
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
 | `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. |
 | `/usage bench` | The Bench tab: each model's latest `/bench` verdict per test with its input and output speed, the recent runs with their tokens and speeds, and what each test checks. |
-| `/usage system\|prompt\|tools\|skills\|memory\|project` | The System tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered (`s` shows the source). |
+| `/usage system\|prompt\|tools\|skills\|memory\|project` | The System tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered as Markdown. |
 | `/usage sysprompt [conversation] [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. `conversation` adds this conversation's messages: mind it before a commit. |
 
 ### Models and servers
@@ -171,7 +171,8 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/open <file>` | Opens a file from the working directory in its default app. |
 | `/delete <path>` | Deletes a file or a folder with everything in it, after a yes, to the Recycle bin under *File › Delete to Recycle bin*. `/undo` doesn't bring it back; the Recycle bin does. |
 | `/vault [<path>]` | The same pane over the *Obsidian › Vault* (💎 Vault); needs *Obsidian tools* on. See [Tree pane](INTERFACE.md#tree-pane). |
-| `/terminal [<folder>]` | Opens a terminal there: Windows Terminal (else a console window), or on a Mac Terminal or iTerm2. |
+| `/terminal [<folder>]` | Opens a terminal there: Windows Terminal (else a console window), or on a Mac Terminal or iTerm2. Ctrl+Alt+. runs it. |
+| `/code [<path>]` | Opens the working directory, or a folder or file in it, in VS Code (or *Code editor*). Ctrl+. runs it. |
 | `/cmd <command>` | Runs a shell line yourself, in the *Shell › Default shell*, under the model's checks; the model sees it. See [Your own shell line](#your-own-shell-line). |
 | `/cmd --shell <shell> <command>` | The same in another shell: `powershell`, `cmd` or `bash` (on a Mac `zsh`, `bash` or `powershell`). |
 | `/cmd --bg <command>` | The same in the background; its output is shown when it ends. |
@@ -200,15 +201,16 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/camera live` | Shows the camera in the [camera window](INTERFACE.md#the-camera-window) until you close it. |
 | `/camera watch [<seconds>\|off]` | Checks the camera every *Camera › Watch interval (s)* (or the 2–3600 seconds given); a changed picture goes with your next message. |
 | `/camera off` | Ends live view and watch mode. |
-| `/camera view`, `/camera thumbs`, `/camera purge` | The picture viewer or thumbnail browser on *Camera › Output folder*, or deletes everything in it. |
+| `/camera view`, `/camera thumbs`, `/camera purge` | The picture viewer or thumbnail browser on the profile's `images\camera` folder, or deletes everything in it. |
 | `/screen` | Captures the app's monitor onto the input line; *Screen tools* and *Screen › Policy* don't apply. See [Screen capture](#screen-capture). |
 | `/screen all\|desktop`, `/screen monitor:<n>` | Captures every monitor as one picture, or monitor *n*. |
 | `/screen window:<id>\|<title-words>` | Captures one window, even when covered, by id or words of its title or program. |
 | `/screen behind` | Captures the window right behind the app's own. |
 | `/screen list` | Lists the monitors and windows, front to back, with their targets. |
-| `/screen view`, `/screen thumbs`, `/screen purge` | The picture viewer or thumbnail browser on *Screen › Output folder*, or deletes everything in it. |
-| `/pasted view`, `/pasted thumbs`, `/pasted purge` | The same for *Pasted images folder*, where pasted pictures and the Web UI's attachments are saved as their messages are sent. |
-| `/render view`, `/render thumbs`, `/render purge` | The same for *Render output folder*, where the drawn diagrams, charts and collages are saved. |
+| `/screen view`, `/screen thumbs`, `/screen purge` | The picture viewer or thumbnail browser on the profile's `images\screen` folder, or deletes everything in it. |
+| `/pasted view`, `/pasted thumbs`, `/pasted purge` | The same for the `images\pasted` folder, where pasted pictures and the Web UI's attachments are saved as their messages are sent. |
+| `/render view`, `/render thumbs`, `/render purge` | The same for the `images\render` folder, where the drawn diagrams, charts and collages are saved. |
+| `/imgclear` | Empties every picture folder at once after one yes: `camera`, `screen`, `pasted`, `render`, `comfy` and the Home Assistant stills. Favorites stay; `splash` isn't touched. |
 | `/ha stills view\|thumbs\|purge` | The same for the Home Assistant camera stills (`home-cameras` under the profile's `images` folder). |
 | `/favorites` | Your favorite pictures by category (per profile): attach, view, pin or copy a set. See [Picture favorites](#picture-favorites). |
 | `/favorites list [<category>]` | Prints the favorites, numbered, with their categories and notes. |
@@ -216,7 +218,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/favorites add [<path>\|last] [<category>]` | Marks the strip's highlighted picture, the transcript's newest saved one (`last`) or a path. Quote a name with spaces. |
 | `/favorites attach [<category>]`, `/favorites random [<category>]` | Puts the set (or one of it at random) on the input line as `[Image #N]`, the notes as text. No category: every favorite. |
 | `/favorites view\|thumbs\|show [<category>]` | Opens the set in the picture viewer or thumbnail browser, in its order; `show` starts the viewer's slide show. |
-| `/favorites collage [<category>]` | Draws the set as one captioned picture in *Render output folder* and attaches it. Needs a browser. |
+| `/favorites collage [<category>]` | Draws the set as one captioned picture in the `images\render` folder and attaches it. Needs a browser. |
 | `/favorites pin all\|<category>`, `/favorites unpin` | Sends the set with every request of this conversation (📌 on the lower rule), or stops. |
 | `/favorites clear all\|<category>` | Unmarks a set's pictures after a yes; one also in another category stays there. The files stay. |
 | `/favorites copy [<category>] [<folder>]` | Copies the set into the working folder (its root by default); a taken name is numbered, never overwritten. |
@@ -241,7 +243,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | Command | What it does |
 |---|---|
 | `/browser [<url>]` | Opens a page (or *Web › Browser home page*) in the Browser window, to sign in or pass a bot check; on close its cookies go to the web tools. |
-| `/browser clear history\|all` | Clears its history, or after a yes everything it keeps (cookies and sign-ins too); your links stay. |
+| `/browser clear history\|all` | Clears the pages it visited (history), or after a yes the history, all cookies and all site data (all); your links stay. |
 | `/browser <n>` | Opens link *n* in the Browser window; with no window (headless, or a Mac with no Browser window: [MAC.md](MAC.md#what-works)), in your default browser. |
 | `/browser save [<url> [<name>]]` | Saves a link (words after the address name it), or with no address the window's page. |
 | `/browser links`, `/browser links --clear` | Your links in a pane (with no window, they open in your default browser); `--clear` removes them all after a yes. |
@@ -287,10 +289,11 @@ Which commands the Web UI's page may send, and how each shows there: [Commands f
 | `/imagine [<workflow>] <prompt> [-- <negative>\|--no-negative]` | Makes a picture on ComfyUI from your prompt as typed, the workflow's LoRA trigger words in front. See [Imagine options](#imagine-options). |
 | `/imagine <prompt> [--seed <n>] [--size <w>x<h>] [--steps <n>] [--count <n>]`, `/imagine <prompt> [--cfg <x>] [--denoise <x>] [--image <path>] [--image2 <path>] [--image3 <path>]` | Sets the seed, size, steps, count, guidance, denoise strength and up to three input pictures. |
 | `/comfy` | Opens the ComfyUI tools' page, as `/tools comfy` does. |
-| `/comfy status` | The ComfyUI server's status and workflows. See [ComfyUI](TOOLS.md#comfyui). |
+| `/comfy doctor` | Checks ComfyUI and every workflow against your server. See [Shell commands](#shell-commands)' `/comfy doctor` bullet. |
+| `/comfy doctor --try` | Runs one offered workflow small first and shows its picture, then the doctor. At the PC only. |
 | `/comfy offered` | Opens the workflow manager (*Tools › Apps › ComfyUI › Workflows*): offer, hide, edit or test each workflow. On the Web UI, the offered workflows as a list. |
 | `/comfy edit json\|markdown\|md <workflow>` | Opens a workflow's graph, or its `.md` (made if missing), in your editor. |
-| `/comfy view`, `/comfy thumbs`, `/comfy purge` | The picture viewer or thumbnail browser on the output folder, or deletes everything in it after a yes (per *File › Delete to Recycle bin*). |
+| `/comfy view`, `/comfy thumbs`, `/comfy purge` | The picture viewer or thumbnail browser on the `images\comfy` folder, or deletes everything in it after a yes (per *File › Delete to Recycle bin*). |
 | `/print <file> [printer=<name>] [copies=<n>] [pages=<range>] [landscape]` | Prints a file (*Print › Policy* never applies). See [Printing](TOOLS.md#printing); a Mac's differences: [MAC.md](MAC.md#what-differs). |
 | `/print reply [<options>]`, `/print printers` | Prints the last reply, or lists the printers. |
 | `/pdf <file> [to=<path>] [paper=letter\|a4\|legal] [landscape] [overwrite]` | Makes a PDF of a file (*PDF engine*; on a Mac, a browser), beside it unless `to=` says (a `.neon` plan or audit goes at the top). `landscape` and `overwrite` count only after the file's name. See [Making PDFs](TOOLS.md#making-pdfs). |
@@ -605,6 +608,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 * **`/shell readfolders [<folder>]`:** alone, opens *Shell › Isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
+* **`/comfy doctor`** (ComfyUI's twin): the server, GPU, queue, tools' switch, folders and output, then each offered workflow checked against the server's nodes and models. Hidden workflows fold into one row unless one has a finding.
 * **`/shell isolation purge`:** removes the profile's container, its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it. The doctor's 🗑️ line runs it.
 * **Under a reply,** `policy` and `police` apply at once; the reports, the purge, `isolation on|off` and adding a read folder wait for it to end. The Web UI runs only the three reports.
 
@@ -669,7 +673,7 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 ### Imagine options
 
 * It runs behind the input line, so you can keep chatting; double-click 🖼️ on the lower rule to cancel.
-* The picture is drawn in the transcript, saved in *ComfyUI › Output folder* and sent to the model with your next message.
+* The picture is drawn in the transcript, saved in the profile's `images\comfy` folder and sent to the model with your next message.
 * A first word that matches a workflow names it; otherwise an offered workflow is used.
 * `-- <negative>` sets the negative prompt; `--no-negative` sends none, not even the workflow's own.
 * Flags go anywhere; quote a value with spaces. *ComfyUI › Max images per call* caps `--count`.
@@ -693,7 +697,7 @@ A USB or built-in webcam, nothing to install (macOS 14 or later on a Mac). The m
 
 * **The pane** takes, retakes, attaches (`[Image #N]`) or drops a photo ([keys](INTERFACE.md#pane-keys)). Under *Camera › Preview* `live`, a window shows the shot as you frame it.
 * **One stream:** the pane, live view, botchat and watch mode share the camera, which closes a few seconds after the last lets go; 📷 shows on the lower rule while it's on.
-* **Photos** are JPEGs in *Camera › Output folder* under the profile's `images` folder; a retaken or dropped one is deleted, and botchat and watch pictures aren't saved. Stored sessions keep a line instead of the picture unless *Camera › Keep in sessions* is on.
+* **Photos** are JPEGs in the profile's `images\camera` folder; a retaken or dropped one is deleted, and botchat and watch pictures aren't saved. Stored sessions keep a line instead of the picture unless *Camera › Keep in sessions* is on.
 * **Watching** compares each picture, on your machine, with the last one the model saw, and sends it only when enough changed.
 * **When it fails** the app says why: the camera privacy setting, another app holding it, unplugged, or a Windows N edition without the Media Feature Pack.
 * **On a Mac** (the camera permission, a MacBook's lid, the iPhone camera): [MAC.md](MAC.md). Known issue: [Known issues](TOOLS.md#known-issues).
@@ -704,7 +708,7 @@ A monitor, every monitor or one window, nothing to install (macOS 14 or later on
 
 * **Targets:** `screen` (the app's monitor, the default), `all`, `monitor:N`, `window:<id or title words>` and `behind` (the window right behind the app's).
 * **A window** comes out whole even when covered; a minimized one must be restored first. Protected video comes out black.
-* **Screenshots** are JPEGs in *Screen › Output folder* under the profile's `images` folder, at most 2048 pixels on the longer side.
+* **Screenshots** are JPEGs in the profile's `images\screen` folder, at most 2048 pixels on the longer side.
 * **Asking:** under *Screen › Policy* `ask`, the app asks before each of the model's captures; **Allow for this session** lasts until the session ends.
 * **Stored sessions** keep a line instead of the picture unless *Screen › Keep in sessions* is on: a screenshot can hold anything.
 * **On a Mac** (the Screen Recording permission, which windows are listed): [MAC.md](MAC.md#what-works); `behind` is the window behind the terminal.

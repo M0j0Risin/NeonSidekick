@@ -989,14 +989,14 @@ public static class SkillsText
 
     /// <summary>
     /// The warning over a rendered file that holds link reference definitions (2026-11-24, the last-7 review's #7): the rendering drops them, and
-    /// they can carry text the model reads. On a View it points at the Source tab; on the Web UI's notes card, which has none, it ends there;
-    /// with <paramref name="toggleKey"/> (2026-11-29, <c>/usage</c>'s Prompt and Project tabs, whose source is a toggle) it names the key. Pinned.
+    /// they can carry text the model reads. On a View it points at the Source tab; on the Web UI's notes card and <c>/usage</c>'s Prompt and
+    /// Project tabs (2026-12-13, their source toggle gone), which have none, it ends there. Pinned.
     /// </summary>
-    public static string HiddenLinesWarning(int count, bool source = true, char? toggleKey = null) =>
+    public static string HiddenLinesWarning(int count, bool source = true) =>
         "⚠ " + count.ToString(System.Globalization.CultureInfo.InvariantCulture)
         + (count == 1 ? " link-definition line doesn't" : " link-definition lines don't")
         + " show in the rendering and can hold hidden text"
-        + (toggleKey is { } key ? "; press " + key + " for source." : source ? "; read " + SourceTab + "." : ".");
+        + (source ? "; read " + SourceTab + "." : ".");
 
     /// <summary>A skill the question can't show: no readable <c>SKILL.md</c> within the bound. Pinned.</summary>
     public const string NothingToViewText = "(this skill's SKILL.md couldn't be read; it is listed under Skipped)";

@@ -162,7 +162,6 @@ public class AppSettingsTests : IDisposable
         ImageEditQuality = 42,
         ImageEditMetadata = "basic",
         ImageEditOutputFolder = "thumbs",
-        PastedImagesFolder = "clips",
         WebSearxngUrl = "http://localhost:8080",
         WebMetasearchEngines = ["bing", "wikipedia"],
         WebMetasearchSafeSearch = "strict",
@@ -329,7 +328,6 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.ImageEditQuality, actual.ImageEditQuality);
         Assert.Equal(expected.ImageEditMetadata, actual.ImageEditMetadata);
         Assert.Equal(expected.ImageEditOutputFolder, actual.ImageEditOutputFolder);
-        Assert.Equal(expected.PastedImagesFolder, actual.PastedImagesFolder);
         Assert.Equal(expected.WebSearxngUrl, actual.WebSearxngUrl);
         Assert.Equal(expected.WebMetasearchEngines, actual.WebMetasearchEngines);
         Assert.Equal(expected.WebMetasearchSafeSearch, actual.WebMetasearchSafeSearch);
@@ -550,7 +548,6 @@ public class AppSettingsTests : IDisposable
             d.ImageEditQuality = full.ImageEditQuality;
             d.ImageEditMetadata = full.ImageEditMetadata;
             d.ImageEditOutputFolder = full.ImageEditOutputFolder;
-            d.PastedImagesFolder = full.PastedImagesFolder;
             d.WebSearxngUrl = full.WebSearxngUrl;
             d.WebMetasearchEngines = full.WebMetasearchEngines;
             d.WebMetasearchSafeSearch = full.WebMetasearchSafeSearch;
@@ -725,7 +722,6 @@ public class AppSettingsTests : IDisposable
                 d.ImageEditQuality = full.ImageEditQuality;
                 d.ImageEditMetadata = full.ImageEditMetadata;
                 d.ImageEditOutputFolder = full.ImageEditOutputFolder;
-                d.PastedImagesFolder = full.PastedImagesFolder;
                 d.WebSearxngUrl = full.WebSearxngUrl;
                 d.WebMetasearchEngines = full.WebMetasearchEngines;
                 d.WebMetasearchSafeSearch = full.WebMetasearchSafeSearch;
@@ -818,6 +814,31 @@ public class AppSettingsTests : IDisposable
         using var settings = new AppSettings(_dir);
 
         Assert.Equal(expected, settings.Current.TimerTools);
+    }
+
+    /// <summary>
+    /// The five picture-folder settings went (2026-12-13, Item #2: fixed names): a profile that still holds their keys loads, and its next
+    /// save leaves them out.
+    /// </summary>
+    [Fact]
+    public async Task ThePictureFolderKeys_StillLoad_AndTheNextSaveDropsThem()
+    {
+        Directory.CreateDirectory(Profiles.Directory(_dir, Profiles.DefaultName));
+        string file = Profiles.ProfileFile(_dir, Profiles.DefaultName);
+        File.WriteAllText(file, """{ "ComfyOutputFolder": "x", "PastedImagesFolder": "x", "RenderOutputFolder": "x", "CameraOutputFolder": "x", "ScreenOutputFolder": "x", "TimerTools": true, "SchemaVersion": 2 }""");
+
+        using (var settings = new AppSettings(_dir))
+        {
+            Assert.True(settings.Current.TimerTools);
+            settings.Update(d => d.TimerTools = false);
+            await settings.FlushAsync();
+        }
+
+        string saved = File.ReadAllText(file);
+        foreach (string key in new[] { "ComfyOutputFolder", "PastedImagesFolder", "RenderOutputFolder", "CameraOutputFolder", "ScreenOutputFolder" })
+        {
+            Assert.DoesNotContain(key, saved, StringComparison.Ordinal);
+        }
     }
 
     /// <summary><c>Web › Metasearch engines</c>: every engine (null), none ([]) and a list each survive a save and a reload as themselves.</summary>

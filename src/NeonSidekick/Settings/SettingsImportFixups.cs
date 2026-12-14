@@ -68,6 +68,7 @@ public static class SettingsImportFixups
         nameof(AppSettingsData.DockerEnginePipe),
         nameof(AppSettingsData.ImageEditor),
         nameof(AppSettingsData.DraftEditor),
+        nameof(AppSettingsData.CodeEditor),
         nameof(AppSettingsData.ShellPoliceForbiddenStrings),
         nameof(AppSettingsData.AdvisorList),
         nameof(AppSettingsData.ShellIsolationReadFolders),
@@ -235,7 +236,7 @@ public static class SettingsImportFixups
             }
 
             // An editor is a program of the other system (the review's #46): back to the system's default.
-            foreach (string editor in new[] { nameof(AppSettingsData.ImageEditor), nameof(AppSettingsData.DraftEditor) })
+            foreach (string editor in new[] { nameof(AppSettingsData.ImageEditor), nameof(AppSettingsData.DraftEditor), nameof(AppSettingsData.CodeEditor) })
             {
                 if (Text(root, editor, out string editorKey) is { } value && value.Trim().Length > 0)
                 {

@@ -149,7 +149,9 @@ public sealed class WebCommandsTests
     [InlineData("/tree", WebCommandKind.List)]
     [InlineData("/vault", WebCommandKind.List)]
     [InlineData("/process", WebCommandKind.List)]
-    [InlineData("/comfy status", WebCommandKind.List)]   // the bare word's until 2026-10-18
+    [InlineData("/comfy doctor", WebCommandKind.Run)]   // 2026-12-13: /comfy status's place, its report lines reach the page
+    [InlineData("/comfy doctor --try", WebCommandKind.Refused)]   // a picture made on the PC
+    [InlineData("/comfy status", WebCommandKind.Refused)]   // gone, no alias
     [InlineData("/comfy offered", WebCommandKind.List)]
     // Refused
     [InlineData("/help", WebCommandKind.Refused)]

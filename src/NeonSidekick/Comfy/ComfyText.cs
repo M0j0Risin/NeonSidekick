@@ -248,47 +248,69 @@ public static class ComfyText
         static string Str(JsonElement e, string key) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
     }
 
-    /// <summary><c>/system_stats</c> as one line: the versions and each device's free memory. Pure; pinned.</summary>
+    /// <summary><c>/system_stats</c> as one line: the versions and each device's free memory, read through <see cref="ServerStats"/> since 2026-12-13. Pure; pinned.</summary>
     public static string Stats(string json)
+    {
+        var stats = ServerStats(json);
+        var parts = new List<string>();
+        if (stats.Version is { } version)
+        {
+            parts.Add("ComfyUI " + version);
+        }
+
+        if (stats.Python is { } python)
+        {
+            parts.Add("Python " + python);
+        }
+
+        parts.AddRange(stats.Devices.Select(d => d.Total > 0 ? $"{d.Name} ({Gb(d.Free)} of {Gb(d.Total)} GB VRAM free)" : d.Name));
+        return parts.Count == 0 ? "ComfyUI answered" : string.Join(" · ", parts);
+
+        static string Gb(double bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// <c>/system_stats</c> read into its parts (2026-12-13): the versions (Python's first word) and each device, names raw. An answer that is
+    /// no JSON object gives none of them. Pure.
+    /// </summary>
+    public static ComfyServerStats ServerStats(string json)
     {
         try
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            var parts = new List<string>();
-            if (root.TryGetProperty("system", out var system) && system.ValueKind == JsonValueKind.Object)
+            string? version = null, python = null;
+            var devices = new List<ComfyDevice>();
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("system", out var system) && system.ValueKind == JsonValueKind.Object)
             {
-                if (system.TryGetProperty("comfyui_version", out var v) && v.ValueKind == JsonValueKind.String)
-                {
-                    parts.Add("ComfyUI " + v.GetString());
-                }
-
-                if (system.TryGetProperty("python_version", out var p) && p.ValueKind == JsonValueKind.String)
-                {
-                    parts.Add("Python " + (p.GetString() ?? "").Split(' ')[0]);
-                }
+                version = system.TryGetProperty("comfyui_version", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                python = system.TryGetProperty("python_version", out var p) && p.ValueKind == JsonValueKind.String ? (p.GetString() ?? "").Split(' ')[0] : null;
             }
 
-            if (root.TryGetProperty("devices", out var devices) && devices.ValueKind == JsonValueKind.Array)
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("devices", out var list) && list.ValueKind == JsonValueKind.Array)
             {
-                foreach (var device in devices.EnumerateArray())
+                foreach (var device in list.EnumerateArray())
                 {
+                    if (device.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
                     string name = device.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : "";
                     double total = device.TryGetProperty("vram_total", out var t) && t.TryGetDouble(out double tt) ? tt : 0;
                     double free = device.TryGetProperty("vram_free", out var f) && f.TryGetDouble(out double ff) ? ff : 0;
-                    parts.Add(total > 0 ? $"{name} ({Gb(free)} of {Gb(total)} GB VRAM free)" : name);
+                    devices.Add(new ComfyDevice(name, free, total));
                 }
             }
 
-            return parts.Count == 0 ? "ComfyUI answered" : string.Join(" · ", parts);
+            return new ComfyServerStats(version, python, devices);
         }
         catch (JsonException)
         {
-            return "ComfyUI answered";
+            return new ComfyServerStats(null, null, []);
         }
-
-        static string Gb(double bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", CultureInfo.InvariantCulture);
     }
+
 
     /// <summary>
     /// A generation's result, the first line the transcript's one tool line: <c>generated 2 pictures with
@@ -544,43 +566,80 @@ public static class ComfyText
             + d.Width.ToString(CultureInfo.InvariantCulture) + "×" + d.Height.ToString(CultureInfo.InvariantCulture) + (offered ? "" : " · hidden from the model");
     }
 
-    /// <summary>The spinner's label while <c>/comfy</c> asks the server. Pinned.</summary>
-    public const string CheckingServer = "Asking ComfyUI…";
+    /// <summary>The spinner's label while <c>/comfy doctor</c> asks the server (<c>/comfy status</c>'s until 2026-12-13). Pinned.</summary>
+    public const string DoctorChecking = "Asking ComfyUI…";
 
-    /// <summary>
-    /// <c>/comfy</c>'s lines under the server's (2026-09-24): each workflow (<see cref="WorkflowLine"/>) with its placeholders,
-    /// each file skipped with why, the folders a workflow goes in, and a word when the switch is off; since later that day
-    /// each workflow the model is not offered (<paramref name="offered"/>, ComfyUI workflows offered) is marked hidden. Pinned.
-    /// </summary>
-    public static IReadOnlyList<string> StatusLines(IReadOnlyList<ComfyWorkflow> workflows, IReadOnlyList<ComfyWorkflowProblem> problems, IReadOnlyList<string> roots, bool enabled, IReadOnlyList<string>? offered = null)
-    {
-        ArgumentNullException.ThrowIfNull(workflows);
-        ArgumentNullException.ThrowIfNull(problems);
-        ArgumentNullException.ThrowIfNull(roots);
-        var lines = new List<string>();
-        if (!enabled)
-        {
-            lines.Add(ToolsOffLine);
-        }
+    // ── /comfy doctor (2026-12-13, the user's ask: /comfy status's place, in /shell doctor's look) ──────────────────────────
 
-        var shown = ComfyWorkflowCatalog.Offered(workflows, offered);
-        string count = workflows.Count == 0 ? "no workflow yet" : workflows.Count == 1 ? "1 workflow" : workflows.Count.ToString(CultureInfo.InvariantCulture) + " workflows";
-        lines.Add(workflows.Count == 0 ? count : count + ", " + shown.Count.ToString(CultureInfo.InvariantCulture) + " offered to the model:");
-        foreach (var workflow in workflows)
-        {
-            lines.Add("  " + WorkflowLine(workflow) + " · {{" + string.Join("}} {{", workflow.Placeholders.Order(StringComparer.Ordinal)) + "}}" + TriggerWordsPart(workflow, TriggerWordsLabel) + LorasOffPart(workflow) + (shown.Contains(workflow) ? "" : " · hidden"));
-        }
+    /// <summary>The doctor's heading title, its plain form, and its rows' labels. Pinned.</summary>
+    public static readonly string DoctorTitle = UI.TranscriptHeadings.Title("COMFY DOCTOR");
 
-        foreach (var problem in problems)
-        {
-            lines.Add("  skipped " + Path.GetFileName(problem.FilePath) + ": it " + problem.Problem);
-        }
+    public const string DoctorHeading = "ComfyUI doctor";
 
-        lines.Add("workflows go in " + string.Join(" or ", roots) + " — add one under ComfyUI › Workflows on /tools › Apps › ComfyUI, or export one from ComfyUI with Export (API) and put {{prompt}} (and {{negative}}, {{seed}}, {{width}}, {{height}}, {{steps}}, {{cfg}}, {{image}}, {{image2}}, {{image3}}, {{denoise}}) where the values go");
-        return lines;
-    }
+    /// <summary>The plain heading: <c>🎨 ComfyUI doctor · http://…</c>.</summary>
+    public static string PlainHeading(string left) => Glyph + DoctorHeading + (left.Length > 0 ? " · " + left : "");
 
-    /// <summary>The line <c>/comfy</c> and <c>/comfy offered</c> open with while <c>ComfyUI tools</c> is off. Pinned.</summary>
+    public const string DoctorServerLabel = "Server";
+    public const string DoctorGpuLabel = "GPU";
+    public const string DoctorQueueLabel = "Queue";
+    public const string DoctorToolsLabel = "Tools";
+    public const string DoctorFoldersLabel = "Folders";
+    public const string DoctorOutputLabel = "Output";
+    public const string DoctorWorkflowsLabel = "workflows";
+    public const string DoctorTryLabel = "try";
+
+    public const string DoctorNoUrl = "no URL set";
+    public const string DoctorNoUrlHint = "set ComfyUI › URL on /tools › Apps › ComfyUI, or NEONSIDEKICK_COMFY_URL";
+    public const string DoctorToolsAction = "/tools comfy";
+    public const string DoctorOfferedAction = "/comfy offered";
+    public const string DoctorAnswered = "ComfyUI answered";
+
+    public static string DoctorQueue(int running, int pending) =>
+        running == 0 && pending == 0 ? "idle"
+        : running.ToString(CultureInfo.InvariantCulture) + " running · " + pending.ToString(CultureInfo.InvariantCulture) + " waiting";
+
+    public const string DoctorToolsOff = "off: the model is offered no image tool (/imagine still works)";
+
+    public static string DoctorToolsOn(int offered, int installed) =>
+        "on · " + offered.ToString(CultureInfo.InvariantCulture) + " of " + installed.ToString(CultureInfo.InvariantCulture) + (installed == 1 ? " workflow" : " workflows") + " offered";
+
+    public const string DoctorToolsNoUrl = ", but the model gets no image tool without a URL";
+
+    public static string DoctorPictures(int count, long bytes) =>
+        count.ToString("N0", CultureInfo.InvariantCulture) + (count == 1 ? " picture · " : " pictures · ") + Files.FileText.Size(bytes);
+
+    public const string DoctorNoPicturesYet = "no pictures yet";
+    public const string DoctorNoneYet = "none yet";
+    public const string DoctorAddWorkflowNote = "add one under ComfyUI › Workflows on /tools › Apps › ComfyUI, or export one from ComfyUI with Export (API)";
+
+    public static string DoctorHiddenRow(int count) => count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " hidden workflow" : " hidden workflows");
+
+    public const string DoctorCheckedAgainst = "checked against the server";
+    public const string DoctorOk = "ok";
+    public const string DoctorNo = "no";
+    public const string DoctorOneFinding = "1 finding";
+    public const string DoctorNotChecked = "not checked";
+    public const string DoctorNotCheckedNoAnswer = "not checked: the server didn't answer";
+    public const string DoctorNotFullyChecked = "not fully checked";
+    public const string DoctorStaleDetail = "offered, not installed";
+    public const string DoctorStaleNote = "opening the workflow manager drops it from the offered list";
+    public const string DoctorSkipped = "skipped";
+
+    public static string DoctorSkippedNote(string problem) => "it " + problem;
+
+    public const string DoctorNoSeed = "no {{seed}}: every run gives the same picture";
+    public const string DoctorFailed = "failed";
+
+    public static string DoctorRan(double seconds) => "ran " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s";
+
+    public static string DoctorNotRun(string why) => "not run: " + why;
+
+    public const string DoctorNoWorkflowToTry = "no workflow is installed";
+
+    /// <summary><c>/comfy doctor --try</c>'s completion note. Pinned.</summary>
+    public const string DoctorTryNote = "run one workflow small first, its picture shown";
+
+    /// <summary>The line <c>/comfy offered</c> opens with while <c>ComfyUI tools</c> is off. Pinned.</summary>
     public const string ToolsOffLine = "ComfyUI tools is off on /tools › Apps › ComfyUI: the model is offered no image tool (/imagine still works)";
 
     /// <summary><c>/comfy offered</c> with no workflow installed at all (2026-10-04). Pinned.</summary>
@@ -642,7 +701,7 @@ public static class ComfyText
 
     /// <summary>
     /// A workflow's trigger words after its line (2026-11-26): <c> · &lt;label&gt;: a, b</c>, or "" for none or a workflow without a prompt.
-    /// One helper for the model's line (<c>trigger words added</c>) and <c>/comfy</c>'s (<c>trigger words</c>). Pure.
+    /// One helper for the model's line (<c>trigger words added</c>) and <c>/comfy doctor</c>'s note (<c>trigger words</c>). Pure.
     /// </summary>
     public static string TriggerWordsPart(ComfyWorkflow workflow, string label) =>
         TriggerWordsFact(workflow, label) is { Length: > 0 } fact ? " · " + fact : "";
@@ -657,7 +716,7 @@ public static class ComfyText
         return workflow.TakesPrompt && workflow.TriggerWords is { Count: > 0 } words ? label + ": " + string.Join(", ", words) : "";
     }
 
-    /// <summary><c>/comfy</c>'s and the workflow manager's label for a workflow's trigger words (2026-11-27, the last-3 review's #24). Pinned.</summary>
+    /// <summary><c>/comfy doctor</c>'s and the workflow manager's label for a workflow's trigger words (2026-11-27, the last-3 review's #24). Pinned.</summary>
     public const string TriggerWordsLabel = "trigger words";
 
     /// <summary>The workflow manager's lead for a workflow's LoRAs, <c>LoRAs: a, b (off)</c> (2026-11-27, the last-3 review's #24). Pinned.</summary>
@@ -674,7 +733,7 @@ public static class ComfyText
     public const string LoraOffSwitchedOff = "This LoRA is on a branch a switch node leaves unused, so it never runs.";
 
     /// <summary>
-    /// <c>/comfy status</c>'s part for the LoRAs a workflow leaves out (2026-11-27): <c> · 1 LoRA off</c>, <c> · 2 LoRAs off</c>, "" with none. Pinned.
+    /// <c>/comfy doctor</c>'s note for the LoRAs a workflow leaves out (2026-11-27): <c> · 1 LoRA off</c>, <c> · 2 LoRAs off</c>, "" with none. Pinned.
     /// </summary>
     public static string LorasOffPart(ComfyWorkflow workflow)
     {

@@ -34,12 +34,7 @@ internal sealed partial class SettingsMenu
     /// The small test's size (2026-11-26, the review's #82): both sides scaled by the same factor so the longer is at most
     /// <see cref="ComfyWizardTestSide"/>, the shape kept, each rounded to 8 and at least <see cref="ComfyStudio.MinSide"/>. Pure.
     /// </summary>
-    public static (int Width, int Height) ComfyTestSize(int width, int height)
-    {
-        double scale = Math.Min(1.0, (double)ComfyWizardTestSide / Math.Max(1, Math.Max(width, height)));
-        int Side(int side) => Math.Max(ComfyStudio.MinSide, (int)Math.Round(side * scale / 8.0, MidpointRounding.AwayFromZero) * 8);
-        return (Side(width), Side(height));
-    }
+    public static (int Width, int Height) ComfyTestSize(int width, int height) => ComfyTestRun.Size(width, height);
     public const string ComfyTestConnectionLabel = "Enter to ask the server for its version";
     public const string ComfyAskingLabel = "Asking the server…";
 
@@ -183,7 +178,8 @@ internal sealed partial class SettingsMenu
     {
         if (path.Length == 0)
         {
-            return (SmokeChecks.SolidBmp(ComfyWizardTestSide, ComfyWizardTestSide), ".bmp", null);
+            var (blank, extension) = ComfyTestRun.BlankPicture();
+            return (blank, extension, null);
         }
 
         var (bytes, why) = ComfyReadTypedFile(path, ImageFile.MaxFileBytes, p => ImageFile.IsImagePath(p) ? null : ComfyText.PathNotAPicture);
@@ -196,41 +192,9 @@ internal sealed partial class SettingsMenu
         var setup = _comfyTestSetup;
         var timeout = TimeSpan.FromSeconds(Math.Clamp(_settings.Current.ComfyTimeoutSeconds, AppSettingsData.MinComfyTimeoutSeconds, AppSettingsData.MaxComfyTimeoutSeconds));
         var clock = Stopwatch.StartNew();
-        var (done, run) = await ComfyBusyAsync(ComfyTestingLabel(workflow.Name), async token =>
-        {
-            List<string>? images = null;
-            if (workflow.TakesImage)
-            {
-                images = [];
-                for (int i = 0; i < workflow.ImageCount; i++)
-                {
-                    var (bytes, extension, error) = ComfyTestPicture(setup.Pictures[i]);
-                    if (bytes is null)
-                    {
-                        return ComfyRunResult.Failed(error!);
-                    }
-
-                    // Its own name, never the picture's: the upload overwrites, and two slots may share a name.
-                    var (name, refused) = await client.UploadAsync(bytes, "neon-test-" + Invariant(i + 1) + extension, timeout, token).ConfigureAwait(false);
-                    if (name is null)
-                    {
-                        return ComfyRunResult.Failed(refused!);
-                    }
-
-                    images.Add(name);
-                }
-            }
-
-            var d = workflow.Defaults;
-            bool small = setup.Small;
-            var (smallWidth, smallHeight) = ComfyTestSize(d.Width, d.Height);
-            var values = new ComfyValues(ComfyStudio.JoinPositive(workflow.TriggerWords, setup.Prompt), d.Negative, 1,   // the trigger words, as every run (2026-11-26)
-                small ? smallWidth : d.Width,
-                small ? smallHeight : d.Height,
-                small ? Math.Min(d.Steps, ComfyWizardTestSteps) : d.Steps,
-                null, null, images);
-            return await client.RunAsync(workflow.Fill(values), timeout, token).ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+        var (done, run) = await ComfyBusyAsync(ComfyTestingLabel(workflow.Name), token =>
+            ComfyTestRun.RunAsync(client, workflow, setup.Prompt, setup.Small, slot => ComfyTestPicture(setup.Pictures[slot]), timeout, token),
+            cancellationToken).ConfigureAwait(false);
 
         if (!done)
         {
@@ -260,14 +224,7 @@ internal sealed partial class SettingsMenu
     {
         foreach (var image in images)
         {
-            string? extension = MetadataStripper.ContainerOf(image.Bytes) switch
-            {
-                StripContainer.Png => ".png",
-                StripContainer.Jpeg => ".jpg",
-                StripContainer.WebP => ".webp",
-                StripContainer.Gif => ".gif",
-                _ => null,
-            };
+            string? extension = ComfyTestRun.PictureExtension(image.Bytes);
             if (extension is null)
             {
                 continue;
@@ -305,27 +262,7 @@ internal sealed partial class SettingsMenu
         string folder = ComfyTestFolder;
         try
         {
-            Directory.CreateDirectory(folder);
-            var stale = DateTime.UtcNow - TimeSpan.FromDays(1);
-            foreach (string old in Directory.EnumerateFiles(folder))
-            {
-                try
-                {
-                    if (File.GetLastWriteTimeUtc(old) < stale)
-                    {
-                        File.Delete(old);
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // In use or locked: the next test tries again.
-                }
-            }
-
-            string path = Path.Combine(folder, name + "-" + Guid.NewGuid().ToString("N")[..8] + extension);
-            File.WriteAllBytes(path, bytes);
-            PictureMade?.Invoke(path);
-            return path;
+            return ComfyTestRun.Keep(folder, name, bytes, extension, PictureMade);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
