@@ -68,7 +68,7 @@ Elsewhere:
 | `/prompts <n>`, `/prompts save <text>`, `/prompts remove <n>` | Sends prompt *n* as if typed, saves the rest of the line (a pasted block too), or removes prompt *n*. |
 | `/prompts list [--clear]` | Prints the prompts, numbered; `--clear` removes them all after a yes. |
 | `/<name> [<words>]` | Sends one of your [custom commands](#custom-commands)' prompt, filled from the words. A built-in command's name always wins. |
-| `/commands` | Lists your custom commands, to use, view, move, copy, rename, edit, set its arguments, convert or clone as a skill, clone as a prompt, or delete; **+ New command…** starts one. |
+| `/commands` | Lists your custom commands, to use, improve, view, move, copy, rename, edit, set its arguments, convert or clone as a skill, clone as a prompt, or delete; **+ New command…** starts one. |
 | `/commands new <name> [--global]` | Writes the template into the profile's `commands` folder (or the global one) and opens it in your editor. `--global` needs [*Global commands*](SETTINGS.md#custom-commands-commands). |
 | `/commands save <name> [--global]` | Saves the last message you typed (during a reply, the one it answers) as `/<name>`. A custom command's or the app's own message is refused. `--global` needs *Global commands*. |
 | `/sessions [<id>]` | Opens `/usage` on its Sessions tab, or restores a session with its pictures (`#12` works too). A session from another folder offers to switch to it, which becomes this profile's working folder. `/sessions` is the shortcut for `/usage sessions`, every form. |
@@ -620,9 +620,10 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 A custom command is a Markdown file holding a prompt you send often: `/review src/app.cs` sends it with your words filled in. The files follow [Claude Code's format](https://code.claude.com/docs/en/slash-commands), so its command files work as they are.
 
 * **Folders:** the profile's `commands` folder and the home's (global, read only under [*Global commands*](SETTINGS.md#custom-commands-commands)), made when a profile loads; the profile's file wins over a global one of the same name.
-  * `commands` may be a link (to `~/.claude/commands`, say). The model can't write in either folder or where it points; `/commands` changes them.
+  * `commands` may be a link (to `~/.claude/commands`, say). The file tools can't write in either folder or where it points; `/commands` changes them, and so can the model's [`command_editor`](TOOLS.md#commands), asking you first.
+* **With the model:** a command's page has **improve**, and the list **🪄 New with the model…**; each puts a prompt on the input line for you to finish (while *Command editor* is on).
 * **Names:** the file's name, lowercased: letters, digits, `-` and `_`. A subfolder adds a prefix (`frontend/test.md` is `/frontend:test`), up to 4 folders deep.
-* **Frontmatter** (optional): `description`, `argument-hint` (shown as you type), `arguments` (names for `$name`) and `user-invocable: false` (can't be typed); `/commands` › a command › arguments sets both. `allowed-tools`, `model` and `disable-model-invocation` aren't honored (a note says so); other fields are ignored.
+* **Frontmatter** (optional): `description`, `argument-hint` (shown as you type), `arguments` (names for `$name`) and `user-invocable: false` (can't be typed); `/commands` › a command › arguments sets both. In the hint `<name>` is required, `[name]` optional, `"name"` takes several words and `#name` a number. `allowed-tools`, `model` and `disable-model-invocation` aren't honored (a note says so); other fields are ignored.
 * **Placeholders:** `$ARGUMENTS` is all the words; `$0`, `$1`… (or `$ARGUMENTS[0]`…) one word each, a quoted group counting as one. A `\` right before a placeholder keeps it as written; with none, the words go on an `ARGUMENTS:` line.
   * `arguments: [subject, style]` makes `$subject` the first word and `$style` the second, empty when not typed; `""` skips one. An invalid or repeated name keeps its place, with a warning.
 * **Nothing runs:** a `!` shell line is sent as written, with a note; a command never runs a program or reads a file. Pasted pictures go with the message; under a reply, it waits for the end.
@@ -633,7 +634,7 @@ An example, `write-poem.md`:
 ```markdown
 ---
 description: Writes a poem about a subject
-argument-hint: <"subject"> [min words] ["style"]
+argument-hint: <"subject"> [#words] ["style"]
 arguments: [subject, words, style]
 ---
 Write a poem about this subject: $subject

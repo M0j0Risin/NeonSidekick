@@ -453,7 +453,7 @@ What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations)
 
 ## Skills settings (`/skills`)
 
-Skills are folders of instructions the model can load ([Skills](TOOLS.md#skills)). *Agent skills* and *Skill editor* are on [`/tools` › Core › Skills](#skills).
+Skills are folders of instructions the model can load ([Skills](TOOLS.md#skills)). *Agent skills*, *Skill editor* and *Command editor* are on [`/tools` › Core › Skills](#skills).
 
 ### Offered
 
@@ -660,6 +660,7 @@ Reflection, installing and trust are on [`/skills`](#skills-settings-skills).
 |---|---|---|
 | Agent skills | Lists the skills in the prompt and offers `load_skill` and `skill_editor`. Off, no skill reaches the model. `/tools skills` opens its on/off page. | on |
 | Skill editor | Lets the model create and update skills during a turn; off, it only reads them. Reflection and `/learn` still write. | on |
+| Command editor | Lets the model write your custom commands with `command_editor`, asking you each time; off, it can't. Never in a private conversation. | on |
 
 #### Sessions
 

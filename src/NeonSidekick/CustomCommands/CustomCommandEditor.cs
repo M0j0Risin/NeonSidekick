@@ -481,11 +481,169 @@ public static class CustomCommandEditor
     /// </summary>
     public static CustomCommandEditResult SetArguments(CustomCommandRoots roots, CustomCommandScope scope, string file, IReadOnlyList<CommandArgument> arguments)
     {
+        ArgumentNullException.ThrowIfNull(arguments);
+        return Splice(roots, scope, file, text => SplicedFile(text, arguments) is { } spliced ? (spliced, null) : (null, CustomCommandText.FixFrontmatterFirst));
+    }
+
+    /// <summary>
+    /// A command's body replaced by <paramref name="body"/>, and its <c>description</c> by <paramref name="description"/> when given (2026-12-13,
+    /// <c>command_editor</c>'s update), the other frontmatter lines, the codec, the mark and the line endings kept (<see cref="BodySpliced"/>), as
+    /// <see cref="SetArguments"/> keeps them. Null <paramref name="body"/> keeps the body.
+    /// </summary>
+    public static CustomCommandEditResult ReplaceBody(CustomCommandRoots roots, CustomCommandScope scope, string file, string? description, string? body) =>
+        Splice(roots, scope, file, text => BodySpliced(text, description, body) is { } spliced ? (spliced, null) : (null, CustomCommandText.FixFrontmatterFirst));
+
+    /// <summary>
+    /// <paramref name="oldText"/> → <paramref name="newText"/> in a command's body (2026-12-13, <c>command_editor</c>'s edit_body), exactly once
+    /// unless <paramref name="all"/>; the frontmatter is never touched. Not found, or found more than once without <paramref name="all"/>, is
+    /// <see cref="CustomCommandEditOutcome.Failed"/> with the reason.
+    /// </summary>
+    public static CustomCommandEditResult EditBody(CustomCommandRoots roots, CustomCommandScope scope, string file, string oldText, string newText, bool all)
+    {
+        ArgumentNullException.ThrowIfNull(oldText);
+        ArgumentNullException.ThrowIfNull(newText);
+        return Splice(roots, scope, file, text => (EditedFile(text, oldText, newText, all, out string? why), why));
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> (a whole command file) with <paramref name="oldText"/> → <paramref name="newText"/> in its body (2026-12-13,
+    /// <see cref="EditBody"/>'s and <c>command_editor</c>'s View's one rule), or null and <paramref name="why"/>: not found, found more than once
+    /// without <paramref name="all"/>, or a frontmatter that doesn't read. Pure.
+    /// </summary>
+    public static string? EditedFile(string text, string oldText, string newText, bool all, out string? why)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(oldText);
+        ArgumentNullException.ThrowIfNull(newText);
+        why = null;
+        if (BodyOf(text) is not { } body)
+        {
+            why = CustomCommandText.FixFrontmatterFirst;
+            return null;
+        }
+
+        string old = oldText.Replace("\r\n", "\n", StringComparison.Ordinal);
+        string replacement = newText.Replace("\r\n", "\n", StringComparison.Ordinal);
+        int count = old.Length == 0 ? 0 : CountOf(body, old);
+        if (count == 0 || (count > 1 && !all))
+        {
+            why = count == 0 ? CustomCommandText.EditNotFound : CustomCommandText.EditFoundTimes(count);
+            return null;
+        }
+
+        string changed = all ? body.Replace(old, replacement, StringComparison.Ordinal) : ReplaceFirst(body, old, replacement);
+        if (BodySpliced(text, null, changed) is { } spliced)
+        {
+            return spliced;
+        }
+
+        why = CustomCommandText.FixFrontmatterFirst;
+        return null;
+    }
+
+    private static int CountOf(string text, string part)
+    {
+        int count = 0;
+        for (int at = text.IndexOf(part, StringComparison.Ordinal); at >= 0; at = text.IndexOf(part, at + part.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    private static string ReplaceFirst(string text, string old, string replacement)
+    {
+        int at = text.IndexOf(old, StringComparison.Ordinal);
+        return text[..at] + replacement + text[(at + old.Length)..];
+    }
+
+    /// <summary>
+    /// The body of <paramref name="text"/> (a whole command file, decoded): what follows the frontmatter's closing fence, or the whole text with no
+    /// frontmatter, its line endings folded to <c>\n</c> and a leading mark dropped. Null for a frontmatter with no closing fence. Pure.
+    /// </summary>
+    public static string? BodyOf(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        string folded = (text.StartsWith('\uFEFF') ? text[1..] : text).Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        string[] lines = folded.Split('\n');
+        if (lines[0].TrimEnd() != Skills.SkillFrontmatter.Fence)
+        {
+            return folded;
+        }
+
+        int close = Array.FindIndex(lines, 1, l => l.TrimEnd() is "---" or "...");
+        return close < 0 ? null : string.Join('\n', lines[(close + 1)..]);
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> (a whole command file, decoded) with its body replaced by <paramref name="body"/> (null keeps it) and its
+    /// <c>description</c> line by <paramref name="description"/> (null keeps it; a missing one goes in first), every other frontmatter line kept
+    /// in its place (2026-12-13, <c>command_editor</c>), the body cleaned as <see cref="Save"/> cleans it and ending in one line break. The file's
+    /// line ending and a leading mark kept. Null for a frontmatter that doesn't read or has no closing fence. Pure.
+    /// </summary>
+    public static string? BodySpliced(string text, string? description, string? body)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        string nl = WorkingDirectory.DetectLineEnding(text);
+        string mark = text.StartsWith('\uFEFF') ? "\uFEFF" : "";
+        string folded = text[mark.Length..].Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        string[] lines = folded.Split('\n');
+        string? descriptionLine = description is null ? null
+            : CustomCommandFile.DescriptionKey + ": " + Skills.SkillFrontmatter.Scalar(new string(description.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim());
+        List<string> head;
+        string oldBody;
+        if (lines[0].TrimEnd() != Skills.SkillFrontmatter.Fence)
+        {
+            head = descriptionLine is null ? [] : [Skills.SkillFrontmatter.Fence, descriptionLine, Skills.SkillFrontmatter.Fence];
+            oldBody = folded;
+        }
+        else
+        {
+            int close = Array.FindIndex(lines, 1, l => l.TrimEnd() is "---" or "...");
+            if (close < 0 || !Skills.SkillFrontmatter.TryReadBlock(lines, close, out var entries, out _))
+            {
+                return null;
+            }
+
+            head = [.. lines[..(close + 1)]];
+            if (descriptionLine is not null)
+            {
+                var entry = entries.FirstOrDefault(e => e.Key.Equals(CustomCommandFile.DescriptionKey, StringComparison.OrdinalIgnoreCase));
+                if (entry is null)
+                {
+                    head.Insert(1, descriptionLine);
+                }
+                else
+                {
+                    head.RemoveRange(entry.Start, entry.End - entry.Start);
+                    head.Insert(entry.Start, descriptionLine);
+                }
+            }
+
+            oldBody = string.Join('\n', lines[(close + 1)..]);
+        }
+
+        string newBody = body is null ? oldBody : CustomCommandFile.CleanBody(body.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n')).TrimEnd('\n') + "\n";
+        string headText = head.Count == 0 ? "" : string.Join(nl, head) + nl;
+        return mark + headText + newBody.Replace("\n", nl, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The one read, splice and replace behind <see cref="SetArguments"/>, <see cref="ReplaceBody"/> and <see cref="EditBody"/> (2026-12-13,
+    /// factored from <see cref="SetArguments"/>): <paramref name="splice"/> gives the new text, or null and why.
+    /// </summary>
+    private static CustomCommandEditResult Splice(CustomCommandRoots roots, CustomCommandScope scope, string file, Func<string, (string? Text, string? Refusal)> splice)
+    {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(file);
-        ArgumentNullException.ThrowIfNull(arguments);
         string root = roots.Of(scope);
         string name = NameOf(root, file);
+        if (roots.Hides(scope))
+        {
+            return new CustomCommandEditResult(CustomCommandEditOutcome.GlobalOff, name, scope, file);
+        }
+
         if (Refusal(root, scope, file, name) is { } refused)
         {
             return refused;
@@ -499,9 +657,10 @@ public static class CustomCommandEditor
             }
 
             string text = TextFile.Decode(bytes, out var codec);
-            if (SplicedFile(text, arguments) is not { } spliced)
+            var (made, why) = splice(text);
+            if (made is not { } spliced)
             {
-                return new CustomCommandEditResult(CustomCommandEditOutcome.Failed, name, scope, file, CustomCommandText.FixFrontmatterFirst);
+                return new CustomCommandEditResult(CustomCommandEditOutcome.Failed, name, scope, file, why ?? "");
             }
 
             if (codec.Encode(spliced) is not { } encoded)

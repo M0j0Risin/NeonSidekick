@@ -114,6 +114,7 @@ public static class PlanTools
         "web_save_link",
         "vault_write", "vault_properties", "vault_move", "vault_delete", "vault_daily",
         "save_memory", "skill_editor",
+        "command_editor",   // 2026-12-13: writes the user's custom commands
         "generate_image",
         "ha_lights", "ha_scene", "ha_media", "ha_todo", "ha_call_service", "ha_assist",
         "print_file",

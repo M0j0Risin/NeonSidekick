@@ -694,6 +694,12 @@ public sealed class TranscriptRenderer : INoticeSink
     /// <summary>What stands before each line of a <see cref="ToolAnswer"/>: the width of <see cref="ToolGlyph"/>, blank.</summary>
     public const string ToolAnswerIndent = "     ";
 
+    /// <summary>The custom commands' glyph on a tool line (2026-12-13, <c>command_editor</c>), as <see cref="SkillGlyph"/> is the skills'.</summary>
+    public const string CommandGlyph = "  " + CustomCommands.CustomCommandText.Glyph + " ";
+
+    /// <summary><see cref="ToolNote"/> for <c>command_editor</c>'s result (2026-12-13): the same dim line behind <see cref="CommandGlyph"/>.</summary>
+    public void CommandNote(string text, string? time = null) => Note(text, CommandGlyph, time ?? "");
+
     /// <summary><see cref="ToolNote"/> for a skill tool's result: the same dim line behind <see cref="SkillGlyph"/>.</summary>
     public void SkillNote(string text, string? time = null)
     {

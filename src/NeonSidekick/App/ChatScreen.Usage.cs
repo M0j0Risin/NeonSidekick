@@ -87,7 +87,8 @@ internal sealed partial class ChatScreen
         var usage = _session.Usage;
         long counted = usage.LastRequest.Total;
         var facts = new ContextFacts(_session.ContextLength, counted, prompt, groups, noTools, history, _session.History.TurnCount, preserve,
-            ClaudeCode: claudeCode, ModelId: _session.ShownModelId, Server: UsageServerWord())
+            ClaudeCode: claudeCode, ModelId: EmbeddedAlias(_session.ShownBaseUrl, _session.ShownModelId) is { } alias ? ModelNames.AliasId(alias) : _session.ShownModelId,
+            Server: UsageServerWord())
         {
             PlanLimits = PlanLimitRows(),
             SkillParts = UsageSkillParts(promptFacts),
@@ -477,6 +478,7 @@ internal sealed partial class ChatScreen
 
         var usage = _session.Usage.LastReply;
         var elapsed = _time.GetElapsedTime(started) - _turnToolAsks;
-        return UsageText.Footer(new FooterFacts(elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed, usage.Output, usage.TokensPerSecond, trace.ToolCalls, _session.Endpoint?.ModelId));
+        return UsageText.Footer(new FooterFacts(elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed, usage.Output, usage.TokensPerSecond, trace.ToolCalls,
+            ModelNames.Shown(_session.Endpoint?.ModelId, EmbeddedAlias(_session.Endpoint?.BaseUrl, _session.Endpoint?.ModelId))));   // the status bar's name (2026-12-13)
     }
 }

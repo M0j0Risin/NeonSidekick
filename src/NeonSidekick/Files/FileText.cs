@@ -422,7 +422,7 @@ public static class FileText
 
     /// <summary>A write into a custom commands folder or its link's target (2026-10-31, review P2-2). Prompt text.</summary>
     public static string CommandFilesProtected(string path) =>
-        $"Error: '{path}' is in the user's custom commands folder, which the file tools never change; the user changes commands with /commands";
+        $"Error: '{path}' is in the user's custom commands folder, which the file tools never change; the user changes commands with /commands, or you with command_editor when it is offered";
 
     /// <summary>A write into <c>.claude</c> or a root <c>.mcp.json</c> (2026-11-02, review P12-2). Prompt text.</summary>
     public static string ClaudeFilesProtected(string path) =>

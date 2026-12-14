@@ -52,7 +52,7 @@ public static class CompactionText
     /// list doesn't allow (2026-11-10, D3); the call never runs. Since 2026-11-10 (review P12-2) it names the partial edits that work. Pinned.
     /// </summary>
     public static string CutResultSentResult(string argument) =>
-        $"Error: {argument} holds a tool result that was cut to fit the context window, not the whole text; change just the part you need with a patch (patch_file, unc_patch, skill_editor's edit_file), or read the whole text again before writing it whole";
+        $"Error: {argument} holds a tool result that was cut to fit the context window, not the whole text; change just the part you need with a patch (patch_file, unc_patch, skill_editor's edit_file, command_editor's edit_body), or read the whole text again before writing it whole";
 
     /// <summary>
     /// What every line of <c>/compact</c> or the automatic compact opens with, inside its parentheses

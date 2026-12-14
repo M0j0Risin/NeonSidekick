@@ -1220,7 +1220,9 @@ public sealed class InfoPane
                             int afterToggle = past - (toggle is null ? 0 : 1);
                             if (past < 0)
                             {
-                                next = LeafOf(hit, _kept[hit]);
+                                // A click on a group's title opens its first tab (2026-12-13, the user's ask: "simply jump back to the first
+                                // tab in the group"); on the group on show it stays where it is. The keys still keep the group's tab (StepLeaf).
+                                next = hit == _leafRoot[active] ? active : LeafOf(hit, 0);
                             }
                             else if (past == 0 && toggle is not null)
                             {

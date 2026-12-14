@@ -4371,7 +4371,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task WithGeometry_SysPromptWithAskOff_SaysSo_OnTheToolsTab()
     {
         _settings.Update(d => { d.TtsOutput = false; d.AskUser = false; d.MenuMaxHeight = "full"; });   // the whole tab (2026-10-01)
-        _console.Profile.Height = 140;   // gitlib_revert and gitlib_tag with the longer file-tool descriptions (2026-11-15) a few more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; image_edit's and image_info's lossless-strip lines (2026-10-05) a few more; read_office (2026-10-28) a few more; convert_to_xlsx's and convert_to_docx's longer descriptions (2026-10-29, review P2-6) a few more
+        _console.Profile.Height = 150;   // the Commands group (2026-12-13) a few more; gitlib_revert and gitlib_tag with the longer file-tool descriptions (2026-11-15) a few more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; image_edit's and image_info's lossless-strip lines (2026-10-05) a few more; read_office (2026-10-28) a few more; convert_to_xlsx's and convert_to_docx's longer descriptions (2026-10-29, review P2-6) a few more
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
         _console.Input.PushKey(Keys.Right);
@@ -4393,7 +4393,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task WithGeometry_SysPromptWithAskOff_SaysSo_OnTheToolsTab_Unix()
     {
         _settings.Update(d => { d.TtsOutput = false; d.AskUser = false; d.MenuMaxHeight = "full"; });   // the whole tab (2026-10-01)
-        _console.Profile.Height = 140;   // gitlib_revert and gitlib_tag with the longer file-tool descriptions (2026-11-15) a few more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; image_edit's and image_info's lossless-strip lines (2026-10-05) a few more; read_office (2026-10-28) a few more; convert_to_xlsx's and convert_to_docx's longer descriptions (2026-10-29, review P2-6; the Mac pass of 2026-11-01) a few more
+        _console.Profile.Height = 150;   // the Commands group (2026-12-13) a few more; gitlib_revert and gitlib_tag with the longer file-tool descriptions (2026-11-15) a few more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; image_edit's and image_info's lossless-strip lines (2026-10-05) a few more; read_office (2026-10-28) a few more; convert_to_xlsx's and convert_to_docx's longer descriptions (2026-10-29, review P2-6; the Mac pass of 2026-11-01) a few more
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
         _console.Input.PushKey(Keys.Right);
@@ -4431,7 +4431,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task WithGeometry_SysPromptWithWebOff_SaysSo_InTheToolsTab()
     {
         _settings.Update(d => { d.TtsOutput = false; d.WebTools = false; });
-        _console.Profile.Height = 110;   // the Git group (2026-09-20) makes the Tools tab eleven rows taller
+        _console.Profile.Height = 120;   // the Commands group (2026-12-13) a few more; the Git group (2026-09-20) makes the Tools tab eleven rows taller
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
         _console.Input.PushKey(Keys.Right);
@@ -4560,7 +4560,7 @@ public partial class ChatScreenTests : IDisposable
 
         var offered = _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name).ToArray();
         Assert.Contains(DeleteTool.ToolName, offered);
-        Assert.Equal(StandingAndFileTools.Length + 3 - 1, offered.Length);   // skill_editor, session_manager and (the pane on) ask_user ride; gitlib_delete gone (zip and unzip too until 2026-10-26)
+        Assert.Equal(StandingAndFileTools.Length + 4 - 1, offered.Length);   // command_editor with the pane since 2026-12-13; skill_editor, session_manager and (the pane on) ask_user ride; gitlib_delete gone (zip and unzip too until 2026-10-26)
         Assert.Contains(ZipTool.ToolName, offered);
         Assert.Contains(UnzipTool.ToolName, offered);
         Assert.Contains(GitDiscardTool.ToolName, offered);
@@ -4596,7 +4596,7 @@ public partial class ChatScreenTests : IDisposable
 
         var offered = _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name).ToArray();
         Assert.Contains(DeleteTool.ToolName, offered);
-        Assert.Equal(StandingAndFileTools.Length + 3 - 1, offered.Length);   // skill_editor, session_manager and (the pane on) ask_user ride; gitlib_delete gone (zip and unzip too until 2026-10-26)
+        Assert.Equal(StandingAndFileTools.Length + 4 - 1, offered.Length);   // command_editor with the pane since 2026-12-13; skill_editor, session_manager and (the pane on) ask_user ride; gitlib_delete gone (zip and unzip too until 2026-10-26)
         Assert.Contains(ZipTool.ToolName, offered);
         Assert.Contains(UnzipTool.ToolName, offered);
         Assert.Contains(GitDiscardTool.ToolName, offered);
@@ -4629,7 +4629,7 @@ public partial class ChatScreenTests : IDisposable
 
         var offered = _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name).ToArray();
         Assert.DoesNotContain(DeleteTool.ToolName, offered);
-        Assert.Equal(StandingAndFileTools.Length + 3 - 2, offered.Length);   // delete gone with gitlib_delete (gitlib_discard on since 2026-09-23, zip and unzip since 2026-10-26)
+        Assert.Equal(StandingAndFileTools.Length + 4 - 2, offered.Length);   // command_editor with the pane since 2026-12-13; delete gone with gitlib_delete (gitlib_discard on since 2026-09-23, zip and unzip since 2026-10-26)
         string prompt = _chat.Requests[0][0].Text!;
         Assert.Contains(Assistant.FileRuleWithoutDelete, prompt, StringComparison.Ordinal);
         Assert.DoesNotContain(Assistant.FileRule, prompt, StringComparison.Ordinal);
@@ -4660,7 +4660,7 @@ public partial class ChatScreenTests : IDisposable
 
         var offered = _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name).ToArray();
         Assert.DoesNotContain(DeleteTool.ToolName, offered);
-        Assert.Equal(StandingAndFileTools.Length + 3 - 2, offered.Length);   // delete gone with gitlib_delete (gitlib_discard on since 2026-09-23, zip and unzip since 2026-10-26)
+        Assert.Equal(StandingAndFileTools.Length + 4 - 2, offered.Length);   // command_editor with the pane since 2026-12-13; delete gone with gitlib_delete (gitlib_discard on since 2026-09-23, zip and unzip since 2026-10-26)
         string prompt = _chat.Requests[0][0].Text!;
         Assert.Contains(Assistant.FileRuleWithoutDelete, prompt, StringComparison.Ordinal);
         Assert.DoesNotContain(Assistant.FileRule, prompt, StringComparison.Ordinal);
@@ -7128,7 +7128,7 @@ public partial class ChatScreenTests : IDisposable
     public void QuietTools_AreTheMemoryClockTimerAndFileTools()
     {
         Assert.Equal(ShellToolNames.All.Order(), ChatScreen.ShellToolNames.Order());
-        string[] expected = [SaveMemoryTool.ToolName, RecallMemoryTool.ToolName, AskUserTool.ToolName, WebSearchTool.ToolName, WebFetchTool.ToolName, OpenUrlTool.ToolName, .. BrowserTools.Names, WebSaveLinkTool.ToolName, DownloadFileTool.ToolName, SessionManagerTool.ToolName, GetCurrentTimeTool.ToolName, ShiftDateTool.ToolName, DateDifferenceTool.ToolName, StartTimerTool.ToolName, StopTimerTool.ToolName, ListTimersTool.ToolName, .. FileToolNames.WithImages, GenerateImageTool.ToolName, SetSplashImageTool.ToolName, RenderPictureTool.ToolName, RenderChartTool.ToolName, RenderCollageTool.ToolName, FavoritePicturesTool.ToolName, FavoriteEditTool.ToolName, FavoriteCopyTool.ToolName, LoadSkillTool.ToolName, SkillEditorTool.ToolName, PresentPlanTool.ToolName, PresentProjectNotesTool.ToolName, PresentAuditTool.ToolName, FinishStepTool.ToolName, .. GitToolNames.All, .. ShellToolNames.All, .. UncToolNames.All];   // the image tools since 2026-09-24; present_plan 2026-09-26 (the plan is printed as it runs); the UNC tools 2026-09-30, one line as the file tools; finish_step 2026-10-18 (its 🔁 line says the report)
+        string[] expected = [SaveMemoryTool.ToolName, RecallMemoryTool.ToolName, AskUserTool.ToolName, WebSearchTool.ToolName, WebFetchTool.ToolName, OpenUrlTool.ToolName, .. BrowserTools.Names, WebSaveLinkTool.ToolName, DownloadFileTool.ToolName, CommandEditorTool.ToolName, SessionManagerTool.ToolName, GetCurrentTimeTool.ToolName, ShiftDateTool.ToolName, DateDifferenceTool.ToolName, StartTimerTool.ToolName, StopTimerTool.ToolName, ListTimersTool.ToolName, .. FileToolNames.WithImages, GenerateImageTool.ToolName, SetSplashImageTool.ToolName, RenderPictureTool.ToolName, RenderChartTool.ToolName, RenderCollageTool.ToolName, FavoritePicturesTool.ToolName, FavoriteEditTool.ToolName, FavoriteCopyTool.ToolName, LoadSkillTool.ToolName, SkillEditorTool.ToolName, PresentPlanTool.ToolName, PresentProjectNotesTool.ToolName, PresentAuditTool.ToolName, FinishStepTool.ToolName, .. GitToolNames.All, .. ShellToolNames.All, .. UncToolNames.All];   // the image tools since 2026-09-24; present_plan 2026-09-26 (the plan is printed as it runs); the UNC tools 2026-09-30, one line as the file tools; finish_step 2026-10-18 (its 🔁 line says the report)
         Assert.Equal(GitToolNames.All.Order(), ChatScreen.GitToolNames.Order());
         Assert.Equal(expected.Order(), ChatScreen.QuietTools.Order());
     }
@@ -7138,7 +7138,7 @@ public partial class ChatScreenTests : IDisposable
     public void QuietTools_AreTheMemoryClockTimerAndFileTools_Unix()
     {
         Assert.Equal(ShellToolNames.All.Order(), ChatScreen.ShellToolNames.Order());
-        string[] expected = [SaveMemoryTool.ToolName, RecallMemoryTool.ToolName, AskUserTool.ToolName, WebSearchTool.ToolName, WebFetchTool.ToolName, OpenUrlTool.ToolName, .. BrowserTools.Names, WebSaveLinkTool.ToolName, DownloadFileTool.ToolName, SessionManagerTool.ToolName, GetCurrentTimeTool.ToolName, ShiftDateTool.ToolName, DateDifferenceTool.ToolName, StartTimerTool.ToolName, StopTimerTool.ToolName, ListTimersTool.ToolName, .. FileToolNames.WithImages, ViewImageTool.ToolName, ImageInfoTool.ToolName, ImageEditTool.ToolName, GenerateImageTool.ToolName, SetSplashImageTool.ToolName, RenderPictureTool.ToolName, RenderChartTool.ToolName, RenderCollageTool.ToolName, FavoritePicturesTool.ToolName, FavoriteEditTool.ToolName, FavoriteCopyTool.ToolName, LoadSkillTool.ToolName, SkillEditorTool.ToolName, PresentPlanTool.ToolName, PresentProjectNotesTool.ToolName, PresentAuditTool.ToolName, FinishStepTool.ToolName, .. GitToolNames.All, .. ShellToolNames.All, .. UncToolNames.All];   // the image tools since 2026-09-24; present_plan 2026-09-26 (the plan is printed as it runs); the UNC tools 2026-09-30, one line as the file tools; present_project_notes as on Windows (2026-12-01)
+        string[] expected = [SaveMemoryTool.ToolName, RecallMemoryTool.ToolName, AskUserTool.ToolName, WebSearchTool.ToolName, WebFetchTool.ToolName, OpenUrlTool.ToolName, .. BrowserTools.Names, WebSaveLinkTool.ToolName, DownloadFileTool.ToolName, CommandEditorTool.ToolName, SessionManagerTool.ToolName, GetCurrentTimeTool.ToolName, ShiftDateTool.ToolName, DateDifferenceTool.ToolName, StartTimerTool.ToolName, StopTimerTool.ToolName, ListTimersTool.ToolName, .. FileToolNames.WithImages, ViewImageTool.ToolName, ImageInfoTool.ToolName, ImageEditTool.ToolName, GenerateImageTool.ToolName, SetSplashImageTool.ToolName, RenderPictureTool.ToolName, RenderChartTool.ToolName, RenderCollageTool.ToolName, FavoritePicturesTool.ToolName, FavoriteEditTool.ToolName, FavoriteCopyTool.ToolName, LoadSkillTool.ToolName, SkillEditorTool.ToolName, PresentPlanTool.ToolName, PresentProjectNotesTool.ToolName, PresentAuditTool.ToolName, FinishStepTool.ToolName, .. GitToolNames.All, .. ShellToolNames.All, .. UncToolNames.All];   // the image tools since 2026-09-24; present_plan 2026-09-26 (the plan is printed as it runs); the UNC tools 2026-09-30, one line as the file tools; present_project_notes as on Windows (2026-12-01)
         Assert.Equal(GitToolNames.All.Order(), ChatScreen.GitToolNames.Order());
         Assert.Equal(expected.Distinct().Order(), ChatScreen.QuietTools.Order());   // FileToolNames.All holds the picture tools where there are codecs (a Mac since 2026-10-07)
     }
@@ -11318,7 +11318,7 @@ public partial class ChatScreenTests : IDisposable
             d.SessionTool = false;
             d.MemoryMode = "off";
             d.TimerTools = false;
-            d.ToolsDisabled = [.. standing];
+            d.ToolsDisabled = [.. standing, CommandEditorTool.ToolName];   // command_editor too since 2026-12-13: it rides with the pane
         });
         _console.EmitAnsiSequences();
         _console.Profile.Height = 60;

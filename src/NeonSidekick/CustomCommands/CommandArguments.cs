@@ -1,18 +1,34 @@
 namespace NeonSidekick.CustomCommands;
 
 /// <summary>
-/// One declared argument of a custom command as the <c>/commands</c> argument editor holds it (2026-12-12, the user's ask): its name as written,
-/// whether the hint marks it required (<c>&lt;…&gt;</c>, else <c>[…]</c>) and quoted (<c>"name"</c> inside the marks: a value of several words).
-/// Both marks only change how the hint reads: typed text is cut into words the same way either way, and nothing is checked at run time.
+/// An argument's type as the hint marks it (2026-12-13, the user's ask and picks): open (a bare name, the default), numeric (<c>#name</c>: a
+/// number) or quoted (<c>"name"</c>: a value of several words). One of the three, never numeric and quoted at once.
 /// </summary>
-public sealed record CommandArgument(string Name, bool Required = false, bool Quoted = false)
+public enum ArgumentKind
 {
-    /// <summary>The hint's token: <c>&lt;subject&gt;</c>, <c>["style"]</c>.</summary>
+    Open,
+    Numeric,
+    Quoted,
+}
+
+/// <summary>
+/// One declared argument of a custom command as the <c>/commands</c> argument editor holds it (2026-12-12, the user's ask): its name as written,
+/// whether the hint marks it required (<c>&lt;…&gt;</c>, else <c>[…]</c>) and its type (<see cref="ArgumentKind"/>, 2026-12-13; a quoted flag until
+/// then). The marks only change how the hint reads: typed text is cut into words the same way whatever they say, and nothing is checked at run time.
+/// </summary>
+public sealed record CommandArgument(string Name, bool Required = false, ArgumentKind Kind = ArgumentKind.Open)
+{
+    /// <summary>The hint's token: <c>&lt;subject&gt;</c>, <c>["style"]</c>, <c>[#words]</c>.</summary>
     public string Token
     {
         get
         {
-            string inner = Quoted ? "\"" + Name + "\"" : Name;
+            string inner = Kind switch
+            {
+                ArgumentKind.Quoted => "\"" + Name + "\"",
+                ArgumentKind.Numeric => "#" + Name,
+                _ => Name,
+            };
             return Required ? "<" + inner + ">" : "[" + inner + "]";
         }
     }
@@ -20,20 +36,20 @@ public sealed record CommandArgument(string Name, bool Required = false, bool Qu
 
 /// <summary>
 /// The argument list the editor opens on (<see cref="CommandArguments.Read"/>): the arguments in the file's order, and whether the file's hint
-/// matched them token for token (false: every one starts optional and unquoted, and the old hint is shown as one Save replaces).
+/// matched them token for token (false: every one starts optional and open, and the old hint is shown as one Save replaces).
 /// </summary>
 public sealed record CommandArgumentsRead(IReadOnlyList<CommandArgument> Arguments, bool HintMatched);
 
 /// <summary>
 /// A command's <c>arguments</c> and <c>argument-hint</c> as one list (2026-12-12, the user's ask: edit them from the TUI, the app writing both so
-/// they always match): the names as declared, each with its required and quoted marks read off the hint by position. Pure.
+/// they always match): the names as declared, each with its required mark and type read off the hint by position. Pure.
 /// </summary>
 public static class CommandArguments
 {
     /// <summary>
     /// The list from <paramref name="names"/> (the raw names, <see cref="CustomCommandFileText.RawArguments"/>) and <paramref name="hint"/>:
     /// where the hint's tokens are exactly the names in order, each takes its marks from its token; otherwise every one starts optional and
-    /// unquoted (<see cref="CommandArgumentsRead.HintMatched"/> false; true with no hint at all, which has nothing to show as replaced).
+    /// open (<see cref="CommandArgumentsRead.HintMatched"/> false; true with no hint at all, which has nothing to show as replaced).
     /// </summary>
     public static CommandArgumentsRead Read(IReadOnlyList<string> names, string? hint)
     {
@@ -46,8 +62,8 @@ public static class CommandArguments
     }
 
     /// <summary>
-    /// The tokens of <paramref name="hint"/>, split on white space: each <c>&lt;…&gt;</c> or <c>[…]</c> around a name or a <c>"name"</c>; null
-    /// when any token isn't one (free text, Claude's <c>[issue] [branch] …</c> with words past the names). Pure.
+    /// The tokens of <paramref name="hint"/>, split on white space: each <c>&lt;…&gt;</c> or <c>[…]</c> around a name, a <c>"name"</c> or a
+    /// <c>#name</c> (2026-12-13; never both marks, so <c>#"name"</c> and <c>"#name"</c> aren't tokens); null when any token isn't one (free text, Claude's <c>[issue] [branch] …</c> with words past the names). Pure.
     /// </summary>
     public static IReadOnlyList<CommandArgument>? Tokens(string hint)
     {
@@ -61,14 +77,16 @@ public static class CommandArguments
             }
 
             string inner = token[1..^1];
-            bool quoted = inner.Length >= 2 && inner[0] == '"' && inner[^1] == '"';
-            string name = quoted ? inner[1..^1] : inner;
+            var kind = inner.Length >= 2 && inner[0] == '"' && inner[^1] == '"' ? ArgumentKind.Quoted
+                : inner.Length >= 2 && inner[0] == '#' ? ArgumentKind.Numeric
+                : ArgumentKind.Open;
+            string name = kind switch { ArgumentKind.Quoted => inner[1..^1], ArgumentKind.Numeric => inner[1..], _ => inner };
             if (!CustomCommandFile.IsArgumentName(name))
             {
                 return null;
             }
 
-            tokens.Add(new CommandArgument(name, token[0] == '<', quoted));
+            tokens.Add(new CommandArgument(name, token[0] == '<', kind));
         }
 
         return tokens;

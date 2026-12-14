@@ -12,6 +12,12 @@ internal enum CommandsRowKind
     /// <summary><c>+ New command…</c>, the first row: a name, a scope, the template in the editor.</summary>
     New,
 
+    /// <summary>
+    /// <c>🪄 New with the model…</c> (2026-12-13), under <see cref="New"/> while <c>command_editor</c> is offered: the input line gets a prompt to
+    /// finish, unsent.
+    /// </summary>
+    NewWithModel,
+
     /// <summary>A command that runs.</summary>
     Command,
 
@@ -83,6 +89,7 @@ internal sealed partial class CustomCommandsMenu
     private readonly Func<IRecycleBin?> _bin;
     private readonly SettingsMenu _menu;
     private readonly Func<string, IReadOnlyList<InfoTab>, CancellationToken, Task>? _view;
+    private readonly Func<bool>? _modelWrites;
 
     /// <param name="scan">A fresh scan, asked when the pane opens and after every act.</param>
     /// <param name="roots">The two folders as they stand.</param>
@@ -102,11 +109,16 @@ internal sealed partial class CustomCommandsMenu
     /// Shows a label and tabs read-only in the info pane (2026-12-08, the user's ask, as <see cref="SkillsMenu"/>'s): a page's view row. Null = no
     /// view row, so a menu built without it keeps its rows.
     /// </param>
+    /// <param name="modelWrites">
+    /// Whether a turn would offer <c>command_editor</c> now (2026-12-13): the list's <c>🪄 New with the model…</c> row and a command's
+    /// <c>improve</c> show while true. Null = neither.
+    /// </param>
     public CustomCommandsMenu(Func<CustomCommandScan> scan, Func<CustomCommandRoots> roots, AppSettings settings, INoticeSink transcript, MenuPane pane, InputLine input, Action<string> openFile, Func<IRecycleBin?> bin,
         SettingsMenu menu, Func<Skills.SkillRoots>? skillRoots = null, Skills.SkillRecords? records = null, Func<bool>? skillsOn = null, Func<bool>? externalSkills = null,
-        Func<Prompts.SavedPrompts>? prompts = null, Func<string, IReadOnlyList<InfoTab>, CancellationToken, Task>? view = null)
+        Func<Prompts.SavedPrompts>? prompts = null, Func<string, IReadOnlyList<InfoTab>, CancellationToken, Task>? view = null, Func<bool>? modelWrites = null)
     {
         _view = view;
+        _modelWrites = modelWrites;
         _skillRoots = skillRoots;
         _prompts = prompts;
         _records = records;
@@ -136,11 +148,15 @@ internal sealed partial class CustomCommandsMenu
     /// The rows of one sub-tab under <paramref name="filter"/>, from the lists' shared rows (<see cref="CustomCommandText.Rows"/>, 2026-10-31,
     /// review P6-7), the folders from <c>scan.Roots</c>. Pure.
     /// </summary>
-    public static IReadOnlyList<CommandsRow> Rows(CustomCommandScan scan, string filter, CustomCommandScope? scope)
+    public static IReadOnlyList<CommandsRow> Rows(CustomCommandScan scan, string filter, CustomCommandScope? scope, bool modelWrites = false)
     {
         ArgumentNullException.ThrowIfNull(scan);
         ArgumentNullException.ThrowIfNull(filter);
         var rows = new List<CommandsRow> { new(Markup.Escape(CustomCommandText.NewRow), CommandsRowKind.New) };
+        if (modelWrites)
+        {
+            rows.Add(new(Markup.Escape(CustomCommandText.NewWithModelRow), CommandsRowKind.NewWithModel));   // 2026-12-13
+        }
         var shown = CustomCommandText.Rows(scan).Where(r => scope is null || r.Scope == scope).Where(r => MenuFilter.Matches(filter, r.Word, r.Detail)).ToList();
         var commands = shown.Where(r => r.Kind == CustomCommandRowKind.Command).ToList();
         var shadows = shown.Where(r => r.Kind == CustomCommandRowKind.Shadow).ToList();
@@ -227,6 +243,8 @@ internal sealed partial class CustomCommandsMenu
                 return new MenuFooter(DiffView.Clean(row.Shadow!.Command.FilePath), CustomCommandText.ShadowReason(row.Shadow));
             case CommandsRowKind.Problem:
                 return new MenuFooter(DiffView.Clean(row.Problem!.FilePath), DiffView.Clean(row.Problem.Problem));
+            case CommandsRowKind.NewWithModel:
+                return new MenuFooter(CustomCommandText.NewWithModelFooter);
             case CommandsRowKind.New:
                 // What its Enter does (2026-12-08, the user's ask: /skills' new row says it), the scan's note kept under it.
                 return new MenuFooter(CustomCommandText.NewCommandFooter, note is null ? null : CustomCommandText.NotePrefix + DiffView.Clean(note));
@@ -241,12 +259,13 @@ internal sealed partial class CustomCommandsMenu
     /// clone are offered, so the hint names them. With <paramref name="menu"/> and <paramref name="saved"/> (2026-11-29) the Options tab follows,
     /// <paramref name="tab"/> the one on show.
     /// </summary>
-    public static (MenuPage Page, IReadOnlyList<IReadOnlyList<CommandsRow>> Rows) Page(CustomCommandScan scan, string filter, int sub, bool skills = true, SettingsMenu? menu = null, AppSettingsData? saved = null, int tab = 0)
+    public static (MenuPage Page, IReadOnlyList<IReadOnlyList<CommandsRow>> Rows) Page(CustomCommandScan scan, string filter, int sub, bool skills = true, SettingsMenu? menu = null, AppSettingsData? saved = null, int tab = 0,
+        bool modelWrites = false)
     {
         ArgumentNullException.ThrowIfNull(scan);
         var titles = SubTitlesFor(scan.Roots.GlobalOn);
         bool globalOn = scan.Roots.GlobalOn;
-        var built = Enumerable.Range(0, titles.Count).Select(i => Rows(scan, filter, ScopeOf(i, globalOn))).ToList();
+        var built = Enumerable.Range(0, titles.Count).Select(i => Rows(scan, filter, ScopeOf(i, globalOn), modelWrites)).ToList();
         var subTabs = Enumerable.Range(0, titles.Count).Select(i =>
         {
             var scope = ScopeOf(i, globalOn);
@@ -309,7 +328,7 @@ internal sealed partial class CustomCommandsMenu
             while (true)
             {
                 var saved = _settings.Current;
-                var (page, built) = Page(scan, filter, sub, _skillRoots is not null, _menu, saved, tab);
+                var (page, built) = Page(scan, filter, sub, _skillRoots is not null, _menu, saved, tab, _modelWrites?.Invoke() == true);
                 if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
                     return null;
@@ -353,6 +372,8 @@ internal sealed partial class CustomCommandsMenu
                     case CommandsRowKind.New:
                         changed = await NewAsync(page, cursor, ScopeOf(sub, scan.Roots.GlobalOn), cancellationToken).ConfigureAwait(false);
                         break;
+                    case CommandsRowKind.NewWithModel:
+                        return CustomCommandText.NewWithModelPrompt;   // 2026-12-13: to the input line, unsent, as use's word
                     case CommandsRowKind.Command:
                     {
                         var (use, did) = await CommandPageAsync(row.Command!, reply, cancellationToken).ConfigureAwait(false);
@@ -458,7 +479,7 @@ internal sealed partial class CustomCommandsMenu
     /// view (with the <paramref name="view"/> seam), move, copy, rename, edit, arguments (2026-12-12: its line the command's usage,
     /// <paramref name="hint"/>, or none yet); the conversions offered; delete. Pure.
     /// </summary>
-    public static IReadOnlyList<IReadOnlyList<(string Word, string Does)>> CommandActs(CustomCommandRoots roots, bool bin, bool view, bool skills, bool prompts, string? hint)
+    public static IReadOnlyList<IReadOnlyList<(string Word, string Does)>> CommandActs(CustomCommandRoots roots, bool bin, bool view, bool skills, bool prompts, string? hint, bool improve = false)
     {
         ArgumentNullException.ThrowIfNull(roots);
         var changes = new List<(string, string)>();
@@ -470,7 +491,9 @@ internal sealed partial class CustomCommandsMenu
         changes.AddRange([(CustomCommandText.MoveWord, MoveDoes(roots, otherScope: true)), (CustomCommandText.CopyWord, CustomCommandText.CopyDoes),
             (CustomCommandText.RenameWord, CustomCommandText.RenameDoes), (CustomCommandText.EditWord, CustomCommandText.EditDoes),
             (CustomCommandText.ArgumentsWord, CustomCommandText.ArgumentsDoes(hint))]);
-        List<IReadOnlyList<(string Word, string Does)>> groups = [[(CustomCommandText.UseWord, CustomCommandText.UseDoes)], changes];
+        // improve (2026-12-13) beside use: both close the pane and fill the input line.
+        List<IReadOnlyList<(string Word, string Does)>> groups = [improve ? [(CustomCommandText.UseWord, CustomCommandText.UseDoes), (CustomCommandText.ImproveWord, CustomCommandText.ImproveNote)]
+            : [(CustomCommandText.UseWord, CustomCommandText.UseDoes)], changes];
         var conversions = new List<(string, string)>();
         if (skills)
         {
@@ -503,7 +526,7 @@ internal sealed partial class CustomCommandsMenu
         while (true)
         {
             // Rules between use, the file's changes, the conversions and delete (2026-11-24, the user's ask); the pick maps back to the word.
-            var groups = CommandActs(_roots(), _bin() is not null, _view is not null, _skillRoots is not null, _prompts is not null, command.ArgumentHint);
+            var groups = CommandActs(_roots(), _bin() is not null, _view is not null, _skillRoots is not null, _prompts is not null, command.ArgumentHint, _modelWrites?.Invoke() == true);
             var words = groups.SelectMany(g => g).Select(a => a.Word).ToList();
             var ruled = RuledRows.Of(groups.Select(g => (IReadOnlyList<string>)g.Select(a => PageRow(a.Word, a.Does)).ToList()).ToList());
             var page = new MenuPage(CustomCommandText.PageTitle(command.Word), ruled.Rows, SettingsMenu.PickKeys) { Caption = command.Description, Headings = ruled.Headings };
@@ -542,6 +565,7 @@ internal sealed partial class CustomCommandsMenu
             return words[item] switch
             {
                 CustomCommandText.UseWord => (command.Word + " ", changed),
+                CustomCommandText.ImproveWord => (CustomCommandText.ImprovePrompt(command.Word), changed),   // 2026-12-13
                 CustomCommandText.MoveWord => (null, await MoveAsync(command, command.Scope, otherScope: true, cancellationToken).ConfigureAwait(false) || changed),
                 CustomCommandText.CopyWord => (null, await CopyAsync(command, cancellationToken).ConfigureAwait(false) || changed),
                 CustomCommandText.RenameWord => (null, await RenameAsync(page, row, command.FilePath, command.Scope, command.Name, cancellationToken).ConfigureAwait(false) || changed),
@@ -977,25 +1001,8 @@ internal sealed partial class CustomCommandsMenu
         return " " + (scope == CustomCommandScope.Profile ? CustomCommandText.OverridesGlobalNote(name) : CustomCommandText.ShadowedHereNote(name));
     }
 
-    /// <summary>An editor refusal in words.</summary>
-    public static string Refusal(CustomCommandEditResult result)
-    {
-        ArgumentNullException.ThrowIfNull(result);
-        return result.Outcome switch
-        {
-            CustomCommandEditOutcome.BadName => CustomCommandText.BadNameError(result.Name, ""),
-            CustomCommandEditOutcome.BuiltIn => CustomCommandText.BuiltInError(result.Name),
-            CustomCommandEditOutcome.Exists => CustomCommandText.ExistsError(result.Name, result.Scope),
-            CustomCommandEditOutcome.Linked => result.LinkIsFile ? CustomCommandText.LinkedFileError(result.Path) : CustomCommandText.LinkedError(result.Name),
-            CustomCommandEditOutcome.Missing => CustomCommandText.MissingError("/" + result.Name),
-            CustomCommandEditOutcome.Blank => CustomCommandText.BlankError,
-            CustomCommandEditOutcome.TooLarge => CustomCommandText.TooLargeError,
-            CustomCommandEditOutcome.NothingToChange => CustomCommandText.UnchangedNotice,
-            CustomCommandEditOutcome.SharedFolder => CustomCommandText.SharedFolderNotice(null),
-            CustomCommandEditOutcome.GlobalOff => CustomCommandText.GlobalCommandsOff,
-            _ => CustomCommandText.FailedError(result.Detail),
-        };
-    }
+    /// <summary>An editor refusal in words (<see cref="CustomCommandText.Refusal"/>, shared with <c>command_editor</c> since 2026-12-13).</summary>
+    public static string Refusal(CustomCommandEditResult result) => CustomCommandText.Refusal(result);
 
     // A Skipped row's file as shown: its path under its folder, cleaned.
     private string Shown(CustomCommandProblem problem) => DiffView.Clean(CustomCommandText.ShownPath(_roots(), problem.Scope, problem.FilePath));

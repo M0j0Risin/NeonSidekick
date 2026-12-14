@@ -164,13 +164,25 @@ Under *Agent skills*.
 | Tool | Arguments | What it does |
 |---|---|---|
 | `load_skill` | `name, file?` | Loads a skill's instructions or one of its files, up to 64,000 characters; never one you [disabled](SETTINGS.md#disabling-a-skill), nor a [project skill](SETTINGS.md#project-skills-and-trust) not trusted or changed since. |
-| `skill_editor` | `action, scope?, name, description?, instructions?, path?, content?, old_text?, new_text?, replace_all?, summary?` | Creates or updates a skill in `profile` (default) or `global` scope (*Global skills*); `write_file` and `edit_file` change a supporting file, `edit_file` on `SKILL.md` part of its instructions. |
+| `skill_editor` | `action, scope?, name, description?, instructions?, path?, content?, old_text?, new_text?, replace_all?, summary?` | Creates or updates a skill in `profile` (default) or `global` scope (*Global skills*); `write_file` and `edit_file` change a supporting file, `edit_file` on `SKILL.md` part of its instructions; `from_command` makes a skill from a custom command, the command kept. |
 
 * `skill_editor` never deletes, and never touches an external or project skill or one you [locked](SETTINGS.md#locking-a-skill) or disabled.
 * *Skill editor* off leaves the model reading skills; reflection and `/learn` still write, as *Reflection › Confirm mode* says.
-* **Writes need their text:** `skill_editor`'s `write_file`, `write_file`, `unc_write` and `vault_write` refuse a call with no `content`; `edit_file`, `patch_file` and `unc_patch` one with no `new_text`, as does each item of `patch_file`'s and `unc_patch`'s `edits`. An empty `""` is allowed; a pruned stub copied from the history is not.
+* **Writes need their text:** `skill_editor`'s `write_file`, `write_file`, `unc_write` and `vault_write` refuse a call with no `content`; `edit_file`, `patch_file`, `unc_patch` and `command_editor`'s `edit_body` one with no `new_text`, and `command_editor`'s `create` one with no `body`, as does each item of `patch_file`'s and `unc_patch`'s `edits`. An empty `""` is allowed; a pruned stub copied from the history is not.
 * **A cut result isn't written back:** a write, command or MCP tool whose arguments hold a cut result's marker is refused; reads and searches pass it. A cut `read_file` no longer counts as read, so `write_file` without a mode won't replace that file.
 * **A skill's files by full path:** the file tools refuse a path inside a skill folder and name `load_skill` instead.
+
+### Commands
+
+Under *Command editor*, with a pane to ask on; never in a private conversation.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `command_editor` | `action, name?, scope?, description?, body?, arguments?, old_text?, new_text?, replace_all?, skill?, summary?` | Writes your [custom commands](COMMANDS.md#custom-commands): `list`, `read`, `create`, `update`, `edit_body`, `set_arguments` (both frontmatter keys), or `from_skill` (the skill kept). |
+
+* **Every write asks** Keep, View or Discard, on the PC and in the Web UI. A discard writes nothing.
+* It writes the profile's `commands` folder unless the model asks for global (*Global commands*); never a project's. It never deletes.
+* Each write's answer checks the body against the arguments, so the model can fix a `$name` that isn't declared or an argument the body doesn't use.
 
 ### Sessions
 

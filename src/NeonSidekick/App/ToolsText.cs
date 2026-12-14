@@ -628,7 +628,7 @@ public static class ToolsText
         $"{group}: {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} {(count == 1 ? "tool" : "tools")} {State(on)}";
 
     /// <summary>A flip of a tool a private conversation withholds (2026-11-26): <c>save_memory: not offered in a private conversation (…)</c>, nothing changed.</summary>
-    public static string WithheldNotice(string tool) => $"{tool}: {PrivateText.ToolsNote}";
+    public static string WithheldNotice(string tool) => $"{tool}: {PrivateText.WithheldNote(tool)}";
 
     /// <summary>The saved word for a tool's state.</summary>
     public static string State(bool on) => on ? "on" : "off";

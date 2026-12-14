@@ -48,11 +48,13 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     public const string OldTextArgument = "old_text";
     public const string NewTextArgument = "new_text";
     public const string ReplaceAllArgument = "replace_all";
+    public const string CommandArgument = "command";
 
     public const string CreateAction = "create";
     public const string UpdateAction = "update";
     public const string WriteFileAction = "write_file";
     public const string EditFileAction = "edit_file";
+    public const string FromCommandAction = "from_command";
 
     private static readonly JsonElement Schema = ToolSchema.Parse(
         """
@@ -130,6 +132,52 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
         }
         """);
 
+    // The main chat's two schemas with from_command (2026-12-13, the user's pick: a skill from a command, the command kept), chosen when the
+    // commands seam is set; a reflection never sets it, so its schema never names from_command.
+    private static readonly JsonElement CommandsFileSchema = ToolSchema.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "action": { "type": "string", "enum": ["create", "update", "write_file", "edit_file", "from_command"], "description": "create writes a new skill (the name must not be a skill in any folder yet); update changes an existing one's description, instructions or both, wherever it lives; write_file creates or replaces a supporting file of an existing skill (a mapping, examples, a script) with content; edit_file replaces old_text with new_text in one; from_command makes a new skill from one of the user's custom commands (command), the command kept." },
+            "scope": { "type": "string", "enum": ["profile", "global"], "description": "Where a new skill goes: profile (the default) keeps it for this profile only, global for every profile. Optional; ignored for the other actions, which work on the skill where it already is." },
+            "name": { "type": "string", "description": "The skill's name and folder: 1 to 64 lowercase letters, digits and hyphens (pdf-processing), not starting or ending with a hyphen. Optional for from_command: the command's name." },
+            "command": { "type": "string", "description": "from_command: the custom command to make a skill of, as typed (/standup)." },
+            "description": { "type": "string", "description": "One or two sentences on what the skill does and when to use it, with the words a task would contain; at most 1,024 characters. Required for create." },
+            "instructions": { "type": "string", "description": "The skill's Markdown body: the steps to follow, examples, edge cases. Required for create; replaces the whole body on update." },
+            "path": { "type": "string", "description": "write_file / edit_file: the supporting file, relative to the skill folder (data/mapping.json), as load_skill lists it. edit_file may name SKILL.md to change part of its instructions; write_file never." },
+            "content": { "type": "string", "description": "write_file: the whole new content of the file." },
+            "old_text": { "type": "string", "description": "edit_file: the text to replace, copied from the file as load_skill shows it; it must occur exactly once unless replace_all is true. Small differences in spacing, indentation, quotes and dashes are tolerated." },
+            "new_text": { "type": "string", "description": "edit_file: the text to put in its place. Empty removes old_text." },
+            "replace_all": { "type": "boolean", "description": "edit_file: true replaces every occurrence of old_text. Default false: exactly one." },
+            "summary": { "type": "string", "description": "One or two sentences on what you changed and why, for the user to read; never part of the skill. Optional." }
+          },
+          "required": ["action"]
+        }
+        """);
+
+    private static readonly JsonElement ProfileCommandsFileSchema = ToolSchema.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "action": { "type": "string", "enum": ["create", "update", "write_file", "edit_file", "from_command"], "description": "create writes a new skill (the name must not be a skill in any folder yet); update changes an existing one's description, instructions or both, wherever it lives; write_file creates or replaces a supporting file of an existing skill (a mapping, examples, a script) with content; edit_file replaces old_text with new_text in one; from_command makes a new skill from one of the user's custom commands (command), the command kept." },
+            "scope": { "type": "string", "enum": ["profile"], "description": "Where a new skill goes: profile, this profile's skills. Optional; ignored for the other actions, which work on the skill where it already is." },
+            "name": { "type": "string", "description": "The skill's name and folder: 1 to 64 lowercase letters, digits and hyphens (pdf-processing), not starting or ending with a hyphen. Optional for from_command: the command's name." },
+            "command": { "type": "string", "description": "from_command: the custom command to make a skill of, as typed (/standup)." },
+            "description": { "type": "string", "description": "One or two sentences on what the skill does and when to use it, with the words a task would contain; at most 1,024 characters. Required for create." },
+            "instructions": { "type": "string", "description": "The skill's Markdown body: the steps to follow, examples, edge cases. Required for create; replaces the whole body on update." },
+            "path": { "type": "string", "description": "write_file / edit_file: the supporting file, relative to the skill folder (data/mapping.json), as load_skill lists it. edit_file may name SKILL.md to change part of its instructions; write_file never." },
+            "content": { "type": "string", "description": "write_file: the whole new content of the file." },
+            "old_text": { "type": "string", "description": "edit_file: the text to replace, copied from the file as load_skill shows it; it must occur exactly once unless replace_all is true. Small differences in spacing, indentation, quotes and dashes are tolerated." },
+            "new_text": { "type": "string", "description": "edit_file: the text to put in its place. Empty removes old_text." },
+            "replace_all": { "type": "boolean", "description": "edit_file: true replaces every occurrence of old_text. Default false: exactly one." },
+            "summary": { "type": "string", "description": "One or two sentences on what you changed and why, for the user to read; never part of the skill. Optional." }
+          },
+          "required": ["action"]
+        }
+        """);
+
     // The two schemas of a reflection under Reflection › Writes update-only (2026-10-16): no create in the action's enum, no scope (it only
     // ever placed a new skill), and no word anywhere that invites a create. Read before the Global skills split: with no scope there is
     // no profile twin to pick.
@@ -175,6 +223,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     private readonly ReflectionWriteGuard? _guard;
     private readonly Func<SkillProposal, CancellationToken, Task<bool>>? _confirm;
     private readonly bool _create;
+    private readonly Func<CustomCommands.CustomCommandScan>? _commands;
 
     /// <param name="roots">Read per call: the profile root moves with a profile switch.</param>
     /// <param name="external">Read per call: whether the external folder is in the catalog (<c>Agent skills</c> and <c>Use external skills</c> both on), so a skill there blocks its name.</param>
@@ -195,10 +244,15 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     /// description and errors never name it and whose create, sent anyway, is refused (<see cref="SkillText.CreateRefused"/>) before any ask.
     /// The main chat's editor always offers it.
     /// </param>
+    /// <param name="commands">
+    /// The custom commands as the catalog reads them now (2026-12-13, <c>from_command</c>): the main chat's alone, so a reflection's schema
+    /// never names the action. Null leaves it out.
+    /// </param>
     public SkillEditorTool(Func<SkillRoots> roots, Func<bool> external, SkillFileAccess? files = null, Action<SkillRoots, SkillEditResult>? edited = null, ReflectionWriteGuard? guard = null,
-        Func<SkillProposal, CancellationToken, Task<bool>>? confirm = null, bool create = true)
+        Func<SkillProposal, CancellationToken, Task<bool>>? confirm = null, bool create = true, Func<CustomCommands.CustomCommandScan>? commands = null)
     {
         _create = create;
+        _commands = commands;
         _confirm = confirm;
         _roots = roots ?? throw new ArgumentNullException(nameof(roots));
         _edited = edited;
@@ -258,8 +312,11 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     /// pair, which has no scope, for an editor that offers no create (2026-10-16).
     /// </summary>
     public override JsonElement JsonSchema => !_create ? (_files is null ? UpdateSchema : UpdateFileSchema) : _roots().GlobalOn
-        ? (_files is null ? Schema : FileSchema)
-        : (_files is null ? ProfileSchema : ProfileFileSchema);
+        ? (_files is null ? Schema : OffersCommands ? CommandsFileSchema : FileSchema)
+        : (_files is null ? ProfileSchema : OffersCommands ? ProfileCommandsFileSchema : ProfileFileSchema);
+
+    /// <summary>Whether <c>from_command</c> is offered (2026-12-13): the main chat's editor, with its file actions and create.</summary>
+    public bool OffersCommands => _commands is not null && _files is not null && _create;
 
     /// <summary>
     /// The editor's result of the last call, for a host that runs the tool itself
@@ -284,7 +341,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
         {
             case CreateAction: create = true; break;
             case UpdateAction: create = false; break;
-            default: return SkillText.BadAction(action, _files is not null, _create);
+            default: return SkillText.BadAction(action, _files is not null, _create, OffersCommands);
         }
 
         // Reflection › Writes update-only (2026-10-16): a create the schema never offered is refused first, before the scope, the guard and
@@ -467,6 +524,9 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
         string action = ToolArguments.ReadString(arguments, ActionArgument).Trim().ToLowerInvariant();
         switch (action)
         {
+            case FromCommandAction when OffersCommands:
+                return FromCommand(ToolArguments.ReadName(arguments, CommandArgument), ToolArguments.ReadName(arguments, NameArgument),
+                    ToolArguments.ReadString(arguments, ScopeArgument), ToolArguments.ReadString(arguments, SummaryArgument));
             // A file argument beside create or update (2026-11-15, #131) was dropped silently; a harmless value (an empty one, false) is not one.
             case UpdateAction or CreateAction when FileArgumentsSent(arguments) is { Count: > 0 } sent:
                 return SkillText.FileArgumentsOnSkill(action, sent, _files is not null);
@@ -514,6 +574,71 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
             ToolArguments.ReadString(arguments, InstructionsArgument),
             ToolArguments.ReadString(arguments, SummaryArgument),
             cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>from_command</c> (2026-12-13, the user's pick): a new skill from the custom command <paramref name="word"/>, read whole and afresh
+    /// (<see cref="CustomCommands.SkillCommandConversion.FromCommand"/>, the read <c>/commands</c>' clone as skill uses) and written through
+    /// <see cref="SkillEditor.Create"/> as <c>create</c> writes, no ask (the main chat's skill writes don't ask), the edited listener told. The
+    /// command stays. Its name is the command's (a <c>:</c> a <c>-</c>) unless <paramref name="name"/> says, its scope the command's unless
+    /// <paramref name="scope"/> says. A frontmatter that didn't read is refused.
+    /// </summary>
+    public string FromCommand(string word, string name, string scope, string? summary = null)
+    {
+        ArgumentNullException.ThrowIfNull(word);
+        LastResult = null;
+        string bare = word.Trim().TrimStart('/');
+        if (_commands!().Find(bare) is not { } command)
+        {
+            return SkillText.NoSuchCommand(bare);
+        }
+
+        if (CustomCommands.SkillCommandConversion.FromCommand(command.FilePath, out var refusal, out string detail) is not { } made)
+        {
+            return SkillText.CommandUnreadable(command.Word, refusal == CustomCommands.CustomCommandEditOutcome.Failed ? detail : refusal.ToString());
+        }
+
+        if (made.FrontmatterWarning is { } warning)
+        {
+            return SkillText.CommandUnreadable(command.Word, warning);
+        }
+
+        var roots = _roots();
+        var where = CustomCommands.SkillCommandConversion.SkillScopeOf(command.Scope);
+        if (!string.IsNullOrWhiteSpace(scope) && !SkillScopes.TryParseWritable(scope, out where))
+        {
+            return SkillText.BadScope(scope, roots.GlobalOn);
+        }
+
+        if (roots.Hides(where))
+        {
+            if (!string.IsNullOrWhiteSpace(scope))
+            {
+                return SkillText.GlobalSkillsOff;
+            }
+
+            where = SkillScope.Profile;
+        }
+
+        string skillName = string.IsNullOrWhiteSpace(name) ? command.Name.Replace(':', '-') : name.Trim();
+        var result = SkillEditor.Create(roots, where, skillName, made.Description, made.Instructions, _external());
+        LastResult = result with { Summary = SkillText.CleanSummary(summary) };
+        _edited?.Invoke(roots, LastResult);
+        var notes = new List<string> { Say(result) };
+        if (result.Outcome == SkillEditOutcome.Created)
+        {
+            if (made.LivePlaceholders.Count > 0)
+            {
+                notes.Add(App.ConvertText.PlaceholdersNote(made.LivePlaceholders));
+            }
+
+            if (made.DroppedKeys.Count > 0)
+            {
+                notes.Add(App.ConvertText.CommandKeysNote(made.DroppedKeys));
+            }
+        }
+
+        return string.Join(' ', notes);
     }
 
     private static List<string> FileArgumentsSent(AIFunctionArguments arguments) =>

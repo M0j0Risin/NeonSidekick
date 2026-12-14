@@ -119,7 +119,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 ## Panes
 
 * **Keys:** ←/→ switch tabs, ↑/↓ move, Enter edits or toggles, Space flips an on/off row, Esc closes or goes back a page.
-* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' System, `/sampling`): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab.
+* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' System, `/sampling`): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab. A click on a tab's name opens its first sub-tab.
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
 * **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
@@ -207,7 +207,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage LLM containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
 | `/model` on OpenRouter | Alt+M maker · Alt+P price · Alt+C context · Alt+R reasoning · Alt+I pictures · Alt+O sort · the maker list's Esc goes back; the buttons stay set until the app closes |
 | *Embedded models* | type to filter (name or alias, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X uncensored |
-| Model page (*Embedded models*, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download*, *Alias* (shown everywhere but /hf), *Vision*, *Drafter* (this build only), *Forget* (🤗 hf), the other view's link, *Copy file name* |
+| Model page (*Embedded models*, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download*, *Alias* (shown in the lists as typed, and as an id such as `qwen3.8-27b-turbo-fable` on the bars, `/usage` and the Web UI; not on /hf), *Vision*, *Drafter* (this build only), *Forget* (🤗 hf), the other view's link, *Copy file name* |
 | `/hf` install page | Enter changes a row (name, weights, vision, drafter, sampling) · I installs · Esc cancels, nothing written |
 | `/downloads` | `p` pause (the queue waits) or resume · `x` cancel (a resumable download asks; a queued one leaves the queue) · `s` start a queued one now · Shift+↑/↓ move a queued one · `d` delete a partial (asks) · `c` clear finished · `o` purge orphans (asks) |
 | `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `b` moves a foreground run to the background (asks) · `f` running, ended, all (opens on running while any runs) |
@@ -219,8 +219,9 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/skills` › `project` | Enter on a folder's `trust` row reviews its skills · `untrust` (asks) · on a trusted skill: edit, copy to profile or global (asks), clone as command (asks), disable/enable, delete (asks) |
 | Its trust question | Enter on `trust` trusts what is shown · Enter on a skill views its `SKILL.md`, or the change since its trust · Esc cancels |
 | `/commands` | ←/→ the scopes (`all` only while there is more than one), then the Options tab · **+ New command…** asks a name and where, then opens the template · type to filter |
-| `/commands` › a command | Enter: use (to the draft line), view (rendered and source), move, copy, rename, edit, arguments, convert or clone as a skill (profile or global), clone as a prompt (its text only), delete; changes ask · a Shadowed file: view, rename, edit, arguments, delete (a hidden global one: move) · a Skipped file: view, edit, delete |
-| `/commands` › a command › arguments | `a` adds · `n` or Enter renames · `r` or Space marks required · `q` marks quoted · `d` or Del removes · Shift+↑/↓ moves · `s` saves both keys · Esc with changes asks first |
+| `/commands` › a command | Enter: use (to the draft line), improve (a prompt for the model to the draft line), view (rendered and source), move, copy, rename, edit, arguments, convert or clone as a skill (profile or global), clone as a prompt (its text only), delete; changes ask · a Shadowed file: view, rename, edit, arguments, delete (a hidden global one: move) · a Skipped file: view, edit, delete |
+| `command_editor`'s ask | Keep writes · View shows the new file whole, the old one under it · Discard or Esc writes nothing |
+| `/commands` › a command › arguments | `a` adds · `n` or Enter renames · `r` or Space marks required · `t` (or `q`) steps the type: open, numeric, quoted · `d` or Del removes · Shift+↑/↓ moves · `s` saves both keys · Esc with changes asks first |
 | **Shopping** | |
 | `/shopping` | Enter or Space ticks · `i` add · `p` place at an aisle or section · `r` rename · Del remove · `a` tick all · `c` clear ticked · `s` stores · `+` / `-` quantity |
 | Its add page (`i`) | Enter on the first row types new items · Enter on a past item adds it · `x` or Del forgets it · type to filter |
@@ -412,7 +413,7 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 
 | Double-click | Does |
 |---|---|
-| the model name | `/server` |
+| the model name (an embedded model's alias, as an id) | `/server` |
 | the reasoning icon | `/reasoning` |
 | the KV cache's precision, like `8-bit` | `/server kv` |
 | the working directory | `/cwd browse` |
@@ -450,7 +451,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 💖 | always | `/favorites` ([picture favorites](COMMANDS.md#picture-favorites)) |
 | 📺 🤗 📥 ⭐ 🛒 | always | `/youtube list`, `/hf`, `/downloads`, `/browser links`, `/shopping` |
 | the working directory (`~` for your user folder) | pinned right | `/cwd browse` |
-| **Model name** and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning` |
+| **Model name** (an embedded model's alias, as an id) and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning` |
 | **KV cache** | off by default, pinned right before the model; an embedded model's KV precision, like `8-bit`, nothing on other servers | `/server kv` |
 | blank space | — | `/settings` |
 
@@ -813,7 +814,7 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 #### Questions
 
 * **On both sides at once** (the first answer wins): a command's approval, `ask_user`, an allow (camera, screen, a database write, an MCP call), a yes/no, the plan's approval, a code audit's done pane and a reflection's skill.
-* The page shows a command, a statement or an MCP call's arguments whole, and a reflection's skill as its summary with **Keep** and **Discard**.
+* The page shows a command, a statement or an MCP call's arguments whole, and a reflection's skill or a `command_editor` write as its summary with **Keep** and **Discard**.
 * **`ask_user`** on the page: **Submit** sends your answers, the rest as skipped; a second tap clears a pick. **Decline** opens a note box; a second tap or Send declines them all. Answers survive a reconnect.
 * **The camera's shutter** (*Camera › Shutter* `user`) offers **Take and send**: the PC's camera takes the photo, with no preview.
 * **At the PC only:** the plan's Close gaps and a code audit's reviewer page; meanwhile the page says "waiting for an answer at the PC".

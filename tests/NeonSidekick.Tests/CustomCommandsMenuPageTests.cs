@@ -240,22 +240,25 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         OpenArguments();
         Push(Keys.Char('a'));
         Type("style");
-        Push(Keys.Char('q'));                          // style quoted
+        Push(Keys.Char('t'));                          // style numeric: t steps open → numeric (2026-12-13)
         Push(Keys.Char('a'));
         Type("subject");                               // after style
-        Push(Keys.Char(' '), Keys.Char('q'));          // subject required (Space) and quoted
+        Push(Keys.Char(' '), Keys.Char('q'), Keys.Char('q'));   // subject required (Space), then numeric and quoted on q, t's second key
         Push(Keys.Shift(ConsoleKey.UpArrow));          // subject first
         Push(Keys.Char('a'));
         Type("extra");
+        Push(Keys.Char('t'), Keys.Char('t'), Keys.Char('t'));   // round to open
         Push(Keys.Char('d'));                          // and gone again
         Push(Keys.Char('s'));                          // saved: the page again, on arguments
         Push(Keys.Escape, Keys.Escape);
 
         Assert.Null(await menu.ShowAsync(CancellationToken.None));
 
-        Assert.Equal("---\ndescription: Review a pull request\nargument-hint: <\"subject\"> [\"style\"]\narguments: [subject, style]\n---\nReview $subject in $style.\n", File.ReadAllText(path));
-        Assert.Contains(CustomCommandText.ArgumentsSavedNotice("/review", "<\"subject\"> [\"style\"]"), _console.Output);
-        Assert.Contains("arguments".PadRight(CustomCommandText.WordColumn) + "<\"subject\"> [\"style\"]: set them and their order", _console.Output);
+        Assert.Equal("---\ndescription: Review a pull request\nargument-hint: <\"subject\"> [#style]\narguments: [subject, style]\n---\nReview $subject in $style.\n", File.ReadAllText(path));
+        Assert.Contains(CustomCommandText.ArgumentsSavedNotice("/review", "<\"subject\"> [#style]"), _console.Output);
+        Assert.Contains("arguments".PadRight(CustomCommandText.WordColumn) + "<\"subject\"> [#style]: set them and their order", _console.Output);
+        Assert.Contains(CustomCommandText.NumericBand("/review"), _console.Output);
+        Assert.Contains(CustomCommandText.RequiredButton + " · " + CustomCommandText.TypeButton + " · ", _console.Output);   // ✱ required · ◈ type
         Assert.Contains("$subject gets the 1st word typed · used 1× in the body", _console.Output);
         pane.Dispose();
     }

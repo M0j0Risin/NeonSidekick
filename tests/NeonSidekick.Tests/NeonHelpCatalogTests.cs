@@ -191,6 +191,11 @@ public class NeonHelpCatalogTests
         Assert.Contains(HelpText.LiveOffered, Win("camera", live: () => Live(offered: [CameraCaptureTool.ToolName])), StringComparison.Ordinal);
         Assert.DoesNotContain(CameraCaptureTool.ToolName, Win("camera", "command"), StringComparison.Ordinal);
 
+        // /commands names command_editor's group (2026-12-13): its tool rides the command's answer.
+        string commands = Win("commands");
+        Assert.StartsWith("Command /commands:", commands, StringComparison.Ordinal);
+        Assert.Contains("`" + CommandEditorTool.ToolName + "`", commands, StringComparison.Ordinal);
+
         // A command whose word is not its group's name.
         Assert.Contains("`" + NetPingTool.ToolName + "`", Win("/net"), StringComparison.Ordinal);
         Assert.Contains("`" + AdUserTool.ToolName + "`", Win("/ad"), StringComparison.Ordinal);

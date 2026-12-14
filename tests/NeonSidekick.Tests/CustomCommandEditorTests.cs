@@ -329,9 +329,24 @@ public sealed class CustomCommandEditorTests : IDisposable
         Assert.Contains("description: Body line.\n", CustomCommandEditor.SavedFile("Body line.", out _));
     }
 
+    // ── command_editor's body splice (2026-12-13) ──────────
+
+    [Fact]
+    public void BodySpliced_ReplacesTheBodyAndDescription_KeepingTheOtherLines()
+    {
+        Assert.Equal("---\ndescription: New\nmodel: opus\n---\nNew body.\n", CustomCommandEditor.BodySpliced("---\ndescription: Old\nmodel: opus\n---\nOld body.\n", "New", "New body."));
+        Assert.Equal("---\ndescription: D\nmodel: opus\n---\nOld body.\n", CustomCommandEditor.BodySpliced("---\nmodel: opus\n---\nOld body.\n", "D", null));   // a missing description goes in first
+        Assert.Equal("---\ndescription: D\n---\nBody.\n", CustomCommandEditor.BodySpliced("Body.\n", "D", null));   // no frontmatter: a block on top
+        Assert.Equal("Fresh.\r\n", CustomCommandEditor.BodySpliced("Old.\r\n", null, "Fresh."));   // the file's line ending
+        Assert.Null(CustomCommandEditor.BodySpliced("---\ndescription: D\nBody with no fence\n", null, "x"));
+        Assert.Equal("---\ndescription: D\n---\nOne two two.\n", CustomCommandEditor.EditedFile("---\ndescription: D\n---\nOne two.\n", "two", "two two", all: false, out _));
+        Assert.Null(CustomCommandEditor.EditedFile("---\n---\nab ab\n", "ab", "x", all: false, out string? why));
+        Assert.Equal(CustomCommandText.EditFoundTimes(2), why);
+    }
+
     // ── The argument editor's splice (2026-12-12, the user's ask) ──────────
 
-    private static readonly IReadOnlyList<CommandArgument> SubjectStyle = [new("subject", Required: true, Quoted: true), new("style", Quoted: true)];
+    private static readonly IReadOnlyList<CommandArgument> SubjectStyle = [new("subject", Required: true, Kind: ArgumentKind.Quoted), new("style", Kind: ArgumentKind.Quoted)];
 
     [Theory]
     // Both keys there: each replaced in place.

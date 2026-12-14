@@ -497,6 +497,7 @@ public static partial class HelpSettings
         // /skills › Options
         SettingsField.AgentSkills => "Lists the skills in the prompt and gives the model load_skill and skill_editor. Off, no skill reaches the model.",
         SettingsField.SkillEditor => "Lets the model create and update skills with skill_editor during a turn. Off, it only reads them; reflection and /learn still write.",
+        SettingsField.CommandEditor => "Lets the model write your custom commands with command_editor, asking you each time. Off, it can't write them.",
         SettingsField.GlobalSkills => "Also reads the global skills every profile shares. Off, this profile sees only its own. Needs Agent skills.",
         SettingsField.GlobalCommands => "Also reads the global custom commands every profile shares. Off, this profile sees and writes only its own.",
         SettingsField.ExternalSkills => "Also reads, read-only, the skills in the .agents folder in your user folder.",

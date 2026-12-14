@@ -431,6 +431,34 @@ public partial class ChatScreenTests
         Assert.Contains(NeonSidekick.Llm.Tools.SaveMemoryTool.ToolName, before);
         Assert.DoesNotContain(NeonSidekick.Llm.Tools.SaveMemoryTool.ToolName, during);
         Assert.DoesNotContain(NeonSidekick.Llm.Tools.SkillEditorTool.ToolName, during);
+        Assert.DoesNotContain(NeonSidekick.Llm.Tools.CommandEditorTool.ToolName, during);   // 2026-12-13
+    }
+
+    /// <summary>
+    /// <c>command_editor</c> (2026-12-13) is withheld in every private conversation, whatever <c>Private learning</c> says: the learning tools come
+    /// back under it, the command tool doesn't.
+    /// </summary>
+    [Fact]
+    public async Task Private_WithholdsTheCommandEditor_EvenWithPrivateLearningOn()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.AgentSkills = true; d.PrivateLearning = true; });
+        _chat.EnqueueText("One.");
+        StepsWhenIdle(Line("/private"), Line("during"), Line("/exit"));
+
+        try
+        {
+            await RunAsync();
+        }
+        finally
+        {
+            PrivateMode.Active = false;
+            PrivateMode.HideLog = false;
+            PrivateMode.HidAtExit = false;
+        }
+
+        var during = _chat.Options[0]!.Tools!.Select(t => t.Name).ToList();
+        Assert.Contains(NeonSidekick.Llm.Tools.SkillEditorTool.ToolName, during);
+        Assert.DoesNotContain(NeonSidekick.Llm.Tools.CommandEditorTool.ToolName, during);
     }
 
     /// <summary><c>/private</c>'s two words complete (2026-11-30: on and off, the <c>/tts</c> shape); nothing after a word.</summary>

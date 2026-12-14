@@ -1,3 +1,4 @@
+using NeonSidekick.Llm.Tools;
 using Microsoft.Extensions.AI;
 using NeonSidekick.App;
 using NeonSidekick.CustomCommands;
@@ -16,6 +17,12 @@ namespace NeonSidekick.Tests;
 /// </summary>
 public sealed partial class ChatScreenTests
 {
+    /// <summary>
+    /// The fixture without <c>command_editor</c> (2026-12-13): <c>/commands</c>' list and pages keep the rows these tests count, with no
+    /// <c>🪄 New with the model…</c> row or <c>improve</c> act.
+    /// </summary>
+    private void QuietCommandsPane() => _settings.Update(d => { d.TtsOutput = false; d.ToolsDisabled = [CommandEditorTool.ToolName]; });
+
     private string WriteCustomCommand(string name, string text, bool global = false)
     {
         string root = global ? _settings.GlobalCustomCommandsDirectory : _settings.ProfileCustomCommandsDirectory;
@@ -33,7 +40,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_Typed_SendsItsFilledPrompt_UnderTheNotice()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         string path = WriteCustomCommand("review", ReviewFile);
         _chat.EnqueueText("Reviewed.");
         PushLine("/review src/x.cs bugs");
@@ -50,7 +57,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_TitlesANewSession_WithTheTypedLine()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         WriteCustomCommand("review", ReviewFile);
         _chat.EnqueueText("Reviewed.");
         PushLine("/review src/x.cs");
@@ -65,7 +72,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_ABuiltInWins_AndTheFileIsAnnouncedOnce()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         WriteCustomCommand("usage", "Tell me about usage.");
         PushLine("/usage");
         PushLine("/usage");
@@ -95,7 +102,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_ABlankExpansion_IsItsError_AndNothingIsSent()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         // "query", not "ask": /ask is built in since 2026-11-29 and would hide it.
         WriteCustomCommand("query", "---\nargument-hint: <question>\n---\n$ARGUMENTS");
         PushLine("/query");
@@ -110,7 +117,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_ABareWord_IsSentAsText()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         WriteCustomCommand("review", ReviewFile);
         _chat.EnqueueText("Sure.");
         PushLine("review");
@@ -124,7 +131,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task WithGeometry_CustomCommand_TypedWithExtraSlashes_IsOfferedFixed()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _geometry = new ScreenGeometry(() => null);
         WriteCustomCommand("review", ReviewFile);
         _chat.EnqueueText("Reviewed.");
@@ -158,7 +165,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_InALoop_SendsItsPromptEachPass()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         WriteCustomCommand("review", ReviewFile);
         _chat.EnqueueText("One.").EnqueueText("Two.");
         PushLine("/loop 2 /review a.cs");
@@ -196,7 +203,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_RewindShowsTheTypedLine_AndSaveRefusesIt()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _geometry = new ScreenGeometry(() => null);
         WriteCustomCommand("review", ReviewFile);
         _chat.EnqueueText("Reviewed.");
@@ -237,7 +244,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_HelpWithItsWord_ShowsTheCard_WithNoModelCall()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _console.Profile.Width = 400;
         string path = WriteCustomCommand("review", ReviewFile);
         PushLine("/help review");
@@ -257,7 +264,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_HelpWithASkippedFilesName_ShowsWhy()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _console.Profile.Width = 400;
         WriteCustomCommand("broken", "---\ndescription: x\n---\n");
         PushLine("/help broken");
@@ -288,7 +295,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_CommandsNew_WritesTheTemplate_AndOpensIt()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         PushLine("/commands new triage");
         PushLine("/commands new triage");
         PushLine("/exit");
@@ -305,7 +312,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_CommandsSave_ThenTyped_SendsTheSameText()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _chat.EnqueueText("First.").EnqueueText("Again.");
         PushLine("Summarize the diff in three bullets");
         PushLine("/commands save sum");
@@ -324,7 +331,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_CommandsSave_WithNothingSent_IsItsError()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         PushLine("/commands save sum");
         PushLine("/exit");
 
@@ -337,7 +344,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_ASavedPromptOfItsWord_RunsIt()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _console.Profile.Height = 40;
         _console.Profile.Width = 160;
         _geometry = new ScreenGeometry(() => null);
@@ -355,7 +362,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_APromptsM_SavesTheSavedPromptAsACommand()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _console.Profile.Height = 40;
         _console.Profile.Width = 160;
         _geometry = new ScreenGeometry(() => null);
@@ -378,7 +385,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_ThePanesUse_PutsTheWordOnTheDraft()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _console.Profile.Height = 40;
         _console.Profile.Width = 160;
         _geometry = new ScreenGeometry(() => null);
@@ -403,7 +410,7 @@ public sealed partial class ChatScreenTests
     [Fact]
     public async Task CustomCommand_ThePane_ListsCommandsAndTheNewRow()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _console.Profile.Height = 40;
         _console.Profile.Width = 160;
         _geometry = new ScreenGeometry(() => null);
@@ -481,7 +488,7 @@ public sealed partial class ChatScreenTests
 
     private void CommandsPane()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        QuietCommandsPane();
         _console.Profile.Height = 40;
         _console.Profile.Width = 160;
         _geometry = new ScreenGeometry(() => null);
@@ -524,7 +531,7 @@ public sealed partial class ChatScreenTests
     public async Task CustomCommand_ConvertToSkill_SendsTheFileToTheBin()
     {
         CommandsPane();
-        _settings.Update(d => d.FileDeletesToRecycleBin = true);
+        _settings.Update(d => { d.FileDeletesToRecycleBin = true; d.ToolsDisabled = [CommandEditorTool.ToolName]; });
         var bin = new FakeRecycleBin();
         _recycleBin = bin;
         string path = WriteCustomCommand("review", ReviewFile);
@@ -549,7 +556,7 @@ public sealed partial class ChatScreenTests
     public async Task CustomCommand_ConvertToSkill_TheProbeFindsNoBin_AsksForGood()
     {
         CommandsPane();
-        _settings.Update(d => d.FileDeletesToRecycleBin = true);
+        _settings.Update(d => { d.FileDeletesToRecycleBin = true; d.ToolsDisabled = [CommandEditorTool.ToolName]; });
         var bin = new FakeRecycleBin { ProbeAnswer = new NeonSidekick.Files.RecycleResult(NeonSidekick.Files.RecycleOutcome.NoBin) };
         _recycleBin = bin;
         string path = WriteCustomCommand("review", ReviewFile);
@@ -593,7 +600,7 @@ public sealed partial class ChatScreenTests
     public async Task CustomCommand_CloneAsSkill_WithAgentSkillsOff_WritesIt_AndSaysSo()
     {
         CommandsPane();
-        _settings.Update(d => d.AgentSkills = false);
+        _settings.Update(d => { d.AgentSkills = false; d.ToolsDisabled = [CommandEditorTool.ToolName]; });
         WriteCustomCommand("review", ReviewFile);
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
             Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
@@ -634,7 +641,7 @@ public sealed partial class ChatScreenTests
     public async Task CustomCommand_CloneAsSkill_AnExternalSkillsName_AsksForAnother()
     {
         CommandsPane();
-        _settings.Update(d => { d.AgentSkills = false; d.ExternalSkills = true; });
+        _settings.Update(d => { d.AgentSkills = false; d.ExternalSkills = true; d.ToolsDisabled = [CommandEditorTool.ToolName]; });
         string external = Path.Combine(_dir, "agents-skills", "review");
         Directory.CreateDirectory(external);
         File.WriteAllText(Path.Combine(external, NeonSidekick.Skills.SkillCatalog.FileName), "---\nname: review\ndescription: d\n---\n\nbody\n");

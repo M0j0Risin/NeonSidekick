@@ -73,7 +73,10 @@ public sealed record MenuTab(string Title, IReadOnlyList<string> Rows)
     /// </summary>
     public IReadOnlyList<MenuTab>? SubTabs { get; init; }
 
-    /// <summary>The sub-tab on show (2026-10-10), an index into <see cref="SubTabs"/>, kept while the strip moves elsewhere so coming back finds it.</summary>
+    /// <summary>
+    /// The sub-tab on show (2026-10-10), an index into <see cref="SubTabs"/>, kept while the strip moves elsewhere so the keys coming back
+    /// (Tab/Shift+Tab) find it; a click on the group's title opens its first instead (2026-12-13, the user's ask).
+    /// </summary>
     public int Sub { get; init; }
 
     /// <summary>
@@ -1587,7 +1590,8 @@ public sealed class MenuPane : INoticeSink
                         }
                         else if (at < main && page.Tabs is { Count: > 1 } strip && InfoPane.TabAt(page.Title, Titles(strip), Width, click.X, at, Badges(strip)) is int hit && hit != page.Tab)
                         {
-                            count = SwitchTab(page, strip, hit);
+                            // A click on a group's title opens its first tab (2026-12-13, the user's ask); the keys keep the group's (StepLeaf).
+                            count = SwitchTab(page, strip, hit, sub: 0);
                         }
                         else if (page.Tabs is null && page.ButtonsAt is null && page.Buttons is { Count: > 0 } buttons && InfoPane.TabAt(page.Title, Titles(buttons), Width, click.X, at) is int button)
                         {

@@ -15,7 +15,7 @@ public sealed class CommandArgumentsTests
         var read = CommandArguments.Read(["subject", "words", "style"], Hint);
 
         Assert.True(read.HintMatched);
-        Assert.Equal([new("subject", true, true), new("words", true, false), new CommandArgument("style", false, true)], read.Arguments);
+        Assert.Equal([new("subject", true, ArgumentKind.Quoted), new("words", true), new CommandArgument("style", false, ArgumentKind.Quoted)], read.Arguments);
         Assert.Equal(Hint, CommandArguments.Hint(read.Arguments));
     }
 
@@ -64,9 +64,14 @@ public sealed class CommandArgumentsTests
     {
         Assert.Equal("<x>", new CommandArgument("x", Required: true).Token);
         Assert.Equal("[x]", new CommandArgument("x").Token);
-        Assert.Equal("<\"x\">", new CommandArgument("x", Required: true, Quoted: true).Token);
-        Assert.Equal("[\"x\"]", new CommandArgument("x", Quoted: true).Token);
-        Assert.Equal([new CommandArgument("a", true, true), new CommandArgument("b")], CommandArguments.Tokens("<\"a\">   [b]"));
+        Assert.Equal("<\"x\">", new CommandArgument("x", Required: true, Kind: ArgumentKind.Quoted).Token);
+        Assert.Equal("[\"x\"]", new CommandArgument("x", Kind: ArgumentKind.Quoted).Token);
+        Assert.Equal("<#x>", new CommandArgument("x", Required: true, Kind: ArgumentKind.Numeric).Token);   // numeric (2026-12-13)
+        Assert.Equal("[#x]", new CommandArgument("x", Kind: ArgumentKind.Numeric).Token);
+        Assert.Equal([new CommandArgument("a", true, ArgumentKind.Quoted), new CommandArgument("b"), new CommandArgument("n", false, ArgumentKind.Numeric)], CommandArguments.Tokens("<\"a\">   [b] [#n]"));
+        Assert.Null(CommandArguments.Tokens("[#\"x\"]"));    // never numeric and quoted at once
+        Assert.Null(CommandArguments.Tokens("[\"#x\"]"));
+        Assert.Null(CommandArguments.Tokens("[#]"));        // a mark with no name
         Assert.Null(CommandArguments.Tokens("<\"a>"));      // an unclosed quote is no name
         Assert.Null(CommandArguments.Tokens("<a]"));        // marks that don't pair
         Assert.Null(CommandArguments.Tokens("[1st]"));      // a name never starts with a digit

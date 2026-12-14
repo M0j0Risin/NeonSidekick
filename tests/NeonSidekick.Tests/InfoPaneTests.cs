@@ -1777,6 +1777,37 @@ public class InfoPaneTests : IDisposable
         Assert.Equal(1, info.LastTab);   // a fresh show: Two on A
     }
 
+    /// <summary>
+    /// A click on a group's title (2026-12-13, the user's ask) opens its first sub-tab, not the one left on; a click on the group on show keeps
+    /// the sub-tab shown.
+    /// </summary>
+    [Fact]
+    public async Task AClickOnAGroupsTitle_OpensItsFirstSubTab_ButNotTheGroupOnShow()
+    {
+        int X(string title) => Enumerable.Range(0, 60).First(x => InfoPane.TabAt(InfoPane.Title, ["One", "Two", "Three"], x) == Array.IndexOf(["One", "Two", "Three"], title));
+
+        async Task<int> LeafAfterClicksAsync(params string[] titles)
+        {
+            _console.Profile.Width = 60;
+            var (pane, input, keys) = ClickablePane(cursorTop: 100);
+            using var _ = pane;
+            pane.Show();
+            foreach (string title in titles)
+            {
+                input.PushClick(X(title), 100);
+            }
+
+            input.Push(Keys.Escape);
+            var info = new InfoPane(pane, keys);
+            await info.ShowAsync(InfoPane.Title, GroupedTabs(), 2, CancellationToken.None);   // on B
+            return info.LastTab;
+        }
+
+        Assert.Equal(1, await LeafAfterClicksAsync("One", "Two"));     // away and back: A, the group's first
+        Assert.Equal(2, await LeafAfterClicksAsync("Two"));            // the group on show: B stays
+        Assert.Equal(3, await LeafAfterClicksAsync("Three"));          // a plain tab as before
+    }
+
     /// <summary>An ignored key (2026-11-29, the review's #45) builds nothing again; a stay rebuilds the content.</summary>
     [Fact]
     public async Task AStopsResult_Ignored_RebuildsNothing()

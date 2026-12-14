@@ -22,6 +22,12 @@ internal sealed record TurnToolInputs
     /// <summary><c>Memory mode</c> read-write (2026-10-04): false (read-only) leaves <c>save_memory</c> out of the memory group.</summary>
     public bool MemorySave { get; init; } = true;
     public IReadOnlyList<AIFunction> Skills { get; init; } = [];
+
+    /// <summary>
+    /// <c>command_editor</c> (2026-12-13, the user's idea): after the skills, under the turn's switched-off and withheld tools as every group (Command
+    /// editor off, a private conversation, plan mode); null where it is never built (headless, a bot: it needs a pane to ask on).
+    /// </summary>
+    public IReadOnlyList<AIFunction>? Commands { get; init; }
     public IReadOnlyList<AIFunction>? Web { get; init; }
     public bool WebEnabled { get; init; }
     public IReadOnlyList<AIFunction>? Files { get; init; }
@@ -241,6 +247,7 @@ internal sealed partial class ChatScreen
         // Memory mode read-only (2026-10-04, the user's ask): save_memory is never offered, whatever /tools says.
         var memoryTools = inputs.MemorySave ? inputs.Memory : inputs.Memory.Where(t => t is not SaveMemoryTool).ToList();
         var skillTools = inputs.Skills;
+        var commandTools = inputs.Commands;
         var sessionTools = inputs.Sessions;
         var askTools = inputs.Ask;
         var cameraTools = inputs.Camera;
@@ -260,13 +267,13 @@ internal sealed partial class ChatScreen
             // change stay as their list-only twins (2026-11-15, the tool-arguments review's #7, #106), and so does monitor_setup (2026-11-30).
             gitTools = ListOnlyTwins.Of(gitTools);
             monitorTools = ListOnlyTwins.Of(monitorTools);
-            disabledTools = PlanTools.Widen(disabledTools, standingTools, fileTools, imageTools, videoTools, webTools, gitTools, shellTools, obsidianTools, sqlTools, oracleTools, mysqlTools, sqliteTools, duckDbTools, postgresTools, uncTools, dockerTools, eventLogTools, networkTools, serviceTools, taskTools, directoryTools, monitorTools, comfyTools, memoryTools, skillTools, sessionTools, askTools, mcpTools, homeTools, printTools, youTubeTools, shoppingTools, neonAdvisorTools);
+            disabledTools = PlanTools.Widen(disabledTools, standingTools, fileTools, imageTools, videoTools, webTools, gitTools, shellTools, obsidianTools, sqlTools, oracleTools, mysqlTools, sqliteTools, duckDbTools, postgresTools, uncTools, dockerTools, eventLogTools, networkTools, serviceTools, taskTools, directoryTools, monitorTools, comfyTools, memoryTools, skillTools, commandTools, sessionTools, askTools, mcpTools, homeTools, printTools, youTubeTools, shoppingTools, neonAdvisorTools);
         }
 
         if (inputs.OnlyTools is { } only)
         {
             // Botchat limited tools (2026-10-04): every name not on the list joins the disabled set, the same way.
-            disabledTools = DisableAllBut(disabledTools, only.Contains, standingTools, fileTools, imageTools, videoTools, webTools, gitTools, shellTools, obsidianTools, sqlTools, oracleTools, mysqlTools, sqliteTools, duckDbTools, postgresTools, uncTools, dockerTools, eventLogTools, networkTools, serviceTools, taskTools, directoryTools, monitorTools, comfyTools, memoryTools, skillTools, sessionTools, askTools, cameraTools, screenTools, mcpTools, homeTools, printTools, youTubeTools, shoppingTools, neonAdvisorTools);
+            disabledTools = DisableAllBut(disabledTools, only.Contains, standingTools, fileTools, imageTools, videoTools, webTools, gitTools, shellTools, obsidianTools, sqlTools, oracleTools, mysqlTools, sqliteTools, duckDbTools, postgresTools, uncTools, dockerTools, eventLogTools, networkTools, serviceTools, taskTools, directoryTools, monitorTools, comfyTools, memoryTools, skillTools, commandTools, sessionTools, askTools, cameraTools, screenTools, mcpTools, homeTools, printTools, youTubeTools, shoppingTools, neonAdvisorTools);
         }
 
         if (disabledTools is { Count: > 0 })
@@ -299,6 +306,7 @@ internal sealed partial class ChatScreen
             printTools = printTools is null ? null : Without(printTools, disabledTools);
             memoryTools = Without(memoryTools, disabledTools);
             skillTools = Without(skillTools, disabledTools);
+            commandTools = commandTools is null ? null : Without(commandTools, disabledTools);
             sessionTools = sessionTools is null ? null : Without(sessionTools, disabledTools);
             askTools = askTools is null ? null : Without(askTools, disabledTools);
             cameraTools = cameraTools is null ? null : Without(cameraTools, disabledTools);
@@ -456,6 +464,7 @@ internal sealed partial class ChatScreen
             _ => tools,
         };
         tools = skillTools.Count > 0 ? [.. tools, .. skillTools] : tools;
+        tools = commandTools is { Count: > 0 } ? [.. tools, .. commandTools] : tools;   // command_editor after the skills (2026-12-13)
         // The session tool after the skills (2026-09-18): the setting Session tools, a per-group offer.
         bool sessions = inputs.SessionsEnabled && sessionTools is { Count: > 0 };
         tools = sessions ? [.. tools, .. sessionTools!] : tools;

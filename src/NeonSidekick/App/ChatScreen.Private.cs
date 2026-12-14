@@ -35,21 +35,35 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The turn's disabled set with <c>save_memory</c> and <c>skill_editor</c> added while <see cref="LearnsNow"/> is false (2026-11-25): never
-    /// <c>/tools</c>' off-by-name list, so the user's own list is unchanged and the next conversation offers them again.
+    /// <c>/tools</c>' off-by-name list, so the user's own list is unchanged and the next conversation offers them again. <c>command_editor</c>
+    /// (2026-12-13) by its own rule: in every private conversation, whatever <c>Private learning</c> says, so a private run leaves no command behind.
     /// </summary>
     private IReadOnlySet<string> PrivateWithheld(IReadOnlySet<string> disabled, AppSettingsData effective)
     {
-        if (LearnsNow(effective))
-        {
-            return disabled;
-        }
-
-        return new HashSet<string>(disabled, StringComparer.Ordinal) { Llm.Tools.SaveMemoryTool.ToolName, Llm.Tools.SkillEditorTool.ToolName };
+        var withheld = WithheldNow(effective);
+        return withheld.Count == 0 ? disabled : new HashSet<string>(disabled.Concat(withheld), StringComparer.Ordinal);
     }
 
-    /// <summary>The two learning tools while <see cref="LearnsNow"/> is false, else none: what <c>/tools</c> notes as withheld (2026-11-26).</summary>
-    private IReadOnlySet<string> WithheldNow(AppSettingsData effective) =>
-        LearnsNow(effective) ? new HashSet<string>(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal) { Llm.Tools.SaveMemoryTool.ToolName, Llm.Tools.SkillEditorTool.ToolName };
+    /// <summary>
+    /// The tools a private conversation withholds now, else none: what <c>/tools</c> notes as withheld (2026-11-26): the two learning tools while
+    /// <see cref="LearnsNow"/> is false, and <c>command_editor</c> while private at all (2026-12-13).
+    /// </summary>
+    private IReadOnlySet<string> WithheldNow(AppSettingsData effective)
+    {
+        var withheld = new HashSet<string>(StringComparer.Ordinal);
+        if (!LearnsNow(effective))
+        {
+            withheld.Add(Llm.Tools.SaveMemoryTool.ToolName);
+            withheld.Add(Llm.Tools.SkillEditorTool.ToolName);
+        }
+
+        if (_private.IsPrivate)
+        {
+            withheld.Add(Llm.Tools.CommandEditorTool.ToolName);
+        }
+
+        return withheld;
+    }
 
     /// <summary>
     /// Why the run itself starts conversations private, or <see cref="PrivateReason.None"/>: the flag, then the variable, then the setting, as

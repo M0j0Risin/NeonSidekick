@@ -124,6 +124,7 @@ public static partial class HelpSettings
         SettingsField.GlobalSkills => "Reads the global skills, the home folder's `skills` folder that every profile shares. Off, this profile sees and writes only its own skills. Needs *Agent skills*.",
         SettingsField.GlobalCommands => "Reads the global custom commands, the home folder's `commands` folder that every profile shares. Off, this profile sees and writes only its own commands, and `--global` is refused.",
         SettingsField.AgentSkills => "Lists the skills in the prompt and offers `load_skill` and `skill_editor`. Off, no skill reaches the model; the project notes follow *Project file* alone.",
+        SettingsField.CommandEditor => "Lets the model write your custom commands with `command_editor`: new ones, their body, arguments and hint, or one made from a skill. Every write asks you to keep, view or discard it; never in a private conversation. Off, the model can't write commands.",
         SettingsField.SkillEditor => "Lets the model create and update skills with `skill_editor` during a turn. Off, it only reads them; reflection and `/learn` still write, as *Reflection › Confirm mode* says.",
         SettingsField.ExternalSkills => "Also reads the skills in `%USERPROFILE%\\.agents\\skills`, read-only.",
         SettingsField.ProjectSkills => "Reads the skills in the `.agents` and `.claude` folders from the working folder up to the repo root, once you trust them.",

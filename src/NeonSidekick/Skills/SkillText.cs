@@ -202,13 +202,20 @@ public static class SkillText
 
     /// <param name="files">Whether the tool offers the file actions (2026-09-27): a reflection with <c>Reflection › Edit supporting files</c> off is told create or update alone.</param>
     /// <param name="create">Whether the tool offers create (2026-10-16): a reflection under <c>Reflection › Writes</c> <c>update-only</c> is never told it. Pinned.</param>
-    public static string BadAction(string raw, bool files = false, bool create = true) => (files, create) switch
+    public static string BadAction(string raw, bool files = false, bool create = true, bool commands = false) => (files, create) switch
     {
+        (true, true) when commands => $"Error: '{Echo(raw)}' is not an action; use {SkillEditorTool.CreateAction}, {SkillEditorTool.UpdateAction}, {SkillEditorTool.WriteFileAction}, {SkillEditorTool.EditFileAction} or {SkillEditorTool.FromCommandAction}",
         (true, true) => $"Error: '{Echo(raw)}' is not an action; use {SkillEditorTool.CreateAction}, {SkillEditorTool.UpdateAction}, {SkillEditorTool.WriteFileAction} or {SkillEditorTool.EditFileAction}",
         (false, true) => $"Error: '{Echo(raw)}' is not an action; use {SkillEditorTool.CreateAction} or {SkillEditorTool.UpdateAction}",
         (true, false) => $"Error: '{Echo(raw)}' is not an action; use {SkillEditorTool.UpdateAction}, {SkillEditorTool.WriteFileAction} or {SkillEditorTool.EditFileAction}",
         (false, false) => $"Error: '{Echo(raw)}' is not an action; use {SkillEditorTool.UpdateAction}",
     };
+
+    /// <summary><c>from_command</c> (2026-12-13) for a word that is no custom command. Pinned.</summary>
+    public static string NoSuchCommand(string name) => $"Error: /{Echo(name)} is not one of the user's custom commands";
+
+    /// <summary><c>from_command</c> for a command whose file didn't read (gone, too large, or a frontmatter that didn't read). Pinned.</summary>
+    public static string CommandUnreadable(string word, string why) => $"Error: {word} didn't read ({why}); nothing was written";
 
     /// <summary>The longest <see cref="Echo"/> keeps, in characters, the ellipsis among them.</summary>
     public const int EchoChars = 40;

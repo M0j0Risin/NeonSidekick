@@ -376,17 +376,22 @@ public static class CustomCommandText
     public const char AddArgumentKey = 'a';
     public const string NameArgumentButton = "✎ name";
     public const char NameArgumentKey = 'n';
-    public const string RequiredButton = "required";
+    public const string RequiredButton = "✱ required";
     public const char RequiredKey = 'r';
-    public const string QuotedButton = "quoted";
-    public const char QuotedKey = 'q';
+
+    /// <summary>The type button (2026-12-13: it was <c>quoted</c>, key <c>q</c>): each press steps open → numeric → quoted. Pinned.</summary>
+    public const string TypeButton = "◈ type";
+    public const char TypeKey = 't';
+
+    /// <summary>Type's second key, the quoted button's until 2026-12-13, drawn nowhere.</summary>
+    public const char TypeAltKey = 'q';
     public const string RemoveArgumentButton = "✕ remove";
     public const char RemoveArgumentKey = 'd';
     public const string SaveArgumentsButton = "💾 save";
     public const char SaveArgumentsKey = 's';
 
     /// <summary>The editor's hint (≤119 cells, the bare letters as <c>DownloadText</c>'s). Pinned.</summary>
-    public const string ArgumentsKeys = "a = add · n = name · r or Space = required · q = quoted · d = remove · s = save · Shift+↑↓ = move · Esc = back";
+    public const string ArgumentsKeys = "a = add · n = name · r or Space = required · t = type · d = remove · s = save · Shift+↑↓ = move · Esc = back";
 
     /// <summary>The editor's hint with no arguments yet. Pinned.</summary>
     public const string ArgumentsEmptyKeys = "a = add · Esc = back";
@@ -403,6 +408,7 @@ public static class CustomCommandText
     public const string RequiredWord = "required";
     public const string OptionalWord = "optional";
     public const string QuotedWord = "quoted";
+    public const string NumericWord = "numeric";
 
     /// <summary>A row the app can't use: a bad name or a repeat, its slot kept. Pinned.</summary>
     public const string NotANameRow = "not a name: rename it (letters, digits and _)";
@@ -424,6 +430,9 @@ public static class CustomCommandText
 
     /// <summary>A quoted row's band line. Pinned.</summary>
     public static string QuotedBand(string word) => "Quoted: wrap a value of several words in quotes, as " + word + " \"…\"";
+
+    /// <summary>A numeric row's band line (2026-12-13): the hint's mark only. Pinned.</summary>
+    public static string NumericBand(string word) => "Numeric: the hint asks for a number, as " + word + " 12; nothing checks it";
 
     /// <summary>A required row after an optional one (the order warning, agreed 2026-12-12; no automatic reorder). Pinned.</summary>
     public const string OrderBand = "an optional argument comes first, so this one needs that one typed too";
@@ -800,4 +809,151 @@ public static class CustomCommandText
         sb.Append(TemplateBody(name)).Append('\n');
         return sb.ToString();
     }
+
+    /// <summary>An editor refusal in words (the pane's since 2026-10-30; here since 2026-12-13, so <c>command_editor</c> says the same).</summary>
+    public static string Refusal(CustomCommandEditResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.Outcome switch
+        {
+            CustomCommandEditOutcome.BadName => BadNameError(result.Name, ""),
+            CustomCommandEditOutcome.BuiltIn => BuiltInError(result.Name),
+            CustomCommandEditOutcome.Exists => ExistsError(result.Name, result.Scope),
+            CustomCommandEditOutcome.Linked => result.LinkIsFile ? LinkedFileError(result.Path) : LinkedError(result.Name),
+            CustomCommandEditOutcome.Missing => MissingError("/" + result.Name),
+            CustomCommandEditOutcome.Blank => BlankError,
+            CustomCommandEditOutcome.TooLarge => TooLargeError,
+            CustomCommandEditOutcome.NothingToChange => UnchangedNotice,
+            CustomCommandEditOutcome.SharedFolder => SharedFolderNotice(null),
+            CustomCommandEditOutcome.GlobalOff => GlobalCommandsOff,
+            _ => FailedError(result.Detail),
+        };
+    }
+
+    // ── command_editor (2026-12-13, the user's idea and picks: the model writes custom commands, every write asking) ──────
+
+    /// <summary>An edit_body whose old text isn't in the body. Pinned.</summary>
+    public const string EditNotFound = "old_text isn't in the body: read the command and copy the text exactly";
+
+    /// <summary>An edit_body whose old text is in the body more than once. Pinned.</summary>
+    public static string EditFoundTimes(int count) =>
+        "old_text is in the body " + count.ToString(CultureInfo.InvariantCulture) + " times: give more of the text around it, or set replace_all";
+
+    /// <summary>The ask's title for each action (2026-12-13). Pinned.</summary>
+    public static string AskCreate(string word) => Glyph + " The model wants to create " + word;
+
+    public static string AskUpdate(string word) => Glyph + " The model wants to update " + word;
+
+    public static string AskArguments(string word) => Glyph + " The model wants to change the arguments of " + word;
+
+    public static string AskFromSkill(string word, string skill) => Glyph + " The model wants to make " + word + " from the skill " + skill;
+
+    /// <summary>The ask's caption when the model gave no summary: the change in a line ("a new body, 2 arguments"). Pinned.</summary>
+    public static string ChangeLine(bool body, bool description, int? arguments)
+    {
+        var parts = new List<string>();
+        if (description)
+        {
+            parts.Add("a new description");
+        }
+
+        if (body)
+        {
+            parts.Add("a new body");
+        }
+
+        if (arguments is int n)
+        {
+            parts.Add(n == 0 ? "no arguments" : n.ToString(CultureInfo.InvariantCulture) + (n == 1 ? " argument" : " arguments"));
+        }
+
+        return parts.Count == 0 ? "a change" : string.Join(", ", parts);
+    }
+
+    /// <summary>The ask's View (2026-12-13): the new file whole, the old one under it for a change. Pinned.</summary>
+    public static string AskDetail(CommandProposal proposal)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        return proposal.Before is null
+            ? proposal.After
+            : "── The new file ──\n" + proposal.After + "\n\n── As it is now ──\n" + proposal.Before;
+    }
+
+    /// <summary>The model's answer after a Discard, so it doesn't retry. Pinned.</summary>
+    public const string Discarded = "The user discarded it; nothing was written. Don't try again unless they ask.";
+
+    /// <summary>The transcript's dim lines (2026-12-13), behind the commands' glyph; each answer's first line. Pinned.</summary>
+    public static string CreatedLine(string word, CustomCommandScope scope) => "created " + word + " (" + ScopeName(scope) + ")";
+
+    public static string UpdatedLine(string word) => "updated " + word;
+
+    public static string DiscardedLine(string word) => "discarded: " + word;
+
+    /// <summary>The model's answer after a write (before the mapping report). Pinned.</summary>
+    public static string WroteAnswer(string word, CustomCommandScope scope, bool created) =>
+        (created ? "Created " : "Updated ") + word + " in " + ScopeWords(scope) + "; the user can run it now.";
+
+    /// <summary>The mapping report's three lines (2026-12-13): the body checked against the arguments. Pinned.</summary>
+    public static string MappingUnused(IReadOnlyList<string> names) =>
+        "Declared but not used in the body: " + string.Join(", ", names.Select(n => "$" + n)) + ". Use them in the body with edit_body, or remove them with set_arguments.";
+
+    public static string MappingMissing(IReadOnlyList<string> names) =>
+        "Used in the body but not declared: " + string.Join(", ", names.Select(n => "$" + n)) + ". Declare them with set_arguments, or they're sent as written.";
+
+    public static string MappingAllUsed(int arguments, int placeholders) => arguments == 0
+        ? "No arguments declared; what the user types goes to $ARGUMENTS, or an ARGUMENTS: line at the end."
+        : "All " + arguments.ToString(CultureInfo.InvariantCulture) + (arguments == 1 ? " argument is" : " arguments are") + " used in the body ("
+            + placeholders.ToString(CultureInfo.InvariantCulture) + (placeholders == 1 ? " placeholder)." : " placeholders).");
+
+    /// <summary>The tool's refusals (2026-12-13). Pinned.</summary>
+    public static string ToolBadAction(string action) =>
+        "'" + action + "' is not an action: use list, read, create, update, edit_body, set_arguments or from_skill";
+
+    public static string ToolMissingArgument(string action, string argument) => action + " needs " + argument + "; nothing was written";
+
+    public const string ToolUpdateNeedsText = "update needs description or body (or both); nothing was written";
+
+    public static string ToolNoCommand(string name) => "/" + name + " is not one of your commands: list shows the ones you can change";
+
+    public static string ToolBadScope(string scope, bool globalOn) =>
+        "'" + scope + "' is not a scope: use " + (globalOn ? "profile or global" : "profile (Global commands is off)");
+
+    public static string ToolBadArguments(string why) => "arguments: " + why + "; give a list of { name, required, type: open|numeric|quoted }";
+
+    public static string ToolNoSkill(string name) => "No skill named '" + name + "': the skills list in the system prompt names them";
+
+    public static string ToolSkillUnreadable(string name, string why) => "The skill '" + name + "' didn't read: " + why;
+
+    public const string ToolNoCommands = "No commands yet: create makes one.";
+
+    /// <summary>A read's header and a list row. Pinned.</summary>
+    public static string ToolListRow(CustomCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command.Word + (command.ArgumentHint is { Length: > 0 } hint ? " " + hint : "") + " (" + ScopeName(command.Scope) + ")"
+            + (command.Description is { Length: > 0 } d ? ": " + d : "");
+    }
+
+    /// <summary>The transcript's line for a read or a list (2026-12-13): its header alone, never the body.</summary>
+    public static string ReadLine(string word) => "read " + word;
+
+    public const string ListLine = "listed the commands";
+
+    /// <summary>
+    /// <c>/commands</c>' way in (2026-12-13): a command page's <c>improve</c> act and its prompt, and the list's row for a new command written with
+    /// the model and its prompt; each fills the input line, unsent. Pinned.
+    /// </summary>
+    public const string ImproveWord = "improve";
+
+    public const string ImproveNote = "ask the model to improve it: map its arguments, tighten the body";
+
+    public static string ImprovePrompt(string word) =>
+        "Improve my " + word + " command with command_editor: read it, map its arguments into the body, and suggest any it needs. ";
+
+    public const string NewWithModelRow = Glyph + " New with the model…";
+
+    public const string NewWithModelPrompt = "Write me a new command with command_editor: ";
+
+    /// <summary>The New with the model row's band. Pinned.</summary>
+    public const string NewWithModelFooter = "Puts a prompt on the input line for you to finish: say what the command should do, and the model writes it, asking before it saves";
 }

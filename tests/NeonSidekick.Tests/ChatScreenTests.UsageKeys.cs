@@ -28,19 +28,19 @@ public partial class ChatScreenTests
     private static string CursorOnTool(string name) => InfoPane.StopPointer + "    " + name + " ";
 
     /// <summary>From Files to the resources group in its rig: past the ten other groups (the server's own row, smaller, after it).</summary>
-    private const int ResourcesDowns = 11;
+    private const int ResourcesDowns = 12;   // the Commands group since 2026-12-13
 
-    /// <summary>From Files to the Off row (2026-11-28): past the ten other groups. Eight groups are off in this rig, each by its switch alone.</summary>
-    private const int OffDowns = 11;
+    /// <summary>From Files to the Off row (2026-11-28): past the eleven other groups (Commands since 2026-12-13). Eight groups are off in this rig, each by its switch alone.</summary>
+    private const int OffDowns = 12;   // the Commands group since 2026-12-13
 
-    /// <summary>From Files to History: past the ten other groups and the Off row (2026-11-28).</summary>
-    private const int HistoryDowns = 12;
+    /// <summary>From Files to History: past the eleven other groups and the Off row (2026-11-28).</summary>
+    private const int HistoryDowns = 13;
 
     /// <summary>The hint on Files, where the Context tab's cursor starts (2026-11-28, Item #3: the hint follows the cursor's row).</summary>
     private static readonly string FilesHint = InfoPane.StopsHint(UsageText.KeySwitch + " · " + UsageText.KeyExpand);
 
-    /// <summary>From Files to History under a reply: past the eleven groups and the Off row (the reply's tools the same).</summary>
-    private const int HistoryDownsMidTurn = 12;
+    /// <summary>From Files to History under a reply: past the twelve groups and the Off row (the reply's tools the same).</summary>
+    private const int HistoryDownsMidTurn = 13;
 
     private void UsagePane()
     {
@@ -323,7 +323,7 @@ public partial class ChatScreenTests
         Assert.True(sawOn);
         Assert.False(_settings.Current.ImageTools);
         Assert.Contains("8 groups", output, StringComparison.Ordinal);   // Off's count while Image is on (7 until Hugging Face's group, off by default, 2026-12-05)
-        Assert.Contains("in 12 groups", output, StringComparison.Ordinal);
+        Assert.Contains("in 13 groups", output, StringComparison.Ordinal);   // Commands since 2026-12-13
     }
 
     /// <summary>
@@ -363,7 +363,7 @@ public partial class ChatScreenTests
     {
         UsagePane();
         PushLine("/usage");
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 11; i++)
         {
             _console.Input.PushKey(Keys.Down);   // Help, the smallest group: one tool
         }
@@ -459,7 +459,7 @@ public partial class ChatScreenTests
         _mcpServers.ReadOnly("pipe", "echo", "fail");
         McpServer();
         PushLine("/usage");
-        for (int i = 0; i < 11; i++)
+        for (int i = 0; i < 12; i++)
         {
             _console.Input.PushKey(Keys.Down);   // the server's row
         }
@@ -698,7 +698,7 @@ public partial class ChatScreenTests
         _mcpServers.ReadOnly("pipe", "echo", "fail");
         McpServer();
         PushLine("/usage");
-        for (int i = 0; i < 11; i++)
+        for (int i = 0; i < 12; i++)
         {
             _console.Input.PushKey(Keys.Down);   // from Files past the ten other groups onto the server's
         }
@@ -735,7 +735,7 @@ public partial class ChatScreenTests
             }
         };
         PushLine("/usage");
-        for (int i = 0; i < 11; i++)
+        for (int i = 0; i < 12; i++)
         {
             _console.Input.PushKey(Keys.Down);
         }
@@ -851,7 +851,7 @@ public partial class ChatScreenTests
         _mcpServers.ReadOnly("pipe", "echo", "fail");
         McpServer();
         PushLine("/usage");
-        for (int i = 0; i < 11; i++)
+        for (int i = 0; i < 12; i++)
         {
             _console.Input.PushKey(Keys.Down);
         }
@@ -902,7 +902,7 @@ public partial class ChatScreenTests
         MidTurnHeldFixture(async ct =>
         {
             Scripted().Push(Keys.CtrlU);
-            Scripted().Push([.. Enumerable.Repeat(Keys.Down, 11), Keys.Char(' '), Keys.Escape]);
+            Scripted().Push([.. Enumerable.Repeat(Keys.Down, OffDowns), Keys.Char(' '), Keys.Escape]);
             await UntilAsync(() => Scripted().Queued == 0, ct);
         });
 

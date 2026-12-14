@@ -1482,9 +1482,16 @@ public enum SettingsField
 
     /// <summary>
     /// A picker: the profile a reflection runs on (<see cref="Settings.AppSettingsData.ReflectionProfile"/>, 2026-12-11, the user's ask), this profile
-    /// or another, avatars first. <c>/skills</c> › Reflection under Where it runs; no reconnect (read at each reflection). Last in the enum, as every newcomer.
+    /// or another, avatars first. <c>/skills</c> › Reflection under Where it runs; no reconnect (read at each reflection).
     /// </summary>
     ReflectionProfile,
+
+    /// <summary>
+    /// A toggle over <see cref="Settings.AppSettingsData.ToolsDisabled"/> (2026-12-13, the user's pick: <c>command_editor</c>, on by default), the
+    /// <see cref="SkillEditor"/> row's twin under it: on while <c>command_editor</c> isn't switched off there; no property of its own. Unlike Skill
+    /// editor it doesn't need Agent skills. Last in the enum, as every newcomer.
+    /// </summary>
+    CommandEditor,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -2204,7 +2211,7 @@ internal sealed partial class SettingsMenu
         // Skills (2026-11-30, the user's pick: who writes skills, all here): on Core between Timers and Sessions, Agent skills off /skills' Options tab
         // and the Skill editor switch (skill_editor in ToolsDisabled) under one Skills heading since 2026-12-02 (the user's ask), when Reflection
         // auto-run went back to /skills' Reflection tab.
-        [SettingsField.AgentSkills, SettingsField.SkillEditor],
+        [SettingsField.AgentSkills, SettingsField.SkillEditor, SettingsField.CommandEditor],
         // Hugging Face (2026-12-05, the user's ask): on Apps after Obsidian, the tools' switch and the key /hf and the tools send.
         [SettingsField.HuggingFaceTools, SettingsField.HuggingFaceApiKey],
     ];
@@ -2833,7 +2840,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.TranscriptCommandOutput or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingCards
             or SettingsField.WebTools or SettingsField.TtsVoicePreview or SettingsField.FileTools or SettingsField.AskUser or SettingsField.AskRepeatGuard
             or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.GlobalCommands or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
-            or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor
+            or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor or SettingsField.CommandEditor
             or SettingsField.HideExitAutocomplete or SettingsField.EmojiPicker or SettingsField.ClearButton or SettingsField.MidiInput or SettingsField.CommandTypoIntercept or SettingsField.KeepMessageHistory or SettingsField.ShowHeader or SettingsField.ShowWorkingDirectory or SettingsField.ThemedExternalWindows or SettingsField.ThemedBackground or SettingsField.GradientRules or SettingsField.ReplyFooter or SettingsField.WebFooter or SettingsField.CheckForUpdatesAtStart
             or SettingsField.SessionLogging or SettingsField.SessionTool or SettingsField.SessionSaveThinking or SettingsField.PrivateAtStart or SettingsField.PrivateLearning
             or SettingsField.ToolsDollarMention or SettingsField.ShowFileDiffs or SettingsField.ReflectionIncludesSessions or SettingsField.ReflectionYieldsToTurns or SettingsField.ReflectionEditsSupportingFiles or SettingsField.McpServers or SettingsField.GitLibTools
@@ -3161,6 +3168,7 @@ internal sealed partial class SettingsMenu
         SettingsField.TimerLoopPriority => "Loop priority",   // "Timer loop priority" until 2026-12-12 (the user's ask)
         SettingsField.MonitorProfileSetup => "Profile monitor setup",
         SettingsField.SkillEditor => "Skill editor",
+        SettingsField.CommandEditor => "Command editor",
         SettingsField.FileDeletesToRecycleBin => "Delete to " + Files.FileText.RecycleBinName,   // "File deletes to …" until 2026-12-12 (the user's ask)
         SettingsField.FileCheckpoints => "Checkpoints",   // "File checkpoints" until 2026-12-12 (the user's ask)
         SettingsField.FileCheckpointKeepDays => "Checkpoints keep (days)",   // "File checkpoints keep (days)" until 2026-12-12 (the user's ask)
@@ -3614,6 +3622,7 @@ internal sealed partial class SettingsMenu
             // The setup's name, or none; never the setups list (a value that moved with it would mark none changed, and R would wipe the setups).
             SettingsField.MonitorProfileSetup => string.IsNullOrWhiteSpace(data.MonitorProfileSetup) ? Monitors.MonitorCommand.NoneWord : data.MonitorProfileSetup.Trim(),
             SettingsField.SkillEditor => OnOff(IsOn(SettingsField.SkillEditor, data)),
+            SettingsField.CommandEditor => OnOff(IsOn(SettingsField.CommandEditor, data)),
             SettingsField.FileDeletesToRecycleBin => OnOff(data.FileDeletesToRecycleBin),
             SettingsField.FileCheckpoints => OnOff(data.FileCheckpoints),
             SettingsField.FileCheckpointKeepDays => Days(data.FileCheckpointKeepDays),
@@ -5542,6 +5551,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedGpuLayers => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.GpuLayersNote(saved.EmbeddedGpuLayers, (Effective?.Invoke() ?? saved).EmbeddedVramOnly, EmbeddedLlm?.Running?.Layers),
         SettingsField.MonitorProfileSetup when (Effective?.Invoke().MonitorSetups ?? saved.MonitorSetups) is not { Count: > 0 } => Monitors.MonitorText.SaveOneNote,
         SettingsField.SkillEditor or SettingsField.ReflectionAutoLearn => SkillsText.WhoWritesNote(field, Effective?.Invoke() ?? saved, HoldsLearningBack?.Invoke() == true),
+        SettingsField.CommandEditor => SkillsText.CommandEditorNote(Effective?.Invoke() ?? saved),   // 2026-12-13
         SettingsField.ReflectionProfile or SettingsField.ReflectionReasoning or SettingsField.ReflectionYieldsToTurns => ReflectionProfileNote(field, saved),   // 2026-12-11
         _ => null,
     };
@@ -10163,6 +10173,7 @@ internal sealed partial class SettingsMenu
             SettingsField.PrivateLearning => data.PrivateLearning,
             SettingsField.SessionTool => data.SessionTool,
             SettingsField.SkillEditor => data.ToolsDisabled?.Contains(Llm.Tools.SkillEditorTool.ToolName, StringComparer.Ordinal) != true,   // 2026-11-30
+            SettingsField.CommandEditor => data.ToolsDisabled?.Contains(Llm.Tools.CommandEditorTool.ToolName, StringComparer.Ordinal) != true,   // 2026-12-13
             SettingsField.ShellPreferNative => data.ShellPreferNative,
             SettingsField.ShellIsolation => data.ShellIsolation,
             _ => false,
@@ -10323,6 +10334,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.PrivateLearning: data.PrivateLearning = on; break;
             case SettingsField.SessionTool: data.SessionTool = on; break;
             case SettingsField.SkillEditor: data.ToolsDisabled = ToolsText.SetOff(data.ToolsDisabled ?? [], Llm.Tools.SkillEditorTool.ToolName, !on); break;   // sets, never flips (2026-11-30)
+            case SettingsField.CommandEditor: data.ToolsDisabled = ToolsText.SetOff(data.ToolsDisabled ?? [], Llm.Tools.CommandEditorTool.ToolName, !on); break;   // 2026-12-13
             case SettingsField.ShellPreferNative: data.ShellPreferNative = on; break;
             case SettingsField.ShellIsolation: data.ShellIsolation = on; break;
         }
@@ -10495,6 +10507,7 @@ internal sealed partial class SettingsMenu
         SettingsField.PrivateLearning => on ? "a private conversation may learn skills and save memories" : "a private conversation learns nothing and saves no memory",
         SettingsField.SessionTool => on ? "the model can search, list and read this profile's earlier sessions" : "the model never sees an earlier session",
         SettingsField.SkillEditor => on ? "the model may create and update skills during a turn" : "the model reads skills only; reflection and /learn still write",
+        SettingsField.CommandEditor => on ? "the model writes commands, asking each time" : "the model can't write commands",
         SettingsField.ShellPreferNative => on ? "a command a native tool covers is sent back to that tool first" : "the shell runs whatever it is given",
         SettingsField.ShellIsolation => on ? "shell commands run isolated in the working folder" : "shell commands run with your own rights",
         _ => "",

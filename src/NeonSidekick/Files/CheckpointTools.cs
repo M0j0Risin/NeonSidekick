@@ -54,6 +54,7 @@ public static class CheckpointTools
         ["sql_execute"] = UntrackedKind.Database,
         ["mysql_execute"] = UntrackedKind.Database,
         ["skill_editor"] = UntrackedKind.Skill,
+        ["command_editor"] = UntrackedKind.Command,   // 2026-12-13: a command file in the home, as a skill's
         ["set_splash_image"] = UntrackedKind.Splash,
     };
 
@@ -102,5 +103,8 @@ public enum UntrackedKind
     Database,
     Skill,
     Splash,
+
+    /// <summary><c>command_editor</c> (2026-12-13): the user's custom command files.</summary>
+    Command,
     Mcp,
 }

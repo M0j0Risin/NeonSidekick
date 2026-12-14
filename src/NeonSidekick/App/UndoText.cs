@@ -188,6 +188,7 @@ public static class UndoText
         UntrackedKind.Database => "database tools",
         UntrackedKind.Skill => "skill_editor",
         UntrackedKind.Splash => "set_splash_image",
+        UntrackedKind.Command => "command_editor",
         _ => "MCP tools",
     };
 

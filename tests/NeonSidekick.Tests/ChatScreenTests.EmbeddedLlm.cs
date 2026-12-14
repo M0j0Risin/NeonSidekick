@@ -354,6 +354,76 @@ public partial class ChatScreenTests
         Assert.Empty(embedded.Starts);
     }
 
+    /// <summary>Lays <paramref name="alias"/> over the embedded catalog's <paramref name="id"/> as the model page saves one; disposing puts the choices back.</summary>
+    private Restores WithAlias(string id, string alias)
+    {
+        var before = EmbeddedModelCatalog.BuildChoices;
+        string models = Path.Combine(_dir, "alias-models");
+        EmbeddedBuildChoices.SetAlias(models, id, alias);
+        EmbeddedModelCatalog.SetBuildChoices(EmbeddedBuildChoices.Read(models));
+        return new Restores(() => EmbeddedModelCatalog.SetBuildChoices(before));
+    }
+
+    private sealed class Restores(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+
+    /// <summary>
+    /// An embedded model's alias names it on the status bar, the reply's footer and /usage' Context line (2026-12-13, the user's ask),
+    /// as an id: "Tiny Gemma" → tiny-gemma.
+    /// </summary>
+    [Fact]
+    public async Task AnEmbeddedModelsAlias_NamesItOnTheBars_TheFooter_AndUsage()
+    {
+        using var _ = WithAlias("gemma-4-e2b", "Tiny Gemma");
+        _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = "embedded"; d.LlmModel = "gemma-4-e2b"; d.ReplyFooter = true; d.MenuMaxHeight = "full"; d.StatusBarRight = [StatusBarItems.Model]; });
+        _console.Profile.Height = 80;
+        _console.Profile.Width = 240;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
+        ReplyWithUsage();
+        StepsWhenIdle(Line("hi"), Line("/usage"), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.FooterSeparator + "tiny-gemma", output);                                      // the footer
+        Assert.Contains("\n" + new string(' ', SystemPromptSummary.BodyIndent) + "tiny-gemma · ", output);     // /usage' Context line
+        Assert.Matches(@" {20}tiny-gemma \S", output);                                                           // the status bar, its mark after
+        Assert.DoesNotContain(" gemma-4-e2b", output);
+    }
+
+    /// <summary>With the alias cleared, the catalog id is back (2026-12-13).</summary>
+    [Fact]
+    public async Task AnEmbeddedModel_WithNoAlias_KeepsItsId()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = "embedded"; d.LlmModel = "gemma-4-e2b"; d.ReplyFooter = true; d.StatusBarRight = [StatusBarItems.Model]; });
+        UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
+        ReplyWithUsage();
+        LinesWhenIdle("hi", "/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.FooterSeparator + "gemma-4-e2b", output);
+        Assert.DoesNotContain("tiny-gemma", output);
+    }
+
+    /// <summary>A self-hosted server's model is never looked up in the embedded catalog (2026-12-13): an id that matches one keeps its own name.</summary>
+    [Fact]
+    public async Task ASelfHostedModel_ThatMatchesACatalogId_KeepsItsOwnName()
+    {
+        using var _ = WithAlias("gemma-4-e2b", "Tiny Gemma");
+        _http.Map("http://127.0.0.1:1234/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("gemma-4-e2b"));
+        _settings.Update(d => { d.TtsOutput = false; d.LlmModel = "gemma-4-e2b"; d.ReplyFooter = true; d.StatusBarRight = [StatusBarItems.Model]; });
+        ReplyWithUsage();
+        LinesWhenIdle("hi", "/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.FooterSeparator + "gemma-4-e2b", output);
+        Assert.DoesNotContain("tiny-gemma", output);
+    }
+
     [Fact]
     public async Task Startup_OnAnEmbeddedUrl_StartsTheSavedModel()
     {

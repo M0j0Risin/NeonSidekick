@@ -195,6 +195,13 @@ public static class PrivateText
     /// <summary><c>/tools</c>' reason for the two tools left out (its rows' note, and Enter on one, which doesn't flip it).</summary>
     public const string ToolsNote = "not offered in a private conversation (Private learning is off)";
 
+    /// <summary><c>command_editor</c>'s note while private (2026-12-13): withheld whatever <c>Private learning</c> says, so that isn't its reason. Pinned.</summary>
+    public const string CommandToolsNote = "not offered in a private conversation";
+
+    /// <summary>The withheld note for <paramref name="tool"/>: <see cref="CommandToolsNote"/> for <c>command_editor</c>, else <see cref="ToolsNote"/>.</summary>
+    public static string WithheldNote(string tool) =>
+        string.Equals(tool, Llm.Tools.CommandEditorTool.ToolName, StringComparison.Ordinal) ? CommandToolsNote : ToolsNote;
+
     /// <summary><c>/usage</c> › Models while private (the glyph since 2026-11-30, the user's ask).</summary>
     public const string UsageNote = Glyph + " Private turns aren't counted here.";
 

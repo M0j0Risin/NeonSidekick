@@ -729,8 +729,9 @@ public class MenuPaneTests : IDisposable
 
     /// <summary>"Settings │ One · Group · Three ", the second strip at row 101: X at columns 12–14, the dot 15, Y 16–18.</summary>
     [Fact]
-    public async Task AClickOnASubTabsTitle_SwitchesToIt_AndOnTheGroupsTitle_ComesBackToIt()
+    public async Task AClickOnASubTabsTitle_SwitchesToIt_AndOnTheGroupsTitle_OpensItsFirst()
     {
+        // 2026-12-13, the user's ask: back on a group by a click, its first tab shows, not the one left on.
         var (pane, input, keys) = ClickablePane(cursorTop: 100);
         using var _ = pane;
         pane.Show();
@@ -738,13 +739,32 @@ public class MenuPaneTests : IDisposable
         input.PushClick(18, 100);                        // Group: X
         input.PushClick(11, 101);                        // the hook: nothing
         input.PushClick(17, 101);                        // Y
+        input.PushClick(18, 100);                        // Group, the one on show: Y stays
         input.PushClick(12, 100);                        // One
-        input.PushClick(18, 100);                        // Group: Y kept
+        input.PushClick(18, 100);                        // Group: X, its first
+        input.Push(Keys.Enter);
+
+        Assert.Equal(new MenuPick(1, 0, Sub: 0), await menu.PickAsync(Grouped(), 0, CancellationToken.None));
+        Assert.Equal([0, 0, 0], menu.ShownSubs);
+        Assert.Contains("\n" + SubStrip + "\n \n▸ y1\n", Output);
+        menu.Close();
+    }
+
+    [Fact]
+    public async Task AfterAClickOnASubTab_TabAwayAndBack_KeepsIt()
+    {
+        // The keys keep the group's tab (2026-12-13: the user is happy with them); only a click on the group's title resets it.
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var menu = new MenuPane(pane, keys);
+        input.PushClick(18, 100);                        // Group: X
+        input.PushClick(17, 101);                        // Y
+        input.Push(Keys.ShiftTab);                       // One
+        input.Push(Keys.Tab);                            // Group: Y kept
         input.Push(Keys.Enter);
 
         Assert.Equal(new MenuPick(1, 0, Sub: 1), await menu.PickAsync(Grouped(), 0, CancellationToken.None));
-        Assert.Contains("\n" + SubStrip + "\n \n▸ x1\n", Output);
-        Assert.Contains("\n" + SubStrip + "\n \n▸ y1\n", Output);
         menu.Close();
     }
 

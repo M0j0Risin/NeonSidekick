@@ -194,23 +194,8 @@ internal sealed partial class ChatScreen
             }, withdrawn, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             try
             {
-                while (!ask.Answer.Task.IsCompleted)
-                {
-                    var page = new MenuPage(LearnAskTitle(ask.Proposal), LearnAskRows, LearnAskKeys) { Caption = LearnAskCaption(ask.Proposal) };
-                    // One visit for the whole ask (2026-10-14, the user's ask): the pane stays open between the question and View, so
-                    // the details open over it and give it back at its own height on ESC (ScreenPane.RestoreOverlay), where
-                    // ChooseAsync closed it at each answer and both jumped. The finally below closes it.
-                    int? picked = (await _menuPane.PickAsync(page, 0, withdrawn.Token).ConfigureAwait(false))?.Row;
-                    if (picked == 1)
-                    {
-                        string detail = LearnAskDetail(ask.Proposal);
-                        await _info.ShowAsync(LearnAskTitle(ask.Proposal), [new InfoTab(LearnAskRows[1], () => new Spectre.Console.Text(detail))], 0, withdrawn.Token).ConfigureAwait(false);
-                        continue;
-                    }
-
-                    keep = picked == 0;
-                    break;
-                }
+                // The one Keep · View · Discard pane (2026-12-13: shared with command_editor's ask), which closes itself on the way out.
+                keep = await KeepViewDiscardAsync(LearnAskTitle(ask.Proposal), LearnAskCaption(ask.Proposal), LearnAskDetail(ask.Proposal), withdrawn.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -218,7 +203,6 @@ internal sealed partial class ChatScreen
             }
             finally
             {
-                _menuPane.Close();
                 // The pane's answer counts only when its claim wins (2026-10-14): the page may have answered first, its answer then set
                 // by its own continuation.
                 if (ask.Web is not { } web || web.TryClaim(WebUi.AskSource.Pc) || web.Winner == WebUi.AskSource.Pc)

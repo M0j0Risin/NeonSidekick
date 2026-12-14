@@ -1626,7 +1626,7 @@ public class ConversationCompactorTests
         Assert.Equal("[… 140,000 characters cut here to fit the context window; this call was cut before, so don't call it again: use what you have, or a narrower call]", TurnText.CutAgainMarker(140_000));
         Assert.True(ConversationCompactor.HoldsCutMark(TurnText.CutAgainMarker(3)));
         Assert.Equal(
-            "Error: content holds a tool result that was cut to fit the context window, not the whole text; change just the part you need with a patch (patch_file, unc_patch, skill_editor's edit_file), or read the whole text again before writing it whole",
+            "Error: content holds a tool result that was cut to fit the context window, not the whole text; change just the part you need with a patch (patch_file, unc_patch, skill_editor's edit_file, command_editor's edit_body), or read the whole text again before writing it whole",
             NeonSidekick.App.CompactionText.CutResultSentResult("content"));
     }
 

@@ -448,7 +448,7 @@ internal sealed partial class SettingsMenu
     {
         var current = _settings.Current;
         // Skill editor is a row over ToolsDisabled (2026-11-30): its default is skill_editor off that list, the other switched-off tools kept.
-        if (field == SettingsField.SkillEditor)
+        if (field is SettingsField.SkillEditor or SettingsField.CommandEditor)
         {
             if (IsOn(field, current))
             {

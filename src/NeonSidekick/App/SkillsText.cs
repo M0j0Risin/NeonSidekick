@@ -126,6 +126,21 @@ public static class SkillsText
             : null;
     }
 
+    /// <summary>
+    /// <c>Command editor</c>'s note (2026-12-13): off with Offer tools, else who writes commands. A private conversation never offers it (its own
+    /// rule, <c>/tools</c>' row says so); Agent skills doesn't touch it.
+    /// </summary>
+    public static string CommandEditorNote(Settings.AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        if (!effective.LlmOfferTools)
+        {
+            return "off with Model › Offer tools";
+        }
+
+        return SettingsMenu.IsOn(SettingsField.CommandEditor, effective) ? "the model writes commands, asking each time" : "the model can't write commands";
+    }
+
     public const string NoneLine = "(no skills installed: add a folder with a SKILL.md under one of the roots, or ask the model to write one)";
 
     // ── A new skill (2026-11-30, Item #27, the user's ask: a way to add one from the pane, and /skills new) ─────────────────────────────

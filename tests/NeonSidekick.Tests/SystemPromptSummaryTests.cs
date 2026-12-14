@@ -696,9 +696,11 @@ public class SystemPromptSummaryTests : IDisposable
         var catalog = new SkillCatalog(() => new SkillRoots(Path.Combine(_dir, "p"), Path.Combine(_dir, "g"), Path.Combine(_dir, "x")));
         var skills = ChatScreen.SkillTools(catalog, () => catalog.Roots, () => false);
 
-        var groups = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, web: web, questions: questions, skills: skills, help: ChatScreen.HelpTools());
+        var commands = new AIFunction[] { new CommandEditorTool(() => NeonSidekick.CustomCommands.CustomCommandRoots.None, () => NeonSidekick.CustomCommands.CustomCommandScan.Empty, (_, _) => Task.FromResult(false)) };
 
-        Assert.Equal(["Clock", "Files", NeonSidekick.Help.HelpText.GroupTitle, "Memory", "Questions", "Skills", "Timers", "Web"], groups.Select(g => g.Label));
+        var groups = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, web: web, questions: questions, skills: skills, help: ChatScreen.HelpTools(), commands: commands);
+
+        Assert.Equal(["Clock", SystemPromptSummary.CommandsGroup, "Files", NeonSidekick.Help.HelpText.GroupTitle, "Memory", "Questions", "Skills", "Timers", "Web"], groups.Select(g => g.Label));   // Commands since 2026-12-13
         Assert.Equal(groups.Select(g => g.Label).Order(StringComparer.OrdinalIgnoreCase), groups.Select(g => g.Label));
     }
 
@@ -792,6 +794,16 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.False(G(withheld, "Skills").Offers(SkillEditorTool.ToolName));
         Assert.True(G(withheld, "Skills").Offers(LoadSkillTool.ToolName));
         Assert.Equal(PrivateText.ToolsNote, G(withheld, "Skills").ToolNotes[SkillEditorTool.ToolName]);
+        // command_editor's own private note (2026-12-13): withheld whatever Private learning says, so that's not its reason.
+        var commandTools = new AIFunction[] { new CommandEditorTool(() => NeonSidekick.CustomCommands.CustomCommandRoots.None, () => NeonSidekick.CustomCommands.CustomCommandScan.Empty, (_, _) => Task.FromResult(false)) };
+        var commandsWithheld = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, commands: commandTools,
+            withheld: new HashSet<string>(StringComparer.Ordinal) { CommandEditorTool.ToolName });
+        Assert.Equal(PrivateText.CommandToolsNote, G(commandsWithheld, SystemPromptSummary.CommandsGroup).ToolNotes[CommandEditorTool.ToolName]);
+        Assert.Equal(PrivateText.CommandToolsNote, PrivateText.WithheldNote(CommandEditorTool.ToolName));
+        Assert.Equal(PrivateText.ToolsNote, PrivateText.WithheldNote(SkillEditorTool.ToolName));
+        var commandsOff = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, commands: commandTools,
+            disabled: new HashSet<string>(StringComparer.Ordinal) { CommandEditorTool.ToolName });
+        Assert.Contains(SystemPromptSummary.CommandEditorOffSuffix, G(commandsOff, SystemPromptSummary.CommandsGroup).ToolNotes[CommandEditorTool.ToolName]);
         var skillsOff = SystemPromptSummary.ToolGroups(clock, timers, files, memory, memoryEnabled: true, toolsEnabled: true, web, webEnabled: true, filesEnabled: true, questions, askEnabled: true, paneOn: true, skills, skillsEnabled: false);
         Assert.Equal("Skills (2) — not offered: agent skills is off", G(skillsOff, "Skills").Title);
         Assert.False(G(skillsOff, "Skills").Offered);

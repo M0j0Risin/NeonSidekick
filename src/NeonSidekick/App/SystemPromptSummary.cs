@@ -517,6 +517,12 @@ public static partial class SystemPromptSummary
     /// <summary><c>skill_editor</c>'s note while it is switched off (2026-11-30): the row that switches it, not the generic suffix.</summary>
     public const string SkillEditorOffSuffix = "Skill editor is off on /tools › Core › Skills";
 
+    /// <summary><c>command_editor</c> switched off (2026-12-13): its row on Core › Skills, under Skill editor's. Pinned.</summary>
+    public const string CommandEditorOffSuffix = "Command editor is off on /tools › Core › Skills";
+
+    /// <summary><c>command_editor</c>'s group (2026-12-13), sorted between Clock and Files.</summary>
+    public const string CommandsGroup = "Commands";
+
     /// <summary>The note on an MCP tool switched off by name on <c>/mcp</c>' Tools tab (2026-09-20). Pinned.</summary>
     public const string McpDisabledSuffix = "switched off in /mcp";
 
@@ -1005,7 +1011,8 @@ public static partial class SystemPromptSummary
         IReadOnlyDictionary<string, string>? homeNotes = null,
         IReadOnlySet<string>? withheld = null,
         IReadOnlyList<AIFunction>? huggingFace = null,
-        bool huggingFaceEnabled = false)
+        bool huggingFaceEnabled = false,
+        IReadOnlyList<AIFunction>? commands = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(timers);
@@ -1243,6 +1250,17 @@ public static partial class SystemPromptSummary
             groups.Add(Group("Skills", skills, skillsNote, skillsEnabled && toolsEnabled, SettingsField.AgentSkills, disabled, notes));
         }
 
+        if (commands is not null)
+        {
+            // command_editor (2026-12-13, the user's idea): a group of its own, Commands, offered while the tools are and a pane can ask; it doesn't
+            // need Agent skills. Switched off (Command editor, a ToolsDisabled row as Skill editor) it names its row.
+            string commandsNote = !paneOn ? NotOffered(NoPaneSuffix) : standing;
+            var notes = disabled?.Contains(CommandEditorTool.ToolName) == true && commands.Any(t => t.Name == CommandEditorTool.ToolName)
+                ? new Dictionary<string, string>(StringComparer.Ordinal) { [CommandEditorTool.ToolName] = NotOffered(CommandEditorOffSuffix) }
+                : null;
+            groups.Add(Group(CommandsGroup, commands, commandsNote, paneOn && toolsEnabled, SettingsField.CommandEditor, disabled, notes));
+        }
+
         if (sessions is not null)
         {
             // The session tool (2026-09-18): after the skills, offered while the setting Session tools says so.
@@ -1289,7 +1307,7 @@ public static partial class SystemPromptSummary
         var notes = new Dictionary<string, string>(group.ToolNotes, StringComparer.Ordinal);
         foreach (var tool in group.Tools.Where(t => withheld.Contains(t.Name)))
         {
-            notes[tool.Name] = PrivateText.ToolsNote;
+            notes[tool.Name] = PrivateText.WithheldNote(tool.Name);
         }
 
         return group with { ToolNotes = notes };

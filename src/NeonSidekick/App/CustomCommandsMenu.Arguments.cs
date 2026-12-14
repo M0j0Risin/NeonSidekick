@@ -6,33 +6,48 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// The argument editor (2026-12-12, the user's ask: edit a custom command's arguments from the TUI; the mockups agreed that day, the
-/// <see cref="BrowserLinksMenu"/> shape): one list of the file's declared arguments, each a name, required or optional and quoted or not, with
-/// buttons to add, rename, mark, remove and save. Save writes both frontmatter keys so they always match (<see cref="CustomCommandEditor.SetArguments"/>),
+/// <see cref="BrowserLinksMenu"/> shape): one list of the file's declared arguments, each a name, required or optional and of a type (open, numeric
+/// or quoted, 2026-12-13), with buttons to add, rename, mark, type, remove and save. Save writes both frontmatter keys so they always match (<see cref="CustomCommandEditor.SetArguments"/>),
 /// the body never touched; the band says how often the body uses each name. Nothing is written until save, and Esc with changes asks the app's
 /// unsaved-changes question.
 /// </summary>
 internal sealed partial class CustomCommandsMenu
 {
-    /// <summary>The editor's buttons in the order drawn: add, name, required, quoted, remove, save. Each answers its bare letter (no filter). Pinned.</summary>
+    /// <summary>
+    /// The editor's buttons in the order drawn: add, name, required, type, remove, save; then type's second key, <c>q</c> (2026-12-13: the quoted
+    /// button's key until then, kept so the habit works), drawn nowhere and last, so a click's index is the drawn one's. Each answers its bare
+    /// letter (no filter). Pinned.
+    /// </summary>
     public static readonly IReadOnlyList<MenuButton> ArgumentButtons =
     [
         new(CustomCommandText.AddArgumentButton, CustomCommandText.AddArgumentKey),
         new(CustomCommandText.NameArgumentButton, CustomCommandText.NameArgumentKey),
         new(CustomCommandText.RequiredButton, CustomCommandText.RequiredKey),
-        new(CustomCommandText.QuotedButton, CustomCommandText.QuotedKey),
+        new(CustomCommandText.TypeButton, CustomCommandText.TypeKey),
         new(CustomCommandText.RemoveArgumentButton, CustomCommandText.RemoveArgumentKey),
         new(CustomCommandText.SaveArgumentsButton, CustomCommandText.SaveArgumentsKey),
+        new MenuButton(CustomCommandText.TypeButton, CustomCommandText.TypeAltKey) { Hidden = true },
     ];
 
     private const int AddArgument = 0;
     private const int NameArgument = 1;
     private const int RequiredArgument = 2;
-    private const int QuotedArgument = 3;
+    private const int TypeArgument = 3;
     private const int RemoveArgument = 4;
     private const int SaveArguments = 5;
+    private const int TypeArgumentAlt = 6;
+
+    /// <summary>The type after <paramref name="kind"/> as <c>t</c> steps it (2026-12-13): open → numeric → quoted → open.</summary>
+    public static ArgumentKind NextKind(ArgumentKind kind) => kind switch
+    {
+        ArgumentKind.Open => ArgumentKind.Numeric,
+        ArgumentKind.Numeric => ArgumentKind.Quoted,
+        _ => ArgumentKind.Open,
+    };
 
     /// <summary>
-    /// The editor's rows (2026-12-12): number, name, its hint token, required or optional and quoted, the columns lined up; a name the app can't
+    /// The editor's rows (2026-12-12): number, name, its hint token, required or optional and the type (numeric or quoted; nothing for open), the
+    /// columns lined up; a name the app can't
     /// use marked <c>⚠</c> with what to do. Escaped markup. Pure.
     /// </summary>
     public static IReadOnlyList<string> ArgumentRows(IReadOnlyList<CommandArgument> arguments)
@@ -49,14 +64,19 @@ internal sealed partial class CustomCommandsMenu
                 return Markup.Escape(number + "  ⚠ " + a.Name + "  ") + Theme.DimMarkup(CustomCommandText.NotANameRow);
             }
 
-            string flags = (a.Required ? CustomCommandText.RequiredWord : CustomCommandText.OptionalWord) + (a.Quoted ? " · " + CustomCommandText.QuotedWord : "");
+            string flags = (a.Required ? CustomCommandText.RequiredWord : CustomCommandText.OptionalWord) + (a.Kind switch
+            {
+                ArgumentKind.Quoted => " · " + CustomCommandText.QuotedWord,
+                ArgumentKind.Numeric => " · " + CustomCommandText.NumericWord,
+                _ => "",
+            });
             return Markup.Escape(number + "  " + a.Name.PadRight(names) + "  " + a.Token.PadRight(tokens) + "  ") + Theme.DimMarkup(flags);
         })];
     }
 
     /// <summary>
     /// The band under the editor for the row at <paramref name="index"/>: the word it gets and its uses in <paramref name="body"/>
-    /// (<see cref="CustomCommandTemplate.NamedUses"/>), the quoting line on a quoted row, the order warning on a required row after an optional
+    /// (<see cref="CustomCommandTemplate.NamedUses"/>), the quoting line on a quoted row, the number line on a numeric one (2026-12-13), the order warning on a required row after an optional
     /// one; an unusable row's band says its slot still takes its word. Null past the rows. Pure.
     /// </summary>
     public static MenuFooter? ArgumentBand(string word, IReadOnlyList<CommandArgument> arguments, int index, string body)
@@ -77,9 +97,13 @@ internal sealed partial class CustomCommandsMenu
         var argument = arguments[index];
         var uses = CustomCommandTemplate.NamedUses(body, [.. arguments.Where((_, i) => CommandArguments.Usable(arguments, i)).Select(a => a.Name)]);
         var lines = new List<string> { CustomCommandText.ArgumentWordBand(argument.Name, index + 1, uses.GetValueOrDefault(argument.Name)) };
-        if (argument.Quoted)
+        if (argument.Kind == ArgumentKind.Quoted)
         {
             lines.Add(CustomCommandText.QuotedBand(word));
+        }
+        else if (argument.Kind == ArgumentKind.Numeric)
+        {
+            lines.Add(CustomCommandText.NumericBand(word));
         }
 
         if (CommandArguments.AfterOptional(arguments, index))
@@ -201,9 +225,9 @@ internal sealed partial class CustomCommandsMenu
                 {
                     list[cursor] = list[cursor] with { Required = !list[cursor].Required };
                 }
-                else if (pick.Button == QuotedArgument)
+                else if (pick.Button is TypeArgument or TypeArgumentAlt)
                 {
-                    list[cursor] = list[cursor] with { Quoted = !list[cursor].Quoted };
+                    list[cursor] = list[cursor] with { Kind = NextKind(list[cursor].Kind) };
                 }
                 else if (pick.Button == RemoveArgument || pick.Remove)
                 {

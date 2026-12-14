@@ -32,6 +32,7 @@ internal static class HelpToolCatalog
     public const string WebGroup = "Web";
     public const string MemoryGroup = "Memory";
     public const string SkillsGroup = "Skills";
+    public const string CommandsGroup = SystemPromptSummary.CommandsGroup;   // command_editor's (2026-12-13)
     public const string SessionsGroup = ToolsText.SessionsMenuTitle;   // its /tools menu since 2026-11-21
     public const string QuestionsGroup = "Questions";
     public const string McpGroup = "MCP";
@@ -323,7 +324,9 @@ internal static class HelpToolCatalog
         T(RecallMemoryTool.ToolName, MemoryGroup, SettingsField.MemoryMode, "Gives back the facts saved for everywhere and for the working folder, oldest first."),
         // Skills
         T(LoadSkillTool.ToolName, SkillsGroup, SettingsField.AgentSkills, "Loads a skill's full instructions by name.", setup: "needs a skill installed or a trusted project skill (`/skills`)"),
-        T(SkillEditorTool.ToolName, SkillsGroup, SettingsField.AgentSkills, "Creates or updates a skill: a named folder of instructions kept for later sessions."),
+        T(SkillEditorTool.ToolName, SkillsGroup, SettingsField.AgentSkills, "Creates or updates a skill: a named folder of instructions kept for later sessions. `from_command` makes one from a custom command, the command kept."),
+        // Commands (2026-12-13)
+        T(CommandEditorTool.ToolName, CommandsGroup, SettingsField.CommandEditor, "Writes your custom commands (a new one, its body or arguments, or one made from a skill), asking you to keep, view or discard each write.", headless: false, pane: true, setup: "never in a private conversation"),
         // Sessions
         T(SessionManagerTool.ToolName, SessionsGroup, SettingsField.SessionTool, "Finds and reads the user's earlier conversations in this profile."),
         // MCP (2026-11-21, feature idea #33): the one built-in MCP tool; the servers' own tools are answered by McpAnswer
