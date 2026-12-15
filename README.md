@@ -13,11 +13,13 @@ For developers, agent modes are included for planning, building and auditing cod
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
 </p>
 
-## No black box / no censorship
+## No black box, no censorship, privacy first
 
 - `/usage` shows **everything** the model is sent: the prompt, every tool and every skill.
 - The persona and operating rules are files you can edit.
 - Beyond the safety rules for the shell and other tools, **all** content filtering is left to the model.
+- `/private` leaves nothing in the session history: no saved session, no new memories or skills, and it asks before keeping its pictures.
+- With the embedded model, your conversation stays on your computer; only tools you turn on, such as web search, reach outside it.
 
 ## Local first, frontier flexible, self-contained, secure
 
@@ -80,11 +82,11 @@ Tier two: the shell police protects its jurisdictions with varying attention.
 
 The shell police has five jurisdictions, all on by default; each but the first can be turned off.
 
-- 🚧 **Outside and trusted paths**: outside the working directory, and the app's files. Required for the police.
-- 🤐 **Forbidden strings**: a blocklist of strings refused outright, in any case or spacing.
-- 📜 **Project file**: `NEON.md`, `AGENTS.md` or `CLAUDE.md`; off lets the model manage it.
-- 🛢️ **Database commands**: shell commands reaching a database whose tools are on.
-- 🏛️ **Admin commands**: shell changes to services, tasks, the directory or event logs.
+- 🚧 **Outside and trusted paths**: the model can't name a path outside the working directory, or the app's own files, in a shell command. Required for the police.
+- 🤐 **Forbidden strings**: the model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
+- 📜 **Project file**: the model can't rewrite its own instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) without asking.
+- 🛢️ **Database commands**: the model can't use the shell to get around the database tools, which keep databases read-only unless you allow writes.
+- 🏛️ **Admin commands**: the model can't use the shell to get around the admin tools, which ask before changing services, tasks or the directory.
 
 Tier three: isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([on a Mac](docs/MAC.md#shell-isolation)).
 
