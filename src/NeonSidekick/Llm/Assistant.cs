@@ -1315,7 +1315,7 @@ public sealed class Assistant
 
     /// <summary>
     /// Whether an earlier turn's thinking goes back for <paramref name="modelId"/> at <paramref name="url"/> with <c>LLM preserve thinking</c>
-    /// <paramref name="preserve"/>: one answer for the turn, <c>/usage</c> and its export.
+    /// <paramref name="preserve"/>: one answer for the turn and <c>/usage</c>.
     /// </summary>
     public static bool EarlierThinkingSentFor(Uri? url, string? modelId, bool preserve) => ThinkingWireFor(url, modelId) switch
     {

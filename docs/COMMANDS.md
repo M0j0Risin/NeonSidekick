@@ -89,7 +89,7 @@ Elsewhere:
 | `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. |
 | `/usage bench` | The Bench tab: each model's latest `/bench` verdict per test with its input and output speed, the recent runs with their tokens and speeds, and what each test checks. |
 | `/usage system\|prompt\|tools\|skills\|memory\|project` | The System tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered as Markdown. |
-| `/usage sysprompt [conversation] [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. `conversation` adds this conversation's messages: mind it before a commit. |
+| `/usage sysprompt [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. |
 
 ### Models and servers
 

@@ -21,7 +21,8 @@ public partial class ChatScreenTests
         _chat.EnqueueText("Hello there.");
         PushLine("hi");
         PushLine("/usage sysprompt");
-        PushLine("/usage sysprompt conversation");
+        PushLine("/usage sysprompt");
+        PushLine("/usage sysprompt conversation");   // gone since 2026-12-15, the user's ask: the usage
         PushLine("/usage sysprompt to=notes/");
         PushLine("/usage sysprompt to=notes");
         PushLine("/usage sysprompt to=ctx");
@@ -49,13 +50,8 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("Hello there.", bare);
         Assert.Contains("- **Size:** ~", bare);
         Assert.Contains("wrote the system prompt to " + UsageText.ExportFileName(now, 1), output);
-        string text = File.ReadAllText(Path.Combine(folder, UsageText.ExportFileName(now, 2)));
-        Assert.StartsWith(UsageExport.Heading + "\n", text);
-        Assert.Matches("### \\d+ · user\n```text\nhi\n```", text);   // after the app's own opening calls
-        Assert.Matches("### \\d+ · assistant\n```text\nHello there.\n```", text);
-        Assert.Contains(UsageExport.ContentsLine, text);
-        Assert.DoesNotContain("\r", text);
-        Assert.Contains("wrote the next request's context to " + UsageText.ExportFileName(now, 2), output);
+        Assert.DoesNotContain("\r", bare);
+        Assert.Contains("wrote the system prompt to " + UsageText.ExportFileName(now, 2), output);
         Assert.Contains(UsageText.ExportExists("ctx.md"), output);
         Assert.Contains(OutputNames.Refusal("out.pdf", UsageText.ExportExtension, _ => false)!, output);
         Assert.False(File.Exists(Path.Combine(folder, ".neon", "x.md")));
@@ -69,7 +65,6 @@ public partial class ChatScreenTests
     {
         Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Usage, "sysprompt"));
         Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Usage, "SYSPROMPT to=x"));
-        Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Usage, "sysprompt conversation"));
         Assert.Equal(ChatScreen.MidTurnPolicy(SlashCommand.Usage, hasArgs: true), ChatScreen.MidTurnPolicy(SlashCommand.Usage, "prompt"));
         Assert.Equal(ChatScreen.MidTurnPolicy(SlashCommand.Usage, hasArgs: false), ChatScreen.MidTurnPolicy(SlashCommand.Usage, ""));
     }
@@ -78,30 +73,11 @@ public partial class ChatScreenTests
     public void UsageSysprompt_TheCompletion_OffersTheWord_ThenItsTo()
     {
         Assert.Contains(new CompletionItem(UsageText.SyspromptWord, UsageText.SyspromptWordNote), ChatScreen.ArgumentItems("/usage", "sys", Sources()));
-        Assert.Equal(
-            [new CompletionItem("sysprompt conversation", UsageText.ConversationWordNote), new CompletionItem("sysprompt to=", UsageText.SyspromptToNote)],
-            ChatScreen.ArgumentItems("/usage", "sysprompt ", Sources()));
-        Assert.Equal([new CompletionItem("sysprompt conversation to=", UsageText.SyspromptToNote)], ChatScreen.ArgumentItems("/usage", "sysprompt conversation ", Sources()));
+        Assert.Equal([new CompletionItem("sysprompt to=", UsageText.SyspromptToNote)], ChatScreen.ArgumentItems("/usage", "sysprompt ", Sources()));
+        Assert.Empty(ChatScreen.ArgumentItems("/usage", "sysprompt co", Sources()));   // conversation gone since 2026-12-15, the user's ask
         Assert.Empty(ChatScreen.ArgumentItems("/usage", "sysprompt to=x", Sources()));
-        Assert.Equal([new CompletionItem("sysprompt to=x conversation", UsageText.ConversationWordNote)], ChatScreen.ArgumentItems("/usage", "sysprompt to=x ", Sources()));   // the last-7 review's #31
-        Assert.Empty(ChatScreen.ArgumentItems("/usage", "sysprompt to=x conversation ", Sources()));
+        Assert.Empty(ChatScreen.ArgumentItems("/usage", "sysprompt to=x ", Sources()));
         Assert.Equal([new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote), new CompletionItem(UsageText.ProjectWord, UsageText.ProjectWordNote)], ChatScreen.ArgumentItems("/usage", "pro", Sources()));   // project since Item #18
-    }
-
-    /// <summary>
-    /// A quoted to= path with a space in it (2026-11-24, review #51): the word ends at its first space outside quotes, so conversation is offered
-    /// after it, whole or half typed, and kept as typed; an open quote is still the to= word.
-    /// </summary>
-    [Fact]
-    public void UsageSysprompt_TheCompletion_ReadsAQuotedTo_AsOneWord()
-    {
-        var offered = new CompletionItem("sysprompt to=\"my notes.md\" conversation", UsageText.ConversationWordNote);
-        Assert.Equal([offered], ChatScreen.ArgumentItems("/usage", "sysprompt to=\"my notes.md\" ", Sources()));
-        Assert.Equal([offered], ChatScreen.ArgumentItems("/usage", "sysprompt to=\"my notes.md\" co", Sources()));
-        Assert.Empty(ChatScreen.ArgumentItems("/usage", "sysprompt to=\"my ", Sources()));
-        Assert.Equal([new CompletionItem("sysprompt to=x conversation", UsageText.ConversationWordNote)], ChatScreen.ArgumentItems("/usage", "sysprompt to=x co", Sources()));
-        Assert.Equal(-1, ChatScreen.FirstSpaceOutsideQuotes("to=\"a b"));
-        Assert.Equal(12, ChatScreen.FirstSpaceOutsideQuotes("to=\"my a.md\" x"));
     }
 
     /// <summary>

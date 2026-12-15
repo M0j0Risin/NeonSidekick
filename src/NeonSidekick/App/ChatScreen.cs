@@ -6663,7 +6663,7 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Usage:
                 // context (2026-11-01): the pane opened on its Context tab; prompt, tools and skills (2026-11-07, /sys' tabs folded in) in tab order.
-                // sysprompt (2026-11-23) after them, then conversation and to= once the word and a space are typed, and to= after conversation.
+                // sysprompt (2026-11-23) after them, then to= once the word and a space are typed (conversation gone since 2026-12-15, the user's ask).
                 // sessions (2026-12-04) after context: once the word and a space are typed, /sessions' own list, the line kept /usage sessions …
                 // (SubCommandHead, above the switch, since 2026-12-14).
                 if (PromptFileArguments(argText, sources) is { } fileArguments)
@@ -6674,29 +6674,8 @@ internal sealed partial class ChatScreen
                 if (argText.StartsWith(UsageText.SyspromptWord + " ", StringComparison.OrdinalIgnoreCase))
                 {
                     string sysprompt = UsageText.SyspromptWord + " ";
-                    string withConversation = sysprompt + UsageText.ConversationWord + " ";
-                    if (!argText[sysprompt.Length..].Contains(' ', StringComparison.Ordinal))
-                    {
-                        return MentionCompleter.Matches(
-                        [
-                            new CompletionItem(sysprompt + UsageText.ConversationWord, UsageText.ConversationWordNote),
-                            new CompletionItem(sysprompt + Pdf.PdfText.ToWord, UsageText.SyspromptToNote),
-                        ], argText);
-                    }
-
-                    if (argText.StartsWith(withConversation, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return !argText[withConversation.Length..].Contains(' ', StringComparison.Ordinal)
-                            ? MentionCompleter.Matches([new CompletionItem(withConversation + Pdf.PdfText.ToWord, UsageText.SyspromptToNote)], argText)
-                            : [];
-                    }
-
-                    // conversation after to=… too (2026-11-24, the last-7 review's #31): the command takes the two in either order. The to= word ends
-                    // at its first space outside quotes (review #51: to="my notes.md" was cut at its inner space), as ParseSysprompt's Words reads it.
-                    string rest = argText[sysprompt.Length..];
-                    int space = FirstSpaceOutsideQuotes(rest);
-                    return rest.StartsWith(Pdf.PdfText.ToWord, StringComparison.OrdinalIgnoreCase) && space > 0 && !rest[(space + 1)..].Contains(' ', StringComparison.Ordinal)
-                        ? MentionCompleter.Matches([new CompletionItem(sysprompt + rest[..(space + 1)] + UsageText.ConversationWord, UsageText.ConversationWordNote)], argText)
+                    return !argText[sysprompt.Length..].Contains(' ', StringComparison.Ordinal)
+                        ? MentionCompleter.Matches([new CompletionItem(sysprompt + Pdf.PdfText.ToWord, UsageText.SyspromptToNote)], argText)
                         : [];
                 }
 

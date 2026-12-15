@@ -246,7 +246,7 @@ internal sealed partial class ChatScreen
     /// <c>/splash view|thumbs</c> and <c>/pasted view|thumbs</c> are quick (a window of their own), as is a word either does not know (its
     /// error at once, nothing cancelled); the bare <c>/splash</c> still stops the reply first. <c>/ha stills</c> (2026-10-27) is classed as
     /// <c>/pasted</c> is; every other <c>/ha</c> stays a pane on the watcher. <c>/usage sysprompt</c> (2026-11-23) waits for the reply, its
-    /// <c>to=</c> too: under a reply the history is the turn's own list, appended to without a lock; the bare <c>/usage</c> and its tabs stay panes.
+    /// <c>to=</c> too, so it writes what the next request sends; the bare <c>/usage</c> and its tabs stay panes.
     /// </summary>
     /// <remarks><c>/comfy offered</c> (2026-12-12) is a pane: the workflow manager over the reply.</remarks>
     public static MidTurnClass MidTurnPolicy(SlashCommand command, string args) => command switch

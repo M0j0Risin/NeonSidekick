@@ -496,7 +496,7 @@ public sealed class ProcessRegistry : IDisposable
     }
 
     /// <summary>
-    /// The ids <see cref="TakeNotes"/> would take, left in place (2026-11-24, review #58): what <c>/usage sysprompt</c> says the next request carries.
+    /// The ids <see cref="TakeNotes"/> would take, left in place (2026-11-24, review #58; <c>/usage sysprompt conversation</c>'s until 2026-12-15).
     /// </summary>
     public IReadOnlyList<string> PeekNotes()
     {
