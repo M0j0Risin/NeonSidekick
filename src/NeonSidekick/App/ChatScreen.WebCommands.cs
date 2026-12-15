@@ -465,9 +465,11 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The page's lines held for the idle line, handed back to the page's draft (a conversation cleared, a profile switch); their count. Without
-    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) their attachments are let go, the text alone going back.
+    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) their attachments are let go, the text alone going back. Without
+    /// <paramref name="sent"/> (a cancel's <c>empty</c>, 2026-12-15, review #5 of the series over 3135cec9^..cf93067a) a page's line a queue send
+    /// took off the queue (<see cref="SubmittedLine.FromQueue"/>) stays and goes, as the PC's does: the user already sent it with ➤ send.
     /// </summary>
-    private int DropPendingWebLines(bool giveBack = true)
+    private int DropPendingWebLines(bool giveBack = true, bool sent = true)
     {
         List<SubmittedLine> dropped = [];
         lock (_pendingGate)
@@ -475,7 +477,7 @@ internal sealed partial class ChatScreen
             int count = _pendingLines.Count;
             for (int i = 0; i < count && _pendingLines.TryDequeue(out var line); i++)
             {
-                if (line.FromWeb)
+                if (line.FromWeb && (sent || !line.FromQueue))
                 {
                     // Claimed as taken (2026-11-16, #42): one the Queue tab took back already is not handed back twice.
                     if (line.WebKey == 0 || _claimedWebKeys.TryAdd(line.WebKey, false))

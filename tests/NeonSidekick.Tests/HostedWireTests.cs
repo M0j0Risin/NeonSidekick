@@ -265,6 +265,24 @@ public class HostedWireTests
     }
 
     /// <summary>
+    /// A name with arguments of its own after a nameless call's whole <c>{}</c> opens another call (2026-12-15, review #2 of the series over
+    /// 3135cec9^..cf93067a): read as the late name, the two merged into <c>{}{"path":"x"}</c>, which parsed as nothing.
+    /// </summary>
+    [Fact]
+    public async Task IdlessCalls_ANameWithItsOwnArgumentsAfterWholeOnes_OpensAnother()
+    {
+        string stream =
+            Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"x\\\"}\"}}]},\"finish_reason\":null}")
+            + Finish("tool_calls") + Done;
+        var (client, _) = Client(_ => Sse(stream));
+        var calls = (await Stream(client)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().ToList();
+        var read = Assert.Single(calls, c => c.Name == "read_file");
+        Assert.Equal("x", ((JsonElement)read.Arguments!["path"]!).GetString());
+        Assert.All(calls, c => Assert.Null(c.Exception));
+    }
+
+    /// <summary>
     /// A chunk that says the call's whole arguments again opens no second call (2026-12-13, review #13: <c>delete_file</c> ran twice), with the
     /// name or without it; and a long call in id-less chunks streams as one (review #4: each chunk parsed everything so far).
     /// </summary>

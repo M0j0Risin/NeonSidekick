@@ -123,4 +123,33 @@ public sealed partial class ChatScreenTests
         Assert.Contains(CustomCommandText.NewWithModelRow, output);
         Assert.StartsWith(CustomCommandText.ImprovePrompt("/review").TrimEnd(), UserText(Assert.Single(_chat.Requests)), StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Plan mode withholds <c>command_editor</c>, so <c>/commands</c> offers neither 🪄 New with the model nor improve (2026-12-15, review #3 of the
+    /// series over 3135cec9^..cf93067a): both sent a turn that could not write the command.
+    /// </summary>
+    [Fact]
+    public async Task Commands_InPlanMode_OfferNothingTheModelWrites()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 200;
+        _geometry = new ScreenGeometry(() => null);
+        WriteCustomCommand("review", "---\ndescription: review a file\n---\nReview $ARGUMENTS.");
+        _chat.EnqueueText("What should it cover?");
+        StepsWhenIdle(
+            Line("/plan Add a guide"),
+            Line("/commands"),
+            Key(Keys.Down),    // /review: no New with the model row above it
+            Key(Keys.Enter),   // its page
+            Key(Keys.Escape),
+            Key(Keys.Escape),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain(CustomCommandText.NewWithModelRow, output);
+        Assert.DoesNotContain(CustomCommandText.ImproveNote, output);
+        Assert.Single(_chat.Requests);
+    }
 }

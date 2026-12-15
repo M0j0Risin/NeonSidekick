@@ -27,12 +27,15 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether a turn would offer <c>command_editor</c> now (2026-12-13, <c>/commands</c>' improve and New with the model): tools offered, a pane
-    /// to ask on, Command editor on, and no private conversation.
+    /// to ask on, Command editor on, and no private conversation. Since 2026-12-15 (review #3 of the series over 3135cec9^..cf93067a) also not
+    /// withheld by the turn (<see cref="TurnDisabled"/>): plan mode, an audit or <c>/code init</c> pass, or an unattended Ralph pass, where the
+    /// pane's buttons offered a tool the turn would not send.
     /// </summary>
     private bool CommandEditorOffered()
     {
         var effective = _effective();
-        return effective.LlmOfferTools && _pane.Enabled && SettingsMenu.IsOn(SettingsField.CommandEditor, effective) && !_private.IsPrivate;
+        return effective.LlmOfferTools && _pane.Enabled && SettingsMenu.IsOn(SettingsField.CommandEditor, effective) && !_private.IsPrivate
+            && !TurnDisabled(effective).Contains(CommandEditorTool.ToolName);
     }
 
     /// <summary>

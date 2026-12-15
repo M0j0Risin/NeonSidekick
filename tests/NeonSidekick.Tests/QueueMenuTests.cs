@@ -471,6 +471,46 @@ public class QueueMenuTests : IDisposable
         pane.Dispose();
     }
 
+    /// <summary>
+    /// A front message the send would refuse stays queued, the pane closed with the reason as an error (2026-12-15, review #4 of the series
+    /// over 3135cec9^..cf93067a: it left the queue and the send dropped it); one it would not refuse goes as before.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnAHeldQueue_TheSend_AsksTheRefusalFirst(bool refuse)
+    {
+        const string Reason = "not under a bot chat";
+        Seed("one", "two");
+        _queue.Held = true;
+        var pane = new ScreenPane(_console, new ScreenGeometry(() => null), _time) { Hint = () => "idle" };
+        var keys = new KeySource(_console.Input, TimeSpan.FromMilliseconds(1));
+        var asked = new List<string>();
+        var menu = new QueueMenu(_queue, new TranscriptRenderer(pane), new MenuPane(pane, keys),
+            refusal: line => { asked.Add(line.Text); return refuse ? Reason : null; });
+        pane.Show();
+        Push(Keys.Char('s'));
+
+        var sent = await menu.ShowAsync(CancellationToken.None, () => _queue.Held);
+
+        Assert.Equal(["one"], asked);
+        Assert.False(pane.OverlayOpen);
+        if (refuse)
+        {
+            Assert.Null(sent);
+            Assert.Equal(new[] { "one", "two" }, Labels());
+            Assert.Contains(Reason, _console.Output);
+        }
+        else
+        {
+            Assert.Equal("one", sent?.Text);
+            Assert.Equal(new[] { "two" }, Labels());
+            Assert.DoesNotContain(Reason, _console.Output);
+        }
+
+        pane.Dispose();
+    }
+
     [Fact]
     public async Task OnAHeldQueue_AClickOnTheSendButton_IsTheKey()
     {

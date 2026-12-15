@@ -495,7 +495,11 @@ public sealed class HostedRepairStream : Stream
         // A name for a known call that has none yet is that call's late name (2026-12-14, review #10 of the series over 906496a9^..ce6dae73): the
         // call's first chunk came with its id and arguments, {}, and no name; read as another tool's, the name opened a second call and the late-name
         // fix in the caller never ran. The two-calls-at-one-index rule below still needs a known name.
-        if (_streamed.TryGetValue(known, out var unnamed) && unnamed.Name is null && NameOf(call) is not null)
+        // Only while the known call's arguments are unfinished, or the named delta brings no argument text (2026-12-15, review #2 of the series
+        // over 3135cec9^..cf93067a): {} then a name with arguments of its own merged into {}{"path":"x"}, which parsed as nothing. That
+        // delta falls through and opens a second call, as before review #10.
+        if (_streamed.TryGetValue(known, out var unnamed) && unnamed.Name is null && NameOf(call) is not null
+            && (WholeObject(unnamed.Args) is null || !CarriesArguments(call)))
         {
             return false;
         }
@@ -542,6 +546,9 @@ public sealed class HostedRepairStream : Stream
 
         return true;
     }
+
+    private static bool CarriesArguments(JsonObject call) =>
+        call["function"] is JsonObject function && function["arguments"] is JsonValue args && args.TryGetValue(out string? text) && text.Length > 0;
 
     private static string? NameOf(JsonObject call) =>
         call["function"] is JsonObject function && function["name"] is JsonValue value && value.TryGetValue(out string? name) && !string.IsNullOrEmpty(name) ? name : null;

@@ -48,6 +48,12 @@ internal sealed partial class ChatScreen
     /// <summary>Tests: the idle line's take from the pended lines.</summary>
     internal SubmittedLine? TakePendingLineForTests() => TakePendingLine();
 
+    /// <summary>Tests: a <c>/botchat</c> running, or not, for <see cref="PendRefusal"/>.</summary>
+    internal void BotChatRunningForTests(bool running) => _botChatRunning = running;
+
+    /// <summary>Tests: <paramref name="line"/> joins the queue under its label, as a line typed under a reply does (a page's too).</summary>
+    internal void EnqueueForTests(SubmittedLine line) => _queue.Enqueue(new QueuedMessage(line.Label, line));
+
     /// <summary>
     /// The page's queue tag: the PC's queue, the session's lines and the screen's pended ones, each by its version, and what the view's buttons
     /// follow (the saved modes, the mode in force — manual reads as automatic while menus are off, 2026-11-16, the review's #115 — a reply

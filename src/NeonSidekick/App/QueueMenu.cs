@@ -120,6 +120,7 @@ internal sealed class QueueMenu
     private readonly Func<QueueCancel, bool>? _setCancelMode;
     private readonly Func<int>? _dropSent;
     private readonly Func<int>? _sentWaiting;
+    private readonly Func<SubmittedLine, string?>? _refusal;
 
     /// <param name="transcript">Where the lines outside the pane go: the screen's deferring sink, since the list may open while a reply runs.</param>
     /// <param name="pane">The menu host in the bottom pane.</param>
@@ -135,7 +136,12 @@ internal sealed class QueueMenu
     /// How many such lines wait now (2026-12-14, review #1 of the series over 906496a9^..ce6dae73): over the empty queue the clear-all button
     /// stays while any do, with <see cref="SentWaitingNotice"/> as its row. Null, none.
     /// </param>
-    public QueueMenu(MessageQueue queue, INoticeSink transcript, MenuPane pane, Func<Queueing>? queueMode = null, Func<Queueing, bool>? setQueueMode = null, Func<QueueCancel>? cancelMode = null, Func<QueueCancel, bool>? setCancelMode = null, Func<int>? dropSent = null, Func<int>? sentWaiting = null)
+    /// <param name="refusal">
+    /// Why the send would refuse the front message now, or null (2026-12-15, review #4 of the series over 3135cec9^..cf93067a): asked before
+    /// <see cref="SendButton"/> takes it off the queue, so a refused message stays queued and the reason closes the pane as an error; until then
+    /// it left the queue and the send dropped it. Null, never refused.
+    /// </param>
+    public QueueMenu(MessageQueue queue, INoticeSink transcript, MenuPane pane, Func<Queueing>? queueMode = null, Func<Queueing, bool>? setQueueMode = null, Func<QueueCancel>? cancelMode = null, Func<QueueCancel, bool>? setCancelMode = null, Func<int>? dropSent = null, Func<int>? sentWaiting = null, Func<SubmittedLine, string?>? refusal = null)
     {
         _queue = queue ?? throw new ArgumentNullException(nameof(queue));
         _transcript = transcript ?? throw new ArgumentNullException(nameof(transcript));
@@ -146,6 +152,7 @@ internal sealed class QueueMenu
         _setCancelMode = setCancelMode;
         _dropSent = dropSent;
         _sentWaiting = sentWaiting;
+        _refusal = refusal;
     }
 
     /// <summary>The two modes in force while the buttons are wired, else null (2026-10-13).</summary>
@@ -227,6 +234,7 @@ internal sealed class QueueMenu
         // What ends the visit is said after the pane has closed, so it lands in the transcript
         // rather than on a status line the close forgets.
         string? closingNotice = null;
+        string? closingError = null;
         int cursor = 0;
         try
         {
@@ -262,7 +270,14 @@ internal sealed class QueueMenu
 
                 if (picked.Value.Button >= 0 && buttons[picked.Value.Button].Title == SendButton)
                 {
-                    // Send: the front message off the queue and back to the caller (nothing queued by now is the empty notice).
+                    // Send: the front message off the queue and back to the caller (nothing queued by now is the empty notice); one the
+                    // send would refuse stays queued, the reason said (2026-12-15).
+                    if (_refusal is { } refusal && _queue.Snapshot() is [var front, ..] && refusal(front.Line) is { } refused)
+                    {
+                        closingError = refused;
+                        return null;
+                    }
+
                     if (_queue.TryDequeue(out var next))
                     {
                         return next.Line;
@@ -324,6 +339,11 @@ internal sealed class QueueMenu
             if (closingNotice is not null)
             {
                 _transcript.Notice(closingNotice);
+            }
+
+            if (closingError is not null)
+            {
+                _transcript.Error(closingError);
             }
         }
     }

@@ -1,4 +1,5 @@
 using NeonSidekick.App;
+using NeonSidekick.Audits;
 using NeonSidekick.Settings;
 using NeonSidekick.UI;
 using NeonSidekick.WebUi;
@@ -208,5 +209,93 @@ public partial class ChatScreenTests
         Assert.Equal((WebOutcome.Conflict, WebUiText.LineGone), (late.Outcome, late.Message));
         using var subscription = page!;
         Assert.Equal([("withdrawn", "/clear")], TextBacks(subscription));
+    }
+
+    /// <summary>
+    /// <c>/queue send</c> asks the send's refusal before the line leaves the queue (2026-12-15, review #4 of the series over 3135cec9^..cf93067a): a
+    /// <c>/code audit diff</c> under a running <c>/botchat</c> stays queued with the audit's error, where it was taken off and dropped.
+    /// </summary>
+    [Fact]
+    public async Task QueueSend_ALineTheSendWouldRefuse_StaysQueued_WithTheReason()
+    {
+        ManualQueueFixture();
+        const string Audit = "/code audit diff";
+        int queued = -1;
+        StepsWhenIdle(
+            i =>
+            {
+                _running!.EnqueueForTests(new SubmittedLine(Audit, Audit, [], Audit));
+                _running.BotChatRunningForTests(true);
+                PushLine(i, "/queue send");
+            },
+            i =>
+            {
+                queued = _running!.QueuedCount;
+                _running.BotChatRunningForTests(false);
+                PushLine(i, "/exit");
+            });
+
+        string output = await RunAsync();
+
+        Assert.Equal(1, queued);
+        Assert.Contains(AuditText.BotChatError, output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// A page's line queued under a reply and sent with <c>/queue send</c> still goes after an Esc under <c>Queue cancel mode</c> <c>empty</c>, as the
+    /// PC's does (2026-12-15, review #5 of the series over 3135cec9^..cf93067a: the page's lines' drop took it); a <c>/clear</c> drops it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Manual_APageLineSentUnderAReply_GoesAfterAnEscUnderEmpty_ButNotAfterAClear(bool clear)
+    {
+        ManualQueueFixture();
+        _settings.Update(d => d.QueueCancelMode = "empty");
+        _chat.EnqueueText("One ", "two ", "three.");
+        _chat.EnqueueText("Later.");
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (_chat.Requests.Count != 1 || i != 1)
+            {
+                return;
+            }
+
+            _running!.EnqueueForTests(new SubmittedLine("from the phone", "from the phone", [], "from the phone") { FromWeb = true });
+            PushLine("and later");
+            await UntilAsync(() => _running!.QueuedCount == 2, CancellationToken.None);
+            PushLine("/queue send");
+            await UntilAsync(() => _running!.QueuedCount == 1, CancellationToken.None);
+            if (clear)
+            {
+                PushLine("/clear");
+            }
+            else
+            {
+                _scripted!.Push(Keys.Escape);
+            }
+
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(5, CancellationToken.None);
+            }
+        };
+        StepsWhenIdle(Line("hi"), Line("/queue send"), Line("/exit"));   // hi is queued too: sent by the command
+
+        await RunAsync();
+
+        Assert.Equal(0, _running!.QueuedCount);
+        if (clear)
+        {
+            Assert.Single(_chat.Requests);
+        }
+        else
+        {
+            Assert.Equal(2, _chat.Requests.Count);
+            Assert.Equal("from the phone", _chat.Requests[1][^1].Text);
+        }
+
+        Assert.DoesNotContain(_chat.Requests, r => r.Any(m => m.Text == "and later"));
     }
 }

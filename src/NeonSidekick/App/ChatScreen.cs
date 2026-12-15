@@ -2054,7 +2054,7 @@ internal sealed partial class ChatScreen
         _menu.OpenIsolationView = OpenIsolationViewAsync;
         _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
-        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), DropSentQueueLines, SentQueueLines);
+        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), DropSentQueueLines, SentQueueLines, PendRefusal);
         // Built once: the roots ride the facts, so a profile switch needs no rebind; the Options rows through the settings menu (2026-09-19).
         // The custom commands (2026-10-30): the roots read at each scan, so a profile switch needs no rebuild; the pane's lines through the flow
         // sink, its deletes to the bin while File › Delete to Recycle bin is on.
@@ -4515,13 +4515,14 @@ internal sealed partial class ChatScreen
     /// Every queued message dropped with <see cref="QueueDroppedNotice"/> — nothing said when there was none; true when any went. Every conversation
     /// clear calls it: a forgotten conversation never receives stale questions. A line a queue send left for the idle line counts as queued
     /// (<see cref="DropSentQueueLines"/>, 2026-12-14, the user's ask), except for a cancel's <c>empty</c> (<paramref name="sent"/> false, review #2
-    /// of the series over 906496a9^..ce6dae73): a message the user already sent with ➤ send still goes.
+    /// of the series over 906496a9^..ce6dae73): a message the user already sent with ➤ send still goes, a page's too since 2026-12-15 (review #5
+    /// of the series over 3135cec9^..cf93067a: <see cref="DropPendingWebLines"/> dropped it).
     /// </summary>
     private bool DropQueue(bool web = true, bool giveBack = true, bool sent = true)
     {
         // The Web UI's waiting messages go with the PC's (2026-10-14), back to the page's draft — but not for /queue clear, which empties
         // the queue its pane shows (web: false). Without giveBack (a profile switch, 2026-11-16, #39) the phone's attachments are let go.
-        int dropped = _queue.Clear(keepHold: !web) + (sent ? DropSentQueueLines() : 0) + (web ? _webUi.DropLines(giveBack) + DropPendingWebLines(giveBack) : 0);
+        int dropped = _queue.Clear(keepHold: !web) + (sent ? DropSentQueueLines() : 0) + (web ? _webUi.DropLines(giveBack) + DropPendingWebLines(giveBack, sent) : 0);
         if (dropped > 0)
         {
             _transcript.Notice(QueueDroppedNotice(dropped));
@@ -4679,6 +4680,12 @@ internal sealed partial class ChatScreen
                 else if (!SendOffered(underReply))
                 {
                     _transcript.Notice(QueueSendsItselfNotice);
+                }
+                else if (_queue.Snapshot() is [var front, ..] && PendRefusal(front.Line) is { } refused)
+                {
+                    // Asked before the line leaves the queue (2026-12-15, review #4 of the series over 3135cec9^..cf93067a): Pend refused it
+                    // after, and the message was gone. It stays queued, as the Web UI's Send now leaves it.
+                    _transcript.Error(refused);
                 }
                 else if (_queue.TryDequeue(out var next))
                 {
