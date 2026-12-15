@@ -10,7 +10,7 @@ namespace NeonSidekick.Network;
 /// socket. Required, not a nicety: dotnet/runtime's <c>Ping.Unix.cs</c> uses a raw socket only when <c>RawSocketPermissions.CanUseRawSockets</c>
 /// says so (it probes <c>SocketType.Raw</c> alone) and otherwise starts <c>/sbin/ping</c> (<c>SendWithPingUtility</c>) — a process start, which
 /// this app does not make. macOS's <c>icmp(4)</c> lets a datagram ICMP socket send echo, timestamp and mask requests without root and says it
-/// can receive Time Exceeded, which a trace needs; that last part is still to be proven on a Mac (<c>.notes/mac_todo.md</c>): if it fails,
+/// can receive Time Exceeded, which a trace needs; that last part is still to be proven on a Mac (<c>.aot/mac_todo.md</c>): if it fails,
 /// <see cref="CanTrace"/> goes false and <c>net_trace</c> is left out there. IPv4 only in v1. The reply is read with or without its IP header
 /// (<see cref="IcmpPacket.Parse"/>). Excluded from coverage: proven by the smoke's <c>net:icmp</c> on a Mac.
 /// </summary>

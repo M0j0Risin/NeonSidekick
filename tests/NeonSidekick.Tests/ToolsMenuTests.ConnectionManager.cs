@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests;
 /// The connection managers (2026-11-27, the user's ask: one ComfyUI-style list per family, with Delete): the list's order and its Skipped
 /// group, Space and a/n, a global entry hidden by the profile's, Delete (asked, No first; the offered list pruned, an uncovered global taking
 /// the place), Rename, Duplicate and Move, the built-in <c>local</c>, a never-set offered list, and the password a delete, rename or copy
-/// leaves, moves or copies (Credential Manager on Windows; the Keychain side is <c>.notes/mac_todo.md</c>'s).
+/// leaves, moves or copies (Credential Manager on Windows; the Keychain side is <c>.aot/mac_todo.md</c>'s).
 /// </summary>
 public partial class ToolsMenuTests
 {

@@ -4,7 +4,7 @@ using static NeonSidekick.Viewer.AppKitNative;
 
 namespace NeonSidekick.Viewer;
 
-// ── The window driven by the model on a Mac (2026-12-09, the twinkling-stream plan's Item #1; unproven: .notes/mac_todo.md) ──
+// ── The window driven by the model on a Mac (2026-12-09, the twinkling-stream plan's Item #1; unproven: .aot/mac_todo.md) ──
 
 /// <summary>
 /// The Mac window's side of <see cref="IBrowserDriver"/>: the scripts in the app's own <c>NeonSidekick</c> content world

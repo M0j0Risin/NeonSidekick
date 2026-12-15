@@ -6,7 +6,7 @@ namespace NeonSidekick.Files;
 /// <summary>
 /// A Mac's half of <see cref="CaseRule"/> (2026-10-22, review G16): <c>pathconf(_PC_CASE_SENSITIVE)</c> on the folder, 1 for a case-sensitive
 /// APFS or HFS+ volume, 0 for the case-blind default; libSystem, every Mac process's. Null when the volume doesn't say. Unproven until a Mac
-/// runs it (<c>.notes/mac_todo.md</c>); excluded from coverage with the other native layers.
+/// runs it (<c>.aot/mac_todo.md</c>); excluded from coverage with the other native layers.
 /// </summary>
 [SupportedOSPlatform("macos")]
 internal static partial class MacCaseRule
