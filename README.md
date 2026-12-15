@@ -17,7 +17,7 @@ For developers, agent modes are included for planning, building and auditing cod
 
 - `/usage` shows **everything** the model is sent: the prompt, every tool and every skill.
 - The persona and operating rules are files you can edit.
-- Beyond the safety rules for tools and commands, **all** content filtering is left to the model.
+- Beyond the safety rules for the shell and other tools, **all** content filtering is left to the model.
 
 ## Local first, frontier flexible, self-contained, secure
 
