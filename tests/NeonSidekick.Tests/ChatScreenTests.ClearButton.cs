@@ -109,6 +109,22 @@ public partial class ChatScreenTests
         Assert.Contains(ScreenPane.EmojiGlyph, output);
     }
 
+    /// <summary><c>Chat › Input ghost</c> off (2026-12-14, the user's ask): the empty input row has no ghost text, the lead nor its commands.</summary>
+    [Fact]
+    public async Task TheInputGhost_Off_LeavesTheEmptyRowClean()
+    {
+        ButtonsFixture(clear: false, emoji: false);
+        _settings.Update(d => d.InputGhost = false);
+        _chat.EnqueueText("Ok.");
+        StepsWhenIdle(input => input.Push([.. Chars("hi"), Keys.Enter]), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal("hi", LastUserText(0));
+        Assert.DoesNotContain(ChatScreen.InputPlaceholder, output);
+        Assert.DoesNotContain("Type a message", output);
+    }
+
     /// <summary>Under a reply the ✕ clears the live draft and the reply runs on: nothing cancelled, the next line sent alone.</summary>
     [Fact]
     public async Task UnderAReply_TheClearButton_ClearsTheDraft_AndTheReplyRunsOn()

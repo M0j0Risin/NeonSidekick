@@ -352,6 +352,12 @@ public sealed class AppSettingsData
     public bool EmojiPicker { get; set; }
 
     /// <summary>
+    /// Whether the empty input row shows its dim ghost text (2026-12-14, the user's ask and name): <c>Type a message, or /help · …</c> and
+    /// the rotating commands after it, or plan mode's line. Off keeps the draft row clean. On by default. Read at each draw. No variable.
+    /// </summary>
+    public bool InputGhost { get; set; } = true;
+
+    /// <summary>
     /// Whether the draft row shows a clear button while there is a draft (2026-12-05, the user's ask): a dim ✕
     /// (<c>ScreenPane.ClearGlyph</c>) before the ☺ whose click clears the draft as Esc does at the idle line (↑ or Ctrl+Z brings
     /// it back). On a reply's live row it clears the draft and the reply runs on. On by default. Read at each draw. No variable.

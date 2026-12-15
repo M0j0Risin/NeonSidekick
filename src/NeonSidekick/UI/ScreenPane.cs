@@ -199,6 +199,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // in-place rewrite blanks them like a draft's, so the first key takes the ghost text away.
     private int _shownGhostCells;
     private string _placeholder = "";
+    // Whether the ghost may show at all (2026-12-14, Chat › Input ghost): off keeps the empty row clean.
+    private Func<bool> _ghostShown = static () => true;
     // The ghost's rotating tail (2026-12-12, the user's ask): the commands after the lead, where this showing starts in them, how many it
     // drew, and whether the row shows the ghost now (both draw sites set it), so a showing advances the start once, never per redraw.
     private IReadOnlyList<string> _placeholderTail = [];
@@ -1931,6 +1933,16 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     {
         get => _placeholderTail;
         set => _placeholderTail = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>
+    /// Whether the empty row shows <see cref="Placeholder"/> and its tail at all (2026-12-14, the user's ask: <c>Chat › Input ghost</c>); false
+    /// keeps the row clean, plan mode's ghosts too. True (the default). Read at each draw, so a flip in the settings pane shows when it closes.
+    /// </summary>
+    public Func<bool> GhostShown
+    {
+        get => _ghostShown;
+        set => _ghostShown = value ?? throw new ArgumentNullException(nameof(value));
     }
 
     /// <summary>Where the first showing of a run starts in <see cref="PlaceholderTail"/>, given its count (2026-12-12): a random place; tests pin 0.</summary>
@@ -5064,8 +5076,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
     }
 
-    /// <summary>Whether the empty row shows the placeholder now: a sentence set, an empty draft, no overlay, no spinner.</summary>
-    private bool GhostApplies() => _placeholder.Length > 0 && _text.Length == 0 && _overlay is null && _busyLabel is null;
+    /// <summary>Whether the empty row shows the placeholder now: a sentence set, an empty draft, no overlay, no spinner, and <see cref="GhostShown"/>.</summary>
+    private bool GhostApplies() => _placeholder.Length > 0 && _text.Length == 0 && _overlay is null && _busyLabel is null && _ghostShown();
 
     /// <summary>The placeholder as the row shows it: cut to the row's cells at <paramref name="width"/> (<see cref="Fit"/>), so no row ever fills the width. Pinned.</summary>
     public static string PlaceholderRow(string placeholder, int width) => PlaceholderRow(placeholder, width, emojiButton: false);

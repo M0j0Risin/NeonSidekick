@@ -1913,6 +1913,7 @@ internal sealed partial class ChatScreen
             LiveRow = () => _keys.LiveRow,
             Placeholder = InputPlaceholder,
             PlaceholderTail = PlaceholderPool,   // 2026-12-12: the rotating commands after the lead
+            GhostShown = () => EffectiveView().InputGhost,   // 2026-12-14, the user's ask: Input ghost off keeps the row clean
         };
         if (ghostStart is not null)
         {

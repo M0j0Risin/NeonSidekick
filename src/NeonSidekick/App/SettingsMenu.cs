@@ -1419,6 +1419,9 @@ public enum SettingsField
     /// <summary>A toggle: whether the draft row shows the clear button while there is a draft (<see cref="Settings.AppSettingsData.ClearButton"/>). The Chat tab's Input run, right under <see cref="EmojiPicker"/> (2026-12-05, the user's ask); no reconnect (read at each draw).</summary>
     ClearButton,
 
+    /// <summary>A toggle: whether the empty input row shows its dim ghost text (<see cref="Settings.AppSettingsData.InputGhost"/>). The Chat tab's Input run, right above <see cref="ClearButton"/> (2026-12-14, the user's ask and name); no reconnect (read at each draw).</summary>
+    InputGhost,
+
     /// <summary>Typed: the replies a <c>/botchat</c> ends after with no <c>--turns</c>, 0 (none) to 1000 (<see cref="Settings.AppSettingsData.BotChatMaxTurns"/>). The Botchat tab's Pace run, after the reading pause (2026-12-05, feature idea #38's limits); no reconnect (read at the chat's start).</summary>
     BotChatMaxTurns,
 
@@ -2053,7 +2056,7 @@ internal sealed partial class SettingsMenu
         [SettingsField.Profile, SettingsField.WorkingDirectory, SettingsField.MemoryMode,
          SettingsField.Theme, SettingsField.ThemedBackground, SettingsField.ThemedExternalWindows, SettingsField.GradientRules, SettingsField.WelcomeSplash,
          SettingsField.ModelAvatar, SettingsField.UserAvatar,
-         SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.ClearButton, SettingsField.EmojiPicker, SettingsField.MidiInput,
+         SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.InputGhost, SettingsField.ClearButton, SettingsField.EmojiPicker, SettingsField.MidiInput,
          SettingsField.QueueMode, SettingsField.QueueCancelMode,
          SettingsField.UserLineStyle, SettingsField.PastePreviewLines,
          SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails, SettingsField.ReplyFooter, SettingsField.WebFooter,
@@ -2833,7 +2836,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.WebTools or SettingsField.TtsVoicePreview or SettingsField.FileTools or SettingsField.AskUser or SettingsField.AskRepeatGuard
             or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.GlobalCommands or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
             or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor or SettingsField.CommandEditor
-            or SettingsField.HideExitAutocomplete or SettingsField.EmojiPicker or SettingsField.ClearButton or SettingsField.MidiInput or SettingsField.CommandTypoIntercept or SettingsField.KeepMessageHistory or SettingsField.ShowHeader or SettingsField.ShowWorkingDirectory or SettingsField.ThemedExternalWindows or SettingsField.ThemedBackground or SettingsField.GradientRules or SettingsField.ReplyFooter or SettingsField.WebFooter or SettingsField.CheckForUpdatesAtStart
+            or SettingsField.HideExitAutocomplete or SettingsField.EmojiPicker or SettingsField.InputGhost or SettingsField.ClearButton or SettingsField.MidiInput or SettingsField.CommandTypoIntercept or SettingsField.KeepMessageHistory or SettingsField.ShowHeader or SettingsField.ShowWorkingDirectory or SettingsField.ThemedExternalWindows or SettingsField.ThemedBackground or SettingsField.GradientRules or SettingsField.ReplyFooter or SettingsField.WebFooter or SettingsField.CheckForUpdatesAtStart
             or SettingsField.SessionLogging or SettingsField.SessionTool or SettingsField.SessionSaveThinking or SettingsField.PrivateAtStart or SettingsField.PrivateLearning
             or SettingsField.ToolsDollarMention or SettingsField.ShowFileDiffs or SettingsField.ReflectionIncludesSessions or SettingsField.ReflectionYieldsToTurns or SettingsField.ReflectionEditsSupportingFiles or SettingsField.McpServers or SettingsField.GitLibTools
             or SettingsField.LlmCompactShowSummary or SettingsField.ShellPreferNative or SettingsField.ShellIsolation
@@ -3244,6 +3247,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ReflectionEditsSupportingFiles => "Edit supporting files",   // "Reflection edit supporting files" until 2026-12-12 (the user's ask), the user's name (2026-09-27)
         SettingsField.HideExitAutocomplete => "Show /exit in autocomplete",
         SettingsField.EmojiPicker => "Emoji picker",
+        SettingsField.InputGhost => "Input ghost",
         SettingsField.ClearButton => "Clear button",
         SettingsField.MidiInput => "MIDI input",
         SettingsField.CommandTypoIntercept => "Command typo intercept",
@@ -3666,6 +3670,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ReflectionEditsSupportingFiles => OnOff(data.ReflectionEditsSupportingFiles),
             SettingsField.HideExitAutocomplete => OnOff(!data.HideExitAutocomplete),   // the row asks the other way round since 2026-10-13 ("Show /exit in autocomplete"); the saved key stays
             SettingsField.EmojiPicker => OnOff(data.EmojiPicker),
+            SettingsField.InputGhost => OnOff(data.InputGhost),
             SettingsField.ClearButton => OnOff(data.ClearButton),
             SettingsField.MidiInput => OnOff(data.MidiInput),
             SettingsField.CommandTypoIntercept => OnOff(data.CommandTypoIntercept),
@@ -10101,6 +10106,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ReflectionEditsSupportingFiles => data.ReflectionEditsSupportingFiles,
             SettingsField.HideExitAutocomplete => !data.HideExitAutocomplete,   // shown as "Show /exit in autocomplete" since 2026-10-13
             SettingsField.EmojiPicker => data.EmojiPicker,
+            SettingsField.InputGhost => data.InputGhost,
             SettingsField.ClearButton => data.ClearButton,
             SettingsField.MidiInput => data.MidiInput,
             SettingsField.CommandTypoIntercept => data.CommandTypoIntercept,
@@ -10262,6 +10268,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.ReflectionEditsSupportingFiles: data.ReflectionEditsSupportingFiles = on; break;
             case SettingsField.HideExitAutocomplete: data.HideExitAutocomplete = !on; break;   // on shows /exit (2026-10-13)
             case SettingsField.EmojiPicker: data.EmojiPicker = on; break;
+            case SettingsField.InputGhost: data.InputGhost = on; break;
             case SettingsField.ClearButton: data.ClearButton = on; break;
             case SettingsField.MidiInput: data.MidiInput = on; break;
             case SettingsField.CommandTypoIntercept: data.CommandTypoIntercept = on; break;
@@ -10435,6 +10442,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ReflectionEditsSupportingFiles => on ? "a reflection may write a skill's supporting files" : "a reflection writes a skill's SKILL.md alone",
         SettingsField.HideExitAutocomplete => on ? "show '/exit' in the autocomplete list" : "hide '/exit' from the autocomplete list",
         SettingsField.EmojiPicker => on ? "the draft row's ☺ opens the emoji picker" : "no emoji button on the draft row",
+        SettingsField.InputGhost => on ? "the empty input row shows its dim ghost text" : "the empty input row stays clean",
         SettingsField.ClearButton => on ? "the draft row's ✕ clears the draft" : "no clear button on the draft row",
         SettingsField.MidiInput => on ? "learned MIDI buttons run their commands" : "the MIDI devices are let go",
         SettingsField.CommandTypoIntercept => on ? "a command typed without its slash or with extra ones offers the command" : "a command typed without its slash or with extra ones is sent as typed",

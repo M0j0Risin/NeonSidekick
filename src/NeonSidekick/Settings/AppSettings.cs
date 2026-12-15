@@ -1129,6 +1129,7 @@ public sealed class AppSettings : IDisposable
         ThumbsWindowTop = source.ThumbsWindowTop,
         HideExitAutocomplete = source.HideExitAutocomplete,
         EmojiPicker = source.EmojiPicker,
+        InputGhost = source.InputGhost,
         ClearButton = source.ClearButton,
         MidiInput = source.MidiInput,
         TranscriptThumbnails = source.TranscriptThumbnails,

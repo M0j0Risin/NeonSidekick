@@ -33,6 +33,7 @@ public static partial class HelpSettings
         SettingsField.CommandTypoIntercept => "Asks \"Did you mean /clear?\" when you type a command without its slash, or with extra slashes, instead of sending it to the model.",
         SettingsField.HideExitAutocomplete => "Lists /exit in the / autocomplete. Off leaves it out, so a stray pick can't close the app; typing /exit in full still works.",
         SettingsField.EmojiPicker => "Shows a ☺ at the right end of the input line. Clicking it opens the emoji picker and puts the emoji you pick at the cursor.",
+        SettingsField.InputGhost => "Shows dim ghost text on the empty input line: a few commands to try, others each time. Off keeps the line clean.",
         SettingsField.ClearButton => "Shows a ✕ at the right end of the input line while you have a draft. Clicking it clears the draft, as Esc does; ↑ brings it back.",
         SettingsField.MidiInput => "Listens to the MIDI devices your bindings name, so a learned pedal or pad button runs its command. /midi learns them.",
         SettingsField.UserLineStyle => "The look of your sent lines in the transcript and the Web UI: quiet (only the › in your color), slab (the line on a faint fill) or bold (all of it bold).",

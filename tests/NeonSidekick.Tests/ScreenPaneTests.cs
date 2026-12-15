@@ -5212,6 +5212,30 @@ public partial class ScreenPaneTests : IDisposable
         Assert.EndsWith(Rule(30) + "\n" + InputLine.PromptGlyph + "Type a message or /help fo…\n" + Rule(30) + "\n", Output);
     }
 
+    /// <summary><c>Chat › Input ghost</c> off (2026-12-14, the user's ask): the empty row stays clean, and on again the ghost is back at the next draw.</summary>
+    [Fact]
+    public void Placeholder_GhostShownOff_LeavesTheRowClean_AndOnBringsItBack()
+    {
+        bool shown = false;
+        _console.EmitAnsiSequences();
+        using var pane = Pane();
+        pane.Placeholder = Ghost;
+        pane.GhostShown = () => shown;
+        Assert.Throws<ArgumentNullException>(() => pane.GhostShown = null!);
+        pane.Show();
+        Assert.EndsWith(Rule(40) + "\n" + InputLine.PromptGlyph + "\n" + Rule(40) + "\n", Strip(Output));
+        pane.ShowInput("a", 1);
+        pane.ShowInput("", 0);
+        Assert.DoesNotContain(Ghost, Strip(Output));
+
+        // On again: the next empty draft shows it.
+        shown = true;
+        int mark = Output.Length;
+        pane.ShowInput("a", 1);
+        pane.ShowInput("", 0);
+        Assert.EndsWith(Ghost, Strip(Output[mark..]));
+    }
+
     [Fact]
     public void Placeholder_TheFirstKey_BlanksIt_InPlace_AndAnEmptyDraftBringsItBack()
     {

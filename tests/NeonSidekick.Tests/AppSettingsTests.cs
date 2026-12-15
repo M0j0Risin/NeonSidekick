@@ -77,6 +77,7 @@ public class AppSettingsTests : IDisposable
         HideExitAutocomplete = false,
         EmojiPicker = true,   // on by default from later on 2026-10-11, off by default since 2026-12-05
         ClearButton = false,   // 2026-12-05, on by default
+        InputGhost = false,   // 2026-12-14, on by default
         TranscriptThumbnails = "large",
         Theme = "noir",
         BotChatLlmMode = "multi",
@@ -260,6 +261,7 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.HideExitAutocomplete, actual.HideExitAutocomplete);
         Assert.Equal(expected.EmojiPicker, actual.EmojiPicker);
         Assert.Equal(expected.ClearButton, actual.ClearButton);
+        Assert.Equal(expected.InputGhost, actual.InputGhost);
         Assert.Equal(expected.TranscriptThumbnails, actual.TranscriptThumbnails);
         Assert.Equal(expected.Theme, actual.Theme);
         Assert.Equal(expected.MemoryMode, actual.MemoryMode);
@@ -483,6 +485,7 @@ public class AppSettingsTests : IDisposable
             d.HideExitAutocomplete = full.HideExitAutocomplete;
             d.EmojiPicker = full.EmojiPicker;
             d.ClearButton = full.ClearButton;
+            d.InputGhost = full.InputGhost;
             d.TranscriptThumbnails = full.TranscriptThumbnails;
             d.Theme = full.Theme;
             d.MemoryMode = full.MemoryMode;
@@ -657,6 +660,7 @@ public class AppSettingsTests : IDisposable
                 d.HideExitAutocomplete = full.HideExitAutocomplete;
                 d.EmojiPicker = full.EmojiPicker;
                 d.ClearButton = full.ClearButton;
+                d.InputGhost = full.InputGhost;
                 d.TranscriptThumbnails = full.TranscriptThumbnails;
                 d.Theme = full.Theme;
                 d.MemoryMode = full.MemoryMode;
@@ -1889,6 +1893,7 @@ public class AppSettingsTests : IDisposable
         Assert.True(s.HideExitAutocomplete);
         Assert.False(s.EmojiPicker);   // off by default since 2026-12-05 (the user's call)
         Assert.True(s.ClearButton);   // 2026-12-05
+        Assert.True(s.InputGhost);   // 2026-12-14
         Assert.Equal(0, s.LlmContextLength);
         Assert.Equal("summary", s.LlmCompactType);
         Assert.Equal(2, s.LlmCompactKeepRecent);
