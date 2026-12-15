@@ -1,6 +1,6 @@
 # Slash commands
 
-Every command and its forms, grouped by topic, then the details of the longer ones. Back to the [README](../README.md#useful-first-commands); in the app, `/help` lists them all.
+Every command and its forms, grouped by topic, then the details of the longer ones. Back to the [README](../README.md#getting-started); in the app, `/help` lists them all.
 
 Type `/` to list the commands; after a command and a space, the app offers its arguments. `//` is a shortcut for `/settings`. Forms are written as: words typed as they are, `<placeholders>` to fill in, `[optional]` parts, and `a|b` for a choice.
 

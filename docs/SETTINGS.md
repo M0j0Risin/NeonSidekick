@@ -1,6 +1,6 @@
 # Settings & menus
 
-Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its default, and what `/usage` shows of the system prompt. Keys, bars and windows are in [Using the app](INTERFACE.md), the basics in the [README](../README.md#using-the-app).
+Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its default, and what `/usage` shows of the system prompt. Keys, bars and windows are in [Using the app](INTERFACE.md), the basics in the [README](../README.md#getting-started).
 
 * In the app, a pane's highlighted row explains itself, and the model's `neon_help` answers questions about any setting.
 * One-launch overrides: [Environment variables](ENVIRONMENT.md). Paths use Windows' `\`; on a Mac read `/`.
