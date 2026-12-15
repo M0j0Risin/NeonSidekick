@@ -22,6 +22,8 @@ namespace NeonSidekick.App;
 /// <param name="HomeDirectory">The settings home: the models and the profiles.</param>
 /// <param name="ProfileDirectory">The loaded profile's directory.</param>
 /// <param name="ModelsDirectory">Where the Whisper, Silero, Vosk and Kokoro models live.</param>
+/// <param name="Commit">The commit the build came from, eight characters (<see cref="BuildInfo.Commit"/>, 2026-12-15); empty when unknown.</param>
+/// <param name="CrashLogPath">The crash log when there is one (2026-12-15), else null: the row shows only then.</param>
 public sealed record AboutFacts(
     string Version,
     string Framework,
@@ -31,7 +33,9 @@ public sealed record AboutFacts(
     string? ExecutablePath,
     string HomeDirectory,
     string ProfileDirectory,
-    string ModelsDirectory)
+    string ModelsDirectory,
+    string Commit = "",
+    string? CrashLogPath = null)
 {
     /// <summary>
     /// The facts of this process. <see cref="RuntimeFeature.IsDynamicCodeSupported"/> is false only
@@ -47,7 +51,23 @@ public sealed record AboutFacts(
             Environment.ProcessPath,
             homeDirectory,
             profileDirectory,
-            modelsDirectory);
+            modelsDirectory,
+            BuildInfo.Commit,
+            CrashLogIn(homeDirectory));
+
+    /// <summary>The home's crash log (<see cref="Diagnostics.CrashReport.FileName"/>) when it exists, else null; a check that fails is none.</summary>
+    public static string? CrashLogIn(string homeDirectory)
+    {
+        try
+        {
+            string path = Path.Combine(homeDirectory, Diagnostics.CrashReport.FileName);
+            return File.Exists(path) ? path : null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
 }
 
 /// <summary>One third-party part the app ships with or talks to: what it is, which version, under which licence, and what it does here.</summary>
@@ -102,8 +122,11 @@ public static class AboutText
     public const string HomeLabel = "Home";
     public const string ProfileLabel = "Profile";
     public const string ModelsLabel = "Models";
-    public const string EmbeddedLabel = "Embedded";
-    public const string SpeechLabel = "Speech";
+    /// <summary>The embedded runtime's row, "Embedded" until 2026-12-15 (the user's ask: the row's block holds it alone now).</summary>
+    public const string LlamaCppLabel = "Llama.cpp";
+
+    /// <summary>The crash log's row (2026-12-15, the user's ask), in the folders' block, only while the file is there.</summary>
+    public const string CrashLogLabel = "Crash log";
 
     /// <summary>The Executable row when the runtime cannot name the process.</summary>
     public const string UnknownExecutable = "(unknown)";
@@ -112,19 +135,6 @@ public static class AboutText
     public const string NativeAotBuild = "native AOT";
     public const string JitBuild = "JIT";
 
-    /// <summary>
-    /// The Speech row's parts, each a line of its own on the tab (2026-12-15, the user's ask: the one long line wrapped mid-phrase), the
-    /// job first so each reads alone. Pinned.
-    /// </summary>
-    public static readonly IReadOnlyList<string> SpeechParts =
-    [
-        "speech output: Kokoro-FastAPI over HTTP, or KokoroSharp in-process",
-        "voice input: Whisper + Silero VAD in-process",
-        "wake word: Vosk in-process",
-    ];
-
-    /// <summary>The Speech row as one line, for the plain lines: <see cref="SpeechParts"/> joined.</summary>
-    public static string SpeechLine => string.Join(Sep, SpeechParts);
 
     /// <summary>The Components tab's column headings.</summary>
     public const string ComponentHeading = "Component";
@@ -229,7 +239,8 @@ public static class AboutText
     public static string TitleLine(AboutFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return SidekickApp.Name + " " + facts.Version;
+        // The commit beside the version since 2026-12-15 (the user's ask): builds between releases all say the same version.
+        return SidekickApp.Name + " " + facts.Version + (facts.Commit.Length > 0 ? " (" + facts.Commit + ")" : "");
     }
 
     /// <summary><c>© 2026 Christopher Nelson · GNU GPL v3 (the Licence tab)</c>.</summary>
@@ -246,36 +257,43 @@ public static class AboutText
     }
 
     /// <summary>
-    /// The Embedded row's parts (2026-09-29): the pinned llama.cpp build and where its runtimes and the models live, each a line of its own
-    /// on the tab since 2026-12-15 (the user's ask: a path wrapped mid-phrase).
+    /// The Llama.cpp row's parts (the Embedded row, 2026-09-29): the pinned llama.cpp build and where its runtimes live, each a line of its
+    /// own on the tab since 2026-12-15 (the user's ask: a path wrapped mid-phrase). The models folder left it that day (the Models row's plus
+    /// <c>llm</c>), and the label names the project since, so the build stands alone.
     /// </summary>
-    public static IReadOnlyList<string> EmbeddedParts(AboutFacts facts)
+    public static IReadOnlyList<string> LlamaCppParts(AboutFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return ["llama.cpp " + EmbeddedLlm.LlamaRelease.Tag, "runtimes in " + Path.Combine(facts.HomeDirectory, "llama"), "models in " + Path.Combine(facts.ModelsDirectory, "llm")];
+        return [EmbeddedLlm.LlamaRelease.Tag, "runtimes in " + Path.Combine(facts.HomeDirectory, "llama")];
     }
 
-    /// <summary>The Embedded row as one line, for the plain lines: <c>llama.cpp b13146 · runtimes in &lt;home&gt;\llama · models in &lt;models&gt;\llm</c>.</summary>
-    public static string EmbeddedLine(AboutFacts facts) => string.Join(Sep, EmbeddedParts(facts));
+    /// <summary>The Llama.cpp row as one line, for the plain lines: <c>b13146 · runtimes in &lt;home&gt;\llama</c>.</summary>
+    public static string LlamaCppLine(AboutFacts facts) => string.Join(Sep, LlamaCppParts(facts));
 
     /// <summary>
-    /// The About tab's labelled rows, in order: the label and its value. The LLM servers row (the ports <c>/server</c> looked on) went
-    /// 2026-12-15 (the user's ask): the start's picker and <c>/server</c> list the saved servers since the scan went (2026-12-11).
+    /// The About tab's labelled rows, in order: the label and its value. 2026-12-15, the user's asks: the LLM servers row (the ports
+    /// <c>/server</c> looked on, a scan retired 2026-12-11) and the Speech row (how the engines are built, the Components tab's) went;
+    /// the crash log joined the folders, only while there is one.
     /// </summary>
     public static IReadOnlyList<(string Label, string Value)> AboutRows(AboutFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return
-        [
+        var rows = new List<(string Label, string Value)>
+        {
             (RuntimeLabel, RuntimeLine(facts)),
             (OsLabel, facts.Os),
             (ExecutableLabel, facts.ExecutablePath ?? UnknownExecutable),
             (HomeLabel, facts.HomeDirectory),
             (ProfileLabel, facts.ProfileDirectory),
             (ModelsLabel, facts.ModelsDirectory),
-            (EmbeddedLabel, EmbeddedLine(facts)),
-            (SpeechLabel, SpeechLine),
-        ];
+        };
+        if (facts.CrashLogPath is { Length: > 0 } crashLog)
+        {
+            rows.Add((CrashLogLabel, crashLog));
+        }
+
+        rows.Add((LlamaCppLabel, LlamaCppLine(facts)));
+        return rows;
     }
 
     // ── The tabs ────────────────────────────────────────────────────────────
@@ -287,19 +305,14 @@ public static class AboutText
         var grid = ChatScreen.TwoColumns();
         for (int i = 0; i < rows.Count; i++)
         {
-            // Three blocks: the runtime and the machine, the folders, the engines (Embedded first since the LLM servers row went, 2026-12-15).
-            if (rows[i].Label is HomeLabel or EmbeddedLabel)
+            // Three blocks: the runtime and the machine, the folders (the crash log last, when there is one), the embedded runtime (2026-12-15).
+            if (rows[i].Label is HomeLabel or LlamaCppLabel)
             {
                 grid.AddRow(new Text(" "), new Text(""));
             }
 
-            // Embedded and Speech a part to a line (2026-12-15), so a long one wraps in its own line, never into the next part's.
-            string value = rows[i].Label switch
-            {
-                EmbeddedLabel => string.Join("\n", EmbeddedParts(facts)),
-                SpeechLabel => string.Join("\n", SpeechParts),
-                _ => rows[i].Value,
-            };
+            // Llama.cpp a part to a line (2026-12-15), so a long one wraps in its own line, never into the next part's.
+            string value = rows[i].Label == LlamaCppLabel ? string.Join("\n", LlamaCppParts(facts)) : rows[i].Value;
             grid.AddRow(new Text(rows[i].Label, Theme.AccentSecondary), new Text(value, Theme.Body));
         }
 

@@ -12566,8 +12566,8 @@ public partial class ChatScreenTests : IDisposable
         // The grid pads its cells to the widest value: compare with the row ends trimmed.
         string output = string.Join("\n", raw.Split('\n').Select(l => l.TrimEnd()));
         // The About tab: the title with the live version, the copyright, the runtime as this test process runs (the JIT), the loaded profile's folders.
-        Assert.Contains(strip.TrimEnd() + "\n\nNeonSidekick " + SidekickApp.Version + "\n" + AboutText.CopyrightLine + "\n" + AboutText.RepositoryLine + "\n\nRuntime     " + RuntimeInformation.FrameworkDescription + " · JIT · ", output);
-        Assert.Contains("\nHome        " + _settings.StorageDirectory + "\nProfile     " + _settings.ProfileDirectory + "\nModels      " + _settings.ModelsDirectory + "\n\nEmbedded    llama.cpp ", output);   // LLM servers gone 2026-12-15, the labels one cell narrower
+        Assert.Contains(strip.TrimEnd() + "\n\nNeonSidekick " + SidekickApp.Version + (BuildInfo.Commit.Length > 0 ? " (" + BuildInfo.Commit + ")" : "") + "\n" + AboutText.CopyrightLine + "\n" + AboutText.RepositoryLine + "\n\nRuntime     " + RuntimeInformation.FrameworkDescription + " · JIT · ", output);
+        Assert.Contains("\nHome        " + _settings.StorageDirectory + "\nProfile     " + _settings.ProfileDirectory + "\nModels      " + _settings.ModelsDirectory + "\n\nLlama.cpp   " + EmbeddedLlm.LlamaRelease.Tag, output);   // LLM servers gone 2026-12-15, the labels one cell narrower
         AssertPaneEnds(output, rule + "\n" + InfoPane.HintText);   // the pane's keys on the Hints bar (2026-10-14)
         // → the Components tab, → the Licence tab, → the metasearch's.
         Assert.Contains(strip.TrimEnd() + "\n\nComponent", output);
