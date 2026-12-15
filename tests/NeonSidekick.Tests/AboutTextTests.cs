@@ -208,26 +208,14 @@ public class AboutTextTests
     }
 
     [Fact]
-    public void ServersLine_IsTheProbesPortsInOrder_WithTheirOwners()
-    {
-        Assert.Equal(
-            "any OpenAI-compatible /v1 endpoint; /server looks on 127.0.0.1 for LM Studio :1234, vLLM :8000, SGLang :30000, llama.cpp :8080, Ollama :11434, Unsloth :8888",
-            AboutText.ServersLine());
-        foreach (int port in LlmEndpointProbe.CandidatePorts)
-        {
-            Assert.Contains(LlmServer.PortNames[port] + " :" + port, AboutText.ServersLine());
-        }
-    }
-
-    [Fact]
     public void AboutRows_InOrder_UnknownExecutableNamed()
     {
         var rows = AboutText.AboutRows(Facts);
-        Assert.Equal(["Runtime", "OS", "Executable", "Home", "Profile", "Models", "LLM servers", "Embedded", "Speech"], rows.Select(r => r.Label));
+        Assert.Equal(["Runtime", "OS", "Executable", "Home", "Profile", "Models", "Embedded", "Speech"], rows.Select(r => r.Label));   // LLM servers gone 2026-12-15
         Assert.Equal(@"D:\Apps\NeonSidekick\NeonSidekick.exe", rows[2].Value);
         Assert.Equal(@"C:\Users\chris\.neonsidekick\profiles\default", rows[4].Value);
-        Assert.Equal("llama.cpp " + LlamaRelease.Tag + " · runtimes in " + Path.Combine(Facts.HomeDirectory, "llama") + " · models in " + Path.Combine(Facts.ModelsDirectory, "llm"), rows[7].Value);   // 2026-09-29
-        Assert.Equal(AboutText.SpeechLine, rows[8].Value);
+        Assert.Equal("llama.cpp " + LlamaRelease.Tag + " · runtimes in " + Path.Combine(Facts.HomeDirectory, "llama") + " · models in " + Path.Combine(Facts.ModelsDirectory, "llm"), rows[6].Value);   // 2026-09-29
+        Assert.Equal(AboutText.SpeechLine, rows[7].Value);
         Assert.Equal("(unknown)", AboutText.AboutRows(Facts with { ExecutablePath = null })[2].Value);
     }
 
@@ -241,14 +229,14 @@ public class AboutTextTests
         Assert.Equal("  " + AboutText.RepositoryLine, lines[3]);
         Assert.Equal("  Runtime      .NET 10.0.0 · native AOT · x64", lines[4]);
         Assert.Equal(@"  Executable   D:\Apps\NeonSidekick\NeonSidekick.exe", lines[6]);
-        Assert.Equal("  Embedded     " + AboutText.EmbeddedLine(Facts), lines[11]);
-        Assert.Equal("  Speech       " + AboutText.SpeechLine, lines[12]);
-        Assert.Equal("Components", lines[13]);
-        Assert.StartsWith("  ASP.NET Core (Kestrel) ", lines[14]);   // sorted A to Z since 2026-12-09 (Item #21)
+        Assert.Equal("  Embedded     " + AboutText.EmbeddedLine(Facts), lines[10]);
+        Assert.Equal("  Speech       " + AboutText.SpeechLine, lines[11]);
+        Assert.Equal("Components", lines[12]);
+        Assert.StartsWith("  ASP.NET Core (Kestrel) ", lines[13]);   // sorted A to Z since 2026-12-09 (Item #21)
         Assert.Contains("  Spectre.Console 0.57.2 · MIT · the terminal UI: the transcript, the panes, the thumbnails", lines);
         Assert.DoesNotContain("Models", lines);   // the Models section went 2026-12-09 (Item #20): the License after the Components
         int license = Array.IndexOf(lines, "License");
-        Assert.Equal(14 + AboutText.Components.Count, license);
+        Assert.Equal(13 + AboutText.Components.Count, license);
         Assert.Equal("                      GNU GENERAL PUBLIC LICENSE", lines[license + 1]);   // the FSF's own centring, verbatim
         int agpl = Array.IndexOf(lines, AboutText.AgplLicenseTabTitle);   // 2026-11-06, the metasearch's, after the app's own
         Assert.Equal("  <https://www.gnu.org/licenses/why-not-lgpl.html>.", lines[agpl - 1]);
@@ -265,8 +253,12 @@ public class AboutTextTests
         console.Write(AboutText.AboutTab(Facts));
 
         string output = string.Join("\n", console.Output.Split('\n').Select(l => l.TrimEnd()));
-        Assert.StartsWith("NeonSidekick 0.2.0\n© 2026 Christopher Nelson · GNU GPL v3 (the License tab)\nNeonSidekick on GitHub · https://github.com/M0j0Risin/NeonSidekick\n\nRuntime      .NET 10.0.0 · native AOT · x64\nOS           Microsoft Windows 10.0.26200\nExecutable   D:\\Apps\\NeonSidekick\\NeonSidekick.exe\n\nHome         C:\\Users\\chris\\.neonsidekick\nProfile      C:\\Users\\chris\\.neonsidekick\\profiles\\default\nModels       C:\\Users\\chris\\.neonsidekick\\models\n\nLLM servers  any OpenAI-compatible /v1 endpoint", output);
-        Assert.Contains("\nSpeech       " + AboutText.SpeechLine + "\n", output);
+        // The label column follows its widest label, Executable, since the LLM servers row went (2026-12-15).
+        Assert.StartsWith("NeonSidekick 0.2.0\n© 2026 Christopher Nelson · GNU GPL v3 (the License tab)\nNeonSidekick on GitHub · https://github.com/M0j0Risin/NeonSidekick\n\nRuntime     .NET 10.0.0 · native AOT · x64\nOS          Microsoft Windows 10.0.26200\nExecutable  D:\\Apps\\NeonSidekick\\NeonSidekick.exe\n\nHome        C:\\Users\\chris\\.neonsidekick\nProfile     C:\\Users\\chris\\.neonsidekick\\profiles\\default\nModels      C:\\Users\\chris\\.neonsidekick\\models\n\nEmbedded    llama.cpp ", output);
+        // Embedded and Speech a part to a line, the later parts under the first (2026-12-15, the user's ask).
+        Assert.Contains("\n\nEmbedded    llama.cpp " + LlamaRelease.Tag + "\n            runtimes in " + Path.Combine(Facts.HomeDirectory, "llama") + "\n            models in " + Path.Combine(Facts.ModelsDirectory, "llm") + "\n", output);
+        Assert.Contains("\nSpeech      speech output: Kokoro-FastAPI over HTTP, or KokoroSharp in-process\n            voice input: Whisper + Silero VAD in-process\n            wake word: Vosk in-process", output);
+        Assert.DoesNotContain("LLM servers", output);
     }
 
     [Fact]

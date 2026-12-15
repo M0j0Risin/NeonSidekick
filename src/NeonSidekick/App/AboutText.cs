@@ -102,7 +102,6 @@ public static class AboutText
     public const string HomeLabel = "Home";
     public const string ProfileLabel = "Profile";
     public const string ModelsLabel = "Models";
-    public const string ServersLabel = "LLM servers";
     public const string EmbeddedLabel = "Embedded";
     public const string SpeechLabel = "Speech";
 
@@ -113,11 +112,19 @@ public static class AboutText
     public const string NativeAotBuild = "native AOT";
     public const string JitBuild = "JIT";
 
-    /// <summary>The Speech row. Pinned.</summary>
-    public const string SpeechLine = "Kokoro-FastAPI over HTTP or KokoroSharp in-process (speech output) · Whisper + Silero VAD in-process (voice input) · Vosk in-process (wake word)";
+    /// <summary>
+    /// The Speech row's parts, each a line of its own on the tab (2026-12-15, the user's ask: the one long line wrapped mid-phrase), the
+    /// job first so each reads alone. Pinned.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SpeechParts =
+    [
+        "speech output: Kokoro-FastAPI over HTTP, or KokoroSharp in-process",
+        "voice input: Whisper + Silero VAD in-process",
+        "wake word: Vosk in-process",
+    ];
 
-    /// <summary>Ahead of the port list on the LLM servers row.</summary>
-    public const string ServersLead = "any OpenAI-compatible /v1 endpoint; /server looks on 127.0.0.1 for ";
+    /// <summary>The Speech row as one line, for the plain lines: <see cref="SpeechParts"/> joined.</summary>
+    public static string SpeechLine => string.Join(Sep, SpeechParts);
 
     /// <summary>The Components tab's column headings.</summary>
     public const string ComponentHeading = "Component";
@@ -239,33 +246,22 @@ public static class AboutText
     }
 
     /// <summary>
-    /// The LLM servers row: the lead, then every candidate port with its conventional owner, in
-    /// probe order — <c>LM Studio :1234, vLLM :8000, …</c> — from the probe's own list, so the row
-    /// and <c>/server</c> can never disagree.
+    /// The Embedded row's parts (2026-09-29): the pinned llama.cpp build and where its runtimes and the models live, each a line of its own
+    /// on the tab since 2026-12-15 (the user's ask: a path wrapped mid-phrase).
     /// </summary>
-    public static string ServersLine()
-    {
-        var parts = new List<string>(LlmEndpointProbe.CandidatePorts.Length);
-        foreach (int port in LlmEndpointProbe.CandidatePorts)
-        {
-            string name = LlmServer.PortNames.TryGetValue(port, out var owner) ? owner : "port";
-            parts.Add(name + " :" + port.ToString(CultureInfo.InvariantCulture));
-        }
-
-        return ServersLead + string.Join(", ", parts);
-    }
-
-    /// <summary>
-    /// The Embedded row (2026-09-29): the pinned llama.cpp build and where its runtimes and the models live —
-    /// <c>llama.cpp b13146 · runtimes in &lt;home&gt;\llama · models in &lt;models&gt;\llm</c>.
-    /// </summary>
-    public static string EmbeddedLine(AboutFacts facts)
+    public static IReadOnlyList<string> EmbeddedParts(AboutFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return "llama.cpp " + EmbeddedLlm.LlamaRelease.Tag + Sep + "runtimes in " + Path.Combine(facts.HomeDirectory, "llama") + Sep + "models in " + Path.Combine(facts.ModelsDirectory, "llm");
+        return ["llama.cpp " + EmbeddedLlm.LlamaRelease.Tag, "runtimes in " + Path.Combine(facts.HomeDirectory, "llama"), "models in " + Path.Combine(facts.ModelsDirectory, "llm")];
     }
 
-    /// <summary>The About tab's labelled rows, in order: the label and its value.</summary>
+    /// <summary>The Embedded row as one line, for the plain lines: <c>llama.cpp b13146 · runtimes in &lt;home&gt;\llama · models in &lt;models&gt;\llm</c>.</summary>
+    public static string EmbeddedLine(AboutFacts facts) => string.Join(Sep, EmbeddedParts(facts));
+
+    /// <summary>
+    /// The About tab's labelled rows, in order: the label and its value. The LLM servers row (the ports <c>/server</c> looked on) went
+    /// 2026-12-15 (the user's ask): the start's picker and <c>/server</c> list the saved servers since the scan went (2026-12-11).
+    /// </summary>
     public static IReadOnlyList<(string Label, string Value)> AboutRows(AboutFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
@@ -277,7 +273,6 @@ public static class AboutText
             (HomeLabel, facts.HomeDirectory),
             (ProfileLabel, facts.ProfileDirectory),
             (ModelsLabel, facts.ModelsDirectory),
-            (ServersLabel, ServersLine()),
             (EmbeddedLabel, EmbeddedLine(facts)),
             (SpeechLabel, SpeechLine),
         ];
@@ -285,20 +280,27 @@ public static class AboutText
 
     // ── The tabs ────────────────────────────────────────────────────────────
 
-    /// <summary>The About tab: the title, the copyright line and the repository's (2026-10-04), then the rows as two columns, the folders and the servers set apart by a blank row.</summary>
+    /// <summary>The About tab: the title, the copyright line and the repository's (2026-10-04), then the rows as two columns, the folders and the engines set apart by a blank row.</summary>
     public static IRenderable AboutTab(AboutFacts facts)
     {
         var rows = AboutRows(facts);
         var grid = ChatScreen.TwoColumns();
         for (int i = 0; i < rows.Count; i++)
         {
-            // Three blocks: the runtime and the machine, the folders, the servers.
-            if (rows[i].Label is HomeLabel or ServersLabel)
+            // Three blocks: the runtime and the machine, the folders, the engines (Embedded first since the LLM servers row went, 2026-12-15).
+            if (rows[i].Label is HomeLabel or EmbeddedLabel)
             {
                 grid.AddRow(new Text(" "), new Text(""));
             }
 
-            grid.AddRow(new Text(rows[i].Label, Theme.AccentSecondary), new Text(rows[i].Value, Theme.Body));
+            // Embedded and Speech a part to a line (2026-12-15), so a long one wraps in its own line, never into the next part's.
+            string value = rows[i].Label switch
+            {
+                EmbeddedLabel => string.Join("\n", EmbeddedParts(facts)),
+                SpeechLabel => string.Join("\n", SpeechParts),
+                _ => rows[i].Value,
+            };
+            grid.AddRow(new Text(rows[i].Label, Theme.AccentSecondary), new Text(value, Theme.Body));
         }
 
         return new Rows(
