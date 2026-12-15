@@ -154,6 +154,55 @@ public class QueueMenuTests : IDisposable
         pane.Dispose();
     }
 
+    /// <summary>
+    /// A line ➤ send took off the queue under a reply keeps clear all on the empty pane (2026-12-14, review #1 of the series over
+    /// 906496a9^..ce6dae73: the button was gone, so nothing could drop it): the row says it waits, x drops it and closes with the drop notice;
+    /// with none waiting the button stays away and x is nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]
+    public async Task OnTheEmptyPane_ASentLineWaiting_KeepsClearAll_AndItDropsTheLine(int waiting)
+    {
+        var pane = new ScreenPane(_console, new ScreenGeometry(() => null), _time) { Hint = () => "idle" };
+        var keys = new KeySource(_console.Input, TimeSpan.FromMilliseconds(1));
+        var mode = Queueing.Manual;
+        var cancel = QueueCancel.Empty;
+        int drops = 0;
+        var menu = new QueueMenu(_queue, new TranscriptRenderer(pane), new MenuPane(pane, keys),
+            () => mode, next => { mode = next; return true; }, () => cancel, next => { cancel = next; return true; },
+            () => { drops++; int n = waiting; waiting = 0; return n; }, () => waiting);
+        pane.Show();
+        Push(waiting > 0 ? new[] { Keys.Char('x') } : new[] { Keys.Char('x'), Keys.Escape });
+
+        Assert.Null(await menu.ShowAsync(CancellationToken.None));
+
+        if (drops == 0)
+        {
+            Assert.DoesNotContain(QueueMenu.ClearAllButton, _console.Output);
+            Assert.Contains("\n" + QueueMenu.EmptyKeys + "\n", _console.Output);
+        }
+        else
+        {
+            Assert.Equal(1, drops);
+            Assert.Equal(0, waiting);
+            Assert.Contains("▸ " + QueueMenu.SentWaitingNotice(1) + "\n", _console.Output);
+            Assert.Contains("\n" + QueueMenu.EmptyKeysWithClear + "\n", _console.Output);
+            Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(1) + "\n", _console.Output);
+        }
+
+        Assert.False(pane.OverlayOpen);
+        pane.Dispose();
+    }
+
+    [Fact]
+    public void TheSentWaitingNotice_AndItsKeys_ArePinned()
+    {
+        Assert.Equal("(⏳ nothing queued; 1 sent message waits for the reply's end)", QueueMenu.SentWaitingNotice(1));
+        Assert.Equal("(⏳ nothing queued; 2 sent messages wait for the reply's end)", QueueMenu.SentWaitingNotice(2));
+        Assert.Equal("m = mode · c = cancel mode · x = clear all · Esc = close", QueueMenu.EmptyKeysWithClear);
+    }
+
     [Fact]
     public async Task OnThePane_APastedLine_ShowsItsLabel()
     {

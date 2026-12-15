@@ -54,7 +54,7 @@ public static class CompletionQuery
 {
     /// <summary>
     /// What the word at <paramref name="cursor"/> in <paramref name="text"/> completes, or null for nothing. <paramref name="pathArgument"/> says
-    /// which commands take a path of their own (their argument never completes a mention).
+    /// whether a command line (the text up to the cursor) takes a path of its own (its argument never completes a mention).
     /// </summary>
     public static CompletionRoute? Route(string text, int cursor, CompletionLists lists, Func<string, bool>? pathArgument)
     {
@@ -130,7 +130,9 @@ public static class CompletionQuery
     /// Whether the word under the cursor in a slash command's text is a mention to complete as one (2026-09-30, the user's ask:
     /// <c>/loop infinite 1s append the time to @file.txt</c> completes the <c>@</c> as a message would): its character's list is on, and the
     /// command's argument is no path of its own (<c>/read</c>, <c>/view</c>, <c>/print</c> keep their file list and <c>/tree</c>,
-    /// <c>/explore</c>, <c>/vault</c> their folder list, and none of them takes an <c>@</c>).
+    /// <c>/explore</c>, <c>/vault</c> their folder list, and none of them takes an <c>@</c>). <paramref name="pathArgument"/> judges the line up to the
+    /// cursor, not the command's word (2026-12-14, review #3 of the series over 906496a9^..ce6dae73): <c>/code</c> takes a path, but
+    /// <c>/code audit …</c> and <c>/code init …</c> are commands of their own whose text completes mentions.
     /// </summary>
     public static bool MentionInArgument(string text, int cursor, string command, CompletionLists lists, Func<string, bool>? pathArgument) =>
         MentionCompleter.TriggerAt(text, cursor) switch
@@ -143,5 +145,5 @@ public static class CompletionQuery
             '*' => lists.Star,
             _ => false,
         }
-        && pathArgument?.Invoke(command) != true;
+        && pathArgument?.Invoke(text[..Math.Clamp(cursor, 0, text.Length)]) != true;
 }

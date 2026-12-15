@@ -141,6 +141,43 @@ public sealed class ImageStoreTests : IDisposable
         Assert.Contains("output into " + Path.Combine(_imagesRoot, "edited"), ToolAnswers.Text(await info.InvokeAsync(Args(("path", saved)))), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// An <c>Image › Edit output</c> saved inside one of the app's picture folders before the row refused it is refused by the tool too (2026-12-14,
+    /// review #5 of the series over 906496a9^..ce6dae73): the camera's purge emptied it unasked. Both write paths, a re-encode and a lossless
+    /// strip; a <c>to</c> still writes, and <c>edited</c> still takes the edits.
+    /// </summary>
+    [Fact]
+    public async Task ImageEdit_AnOutputFolderInsideAPictureFolder_IsRefused_AndNothingIsWritten()
+    {
+        if (!ImageCodecs.Available)
+        {
+            return;
+        }
+
+        string saved = Picture(_imagesRoot, Path.Combine("comfy", "pony-5.bmp"));
+        string geo = Path.Combine(_imagesRoot, "comfy", "geo.jpg");
+        File.WriteAllBytes(geo, ImageFixtures.ExifJpeg());
+        var tools = (IReadOnlyList<AIFunction>)[.. ChatScreen.FileTools(_files, () => true, _ => { }, () => _settings, images: _images), .. ChatScreen.ImageTools(_files, () => _settings, _images)];
+        var edit = tools.Single(t => t.Name == ImageEditTool.ToolName);
+
+        _settings.ImageEditOutputFolder = "camera/edits";
+        string refusal = NeonSidekick.Images.ImageText.EditOutputInPictureFolder("camera/edits", NeonSidekick.Images.PictureFolders.Fixed[0].Owner, inside: true);
+        Assert.Equal(refusal, ToolAnswers.Text(await edit.InvokeAsync(Args(("path", saved), ("rotate", 90)))));
+        Assert.Equal(refusal, ToolAnswers.Text(await edit.InvokeAsync(Args(("path", geo), ("metadata", "none")))));
+        Assert.False(Directory.Exists(Path.Combine(_imagesRoot, "camera")));
+        Assert.Equal("Error: Image › Edit output (camera/edits) is inside the folder of the camera's photos (camera), which its purge empties; change it in /settings, or give \"to\"", refusal);
+
+        _settings.ImageEditOutputFolder = "Camera";
+        Assert.StartsWith("Error: Image › Edit output (Camera) is the folder of the camera's photos", ToolAnswers.Text(await edit.InvokeAsync(Args(("path", saved), ("rotate", 90)))), StringComparison.Ordinal);
+
+        string named = ToolAnswers.Text(await edit.InvokeAsync(Args(("path", saved), ("rotate", 90), ("to", Path.Combine(_imagesRoot, "comfy", "turned.bmp")))));
+        Assert.True(File.Exists(Path.Combine(_imagesRoot, "comfy", "turned.bmp")), named);
+
+        _settings.ImageEditOutputFolder = "edited";
+        string into = ToolAnswers.Text(await edit.InvokeAsync(Args(("path", saved), ("rotate", 90))));
+        Assert.True(File.Exists(Path.Combine(_imagesRoot, "edited", "pony-5-edited.bmp")), into);
+    }
+
     [Fact]
     public async Task SearchFiles_ListsTheImagesFolder_ByItsFullPath_NewestFirst_InFullPaths()
     {

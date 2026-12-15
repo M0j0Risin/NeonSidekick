@@ -3722,7 +3722,7 @@ public class InputLineTests : IDisposable
     public async Task Mentions_InAPathCommand_StayTheArgumentList()
     {
         var (line, keys, pane, asked) = WordLine();
-        line.PathArgument = command => command.Equals("/read", StringComparison.OrdinalIgnoreCase);
+        line.PathArgument = typed => typed.Split(' ')[0].Equals("/read", StringComparison.OrdinalIgnoreCase);   // the line up to the cursor (2026-12-14)
         keys.Push(Chars("/read @b"));
         keys.OnWait = () =>
         {

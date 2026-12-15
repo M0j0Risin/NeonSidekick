@@ -56,6 +56,14 @@ public static class ImageText
     public const string OverwriteSource = "Error: that would write over the source picture; pass \"overwrite\": true to replace it, or give another \"to\"";
 
     /// <summary>
+    /// An edit <c>Image › Edit output</c> would send into one of the app's picture folders, or inside one (2026-12-14, review #5 of the series over
+    /// 906496a9^..ce6dae73): a value saved before the settings row refused it, whose folder the owner's purge and <c>/clear pictures</c> empty. Pinned.
+    /// </summary>
+    public static string EditOutputInPictureFolder(string folder, string owner, bool inside) =>
+        "Error: Image › Edit output (" + folder + ") is " + (inside ? "inside the folder of " : "the folder of ") + owner
+        + ", which its purge empties; change it in /settings, or give \"to\"";
+
+    /// <summary>
     /// <c>image_edit</c>'s description's last sentence while <c>Image › Edit mode</c> is <c>overwrite-original</c> (later on 2026-10-04,
     /// the user's call). Pinned.
     /// </summary>

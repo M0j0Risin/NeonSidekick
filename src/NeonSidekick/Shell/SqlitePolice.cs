@@ -268,13 +268,20 @@ public static partial class SqlitePolice
         return spans;
     }
 
-    // The line, then each substitution's inner text as a statement of its own, nested ones too (review #7).
-    private static IEnumerable<string> WithSubstitutions(string command)
+    // The line, then each substitution's inner text as a statement of its own, nested ones too (review #7), to the prefix reader's depth as
+    // RunSubstitutions reads (2026-12-14, review #6 of the series over 906496a9^..ce6dae73): an unclosed $( runs to the line's end, so 50,000 of
+    // them nested 50,000 iterators, rescanned the line at each level and ended in a stack overflow no catch can stop.
+    private static IEnumerable<string> WithSubstitutions(string command, int depth = 0)
     {
         yield return command;
+        if (depth >= CommandPrefix.MaxDepth)
+        {
+            yield break;
+        }
+
         foreach (string inner in Substitutions(command))
         {
-            foreach (string text in WithSubstitutions(inner))
+            foreach (string text in WithSubstitutions(inner, depth + 1))
             {
                 yield return text;
             }

@@ -30,7 +30,8 @@ public sealed record WebCompletion(long Seq, int Start, int End, IReadOnlyList<W
 /// page is connected) from what the screen holds — the lists, the argument lists' data, the folder mode — and read on Kestrel's threads.
 /// It never refreshes, probes or writes: a source that would (the Home Assistant and Docker lists, the printers) answers what was last read.
 /// What the page may not run is never offered (<see cref="WebCommands"/>), the <c>%</c> and <c>*</c> notes go unless <i>Web UI connection
-/// details</i>, and <c>@</c> and the paths are empty while <i>File tools</i> is off (the sources say so).
+/// details</i>, and <c>@</c> and the paths are empty while <i>File tools</i> is off (the sources say so). <c>pathArgument</c> is the PC's own
+/// (<c>InputLine.PathArgument</c>), given the line up to the cursor.
 /// </summary>
 public sealed class WebCompletionSnapshot(CompletionSources sources, CompletionLists lists, Func<string, bool>? pathArgument, bool folderRemains, WebCommandSettings settings, bool connectionDetails)
 {

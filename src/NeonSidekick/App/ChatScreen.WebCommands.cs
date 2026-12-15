@@ -420,6 +420,18 @@ internal sealed partial class ChatScreen
     private void PendFromQueue(SubmittedLine line) => Pend(line with { FromQueue = true });
 
     /// <summary>
+    /// How many lines a queue send left for the idle line wait there now (<see cref="SubmittedLine.FromQueue"/>), for the empty <c>/queue</c> pane's
+    /// clear all (2026-12-14, review #1 of the series over 906496a9^..ce6dae73: with the queue empty the button was gone and the line went anyway).
+    /// </summary>
+    private int SentQueueLines()
+    {
+        lock (_pendingGate)
+        {
+            return _pendingLines.Count(line => line.FromQueue);
+        }
+    }
+
+    /// <summary>
     /// The lines a queue send left for the idle line and not yet sent (<see cref="SubmittedLine.FromQueue"/>), dropped; their count (2026-12-14,
     /// the user's ask: a clear drops what was sent under a reply too, as it was still the queue's). Every other pended line stays, in order.
     /// </summary>

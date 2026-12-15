@@ -34,7 +34,7 @@ public sealed class WebCompletionTests
     [InlineData("/loop 5m append to @no", 22, CompletionKind.Mention, 19, 22, "no", '@')]
     public void Route_FindsWhatTheWordUnderTheCursorIs(string text, int cursor, CompletionKind kind, int start, int end, string query, char trigger)
     {
-        var route = CompletionQuery.Route(text, cursor, All, command => command == "/tree");
+        var route = CompletionQuery.Route(text, cursor, All, typed => typed.Split(' ')[0] == "/tree");   // the line up to the cursor (2026-12-14)
 
         Assert.NotNull(route);
         Assert.Equal((kind, start, end, query, trigger), (route.Kind, route.Start, route.End, route.Query, route.Trigger));
@@ -62,7 +62,7 @@ public sealed class WebCompletionTests
     }
 
     private static WebCompletionSnapshot Snapshot(WebCommandSettings? settings = null, bool details = true, Func<string, string, ArgumentList>? arguments = null, bool remains = false) =>
-        new(Sources(arguments), All, command => command == "/tree", remains, settings ?? On, details);
+        new(Sources(arguments), All, typed => typed.Split(' ')[0] == "/tree", remains, settings ?? On, details);
 
     [Fact]
     public void TheDropdown_OffersOnlyTheCommandsThePageMayRun()
@@ -131,6 +131,33 @@ public sealed class WebCompletionTests
         Assert.Equal(["audit", "init"], snapshot.Complete("/code ", 6, 1).Items.Select(i => i.Text));
         Assert.Equal(["imagine", "doctor"], snapshot.Complete("/comfy ", 7, 1).Items.Select(i => i.Text));
         Assert.Equal(["history"], snapshot.Complete("/clear ", 7, 1).Items.Select(i => i.Text));
+    }
+
+    /// <summary>
+    /// A mention in <c>/code audit …</c> or <c>/code init …</c> completes (2026-12-14, review #3 of the series over 906496a9^..ce6dae73): the
+    /// path-argument check judged <c>/code</c>'s word alone, which takes a path, so the <c>@</c> and <c>#</c> went to its argument list.
+    /// <c>/code</c>'s own path stays its argument.
+    /// </summary>
+    [Theory]
+    [InlineData("/code audit -- check @src/Pa", CompletionKind.Mention, '@')]
+    [InlineData("/code init #sk", CompletionKind.Mention, '#')]
+    [InlineData("/code @x", CompletionKind.Argument, '\0')]
+    public void Route_InACodeSubCommand_CompletesTheMention(string text, CompletionKind kind, char trigger)
+    {
+        var route = CompletionQuery.Route(text, text.Length, All, ChatScreen.TakesPathArgument);
+
+        Assert.NotNull(route);
+        Assert.Equal((kind, trigger), (route.Kind, route.Trigger));
+    }
+
+    /// <summary>The page's dropdown follows: <c>/code audit … @do</c> offers the paths, <c>/code @do</c> only <c>/code</c>'s own list (2026-12-14, review #3).</summary>
+    [Fact]
+    public void TheDropdown_InACodeSubCommand_OffersTheMention()
+    {
+        var snapshot = new WebCompletionSnapshot(Sources(), All, ChatScreen.TakesPathArgument, false, On, true);
+
+        Assert.Equal(["docs/", "notes.md"], snapshot.Complete("/code audit -- check @do", 24, 1).Items.Select(i => i.Text));
+        Assert.Empty(snapshot.Complete("/code @do", 9, 1).Items);
     }
 
     /// <summary><c>/botchat</c> from the page (2026-11-12): offered, its profiles and switches too; <c>/midi</c>, the PC's device, is not.</summary>

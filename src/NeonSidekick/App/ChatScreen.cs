@@ -2054,7 +2054,7 @@ internal sealed partial class ChatScreen
         _menu.OpenIsolationView = OpenIsolationViewAsync;
         _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
-        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), DropSentQueueLines);
+        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), DropSentQueueLines, SentQueueLines);
         // Built once: the roots ride the facts, so a profile switch needs no rebind; the Options rows through the settings menu (2026-09-19).
         // The custom commands (2026-10-30): the roots read at each scan, so a profile switch needs no rebuild; the pane's lines through the flow
         // sink, its deletes to the bin while File › Delete to Recycle bin is on.
@@ -4417,7 +4417,8 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// A cancelled reply's effect on the queue (2026-09-18), on the turn task: <c>hold</c> sets the
     /// hold the next normal end releases (inert with nothing queued), <c>drain</c> leaves the loop top
-    /// to send the next one, <c>empty</c> drops them all with the notice.
+    /// to send the next one, <c>empty</c> drops them all with the notice. A line a queue send already took off the queue still goes
+    /// (2026-12-14, review #2 of the series over 906496a9^..ce6dae73, the user's call): only an explicit clear drops it.
     /// </summary>
     private void ApplyQueueCancelMode()
     {
@@ -4435,7 +4436,7 @@ internal sealed partial class ChatScreen
                 _webUi.HoldForCancel();
                 break;
             case QueueCancel.Empty:
-                DropQueue();
+                DropQueue(sent: false);
                 break;
         }
     }
@@ -4513,13 +4514,14 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// Every queued message dropped with <see cref="QueueDroppedNotice"/> — nothing said when there was none; true when any went. Every conversation
     /// clear calls it: a forgotten conversation never receives stale questions. A line a queue send left for the idle line counts as queued
-    /// (<see cref="DropSentQueueLines"/>, 2026-12-14, the user's ask).
+    /// (<see cref="DropSentQueueLines"/>, 2026-12-14, the user's ask), except for a cancel's <c>empty</c> (<paramref name="sent"/> false, review #2
+    /// of the series over 906496a9^..ce6dae73): a message the user already sent with ➤ send still goes.
     /// </summary>
-    private bool DropQueue(bool web = true, bool giveBack = true)
+    private bool DropQueue(bool web = true, bool giveBack = true, bool sent = true)
     {
         // The Web UI's waiting messages go with the PC's (2026-10-14), back to the page's draft — but not for /queue clear, which empties
         // the queue its pane shows (web: false). Without giveBack (a profile switch, 2026-11-16, #39) the phone's attachments are let go.
-        int dropped = _queue.Clear(keepHold: !web) + DropSentQueueLines() + (web ? _webUi.DropLines(giveBack) + DropPendingWebLines(giveBack) : 0);
+        int dropped = _queue.Clear(keepHold: !web) + (sent ? DropSentQueueLines() : 0) + (web ? _webUi.DropLines(giveBack) + DropPendingWebLines(giveBack) : 0);
         if (dropped > 0)
         {
             _transcript.Notice(QueueDroppedNotice(dropped));
@@ -7286,9 +7288,11 @@ internal sealed partial class ChatScreen
     /// (later on 2026-09-30, the review's catch: a JS sandbox's <c>@types</c> folder opened the @ list under <c>/tree @ty</c>), and
     /// <c>/cwd</c>'s list of any drive's folders (2026-10-05), <c>/open</c>'s files, and <c>/video</c>'s
     /// video files (2026-11-13); <c>/tree</c> takes a file too and <c>/delete</c> either (2026-12-05). Pinned.
+    /// <para>Since 2026-12-14 (review #3 of the series over 906496a9^..ce6dae73) it is given the line, not only its first word, so the parse's
+    /// sub-commands count: <c>/code</c> takes a path, <c>/code audit …</c> and <c>/code init …</c> don't, and a mention in their text completes.</para>
     /// </summary>
-    public static bool TakesPathArgument(string command) =>
-        SlashCommands.Parse(command).Command is SlashCommand.Read or SlashCommand.View or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx
+    public static bool TakesPathArgument(string line) =>
+        SlashCommands.Parse(line).Command is SlashCommand.Read or SlashCommand.View or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx
             or SlashCommand.Tree or SlashCommand.Explore or SlashCommand.Terminal or SlashCommand.Vault or SlashCommand.Cwd
             or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Video or SlashCommand.Code;
 

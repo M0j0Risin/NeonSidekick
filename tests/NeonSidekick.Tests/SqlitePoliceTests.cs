@@ -128,6 +128,26 @@ public sealed class SqlitePoliceTests : IDisposable
         Assert.Null(SqlitePolice.Judge("python3 ../outside.py", work, work, DatabaseGuard.ByExtension));
     }
 
+    /// <summary>
+    /// Substitutions are read to the prefix reader's depth (2026-12-14, review #6 of the series over 906496a9^..ce6dae73): 50,000 unclosed
+    /// <c>$(</c> nested 50,000 readers and ended in a stack overflow that kills the test host, so returning at all is the proof (no timing assert);
+    /// a script three substitutions deep is still found.
+    /// </summary>
+    [Fact]
+    public void ScriptFiles_ReadSubstitutionsToADepth_AndStillFindANestedScript()
+    {
+        string work = Path.Combine(_dir, "work");
+        Directory.CreateDirectory(work);
+        File.WriteAllText(Path.Combine(work, "insert.py"), "import sqlite3\n");
+
+        string deep = string.Concat(Enumerable.Repeat("$(", 50_000)) + "python insert.py";
+        Assert.Single(SqlitePolice.ScriptFiles(deep, work, work));   // within the depth only the line's own words remain, insert.py among them
+        Assert.Null(SqlitePolice.OversizedScript(deep, work, work));
+
+        var nested = SqlitePolice.ScriptFiles("echo $(echo $(echo $(python insert.py)))", work, work);
+        Assert.Equal("insert.py", Assert.Single(nested).Name);
+    }
+
     [Fact]
     public void TheWording()
     {

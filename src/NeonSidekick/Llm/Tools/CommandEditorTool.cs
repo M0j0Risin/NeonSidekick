@@ -325,6 +325,9 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
     /// <para>Since 2026-12-14: a change that leaves the body empty is refused before the ask (review #13: the catalog then skipped the file, so
     /// every later call said there was no such command), and the write is handed the text the user was shown (review #18): a file changed while
     /// they were asked is refused, never written over.</para>
+    /// <para>Since 2026-12-14 (review #7 of the series over 906496a9^..ce6dae73) the write's own refusals come before the ask too: a linked or missing
+    /// file (<see cref="CustomCommandEditor.Check"/>), an after the file's code page can't hold, and one past <see cref="CustomCommandFile.MaxBytes"/>
+    /// were refused only after the user said yes. The write keeps its checks for a file changed while they were asked.</para>
     /// </summary>
     private async Task<string> ChangeAsync(string name, string action, Func<string, string> title, string summary, string change,
         Func<string, (string? Text, string? Why)> preview, Func<CustomCommandRoots, CustomCommand, string, CustomCommandEditResult> write, CancellationToken cancellationToken)
@@ -340,7 +343,13 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
             return CustomCommandText.GlobalCommandsOff;
         }
 
+        if (CustomCommandEditor.Check(roots, command.Scope, command.FilePath) is { } refused)
+        {
+            return CustomCommandText.Refusal(refused);
+        }
+
         string before;
+        Files.TextCodec codec;
         try
         {
             if (Files.RegularFiles.ReadAtMost(Path.GetFullPath(command.FilePath), CustomCommandFile.MaxBytes) is not { } bytes)
@@ -348,7 +357,7 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
                 return CustomCommandText.TooLargeError;
             }
 
-            before = Files.TextFile.Decode(bytes, out _);
+            before = Files.TextFile.Decode(bytes, out codec);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -364,6 +373,16 @@ public sealed partial class CommandEditorTool : AIFunction, IRefusesPrunedStubs
         if (CustomCommandFile.Read(after).Body.Trim().Length == 0)
         {
             return CustomCommandText.BlankError;
+        }
+
+        if (codec.Encode(after) is not { } encoded)
+        {
+            return CustomCommandText.FailedError(CustomCommandText.ArgumentsCannotEncode);
+        }
+
+        if (encoded.Length > CustomCommandFile.MaxBytes)
+        {
+            return CustomCommandText.TooLargeError;
         }
 
         if (!await AskAsync(new CommandProposal(action, command.Word, command.Scope, title(command.Word), Caption(summary, change), before, after), cancellationToken).ConfigureAwait(false))

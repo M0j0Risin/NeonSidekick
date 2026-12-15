@@ -4048,30 +4048,12 @@ internal sealed partial class SettingsMenu
     public static string PictureFolderInside(string other) => $"is inside the folder of {other}: its purge would empty this one too";
 
     /// <summary>
-    /// The app's picture folders under the profile's images folder, each with the phrase that names its owner (2026-12-13, Item #2: fixed
-    /// names since their settings went): camera, screen, pasted, render, comfy and the Home Assistant stills, in <c>/clear pictures</c>'s order.
-    /// <c>splash</c> isn't one: it holds the splash pictures, never purged with the rest. Pinned.
-    /// </summary>
-    internal static readonly IReadOnlyList<(string Name, string Owner)> FixedPictureFolders =
-    [
-        (AppSettingsData.CameraFolderName, "the camera's photos (" + AppSettingsData.CameraFolderName + ")"),
-        (AppSettingsData.ScreenFolderName, "the screenshots (" + AppSettingsData.ScreenFolderName + ")"),
-        (AppSettingsData.PastedFolderName, "the pasted pictures (" + AppSettingsData.PastedFolderName + ")"),
-        (AppSettingsData.RenderFolderName, "the rendered pictures (" + AppSettingsData.RenderFolderName + ")"),
-        (AppSettingsData.ComfyFolderName, "the ComfyUI pictures (" + AppSettingsData.ComfyFolderName + ")"),
-        (HomeAssistant.HaCamera.FolderName, HomeAssistant.HaText.StillsFolderOwner),
-    ];
-
-    /// <summary>A folder setting as a comparable key: its segments trimmed, blanks and <c>.</c> dropped, joined by <c>/</c> (empty: the images folder itself).</summary>
-    private static string PictureFolderKey(string? value) =>
-        string.Join('/', (value ?? "").Split('/', '\\').Select(s => s.Trim()).Where(s => s.Length > 0 && s != "."));
-
-    /// <summary>
     /// Why <paramref name="text"/> can't be <paramref name="field"/>'s folder, or null (2026-11-28, the a9235f1e review's #60/#95: one rule for
     /// the six picture-folder rows). <paramref name="ownError"/> for a rooted path or one with a <c>..</c> segment, its blanks trimmed first
     /// (<c>x/ ..</c> climbed out); <see cref="PictureFolderShared"/> for the folder another of the six names now, or the Home Assistant stills'
     /// fixed <c>home-cameras</c>, matched in any case. Empty (the images folder itself) stays allowed for every row: each purge refuses it.
-    /// A clash already saved in a profile is left as it is.
+    /// The fixed folders and the rule live in <see cref="Images.PictureFolders"/> since 2026-12-14 (review #5 of the series over
+    /// 906496a9^..ce6dae73): a clash already saved in a profile is refused by <c>image_edit</c> itself, never written into.
     /// </summary>
     internal static string? PictureFolderProblem(SettingsField field, string text, AppSettingsData data, string ownError)
     {
@@ -4082,28 +4064,11 @@ internal sealed partial class SettingsMenu
             return ownError;
         }
 
-        string key = PictureFolderKey(text);
-        if (key.Length == 0)
-        {
-            return null;
-        }
-
         // The app's fixed picture folders (2026-12-13, Item #2: their settings went, so Edit output is the one row left to check). A folder inside
         // one is refused too (2026-12-14, review #14: camera/edits was emptied, whole, with the camera's purge and /imgclear).
-        foreach (var (name, owner) in FixedPictureFolders)
-        {
-            if (string.Equals(key, name, StringComparison.OrdinalIgnoreCase))
-            {
-                return PictureFolderShared(owner);
-            }
-
-            if (key.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase))
-            {
-                return PictureFolderInside(owner);
-            }
-        }
-
-        return null;
+        return Images.PictureFolders.Problem(text) is { } clash
+            ? clash.Inside ? PictureFolderInside(clash.Owner) : PictureFolderShared(clash.Owner)
+            : null;
     }
 
     public const string ImageEditOutputFolderError = "must be a folder under the profile's images folder (a relative path), or empty";

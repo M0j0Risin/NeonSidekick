@@ -16884,6 +16884,49 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(0, _running!.QueuedCount);
     }
 
+    /// <summary>
+    /// The last queued message sent with ➤ send under a reply leaves the queue empty, and the empty pane still drops it (2026-12-14, review #1 of the
+    /// series over 906496a9^..ce6dae73: the empty pane had no clear all, so it went when the reply ended): its row says it waits, x drops it.
+    /// </summary>
+    [Fact]
+    public async Task Manual_MidTurn_TheEmptyPanesClearAll_DropsTheLastSentLine()
+    {
+        ManualQueueFixture();
+        _chat.EnqueueText("One ", "two ", "three.");
+        _chat.BeforeUpdate = async (i, _) =>
+        {
+            if (_chat.Requests.Count != 1)
+            {
+                return;
+            }
+
+            if (i == 1)
+            {
+                PushLine("later");
+                await UntilAsync(() => _running!.QueuedCount == 1, CancellationToken.None);
+                PushLine("/queue send");
+                await UntilAsync(() => _running!.QueuedCount == 0 && Output.Contains(ChatScreen.QueueSendWaitsNotice, StringComparison.Ordinal), CancellationToken.None);
+            }
+
+            if (i == 2)
+            {
+                PushLine("/queue");
+                _scripted!.Push(Keys.Char(QueueMenu.QueueClearAllKey));
+                await UntilAsync(() => Output.Contains(ChatScreen.QueueDroppedNotice(1), StringComparison.Ordinal), CancellationToken.None);
+            }
+
+            await Task.Delay(40, CancellationToken.None);
+        };
+        StepsWhenIdle(Line("hi"), Line("/queue send"), Line("/exit"));   // hi is queued too: sent by the command
+
+        string output = await RunAsync();
+
+        Assert.Single(_chat.Requests);
+        Assert.Contains(QueueMenu.SentWaitingNotice(1), output);
+        Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(1), output);
+        Assert.DoesNotContain("› later", output);
+    }
+
     /// <summary>Under manual a cancelled reply sends nothing by itself, even under Queue cancel mode drain: the queue waits at the idle line.</summary>
     [Fact]
     public async Task Manual_AnEscUnderDrain_SendsNothing()
@@ -16898,6 +16941,47 @@ public partial class ChatScreenTests : IDisposable
         Assert.Single(_chat.Requests);
         Assert.Contains("\n" + ScreenPane.RuleGlyph + " " + ChatScreen.QueuedRulePart(1), output);
         Assert.Equal(1, _running!.QueuedCount);
+    }
+
+    /// <summary>
+    /// An Esc under <c>Queue cancel mode</c> <c>empty</c> drops what is still queued but not a line ➤ send already took off the queue (2026-12-14,
+    /// review #2 of the series over 906496a9^..ce6dae73, the user's call): only an explicit clear drops that one, so it goes once the reply ends.
+    /// </summary>
+    [Fact]
+    public async Task Manual_AnEscUnderEmpty_DropsTheQueue_ButTheSentLineStillGoes()
+    {
+        ManualQueueFixture();
+        _settings.Update(d => d.QueueCancelMode = "empty");
+        _chat.EnqueueText("One ", "two ", "three.");
+        _chat.EnqueueText("Later.");
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (_chat.Requests.Count != 1 || i != 1)
+            {
+                return;
+            }
+
+            PushLine("later");
+            PushLine("and later");
+            await UntilAsync(() => _running!.QueuedCount == 2, CancellationToken.None);
+            PushLine("/queue send");
+            await UntilAsync(() => _running!.QueuedCount == 1, CancellationToken.None);
+            _scripted!.Push(Keys.Escape);
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(5, CancellationToken.None);
+            }
+        };
+        StepsWhenIdle(Line("hi"), Line("/queue send"), Line("/exit"));   // hi is queued too: sent by the command
+
+        string output = await RunAsync();
+
+        Assert.Contains(ChatScreen.CancelledNotice, output);
+        Assert.Equal(2, _chat.Requests.Count);
+        Assert.Equal("later", _chat.Requests[1][^1].Text);
+        Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(1), output);   // and later, the one still queued
+        Assert.Contains("Later.", output);
+        Assert.Equal(0, _running!.QueuedCount);
     }
 
     /// <summary>Without the pane nothing could press send, so manual is automatic: the idle line's message is sent as typed.</summary>

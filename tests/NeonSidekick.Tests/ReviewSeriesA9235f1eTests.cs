@@ -202,8 +202,8 @@ public sealed class ReviewSeriesA9235f1eTests : IDisposable
         Assert.Equal(SettingsMenu.PictureFolderShared("the camera's photos (camera)"), SettingsMenu.PictureFolderProblem(field, "Camera", data, own));
         Assert.Equal(SettingsMenu.PictureFolderShared("the rendered pictures (render)"), SettingsMenu.PictureFolderProblem(field, " render/ ", data, own));
         Assert.Equal(SettingsMenu.PictureFolderShared(HomeAssistant.HaText.StillsFolderOwner), SettingsMenu.PictureFolderProblem(field, "Home-Cameras", data, own));
-        Assert.Equal(6, SettingsMenu.FixedPictureFolders.Count);
-        Assert.DoesNotContain(SettingsMenu.FixedPictureFolders, f => f.Name == "splash");
+        Assert.Equal(6, NeonSidekick.Images.PictureFolders.Fixed.Count);
+        Assert.DoesNotContain(NeonSidekick.Images.PictureFolders.Fixed, f => f.Name == "splash");
         Assert.Null(SettingsMenu.PictureFolderProblem(field, "", data, own));
         Assert.Null(SettingsMenu.PictureFolderProblem(field, ".", data, own));
         Assert.Null(SettingsMenu.PictureFolderProblem(field, "edits", data, own));

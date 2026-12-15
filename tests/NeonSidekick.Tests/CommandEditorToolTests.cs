@@ -276,6 +276,58 @@ public sealed class CommandEditorToolTests : IDisposable
         Assert.Equal(text, File.ReadAllText(path));
     }
 
+    /// <summary>
+    /// The write's own refusals come before the ask (2026-12-14, review #7 of the series over 906496a9^..ce6dae73): a change past the size cap, one
+    /// the file's code page can't hold, and a command under a linked folder were refused only after the user said yes.
+    /// </summary>
+    [Fact]
+    public async Task AChangeTheWriteWouldRefuse_IsRefusedBeforeTheAsk()
+    {
+        string big = "---\ndescription: d\n---\nGrow here.\n" + new string('a', CustomCommandFile.MaxBytes - 100) + "\n";
+        string bigPath = Put(CustomCommandScope.Profile, "big", big);
+        string answer = await Call(Tool(), ("action", "edit_body"), ("name", "big"), ("old_text", "Grow here."), ("new_text", new string('b', 200)));
+        Assert.Equal(CustomCommandText.TooLargeError, answer);
+        Assert.Equal(big, File.ReadAllText(bigPath));
+
+        // A legacy code page (the 0xE9 isn't UTF-8) can't hold an emoji: the first test of ArgumentsCannotEncode.
+        string legacyPath = Put(CustomCommandScope.Profile, "cafe", "");
+        File.WriteAllBytes(legacyPath, [.. "---\ndescription: d\n---\nCaf"u8, 0xE9, .. " body.\n"u8]);
+        byte[] legacy = File.ReadAllBytes(legacyPath);
+        answer = await Call(Tool(), ("action", "edit_body"), ("name", "cafe"), ("old_text", "body."), ("new_text", "body \U0001F389."));
+        Assert.Equal(CustomCommandText.FailedError(CustomCommandText.ArgumentsCannotEncode), answer);
+        Assert.Equal(legacy, File.ReadAllBytes(legacyPath));
+
+        // A folder on the way made a link after the catalog was read.
+        string linkedPath = Put(CustomCommandScope.Profile, Path.Combine("team", "standup"), "---\ndescription: d\n---\nOld body.\n");
+        var scan = Scan();
+        string elsewhere = Path.Combine(_dir, "elsewhere");
+        Directory.Move(Path.GetDirectoryName(linkedPath)!, elsewhere);
+        MakeLink(Path.Combine(_roots.Profile, "team"), elsewhere);
+        var tool = new CommandEditorTool(() => _roots, () => scan, (proposal, _) =>
+        {
+            _asked.Add(proposal);
+            return Task.FromResult(true);
+        }, null, () => _written++);
+        answer = await Call(tool, ("action", "update"), ("name", "team:standup"), ("body", "New body."));
+        Assert.Equal(CustomCommandText.LinkedError("team:standup"), answer);
+        Assert.Equal("---\ndescription: d\n---\nOld body.\n", File.ReadAllText(Path.Combine(elsewhere, "standup.md")));
+
+        Assert.Empty(_asked);
+        Assert.Equal(0, _written);
+    }
+
+    private static void MakeLink(string link, string target)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Junction.Make(link, target);
+        }
+        else
+        {
+            Directory.CreateSymbolicLink(link, target);
+        }
+    }
+
     [Fact]
     public async Task AFileChangedWhileTheUserIsAsked_IsNeverWrittenOver()   // #18
     {

@@ -36,7 +36,7 @@ public class ConsistencyPassTests
     /// <summary>The hints a pane shows: no key letter in capitals (<c>W = watch</c> was), and the top-level panes' Esc closes.</summary>
     public static TheoryData<string> Hints() =>
     [
-        MemoryMenu.Keys, MemoryMenu.SwitchKeys, MemoryMenu.EmptySwitchKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, RewindText.Keys,
+        MemoryMenu.Keys, MemoryMenu.SwitchKeys, MemoryMenu.EmptySwitchKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, QueueMenu.EmptyKeysWithClear, RewindText.Keys,
         SettingsMenu.SwitchKeys, SettingsMenu.ToggleKeys, SettingsMenu.DefaultToggleKeys, SettingsMenu.ToolbarToggleKeys, SettingsMenu.PerfBarToggleKeys,
         SettingsMenu.AllowedCommandsKeys, SettingsMenu.AllowedCommandsPaneKeys, SettingsMenu.AllowedCommandsEmptyKeys, SettingsMenu.OfferedToggleKeys,
         SettingsMenu.WebToggleKeys, SettingsMenu.WebToggleOpenKeys, SettingsMenu.CameraToggleKeys, SettingsMenu.ChangedKeys, SettingsMenu.ProfileKeys,
@@ -156,7 +156,7 @@ public class ConsistencyPassTests
     [Fact]
     public void TheTopLevelPanes_EscCloses()
     {
-        foreach (string hint in (string[])[MemoryMenu.Keys, MemoryMenu.SwitchKeys, MemoryMenu.EmptySwitchKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, RewindText.Keys, MenuPane.EmptyKeys, ShoppingText.PaneKeys])
+        foreach (string hint in (string[])[MemoryMenu.Keys, MemoryMenu.SwitchKeys, MemoryMenu.EmptySwitchKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, QueueMenu.EmptyKeysWithClear, RewindText.Keys, MenuPane.EmptyKeys, ShoppingText.PaneKeys])
         {
             Assert.EndsWith("Esc = close", hint);
         }

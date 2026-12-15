@@ -170,6 +170,17 @@ public sealed class ImageEditTool : FileTool
         return imagesRoot is null ? folder : Path.Combine(imagesRoot, folder.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
     }
 
+    /// <summary>
+    /// The refusal for an edit <c>Image › Edit output</c> would send into one of the app's picture folders or inside one (2026-12-14, review #5 of
+    /// the series over 906496a9^..ce6dae73: the settings row refuses such a value, but one saved before the rule was written into, and that
+    /// folder's purge emptied it unasked); null otherwise. Only with no <c>to</c>, not in place, and under the profile's images folder (the
+    /// purges' only reach).
+    /// </summary>
+    public static string? OutputFolderRefusal(string to, bool inPlace, string? setting, string? imagesRoot) =>
+        to.Length == 0 && !inPlace && imagesRoot is not null && PictureFolders.Problem(setting) is { } clash
+            ? ImageText.EditOutputInPictureFolder(PictureFolders.Key(setting), clash.Owner, clash.Inside)
+            : null;
+
     /// <summary>The quality <paramref name="effective"/> holds (<c>Image › Edit quality</c>), clamped. Pure.</summary>
     public static int QualityOf(AppSettingsData effective)
     {
@@ -466,6 +477,11 @@ public sealed class ImageEditTool : FileTool
         // Image › Edit mode overwrite-original (later on 2026-10-04): no to, so the result takes the source's place — the same name, or
         // a format change's name beside it with the source deleted after. Image › Edit output is not asked then.
         bool replace = to.Length == 0 && ImageWords.EditModeOf(effective.ImageEditMode) == ImageEditMode.OverwriteOriginal;
+        if (OutputFolderRefusal(to, replace, effective.ImageEditOutputFolder, Images?.Root) is { } clash)
+        {
+            return clash;
+        }
+
         var (target, nameError) = replace && sameFormat
             ? (read.Relative, null)
             : ImageOutput.OutputFor(to, toIsFolder, read.Relative, format, onlyFormatChanged: replace || (!request.ChangesPixels && !sameFormat), replace ? null : OutputFolderFor(effective.ImageEditOutputFolder, Images?.Root));
@@ -543,6 +559,11 @@ public sealed class ImageEditTool : FileTool
         }
 
         bool inPlace = to.Length == 0 && ImageWords.EditModeOf(effective.ImageEditMode) == ImageEditMode.OverwriteOriginal;
+        if (OutputFolderRefusal(to, inPlace, effective.ImageEditOutputFolder, Images?.Root) is { } clash)
+        {
+            return clash;
+        }
+
         string target = inPlace
             ? relative
             : ImageOutput.LosslessOutputFor(to, toIsFolder, relative, MetadataStripper.ExtensionFor(container, relative), OutputFolderFor(effective.ImageEditOutputFolder, Images?.Root));

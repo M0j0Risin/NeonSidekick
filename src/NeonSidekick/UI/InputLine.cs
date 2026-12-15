@@ -658,7 +658,8 @@ public sealed partial class InputLine
     /// <summary>
     /// Whether a slash command's argument is a path its own file or folder list completes (2026-09-30): there a mention character stays
     /// the argument list's, since the command takes a bare path; anywhere else in a command's text a mention completes as in a
-    /// message. The screen's <c>ChatScreen.TakesPathArgument</c>; null = none is.
+    /// message. The screen's <c>ChatScreen.TakesPathArgument</c>; null = none is. It is given the line up to the cursor, not the command's word
+    /// (2026-12-14), so a sub-command such as <c>/code audit</c> is judged as itself.
     /// </summary>
     public Func<string, bool>? PathArgument { get; set; }
 

@@ -141,7 +141,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 |---|---|
 | **Conversation** | |
 | `/memory` | Enter: edit, disable/enable, folder / everywhere, forget (asks) · Del forgets (asks) · `r` remember · `m` *Memory mode* |
-| `/queue` | Enter or Del removes (asks) · `x` clear all · `s` send (while held, or under *Queue mode* `manual`) · `m` *Queue mode* · `c` *Queue cancel mode* |
+| `/queue` | Enter or Del removes (asks) · `x` clear all (on the empty pane too, while a sent message waits for the reply's end) · `s` send (while held, or under *Queue mode* `manual`) · `m` *Queue mode* · `c` *Queue cancel mode* |
 | `/rewind` | Enter rewinds to before the message |
 | `/rewind`'s files question | `f` conversation and files · `c` conversation only · Enter chooses · Esc cancels |
 | Files changed since (`/undo`, `/rewind … files`) | `r` restore over them (yours to the Recycle bin first) · `s` skip them · Esc cancels |

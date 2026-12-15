@@ -248,6 +248,23 @@ public class HostedWireTests
     }
 
     /// <summary>
+    /// A name that comes after a call's whole arguments, <c>{}</c> in its first chunk with the id, names that call (2026-12-14, review #10 of the
+    /// series over 906496a9^..ce6dae73): it opened a second call and left the first nameless.
+    /// </summary>
+    [Fact]
+    public async Task IdlessCalls_ALateNameAfterWholeArguments_NamesTheOneCall()
+    {
+        string late =
+            Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":null}")
+            + Chunk("{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_time\"}}]},\"finish_reason\":null}")
+            + Finish("tool_calls") + Done;
+        var (client, _) = Client(_ => Sse(late));
+        var one = Assert.Single((await Stream(client)).ToChatResponse().Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>());
+        Assert.Equal("get_time", one.Name);
+        Assert.Empty(one.Arguments!);
+    }
+
+    /// <summary>
     /// A chunk that says the call's whole arguments again opens no second call (2026-12-13, review #13: <c>delete_file</c> ran twice), with the
     /// name or without it; and a long call in id-less chunks streams as one (review #4: each chunk parsed everything so far).
     /// </summary>

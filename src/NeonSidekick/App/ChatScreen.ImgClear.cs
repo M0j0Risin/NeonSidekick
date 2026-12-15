@@ -12,7 +12,7 @@ namespace NeonSidekick.App;
 internal sealed partial class ChatScreen
 {
     /// <summary>The folders <c>/clear pictures</c> clears, in its order (Item #2's fixed names and the Home Assistant stills'). Pinned.</summary>
-    internal static IReadOnlyList<string> PictureFolderNames { get; } = SettingsMenu.FixedPictureFolders.Select(f => f.Name).ToList();
+    internal static IReadOnlyList<string> PictureFolderNames { get; } = Images.PictureFolders.Fixed.Select(f => f.Name).ToList();
 
     private sealed record ImgClearFolder(string Name, string Full, PurgeListing Listing);
 

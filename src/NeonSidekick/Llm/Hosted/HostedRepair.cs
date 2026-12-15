@@ -492,6 +492,14 @@ public sealed class HostedRepairStream : Stream
             return true;
         }
 
+        // A name for a known call that has none yet is that call's late name (2026-12-14, review #10 of the series over 906496a9^..ce6dae73): the
+        // call's first chunk came with its id and arguments, {}, and no name; read as another tool's, the name opened a second call and the late-name
+        // fix in the caller never ran. The two-calls-at-one-index rule below still needs a known name.
+        if (_streamed.TryGetValue(known, out var unnamed) && unnamed.Name is null && NameOf(call) is not null)
+        {
+            return false;
+        }
+
         if (!_calls[known].HasArgs || !_streamed.TryGetValue(known, out var streamed) || call["function"] is not JsonObject function)
         {
             return false;

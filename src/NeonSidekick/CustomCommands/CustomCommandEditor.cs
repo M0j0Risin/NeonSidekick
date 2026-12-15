@@ -659,6 +659,18 @@ public static class CustomCommandEditor
     }
 
     /// <summary>
+    /// The file checks <see cref="Splice"/> runs first (missing, outside its root, a link or a linked folder on the way), for a caller that asks the
+    /// user before it writes (2026-12-14, review #7 of the series over 906496a9^..ce6dae73: <c>command_editor</c> asked, then refused); null = none.
+    /// </summary>
+    internal static CustomCommandEditResult? Check(CustomCommandRoots roots, CustomCommandScope scope, string file)
+    {
+        ArgumentNullException.ThrowIfNull(roots);
+        ArgumentNullException.ThrowIfNull(file);
+        string root = roots.Of(scope);
+        return Refusal(root, scope, file, NameOf(root, file));
+    }
+
+    /// <summary>
     /// The one read, splice and replace behind <see cref="SetArguments"/>, <see cref="ReplaceBody"/> and <see cref="EditBody"/> (2026-12-13,
     /// factored from <see cref="SetArguments"/>): <paramref name="splice"/> gives the new text, or null and why.
     /// </summary>

@@ -40,7 +40,19 @@ internal sealed class QueueMenu
 
     /// <summary>The key hints over the empty queue (2026-10-13): the mode buttons alone. Pinned.</summary>
     public const string EmptyKeys = "m = mode · c = cancel mode · Esc = close";   // c 2026-11-23, the user's ask
+
+    /// <summary>
+    /// The key hints over the empty queue while a line ➤ send took off it waits for the reply's end (2026-12-14, review #1 of the series over
+    /// 906496a9^..ce6dae73): the clear-all button stays to drop it. Pinned.
+    /// </summary>
+    public const string EmptyKeysWithClear = "m = mode · c = cancel mode · x = clear all · Esc = close";
+
     public const string EmptyNotice = "(" + NoticeGlyphs.Queue + "nothing queued)";   // the hourglass since 2026-09-22
+
+    /// <summary>The empty queue's row while sent lines wait for the reply's end (2026-12-14, review #1): <c>(⏳nothing queued; 1 sent message waits for the reply's end)</c>. Pinned.</summary>
+    public static string SentWaitingNotice(int count) =>
+        "(" + NoticeGlyphs.Queue + "nothing queued; " + count.ToString(CultureInfo.InvariantCulture)
+        + (count == 1 ? " sent message waits" : " sent messages wait") + " for the reply's end)";
 
     /// <summary>The one button on the title row (2026-09-21), drawn as a dim tab: every queued message dropped.</summary>
     public const string ClearAllButton = "⊠ clear all";
@@ -107,6 +119,7 @@ internal sealed class QueueMenu
     private readonly Func<QueueCancel>? _cancelMode;
     private readonly Func<QueueCancel, bool>? _setCancelMode;
     private readonly Func<int>? _dropSent;
+    private readonly Func<int>? _sentWaiting;
 
     /// <param name="transcript">Where the lines outside the pane go: the screen's deferring sink, since the list may open while a reply runs.</param>
     /// <param name="pane">The menu host in the bottom pane.</param>
@@ -118,7 +131,11 @@ internal sealed class QueueMenu
     /// Drops the lines a send took off the queue and left for the idle line, returning how many (2026-12-14, the user's ask): the clear-all
     /// button drops them with the queued ones. Null, none.
     /// </param>
-    public QueueMenu(MessageQueue queue, INoticeSink transcript, MenuPane pane, Func<Queueing>? queueMode = null, Func<Queueing, bool>? setQueueMode = null, Func<QueueCancel>? cancelMode = null, Func<QueueCancel, bool>? setCancelMode = null, Func<int>? dropSent = null)
+    /// <param name="sentWaiting">
+    /// How many such lines wait now (2026-12-14, review #1 of the series over 906496a9^..ce6dae73): over the empty queue the clear-all button
+    /// stays while any do, with <see cref="SentWaitingNotice"/> as its row. Null, none.
+    /// </param>
+    public QueueMenu(MessageQueue queue, INoticeSink transcript, MenuPane pane, Func<Queueing>? queueMode = null, Func<Queueing, bool>? setQueueMode = null, Func<QueueCancel>? cancelMode = null, Func<QueueCancel, bool>? setCancelMode = null, Func<int>? dropSent = null, Func<int>? sentWaiting = null)
     {
         _queue = queue ?? throw new ArgumentNullException(nameof(queue));
         _transcript = transcript ?? throw new ArgumentNullException(nameof(transcript));
@@ -128,6 +145,7 @@ internal sealed class QueueMenu
         _cancelMode = cancelMode;
         _setCancelMode = setCancelMode;
         _dropSent = dropSent;
+        _sentWaiting = sentWaiting;
     }
 
     /// <summary>The two modes in force while the buttons are wired, else null (2026-10-13).</summary>
@@ -313,18 +331,34 @@ internal sealed class QueueMenu
     /// <summary>
     /// The empty queue's pane with the mode buttons (2026-10-13): one dim <see cref="EmptyNotice"/> row, Enter on it nothing, a mode
     /// button saved and the page again, until ESC. A message queued meanwhile (a reply's) turns it into the list.
+    /// <para>Since 2026-12-14 (review #1 of the series over 906496a9^..ce6dae73): while a line ➤ send took off the queue waits for the reply's end
+    /// the row says so (<see cref="SentWaitingNotice"/>) and the clear-all button stays, dropping it with the list's notice; it closes the pane.</para>
     /// </summary>
     private async Task<SubmittedLine?> ShowEmptyAsync(CancellationToken cancellationToken, Func<bool>? canSend)
     {
+        string? closingNotice = null;
         try
         {
             while (_queue.Count == 0 && Modes is { } modes)
             {
-                var buttons = Buttons(send: false, modes, empty: true);
-                var page = new MenuPage(Title, [Theme.DimMarkup(EmptyNotice)], EmptyKeys) { Buttons = buttons, Placeholder = true };
+                int waiting = _dropSent is null ? 0 : _sentWaiting?.Invoke() ?? 0;
+                var buttons = Buttons(send: false, modes, empty: waiting == 0);
+                var page = new MenuPage(Title, [Theme.DimMarkup(waiting > 0 ? SentWaitingNotice(waiting) : EmptyNotice)], waiting > 0 ? EmptyKeysWithClear : EmptyKeys)
+                {
+                    Buttons = buttons,
+                    Placeholder = true,
+                };
                 var picked = await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
                 if (picked is null)
                 {
+                    return null;
+                }
+
+                if (picked.Value.Button >= 0 && buttons[picked.Value.Button].Title == ClearAllButton)
+                {
+                    // The sent lines go (none by now: the reply ended and sent them while the pane was up, the empty notice), and anything queued meanwhile.
+                    int dropped = _queue.Clear(keepHold: true) + (_dropSent?.Invoke() ?? 0);
+                    closingNotice = dropped > 0 ? ChatScreen.QueueDroppedNotice(dropped) : EmptyNotice;
                     return null;
                 }
 
@@ -337,6 +371,10 @@ internal sealed class QueueMenu
         finally
         {
             _pane.Close();
+            if (closingNotice is not null)
+            {
+                _transcript.Notice(closingNotice);
+            }
         }
 
         return await ShowAsync(cancellationToken, canSend).ConfigureAwait(false);
