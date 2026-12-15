@@ -830,16 +830,3 @@ so no `[MacFact]` tests.
 - [ ] `pwsh ./build.ps1 -TestOnly` passes on the Mac (covers both commits).
 - [ ] Optional, live: the embedded model under Metal at *LLM context length* 8192, a turn of many large `read_file`s with `--log`; the log
   shows the guard's prune/summary, the cut ("cut N tool results to fit") and, if the server refuses, the overflow line and the retry.
-
-## self-update (2026-11-04, plan ok-let-s-brainstorm-i-swirling-jellyfish)
-
-Everything else was proven in the 2026-11-06 and 2026-11-08 passes (`mac_results.md`). Still open:
-
-- [ ] **The signal close's budget (review P14-6):** `kill -TERM` with a ready stage, on a build holding d3a90a6f: the recheck gets the
-  deadline's whole length, nothing hashes past it, the swap finishes, and then the terminal comes back. Not a logout: under Terminal.app the
-  terminal closes first and the app takes the exit's own way. The 2026-11-08 pass saw the swap and the terminal pass; the budget's part was
-  left open (the user's call), and "nothing hashes past it" is so far only the unit tests'.
-- [ ] **After v0.5.7 ships signed:** a package built with a lowered `<Version>` (undo the csproj edit afterward), unpacked to a scratch
-  folder with a scratch home, updates from the real release and reports "Updated to 0.5.7".
-- [ ] **The Keychain question** once after a real update (the sim can't raise it, since every simulated release is the same binary with the
-  same ad-hoc signature; the signed pass's real update can), and whether the Web UI's firewall question comes back.
