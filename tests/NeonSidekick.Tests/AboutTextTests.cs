@@ -71,7 +71,7 @@ public class AboutTextTests
             ["LibGit2Sharp"] = "LibGit2Sharp",
             ["LibGit2Sharp.NativeBinaries"] = "LibGit2Sharp.NativeBinaries",
             ["Microsoft.Data.SqlClient"] = "Microsoft.Data.SqlClient",
-            ["Microsoft.SqlServer.TransactSql.ScriptDom"] = "SqlServer.TransactSql.ScriptDom",   // the package id is 41 characters, past the 40-cell name column
+            ["Microsoft.SqlServer.TransactSql.ScriptDom"] = "Microsoft.SqlServer.TransactSql.ScriptDom",   // its full id since 2026-12-15 (no Role column to make room for)
             ["Oracle.ManagedDataAccess.Core"] = "Oracle.ManagedDataAccess.Core",
             ["MySqlConnector"] = "MySqlConnector",
             ["Npgsql"] = "Npgsql",
@@ -84,7 +84,7 @@ public class AboutTextTests
         {
             string id = reference.Groups[1].Value;
             Assert.True(rows.TryGetValue(id, out var row), $"{id} is referenced by the project but has no row in AboutText.Components (add one, and map it here)");
-            var component = Assert.Single(AboutText.Components, c => c.Name == row);
+            var component = Assert.Single(AboutText.Components, c => Bare(c.Name) == row);
             Assert.True(component.Version == reference.Groups[2].Value, $"{row}: AboutText.Components says {component.Version}, the project file {reference.Groups[2].Value}");
         }
 
@@ -124,18 +124,45 @@ public class AboutTextTests
         Assert.Equal(AboutText.Unversioned, vosk.Version);
         Assert.All(AboutText.Components, c => Assert.DoesNotContain(ModelStore.WhisperModelNames.Concat(ModelStore.VoskModelNames), name => c.Name.Contains(name, StringComparison.Ordinal)));
         Assert.Equal("wake-word models, downloaded on first use", vosk.Role);
-        var kokoro = Assert.Single(AboutText.Components, c => c.Name == "Kokoro-82M in-process");
+        var kokoro = Assert.Single(AboutText.Components, c => c.Name == "Kokoro-82M model");
         Assert.Contains("downloaded on first use", kokoro.Role);
         // The TTS server row and the timezone-table row went 2026-09-20 (the user's call).
         Assert.DoesNotContain(AboutText.Components, c => c.Name.StartsWith("CLDR", StringComparison.Ordinal) || c.Name.Contains("Kokoro-FastAPI", StringComparison.Ordinal));
         Assert.Equal("MCP client", Assert.Single(AboutText.Components, c => c.Name == "ModelContextProtocol.Core").Role);
         Assert.Equal(
-            ["ASP.NET Core (Kestrel)", "DuckDB.NET.Data.Full", "HtmlAgilityPack", "Kokoro-82M in-process", "KokoroSharp", "LibGit2Sharp", "LibGit2Sharp.NativeBinaries", "llama.cpp (llama-server)", "Markdig", "Microsoft.Data.SqlClient", "Microsoft.Data.Sqlite", "Microsoft.Extensions.AI (+ .OpenAI)", "Microsoft.ML.OnnxRuntime", "Microsoft.Web.WebView2", "ModelContextProtocol.Core", "MySqlConnector", "Npgsql", "OpenAI (.NET SDK)", "Oracle.ManagedDataAccess.Core", "PhotoSauce.MagicScaler", "SearXNG.Net", "Silero VAD", "Spectre.Console", "SqlServer.TransactSql.ScriptDom", "System.Security.Cryptography.Pkcs", "Vosk", "Vosk models", "Whisper ggml models", "Whisper.net"],
-            AboutText.Components.Select(c => c.Name));   // A to Z, case ignored (2026-12-09, Item #21)
+            ["ASP.NET Core (Kestrel)", "DuckDB.NET.Data.Full", "HtmlAgilityPack", "Kokoro-82M model", "KokoroSharp", "LibGit2Sharp", "LibGit2Sharp.NativeBinaries", "llama.cpp (llama-server)", "Markdig", "mermaid", "Microsoft.Data.SqlClient", "Microsoft.Data.Sqlite", "Microsoft.Extensions.AI (+ .OpenAI)", "Microsoft.ML.OnnxRuntime", "Microsoft.SqlServer.TransactSql.ScriptDom", "Microsoft.Web.WebView2", "ModelContextProtocol.Core", "MySqlConnector", "Npgsql", "OpenAI (.NET SDK)", "Oracle.ManagedDataAccess.Core", "pdf-lib (@cantoo/pdf-lib)", "pdf.js (pdfjs-dist)", "PhotoSauce.MagicScaler", "SearXNG.Net", "Silero VAD", "Spectre.Console", "System.Security.Cryptography.Pkcs", "Vosk", "Vosk models", "Whisper ggml models", "Whisper.net"],
+            AboutText.Components.Select(c => Bare(c.Name)));   // A to Z, case ignored (2026-12-09, Item #21)
         Assert.Equal(AboutText.Components.Select(c => c.Name).Order(StringComparer.OrdinalIgnoreCase), AboutText.Components.Select(c => c.Name));
-        Assert.Equal(29, AboutText.Components.Count);   // SearXNG.Net and HtmlAgilityPack since 2026-11-06; DuckDB.NET since 2026-10-25; ASP.NET Core and the Pkcs pin since 2026-10-14; WebView2 since 2026-10-05; Npgsql since 2026-10-04; the Gemma 4 row gone 2026-10-03; ODP.NET Core and MySqlConnector since 2026-09-30; llama.cpp and the Gemma 4 models since 2026-09-29; SqlClient and ScriptDom since 2026-09-23
+        Assert.Equal(32, AboutText.Components.Count);   // mermaid, pdf.js and pdf-lib since 2026-12-15; SearXNG.Net and HtmlAgilityPack since 2026-11-06; DuckDB.NET since 2026-10-25; ASP.NET Core and the Pkcs pin since 2026-10-14; WebView2 since 2026-10-05; Npgsql since 2026-10-04; the Gemma 4 row gone 2026-10-03; ODP.NET Core and MySqlConnector since 2026-09-30; llama.cpp and the Gemma 4 models since 2026-09-29; SqlClient and ScriptDom since 2026-09-23
         Assert.Equal(LlamaRelease.Tag, Assert.Single(AboutText.Components, c => c.Name == "llama.cpp (llama-server)").Version);
         Assert.All(AboutText.Components, c => Assert.False(string.IsNullOrWhiteSpace(c.License)));
+    }
+
+    /// <summary>A row's name without the note a Mac adds to a Windows-only part (on the name since 2026-12-15).</summary>
+    private static string Bare(string name) => name.EndsWith(" (Windows only)", StringComparison.Ordinal) ? name[..^" (Windows only)".Length] : name;
+
+    /// <summary>
+    /// The scripts embedded for the headless browser carry the version their folder's README records (2026-12-15): the README is where an
+    /// update records it ("Package: `name` version"), so a new build fails here until the row follows, as the project file holds the packages.
+    /// </summary>
+    [Theory]
+    [InlineData("mermaid", "mermaid", "mermaid")]
+    [InlineData("pdfjs", "pdfjs-dist", "pdf.js (pdfjs-dist)")]
+    [InlineData("pdflib", "@cantoo/pdf-lib", "pdf-lib (@cantoo/pdf-lib)")]
+    public void Components_EmbeddedScripts_CarryTheirReadmesVersion(string folder, string package, string row)
+    {
+        string readme = File.ReadAllText(Path.Combine(RepoRoot(), "assets", folder, "README.md"));
+        var recorded = Regex.Match(readme, "Package: `" + Regex.Escape(package) + "` ([0-9][^ ]*)");
+        Assert.True(recorded.Success, $"assets/{folder}/README.md records no version of {package}");
+        Assert.Equal(recorded.Groups[1].Value, Assert.Single(AboutText.Components, c => c.Name == row).Version);
+    }
+
+    /// <summary>A bundled part's stronger license shows in its cell (2026-12-15): the Role column that said so left the tab.</summary>
+    [Fact]
+    public void Components_BundledLicenses_ShowInTheLicenseCell()
+    {
+        Assert.Equal("MIT + GPL-2.0 (libgit2)", Assert.Single(AboutText.Components, c => c.Name == "LibGit2Sharp.NativeBinaries").License);
+        Assert.Equal("MIT + GPL-3.0 (espeak-ng)", Assert.Single(AboutText.Components, c => c.Name == "KokoroSharp").License);
     }
 
     [Fact]
@@ -253,24 +280,25 @@ public class AboutTextTests
         Assert.StartsWith("Component", lines[0]);
         Assert.Contains("Version", lines[0]);
         Assert.Contains("License", lines[0]);
-        Assert.EndsWith("Role", lines[0]);
-        Assert.Matches(@"^ASP\.NET Core \(Kestrel\)\s+\S+\s+MIT\s+the Web UI's HTTP server", lines[1]);   // sorted A to Z since 2026-12-09 (Item #21)
-        Assert.Matches(@"^Spectre\.Console\s+0\.57\.2\s+MIT\s+the terminal UI", lines.Single(l => l.StartsWith("Spectre.Console ", StringComparison.Ordinal)));
-        Assert.Matches(@"^Vosk\s+0\.3\.38\s+Apache-2\.0\s+the wake-word recognizer", lines.First(l => l.StartsWith("Vosk ", StringComparison.Ordinal)));   // DuckDB.NET since 2026-10-25; the two LibGit2Sharp rows since 2026-09-20, the two SQL rows since 2026-09-23, the Oracle and MySQL rows since 2026-09-30, Npgsql since 2026-10-04
+        Assert.EndsWith("License", lines[0]);   // the Role column went 2026-12-15 (the user's ask)
+        Assert.Matches(@"^ASP\.NET Core \(Kestrel\)\s+\S+\s+MIT$", lines[1]);   // sorted A to Z since 2026-12-09 (Item #21)
+        Assert.Matches(@"^Spectre\.Console\s+0\.57\.2\s+MIT$", lines.Single(l => l.StartsWith("Spectre.Console ", StringComparison.Ordinal)));
+        Assert.Matches(@"^Vosk\s+0\.3\.38\s+Apache-2\.0$", lines.First(l => l.StartsWith("Vosk ", StringComparison.Ordinal)));   // DuckDB.NET since 2026-10-25; the two LibGit2Sharp rows since 2026-09-20, the two SQL rows since 2026-09-23, the Oracle and MySQL rows since 2026-09-30, Npgsql since 2026-10-04
+        Assert.All(AboutText.Components, c => Assert.DoesNotContain(lines, l => l.Contains(c.Role, StringComparison.Ordinal)));
     }
 
     [Fact]
-    public void ComponentsTab_FitsANormalWindow_OneLinePerRow()
+    public void ComponentsTab_FitsANormalWindow_OneLinePerPart()
     {
-        // 100 columns: the name column ends under 40 cells, so every Role still starts on its own row's line.
+        // 100 columns, a normal window: no column wraps, so the tab is the heading and one line per part (2026-12-15, the Role column gone
+        // so the list fits a screen).
         var console = new TestConsole { Profile = { Width = 100 } };
         console.Write(AboutText.ComponentsTab());
 
         string[] lines = console.Output.TrimEnd('\n').Split('\n').Select(l => l.TrimEnd()).ToArray();
-        // The Role column wraps (the only one that may); every row still opens with its name and the start of its role on one line.
-        Assert.All(AboutText.Components, c => Assert.Contains(lines, l => l.StartsWith(c.Name, StringComparison.Ordinal) && l.Contains(c.Role.Split(' ')[0], StringComparison.Ordinal)));
+        Assert.Equal(AboutText.Components.Count + 1, lines.Length);
         Assert.All(lines, l => Assert.True(l.Length <= 100, l));
-        Assert.All(AboutText.Components, c => Assert.True(c.Name.Length <= 40, c.Name));
+        Assert.All(AboutText.Components, c => Assert.Contains(lines, l => l.StartsWith(c.Name + " ", StringComparison.Ordinal)));
     }
 
     [Fact]

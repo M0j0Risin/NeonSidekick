@@ -123,14 +123,16 @@ public static class AboutText
     public const string ComponentHeading = "Component";
     public const string VersionHeading = "Version";
     public const string LicenseHeading = "License";
-    public const string RoleHeading = "Role";
 
     /// <summary>The version cell of a part that is not versioned here: the Whisper and Vosk models (one file per size or name).</summary>
     public const string Unversioned = "—";
 
     private const string Sep = " · ";
 
-    /// <summary>The note a Windows-only component's line ends with on macOS (2026-10-06: a Mac reads that it does nothing there); nothing elsewhere.</summary>
+    /// <summary>
+    /// The note a Windows-only component's name ends with on macOS (2026-10-06: a Mac reads that it does nothing there); nothing elsewhere.
+    /// On the name since 2026-12-15, when the Components tab lost its Role column (the note's home until then).
+    /// </summary>
     private static string WindowsOnlyNote => OperatingSystem.IsMacOS() ? " (Windows only)" : "";
 
     /// <summary>
@@ -139,7 +141,10 @@ public static class AboutText
     /// models (a model beside its package only where the alphabet puts it) — the versions the project file
     /// names (<c>AboutTextTests</c> reads it and fails when a bump leaves this list behind), the
     /// models voice input, the wake word and the in-process TTS download. The TTS server the user
-    /// runs and the generated timezone table are not listed (the user's call). Pinned.
+    /// runs and the generated timezone table are not listed (the user's call). The scripts embedded for the headless browser (pdf.js,
+    /// pdf-lib, mermaid) since 2026-12-15, their versions the ones each <c>assets/&lt;name&gt;/README.md</c> records (a test reads them). A
+    /// license cell names a bundled part's stronger license beside the package's own (libgit2, espeak-ng), the Role column that said
+    /// so gone from the tab. Pinned.
     /// </summary>
     public static readonly IReadOnlyList<Component> Components = SortedByName(
     [
@@ -150,23 +155,26 @@ public static class AboutText
         new("Microsoft.Data.Sqlite", "10.0.12", "MIT", "the session store; bundles SQLite (public domain) with FTS5 through SQLitePCLRaw (Apache-2.0)"),
         new("ModelContextProtocol.Core", "2.2.0", "Apache-2.0", "MCP client"),
         new("LibGit2Sharp", "0.32.0", "MIT", "sandboxed git tools"),   // the user's wording, 2026-10-03
-        new("LibGit2Sharp.NativeBinaries", "2.0.324", "MIT", "libgit2 prebuilt for win-x64 (GPL-2.0 with the linking exception)"),
+        new("LibGit2Sharp.NativeBinaries", "2.0.324", "MIT + GPL-2.0 (libgit2)", "libgit2 prebuilt for win-x64 (GPL-2.0 with the linking exception)"),
         new("Microsoft.Data.SqlClient", "7.1.0", "MIT", "the SQL tools' SQL Server client, with its native SNI network layer"),
-        new("SqlServer.TransactSql.ScriptDom", "180.107.0", "MIT", "the T-SQL parser behind the SQL tools' read-only gate"),
+        new("Microsoft.SqlServer.TransactSql.ScriptDom", "180.107.0", "MIT", "the T-SQL parser behind the SQL tools' read-only gate"),
         new("Oracle.ManagedDataAccess.Core", "23.26.301", "Oracle Free Use Terms", "the Oracle tools' fully managed Oracle client (ODP.NET Core)"),
         new("MySqlConnector", "2.6.2", "MIT", "the MySQL tools' fully managed MySQL and MariaDB client"),
         new("Npgsql", "10.0.3", "PostgreSQL", "the PostgreSQL tools' fully managed client, built slim for NativeAOT"),
         new("DuckDB.NET.Data.Full", "1.5.6.1", "MIT", "the DuckDB tools' client, with DuckDB's native engine (MIT)"),   // 2026-10-25
-        new("KokoroSharp", "0.8.0", "MIT", "Kokoro in-process; bundles espeak-ng (GPL-3.0) for the non-English voices"),
-        new("Kokoro-82M in-process", "1.0", "Apache-2.0", "the TTS model in-process, downloaded on first use"),
+        new("KokoroSharp", "0.8.0", "MIT + GPL-3.0 (espeak-ng)", "Kokoro in-process; bundles espeak-ng (GPL-3.0) for the non-English voices"),
+        new("Kokoro-82M model", "1.0", "Apache-2.0", "the TTS model in-process, downloaded on first use"),
         new("Whisper.net", "1.9.1", "MIT", "whisper.cpp bindings: speech-to-text and the Silero VAD in-process"),
         new("Whisper ggml models", Unversioned, "MIT", "OpenAI's Whisper weights, downloaded on first use"),
         new("Vosk", "0.3.38", "Apache-2.0", "the wake-word recognizer in-process"),
         new("Vosk models", Unversioned, "Apache-2.0", "wake-word models, downloaded on first use"),
         new("Silero VAD", "6.2.0", "MIT", "the voice-activity model, downloaded on first use"),
         new("PhotoSauce.MagicScaler", "0.15.0", "MIT", OperatingSystem.IsMacOS() ? "image decode, edit and downscale through Apple's ImageIO codecs" : "image decode and downscale through Windows' WIC codecs" + WindowsOnlyNote),
+        new("mermaid", "12.2.0", "MIT", "draws render_picture's diagrams in the headless browser, embedded"),   // 2026-12-15, assets/mermaid
+        new("pdf.js (pdfjs-dist)", "4.10.38", "Apache-2.0", "reads PDFs in the headless browser, embedded"),   // 2026-12-15, assets/pdfjs
+        new("pdf-lib (@cantoo/pdf-lib)", "2.11.1", "MIT", "edits PDFs in the headless browser, embedded"),   // 2026-12-15, assets/pdflib
         new("Markdig", "1.3.2", "BSD-2-Clause", "the Markdown reader behind the styled transcript"),
-        new("Microsoft.Web.WebView2", "1.0.4258.31", "BSD-3-Clause", "the video window's WebView2 loader; the browser is Windows' WebView2 Runtime" + WindowsOnlyNote),   // 2026-10-05
+        new("Microsoft.Web.WebView2" + WindowsOnlyNote, "1.0.4258.31", "BSD-3-Clause", "the video window's WebView2 loader; the browser is Windows' WebView2 Runtime"),   // 2026-10-05
         new("llama.cpp (llama-server)", EmbeddedLlm.LlamaRelease.Tag, "MIT", "embedded LLM server, downloaded on first use"),   // 2026-09-29; the user's wording 2026-10-03
         new("ASP.NET Core (Kestrel)", Environment.Version.ToString(3), "MIT", "the Web UI's HTTP server, part of .NET"),   // 2026-10-14
         new("System.Security.Cryptography.Pkcs", "10.0.13", "MIT", "the SQL Server and Oracle clients' signing, pinned past an audited version"),   // 2026-10-14
@@ -301,26 +309,27 @@ public static class AboutText
             grid);
     }
 
-    /// <summary>The Components tab: a heading row, then one row per part — name, version, licence, role.</summary>
+    /// <summary>
+    /// The Components tab: a heading row, then one line per part — name, version, licence. The Role column went 2026-12-15 (the user's
+    /// ask): it wrapped most rows onto two lines, so the list ran past a screen; the roles stay in <see cref="Component.Role"/> and the
+    /// plain lines (<see cref="Lines"/>), where each part is one line anyway.
+    /// </summary>
     public static IRenderable ComponentsTab()
     {
         var grid = new Grid()
             .AddColumn(new GridColumn().NoWrap().PadRight(2))
             .AddColumn(new GridColumn().NoWrap().PadRight(2))
-            .AddColumn(new GridColumn().NoWrap().PadRight(2))
-            .AddColumn(new GridColumn().PadRight(0));
+            .AddColumn(new GridColumn().NoWrap().PadRight(0));
         grid.AddRow(
             new Text(ComponentHeading, Theme.Label),
             new Text(VersionHeading, Theme.Label),
-            new Text(LicenseHeading, Theme.Label),
-            new Text(RoleHeading, Theme.Label));
+            new Text(LicenseHeading, Theme.Label));
         foreach (var part in Components)
         {
             grid.AddRow(
                 new Text(part.Name, Theme.AccentSecondary),
                 new Text(part.Version, Theme.Body),
-                new Text(part.License, Theme.Body),
-                new Text(part.Role, Theme.DimText));
+                new Text(part.License, Theme.Body));
         }
 
         return grid;
