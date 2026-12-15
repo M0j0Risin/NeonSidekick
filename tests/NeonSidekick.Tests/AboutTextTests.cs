@@ -214,7 +214,7 @@ public class AboutTextTests
         Assert.Equal(["Runtime", "OS", "Executable", "Home", "Profile", "Models", "Llama.cpp"], rows.Select(r => r.Label));   // LLM servers and Speech gone 2026-12-15
         Assert.Equal(@"D:\Apps\NeonSidekick\NeonSidekick.exe", rows[2].Value);
         Assert.Equal(@"C:\Users\chris\.neonsidekick\profiles\default", rows[4].Value);
-        Assert.Equal(LlamaRelease.Tag + " · runtimes in " + Path.Combine(Facts.HomeDirectory, "llama"), rows[6].Value);   // 2026-09-29; the models folder gone 2026-12-15
+        Assert.Equal(LlamaRelease.Tag + " · " + Path.Combine(Facts.HomeDirectory, "llama"), rows[6].Value);   // 2026-09-29; the models folder gone 2026-12-15
         Assert.Equal("(unknown)", AboutText.AboutRows(Facts with { ExecutablePath = null })[2].Value);
     }
 
@@ -286,7 +286,7 @@ public class AboutTextTests
         // The label column follows its widest label, Executable, since the LLM servers row went (2026-12-15).
         Assert.StartsWith("NeonSidekick 0.2.0\n© 2026 Christopher Nelson · GNU GPL v3 (the License tab)\nNeonSidekick on GitHub · https://github.com/M0j0Risin/NeonSidekick\n\nRuntime     .NET 10.0.0 · native AOT · x64\nOS          Microsoft Windows 10.0.26200\nExecutable  D:\\Apps\\NeonSidekick\\NeonSidekick.exe\n\nHome        C:\\Users\\chris\\.neonsidekick\nProfile     C:\\Users\\chris\\.neonsidekick\\profiles\\default\nModels      C:\\Users\\chris\\.neonsidekick\\models\n\nLlama.cpp   " + LlamaRelease.Tag, output);
         // Embedded a part to a line, the runtimes under the build, and the tab's last row (2026-12-15, the user's asks).
-        Assert.EndsWith("\n\nLlama.cpp   " + LlamaRelease.Tag + "\n            runtimes in " + Path.Combine(Facts.HomeDirectory, "llama"), output.TrimEnd('\n'));
+        Assert.EndsWith("\n\nLlama.cpp   " + LlamaRelease.Tag + "\n            " + Path.Combine(Facts.HomeDirectory, "llama"), output.TrimEnd('\n'));
         Assert.DoesNotContain("LLM servers", output);
         Assert.DoesNotContain("Speech", output);
     }

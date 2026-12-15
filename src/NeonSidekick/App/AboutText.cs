@@ -259,15 +259,15 @@ public static class AboutText
     /// <summary>
     /// The Llama.cpp row's parts (the Embedded row, 2026-09-29): the pinned llama.cpp build and where its runtimes live, each a line of its
     /// own on the tab since 2026-12-15 (the user's ask: a path wrapped mid-phrase). The models folder left it that day (the Models row's plus
-    /// <c>llm</c>), and the label names the project since, so the build stands alone.
+    /// <c>llm</c>), and the label names the project since, so the build stands alone; the folder's "runtimes in" lead went the same day (the user's ask).
     /// </summary>
     public static IReadOnlyList<string> LlamaCppParts(AboutFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return [EmbeddedLlm.LlamaRelease.Tag, "runtimes in " + Path.Combine(facts.HomeDirectory, "llama")];
+        return [EmbeddedLlm.LlamaRelease.Tag, Path.Combine(facts.HomeDirectory, "llama")];
     }
 
-    /// <summary>The Llama.cpp row as one line, for the plain lines: <c>b13146 · runtimes in &lt;home&gt;\llama</c>.</summary>
+    /// <summary>The Llama.cpp row as one line, for the plain lines: <c>b13146 · &lt;home&gt;\llama</c>.</summary>
     public static string LlamaCppLine(AboutFacts facts) => string.Join(Sep, LlamaCppParts(facts));
 
     /// <summary>
