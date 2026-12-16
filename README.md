@@ -20,6 +20,7 @@ For developers, agent modes are included for planning, building and auditing cod
 - Beyond the safety rules for the shell and other tools, **all** content filtering is left to the model.
 - `/private` leaves nothing in the session history: no saved session, no new memories or skills, and it asks before keeping its pictures.
 - With the embedded model, your conversation stays on your computer; only tools you turn on, such as web search, reach outside it.
+- Web search is built in: a metasearch asks Bing, Brave, DuckDuckGo, Startpage and Wikipedia directly, with no account or API key; pick the engines, or use your own SearXNG.
 
 ## Local first, frontier flexible, self-contained, secure
 
