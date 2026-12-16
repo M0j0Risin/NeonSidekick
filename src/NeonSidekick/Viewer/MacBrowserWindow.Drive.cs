@@ -238,7 +238,7 @@ internal sealed partial class MacBrowserWindow
                 return;
             }
 
-            MacBrowserKit.Evaluate(_web, script, answer => done.TrySetResult(answer));
+            MacBrowserKit.EvaluateText(_web, script, answer => done.TrySetResult(answer));
         }))
         {
             done.TrySetResult(null);

@@ -312,14 +312,20 @@ internal static unsafe partial class MacBrowserKit
     /// <paramref name="expression"/> evaluated in the app's world, its value JSON-stringified (pass 17: an object would come back as an
     /// NSDictionary), and <paramref name="done"/> told the JSON or null (an error, nothing to evaluate in). Main queue.
     /// </summary>
-    public static void Evaluate(nint web, string expression, Action<string?> done)
+    public static void Evaluate(nint web, string expression, Action<string?> done) => EvaluateText(web, "JSON.stringify(" + expression + ")", done);
+
+    /// <summary>
+    /// <paramref name="script"/>'s own string, as it is, else null (2026-12-15, the Mac pass): the model's scripts (<see cref="BrowserScripts"/>) return their
+    /// JSON already, and <see cref="Evaluate"/> encoded it a second time, so every <c>browser_*</c> read on a Mac came back as nothing.
+    /// </summary>
+    public static void EvaluateText(nint web, string script, Action<string?> done)
     {
         nint block = MacBlocks.Once((result, error, _) =>
         {
             string? json = error == 0 && result != 0 && MacWebKit.SendBoolWith(result, Sel("isKindOfClass:"), Class("NSString")) != 0 ? FromNSString(result) : null;
             done(json);
         });
-        SendVoid(web, Sel("evaluateJavaScript:inFrame:inContentWorld:completionHandler:"), NSString("JSON.stringify(" + expression + ")"), 0, World, block);
+        SendVoid(web, Sel("evaluateJavaScript:inFrame:inContentWorld:completionHandler:"), NSString(script), 0, World, block);
     }
 
     /// <summary>A script run in the app's world, its answer not wanted.</summary>

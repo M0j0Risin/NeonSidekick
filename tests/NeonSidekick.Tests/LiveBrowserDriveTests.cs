@@ -57,7 +57,7 @@ public sealed class LiveBrowserDriveTests
                     Assert.Equal(["input:text Query", "button Send", "link Asked", "link Refused", "link Framed"], list.Items.Select(i => i.Role + " " + i.Name));
 
                     // Typed into the focused field; a send for another site, or after a load since the read, is refused in the same work item.
-                    string site = "127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
+                    string site = Llm.Tools.BrowserControl.SiteKey(url);   // the whole origin since 2026-12-11 (2026-12-15, the Mac pass)
                     async Task<int> Loads() => (await driver.StateAsync(CancellationToken.None))!.Navigations;
                     var field = BrowserElements.ParseTarget(await driver.EvaluateAsync(BrowserScripts.Resolve(1, list.Items[0].Key, focus: true), CancellationToken.None))!;
                     Assert.Equal("text", field.Field);
