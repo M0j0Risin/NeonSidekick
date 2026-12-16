@@ -128,7 +128,7 @@ public static class FavoritesText
     /// </summary>
     public static string ClearQuestion(string? category, int unmarked, int kept) => category is null
         ? $"Unmark all {Pictures(unmarked, "favorite")}? The categories stay, empty. The files stay."
-        : $"Clear {category}'s {Pictures(unmarked + kept, "picture")}? {Count(unmarked)} stop being favorites; {Count(kept)} stay in their other categories. The files stay.";
+        : $"Clear {Pictures(unmarked + kept, "picture")} from {category}? {Count(unmarked)} stop being favorites; {Count(kept)} stay in their other categories. The files stay.";
 
     /// <summary>What a clear did, from the store's own counts.</summary>
     public static string Cleared(string? category, int unmarked, int kept) => category is null

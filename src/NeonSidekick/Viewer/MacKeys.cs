@@ -236,6 +236,13 @@ public static class MacKeys
             [53] = 0x1B,   // Escape
             [24] = 0xBB,   // = (+ with Shift)
             [27] = 0xBD,   // -
+            // The other keys a chord may sit on (2026-12-16, the user's find: Ctrl+. did nothing in a window here, so /code never came of it);
+            // the windows use none of them themselves, so they only reach TerminalHandoff.
+            [47] = 0xBE,   // .
+            [43] = 0xBC,   // ,
+            [44] = 0xBF,   // /
+            [33] = 0xDB,   // [
+            [30] = 0xDD,   // ]
             [69] = 0x6B,   // keypad +
             [78] = 0x6D,   // keypad -
             [76] = 0x0D,   // keypad Enter

@@ -5282,10 +5282,11 @@ internal sealed partial class SettingsMenu
         ArgumentNullException.ThrowIfNull(question);
         var page = new MenuPage(question, ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
         // A question's lines after its first are a caption under the title on the pane, growing as the room allows (2026-10-20, a review: a
-        // service's or task's approval cut its program line at the title row's width); the prompt shows the whole question as its title.
+        // service's or task's approval cut its program line at the title row's width); the prompt shows the whole question as its title. Each line
+        // keeps its own row (2026-12-16, the user's screenshot: /clear pictures' row per folder ran together into one paragraph).
         if (_pane.Enabled && question.IndexOf('\n', StringComparison.Ordinal) is int newline and > 0)
         {
-            page = page with { Title = question[..newline], Caption = question[(newline + 1)..], CaptionGrows = true };
+            page = page with { Title = question[..newline], Caption = question[(newline + 1)..], CaptionGrows = true, CaptionKeepLines = true };
         }
 
         int? picked = close

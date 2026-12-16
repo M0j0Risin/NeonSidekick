@@ -125,7 +125,7 @@ public sealed class VideoControlTool : AIFunction
                 return handoff is not null && now is null ? VideoText.HandedOffStatus(handoff) : VideoText.FileStatus(now, _forUser);
             }
 
-            return handoff is not null ? VideoText.HandedOffControl(handoff) : VideoText.NoFileFor(_forUser);
+            return handoff is not null ? VideoText.HandedOffControl(handoff, _forUser) : VideoText.NoFileFor(_forUser);
         }
 
         if (action == "status")

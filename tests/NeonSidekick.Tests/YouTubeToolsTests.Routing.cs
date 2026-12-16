@@ -197,6 +197,13 @@ public partial class YouTubeToolsTests
         Assert.StartsWith("Error: ", await Call(control, ("action", "pause")), StringComparison.Ordinal);
         Assert.Contains("can't control", await Call(control, ("action", "pause")));
 
+        // The model is told of the user, /youtube tells the user (2026-12-16).
+        var outside = handoff with { To = YouTubeOpenLinksInKind.DefaultBrowser };
+        Assert.Equal($"Error: video {Bunny} is in the user's default browser, which the app can't control; the user can pause or close it there.", YouTubeText.HandedOffControl(outside));
+        Assert.Equal($"Error: video {Bunny} is in your default browser, which the app can't control; you can pause or close it there.", YouTubeText.HandedOffControl(outside, forUser: true));
+        Assert.EndsWith("where youtube_status and youtube_control can't see or control it.", YouTubeText.HandedOff(outside), StringComparison.Ordinal);
+        Assert.EndsWith("where /youtube can't control it.", YouTubeText.HandedOff(outside, forUser: true), StringComparison.Ordinal);
+
         // A video playing again in a player of the app's own reads as ever.
         _player.Play(new VideoRequest(Bunny));
         Assert.StartsWith("Playing ", await Call(status), StringComparison.Ordinal);

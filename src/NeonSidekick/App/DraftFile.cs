@@ -65,19 +65,32 @@ public static class DraftFile
         return new string('\\', argument.Length - argument.TrimEnd('\\').Length);
     }
 
+    /// <summary>What <see cref="UnixStart"/>'s shell runs before the command: its streams to <c>/dev/null</c>. Pinned.</summary>
+    public const string UnixQuiet = "exec </dev/null >/dev/null 2>&1; ";
+
     /// <summary>
     /// The configured editor's start off Windows (2026-10-06, the macOS build): <c>/bin/sh -c '&lt;command&gt; "$1"' sh &lt;path&gt;</c>,
     /// the command read by the shell as typed (<c>code --wait</c>, <c>open -W -t</c>) and the path handed over as <c>$1</c>, never
     /// spliced into the text, so no character in it needs quoting. A terminal editor (vim, nano) is no good here: the app's own
     /// reader keeps the terminal. Pure; pinned.
+    /// <para>All three streams redirected (2026-12-16, the user's screenshot: <c>^[[7;1R</c> after <c>/code</c>): with them inherited .NET hands the
+    /// child the terminal, echo and line mode back on until it exits, and the terminal's answer to the app's cursor query was echoed onto the
+    /// screen — <c>PersonaFile.StartOpen</c>'s rule. The shell then points them at <c>/dev/null</c> itself, so an editor that outlives the app
+    /// (or prints more than a pipe holds) never meets a closed or a full pipe.</para>
     /// </summary>
     public static System.Diagnostics.ProcessStartInfo UnixStart(string editorCommand, string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(editorCommand);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var start = new System.Diagnostics.ProcessStartInfo("/bin/sh") { UseShellExecute = false };
+        var start = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+        {
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
         start.ArgumentList.Add("-c");
-        start.ArgumentList.Add(editorCommand + " \"$1\"");
+        start.ArgumentList.Add(UnixQuiet + editorCommand + " \"$1\"");
         start.ArgumentList.Add("sh");
         start.ArgumentList.Add(path);
         return start;

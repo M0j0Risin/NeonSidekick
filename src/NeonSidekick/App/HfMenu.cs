@@ -356,7 +356,12 @@ internal sealed partial class HfMenu
         string downloads = "  ⬇ " + HfRepo.CountLabel(repo.Downloads).PadLeft(7);
         string likes = "  ♥ " + HfRepo.CountLabel(repo.Likes).PadLeft(5);
         var optional = new List<string> { caps, downloads, likes };
-        int Fixed() => TextCells.Width(sizes) + TextCells.Width(here) + TextCells.Width(gate) + optional.Sum(TextCells.Width) + 2;
+        // The draw cuts a row by the wider of two counts (FittedMarkup.RowCells), and Spectre's takes a mark the terminal draws one cell wide as two:
+        // a full row lost its like count to that on a Mac (2026-12-16, the user's report). As many cells as all the marks could differ by are
+        // left free on every row, so the columns stay even; none where the two counts agree.
+        string every = EmbeddedLlmText.CapabilitySlots(drafter: true, vision: true, tools: true, uncensored: true);
+        int spare = Math.Max(0, new Segment(every).CellCount() - TextCells.Width(every));
+        int Fixed() => TextCells.Width(sizes) + TextCells.Width(here) + TextCells.Width(gate) + optional.Sum(TextCells.Width) + spare + 2;
         // ♥ first, then ⬇, then the capability columns.
         while (optional.Count > 0 && width - Fixed() < MinIdCells)
         {

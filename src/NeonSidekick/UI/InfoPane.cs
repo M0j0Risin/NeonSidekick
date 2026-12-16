@@ -708,9 +708,12 @@ public sealed class InfoPane
     private static string? BadgeOf(IReadOnlyList<string?>? badges, int i) =>
         badges is not null && i < badges.Count && !string.IsNullOrEmpty(badges[i]) ? badges[i] : null;
 
-    /// <summary>The cells title <paramref name="i"/> takes, its click span: a space either side, the title, and its badge right after it.</summary>
+    /// <summary>
+    /// The cells title <paramref name="i"/> takes, its click span: a space either side, the title, and its badge right after it. The title as
+    /// drawn, <see cref="TextCells.Spaced"/> (2026-12-16, the user's iTerm2 screenshot: <c>✏️persona</c>, <c>🛠️tools</c>), so callers pass it plain.
+    /// </summary>
     private static int TitleCells(IReadOnlyList<string> titles, IReadOnlyList<string?>? badges, int i) =>
-        TextCells.Width(titles[i]) + 2 + (BadgeOf(badges, i) is { } badge ? TextCells.Width(badge) : 0);
+        TextCells.Width(TextCells.Spaced(titles[i])) + 2 + (BadgeOf(badges, i) is { } badge ? TextCells.Width(badge) : 0);
 
     // toggle: null for a strip of titles alone; else the title after the tabs' is a toggle's (2026-10-12), on or off. actions: the pane's
     // buttons, after the tabs and the toggle (2026-12-06; the first titles from 2026-10-14), a bar before each. off: the plain titles whose
@@ -769,7 +772,7 @@ public sealed class InfoPane
                 : isToggle ? (toggle == true ? Theme.TabLit : Theme.TabIdle)
                 : off is not null && off.Contains(i) ? (active.Contains(i) ? Theme.TabActiveOff : Theme.TabOff)
                 : active.Contains(i) ? lit : Theme.TabIdle;
-            line.Append($" [{style.ToMarkup()}]{Markup.Escape(titles[i])}[/]");
+            line.Append($" [{style.ToMarkup()}]{Markup.Escape(TextCells.Spaced(titles[i]))}[/]");
             if (BadgeOf(badges, i) is { } badge)
             {
                 // Outside the title's style (2026-10-07): never underlined, its own colour on every tab.
@@ -807,7 +810,7 @@ public sealed class InfoPane
                 line.Append($"[{separator}]{(breaks?.Contains(i) == true ? GroupSeparator : TitleSeparator)}[/]");
             }
 
-            line.Append($" [{(lit.Contains(i) ? Theme.TabLit : Theme.TabIdle).ToMarkup()}]{Markup.Escape(titles[i])}[/] ");
+            line.Append($" [{(lit.Contains(i) ? Theme.TabLit : Theme.TabIdle).ToMarkup()}]{Markup.Escape(TextCells.Spaced(titles[i]))}[/] ");
         }
 
         return line.ToString();

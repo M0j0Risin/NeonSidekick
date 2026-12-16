@@ -49,10 +49,10 @@ public static class PrivateText
     }
 
     /// <summary>The end's three-row question under <c>ask</c> with files listed.</summary>
-    public static string EndPicturesQuestion(int pictures, int pdfs) => $"{Glyph} End the private conversation? Keep {Count(pictures, pdfs)} it made (before it went private too)?";
+    public static string EndPicturesQuestion(int pictures, int pdfs) => $"{Glyph} End the private conversation? Keep {Count(pictures, pdfs)} it made, including any from before it went private?";
 
     /// <summary><c>/clear</c>'s three-row question in a private chat under <c>ask</c> with files listed.</summary>
-    public static string ClearPicturesQuestion(int pictures, int pdfs) => $"{Glyph} Clear this private conversation? Keep {Count(pictures, pdfs)} it made (before it went private too)?";
+    public static string ClearPicturesQuestion(int pictures, int pdfs) => $"{Glyph} Clear this private conversation? Keep {Count(pictures, pdfs)} it made, including any from before it went private?";
 
     /// <summary>The end's first row: nothing touched.</summary>
     public const string StayRow = "Stay private";
@@ -257,7 +257,7 @@ public static class PrivateText
     }
 
     /// <summary>The question: the conversation's pictures, those from before it went private too (2026-11-26, the review's #75). Pinned.</summary>
-    public static string PicturesQuestion(int pictures, int pdfs) => $"{Glyph} Keep {Count(pictures, pdfs)} this conversation made (before it went private too)?";
+    public static string PicturesQuestion(int pictures, int pdfs) => $"{Glyph} Keep {Count(pictures, pdfs)} this conversation made, including any from before it went private?";
 
     /// <summary>The dim line under it: Delete is for good, never to the Recycle bin (the Trash on a Mac, <see cref="Files.FileText.RecycleBinName"/>). Pinned.</summary>
     public static string PicturesCaption(int total) =>

@@ -222,9 +222,9 @@ public partial class ChatScreenTests
 
         Assert.Equal([YouTubeIds.WatchUrl(BunnyId)], _openedUrls);
         Assert.Empty(_videoPlayer!.Plays);
-        Assert.Contains("  · Opened video " + BunnyId + " in the user's default browser", output);
-        Assert.Contains("  · The last video, video " + BunnyId + ", went to the user's default browser", output);
-        Assert.Contains("  ✗ video " + BunnyId + " is in the user's default browser, which the app can't control", output);
+        Assert.Contains("  · Opened video " + BunnyId + " in your default browser", output);
+        Assert.Contains("  · The last video, video " + BunnyId + ", went to your default browser", output);
+        Assert.Contains("  ✗ video " + BunnyId + " is in your default browser, which the app can't control; you can pause or close it there.", output);
     }
 
     [Fact]

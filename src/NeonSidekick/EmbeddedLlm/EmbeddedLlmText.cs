@@ -179,7 +179,8 @@ public static class EmbeddedLlmText
     /// <summary>The tools column's mark for a repo whose chat template couldn't be read (<c>/hf</c>, 2026-12-05). Plain: the slots are plain text.</summary>
     public const string ToolsUnknownGlyph = "?";
 
-    private static string Slot(bool on, string glyph) => "  " + (on ? glyph : "  ");
+    // Padded to two cells as Two's other marks are (2026-12-16, the user's report: 👁️ 🛠️ ⛓️‍💥 take one cell on a Mac's terminals, so each moved the columns after it).
+    private static string Slot(bool on, string glyph) => "  " + (on ? Two(glyph) : "  ");
 
     private static string Two(string glyph) => glyph + new string(' ', Math.Max(0, 2 - UI.TextCells.Width(glyph)));
 

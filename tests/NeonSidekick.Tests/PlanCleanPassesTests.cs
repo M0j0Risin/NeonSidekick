@@ -979,13 +979,16 @@ public class PlanCleanPassesTests : IDisposable
     [Fact]
     public void TranscriptRenderer_ANotice_IsSpacedWhereTheHeartIsOneCell_TheWebFeedPlain()
     {
-        var console = new TestConsole().Width(120);
+        var console = new TestConsole().Width(120).Interactive();
         var feed = new NeonSidekick.WebUi.TranscriptFeed();
-        var transcript = new TranscriptRenderer(console) { Feed = feed };
+        console.Profile.Height = 20;
+        using var pane = new ScreenPane(console, new ScreenGeometry(() => null), new NeonSidekick.Tests.Fakes.ManualTimeProvider()) { Hint = () => "idle" };
+        var transcript = new TranscriptRenderer(pane) { Feed = feed };
         bool was = TextCells.NarrowSelectorSequences;
         try
         {
             TextCells.NarrowSelectorSequences = true;
+            pane.Show();
             transcript.Notice(PlanText.ComesTogetherNotice);
         }
         finally
@@ -993,7 +996,7 @@ public class PlanCleanPassesTests : IDisposable
             TextCells.NarrowSelectorSequences = was;
         }
 
-        Assert.Contains("I ❤️  it when", console.Output);
+        Assert.Contains("I ❤️  it when", console.Output);   // one blank more, once: the pane's (2026-12-16; the notice gave a second)
         Assert.Equal(PlanText.ComesTogetherNotice, Assert.Single(feed.Snapshot(text => text)).Text);
         Assert.Contains(PlanText.ComesTogetherNotice, TranscriptRenderer.NoticeMarkup(PlanText.ComesTogetherNotice));   // off again: Windows unchanged
     }

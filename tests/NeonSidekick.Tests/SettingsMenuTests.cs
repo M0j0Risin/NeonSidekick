@@ -4180,6 +4180,17 @@ public partial class SettingsMenuTests : IDisposable
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.MemoryMode));
     }
 
+    /// <summary>A question of several lines keeps each on its own row (2026-12-16, the user's screenshot: <c>/clear pictures</c>' folders ran into one paragraph).</summary>
+    [Fact]
+    public async Task OnThePane_AQuestionOfSeveralLines_KeepsItsRows()
+    {
+        var (menu, pane) = PaneMenu();
+        Push(Keys.Escape);
+        Assert.False(await menu.ConfirmAsync("Delete 3 pictures?\n2 in comfy_images\n1 in pasted_images", CancellationToken.None));
+        Assert.Contains("\n2 in comfy_images\n1 in pasted_images\n", Output);
+        pane.Dispose();
+    }
+
     [Fact]
     public async Task OnThePane_Confirm_OpensOnNo_DownEnterIsYes_EnterAndEscAreNo()
     {

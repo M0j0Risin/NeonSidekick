@@ -1734,7 +1734,7 @@ internal sealed partial class ChatScreen
         _videoPlayer = _routedVideo;
         _youTubeSearch = new YouTube.YouTubeSearchRouter(youTubeApi, youTubePage, _time);   // the page without a key (2026-12-07)
         _youTubeTools = YouTubeTools(_youTubeSearch, _videoPlayer, _effective, _time, YouTubeLibraryNow,
-            _routedVideo is null ? null : RouteVideo, YouTubeHandoff, () => PlayTarget().Kind, VideoPointer, _youTubeChapters);
+            _routedVideo is null ? null : request => RouteVideo(request, forUser: false), YouTubeHandoff, () => PlayTarget().Kind, VideoPointer, _youTubeChapters);
         // Hugging Face (2026-12-05): one hub over the same client, shared by /hf and the hf_* tools; the key read at each request.
         _hfHub = new HuggingFace.HfHub(_web.Http, () => HuggingFace.HfHub.Key(_effective()));
         _huggingFaceTools = HuggingFaceTools(_hfHub, HfFitNow);

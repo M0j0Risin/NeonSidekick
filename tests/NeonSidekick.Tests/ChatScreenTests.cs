@@ -2221,6 +2221,27 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
+    /// The start's key question is gone once answered (2026-12-16, the user's report: it stayed drawn over the idle line, whose first message
+    /// was never echoed): the next lines go to the input row, and the message shows in the transcript.
+    /// </summary>
+    [Fact]
+    public async Task Start_OntoAKeyedServer_ClosesTheQuestion_AndEchoesTheFirstMessage()
+    {
+        KeyedServerOn();
+        _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = "http://10.0.0.5:8000/v1"; d.LlmServers = [new("http://10.0.0.5:8000/v1")]; });
+        _geometry = new ScreenGeometry(() => null);
+        string prompt = LlmServerText.KeyPrompt("vLLM", "http://10.0.0.5:8000/v1");
+        StepsWhenIdle(Line("sk-good"), Line("hello there"), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(prompt, output);
+        string after = output[output.LastIndexOf(prompt, StringComparison.Ordinal)..];
+        Assert.Contains("› hello there", after);   // the echo
+        Assert.Equal("sk-good", SettingsSecrets.Reveal(SelfHostedServers.Find(_settings.Current.LlmServers, "http://10.0.0.5:8000/v1")!.ApiKey));
+    }
+
+    /// <summary>
     /// A settings change that reconnects onto a server answering 401 asks for its key as the start does (2026-12-11, review #12: only the start and
     /// a <c>/server</c> pick asked); a run's hand-over never asks.
     /// </summary>

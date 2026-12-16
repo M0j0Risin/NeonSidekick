@@ -6648,6 +6648,16 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         if (_overlay is { } overlay)
         {
             overlayLines = Segment.SplitLines(overlay.Content.GetSegments(_inner), w);
+            for (int i = 0; i < overlayLines.Count; i++)
+            {
+                // A blank after a glyph this terminal paints over the next cell (2026-12-16, the user's screenshots), in every pane's every row.
+                var spaced = NarrowGaps.Apply(overlayLines[i], w);
+                if (!ReferenceEquals(spaced, overlayLines[i]))
+                {
+                    overlayLines[i] = new SegmentLine(spaced);
+                }
+            }
+
             overlayRows = Math.Clamp(overlayLines.Count, 0, MaxOverlayRows(h - barRows - scrollRows, shown?.Rows.Count ?? 0));
             if (overlay.Close && overlayRows > 0)
             {

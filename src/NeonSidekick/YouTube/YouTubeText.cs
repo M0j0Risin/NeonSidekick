@@ -541,34 +541,35 @@ public static class YouTubeText
     /// <see cref="Status(VideoSnapshot?)"/>. Shared by youtube_status and <c>/youtube status</c>.
     /// </summary>
     public static string StatusOrHandoff(VideoSnapshot? snapshot, VideoHandoff? handoff, bool forUser = false) =>
-        snapshot is null && handoff is not null ? HandedOffStatus(handoff) : Status(snapshot, forUser);
+        snapshot is null && handoff is not null ? HandedOffStatus(handoff, forUser) : Status(snapshot, forUser);
 
-    /// <summary>A browser's name in a sentence: <c>the app's Browser window</c> or <c>the user's default browser</c>.</summary>
-    public static string BrowserName(YouTubeOpenLinksInKind to) => to == YouTubeOpenLinksInKind.BrowserWindow ? "the app's Browser window" : "the user's default browser";
+    /// <summary>A browser's name in a sentence: <c>the app's Browser window</c> or <c>the user's default browser</c>, <c>your</c> in <c>/youtube</c>'s own answers (<paramref name="forUser"/>, 2026-12-16).</summary>
+    public static string BrowserName(YouTubeOpenLinksInKind to, bool forUser = false) =>
+        to == YouTubeOpenLinksInKind.BrowserWindow ? "the app's Browser window" : forUser ? "your default browser" : "the user's default browser";
 
     // A hand-off's video or playlist, in a sentence.
     private static string What(VideoHandoff handoff) =>
         handoff.VideoId is null && handoff.PlaylistId is { } list ? "playlist " + list : "video " + handoff.VideoId;
 
     /// <summary>youtube_play's answer for a video sent to a browser (2026-10-16): opened there, out of the app's sight and control.</summary>
-    public static string HandedOff(VideoHandoff handoff)
+    public static string HandedOff(VideoHandoff handoff, bool forUser = false)
     {
         ArgumentNullException.ThrowIfNull(handoff);
-        return $"Opened {What(handoff)} in {BrowserName(handoff.To)} ({handoff.Url}); it plays there, where youtube_status and youtube_control can't see or control it.";
+        return $"Opened {What(handoff)} in {BrowserName(handoff.To, forUser)} ({handoff.Url}); it plays there, where {(forUser ? "/youtube can't control it" : "youtube_status and youtube_control can't see or control it")}.";
     }
 
     /// <summary>youtube_status after a hand-off (2026-10-16): where the video went, and that no player of the app's own has one open.</summary>
-    public static string HandedOffStatus(VideoHandoff handoff)
+    public static string HandedOffStatus(VideoHandoff handoff, bool forUser = false)
     {
         ArgumentNullException.ThrowIfNull(handoff);
-        return $"The last video, {What(handoff)}, went to {BrowserName(handoff.To)} ({handoff.Url}), which the app can't see into; no video is open in its own players.";
+        return $"The last video, {What(handoff)}, went to {BrowserName(handoff.To, forUser)} ({handoff.Url}), which the app can't see into; no video is open in its own players.";
     }
 
     /// <summary>youtube_control after a hand-off (2026-10-16): nothing to drive.</summary>
-    public static string HandedOffControl(VideoHandoff handoff)
+    public static string HandedOffControl(VideoHandoff handoff, bool forUser = false)
     {
         ArgumentNullException.ThrowIfNull(handoff);
-        return $"Error: {What(handoff)} is in {BrowserName(handoff.To)}, which the app can't control; the user can pause or close it there.";
+        return $"Error: {What(handoff)} is in {BrowserName(handoff.To, forUser)}, which the app can't control; {(forUser ? "you" : "the user")} can pause or close it there.";
     }
 
     /// <summary>Why the Web UI can't take a play: it isn't serving (2026-11-13, a whole clause both families' notes share).</summary>

@@ -236,7 +236,7 @@ internal sealed partial class ChatScreen
     /// the delete-all question; refused while a run goes. The cursor's stop is kept to come back to.
     /// </summary>
     private InfoButton UsageBenchDeleteAllButton(ReplyRun reply) => new(
-        TextCells.Spaced(UsageText.BenchDeleteAllButton),   // measured and drawn alike where a selector sequence is drawn one cell (2026-11-29)
+        UsageText.BenchDeleteAllButton,   // the strip spaces and measures it (2026-12-16; spaced here from 2026-11-29)
         new InfoKey(null, ConsoleKey.Delete, ConsoleModifiers.Shift),
         () => _benchLayout is { } layout ? layout.Targets.Any(t => t.IsRuns) : BenchRuns().Count > 0,   // a test's row is no run (2026-12-02)
         stop =>

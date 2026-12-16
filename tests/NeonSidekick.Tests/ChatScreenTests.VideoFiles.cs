@@ -83,9 +83,9 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Equal([clip], _openedFiles);
-        Assert.Contains(VideoText.DefaultAppFellBack(VideoText.NoWindowHere) + "Opened clip.mp4 in the user's video app; it plays there, where /video can't control it.", output);
+        Assert.Contains(VideoText.DefaultAppFellBack(VideoText.NoWindowHere) + "Opened clip.mp4 in your video app; it plays there, where /video can't control it.", output);
         Assert.Contains(VideoText.HandedOffStatus("clip.mp4"), output);
-        Assert.Contains("  ✗ clip.mp4 is in its default app, which the app can't control; the user can pause or close it there.", output);
+        Assert.Contains("  ✗ clip.mp4 is in its default app, which the app can't control; you can pause or close it there.", output);
     }
 
     /// <summary><c>default-app</c> beside a window: the file opens there, recorded as the router's hand-off, which YouTube never reads.</summary>
@@ -102,7 +102,7 @@ public partial class ChatScreenTests
 
         Assert.Equal([clip], _openedFiles);
         Assert.Empty(_videoPlayer!.Plays);
-        Assert.Contains("Opened clip.mp4 in the user's video app; it plays there", output);
+        Assert.Contains("Opened clip.mp4 in your video app; it plays there", output);
         Assert.Contains(VideoText.HandedOffStatus("clip.mp4"), output);
         Assert.Contains(YouTubeText.NoVideo, output);
     }

@@ -279,7 +279,7 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     [Fact]
     public void ClearTexts_NameTheCounts()
     {
-        Assert.Equal("Clear pets's 3 pictures? 2 stop being favorites; 1 stay in their other categories. The files stay.", FavoritesText.ClearQuestion("pets", 2, 1));
+        Assert.Equal("Clear 3 pictures from pets? 2 stop being favorites; 1 stay in their other categories. The files stay.", FavoritesText.ClearQuestion("pets", 2, 1));
         Assert.Equal("Unmark all 1 favorite? The categories stay, empty. The files stay.", FavoritesText.ClearQuestion(null, 1, 0));
         Assert.Equal("(pets cleared: 2 unmarked, 1 kept in other categories)", FavoritesText.Cleared("pets", 2, 1));
         Assert.Equal("(47 favorites unmarked)", FavoritesText.Cleared(null, 47, 0));

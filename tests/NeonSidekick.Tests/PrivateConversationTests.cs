@@ -240,7 +240,7 @@ public sealed class PrivateConversationTests : IDisposable
         Assert.Equal("(🕶️ kept 2 PDFs)", PrivateText.KeptLine(0, 2));
         Assert.Equal("(🕶️ deleted the picture and the PDF)", PrivateText.DeletedLine(1, 1, [], []));
         Assert.StartsWith("(🕶️ deleted nothing; kept photo-2.png", PrivateText.DeletedLine(0, 0, [Path.Combine(_dir, "photo-2.png")], []), StringComparison.Ordinal);
-        Assert.Contains("Keep the 3 pictures and the 2 PDFs this conversation made (before it went private too)", PrivateText.PicturesQuestion(3, 2), StringComparison.Ordinal);
+        Assert.Contains("Keep the 3 pictures and the 2 PDFs this conversation made, including any from before it went private?", PrivateText.PicturesQuestion(3, 2), StringComparison.Ordinal);
         Assert.Contains("the " + FileText.RecycleBinName, PrivateText.PicturesCaption(2), StringComparison.Ordinal);
         Assert.Contains("and 2 more (open elsewhere)", PrivateText.LeftAtExitLine(["a.png", "b.png", "c.png", "d.png", "e.png"], [])!, StringComparison.Ordinal);
         Assert.Null(PrivateText.LeftAtExitLine([], []));

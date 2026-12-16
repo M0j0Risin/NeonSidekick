@@ -14,7 +14,9 @@ public sealed class MacPortTests
 
         Assert.Equal("/bin/sh", start.FileName);
         Assert.False(start.UseShellExecute);
-        Assert.Equal(["-c", "code --wait \"$1\"", "sh", "/Users/me/it's a \"draft\".md"], start.ArgumentList);
+        // No stream is the terminal's (2026-12-16): the start is redirected and the shell's own go to /dev/null.
+        Assert.True(start.RedirectStandardInput && start.RedirectStandardOutput && start.RedirectStandardError);
+        Assert.Equal(["-c", "exec </dev/null >/dev/null 2>&1; code --wait \"$1\"", "sh", "/Users/me/it's a \"draft\".md"], start.ArgumentList);
     }
 
     [Fact]

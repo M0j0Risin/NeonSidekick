@@ -47,14 +47,17 @@ public sealed class YouTubeControlTool : AIFunction
     private readonly Func<YouTubeOpenLinksInKind>? _target;
     private readonly Func<string?>? _videoPointer;
     private readonly Func<string, CancellationToken, Task<YouTubeChapterRead>>? _chapters;
+    private readonly bool _forUser;
 
     /// <param name="handoff">The video last sent to a browser (the router's <see cref="RoutedVideoPlayer.LastHandoff"/>); null for none.</param>
     /// <param name="target">Where a play goes now, for the description; null is the video window.</param>
     /// <param name="videoPointer"><c>video_control</c>'s name when it is offered this turn (2026-11-12), for the file-open refusal; null names none.</param>
     /// <param name="chapters">A video's chapters by id (the screen's <see cref="YouTubeChapterBook.ReadAsync"/>, 2026-12-07); null: <c>chapter</c> finds none.</param>
+    /// <param name="forUser"><c>/youtube</c>'s instance: a video sent to a browser is spoken of to the user (2026-12-16).</param>
     public YouTubeControlTool(IVideoPlayer player, TimeProvider? time = null, Func<VideoHandoff?>? handoff = null, Func<YouTubeOpenLinksInKind>? target = null, Func<string?>? videoPointer = null,
-        Func<string, CancellationToken, Task<YouTubeChapterRead>>? chapters = null)
+        Func<string, CancellationToken, Task<YouTubeChapterRead>>? chapters = null, bool forUser = false)
     {
+        _forUser = forUser;
         _videoPointer = videoPointer;
         _chapters = chapters;
         _player = player ?? throw new ArgumentNullException(nameof(player));
@@ -102,7 +105,7 @@ public sealed class YouTubeControlTool : AIFunction
 
         if (_player.Snapshot is not { State: not VideoState.Failed } current)
         {
-            return _handoff?.Invoke() is { } handoff ? YouTubeText.HandedOffControl(handoff) : YouTubeText.NoVideo;
+            return _handoff?.Invoke() is { } handoff ? YouTubeText.HandedOffControl(handoff, _forUser) : YouTubeText.NoVideo;
         }
 
         // A video file open (2026-11-12): video_control's, not this tool's.

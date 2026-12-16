@@ -385,8 +385,11 @@ public sealed class VideoFilesTests : IDisposable
     {
         Assert.Equal("Opened clip.mp4 in the user's video app; it plays there, where video_control can't see or control it.",
             VideoText.HandedOff("opened clip.mp4" + VideoText.InVideoApp));
-        Assert.Equal("Opened clip.mp4 in the user's video app; it plays there, where /video can't control it.",
-            VideoText.HandedOff("opened clip.mp4" + VideoText.InVideoApp, forUser: true));
+        Assert.Equal("Opened clip.mp4 in your video app; it plays there, where /video can't control it.",
+            VideoText.HandedOff("opened clip.mp4" + VideoText.InYourVideoApp, forUser: true));
+        // The model is told of the user, /video tells the user (2026-12-16).
+        Assert.Equal("Error: clip.mp4 is in its default app, which the app can't control; the user can pause or close it there.", VideoText.HandedOffControl("clip.mp4"));
+        Assert.Equal("Error: clip.mp4 is in its default app, which the app can't control; you can pause or close it there.", VideoText.HandedOffControl("clip.mp4", forUser: true));
         Assert.Equal("There is no video window here, so it opens in its default app instead. ", VideoText.DefaultAppFellBack(VideoText.NoWindowHere));
 
         // A webui-window → window → default app chain keeps both reasons, each naming its place (2026-11-13).

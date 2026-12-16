@@ -314,6 +314,32 @@ public class PersonaFileTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PersonaFile.EditAndWaitAsync(path, "sleep 3; :", cts.Token));
     }
 
+    /// <summary>The editor never has the terminal, and what it prints, however much, is nobody's to read (2026-12-16, the user's <c>^[[7;1R</c> after <c>/code</c>).</summary>
+    [UnixFact]
+    public async Task EditAndWaitAsync_GivesTheEditorNoTerminal_AndAMuchPrintedLineHoldsNothing()
+    {
+        Directory.CreateDirectory(_dir);
+        string path = Path.Combine(_dir, "draft.txt");
+        string script = Path.Combine(_dir, "editor.sh");
+        File.WriteAllText(path, "");
+        File.WriteAllText(script, "for f in 0 1 2; do [ -t $f ] && echo tty >> \"$1\"; done\nhead -c 300000 /dev/zero\nhead -c 300000 /dev/zero >&2\necho done >> \"$1\"\n");
+
+        await PersonaFile.EditAndWaitAsync(path, $"/bin/sh '{script}'", CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal("done\n", File.ReadAllText(path));
+    }
+
+    /// <summary><c>/usr/bin/open</c>'s start, what <c>/draft</c> waits for with no editor set on a Mac: every stream redirected.</summary>
+    [Fact]
+    public void OpenStart_RedirectsEveryStream()
+    {
+        var start = PersonaFile.OpenStart(["/a b.txt"]);
+
+        Assert.Equal("/usr/bin/open", start.FileName);
+        Assert.Equal(["/a b.txt"], start.ArgumentList);
+        Assert.True(start.RedirectStandardInput && start.RedirectStandardOutput && start.RedirectStandardError && !start.UseShellExecute);
+    }
+
     [Fact]
     public async Task EditAndWaitAsync_ChecksItsArguments()
     {

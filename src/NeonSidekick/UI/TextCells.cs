@@ -54,8 +54,10 @@ public static class TextCells
             int end = i + length;
             if (width == 1 && end < text.Length && text[end] == '\uFE0F')
             {
-                spaced.Append('\uFE0F').Append(' ');
-                end++;
+                // The whole glyph first (2026-12-16): the uncensored mark ⛓️‍💥 goes on past its selector, and the blank split it in two.
+                ClusterWidth(text, i, out int cluster);
+                spaced.Append(text, end, i + cluster - end).Append(' ');
+                end = i + cluster;
             }
 
             i = end - 1;

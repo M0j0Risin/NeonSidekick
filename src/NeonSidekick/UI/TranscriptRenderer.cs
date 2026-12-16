@@ -206,11 +206,12 @@ public sealed class TranscriptRenderer : INoticeSink
         string.Concat("[", Theme.ToHex(color), " bold]", Markup.Escape((Emojis.AvatarRules.Normalize(avatar) is { Length: > 0 } face ? face + " " : SpeakerGlyph) + name), "[/]");
 
     /// <summary>
-    /// A notice line: its glyph and text in the system style. The text goes through <see cref="TextCells.Spaced"/> first (2026-10-17, the plan done
-    /// line's ❤️): a terminal that draws a selector sequence one cell wide (Terminal.app, iTerm2's alternate screen) gets a space after it, so
-    /// "I ❤️ it" never reads "I ❤️it" there; Windows is unchanged. The panes' notice lines (<see cref="MenuPane"/>, <see cref="FolderPane"/>) draw through here too.
+    /// A notice line: its glyph and text in the system style. Plain text: the blank a Mac's terminal needs after a glyph it draws one cell wide is
+    /// given where the line is drawn, by <see cref="ScreenPane"/>, in the transcript as in a pane (<see cref="NarrowGaps"/>). It was given here as
+    /// well from 2026-10-17 to 2026-12-16, so <c>(🕶️ kept…)</c> had one blank more than a tool's line. The panes' notice lines
+    /// (<see cref="MenuPane"/>, <see cref="FolderPane"/>) draw through here too.
     /// </summary>
-    public static string NoticeMarkup(string text) => Theme.StyleMarkup(Theme.SystemText, NoticeGlyph + TextCells.Spaced(text));
+    public static string NoticeMarkup(string text) => Theme.StyleMarkup(Theme.SystemText, NoticeGlyph + text);
 
     public static string WarningMarkup(string text) => Theme.ColorMarkup(Theme.Warn, WarningGlyph + text);
 
@@ -373,9 +374,9 @@ public sealed class TranscriptRenderer : INoticeSink
 
     public void Notice(string text)
     {
-        // The Web UI's feed takes the plain text before any spacing (2026-10-17): the browser draws its own one space.
+        // The Web UI's feed takes the text as it is, and so does the pane, which spaces what it draws (NoticeMarkup).
         Feed?.Add(WebUi.FeedKind.Notice, text);
-        Line(NoticeMarkup(text), Theme.StyleMarkup(Theme.SystemText, TextCells.Spaced(text)));
+        Line(NoticeMarkup(text), Theme.StyleMarkup(Theme.SystemText, text));
     }
 
     /// <summary>
@@ -392,13 +393,12 @@ public sealed class TranscriptRenderer : INoticeSink
         }
 
         Feed?.Add(WebUi.FeedKind.Notice, text, tone: tone);
-        string spaced = TextCells.Spaced(text);
         string inline = tone switch
         {
-            NoticeTone.Bad => Theme.StyleMarkup(Theme.ErrorText, spaced),
-            NoticeTone.Warn => Theme.ColorMarkup(Theme.Warn, spaced),
-            NoticeTone.Progress => Theme.StyleMarkup(Theme.AccentTertiary, spaced),
-            _ => Theme.DimMarkup(spaced),
+            NoticeTone.Bad => Theme.StyleMarkup(Theme.ErrorText, text),
+            NoticeTone.Warn => Theme.ColorMarkup(Theme.Warn, text),
+            NoticeTone.Progress => Theme.StyleMarkup(Theme.AccentTertiary, text),
+            _ => Theme.DimMarkup(text),
         };
         Line(Theme.StyleMarkup(Theme.SystemText, NoticeGlyph) + inline, inline);
     }

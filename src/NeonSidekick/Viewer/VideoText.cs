@@ -205,6 +205,9 @@ public static class VideoText
     /// <summary>Where <c>play_video</c>'s answer says the default app showed a file (<c>FileText.Opened</c>'s <c>where</c>). Pinned.</summary>
     public const string InVideoApp = " in the user's video app";
 
+    /// <summary><see cref="InVideoApp"/> as <c>/video</c> and <c>/view</c> say it to the user (2026-12-16). Pinned.</summary>
+    public const string InYourVideoApp = " in your video app";
+
     /// <summary>
     /// <c>play_video</c>'s answer for a file sent to its default app: <paramref name="opened"/> (<c>FileText.Opened</c>'s "opened X in
     /// the user's video app"), capitalized, and that the app can't see or drive it there.
@@ -221,9 +224,9 @@ public static class VideoText
     public static string HandedOffStatus(string? name) =>
         $"The last video file, {name}, went to its default app, which the app can't see into; no video file is playing in its own players.";
 
-    /// <summary><c>video_control</c> after a file went to its default app: nothing to drive.</summary>
-    public static string HandedOffControl(string? name) =>
-        $"Error: {name} is in its default app, which the app can't control; the user can pause or close it there.";
+    /// <summary><c>video_control</c> after a file went to its default app: nothing to drive. <paramref name="forUser"/>: <c>/video</c>'s own words (2026-12-16).</summary>
+    public static string HandedOffControl(string? name, bool forUser = false) =>
+        $"Error: {name} is in its default app, which the app can't control; {(forUser ? "you" : "the user")} can pause or close it there.";
 
     /// <summary><c>video_control</c> (or <c>/video</c>) with a YouTube video open: the other family's tool, named when it is offered. Pinned.</summary>
     public static string YouTubeIsOpen(string? pointer) =>

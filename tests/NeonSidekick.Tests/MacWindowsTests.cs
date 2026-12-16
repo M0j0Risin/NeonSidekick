@@ -36,6 +36,18 @@ public sealed class MacWindowsTests
     [InlineData(200, 0)]
     public void ToVirtualKey_MapsTheKey_NotTheCharacter(ushort keyCode, int vk) => Assert.Equal(vk, MacKeys.ToVirtualKey(keyCode));
 
+    /// <summary>
+    /// Every key a chord can sit on reads back as itself in a window (2026-12-16: Ctrl+. was none, so <c>/code</c> never came of it there):
+    /// the two maps are one keyboard.
+    /// </summary>
+    [Fact]
+    public void ToVirtualKey_ReadsBackEveryPunctuationKeyAChordUses()
+    {
+        ConsoleKey[] keys = [ConsoleKey.OemPeriod, ConsoleKey.OemComma, ConsoleKey.Oem2, ConsoleKey.Oem6, ConsoleKey.OemMinus];
+        Assert.All(keys, key => Assert.Equal((int)key, MacKeys.ToVirtualKey(NeonSidekick.Hotkeys.MacHotkeyRules.KeyCodeOf(key)!.Value)));
+        Assert.Equal((int)ConsoleKey.Oem4, MacKeys.ToVirtualKey(33));   // [
+    }
+
     [Fact]
     public void ToVirtualKey_CoversEveryLetterAndDigit_Once()
     {

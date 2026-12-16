@@ -65,7 +65,7 @@ internal sealed partial class ChatScreen
     /// A play routed where <see cref="PlayTarget"/> says: the video window or the Web UI's tab (played on the router, then waited for by the
     /// tool), or a browser (opened, recorded as a hand-off, answered at once). A window that can't open throws, as a play does.
     /// </summary>
-    private VideoRouted RouteVideo(VideoRequest request)
+    private VideoRouted RouteVideo(VideoRequest request, bool forUser)
     {
         var router = _routedVideo ?? throw new InvalidOperationException(YouTubeText.NoWindowHere);
         var (target, note) = PlayTarget();
@@ -79,7 +79,7 @@ internal sealed partial class ChatScreen
                 return new VideoRouted(true, null, note);
             case YouTubeOpenLinksInKind.BrowserWindow:
             case YouTubeOpenLinksInKind.DefaultBrowser:
-                return HandOff(router, request, url, target, note);
+                return HandOff(router, request, url, target, note, forUser);
             default:
                 router.Play(request, VideoSink.Window);
                 return new VideoRouted(true, null, note);
@@ -87,7 +87,7 @@ internal sealed partial class ChatScreen
     }
 
     // A video sent to a browser: the Browser window through the one open every caller uses, or the default browser (the counted site).
-    private VideoRouted HandOff(RoutedVideoPlayer router, VideoRequest request, string url, YouTubeOpenLinksInKind to, string? note)
+    private VideoRouted HandOff(RoutedVideoPlayer router, VideoRequest request, string url, YouTubeOpenLinksInKind to, string? note, bool forUser)
     {
         if (to == YouTubeOpenLinksInKind.BrowserWindow)
         {
@@ -107,12 +107,12 @@ internal sealed partial class ChatScreen
 
         var handoff = new VideoHandoff(url, to, request.VideoId, request.PlaylistId);
         router.Handoff(handoff);
-        return new VideoRouted(false, YouTubeText.HandedOff(handoff), note);
+        return new VideoRouted(false, YouTubeText.HandedOff(handoff, forUser), note);
     }
 
-    /// <summary>A play tool for <c>/youtube</c>'s own use, with the routing the model's has.</summary>
-    private YouTubePlayTool PlayToolFor(IVideoPlayer player) =>
-        new(player, _effective, _time, YouTubeLibraryNow, _routedVideo is null ? null : RouteVideo, () => PlayTarget().Kind);
+    /// <summary>A play tool with the routing the model's has: for <c>/youtube</c>'s own use (<paramref name="forUser"/>, its answers said to the user), or <c>open_url</c>'s.</summary>
+    private YouTubePlayTool PlayToolFor(IVideoPlayer player, bool forUser) =>
+        new(player, _effective, _time, YouTubeLibraryNow, _routedVideo is null ? null : request => RouteVideo(request, forUser), () => PlayTarget().Kind);
 
     /// <summary>
     /// A link the video window opens (2026-10-16, <see cref="YouTubeLinkRoute"/>), called on the window's own thread (WebView2's, or the
@@ -144,7 +144,7 @@ internal sealed partial class ChatScreen
                 }
 
                 var arguments = new Microsoft.Extensions.AI.AIFunctionArguments { [YouTubePlayTool.VideoArgument] = url };
-                string answer = await InvokeForUserAsync(PlayToolFor(_videoPlayer!), arguments, CancellationToken.None).ConfigureAwait(false);
+                string answer = await InvokeForUserAsync(PlayToolFor(_videoPlayer!, forUser: true), arguments, CancellationToken.None).ConfigureAwait(false);
                 if (answer.StartsWith("Error: ", StringComparison.Ordinal))
                 {
                     DiagnosticLog.Info(YouTubeCategory, $"The video window's link {url} did not play ({answer}); the default browser has it.");
@@ -175,9 +175,9 @@ internal sealed partial class ChatScreen
     /// line, by <see cref="YouTubeOpenUrl"/> (its rules: what passes on, the loop guard, the notes).
     /// </summary>
     private Task<YouTubeLinkOutcome> OpenYouTubeForToolAsync(Uri url, CancellationToken cancellationToken) =>
-        YouTubeOpenUrl.OpenAsync(url, _effective().YouTubeTools, _videoPlayer, () => PlayToolFor(_videoPlayer!), PlayTarget().Kind, cancellationToken);
+        YouTubeOpenUrl.OpenAsync(url, _effective().YouTubeTools, _videoPlayer, () => PlayToolFor(_videoPlayer!, forUser: false), PlayTarget().Kind, cancellationToken);
 
     /// <summary>A control tool for <c>/youtube</c>'s own use, with the hand-off the model's reads.</summary>
     private YouTubeControlTool ControlToolFor(IVideoPlayer player) =>
-        new(player, _time, YouTubeHandoff, () => PlayTarget().Kind, () => "/video", _youTubeChapters.ReadAsync);
+        new(player, _time, YouTubeHandoff, () => PlayTarget().Kind, () => "/video", _youTubeChapters.ReadAsync, forUser: true);
 }

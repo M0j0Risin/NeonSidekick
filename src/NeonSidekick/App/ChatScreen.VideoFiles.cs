@@ -149,7 +149,7 @@ internal sealed partial class ChatScreen
             return new VideoRouted(false, FileText.OpenRefused(result.Relative, why), note);
         }
 
-        string opened = FileText.Opened(result, VideoText.InVideoApp);
+        string opened = FileText.Opened(result, forUser ? VideoText.InYourVideoApp : VideoText.InVideoApp);
         if (result.Outcome != FileOutcome.Ok)
         {
             return new VideoRouted(false, opened, note);   // its Error: leads the answer

@@ -1157,7 +1157,7 @@ public sealed class MenuPane : INoticeSink
 
     /// <summary>A row of buttons' plain text, as <see cref="InfoPane.ButtonRowMarkup"/> lays its titles out.</summary>
     public static string ButtonRowText(IReadOnlyList<MenuButton> buttons) =>
-        string.Concat(buttons.Select((b, i) => (i == 0 ? "" : b.GroupStart ? InfoPane.GroupSeparator : InfoPane.TitleSeparator) + " " + b.Title + " "));
+        string.Concat(buttons.Select((b, i) => (i == 0 ? "" : b.GroupStart ? InfoPane.GroupSeparator : InfoPane.TitleSeparator) + " " + TextCells.Spaced(b.Title) + " "));
 
     /// <summary><see cref="CaptionLayout"/> under <see cref="MenuPage.CaptionKeepLines"/> (2026-12-06).</summary>
     private static List<CaptionRow> KeptLayout(MenuPage page, int width, int maxRows)

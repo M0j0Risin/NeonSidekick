@@ -138,7 +138,7 @@ internal sealed partial class ChatScreen
     /// sessions; Alt+H or a click switches, the filter kept and the cursor on the first row.
     /// </summary>
     private InfoButton UsageSessionsHereButton() => new(
-        TextCells.Spaced(UsageText.SessionsHereButton),
+        UsageText.SessionsHereButton,
         new InfoKey(null, ConsoleKey.H, ConsoleModifiers.Alt),
         () => true,
         _ =>

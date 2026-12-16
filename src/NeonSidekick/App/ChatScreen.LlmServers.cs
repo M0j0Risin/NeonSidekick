@@ -237,8 +237,11 @@ internal sealed partial class ChatScreen
 
         if (await _menu.AskServerKeyAsync(name, DockerEndpoint.AliasPrefix + name, (key, token) => _session.ProbeWithKeyAsync(live, key, token), cancellationToken).ConfigureAwait(false) is not { } stored)
         {
+            _menuPane.Close();
             return true;
         }
+
+        _menuPane.Close();   // before the connect's lines and the idle line, as AskKeyAfterConnectAsync's (2026-12-16)
 
         _settings.Update(d => d.LlmServers = SelfHostedServers.KeyedDocker(d.LlmServers, name, stored));
         await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
@@ -277,7 +280,19 @@ internal sealed partial class ChatScreen
 
         var wanting = new ProbeResult(true, Array.Empty<string>(), "") { NeedsKey = true };
         var server = LlmServer.From(endpoint.BaseUrl, wanting, SelfHostedServers.Find(effective.LlmServers, endpoint.BaseUrl)?.Name);
-        if (await AskKeyForAsync(server, cancellationToken).ConfigureAwait(false) is not null)
+        LlmServer? keyed;
+        try
+        {
+            keyed = await AskKeyForAsync(server, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // An edit leaves its pane to the host, and no menu is under this one (2026-12-16, the user's report: the question stayed drawn
+            // after its answer, over an idle line whose first message was never echoed). A /server pick's goes on to the model's page.
+            _menuPane.Close();
+        }
+
+        if (keyed is not null)
         {
             await ConnectLlmAsync(cancellationToken, quiet: true).ConfigureAwait(false);
         }

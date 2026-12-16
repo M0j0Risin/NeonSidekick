@@ -473,7 +473,7 @@ internal sealed partial class ChatScreen
             arguments[YouTubePlayTool.StartArgument] = at.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        return await InvokeForUserAsync(PlayToolFor(player), arguments, cancellationToken).ConfigureAwait(false);
+        return await InvokeForUserAsync(PlayToolFor(player, forUser: true), arguments, cancellationToken).ConfigureAwait(false);
     }
 
     // A playlist through youtube_play (2026-10-08): from entry (0-based here, 1-based on the tool), or the video named in it.
@@ -495,7 +495,7 @@ internal sealed partial class ChatScreen
             arguments[YouTubePlayTool.StartArgument] = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        return await InvokeForUserAsync(PlayToolFor(player), arguments, cancellationToken).ConfigureAwait(false);
+        return await InvokeForUserAsync(PlayToolFor(player, forUser: true), arguments, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

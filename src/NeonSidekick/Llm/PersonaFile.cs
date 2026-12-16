@@ -135,7 +135,7 @@ public sealed class PersonaFile : PromptFile
         Environment.SetEnvironmentVariable(NoAttachConsoleVariable, "1");
         if (!string.IsNullOrWhiteSpace(editorCommand))
         {
-            using var editor = System.Diagnostics.Process.Start(App.DraftFile.EditorStart(editorCommand.Trim(), path));
+            StartEditor(editorCommand.Trim(), path);
             return;
         }
 
@@ -203,19 +203,7 @@ public sealed class PersonaFile : PromptFile
     /// </summary>
     private static void StartOpen(IEnumerable<string> arguments)
     {
-        var start = new System.Diagnostics.ProcessStartInfo("/usr/bin/open")
-        {
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (string argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        var opened = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("open did not start.");
+        var opened = System.Diagnostics.Process.Start(OpenStart(arguments)) ?? throw new InvalidOperationException("open did not start.");
         opened.StandardInput.Close();
         _ = Task.Run(async () =>
         {
@@ -228,6 +216,52 @@ public sealed class PersonaFile : PromptFile
                 if (opened.ExitCode != 0)
                 {
                     DiagnosticLog.Warn(Category, $"open refused (exit {opened.ExitCode}): {error.Trim()}");
+                }
+            }
+        });
+    }
+
+    /// <summary><see cref="StartOpen"/>'s start, all three streams redirected; <c>/draft</c> waits for one of its own (2026-12-16). Pure; pinned.</summary>
+    public static System.Diagnostics.ProcessStartInfo OpenStart(IEnumerable<string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        var start = new System.Diagnostics.ProcessStartInfo("/usr/bin/open")
+        {
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (string argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        return start;
+    }
+
+    /// <summary>
+    /// A configured editor command started and not waited for (<see cref="OpenCode"/>, <see cref="OpenImage"/>): <see cref="App.DraftFile.EditorStart"/>.
+    /// Off Windows its exit is watched off the thread and a failure logged (2026-12-16): its own words go to <c>/dev/null</c> since then, where a
+    /// command that isn't there used to print over the screen. Throws when it can't start.
+    /// </summary>
+    private static void StartEditor(string editorCommand, string path)
+    {
+        var editor = System.Diagnostics.Process.Start(App.DraftFile.EditorStart(editorCommand, path));
+        if (editor is null || OperatingSystem.IsWindows())
+        {
+            editor?.Dispose();
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            using (editor)
+            {
+                await editor.WaitForExitAsync().ConfigureAwait(false);
+                if (editor.ExitCode != 0)
+                {
+                    DiagnosticLog.Warn(Category, $"The editor command \"{editorCommand}\" ended with exit code {editor.ExitCode}.");
                 }
             }
         });
@@ -253,7 +287,8 @@ public sealed class PersonaFile : PromptFile
         ArgumentNullException.ThrowIfNull(editorCommand);
         Environment.SetEnvironmentVariable(NoAttachConsoleVariable, "1");
         System.Diagnostics.ProcessStartInfo start = string.IsNullOrWhiteSpace(editorCommand)
-            ? new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }
+            ? OperatingSystem.IsMacOS() ? OpenStart([path])   // what the shell execute runs there, the streams redirected (2026-12-16)
+                : new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }
             : App.DraftFile.EditorStart(editorCommand.Trim(), path);
         using var editor = System.Diagnostics.Process.Start(start);
         if (editor is null)
@@ -282,7 +317,7 @@ public sealed class PersonaFile : PromptFile
         Environment.SetEnvironmentVariable(NoAttachConsoleVariable, "1");
         if (!string.IsNullOrWhiteSpace(editorCommand))
         {
-            using var editor = System.Diagnostics.Process.Start(App.DraftFile.EditorStart(editorCommand.Trim(), path));
+            StartEditor(editorCommand.Trim(), path);
             return;
         }
 
