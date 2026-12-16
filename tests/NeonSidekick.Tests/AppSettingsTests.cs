@@ -1678,6 +1678,42 @@ public class AppSettingsTests : IDisposable
         AssertSame(new AppSettingsData(), settings.Current);
     }
 
+    /// <summary>
+    /// A <c>chmod 600</c> on the profile's file outlasts the app's saves (2026-12-16, the Mac pass: every exit writes the file, and the move put the new
+    /// file's default mode in its place); a wider mode than the umask gives is kept whole too, and a file saved for the first time is as before.
+    /// </summary>
+    [UnixFact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task AProfileFilesMode_OutlastsEverySave()
+    {
+        const UnixFileMode Own = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        const UnixFileMode Shared = Own | UnixFileMode.GroupRead | UnixFileMode.GroupWrite;
+        using var settings = new AppSettings(_dir);
+        settings.Update(d => d.TtsSpeed = 1.1);
+        await settings.FlushAsync();   // the first save: no file to take a mode from
+
+        foreach (var mode in new[] { Own, Shared })
+        {
+            File.SetUnixFileMode(settings.FilePath, mode);
+            UnixFileMode? temp = null;
+            settings.WriteHook = () =>
+            {
+                temp = File.GetUnixFileMode(Directory.EnumerateFiles(Path.GetDirectoryName(settings.FilePath)!, "*.tmp").Single());
+                return Task.CompletedTask;
+            };
+            await settings.FlushAsync();   // the exit's write, nothing changed
+            settings.WriteHook = null;
+            Assert.Equal(mode, temp);
+            Assert.Equal(mode, File.GetUnixFileMode(settings.FilePath));
+
+            Profiles.WriteProfileFile(settings.FilePath, Profiles.ReadProfileFile(settings.FilePath));   // a push, a reset, a load's write-back
+            Assert.Equal(mode, File.GetUnixFileMode(settings.FilePath));
+        }
+
+        Assert.Equal(1.1, Profiles.ReadProfileFile(settings.FilePath).TtsSpeed, 3);
+        Assert.Empty(Directory.EnumerateFiles(Path.GetDirectoryName(settings.FilePath)!, "*.tmp"));
+    }
+
     // ── Two writers on one profile file (2026-10-26, the review's R24) ─────────────────────────────────────
 
     /// <summary>The other copy's /profile push: the file rewritten whole, one section changed.</summary>

@@ -898,6 +898,17 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
             w.WriteNumber("deviceScaleFactor", job.Scale);
             w.WriteBoolean("mobile", false);
         }, page, cancellationToken).ConfigureAwait(false);
+        // The light scheme whatever the system's (2026-12-16, the Mac pass): in Dark Mode the browser painted its own dark canvas (#121212) over the ground
+        // asked for, so every picture came out near-black, a diagram's arrows barely seen. A dark picture asks for a dark ground, never the system's.
+        await client.SendAsync("Emulation.setEmulatedMedia", w =>
+        {
+            w.WriteStartArray("features");
+            w.WriteStartObject();
+            w.WriteString("name", "prefers-color-scheme");
+            w.WriteString("value", "light");
+            w.WriteEndObject();
+            w.WriteEndArray();
+        }, page, cancellationToken).ConfigureAwait(false);
         var (r, g, b, a) = BrowserPictureRenderer.Ground(job.Background);
         await client.SendAsync("Emulation.setDefaultBackgroundColorOverride", w =>
         {

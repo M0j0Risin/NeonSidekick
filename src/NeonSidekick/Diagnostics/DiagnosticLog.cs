@@ -45,9 +45,18 @@ public static class DiagnosticLog
     /// <summary>
     /// Whether lines are still written to stdout. Defaults to <c>true</c> so every path with no
     /// UI (<c>--headless</c>, <c>--smoke</c>, a plain <c>dotnet run</c> that crashes early) prints
-    /// with no opt-in. The TUI shell clears it on start and restores it on exit.
+    /// with no opt-in. The TUI shell clears it on start and restores it on exit. A headless run's echo is
+    /// <see cref="EchoWarningsToStderr"/>'s.
     /// </summary>
     public static bool EchoToConsole { get; set; } = true;
+
+    /// <summary>
+    /// Whether the echo is warnings and errors alone, on stderr (2026-12-16, the Mac pass: <c>--prompt</c>'s stdout opened with
+    /// <c>[Settings] Loading profile…</c> and a Mac's <c>[Viewer] Ancestors…</c>, ahead of the reply a script reads). <c>Program</c> sets it for a headless
+    /// run as soon as its options are read: what it logs before the run takes the log over, and after it gives it back, is never an answer,
+    /// and a corrupt profile's line is still said. The level is the run's own (<c>SidekickApp.OnHeadlessDiagnostic</c>); <c>--log</c> has every line.
+    /// </summary>
+    public static bool EchoWarningsToStderr { get; set; }
 
     /// <summary>Emits a line whose console form is <c>[Category] Message</c>.</summary>
     public static void Write(DiagnosticLevel level, string category, string message, Exception? exception = null) =>
@@ -61,7 +70,14 @@ public static class DiagnosticLog
         if (EchoToConsole)
         {
             // The headless echo follows Private log text (2026-11-25): a hidden line reads [private], an audit line whole.
-            Console.WriteLine($"[{category}] {PrivateMode.Shown(evt)}");
+            if (!EchoWarningsToStderr)
+            {
+                Console.WriteLine($"[{category}] {PrivateMode.Shown(evt)}");
+            }
+            else if (level >= DiagnosticLevel.Warning)
+            {
+                Console.Error.WriteLine($"[{category}] {PrivateMode.Shown(evt)}");
+            }
         }
 
         Raise(evt);

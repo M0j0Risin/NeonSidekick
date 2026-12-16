@@ -85,6 +85,28 @@ public sealed class PictureRenderTests : IDisposable
         Assert.Equal(200 + (2 * PicturePage.Pad), drawn.Height);
     }
 
+    /// <summary>
+    /// The ground is the one asked for, whatever the system's scheme (2026-12-16, the Mac pass: with the Mac in Dark Mode every picture's was #121212).
+    /// Read off the picture's corner, in the page's own padding. Only a machine in dark mode tells the fix from its absence.
+    /// </summary>
+    [Theory]
+    [InlineData(255, 255, 255)]
+    [InlineData(0x10, 0x20, 0x60)]
+    public async Task TheGround_IsTheOneAskedFor_NotTheSystemSchemes(int r, int g, int b)
+    {
+        string page = PicturePage.ForModelSvg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"200\"><rect width=\"300\" height=\"200\" fill=\"#3366CC\"/></svg>", _ => null);
+        if (await DrawAsync(new RenderJob(null, page, PictureFormat.Png, 1200, 1, System.Drawing.Color.FromArgb(r, g, b), Svg: true)) is not { } drawn)
+        {
+            return;
+        }
+
+        Assert.True(drawn.Ok, drawn.Detail);
+        var bitmap = NeonSidekick.Viewer.ViewerImage.Decode(drawn.Bytes!, "ground.png");
+        Assert.NotNull(bitmap);
+        int at = ((4 * bitmap.Width) + 4) * 4;   // 4,4: blue, green, red
+        Assert.Equal((r, g, b), (bitmap.Bgrx[at + 2], bitmap.Bgrx[at + 1], bitmap.Bgrx[at]));
+    }
+
     [Fact]
     public async Task APagesScript_NeverRuns_AndAWebPicture_IsNeverFetched()
     {

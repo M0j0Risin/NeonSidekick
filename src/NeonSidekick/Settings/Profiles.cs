@@ -444,7 +444,51 @@ public static class Profiles
         return data;
     }
 
-    /// <summary>Writes <paramref name="data"/> to <paramref name="path"/> atomically. Throws; the temp file is removed on failure.</summary>
+    /// <summary>
+    /// The temp file a <c>profile.json</c> write moves over <paramref name="path"/>, made new with that file's own mode off Windows (2026-12-16, the Mac pass:
+    /// the move puts the temp file's mode in place of the old one's, so a <c>chmod 600</c> lasted only until the app's exit, which always writes). Made
+    /// with it, not given it after, so the text is never readable by more than the file was. No file yet, or a mode that can't be read, is the system's
+    /// default. Never refuses a read-only file, as <see cref="Files.WorkingDirectory"/>'s own replace does: the settings were always saved over one.
+    /// </summary>
+    internal static FileStream CreateTemp(string tempPath, string path)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (OperatingSystem.IsWindows())
+        {
+            return new FileStream(tempPath, options);
+        }
+
+        UnixFileMode? mode = null;
+        try
+        {
+            if (File.Exists(path))
+            {
+                mode = File.GetUnixFileMode(path);
+                options.UnixCreateMode = mode;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Debug(Category, $"Could not read the mode of {path}: {ex.Message}");
+        }
+
+        var stream = new FileStream(tempPath, options);
+        try
+        {
+            if (mode is { } whole)
+            {
+                File.SetUnixFileMode(stream.SafeFileHandle, whole);   // the creation's mode is cut by the umask
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Debug(Category, $"Could not carry the mode of {path}: {ex.Message}");
+        }
+
+        return stream;
+    }
+
+    /// <summary>Writes <paramref name="data"/> to <paramref name="path"/> atomically, its mode kept (<see cref="CreateTemp"/>). Throws; the temp file is removed on failure.</summary>
     public static void WriteProfileFile(string path, AppSettingsData data)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -453,7 +497,11 @@ public static class Profiles
         try
         {
             System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(tempPath, JsonSerializer.Serialize(data, SettingsJsonContext.Default.AppSettingsData));
+            using (var stream = CreateTemp(tempPath, path))
+            {
+                stream.Write(System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(data, SettingsJsonContext.Default.AppSettingsData)));
+            }
+
             File.Move(tempPath, path, overwrite: true);
         }
         catch

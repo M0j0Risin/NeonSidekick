@@ -162,6 +162,10 @@ if (options.ShowVersion)
     return 0;
 }
 
+// A headless run's stdout is its answers (2026-12-16, the Mac pass): what is logged here, before the run takes the log over and after it gives it
+// back, is warnings alone, on stderr. The check modes keep the plain echo, their lines being the report.
+DiagnosticLog.EchoWarningsToStderr = options.Headless && !options.IsCheck;
+
 // The run's diagnostic lines in memory (2026-10-02): /log's window shows them, --log or not. Attached before the --log sink
 // opens, so the window starts at the run's first line; the interactive screen alone has the window.
 using var logBuffer = !options.Headless && !options.IsCheck ? DiagnosticBuffer.Attach() : null;

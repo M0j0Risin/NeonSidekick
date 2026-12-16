@@ -909,7 +909,12 @@ public sealed class AppSettings : IDisposable
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var json = JsonSerializer.Serialize(snapshot, SettingsJsonContext.Default.AppSettingsData);
-            await File.WriteAllTextAsync(tempPath, json).ConfigureAwait(false);
+            var stream = Profiles.CreateTemp(tempPath, path);   // with the file's own mode (2026-12-16)
+            await using (stream.ConfigureAwait(false))
+            {
+                await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(json)).ConfigureAwait(false);
+            }
+
             if (WriteHook is { } hook)
             {
                 await hook().ConfigureAwait(false);
