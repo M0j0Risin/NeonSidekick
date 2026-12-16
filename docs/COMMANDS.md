@@ -196,7 +196,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 
 | Command | What it does |
 |---|---|
-| `/view <image>\|<folder>` | Opens an image, or a folder's newest picture, in the [picture viewer](INTERFACE.md#the-picture-viewer). A PDF opens in the [Browser window](INTERFACE.md#the-browser-window), or in Preview with no Browser window ([MAC.md](MAC.md#what-works)). |
+| `/view <image>\|<folder>` | Opens an image, or a folder's newest picture, in the [picture viewer](INTERFACE.md#the-picture-viewer): a path in the working directory, or a full path in the profile's images folder. A PDF opens in the [Browser window](INTERFACE.md#the-browser-window), or in Preview with no Browser window ([MAC.md](MAC.md#what-works)). |
 | `/view <image> --chat` | Draws it in the transcript instead. |
 | `/view <image>\|<folder> --thumbs` | Opens the folder in the [thumbnail browser](INTERFACE.md#the-thumbnail-browser), in step with the viewer. |
 | `/view <video>`, `/video <path>` | Plays a video file where *Video › Video player* says ([Video](TOOLS.md#video)), whatever *Video tools* says. `--chat` and `--thumbs` are for pictures. |

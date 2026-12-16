@@ -659,7 +659,7 @@ A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebK
 * An address holding a user name or password is never saved. The model reaches the links with `web_links` and `web_save_link` ([TOOLS.md](TOOLS.md#web)).
 * **Per profile:** sign-ins and solved checks are kept per profile (a Mac's: [MAC.md](MAC.md#the-browser-window-on-a-mac)); switching profiles closes the window. Two copies of the app can each open it on different profiles; a second copy on the same profile can't open it.
 * **Clearing:** `/browser clear history` clears the pages it visited. `/browser clear all` asks, then clears the history, all cookies and all site data; your links stay.
-* **A PDF:** `/view report.pdf` shows a working-directory PDF in the window's viewer, from a copy deleted when the window closes; the open button opens the file in its own program.
+* **A PDF:** `/view report.pdf` shows a PDF (in the working directory, or by its full path in the profile's images folder) in the window's viewer, from a copy deleted when the window closes; the open button opens the file in its own program.
   * Not kept in the history, can't be saved as a link, hands no cookies over. A policy that makes Edge download PDFs makes the window download it.
   * Where the window can't take it (a bot check waiting, no WebView2 runtime, a Mac before macOS 14 or over SSH), it opens in its own program (Preview on a Mac).
 

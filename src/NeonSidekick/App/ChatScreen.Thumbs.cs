@@ -52,7 +52,8 @@ internal sealed partial class ChatScreen
     {
         string path = args.Trim().Trim('"');
 
-        var outcome = _files.Resolve(path, forWrite: false, out string full);
+        var files = ViewFiles(path);
+        var outcome = files.Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
             _flow.Error(FileText.Error(outcome, path, "view"));
@@ -62,7 +63,7 @@ internal sealed partial class ChatScreen
         bool folder = Directory.Exists(full);
         if (!folder && !File.Exists(full))
         {
-            _flow.Error(FileText.Error(FileOutcome.Missing, _files.Relative(full), "view"));
+            _flow.Error(FileText.Error(FileOutcome.Missing, files.Relative(full), "view"));
             return;
         }
 
@@ -75,7 +76,7 @@ internal sealed partial class ChatScreen
 
         if (!folder && !ImageFile.IsImagePath(full))
         {
-            _flow.Error(FileText.Error(FileOutcome.NotAnImage, _files.Relative(full), "view"));
+            _flow.Error(FileText.Error(FileOutcome.NotAnImage, files.Relative(full), "view"));
             return;
         }
 

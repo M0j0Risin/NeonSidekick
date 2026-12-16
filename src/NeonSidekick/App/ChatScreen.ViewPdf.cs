@@ -13,21 +13,23 @@ internal sealed partial class ChatScreen
     /// (<see cref="PdfView.Stage"/>), the window opened through the one open every caller uses (<see cref="OpenInBrowser"/>, no notice of its
     /// own: its "close it to hand its cookies" line is a site's, gap 59) — and where the window cannot take it (a Mac before macOS 14 or
     /// over SSH, no WebView2 runtime, a bot check waiting in it, the copy refused; "macOS" alone until 2026-10-18, mac-pass2 gave a Mac the
-    /// window) the file goes to its own program, as <c>/open</c> sends one (Preview on a Mac). A sandbox
-    /// path, as every <c>/view</c>. Everything through the flow sink, so it is safe under a reply. Any thread.
+    /// window) the file goes to its own program, as <c>/open</c> sends one (Preview on a Mac). A path
+    /// <see cref="ViewFiles"/> reaches, as every <c>/view</c> (a phone's PDF is saved in the images folder). Everything through the flow sink, so it is safe under a reply. Any thread.
     /// </summary>
     private void OpenPdf(string path, INoticeSink? sink = null)
     {
         // 🌳's Enter (2026-12-05) hands its own sink, the path row's; every other caller the flow.
         sink ??= _flow;
-        var outcome = _files.Resolve(path.Trim().Trim('"'), forWrite: false, out string full);
+        string asked = path.Trim().Trim('"');
+        var files = ViewFiles(asked);
+        var outcome = files.Resolve(asked, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
             sink.Error(FileText.Error(outcome, path, "view"));
             return;
         }
 
-        string shown = _files.Relative(full);
+        string shown = files.Relative(full);
         if (!File.Exists(full))
         {
             sink.Error(FileText.Error(FileOutcome.Missing, shown, "view"));

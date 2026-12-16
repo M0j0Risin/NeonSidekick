@@ -12867,8 +12867,8 @@ internal sealed partial class ChatScreen
     /// picture, new ones followed) — <see cref="OpenInViewer"/>. With <see cref="ViewChatFlag"/> the picture is drawn in the
     /// transcript as before (<see cref="DrawView"/>), and so is a picture where there is no viewer (not Windows). With
     /// <see cref="ViewThumbsFlag"/> (2026-10-04) the thumbnail browser opens instead (<see cref="OpenThumbsAt"/>); both flags, or
-    /// either with no path, are the usage error (the user's call: a bare <c>--thumbs</c> opens nothing). Sandbox paths only,
-    /// either way. The window forms work under a reply too (<see cref="MidTurnPolicy(SlashCommand, string)"/>); <c>--chat</c>
+    /// either with no path, are the usage error (the user's call: a bare <c>--thumbs</c> opens nothing). Sandbox paths, and since
+    /// 2026-12-16 a full path in the profile's images folder (<see cref="ViewFiles"/>), either way. The window forms work under a reply too (<see cref="MidTurnPolicy(SlashCommand, string)"/>); <c>--chat</c>
     /// waits. Not headless.
     /// </summary>
     private void HandleView(string args)
@@ -12908,8 +12908,15 @@ internal sealed partial class ChatScreen
         OpenInViewer(path);
     }
 
-    /// <summary>Whether <paramref name="path"/> is a folder inside the sandbox, for <see cref="HandleView"/>'s no-viewer fallback.</summary>
-    private bool IsSandboxFolder(string path) => _files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && Directory.Exists(full);
+    /// <summary>
+    /// Where <c>/view</c>'s path lives (2026-12-16, found on the Mac): a full path in the profile's images folder is looked up there, as the
+    /// picture tools and a double-click do (<see cref="ResolvePicture"/>), anything else in the working directory. Until then the user's own
+    /// saved picture was refused with the model's sentence (<see cref="FileText.InImagesFolder"/>, "this tool cannot reach it").
+    /// </summary>
+    private WorkingDirectory ViewFiles(string path) => FileTool.For(_files, _images, path);
+
+    /// <summary>Whether <paramref name="path"/> is a folder <c>/view</c> reaches, for <see cref="HandleView"/>'s no-viewer fallback.</summary>
+    private bool IsSandboxFolder(string path) => ViewFiles(path).Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && Directory.Exists(full);
 
     /// <summary>
     /// The window form of <c>/view</c> (2026-09-27): <paramref name="path"/> resolved in the sandbox, a folder handed to
@@ -12921,7 +12928,8 @@ internal sealed partial class ChatScreen
     {
         // 🌳's Enter (2026-12-05) hands its own sink, the path row's; every other caller the flow.
         sink ??= _flow;
-        var outcome = _files.Resolve(path, forWrite: false, out string full);
+        var files = ViewFiles(path);
+        var outcome = files.Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
             sink.Error(FileText.Error(outcome, path, "view"));
@@ -12931,7 +12939,7 @@ internal sealed partial class ChatScreen
         bool folder = Directory.Exists(full);
         if (!folder && !File.Exists(full))
         {
-            sink.Error(FileText.Error(FileOutcome.Missing, _files.Relative(full), "view"));
+            sink.Error(FileText.Error(FileOutcome.Missing, files.Relative(full), "view"));
             return;
         }
 
@@ -12943,7 +12951,7 @@ internal sealed partial class ChatScreen
 
         if (!folder && !ImageFile.IsImagePath(full))
         {
-            sink.Error(FileText.Error(FileOutcome.NotAnImage, _files.Relative(full), "view"));
+            sink.Error(FileText.Error(FileOutcome.NotAnImage, files.Relative(full), "view"));
             return;
         }
 
@@ -12983,7 +12991,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void DrawView(string path)
     {
-        var result = _files.ReadImage(path);
+        var result = ViewFiles(path).ReadImage(path);
         if (result.Outcome != FileOutcome.Ok || result.Image is not { } image)
         {
             _transcript.Error(FileText.Error(result.Outcome, result.Relative, "view", result.Detail));

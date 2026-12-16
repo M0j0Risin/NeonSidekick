@@ -2,6 +2,7 @@ using Microsoft.Extensions.AI;
 using NeonSidekick.App;
 using NeonSidekick.Files;
 using NeonSidekick.Llm;
+using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 using NeonSidekick.Viewer;
@@ -51,6 +52,52 @@ public partial class ChatScreenTests
         Assert.Contains("  ✗ " + FileText.Missing("nope"), output);
         Assert.Contains("  ✗ " + FileText.NotAnImage("notes.txt"), output);
         Assert.Contains("  ✗ " + FileText.OutsideRoot(outside), output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// <c>/view</c> by a full path in the profile's images folder (2026-12-16, found on the Mac): the viewer, the browser, the transcript and
+    /// a PDF all open it, a missing one is named, and a path that climbs out of the folder is refused as any outside path is. Until then each
+    /// was refused with the model's sentence, "this tool cannot reach it".
+    /// </summary>
+    [Fact]
+    public async Task View_AFullPathInTheImagesFolder_Opens_WhateverTheForm()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Width = 400;   // the temp path and the keys line on one row
+        string comfy = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.ComfyFolderName);
+        Directory.CreateDirectory(comfy);
+        string picture = Path.Combine(comfy, "square.bmp");
+        File.WriteAllBytes(picture, SmokeChecks.SolidBmp(4, 4));
+        string pdf = Path.Combine(comfy, "phone.pdf");
+        File.WriteAllText(pdf, "%PDF-1.7\n%%EOF\n");
+        string missing = Path.Combine(comfy, "nope.png");
+        string climbing = Path.Combine(_settings.ProfileImagesDirectory, "..", "x.png");
+        var pictures = new List<string>();
+        var folders = new List<string>();
+        var thumbs = new List<(string Folder, string? Select)>();
+        _viewPicture = pictures.Add;
+        _openViewer = folders.Add;
+        _openThumbs = (folder, select) => thumbs.Add((folder, select));
+        PushLine("/view " + picture);
+        PushLine("/view " + comfy);
+        PushLine("/view " + picture + " --thumbs");
+        PushLine("/view --chat " + picture);
+        PushLine("/view " + pdf);
+        PushLine("/view " + missing);
+        PushLine("/view " + climbing);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal([picture], pictures);
+        Assert.Equal([comfy], folders);
+        Assert.Equal([(comfy, picture)], thumbs);
+        Assert.Contains("▀▀▀▀", output);
+        Assert.Equal([pdf], _openedFiles);   // no Browser window here: its own program
+        Assert.Contains("  ✗ " + FileText.Missing(missing), output);
+        Assert.Contains("  ✗ " + FileText.OutsideRoot(climbing), output);
+        Assert.DoesNotContain("this tool cannot reach it", output);
         Assert.Empty(_chat.Requests);
     }
 
