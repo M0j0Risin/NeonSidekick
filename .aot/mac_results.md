@@ -1,0 +1,455 @@
+# Mac results
+
+## Pass of 2026-12-15, on `mac-todo-2026-12-15` (`ff466af8`, over `8152293f` of shell-sandboxing)
+
+Apple M4, 16 GB, macOS (Darwin 24.6.0). Boxes are numbered section.box, sections counted from the top of `mac_todo.md` after the prompt.
+
+**Batch 1, the full build.** `pwsh ./build.ps1`: 0 warnings; suite 26,424 passed, 0 failed, 1,018 skipped, coverage 87.2%; published; smoke 133 of 134
+(`mcp:oauth` canceled), so the script exited 1. `--smoke` alone on the same published app then passed, 134 checks. The first build failed on eight
+tests that were out of date or depended on this Mac's temp path; `ff466af8` fixes them (tests only). Three of the eight run on Windows too (the isolation notice, the headless no-container notice, the doctor columns): run the suite there.
+
+Seen, not looked into: a test process aborted while exiting at 20:51 (`ggml_uncaught_exception` in libggml-base-whisper); no test failed for it.
+
+Batch 1: 57 passed, 4 not proven. Batches 2 and 3 are at the end of this file. Batch 4 is under way, at the end. Batch 5 is not run yet.
+
+### 1. the 2026-12-14 and 2026-12-15 batches: /queue send, renamed commands, Input ghost, review fixes (cf09431c..3837824b, on shell-sandboxing)
+
+- 1.1 **passed**: pwsh ./build.ps1 -TestOnly passes on the Mac. (suite green)
+
+### 2. the 2026-12-13 batches: /code, /comfy doctor, fixed picture folders, command_editor (3135cec9, 2b13ccb0, 1f78857d, on shell-sandboxing)
+
+- 2.1 **passed**: Passes on the Mac (in the suite run): `ChatScreenTests.Code*`, `KeysTests`, `VtInputParserTests`, `ShellFixesTests`' two `[UnixFact]`s (a rooted sc... (suite green; the tests it names ran)
+
+### 3. the 2026-12-12 plans and review fixes: settings labels, Model tab, /sys into /usage, Qwen4 built in (a92e4f9c, 48a49b23, 8013889f, 906496a9, 10c72344)
+
+- 3.1 **passed**: Passes on the Mac (in the suite run): `MacLogReviewTests`, `MacLogReviewMacTests`, `MacUnifiedLogTests`, `UnixTimeTests`, `BrowserControlTests`, `G... (suite green; the tests it names ran)
+
+### 4. Claude Code bots, reflection profile, scan rows, downloads (5a6f1b2d, 74453c2a, 457da12d, on shell-sandboxing)
+
+- 4.1 **passed**: pwsh ./build.ps1 -TestOnly passes on the Mac (`ScanScopeTests`, `DoubleClickTests` among them). (suite green; the tests it names ran)
+
+### 5. hosted-providers: Gemini and OpenRouter as Frontier servers (2026-12-11, branch hosted-providers, plan majestic-skipping-galaxy)
+
+- 5.1 **passed**: pwsh ./build.ps1 -TestOnly passes on the Mac. (suite green)
+
+### 6. review fixes of the last ten commits (2026-12-11, on shell-sandboxing, plan abundant-singing-neumann)
+
+- 6.1 **passed**: pwsh ./build.ps1 -TestOnly passes on the Mac (`BrowserScriptsPageTests` need Edge; on the Mac they pass without proving anything). (suite green; its BrowserScriptsPageTests pass here without proving anything, as the box says)
+
+### 7. review fixes of the last ten commits (2026-12-10, on shell-sandboxing, plan pure-scribbling-clock)
+
+- 7.1 **passed**: pwsh ./build.ps1 -TestOnly passes on the Mac (`MacBrowserTests.Jobs_AHostReachedWhileDriven_IsLeftOut_UntilVisitedAfter` included). (suite green; the tests it names ran)
+
+### 8. twinkling-stream: the model drives the Browser window, saved LLM servers, private crash record (2026-12-09, on shell-sandboxing)
+
+- 8.1 **passed**: pwsh ./build.ps1 -TestOnly passes on the Mac. (suite green)
+
+### 9. process wait in the transcript, the footer, one exit report (2026-12-07, on downloads-hf-private)
+
+- 9.1 **passed**: pwsh ./build.ps1 -TestOnly passes on the Mac. (suite green)
+
+### 10. settings-regroup: Client · Local · Frontier · Agents, /server sections, /skills add retired (2026-12-06, on settings-regroup)
+
+- 10.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 16. review fixes since 8f0a7ddb (2026-12-03, on shell-sandboxing)
+
+- 16.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes, `SeatbeltLiveTests` among them: the new rules parse (`sandbox-exec` refuses a bad profile). (suite green; the six SeatbeltLiveTests ran, so the profile parses)
+
+### 18. startup-hangs-kv-cache (2026-12-02, plan shiny-frolicking-globe)
+
+- 18.1 **passed**: Passes on the Mac (in the suite run): `EmbeddedLlmCoreTests` (the fit probe's lines and pick), `EmbeddedFitTests`, `BackgroundJobsTests`, `PerfSamp... (suite green, the named classes ran; there is no PerfSamplerTests class, its tests are in PerfBarTests (81 ran))
+
+### 19. shell-sandboxing (2026-11-30, plan validated-skipping-aho)
+
+- 19.1 **passed**: Passes on the Mac (in the suite run): `SeatbeltProfileTests`, `ShellContainmentTests`, `ToolsMenuTests` (the Mac's Shell rows), `EnvironmentOverrid... (suite green; the tests it names ran)
+- 19.2 **passed**: The published exe's smoke: `shell:seatbelt` passes; `shell:job-limits`, `shell:watch`, `shell:appcontainer` skip "not Windows". (smoke: shell:seatbelt passed; shell:job-limits, shell:watch and shell:appcontainer skipped "not Windows")
+
+### 20. private-stays-on (2026-11-30, plan the-commands-clear-and-prancy-sprout)
+
+- 20.1 **passed**: Passes on the Mac (in the suite run): `ChatScreenTests.Private*`, `…WhilePrivate`, `PerfBarTests`, `MidTurnUsageModeTests`, `ActiveDirectoryTests`,... (suite green; the tests it names ran)
+
+### 22. line-undo (2026-11-29, plan if-we-re-willing-to-floating-flamingo)
+
+- 22.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 23. picture-favorites (2026-11-29, plan i-have-and-idea-swift-minsky)
+
+- 23.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 24. usage-context-cleanup (2026-11-28, plan recursive-popping-starlight)
+
+- 24.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 25. connection-managers (2026-11-27, plan unified-toasting-nebula)
+
+- 25.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 26. ui-enhancements (2026-11-27, plan peaceful-orbiting-shore, 8eef5978)
+
+- 26.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 27. review-fixes-last3 (2026-11-26, plan keen-petting-pebble)
+
+- 27.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 28. comfy-workflow-manager (2026-11-25, plan cheerful-moseying-bunny)
+
+- 28.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 29. private-conversations (2026-11-25, plan playful-rolling-harp)
+
+- 29.1 **passed**: Passes on the Mac (in the suite run): `PrivateConversationTests` (the db and WAL bytes after the delete, the rule's 🕶️, the hidden log), `ChatScree... (suite green; the tests it names ran)
+
+### 30. code-audit-commits (2026-11-25, plan indexed-enchanting-prism)
+
+- 30.1 **passed**: Passes on the Mac (in the suite run): `AuditScopeTests`' `Commit_*` cases, `AuditCommitListTests`, `GitAccessTests.ResolveCommit_*`. (suite green; the tests it names ran)
+
+### 31. log-review-fixes (2026-11-24, plan async-questing-bentley)
+
+- 31.1 **passed**: The `[UnixFact]` twins pass (in the suite run): `ShellUnixTests` (prefixes, `/bin/bash -c`, `env bash -c`, `nohup bash -c`), `PathPoliceUnixTests` ... (suite green; the tests it names ran)
+
+### 32. page-rules (2026-11-24, plan structured-questing-iverson)
+
+- 32.1 **passed**: `RuledRowsTests`, `SkillViewTests`, `ThemeEditBandTests`, `MidiBindingsTests.TheBindingsTab_*` and `KeyCheckTests.KeySections_*` pass (in the suite... (suite green; the tests it names ran)
+
+### 33. shell-session-allows (2026-11-23, plan structured-questing-iverson)
+
+- 33.1 **passed**: `ChatScreenTests.RunCommand_AllowSession_ShowsOnTheAllowedList_AndAProfileSwitchClearsIt_Unix` and `ToolsMenuTests.OnThePane_TheShellTab_SitsBetwee... (suite green; the tests it names ran)
+
+### 35. review-fixes-last10 (2026-11-23, plan structured-questing-iverson; merged to main)
+
+- 35.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. The `[SymlinkFact]` tests skip on the Windows box and run here: a linked `SKILL.md` refused by the copy (`Skill... (suite green; the two linked-file tests and MoveToProject_ASymlinkedScriptsFolder_IsRefused_TheSourceStays_Unix ran)
+
+### 36. project-init-skills (2026-11-23, plan instead-of-init-let-s-drifting-falcon; merged to main)
+
+- 36.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. (suite green)
+
+### 37. advisor-model-reasoning (2026-11-23, plan streamed-crunching-waterfall; merged to main)
+
+- 37.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. (suite green)
+
+### 38. mcp-sessions-headless (2026-11-21, plan eager-bouncing-puzzle; merged to main)
+
+- 38.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. (suite green)
+- 38.2 **passed**: `./NeonSidekick --smoke` on the published build: the MCP check names the picture and the read, and the `McpOAuth` check passes (the Keychain seal o... (smoke: mcp:roundtrip decoded a picture and read a resource; mcp:oauth signed in, sealed the tokens and reused them. The first run failed ("canceled": most likely the Keychain prompt outlasting the check's 30 s); the rerun passed)
+
+### 39. settings-bars-tidy (2026-11-21, plan glimmering-nibbling-fog)
+
+- 39.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. (suite green)
+
+### 40. ctx-reset-review-fixes (2026-11-21, plan sorted-inventing-eich; on main at 719d6dd8, pushed)
+
+- 40.1 **passed**: `pwsh ./build.ps1 -TestOnly` green (the perf, menu and string tests are portable; WebUiPageTests run on Windows only). (suite green (its WebUiPageTests are Windows only, as the box says))
+
+### 41. reset-keeps-docker (2026-11-21, plan snug-hugging-lake; merged to main)
+
+- 41.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 42. memory-remember (2026-11-20, plan swirling-forging-peach; merged to main)
+
+- 42.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. (suite green)
+
+### 43. settings-tidy (2026-11-20, plan swirling-forging-peach; merged at 02cf2d7b)
+
+- 43.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. (suite green)
+
+### 44. mcp-ask-picker (2026-11-20, plan idempotent-mixing-ripple; merged to main)
+
+- 44.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. (suite green)
+
+### 45. mcp-ask-fixes (2026-11-20, plan idempotent-mixing-ripple; merged at 858ea96a)
+
+- 45.1 **passed**: `pwsh ./build.ps1 -TestOnly` green (it runs the four `_KeychainOnAMac` sealing twins in `McpSecretsTests`). (suite green; the Keychain twins in McpSecretsTests ran (five now, not four))
+
+### 46. mcp-ask (2026-11-19, plan idempotent-mixing-ripple; merged at 62f9cc10)
+
+- 46.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. (suite green)
+
+### 47. mcp-reconnect (2026-11-19, plan idempotent-mixing-ripple; merged at 06ab5036)
+
+- 47.1 **passed**: `pwsh ./build.ps1 -TestOnly` green. (suite green)
+
+### 48. admin-themes-render (2026-11-16, plan sharded-hugging-puppy; merged to main)
+
+- 48.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 49. webui-phone-embedded (2026-11-16, plan lucid-roaming-lantern; merged to main)
+
+- 49.1 **not run in full**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `MadeFilesTests`, `MadeFileTypesTests`, `WebSnippetTests`, `EmbeddedFitTests`, `SettingsMenuTests.E... (suite green and every other named class ran, but its WebUiPageTests parts did not: every WebUiPageTests and WebUiYouTubePageTests case is [WindowsFact]/[WindowsTheory], so it skips on a Mac with Chrome too)
+
+### 50. web-tools (2026-11-15, plan sorted-gliding-sedgewick; merged to main)
+
+- 50.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 51. tool-arguments (2026-11-15, plan agile-growing-codd)
+
+- 51.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `ToolArgumentCheckTests`, `FileListArgumentsTests` and `GitRevertTagTests` among them. (suite green; the tests it names ran)
+- 51.2 **passed**: `pwsh ./build.ps1 -Publish` (osx-arm64): the smoke's `git:roundtrip` ends `…, branch deleted, annotated tag read back, reverted`, HEAD still on its... (smoke: git:roundtrip ended "branch deleted, annotated tag read back, reverted")
+
+### 52. database-tools (2026-11-14, plan wobbly-greeting-moonbeam)
+
+- 52.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `QueryTextExportTests` (CSV/JSON and the DuckDB round trip), `QueryPlanTests`, `TableProfileTests`,... (suite green; the tests it names ran)
+
+### 53. v0.5.7-review-fixes (2026-11-14, plan quizzical-enchanting-fountain)
+
+- 53.1 **not run in full**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `MidiBoardTests`, `MidiBindingsTests`, `KeySourceMidiTests`, `VoiceSessionTests`, `SpeechSessionTes... (suite green and every other named class ran, but WebUiPageTests.Listen and WebUiYouTubePageTests.Files did not: every WebUiPageTests and WebUiYouTubePageTests case is [WindowsFact]/[WindowsTheory], so it skips on a Mac with Chrome too)
+
+### 54. webui-botchat-resume (2026-11-14, plan dapper-crunching-yao)
+
+- 54.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `WebUiTests.*BotResume*`/`*Chord*`, `WebUiHostTests.*BotResume*`, `ChatScreenTests.*Resume*FromTheP... (suite green; the tests it names ran)
+
+### 55. webui-voice (2026-11-13, plan proud-cuddling-sifakis)
+
+- 55.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `WebAudioCaptureTests`, `WebAudioPlaybackTests`, `WebEventHubTests`, `WebUiHostTests.*Voice*`/`*Cli... (suite green; the tests it names ran)
+
+### 56. settings-transfer (2026-11-13, plan parsed-yawning-papert)
+
+- 56.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `SettingsArchiveTests` (with `ModeBits_RoundTrip_OnAMac`), `SettingsImportFixupsTests` and `SmokeCh... (suite green; the tests it names ran)
+
+### 57. ha-camera-command (2026-11-13, plan buzzing-spinning-nest)
+
+- 57.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `HaCameraCommandTests`, `HaCameraTests.ResolveAsync_*`, `HomeBarTests.Shows_*` and the `ChatScreenT... (suite green; the tests it names ran)
+
+### 58. video-files (2026-11-12, plan yes-draft-the-plan-purrfect-beaver)
+
+- 58.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `VideoFilesTests`, `MediaFileServerTests`, `WebVideoPlayerTests` and `WebUiHostTests.AVideoFile_*`/... (suite green; the tests it names ran)
+- 58.2 **not run**: `WebUiYouTubePageTests.AFile_*`, `AFileGone_*` and `AReload_OffersTheFile_*` in Chrome (they skip without Edge on Windows only). (every WebUiPageTests and WebUiYouTubePageTests case is [WindowsFact]/[WindowsTheory], so it skips on a Mac with Chrome too)
+
+### 59. webui-botchat (2026-11-12, plan what-would-it-take-tingly-ullman)
+
+- 59.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `KeySourceTests.PressCancel_*` among them (the no-keyboard case too). (suite green; the tests it names ran)
+- 59.2 **not run**: `WebUiPageTests.Chat_ASpeakerLine_*`, `Chat_TheSkip_*` and `Chat_ATapOnTheSkip_*` in Chrome. (every WebUiPageTests and WebUiYouTubePageTests case is [WindowsFact]/[WindowsTheory], so it skips on a Mac with Chrome too)
+
+### 60. llama.cpp b13146 (2026-12-10, Qwen4)
+
+- 60.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes (`EmbeddedLlmCoreTests.TheMetalBuild_IsPinned_WithItsLinksAndTheirFiles`). (suite green; the tests it names ran)
+
+### 61. midi-control (2026-11-12, plan i-d-like-to-plan-cosmic-horizon)
+
+- 61.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes (`MidiSystemTests.Mac_ListsWithoutThrowing_AndAnInputNotThereIsGone` runs here). (suite green; the tests it names ran)
+- 61.3 **passed**: `--smoke` on the published exe: `midi:coremidi` passes (and passes with a note where the MIDI server can't start). (smoke: midi:coremidi passed, 0 sources (no MIDI device connected))
+
+### 62. one-local-model (2026-11-10, plan wild-dancing-quiche)
+
+- 62.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac. (suite green)
+
+### 63. context-overflow (2026-11-09, plan i-want-to-talk-moonlit-stroustrup)
+
+- 63.1 **passed**: `pwsh ./build.ps1 -TestOnly` passes on the Mac (covers both commits). (suite green)
+
+### Batch 2, the gated tests
+
+`dotnet test` cannot run the two live Browser window tests on a Mac: nothing there runs `AppKitHost.Run` on the main thread, so the window never opens
+(`BeginAsync` false; "needs macOS 14 or later and a desktop session"). They were called from a scratch program inside that loop instead.
+`LiveBrowserWindowTests.ACheckThatMovesOn_IsReadOnceTheNextPageHasLoaded` passed there (3.7 s).
+
+- 7.2, 8.2 **passed**, after a fix: `LiveBrowserDriveTests.TheWindow_IsDriven_ThroughTheGate`, three runs of three (2 s each): the list, typing, the
+  click-submit, Back, the gate's ask and refusal, the refused send after a load, the framed page's `/refused` canceled and named, the screenshot.
+  It failed first on a real bug: the model's scripts return JSON text and `MacBrowserKit.Evaluate` wrapped it in `JSON.stringify` again, so every
+  `browser_*` read on a Mac came back as nothing (`EvaluateText` now takes the script's string as it is). Then on the test itself: it passed
+  `host:port` as the site, where `BrowserControl.SiteKey` is the whole origin since 2026-12-11, so it would fail on Windows too. Both uncommitted.
+- 3.2 **not run in full**: the live test passed as above; the hand check (a file input behind a `<label>` listed by `browser_read`) is still open.
+- 52.2 **passed**: `postgres_dev` made from `postgres:17` (17.12, 127.0.0.1:5432): the Postgres classes, 341 of 341, none skipped,
+  `LivePostgresTests.ASchemaList_SetsTheSearchPath_JoinsAcrossIt_AndRefusesAThird` among them.
+- 61.2 **not run**: no MIDI device connected.
+
+### Batch 3, the commands (published app of d98bedad, scratch homes)
+
+"Stand-in" = a scripted model on loopback sending exact tool calls; "real model" = the SGLang server's Qwen3.8 27B.
+
+- 7.7 **passed** (TUI): a private write and picture made checkpoint refs in both `*.git`; after `/private off` (End, keep them) both have none.
+- 8.7 **passed** (TUI): `kill -9` left `<profile>/private/<pid>-<ticks>.json`; the next start asked "left 1 picture. Keep it?", and the start after that asked nothing.
+- 10.4 **passed**: `/skills add x` gives "Usage: /skills new <name> [--global], or /skills purge list|commit <age>".
+- 15.1 **passed**, the box's words are older than the code: each tool is started under Seatbelt and its row reads `exec ran` with the line it ran (`read ran`
+  until 3b3a0077), columns lined up; a `node` under the working folder reads `exec ran` too, as that commit meant ("its working-folder parameter is gone"). The probes need *Shell policy* on (`ask`): off, they are skipped.
+- 15.2 **passed**: loopback `127.0.0.1:60890 connect no`, outside `~ write no`, both ✓.
+- 15.3 **passed**: `/shell readfolders` and `/shell readfolders /x` say "Shell › Isolation read folders aren't used here…" as a `[notice]` (headless); on the screen `/shell ` offers doctor,
+  check, env, isolation, policy and police, no `readfolders`.
+- 16.2 **passed** (stand-in, isolated): `.claude/settings.json`, `NEON.md`, `CLAUDE.md`, `.git/config` and `.git/hooks/x` each "operation not permitted"; `git commit` works.
+  Another case (`claude.md`, `neon.md`) does not get past the rule on this APFS volume.
+- 16.4 **passed in part**: `ssh-add -l` "Could not open a connection to your authentication agent"; with the launchd socket by hand "Operation not permitted" (unisolated it reaches the
+  agent), so the `path-regex` rule parses and holds. gpg is not installed here: not run.
+- 16.5 **passed in part**: `ls ~/.config/gh` and `cat ~/.ssh/config` "Operation not permitted". `~/.git-credentials` and `~/.netrc` don't exist on this Mac ("No such file"), so nothing is proven for them.
+- 16.7 **failed**: `$TMPDIR` is `…/T/NeonSidekick-isolated/neon`, the npm and pip caches land under `folders/<repo>-<hash>/`, and `/shell env` lists TMPDIR, TMP and the tool folders, but
+  `dotnet build` can't restore a package (see 19.4), so its NuGet folders stay empty.
+- 16.8 **failed as written, on the safe side**: the Mac's own LAN address (192.168.x) is refused isolated under `internet`, though reachable unisolated: macOS counts its own addresses as
+  `localhost`. Another machine on the LAN is reachable (200).
+- 16.9 **passed**: isolated `env` has no `GITHUB_TOKEN` or `MY_API_KEY`; `/shell env` lists both as withheld.
+- 19.3 **passed** (stand-in, isolated): inside write works; `~/Desktop`, `~/.ssh/config`, loopback http, `docker ps`, `open .` and `osascript` refused; `https://example.com` works under
+  `internet`, fails under `none`.
+- 19.4 **noted**: `git status`/`commit`, `python3`, `node`, `pwsh`, and `dotnet build` of a project with no packages work. **`dotnet build` with a package fails** (NU1301, "bad certificate
+  format"), and so does any HTTPS from .NET or `pwsh`: the rule denying `com.apple.SecurityServer` alone causes it (each rule tried by itself under `sandbox-exec`).
+- 19.5 **passed**: `a "b" (c)\d` as the working folder: a write inside works, `~/Desktop` and `~/.ssh/config` refused.
+- 19.6 **noted**: `npm install`, `pip download` and `pip install` in a venv work, their caches in the private temp; `dotnet build` with a package fails as in 19.4. `pip install --user`
+  is refused by Homebrew's Python itself (PEP 668), not by isolation.
+- 23.7 **passed in part** (TUI): on a case-sensitive APFS image `/favorites add cat.png` beside `Cat.PNG` says "cat.png is not there", as it should: there it is another name. On the
+  default volume `cat.png` is stored as `Cat.PNG`, the real name; its line says "★ cat.png is a favorite".
+- 31.2 **passed**: `ls &> out.txt` asks for `ls` alone; with `ls` allowed, `ls &>> out.txt; rm x` asks for `rm`.
+- 31.3 **passed**: `zsh -c 'git status; rm x'` asks for `git status`, and with that allowed for `rm`; from a subfolder two down `zsh -c 'cd ../..; rm ../x'` is refused at '../x', and `zsh -c 'cd sub; ls'` runs.
+- 31.4 **passed**: python `os.environ["TMPDIR"]` and node `process.env.HOME` refused; `os.environ["PATH"]` runs.
+- 31.5 **passed** (real model): the python script ran under `--allow code:python`, the node one refused, exit 3, "(--allow code:node allows it)"; `ShellCommandAllowed` still `[]`.
+- 38.5 **passed** (TUI): from `…/W17` a session and a memory saved in `…/w17` (one folder on this volume) are not "this folder": `/sessions here` empty, `/memory` "another folder",
+  the recall from `W17` gives the two memories without a folder and leaves that one out (from `w17` it is there, "this folder only").
+- 38.6 **passed** on the published app of 51a70d6f (real model): stdout is the reply alone for `--prompt` and `--quiet`, the banner is on stderr, exit 4 on a dead `--url`,
+  `--session last` carries on ("heron"). It failed on d98bedad: the reply wasn't alone on stdout. `[Settings] Loading profile "neon" for this launch.` and `[Viewer] Ancestors: …` come first, also under `--quiet`:
+  `DiagnosticLog.EchoToConsole` is true until `SidekickApp` turns it off, and `Program` logs both lines before that. The rest holds: the banner goes to stderr, exit 4 on a dead
+  `--url`, `--session last` carries on ("Heron").
+- 38.8 **passed**: a silent pipe says "Nothing came on stdin within 3 seconds … or skip stdin with < /dev/null."; a terminal stdin just runs, with no notice.
+- 38.9 **passed** (TUI), with a session and a memory edited to `C:\Users\me\Repo`, not files copied from Windows: neither is "this folder"; the resume asks nothing and says the folder
+  "is gone; staying in this folder".
+- 38.11 **passed**: garbage in the profile's `configs/mcp-tokens.json` moved to `mcp-tokens.json.bad` at the connect, with a warning.
+- 45.2 **passed**: the server got `~/x` in full for `${HOME}/x` and `${NO_SUCH_NAME_HERE}/y` as written, with one warning in the log.
+- 45.3 **passed**: `GITHUB_TOKEN` and `DATABASE_URL` became `keychain:` at the first start, `MAX_TOKENS` stayed `4096`.
+- 46.2 **passed**: the server still connected, with the tokens' real values.
+- 47.2 **passed**: killed between messages, the server came back at the next call: "probe dropped (exit code 143); reconnected", and 137 after `kill -9`.
+- 48.2 **passed**: `https://example.com` 200 over HTTP/2; `http://github.com` 301 over HTTP/1.1, then 200 over HTTP/2, with the headers.
+- 48.4 **passed** on the published app of 51a70d6f, the Mac in Dark Mode (stand-in): the flowchart, the CSV chart and the collage are on white, and `#FFEEDD` gives 255 238 221;
+  `PictureRenderTests` ran in the suite, `render:png` passes. It failed on d98bedad: Chrome draws the Mermaid flowchart, the CSV chart and the collage (`PictureRenderTests` 5 of 5, `render:png` passes), but with the Mac in Dark Mode every picture's ground is
+  `#121212` whatever `background` asks (white and `#FFEEDD` tried), so a light diagram's arrows hardly show. The page takes the system's dark scheme: with
+  `Emulation.setEmulatedMedia` `prefers-color-scheme: light` first, the same calls give the asked color (tried in a script).
+- 48.7 **passed**: "its certificate isn't trusted: chain errors; /net tls shows it", the words of `/net tls`'s "policy errors" line, which adds NotTimeValid.
+- 50.6 **passed** (TUI): after a `web_fetch`, `/sessions export md` lists `[Example Domain](<https://example.com/>)` and `html` the same as a link.
+- 51.3 **passed**: `Notes.md` and `notes.md` read as one file; a revert adding `Readme.md` beside an untracked `README.md` refused, the file kept.
+- 51.4 **passed** (real model): two files in one read, a three-edit patch, an annotated tag with both lines, a revert with its full message.
+- 56.2 **passed**: the zip was written to `~/Downloads` (moved to the scratchpad after), no macOS prompt.
+- 56.3 **passed**: `hello.sh` stays 755; a `0600` profile the app hadn't loaded stays `0600` with its token reset.
+- 62.2 **passed**: `neon_help` for *One local model* names the embedded model only, no Docker.
+
+Found in batch 3; 2, 3 and 4 fixed in 51a70d6f, 1 open:
+
+1. Isolation breaks HTTPS for .NET and `pwsh` (19.4, 19.6, 16.7): the `com.apple.SecurityServer` deny, which is also what keeps the Keychain shut.
+2. Rendered pictures ignore `background` while the Mac is in Dark Mode (48.4). No test or smoke check looks at a pixel's color.
+3. Two log lines on stdout before a `--prompt` or `--quiet` reply (38.6). `Loading profile` comes from code every OS runs, so Windows is likely affected; not tried there.
+4. Every start rewrites the loaded `profile.json` as `0644`, so a `chmod 600` on it doesn't last (seen in 56.3's check; no box covers it).
+
+Build 4, the code of 51a70d6f: 26,431 passed, 0 failed, 1,018 skipped; coverage 87.2%; no warnings in our code. The build itself ended red on one smoke check of 134, `mcp:oauth`
+("canceled", the Keychain prompt waiting after the new signature); `--smoke` alone on the same published app then passed all 134. After a run, a `0600` `profile.json` is still `0600`.
+
+### Batch 4, the hand checks (published app of 51a70d6f, scratch homes)
+
+iTerm2 3.7.10, left Option sends Esc+.
+
+- 1.3 **passed** (the user's hands): one question, "send 6 files, 0 folders, 138.9 KB to the Trash?"; the six are in `~/.Trash`, the favorite and the `splash` picture stayed.
+- 2.3 **passed** (the user's hands), with a stray `^[[7;1R` on the screen (6 below): *Code editor* `code` (`/opt/homebrew/bin/code`), the working directory `my code folder`: `/code` opened it
+  in VS Code. `cursor` isn't installed here: not run.
+- 2.4 **passed** (the user's hands), after a fix: Ctrl+. in the picture viewer did nothing at first (7 below); on full build 5 it printed "(👨‍💻 opened the working directory in your code editor)". Ctrl+] in the terminal opened an iTerm2 tab in `my code folder`.
+- 2.6 **passed** (stand-in, the user's hands): Keep · View · Discard asked, View showed the whole draft and Esc came back to the question, Keep wrote `<profile>/commands/mac-check.md`.
+- 3.3 **passed** (real model, a fresh home): after a reply TOKS 96 and TTFT 1.1s on the perf bar; the status bar's right end is Usage then the model
+  (`5.0k / 151.4k · Qwen3.8…`), SETTINGS.md's default order, so Usage isn't the very last as the box says.
+- 3.5 **passed** (the user's hands, left Option): Option+P on `/usage prompt` made `persona.md` and opened it; in `/hf` Option+O changed the sort and Option+R reloaded. Two drawing faults seen (8, 9 below).
+- 4.4 **passed** (the user's hands): the scan found and saved LM Studio (:1234) and SGLang (:30000) on one LAN machine. macOS asked nothing, so a denied prompt's wording was not seen.
+- 8.6 **passed** (driven by script, a loopback server answering 401 without its key): the start asks for the key, masked; a wrong one gives "Not accepted: 401 on /v1/models" and asks again,
+  the right one connects and is saved as `keychain:…`, its text nowhere in the home. The key was typed at the 401 question, not on the server's page. One fault seen (10 below).
+- 10.2 **passed** (driven by typed keys): the strip and Local's second strip read as written; → walks Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, the four Frontier tabs, Advisors, Plans, Botchat. "LLM" is called Model now.
+- 12.3 **passed** (driven): both strips as written; Chat shows six headings, Workspace to Updates, which is what the suite pins since 2026-12-05 (the box's ten is older).
+- 13.2 **passed** (driven): ⌫ on #4 asked "Purge session #4", No answered "(kept)"; with `frog` typed it only erased; `ab` and twelve ⌫ in one burst left all the sessions and no question.
+- 13.3 **passed** (driven, Option sent as Esc+): Option+H kept the list to the folder's five and left out #6 from another folder, again showed all; Ctrl+Option+E opened the tab, over `/usage`'s Context tab it moved to Sessions, over Sessions it closed.
+- 14.1 **passed** (driven): under Client › Sessions: `ask` / `bin` / `delete`; every text says "Trash".
+- 21.2 **passed** (driven): `--session last` restored #7, the newest.
+- 21.3 **passed** (driven): "To carry on:" and the exe's full path with `--session 7`, no `.exe`.
+- 22.4 **passed** (driven): Ctrl+Alt+E and Ctrl+Alt+H both `free`.
+- 32.3 **passed** (driven): Option+Left/Right, Option+Delete and Ctrl+V / Alt+V under Editing, Option+Up/Down under Transcript, Ctrl+] and Ctrl+D under Ctrl shortcuts, Ctrl+Alt+A under Ctrl+Alt shortcuts.
+- 32.4 **passed** (driven): `+` reached the row, a name, Copy: "created profile "turtle" from the current settings, memories" and switched.
+- 39.2 **passed** (driven): the tab is called Layout now; Bars over the five bar rows, Order over *Toolbar order*.
+- 42.4 **passed** (driven): saved, and `r` opened the input row in the pane.
+- 43.3 **passed** (driven): the question and the done line say "Trash"; `test-del.json` is in `~/.Trash`.
+- 58.5 **passed** (driven): Files › Video holds *Video tools* and *Video player* (was *Video files play in*).
+- 62.4 **passed** (driven): both lines as written, no containers named; the row is *One local model* under Client › Model now.
+- 11.1 **passed** (driven): the pane said "your /cmd waits on it", `b` then Yes moved it ("moved to the background by you") and the input came back. The pane is one list with a filter; no "Foreground" heading.
+- 11.2 **passed** (driven): after `/exit` the moved `sleep 611` was gone.
+- 11.3 **passed** (driven): after `kill -9` of the test app the moved `sleep 612` was gone within 3 s.
+- 13.1 **passed** (driven): both commands open the Sessions tab, typing filters, the first Esc clears the filter and leaves the pane open, the box follows the cursor.
+- 14.2 **passed** (driven, the scripted model): the card's second row says "the Trash would keep it", the hint `d / t / n`; Delete for good left nothing in the Trash, Trash put the file there, Don't delete kept it.
+- 14.3 **passed** (driven): the line printed as written, and the delete ran without a question, nothing in the Trash.
+- 22.5 **passed** (driven, the scripted model): with two questions in one reply, `/ask off` after the first: the second came back as "The user turned questions off; carry on without asking."
+- 22.7 **passed** (driven): an item renamed and removed (Del sent as `ESC[3~`), a store renamed and removed after its question.
+- 24.2 **passed** (driven): ⌫ on the row asked to delete its runs; with `ind` typed it trimmed the find to `in`.
+- 26.4 **passed** (driven): ▶ moved with ↑/↓, Space turned a tool group off, Enter opened a group's tools.
+- 33.2 **passed** (driven): `echo` under This session, forgotten after a yes; allowed again and a `/profile` switch away emptied the group, also on the way back. The page is reached from `/shell` now.
+- 40.3 **not run** as written: `4d5fb96f` (2026-12-02) took the off/ask/yolo buttons off the allowed page for ⊠ clear all. A Shift+letter typed there did start the filter; Caps Lock not tried.
+- 30.2 **passed** (driven, a scratch repository): the notice reads "HEAD~1 is df2d730", and typing `/code audit commit ` listed the four commits.
+- 32.5 **passed** (driven): the View opens on Rendered (heading, a `bash` code block), Tab shows Source with its front matter.
+- 35.2 **passed** (driven): `linked-one  its SKILL.md is a link` on the project tab, and not among the two offered after the folder was trusted.
+- 36.2 **passed** (driven): "not trusted" with a trust row, offered after it; from `sub/deep` the repository's skills are still trusted, headed `../.. (repo root)`.
+- 36.3 **passed** (driven): trusted as `repo1`, still trusted after `/cwd …/REPO1`.
+- 36.4 **passed** (driven): "This folder's skills changed since you trusted them", and the View on the changed one shows `+ A new line for the check.`
+- 36.6 **passed** (driven): row and question read `.agents/skills`; the skill landed there trusted and offered; its delete put it in the Trash with "the folder's trust kept"; a symlinked skill folder asked "Only the link goes", and the folder it points at is intact.
+- 9.2 **passed** (driven, the real model): the lines streamed under the reply and folded to `▸ ⌸ 13 lines of output (zsh)`; on `sleep 18; echo done` the footer read "the model's process wait waits on it". It leads when the pane opens and scrolls off with the run's next line, by design.
+- 9.3 **passed** (driven, the real model): the next message opened with no `process` call for the run (the log too).
+- 38.7 **passed** (driven, pasted into the terminal, not an input method): `turtle é ü 漢字 end` whole in the log's "Turn 1 started".
+- 39.3 **passed** (driven, the colors read from the raw output): hidden from each page (`h`, a click on the home bar's **bar:**) the items stay listed, all dim; an edit kept "off"; shown again, the bar has the edited set.
+- 39.4 **passed** (driven, colors read): Core's strip is Shell · Web · Skills · Sessions · Ask · Help · Clock · Timers · Options now, so Sessions sits before Ask but no longer after Timers; with *Session tools* off 💾 kept the look of a live item, without the purple slab 🦉, 🌐 and 🔗 have.
+- 42.3 **passed** (driven, colors read, with arrakis): `$t`, `$stops` and `$last` are drawn in its tint `#B8C4D6`; the ghost row "Type a message, or /help…" is in the card, the list's and the editor's.
+- 42.5 **passed** (driven): → then Esc brought the list back on the theme edited, and on `arrakis-custom` after a built-in's copy; forty → in one burst opened the editor and left primary at `#FF2E97` (one press alone moves it).
+- 42.6 **passed** (driven, colors read, with a copy of arrakis in force): "On Esc, synthwave takes over."; the screen kept the copy's colors and `profile.json` its name until Esc, then both were synthwave.
+- 44.2 **passed** (driven, a scratch stdio server): `a` opened the picker, `always` added `"ask": "always"` to the entry and left the `keychain:` token byte for byte; an `a` on the Tools tab filtered ("Filter: a · 2 of 2").
+- 45.5 **passed** (driven): "The model wants to run say_turtle on scratch (the server doesn't say what it changes)".
+- 46.3 **passed** (driven): Deny / Allow once / Allow for this session; allowed for the session the next call ran unasked, after `/new` it asked again.
+- 25.2 **passed** (driven, scratch `credman` entries): a delete took its Keychain item ("goes too" in the question); an entry the second profile has by the same name: "stays: another entry signs in with it", and it did.
+- 25.3 **passed** (driven): Duplicate copied the item, both read "(stored)"; Rename moved it, the old name gone, the new one read.
+- 25.4 **passed** (driven): `nscheck-aw` → `nscheck-AW`: the item moved to the new spelling and Edit still reads the password as stored.
+- 25.5 **passed** (driven): "stays: it is a credential you named", and the item was still there after the delete.
+- 26.2 **passed** (driven): a password-only edit changed the item's date alone; `sql.json`'s MD5 the same before and after.
+- 49.3 **passed** (driven): the legend reads "GPU 10.7 GiB", the smoke line's 10,922 MiB (the box's "11 GB" was the older rounding).
+- 12.4 **passed** (driven; `/draft` in the user's hands): Files › File ends with *Draft editor* and, newer than the box, *Code editor*, Image with *Image viewer*, each under Outside apps. With *File tools* off and `open -W -t` in *Draft editor*, `/draft` opened the text editor, still waited after the save, and sent "Hello from my editor" once the editor quit; the model answered.
+- 52.3 **not run** in part (driven, `postgres_dev`): the PostgreSQL checklist took Space, Enter, `a`, `n`, Shift+↑/↓, Shift+Home/End and Continue; Esc went one step back (the ticks made there are dropped); beta moved over alpha was saved first. No Oracle server here, so its wizard wasn't tried.
+- 20.2 **passed** (the user's hands, a real Ctrl+V picture): the three answers and "the Trash" in the text; Esc stayed private; `d` then Enter deleted it. The picture left the profile at 12:05:13 and the Trash folder had not changed since 11:48.
+- 20.3 **passed** (the user's hands): Cancel / Clear, keep it / Clear, delete it, "it doesn't go to the Trash"; cleared with delete, the picture was gone, the Trash unchanged, and the new conversation is private again. 🕶️ is in the Status bar now, at the left, not on the upper rule.
+- 29.3 **passed** (the user's hands): Keep / Delete at `/exit`, "Delete is permanent; it doesn't go to the Trash."; Delete quit the app, the picture gone, the Trash unchanged.
+- 23.2 **passed** (the user's hands): F put ★ in the title and F took it off; F held for about two seconds flipped it once (the chat logged three changes in all: on, off, on).
+- 23.3 **passed** (the user's hands): Ctrl+F in the viewer brought the chat forward with its find open; F in the live camera window did nothing. The box's ⌃⌘F is full screen on a Mac by design (`docs/MAC.md`), and did that.
+- 23.4 **passed** (the user's hands): ★ Favorite checked; with no categories Categories › showed the greyed "Make categories in /favorites"; with two made it listed both, and the one clicked was the one checked.
+- 34.1 **passed** (the user's hands): the viewer's menu copied blue, green and red into `images/splash`, byte-identical; the row was live in the thumbnail browser on `pics` (not clicked there) and greyed on the splash folder's own pictures.
+- 22.8 **passed** (the user's hands): Show in the thumbnails with the browser open and closed, on a folder (`pics`, all three) and on a favorites set (Turtles, blue and red only), the current picture selected each time.
+- 23.5 **passed** (the user's hands): on `/comfy thumbs` F put ★ on the caption; ⌫ twice said "★ a favorite: F unmarks it first" and the file is still there.
+- 23.6 **passed** (the user's hands): `/favorites thumbs Turtles` blue then red, the set's order; `/favorites show Turtles` played those two; F on red dropped it from both windows.
+- 22.6 **passed** (driven, then the user's hands): the strip's buttons show; Option+V, T, S, C and A pressed theirs; with `blux` typed Shift+Backspace erased the x and asked nothing; Shift+Del (driven as the terminal sends it, `ESC[3;2~`) asked, starting on No, and after Yes the tab was empty, the files still there; the user reported the real key worked, but the tab was still at 2 afterwards, so their question was not answered Yes. Shift+Del does nothing while the filter matches nothing, by design. The filter's text shows only when nothing matches.
+- 22.3 **not ticked** (the user's hands): the first half passes: with the left Option as Esc+, Ctrl+Option+E opened `/usage` on Sessions and Ctrl+Option+H `/theme`. The second half isn't true as written: with the right Option as Normal, iTerm2 sends a plain Ctrl+E, so it ran `/explore` (Finder opened on the working directory) and typed nothing. By the same rule Ctrl+Option+H would be Ctrl+H, `/help` (not pressed separately). Nothing to fix in the app.
+- 21.1 **passed** (driven, a stand-in model that answers learning requests after 12 s): after a turn Ctrl+Option+L, sent as the left Option key sends it, started the reflection; Ctrl+L said "(🧠 learning canceled)"; Ctrl+L again did nothing. The real left Option key was proven with E and H (22.3).
+- 48.6 **passed** (the user's hands): `/log` on `/theme paper`: the scroller's knob is dark on the light ground.
+- 33.3 **not ticked** (driven, mouse bytes on a pty): can't pass as written: 🐚 left the toolbar on purpose (`9c464460`, 2026-12-01). Its successor, the policy icon (🚫 here), double-clicked, opens `/tools` › Core › Shell on the Shell policy row, with no buttons on the title row.
+- 11.4 **passed (the user's hands, checked in the window)** a foreground `/cmd` counting to 170: `/process` mid-run, Enter opened its window counting along; **B** once asked in the title, **B** again gave the input line back with the window still counting; Ctrl+B there opened the Browser window. `/process` afterwards: "moved to the background by you".
+- 18.7 **passed (driven, on a pty)** bar off at the start, `/perfbar led`, then typing at once: 80 keys over 6 s, so over the source's first tick and the ones after. The first key showed after 46 ms (the command's own work, 47 to 51 ms in two earlier runs), every later one within 15 ms, as before the bar (5 to 15 ms). The bar came up with CPU, RAM, GPU and GMEM.
+- 53.5 **passed (driven; it asks what happens)** while the window stays open a new play keeps both: volume 15% and muted, then another `/youtube play`: still "volume 15%, muted" at the start and 10 s in. After `/youtube close` the next play starts at 100%, not muted. Read from the player's own report, not by ear.
+- 53.4 **not run: can't happen on a Mac as written** the Mac video window plays no files (`MacVideoWindow` keeps `PlaysFiles` false), so a file played while a YouTube video loads goes to the default app and never reaches that window. `/video clip.mp4` with the window closed said so and opened QuickTime Player.
+- 58.3 **passed (driven; the user saw the clip play)** `/view clip.mp4` and `/video clip.mp4` both opened it in QuickTime Player, where it played (the sample's own sound track is pure silence, peak 0). The answer is worded otherwise than the box: "The video window here doesn't play files, so it opens in its default app instead.…". `/video status`: "went to its default app, which the app can't see into"; `/video pause`: "is in its default app, which the app can't control". Wording: 12 below.
+- 27.2 **not ticked: the manager half not seen** no clipboard manager is installed here. The rest passes: while private, `/copy` pasted into another app (the user's hands), and the pasteboard held `org.nspasteboard.ConcealedType` and `TransientType` beside the text, the marks managers skip by.
+- 27.3 **not ticked: the manager half not seen** after `/private off`, `/copy` again left the text alone on the pasteboard, both marks gone, so nothing tells a manager to skip it.
+- 45.4 **passed** (the user's hands) *MCP connect timeout* at 5 s, a sealed `GITHUB_TOKEN` in `mcp.json`: the Keychain prompt waited about 33 s with `🔌 0/1` on the rule, and after Allow "Connected scratch: 2 tools in 111 ms". Run on a copy of full build 5 signed again, since the published one is already trusted and asked nothing (connected in 86 ms).
+
+Found in batch 4 (5-12 fixed on this branch on 2026-12-16, each with a test; the entries keep what was seen, and how each was fixed follows them):
+
+5. A yes/no question's lines run together in one paragraph (seen in 1.3: the row per folder): `SettingsMenu.ConfirmAsync` makes them the caption without `CaptionKeepLines`. Every OS.
+6. `/code` with a *Code editor* command set echoes iTerm2's answer to the cursor query (`^[[7;1R`) onto the screen (seen in 2.3): `PersonaFile.OpenCode` starts the command with
+   the terminal's streams inherited, so .NET puts echo back while it runs; `StartOpen` redirects them for this very reason (2026-10-07). Cause read from the code, no fix tried.
+7. Ctrl+. does nothing in the app's Mac windows (seen in the picture viewer, 2.4): `MacKeys.Build` has no entry for the period key (kVK 47), so `TerminalHandoff.TakeMac` gets 0.
+   `/` (44), `[` (33) and `]` (30) are missing too, so a chord on them should fail the same way; not tried.
+8. On a Mac's terminals, a button whose emoji carries U+FE0F runs into its word: ✏️ persona on `/usage`'s tab row, 👁️ vision · 🛠️ tools · ⛓️‍💥 uncensored in `/hf`'s legend.
+   `InfoPane.TabStripRows` puts `TextCells.Spaced` on the label alone, not the titles; the legend's path not traced yet.
+9. `/hf`'s columns are uneven there, and some like counts are cut (`6…`): `EmbeddedLlmText.Slot` takes every mark as two cells, but 👁️ and 🛠️ count as one on iTerm2 and Terminal.app.
+   `/server` and the catalog use the same slots; not looked at.
+10. The start's 401 key question stays drawn after the right key is accepted: the input line works inside it, the first message sent isn't echoed, and the next command clears it (8.6).
+   `AskServerKeyAsync` returns without closing its pane and `AskKeyAfterConnectAsync` doesn't close it either; cause read from the code, every OS.
+11. Wording, every OS: `FavoritesText.ClearQuestion` says "Clear Turtles's 2 pictures?".
+12. Wording, every OS: `/view` and `/video` on a file sent to its default app answer the user with the model's sentence: "Opened clip.mp4 in the user's video app", "the user can pause or close it there" (`Viewer/VideoText.cs:206,226`; `YouTube/YouTubeText.cs:571` has the same for a browser).
+
+How 5-12 were fixed (2026-12-16):
+
+5. The question's caption keeps its lines (`CaptionKeepLines`).
+6. The editor's streams are redirected and its shell points them at `/dev/null`; a failed command is logged. `/draft`'s blank editor on a Mac too.
+7. `MacKeys` maps `.` `,` `/` `[` `]`.
+8. The blank a narrow glyph needs is given where every pane is drawn (`UI/NarrowGaps.cs`, called by `ScreenPane`), so rows, captions and notes have it whatever pane draws them
+   (the user's `⚙️Manage servers…` on `/server` among them); the strips space and measure their titles. ⛓️‍💥 is no longer split by its blank.
+9. The marks fill their columns, and a `/hf` row leaves the cells the two width counts differ by, so no like count is cut.
+10. The question's pane closes once answered, after the start's, a profile switch's and a reload's connect.
+11. "Clear 2 pictures from Turtles?".
+12. `/video`, `/view` and `/youtube` say "your video app", "your default browser", "you can pause or close it there"; the model's sentences are unchanged.
+13. Private mode's question: "including any from before it went private" for "(before it went private too)".
+14. Found while fixing 8: a transcript notice had one blank too many after such a glyph (`(🕶️   kept…)`), spaced by the notice and again by the pane; now once.
+
+Full build 5, uncommitted on 51a70d6f: 26,457 passed, 0 failed, `SMOKE PASS` 134 checks. Rechecked in iTerm2 on that build, by script: `/server`'s row, `/usage`'s persona tab,
+`/hf`'s legend, columns and like counts, a notice's one blank (8, 9, 14); `/clear pictures`' question row by row (5); the 401 question closed after the key and the first message echoed (10);
+`/code` with a command that runs 4 s: the terminal's echo and line mode stay off while it runs (6). 11, 12 and 13 by their tests only. 7 in the user's hands (2.4). Committed as `625f4623`.
+
+15. Found after that build, fixed on 2026-12-16 with a test, in no full build yet: `/view` on a full path inside the profile's own images folder answers the user with the model's refusal ("is in the user's images folder … this tool cannot reach it", `FileText.InImagesFolder`). `/view`, `--chat`, `--thumbs` and a PDF now look there too (`ChatScreen.ViewFiles`).
