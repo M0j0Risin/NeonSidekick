@@ -5302,12 +5302,12 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal([CameraCaptureTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + ToolsText.OfferedToolsKeys, output);
         Assert.Contains("\n▸ $-mention enabled    on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
-        Assert.Contains("\n▸ Ask user                      on\n", output);
+        Assert.Contains("\n▸ Ask user                  on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools    off\n  Edit quality   90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
         Assert.Contains("\n▸ GitLib tools     on\n  Diff max lines   500 lines\n  Log max commits  20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  User email       (not set)\n  User name        (not set)\n", output);
         Assert.Contains("\n▸ Shell policy              🔒 ask\n  Allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Police                    👮 patrol\n  Police jurisdiction       all 5\n  Police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Isolation                 🦋 unisolated\n  Isolation network         🧱 none\n  \n" + HeadingRow("── Commands") + "\n  Prefer native tools       on\n  Default shell             zsh\n  Default timeout (s)       180\n  Max timeout (s)           600\n  Output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Code languages            powershell, python, node\n  Code default timeout (s)  300\n", output);   // the Windows rows but zsh (2026-10-17, the Mac pass: the twin had kept rows from before the bin's column)
-        Assert.Contains("\n▸ Web tools                     on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
+        Assert.Contains("\n▸ Web tools                 on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
         Assert.Empty(_chat.Requests);

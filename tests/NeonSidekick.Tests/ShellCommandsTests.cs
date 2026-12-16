@@ -586,7 +586,8 @@ public sealed class ShellCommandsTests : IDisposable
     /// <summary>A doctor with a long tool path, a read-folder note, a fix with its command, a tool not found and a probe, with a container.</summary>
     private (ShellReport Report, string Long, string Node, string Command) GlyphDoctor(bool copyGlyphs)
     {
-        string longPath = Path.Combine(_base, "Users", new string('u', 30), "AppData", "Local", "Programs", "Python", "Python313", "python.exe");
+        // From the root, not the temp folder (2026-12-15, the Mac pass): a Mac's /var/folders/… made it too long to be drawn whole at 200.
+        string longPath = Path.Combine(Path.GetPathRoot(_base)!, "Users", new string('u', 30), "AppData", "Local", "Programs", "Python", "Python313", "python.exe");
         string node = Path.Combine(ProgramFiles, "nodejs", "node.exe");
         string command = ShellText.OpenToContainersCommand(Path.Combine(ProgramFiles, "nodejs"));
         var tools = new List<ShellDoctorTool>
@@ -1588,7 +1589,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation network", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(MacHost), CancellationToken.None));
-        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync(@"readfolders C:\X", Inputs(NoBackendHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync(@"readfolders C:\X", Inputs(NoBackendHost with { Windows = true }), CancellationToken.None));   // Windows named (2026-12-15, the Mac pass): off Windows the Mac's notice comes first, backend or not
         Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("readfolders", Inputs(MacHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("readfolders /x", Inputs(MacHost), CancellationToken.None));
     }

@@ -465,7 +465,10 @@ public sealed class ProcessUnixTests : IDisposable
             return true;
         }, _time);
         pane.Show();
-        input.Push(Keys.Char('k'));      // the cursor on the ended one
+        // It opens on running while one runs (2026-12-05), so the steps are running → ended → all.
+        input.Push(Keys.Char('f'));
+        input.Push(Keys.Char('k'));      // the one ended row
+        input.Push(Keys.Char('f'));      // every row again, the cursor still on the ended one
         input.Push(Keys.Down);
         input.Push(Keys.Char('k'));
         input.Push(Keys.Char('y'));

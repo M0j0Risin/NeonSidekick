@@ -296,7 +296,7 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// <c>/shell isolation on</c> (2026-12-01): saved, with <see cref="ShellText.IsolationGrantsNotice"/> said once; a system with no isolation
-    /// says there is none and saves nothing. The screen here has no container, so turning it on grants nothing.
+    /// says there is none and saves nothing, and a Mac saves it with no notice (Seatbelt grants nothing). The screen here has no container, so turning it on grants nothing.
     /// </summary>
     [Fact]
     public async Task ShellIsolationOn_SavesAndShowsTheGrantsNoticeOnce_OrSaysThereIsNoIsolation()
@@ -310,10 +310,17 @@ public partial class ChatScreenTests
         {
             Assert.True(_settings.Current.ShellIsolation);
             Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellIsolation, new AppSettingsData { ShellIsolation = true }, _settings.ProfileDirectory) + "\n", output);   // the completion's note says "Shell isolation: on, off or purge"
-            int notice = output.IndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal);
-            Assert.True(notice > 0, output);
-            Assert.Equal(notice, output.LastIndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal));
-            Assert.Contains("  · " + NoticeGlyphs.Isolation + "Isolation adds", output, StringComparison.Ordinal);   // the shield (2026-12-11)
+            if (ShellHost.Here.Windows)
+            {
+                int notice = output.IndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal);
+                Assert.True(notice > 0, output);
+                Assert.Equal(notice, output.LastIndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal));
+                Assert.Contains("  · " + NoticeGlyphs.Isolation + "Isolation adds", output, StringComparison.Ordinal);   // the shield (2026-12-11)
+            }
+            else
+            {
+                Assert.DoesNotContain(ShellText.IsolationGrantsNotice, output);   // a Mac's Seatbelt grants nothing, so there is no notice (2026-12-15, the Mac pass)
+            }
         }
         else
         {
