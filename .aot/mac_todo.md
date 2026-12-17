@@ -670,7 +670,7 @@ Oracle and PostgreSQL connections, with checklist pages in both wizards. All por
 - [x] Hand check: the Oracle and PostgreSQL wizards' Schemas checklist under `UnixConsoleInput` (Enter and Space toggle, a/n all or
   none, Continue goes on, Esc one back). Since the review fixes (2026-11-15) the page reorders itself: Shift+↑/↓ moves a row and
   Shift+Home/End sends it to the top or bottom (the terminal must pass Shift+arrows through), and the first ticked row is saved first.
-- [ ] A CSV export opened in Numbers: UTF-8 read right through the BOM, and a guarded `-abc` shown as text.
+- [x] A CSV export opened in Numbers: UTF-8 read right through the BOM, and a guarded `-abc` shown as text.
 
 ## v0.5.7-review-fixes (2026-11-14, plan quizzical-enchanting-fountain)
 
