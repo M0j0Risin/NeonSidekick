@@ -680,7 +680,7 @@ The fixes from the review of v0.5.7..b3ce2e98. Most are portable and covered by 
   `SpeechSessionTests`, `WebAudioPlaybackTests`, `WebAudioCaptureTests`, `LlmSessionDockerTests`, `SettingsArchiveTests`,
   `WebUiPageTests.Listen` and `WebUiYouTubePageTests.Files` among them.
 - [x] CoreMIDI's handle is cached now (A7): `--smoke` still passes `midi:coremidi`, and `/midi`'s Devices tab still names each device.
-- [ ] Two identical devices on the IAC bus (A1, #1): bind the first, then add the second; the first's presses keep their own binding.
+- [x] Two identical devices on the IAC bus (A1, #1): bind the first, then add the second; the first's presses keep their own binding.
   Remove the second: the one left matches whatever its occurrence.
 - [ ] The Mac video window (C5): a file played while a YouTube video still loads (send a seek first) starts at 0, none of the old
   video's queued commands reaching it.
