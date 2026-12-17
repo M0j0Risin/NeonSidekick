@@ -150,21 +150,28 @@ public sealed class PrivateConversationTests : IDisposable
         Assert.EndsWith(" title ─", all.Text, StringComparison.Ordinal);
     }
 
-    /// <summary>A private <c>/claude</c> and server keep no transcript and never resume (the CLI proof of 2026-11-25).</summary>
+    /// <summary>
+    /// A private <c>/claude</c> and server keep no transcript and never resume (the CLI proof of 2026-11-25), and since 2026-12-17 start
+    /// with auto memory off, so Claude Code makes no project folder for the working folder either.
+    /// </summary>
     [Fact]
     public void Claude_APrivateRequest_KeepsNoSession_AndNeverResumes()
     {
         var request = new ClaudeRequest("hi", "id-1", Resume: true, "C:\\work", ClaudePermissionLevel.ReadOnly, Private: true);
         var arguments = ClaudeArguments.Build(request);
         Assert.Contains("--no-session-persistence", arguments);
+        Assert.Equal(ClaudeArguments.PrivateSettings, arguments[arguments.ToList().IndexOf("--settings") + 1]);
         Assert.DoesNotContain("--resume", arguments);
         Assert.Equal("id-1", arguments[arguments.ToList().IndexOf("--session-id") + 1]);
         Assert.DoesNotContain("--no-session-persistence", ClaudeArguments.Build(request with { Private = false }));
+        Assert.DoesNotContain("--settings", ClaudeArguments.Build(request with { Private = false }));
         Assert.Contains("--resume", ClaudeArguments.Build(request with { Private = false }));
 
         var launch = new ClaudeServerLaunch("claude", "s-1", "sonnet", null, "C:\\work", "prompt", "", Private: true);
         var server = ClaudeArguments.BuildServer(launch, resume: true, "p.txt", "{}");
         Assert.Contains("--no-session-persistence", server);
+        Assert.Equal(ClaudeArguments.PrivateSettings, server[server.ToList().IndexOf("--settings") + 1]);
+        Assert.DoesNotContain("--settings", ClaudeArguments.BuildServer(launch with { Private = false }, resume: true, "p.txt", "{}"));
         Assert.DoesNotContain("--resume", server);
         Assert.NotEqual(launch, launch with { Private = false });   // a switch restarts the server's child
         Assert.Equal("CLAUDE_CODE_SKIP_PROMPT_HISTORY", ClaudeProcess.SkipPromptHistoryVariable);

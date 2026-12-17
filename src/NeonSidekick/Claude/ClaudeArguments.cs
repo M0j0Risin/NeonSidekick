@@ -17,6 +17,14 @@ public static class ClaudeArguments
     /// <summary>The tools of <see cref="ClaudePermissionLevel.ReadOnly"/>: read, search, fetch. Pinned.</summary>
     public const string ReadOnlyTools = "Read,Grep,Glob,WebSearch,WebFetch";
 
+    /// <summary>
+    /// The settings a private conversation's <c>claude</c> is started with (2026-12-17, the Mac pass's finding 23): auto memory off.
+    /// <c>--no-session-persistence</c> keeps the transcript out, but Claude Code still makes <c>~/.claude/projects/&lt;the folder&gt;/memory/</c>
+    /// at every start, so the folder's name recorded that it ran there; with this it makes nothing (proven with 2.1.349). <c>--bare</c>
+    /// skips it too but drops the OAuth sign-in and hooks. Pinned.
+    /// </summary>
+    public const string PrivateSettings = "{\"autoMemoryEnabled\":false}";
+
     public static IReadOnlyList<string> Build(ClaudeRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -33,6 +41,8 @@ public static class ClaudeArguments
         if (request.Private)
         {
             arguments.Add("--no-session-persistence");
+            arguments.Add("--settings");
+            arguments.Add(PrivateSettings);
         }
 
         switch (request.Permission)
@@ -112,6 +122,8 @@ public static class ClaudeArguments
         if (launch.Private)
         {
             arguments.Add("--no-session-persistence");   // 2026-11-25: a private conversation's server keeps no transcript
+            arguments.Add("--settings");                  // 2026-12-17: nor a project folder for its auto memory
+            arguments.Add(PrivateSettings);
         }
 
         return arguments;

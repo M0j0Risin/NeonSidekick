@@ -682,7 +682,7 @@ A private conversation leaves nothing in the session history. `/private on` make
 
 Not kept:
 
-* Turns, titles and typed lines in `sessions.db`, and the session's Claude Code threads.
+* Turns, titles and typed lines in `sessions.db`, and the session's Claude Code threads, with no folder for the working directory under `~/.claude/projects`.
 * Reflections, skill uses and the model's own memories, unless *Private learning* is on.
 * The words in the `--log` file under *Private log text* `hide`: each line reads `[private]`, and `crash.log` keeps no messages. Database, Docker, admin, monitor and Home Assistant audit lines stay whole.
 * Its copies in the clipboard history: `/copy` and the windows' copies are marked to stay out of it (Win+V, cloud sync, clipboard managers).
