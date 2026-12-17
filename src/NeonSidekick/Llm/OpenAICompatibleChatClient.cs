@@ -54,6 +54,21 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     /// </summary>
     internal TimeSpan AppliedRequestTimeout => _requestTimeout;
 
+    /// <summary>
+    /// How long an idle connection stays in the owned transport's pool (2026-12-17, the Mac pass): under uvicorn's 5 s keep-alive, the server
+    /// SGLang and vLLM run on. .NET's own minute let a request reuse a connection the server was closing at that very moment: a botchat with no
+    /// voice waits *Botchat reading pause* (5 s by default) between replies on one connection, and 5 of 12 requests sent 5 s apart failed at
+    /// once as <c>ResponseEnded</c> ("the connection was dropped"), none at 4 s or 6 s. .NET drops an idle connection by a sweep about once a
+    /// second, never as it is reused (a 300 ms limit still reused one after 1 s), so 3 s keeps a second clear of the 5 even when the sweep is
+    /// late; a tool loop's next request, sooner than that, keeps its connection. Past this a request opens a fresh connection: a connect's
+    /// milliseconds on a home network, a TLS handshake on a hosted one. No retry instead, since a resent request may be generated twice.
+    /// </summary>
+    internal static readonly TimeSpan IdleConnectionLimit = TimeSpan.FromSeconds(3);
+
+    /// <summary>The owned transport: <paramref name="requestTimeout"/> as its ceiling, idle connections dropped after <paramref name="idleLimit"/>.</summary>
+    internal static HttpClient Transport(TimeSpan requestTimeout, TimeSpan idleLimit) =>
+        new(new SocketsHttpHandler { PooledConnectionIdleTimeout = idleLimit }) { Timeout = requestTimeout };
+
     /// <summary>Whether this instance owns (and will dispose) its <see cref="HttpClient"/>.</summary>
     internal bool OwnsTransport => _ownedHttpClient is not null;
 
@@ -111,7 +126,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
         {
             // Fixed for the life of the transport, which is why the request ceiling is
             // restart-scoped while the turn budget can be applied live.
-            _ownedHttpClient = new HttpClient { Timeout = requestTimeout };
+            _ownedHttpClient = Transport(requestTimeout, IdleConnectionLimit);
             options.Transport = new HttpClientPipelineTransport(_ownedHttpClient);
         }
 
