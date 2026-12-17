@@ -176,7 +176,7 @@ Batch 1: 57 passed, 4 not proven. Batches 2 and 3 are at the end of this file. B
 
 ### 49. webui-phone-embedded (2026-11-16, plan lucid-roaming-lantern; merged to main)
 
-- 49.1 **not run in full**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `MadeFilesTests`, `MadeFileTypesTests`, `WebSnippetTests`, `EmbeddedFitTests`, `SettingsMenuTests.E... (suite green and every other named class ran, but its WebUiPageTests parts did not: every WebUiPageTests and WebUiYouTubePageTests case is [WindowsFact]/[WindowsTheory], so it skips on a Mac with Chrome too)
+- 49.1 **passed, reworded** (2026-12-17, the user's call: the box's `WebUiPageTests` parts are Windows-only and left to the PC's suite) build7 (`pwsh ./build.ps1`, the full build on `81b87187`): 26,479 passed, 0 failed, 1,018 skipped. Every class the box still names ran; its skips are `[WindowsFact]` by subject: `MadeFilesTests` 2 (a locked file, a drive's root), `WebUiHostTests` 3 and `WebUiTests` 2 (WIC re-encodes, HEIF, Windows' case), `ChatScreenTests.WebSplash_*` 4. Every `WebUiPageTests`/`WebUiYouTubePageTests` case is `[WindowsFact]`/`[WindowsTheory]` and skipped.
 
 ### 50. web-tools (2026-11-15, plan sorted-gliding-sedgewick; merged to main)
 
@@ -193,7 +193,7 @@ Batch 1: 57 passed, 4 not proven. Batches 2 and 3 are at the end of this file. B
 
 ### 53. v0.5.7-review-fixes (2026-11-14, plan quizzical-enchanting-fountain)
 
-- 53.1 **not run in full**: `pwsh ./build.ps1 -TestOnly` passes on the Mac, `MidiBoardTests`, `MidiBindingsTests`, `KeySourceMidiTests`, `VoiceSessionTests`, `SpeechSessionTes... (suite green and every other named class ran, but WebUiPageTests.Listen and WebUiYouTubePageTests.Files did not: every WebUiPageTests and WebUiYouTubePageTests case is [WindowsFact]/[WindowsTheory], so it skips on a Mac with Chrome too)
+- 53.1 **passed, reworded** (2026-12-17, the user's call: `WebUiPageTests.Listen` and `WebUiYouTubePageTests.Files` are Windows-only and left to the PC's suite) build7 (`pwsh ./build.ps1`, the full build on `81b87187`): 26,479 passed, 0 failed, 1,018 skipped. Every class the box still names ran; its skips are `[WindowsFact]`/`[WindowsTheory]` by subject: `LlmSessionDockerTests` 69 cases (Docker servers are Windows only), `SettingsArchiveTests` 2 (a linked folder, a locked file), `VoiceSessionTests` 1 (WinMM's no-microphone line).
 
 ### 54. webui-botchat-resume (2026-11-14, plan dapper-crunching-yao)
 

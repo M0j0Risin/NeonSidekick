@@ -611,10 +611,11 @@ from a Files sheet, and the PC's queue on a Queue sheet; video files over Tailsc
 embedded catalog and the server picker, and *Embedded idle unload (min)*, which unloads the embedded model after that many idle minutes
 and reloads it at the next message. Expected the same on a Mac, except that the fit marks read Metal's working set, not a GPU's memory.
 
-- [ ] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `MadeFilesTests`, `MadeFileTypesTests`, `WebSnippetTests`, `EmbeddedFitTests`,
+- [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `MadeFilesTests`, `MadeFileTypesTests`, `WebSnippetTests`, `EmbeddedFitTests`,
   `SettingsMenuTests.EmbeddedFit`, `EmbeddedModelFilterTests`, `UseTrackerTests`, `EmbeddedIdleUnloadTests`, `LlmSessionIdleUnloadTests`,
-  `ChatScreenTests.EmbeddedIdle`, the `WebUiHostTests`/`WebUiPageTests`/`WebUiTests` `Attach`, `Files`, `Queue` and `Sessions` parts and
-  `ChatScreenTests.WebAttach`/`WebFiles`/`WebQueue`/`WebSessions` among them.
+  `ChatScreenTests.EmbeddedIdle`, the `WebUiHostTests`/`WebUiTests` `Attach`, `Files`, `Queue` and `Sessions` parts and
+  `ChatScreenTests.WebAttach`/`WebFiles`/`WebQueue`/`WebSessions` among them. (Reworded 2026-12-17, the user's call: `WebUiPageTests` is
+  Windows-only, `[WindowsFact]`/`[WindowsTheory]` throughout, so its parts are the PC's suite's, run before the merge.)
 - [x] Hand check: an iPhone's HEIC photo sent with 📎 decodes on the Mac with no refusal (ImageIO reads HEIC; Windows needs an extension).
 - [x] The catalog's marks read the Metal working set: the legend's "N GB" is the `--smoke` line's "working set" figure (10,922 MiB on the
   16 GB M4, so "11 GB"), not a share of the RAM worked out by hand.
@@ -676,9 +677,10 @@ Oracle and PostgreSQL connections, with checklist pages in both wizards. All por
 
 The fixes from the review of v0.5.7..b3ce2e98. Most are portable and covered by the suite; these need the Mac (or Safari).
 
-- [ ] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `MidiBoardTests`, `MidiBindingsTests`, `KeySourceMidiTests`, `VoiceSessionTests`,
-  `SpeechSessionTests`, `WebAudioPlaybackTests`, `WebAudioCaptureTests`, `LlmSessionDockerTests`, `SettingsArchiveTests`,
-  `WebUiPageTests.Listen` and `WebUiYouTubePageTests.Files` among them.
+- [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `MidiBoardTests`, `MidiBindingsTests`, `KeySourceMidiTests`, `VoiceSessionTests`,
+  `SpeechSessionTests`, `WebAudioPlaybackTests`, `WebAudioCaptureTests`, `LlmSessionDockerTests`, `SettingsArchiveTests` among them.
+  (Reworded 2026-12-17, the user's call: `WebUiPageTests.Listen` and `WebUiYouTubePageTests.Files` are Windows-only,
+  `[WindowsFact]`/`[WindowsTheory]` throughout, so they are the PC's suite's, run before the merge.)
 - [x] CoreMIDI's handle is cached now (A7): `--smoke` still passes `midi:coremidi`, and `/midi`'s Devices tab still names each device.
 - [x] Two identical devices on the IAC bus (A1, #1): bind the first, then add the second; the first's presses keep their own binding.
   Remove the second: the one left matches whatever its occurrence.
