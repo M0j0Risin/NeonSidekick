@@ -125,6 +125,11 @@ var console = AnsiConsole.Create(new AnsiConsoleSettings
     Ansi = AnsiSupport.Detect,
     ColorSystem = ColorSystemSupport.Detect,
 });
+// Terminal.app before macOS 26 shows 256 colors whatever COLORTERM it inherited from the terminal it was opened from (2026-12-16, the Mac pass).
+console.Profile.Capabilities.ColorSystem = NeonSidekick.UI.TerminalColors.For(
+    console.Profile.Capabilities.ColorSystem, environment.TerminalProgram, OperatingSystem.IsMacOS() ? Environment.OSVersion.Version.Major : null);
+// A 256-color terminal (Terminal.app) gets the diff slabs it can tell apart (2026-12-16, the Mac pass).
+NeonSidekick.UI.Theme.Indexed = console.Profile.Capabilities.ColorSystem == ColorSystem.EightBit;
 if (OperatingSystem.IsWindows())
 {
     // OSC 8 links only where the terminal owns their Ctrl+click (2026-11-01, clickable links and paths): Windows Terminal and VS Code

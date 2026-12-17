@@ -31,8 +31,12 @@ public static class HelpText
     public const string SkillsPaneSummary = "agent skills (SKILL.md folders): Offered lists and manages the installed skills, Reflection sets how the model writes and improves skills on its own, Options holds the skill switches and the project file";
     public const string McpPaneSummary = "external MCP servers: Servers lists and edits them, Tools shows what each offers, Options holds the master switch and the timeout";
 
-    /// <summary>The working directory's default, the profile's own folder (<see cref="HelpLocation.Default"/>).</summary>
-    public const string WorkingDirectoryDefault = @"(the profile's files folder: <home>\profiles\<profile>\files)";
+    /// <summary>
+    /// The working directory's default, the profile's own folder (<see cref="HelpLocation.Default"/>), with this machine's separators
+    /// (2026-12-16, the Mac pass: <c>/settings changed</c> wrote backslashes on a Mac). Pinned.
+    /// </summary>
+    public static string WorkingDirectoryDefault { get; } =
+        "(the profile's files folder: " + string.Join(Path.DirectorySeparatorChar, "<home>", "profiles", "<profile>", "files") + ")";
 
     /// <summary>A default the menu shows as nothing (<see cref="HelpLocation.Default"/>). Pinned.</summary>
     public const string EmptyDefault = "(empty)";

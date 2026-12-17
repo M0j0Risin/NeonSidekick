@@ -137,10 +137,10 @@ public static class AdvisorText
 
         // In columns (2026-11-22, the user's ask from the screenshot): the name, the role and the kind padded, in cells, so each part
         // starts where the line above's does. Nothing is cut: a longer name or role pushes that one line's later parts right.
-        string name = PadCells(advisor.Profile, columns.Name);
+        string name = PadCells(advisor.Profile, columns.Name, columns.Printed);
         string role = columns.Role == 0 ? ""
             : advisor.Role.Length == 0 ? new string(' ', RoleLead.Length + columns.Role)
-            : RoleLead + PadCells(advisor.Role, columns.Role);
+            : RoleLead + PadCells(advisor.Role, columns.Role, columns.Printed);
         return !exists ? name + role + "   " + MissingMark   // the mark where the kind would start
             : facts is null ? name + role + " · " + UnreadableMark
             : name + role + " · " + PadCells(facts.Kind, columns.Kind) + " · " + facts.Model + ReasoningMark(facts);
@@ -164,23 +164,27 @@ public static class AdvisorText
     /// The columns of a list of advisor lines (2026-11-22, the user's ask: "line up in neat columns", everywhere they are listed),
     /// measured in cells (<see cref="TextCells.Width"/>, so a role with an emoji or CJK text lines up): the widest name, the widest role,
     /// the widest kind among the advisors whose facts were read, and the widest model among those with a description (the bare
-    /// <c>/advisor</c>'s descriptions start in one column). Pure.
+    /// <c>/advisor</c>'s descriptions start in one column). <paramref name="printed"/>: as the transcript draws them
+    /// (<see cref="TextCells.PrintedWidth"/>, 2026-12-16). Pure but for the terminal's switch.
     /// </summary>
-    public static AdvisorColumns Columns(IReadOnlyList<(AdvisorEntry Advisor, AdvisorServerFacts? Facts, bool Exists)> lines)
+    public static AdvisorColumns Columns(IReadOnlyList<(AdvisorEntry Advisor, AdvisorServerFacts? Facts, bool Exists)> lines, bool printed = false)
     {
         ArgumentNullException.ThrowIfNull(lines);
         var read = lines.Where(l => l.Exists && l.Facts is not null).ToList();
         return new AdvisorColumns(
-            lines.Select(l => TextCells.Width(l.Advisor.Profile)).DefaultIfEmpty(0).Max(),
-            lines.Select(l => TextCells.Width(l.Advisor.Role)).DefaultIfEmpty(0).Max(),
+            lines.Select(l => Cells(l.Advisor.Profile, printed)).DefaultIfEmpty(0).Max(),
+            lines.Select(l => Cells(l.Advisor.Role, printed)).DefaultIfEmpty(0).Max(),
             read.Select(l => TextCells.Width(l.Facts!.Kind)).DefaultIfEmpty(0).Max(),
-            read.Where(l => l.Advisor.Description.Length > 0).Select(l => TextCells.Width(l.Facts!.Model)).DefaultIfEmpty(0).Max());
+            read.Where(l => l.Advisor.Description.Length > 0).Select(l => TextCells.Width(l.Facts!.Model)).DefaultIfEmpty(0).Max(),
+            printed);
     }
 
-    /// <summary><paramref name="text"/> and the spaces that bring it to <paramref name="cells"/> cells; as it is when it is that wide already. Pure.</summary>
-    public static string PadCells(string text, int cells)
+    private static int Cells(string text, bool printed) => printed ? TextCells.PrintedWidth(text) : TextCells.Width(text);
+
+    /// <summary><paramref name="text"/> and the spaces that bring it to <paramref name="cells"/> cells; as it is when it is that wide already; <paramref name="printed"/> as in <see cref="Columns"/>. Pure.</summary>
+    public static string PadCells(string text, int cells, bool printed = false)
     {
-        int width = TextCells.Width(text);
+        int width = Cells(text, printed);
         return width >= cells ? text : text + new string(' ', cells - width);
     }
 
@@ -288,11 +292,11 @@ public static class AdvisorText
         return line + pad + " · " + advisor.Description + OffTail(advisor);
     }
 
-    /// <summary>A bare <c>/advisor</c>'s lines, the screen's and headless's (2026-11-22): <see cref="ListLine"/> each, in the list's <see cref="Columns"/>. Pure.</summary>
-    public static IReadOnlyList<string> ListLines(IReadOnlyList<(AdvisorEntry Advisor, AdvisorServerFacts? Facts, bool Exists)> lines)
+    /// <summary>A bare <c>/advisor</c>'s lines, the screen's and headless's (2026-11-22): <see cref="ListLine"/> each, in the list's <see cref="Columns"/>, <paramref name="printed"/> for the screen's transcript. Pure.</summary>
+    public static IReadOnlyList<string> ListLines(IReadOnlyList<(AdvisorEntry Advisor, AdvisorServerFacts? Facts, bool Exists)> lines, bool printed = false)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var columns = Columns(lines);
+        var columns = Columns(lines, printed);
         return lines.Select(l => ListLine(l.Advisor, l.Facts, l.Exists, columns)).ToList();
     }
 
@@ -504,7 +508,7 @@ public static class AdvisorText
 /// The cell widths a list of advisor lines pads to (2026-11-22, <see cref="AdvisorText.Columns"/>): the name, the role, the server's kind,
 /// and the model on the lines that go on to a description.
 /// </summary>
-public sealed record AdvisorColumns(int Name, int Role, int Kind, int Model);
+public sealed record AdvisorColumns(int Name, int Role, int Kind, int Model, bool Printed = false);
 
 /// <summary>Which <c>/advisor</c> setup form a line is (<see cref="AdvisorText.ParseSetup"/>).</summary>
 public enum AdvisorSetupKind

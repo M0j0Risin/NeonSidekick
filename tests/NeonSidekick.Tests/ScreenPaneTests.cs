@@ -4462,6 +4462,37 @@ public partial class ScreenPaneTests : IDisposable
         Assert.False(pane.TryHitHint(0, 102));    // the console cannot say where the cursor is
     }
 
+    /// <summary>
+    /// A selector glyph at the Status bar's end takes a click on both cells it is painted over on a Mac's terminals (2026-12-16, the user's
+    /// report: the private chat's 🕶️, alone there, answered on its left half only), and no further; a zone drawn after it keeps its own cells.
+    /// </summary>
+    [Fact]
+    public void HintHitAt_TheStripsLastSelectorGlyph_TakesBothCellsItIsPaintedOver()
+    {
+        bool was = TextCells.NarrowSelectorSequences;
+        try
+        {
+            TextCells.NarrowSelectorSequences = true;
+            Assert.Equal(1, TextCells.Width("🕶️"));
+            foreach (string strip in new[] { "🕶️", "🔊 🕶️" })
+            {
+                int first = TextCells.Width(strip) - 1;
+                Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Strip, "🕶️", first), ScreenPane.HintHitAt(strip, 30, first));
+                Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Strip, "🕶️", first), ScreenPane.HintHitAt(strip, 30, first + 1));
+                Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Row, "", -1), ScreenPane.HintHitAt(strip, 30, first + 2));
+                Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Trailer, "", first + 1), ScreenPane.HintHitAt(strip, first + 1, first + 1));
+            }
+
+            TextCells.NarrowSelectorSequences = false;   // Windows: two cells of its own, and the one after is the row's
+            Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Strip, "🕶️", 0), ScreenPane.HintHitAt("🕶️", 30, 1));
+            Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Row, "", -1), ScreenPane.HintHitAt("🕶️", 30, 2));
+        }
+        finally
+        {
+            TextCells.NarrowSelectorSequences = was;
+        }
+    }
+
     /// <summary>The zones of the standing row (2026-09-18): each strip glyph over its two cells (the separator between them is the row), the trailer from its first cell to the edge, the row elsewhere; pinned through HintHitAt and read through the drawn row.</summary>
     [Fact]
     public void TryHitHint_NamesTheStripGlyph_TheTrailer_OrTheRow()

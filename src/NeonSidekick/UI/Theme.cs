@@ -33,6 +33,86 @@ public static class Theme
         return options.ColorSystem is ColorSystem.EightBit or ColorSystem.TrueColor;
     }
 
+    private static volatile bool s_indexed;
+
+    /// <summary>
+    /// Whether the terminal draws 256 colors and no more (Terminal.app; 2026-12-16, the Mac pass), set once at the start from the console's
+    /// own color system. The nearest of the 256 to a diff's pale slabs is a grey, the same one for both in some themes, so there the slabs are
+    /// <see cref="IndexedSlab"/>'s. Setting it builds the styles in force again.
+    /// </summary>
+    public static bool Indexed
+    {
+        get => s_indexed;
+        set
+        {
+            if (s_indexed != value)
+            {
+                s_indexed = value;
+                s_other = null;
+                s_current = new ThemeStyles(s_current.Palette);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The 256-color slab for <paramref name="under"/> over <paramref name="bg"/>: of the color cube's entries that keep
+    /// <paramref name="under"/>'s strongest channel ahead of the others, the nearest to the true-color slab that <paramref name="ink"/> reads on
+    /// (<see cref="ThemeChecks.TextTarget"/>), or the one it reads on best. An entry exactly, so the console rounds nothing; the true-color
+    /// slab itself where <paramref name="under"/> is a grey. Pure.
+    /// </summary>
+    internal static Color IndexedSlab(Color bg, Color under, Color ink)
+    {
+        var slab = Lerp(bg, under, DiffSlabShare);
+        int lead = Lead(under);
+        if (lead < 0)
+        {
+            return slab;
+        }
+
+        ReadOnlySpan<byte> levels = [0, 95, 135, 175, 215, 255];
+        var best = slab;
+        int least = int.MaxValue;
+        double most = 0;
+        foreach (byte r in levels)
+        {
+            foreach (byte g in levels)
+            {
+                foreach (byte b in levels)
+                {
+                    int away = ((r - slab.R) * (r - slab.R)) + ((g - slab.G) * (g - slab.G)) + ((b - slab.B) * (b - slab.B));
+                    var entry = new Color(r, g, b);
+                    if (Lead(entry) != lead)
+                    {
+                        continue;
+                    }
+
+                    double reads = Math.Min(ColorContrast.Contrast(ink, entry), ThemeChecks.TextTarget);
+                    if (reads > most || (reads == most && away < least))
+                    {
+                        most = reads;
+                        least = away;
+                        best = entry;
+                    }
+                }
+            }
+        }
+
+        return best;
+
+        // 0 red, 1 green, 2 blue: the one channel above the other two; −1 for none.
+        static int Lead(Color c) => c.R > c.G && c.R > c.B ? 0 : c.G > c.R && c.G > c.B ? 1 : c.B > c.R && c.B > c.G ? 2 : -1;
+    }
+
+    private static Color Slab(Color bg, Color under, Color ink) => Indexed ? IndexedSlab(bg, under, ink) : Lerp(bg, under, DiffSlabShare);
+
+    /// <summary>
+    /// A code piece's style on a diff's slab: its own color and decoration over the slab's ground. On 256 colors, where the slabs are stronger
+    /// than the ones the themes were checked on, a color too faint there (<see cref="ThemeChecks.CodeTarget"/>) gives way to the slab's own ink.
+    /// </summary>
+    public static Style OnSlab(Style code, Style slab) =>
+        new(Indexed && code.Foreground != Color.Default && ColorContrast.Contrast(code.Foreground, slab.Background) < ThemeChecks.CodeTarget
+            ? slab.Foreground : code.Foreground, slab.Background, code.Decoration);
+
     /// <summary>The last set <see cref="StylesOf"/> built for a palette not in force.</summary>
     private static volatile ThemeStyles? s_other;
 
@@ -770,8 +850,8 @@ public static class Theme
             ThemeStyleSlot.CodeHeading => new(foreground: p.Tertiary, background: p.PanelBg, decoration: Decoration.Bold),
             ThemeStyleSlot.CodeInserted => new(foreground: p.Good, background: p.PanelBg),
             ThemeStyleSlot.CodeDeleted => new(foreground: p.Bad, background: p.PanelBg),
-            ThemeStyleSlot.DiffAdded => new(foreground: p.Ink, background: Lerp(p.Bg, p.Good, DiffSlabShare)),
-            ThemeStyleSlot.DiffRemoved => new(foreground: p.Ink, background: Lerp(p.Bg, p.Bad, DiffSlabShare)),
+            ThemeStyleSlot.DiffAdded => new(foreground: p.Ink, background: Slab(p.Bg, p.Good, p.Ink)),
+            ThemeStyleSlot.DiffRemoved => new(foreground: p.Ink, background: Slab(p.Bg, p.Bad, p.Ink)),
             ThemeStyleSlot.MenuFooter => new(foreground: p.Dim, background: p.PanelBg),
             _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "An alias slot has no style of its own."),
         };

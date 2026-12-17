@@ -164,7 +164,7 @@ public sealed class DiffView : IRenderable, IFoldLayout
         int used = 0;
         foreach (var (text, style) in row.Pieces)
         {
-            var paint = slab is { } on ? new Style(style.Foreground, on.Background, style.Decoration) : style;
+            var paint = slab is { } on ? Theme.OnSlab(style, on) : style;
             int i = 0, from = 0;
             while (i < text.Length)
             {

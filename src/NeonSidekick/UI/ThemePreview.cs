@@ -108,7 +108,7 @@ public static class ThemePreview
             var on = s(slot);
             string lead = ThemeText.PreviewDiffLine.ToString(CultureInfo.InvariantCulture) + " " + sign + " ";
             var row = new List<Piece> { new(DiffView.Indent, Style.Plain), new(lead, on) };
-            row.AddRange(Last(value).Select(piece => new Piece(piece.Text, new Style(piece.Style.Foreground, on.Background, piece.Style.Decoration))));
+            row.AddRange(Last(value).Select(piece => new Piece(piece.Text, Theme.OnSlab(piece.Style, on))));
             int used = row.Sum(piece => TextCells.Width(piece.Text));
             row.Add(new Piece(new string(' ', Math.Max(0, inner - used)), new Style(background: on.Background)));
             return [.. row];

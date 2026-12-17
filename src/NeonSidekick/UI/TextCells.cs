@@ -38,6 +38,13 @@ public static class TextCells
     /// </summary>
     public static string Spaced(string text) => SpaceSelectorSequences(text, NarrowSelectorSequences);
 
+    /// <summary>
+    /// The cells <paramref name="text"/> takes in the transcript, whose writes get their blanks by <see cref="Spaced"/> after they are laid out
+    /// (2026-12-16, the Mac pass: a bare <c>/advisor</c>'s row with ✏️ in it had its later columns a cell right): what a printed list pads by.
+    /// A pane's rows keep <see cref="Width(string)"/>: <see cref="NarrowGaps"/> takes the cell back from the next gap there.
+    /// </summary>
+    public static int PrintedWidth(string text) => Width(Spaced(text));
+
     public static string SpaceSelectorSequences(string text, bool narrow)
     {
         ArgumentNullException.ThrowIfNull(text);

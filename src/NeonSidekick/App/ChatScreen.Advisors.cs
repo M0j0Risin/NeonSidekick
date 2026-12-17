@@ -179,7 +179,7 @@ internal sealed partial class ChatScreen
             // In columns, with the model each answers on where the session knows it (2026-11-22, the user's asks from the screenshot).
             string home = _settings.StorageDirectory;
             var lines = advisors.Select(entry => (entry, AdvisorServer.Read(home, entry.Profile, _session.LinkedModelOf), Profiles.Exists(home, entry.Profile))).ToList();
-            foreach (string listed in AdvisorText.ListLines(lines))
+            foreach (string listed in AdvisorText.ListLines(lines, printed: true))
             {
                 _transcript.Notice(listed);
             }

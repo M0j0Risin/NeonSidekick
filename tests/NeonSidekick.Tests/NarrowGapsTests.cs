@@ -1,7 +1,9 @@
+using NeonSidekick.Advisors;
 using NeonSidekick.App;
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.HuggingFace;
 using NeonSidekick.Llm;
+using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 using Spectre.Console;
@@ -109,6 +111,29 @@ public sealed class NarrowGapsTests : IDisposable
         Assert.Contains("✏️  persona", InfoPane.TabStripMarkup("x", ["✏️ persona", "b"], 1), StringComparison.Ordinal);
         Assert.Contains("✏️  persona", InfoPane.TabStripMarkup("x", ["✏️ persona", "b"], 0), StringComparison.Ordinal);
         Assert.Contains("🗑️  delete", InfoPane.ButtonRowMarkup(["🗑️ delete"], new HashSet<int>()), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A bare <c>/advisor</c>'s columns as the transcript draws them, its blank after ✏️ added to the laid-out line (2026-12-16, the Mac pass:
+    /// that row's later columns sat a cell right), the marked role the widest or not; the pane's columns are measured as before.
+    /// </summary>
+    [Theory]
+    [InlineData("✏️ editor", "reviewer")]
+    [InlineData("✏️ editor in chief", "reviewer")]
+    [InlineData("✏️ editor", "🧙 wizard")]
+    public void AdvisorList_KeepsItsColumns_OnceTheTranscriptSpacesIt(string marked, string other)
+    {
+        (AdvisorEntry, AdvisorServerFacts?, bool)[] lines =
+        [
+            (new AdvisorEntry("sage", marked), new AdvisorServerFacts("http", "m"), true),
+            (new AdvisorEntry("plain", other), new AdvisorServerFacts("http", "m"), true),
+        ];
+        var drawn = AdvisorText.ListLines(lines, printed: true).Select(TextCells.Spaced).ToList();
+        Assert.Contains("✏️  editor", drawn[0], StringComparison.Ordinal);
+        Assert.Single(drawn.Select(l => TextCells.Width(l[..l.IndexOf(" · ", StringComparison.Ordinal)])).Distinct());
+
+        TextCells.NarrowSelectorSequences = false;   // Windows: the two are one
+        Assert.Equal(AdvisorText.ListLines(lines), AdvisorText.ListLines(lines, printed: true));
     }
 
     /// <summary>The capability marks fill their columns whichever a model has.</summary>

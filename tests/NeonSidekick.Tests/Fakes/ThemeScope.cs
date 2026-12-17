@@ -14,6 +14,7 @@ public sealed class ThemeScope : IDisposable
     {
         Theme.Use(ShippedThemes.Synthwave);
         Theme.UseRuleGradient(true);   // the app's default (2026-11-01, Gradient rules)
+        Theme.Indexed = false;   // the true-color slabs (2026-12-16)
         Theme.UseThemedBackground(true);   // and Themed background's (2026-11-17)
     }
 
@@ -21,6 +22,7 @@ public sealed class ThemeScope : IDisposable
     {
         Theme.Use(ShippedThemes.Synthwave);
         Theme.UseRuleGradient(true);
+        Theme.Indexed = false;
         Theme.UseThemedBackground(true);
     }
 }

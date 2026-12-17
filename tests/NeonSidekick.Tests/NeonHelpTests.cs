@@ -225,6 +225,8 @@ public class NeonHelpTests
         Assert.Equal("/mcp › Options › MCP servers enabled", HelpLocation.Of(SettingsField.McpServers).Path);
         Assert.Equal("10", HelpLocation.Default(SettingsField.CameraWatchSeconds));   // the unit is the label's, (s)
         Assert.Equal(HelpText.WorkingDirectoryDefault, HelpLocation.Default(SettingsField.WorkingDirectory));
+        Assert.Equal(OperatingSystem.IsWindows() ? @"(the profile's files folder: <home>\profiles\<profile>\files)" : "(the profile's files folder: <home>/profiles/<profile>/files)",
+            HelpText.WorkingDirectoryDefault);   // the machine's own separators (2026-12-16)
     }
 
     // ── The answers ──────────────────────────────────────────────────────────

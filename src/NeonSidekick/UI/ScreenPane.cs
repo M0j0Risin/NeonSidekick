@@ -6198,6 +6198,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// wide (<paramref name="narrow"/>, <see cref="TextCells.NarrowSelectorSequences"/>): Terminal.app moves one cell for
     /// <c>⚙️</c> but paints the picture two wide, over the blank after it (2026-10-06, the user's report: the right half of the
     /// gear and the tools opened /settings as a blank does), so such a glyph also takes a click on the blank cell it covers.
+    /// The strip's last glyph too (2026-12-16, the user's report: the Status bar's 🕶️, alone there, answered on its left half only).
     /// </summary>
     private static bool TryStripGlyphAt(string strip, int x, bool narrow, out string glyph, out int column)
     {
@@ -6215,7 +6216,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 selected = true;
             }
 
-            int reach = narrow && selected && width == 1 && i + length < strip.Length && strip[i + length] == ' ' ? 2 : width;
+            int reach = narrow && selected && width == 1 && (i + length >= strip.Length || strip[i + length] == ' ') ? 2 : width;
             if (x < column + reach && !string.IsNullOrWhiteSpace(strip.AsSpan(i, length).ToString()))
             {
                 glyph = strip.Substring(i, length);
