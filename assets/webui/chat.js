@@ -2224,7 +2224,7 @@ function paintAction() {
   promptsActionNow.replaceWith(fresh);
   promptsActionNow = fresh;
   fresh.classList.toggle('hidden', sheetTab === 'queue');
-  if (sheetTab === 'queue') return;
+  if (sheetTab === 'queue') { fitSheetBar(); return; }
   if (sheetTab === 'history') {
     Neon.armTwice(fresh, on => {
       fresh.classList.toggle('armed', on);
@@ -2234,6 +2234,7 @@ function paintAction() {
     actionLabel(fresh, words.saveDraft || '⇪ from draft');
     fresh.addEventListener('click', saveDraftToSheet);
   }
+  fitSheetBar();
 }
 
 // The action's label as its glyph and its words, so a narrow phone shows the glyph alone (the whole label kept for a screen reader).
@@ -2244,7 +2245,26 @@ function actionLabel(button, text) {
   button.classList.toggle('has-glyph', !!glyph);
   button.setAttribute('aria-label', text);
   button.title = text;
+  fitSheetBar();
 }
+
+// The bar's words as far as they fit (2026-12-17, the Mac pass: from 425 px, where app.css's fixed line shows the words, the four tabs ran
+// under ⇪ from draft up to 560 px and under ✕ up to 445 px, in Safari and Chrome alike, the strip spilling over without a scroll). Measured, so
+// a phone's own font decides: every word first; if the bar or the tab strip overflows, the action's word goes (its glyph and aria-label stay),
+// then the tabs' words. Again at each resize (the observer below), each action label and each tab; a hidden sheet waits for its first size.
+const promptsBar = promptsEl.querySelector('.sheet-bar');
+const promptsStrip = promptsEl.querySelector('.sheet-tabs');
+
+function fitSheetBar() {
+  if (!promptsBar.clientWidth) return;
+  const over = () => promptsBar.scrollWidth > promptsBar.clientWidth + 1 || promptsStrip.scrollWidth > promptsStrip.clientWidth + 1;
+  promptsBar.classList.remove('tight-action', 'tight-tabs');
+  if (!over()) return;
+  promptsBar.classList.add('tight-action');
+  if (over()) promptsBar.classList.add('tight-tabs');
+}
+
+if ('ResizeObserver' in window) new ResizeObserver(fitSheetBar).observe(promptsBar);
 
 async function readSheet(tab) {
   if (tab === 'queue') {

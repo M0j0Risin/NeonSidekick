@@ -558,6 +558,11 @@ footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-dir
   .manage-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .manage-choices .manage-choice-label { grid-column: 1 / -1; margin-right: 0; }
 }
+/* The ⏳ sheet's bar where its words don't fit (fitSheetBar in chat.js, 2026-12-17): the action's word goes first, then the tabs'. The
+   420 px line below stays for a first paint and a browser with no ResizeObserver. */
+.sheet-bar.tight-action .sheet-action.has-glyph .tab-word, .sheet-bar.tight-tabs .sheet-tab .tab-word { display: none; }
+.sheet-bar.tight-action .sheet-action .tab-glyph:not(:empty), .sheet-bar.tight-tabs .sheet-tab .tab-glyph:not(:empty) { margin-right: 0; }
+.strip-bar.sheet-bar.tight-tabs .sheet-tab { padding: 2px 8px; }
 @media (max-width: 420px) {
   .sheet-tab .tab-word, .sheet-action.has-glyph .tab-word { display: none; }
   .sheet-bar .tab-glyph:not(:empty) { margin-right: 0; }

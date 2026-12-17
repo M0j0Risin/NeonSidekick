@@ -250,28 +250,46 @@ public sealed partial class WebUiPageTests
     }
 
     /// <summary>
-    /// Just over the line where the tabs' words hide (2026-11-21: four tabs since Queue joined): the bar fits with the words showing, on Prompts
-    /// with ⇪ save draft beside them and on Queue without it.
+    /// No width puts one of the bar's buttons under another (2026-12-17, the Mac pass: from 425 px, where app.css's fixed line showed the
+    /// words, the four tabs ran under ⇪ from draft up to 560 px and under ✕ up to 445 px, while the old test, reading only the bar's and each
+    /// tab's own scroll widths, passed; the strip spilled over without scrolling). On each tab: no visible button's box starts before the one
+    /// left of it ends, nothing scrolls, and each word left showing is whole. A wide screen keeps every word.
     /// </summary>
     [WindowsTheory]
+    [InlineData(425)]
     [InlineData(430)]
+    [InlineData(445)]
+    [InlineData(480)]
     [InlineData(520)]
-    public async Task JustOverTheNarrowLine_TheSheetsBarFits_WithTheWords(int width)
+    [InlineData(560)]
+    [InlineData(580)]
+    [InlineData(900)]
+    public async Task AtAnyWidth_TheSheetsBar_PutsNoButtonUnderAnother(int width)
     {
         if (await PromptsPageAsync(width: width, prompts: ["one"]) is not { } page)
         {
             return;
         }
 
-        const string Fits = "(() => { const bar = document.querySelector('#prompts .sheet-bar'); const close = document.getElementById('prompts-close').getBoundingClientRect();"
-            + " return document.documentElement.scrollWidth <= innerWidth && bar.scrollWidth <= bar.clientWidth && close.right <= innerWidth"
-            + " && [...document.querySelectorAll('#prompts .sheet-tab')].every(t => t.scrollWidth <= t.clientWidth + 1); })()";
+        const string Clear = "(() => { const bar = document.querySelector('#prompts .sheet-bar'); const strip = bar.querySelector('.sheet-tabs');"
+            + " const shown = [...bar.querySelectorAll('button')].filter(b => b.offsetParent !== null).map(b => b.getBoundingClientRect());"
+            + " return shown.every((r, i) => i === 0 || r.left >= shown[i - 1].right - 0.5)"
+            + " && bar.scrollWidth <= bar.clientWidth + 1 && strip.scrollWidth <= strip.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth"
+            + " && [...bar.querySelectorAll('button')].every(b => b.scrollWidth <= b.clientWidth + 1); })()";
+        const string Words = "[...document.querySelectorAll('#prompts .sheet-bar .tab-word')].filter(w => w.textContent).every(w => getComputedStyle(w).display !== 'none')";
         await OpenSheetAsync(page);
-        Assert.Equal("inline", await page.TextAsync("getComputedStyle(document.querySelector('#prompts .sheet-tab .tab-word')).display"));   // the words show
-        Assert.True((await page.EvalAsync(Fits)).GetBoolean(), "on Prompts, ⇪ showing");
-        await ClickTabAsync(page, "queue");
-        await page.WaitAsync("document.querySelector('#prompts .sheet-tab.on').dataset.tab === 'queue'", "on Queue");
-        Assert.True((await page.EvalAsync(Fits)).GetBoolean(), "on Queue");
+        foreach (string tab in (string[])["prompts", "queue", "history", "memory"])
+        {
+            await ClickTabAsync(page, tab);
+            await page.WaitAsync("document.querySelector('#prompts .sheet-tab.on').dataset.tab === '" + tab + "'", "on " + tab);
+            await page.WaitAsync(Clear, "no button under another on " + tab + " at " + width + " px", seconds: 5,
+                show: "[...document.querySelectorAll('#prompts .sheet-bar button')].filter(b => b.offsetParent !== null).map(b => (b.id || b.dataset.tab) + ' '"
+                    + " + Math.round(b.getBoundingClientRect().left) + '-' + Math.round(b.getBoundingClientRect().right)).join(', ')");
+            if (width >= 900)
+            {
+                Assert.True((await page.EvalAsync(Words)).GetBoolean(), "every word on " + tab);
+            }
+        }
     }
 
     // ── ↑/↓ ──
