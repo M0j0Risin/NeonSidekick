@@ -740,7 +740,7 @@ own fetch. No Mac difference expected: the picture viewer (AppKit) opens it, or 
   `HomeBarTests.Shows_*` and the `ChatScreenTests.HaCamera_*`/`MidTurn_HaCamera_*` among them.
 - [ ] Hand check: `/ha camera <a camera off the bar>` writes "fetching a still…", then opens the still in the picture viewer; over SSH it
   draws it in the transcript instead.
-- [ ] Hand check: Tab after `/ha camera ` lists the chips' aliases first, then the cameras.
+- [x] Hand check: Tab after `/ha camera ` lists the chips' aliases first, then the cameras.
 
 ## video-files (2026-11-12, plan yes-draft-the-plan-purrfect-beaver)
 
