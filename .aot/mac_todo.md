@@ -30,11 +30,11 @@ into the llama.cpp b13146 section. Add each new branch's "prove on a Mac" sectio
 Ctrl+Alt+Q runs `/queue send` (Ctrl+Option+Q, ESC DC1, with Option as Meta; raw mode has IXON off). `/code audit`, `/code init`,
 `/comfy imagine`, `/clear history` and `/clear pictures` replace the old words. *Chat › Input ghost*. No Mac-specific code.
 - [x] pwsh ./build.ps1 -TestOnly passes on the Mac.
-- [ ] In iTerm2 and Terminal.app, a message queued under a reply, then Ctrl+Option+Q: it goes when the reply ends. Queue another, send it
+- [x] In iTerm2 and Terminal.app, a message queued under a reply, then Ctrl+Option+Q: it goes when the reply ends. Queue another, send it
   the same way, then `/queue clear` before the reply ends: it is dropped, not sent.
 - [x] `/clear pictures` in a scratch home with a picture in each picture folder and one favorite: one question, the pictures go to the
   Trash, the favorite and `splash` stay.
-- [ ] *Chat › Input ghost* off: the empty input row is clean in both terminals; on again, the dim ghost text is back.
+- [x] *Chat › Input ghost* off: the empty input row is clean in both terminals; on again, the dim ghost text is back.
 
 ## the 2026-12-13 batches: /code, /comfy doctor, fixed picture folders, command_editor (3135cec9, 2b13ccb0, 1f78857d, on shell-sandboxing)
 
@@ -167,7 +167,7 @@ Built on Windows from the Mac's own primitives (`Viewer/MacBrowserWindow.Drive.c
 - [x] `/private` with *Private deletes* `ask`: ask the model to write a scratch file and then `delete` it. The card says "Trash" on its second row,
   and its hint reads `d / t / n`. Each answer: Delete for good (nothing in the Trash), Trash (the file is in the Trash), Don't delete (the file stays).
 - [x] With `delete`: going private prints "The model's deletes here are for good: nothing goes to the Trash.", and a delete asks nothing.
-- [ ] While private, 🕶️ leads the status bar's Status icons and the cells after it line up in Terminal.app (an emoji with U+FE0F); a
+- [x] While private, 🕶️ leads the status bar's Status icons and the cells after it line up in Terminal.app (an emoji with U+FE0F); a
   double-click on it asks and clears. The upper rule shows no 🕶️.
 
 ## shell doctor columns, readfolders, path mark (2026-12-03, plan we-re-going-to-start-reactive-taco, on shell-sandboxing)
@@ -177,7 +177,7 @@ Built on Windows from the Mac's own primitives (`Viewer/MacBrowserWindow.Drive.c
 - [x] The loopback row shows `127.0.0.1:<port>` with `connect no` (green ✓); the outside write row shows your user folder with `write no`.
 - [x] `/shell readfolders` and `/shell readfolders /x` each say "Shell isolation read folders aren't used here…" (a notice, never "needs
   Windows"); `/shell ` completion doesn't offer `readfolders`; headless says the same as a `[notice]`.
-- [ ] The toolbar and hint row show 🫧 (isolation on) or 🦋 (off) after the working directory, none with Shell policy off; a double-click on
+- [x] The toolbar and hint row show 🫧 (isolation on) or 🦋 (off) after the working directory, none with Shell policy off; a double-click on
   it lands on Shell isolation's row. In Terminal.app and iTerm2 the icon takes two cells (the path's end doesn't overlap it).
 
 ## review fixes since 8f0a7ddb (2026-12-03, on shell-sandboxing)
@@ -251,7 +251,7 @@ No job limits, watch or admin drop on a Mac; the watch's and the read folders' r
 - [x] While private with a pasted picture, `/private off` shows Stay private / End, keep them / End, delete them, and the caption says
       "the Trash". Esc stays private; `d` then Enter deletes it, not to the Trash.
 - [x] `/clear` while private keeps 🕶️ on the upper rule, and the same picture question shows Cancel / Clear, keep them / Clear, delete them.
-- [ ] A fresh profile in iTerm2 and Terminal.app: the performance bar shows CPU, RAM, GPU, GMEM and CTX (TOKS and TTFT too since 906496a9). During a reply the Status bar's
+- [x] A fresh profile in iTerm2 and Terminal.app: the performance bar shows CPU, RAM, GPU, GMEM and CTX (TOKS and TTFT too since 906496a9). During a reply the Status bar's
       usage and CTX tick with `~`.
 
 ## usage-bench-timers follow-up (2026-11-30, plan fluttering-stirring-marshmallow)
@@ -270,7 +270,7 @@ Ctrl+Z and Ctrl+Y undo and redo on the input line (word steps; `UI/LineUndo`), `
 viewer's Show in the thumbnails. Mac code: `VtInputParser` (SUB/EM, ESC ENQ/ESC BS, unchanged), `MacPictureWindow.RunCommand`.
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
-- [ ] In Terminal and iTerm2, Ctrl+Z and Ctrl+Y undo and redo on the line, idle and under a reply; Cmd+Z does nothing to it.
+- [x] In Terminal and iTerm2, Ctrl+Z and Ctrl+Y undo and redo on the line, idle and under a reply; Cmd+Z does nothing to it.
 - [ ] With Option as Meta, Ctrl+Option+E opens `/sessions` and Ctrl+Option+H opens `/theme`; without it, both type.
 - [x] `/keycheck` lists Ctrl+Option+E and H free.
 - [x] `/ask off` under a reply stops its next question.
@@ -299,7 +299,7 @@ skills and commands converted or cloned.
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
 - [x] `/usage bench`: ⌫ (Backspace) on a grid row asks to delete its runs, and with a find typed it trims the find.
-- [ ] fn+Shift+⌫ in Terminal and in iTerm2 asks to delete every saved run (some terminals send a plain Delete for it; the 🗑 delete all button covers that).
+- [x] fn+Shift+⌫ in Terminal and in iTerm2 asks to delete every saved run (some terminals send a plain Delete for it; the 🗑 delete all button covers that).
 
 ## connection-managers (2026-11-27, plan unified-toasting-nebula)
 
@@ -387,12 +387,12 @@ approval, Connect a model, MIDI, sampling), labeled pane headings and aligned co
 picker, rendered markdown on the trust View and `/code init`'s View, six labeled groups on `/help` › Keys, and a tidier `/theme edit`.
 
 - [x] `RuledRowsTests`, `SkillViewTests`, `ThemeEditBandTests`, `MidiBindingsTests.TheBindingsTab_*` and `KeyCheckTests.KeySections_*` pass (in the suite run).
-- [ ] By hand in iTerm2 and Terminal.app: the rules and headings draw full width, and the ⚙️/🛠️ headings on `/settings changed` keep their space.
+- [x] By hand in iTerm2 and Terminal.app: the rules and headings draw full width, and the ⚙️/🛠️ headings on `/settings changed` keep their space.
 - [x] By hand: `/help` › Keys puts the Mac's extra rows (Option+Delete, Ctrl+V / Alt+V, Option+Up / Down, Option+Left / Right, Ctrl+],
   Ctrl+D, Ctrl+Alt+A) under the right headings.
 - [x] By hand: `/profile` then `+` reaches **+ Add a profile…**; a name, then Copy, makes it and switches.
 - [x] By hand: a project skill's trust View opens rendered (headings, code blocks), and Tab shows the exact source.
-- [ ] By hand in iTerm2 and Terminal.app: `/theme edit` on a copy of a built-in: the ⚠ mark column lines up, and the band's glyphs keep their two spaces.
+- [x] By hand in iTerm2 and Terminal.app: `/theme edit` on a copy of a built-in: the ⚠ mark column lines up, and the band's glyphs keep their two spaces.
 
 ## shell-session-allows (2026-11-23, plan structured-questing-iverson)
 
@@ -405,7 +405,7 @@ the list's buttons read `🚫 off · 🔒 ask · 🚀 yolo`.
 - [x] By hand in iTerm2 or Terminal.app: allow a command for the session, open `/tools shell allowed`; it shows under This session, and
   Enter forgets it after a yes. A `/profile` switch empties the group.
 - [ ] By hand: a double-click on the toolbar's 🐚 opens the policy picker with no buttons on its title row.
-- [ ] Glyph widths in both iTerm2 and Terminal.app: the toolbar's 🚀 under yolo, the list's `🚫 off · 🔒 ask · 🚀 yolo` buttons and the lower rule's
+- [x] Glyph widths in both iTerm2 and Terminal.app: the toolbar's 🚀 under yolo, the list's `🚫 off · 🔒 ask · 🚀 yolo` buttons and the lower rule's
   process count `⚡1` (a double-click on it opens `/process`), with
   no overlap or stray gap.
 
@@ -436,7 +436,7 @@ folder and drafts its `NEON.md` on a Write / View / Revise / Cancel pane.
   (`CaseRule` on a case-insensitive volume).
 - [x] By hand: edit a trusted `SKILL.md`, then send a message: the "changed since you trusted them" notice, and Enter on the folder shows
   the diff.
-- [ ] By hand: `/code init` (`/project-init` until ce6dae73) in iTerm2 and Terminal.app on a small repo: the survey's spinner, View, Revise once, then Write; `/sysprompt`
+- [x] By hand: `/code init` (`/project-init` until ce6dae73) in iTerm2 and Terminal.app on a small repo: the survey's spinner, View, Revise once, then Write; `/sysprompt`
   shows the notes; `/undo` moves the file to the Trash.
 - [x] By hand: `/skills` › a profile skill › `project` in a scratch repo: the row and the question read `.agents/skills`; the skill lands
   there, trusted and offered. Then Enter on it on the project tab › `delete` › Yes: it's in the Trash, the folder's other skills still
@@ -449,10 +449,10 @@ Settings › Advisor list › an advisor gains Change the model and Change the r
 (2026-11-23), each line ending its model on the reasoning disc.
 
 - [x] `pwsh ./build.ps1 -TestOnly` green.
-- [ ] By hand: `/advisor list` in iTerm2 and Terminal.app opens the list, and one Esc closes the pane (a lone Esc goes through
+- [x] By hand: `/advisor list` in iTerm2 and Terminal.app opens the list, and one Esc closes the pane (a lone Esc goes through
   `VtInputParser`'s timing on a Mac).
 - [ ] By hand: Change the model on a Metal embedded advisor lists the installed models, and on a Claude Code advisor lists its aliases.
-- [ ] By hand: the Advisor list and the bare `/advisor` line up in iTerm2 and Terminal.app with a role holding an emoji (`TextCells` is
+- [x] By hand: the Advisor list and the bare `/advisor` line up in iTerm2 and Terminal.app with a role holding an emoji (`TextCells` is
   tuned for Windows Terminal, so the cell count is the question).
 - Note: no Docker runs on a Mac, so a Docker advisor shows its saved model (or `default model`), never a running container's.
 
@@ -502,11 +502,11 @@ The ctx-reset review's fixes, over d6ae573b (which had no section of its own, so
 name the server kept, and the Web UI sheet's open, tab switches, failed reads and focus.
 
 - [x] `pwsh ./build.ps1 -TestOnly` green (the perf, menu and string tests are portable; WebUiPageTests run on Windows only).
-- [ ] In iTerm2 and Terminal.app, CTX on the performance bar shows – before a connect and the share after a reply, past 100% when the
+- [x] In iTerm2 and Terminal.app, CTX on the performance bar shows – before a connect and the share after a reply, past 100% when the
   server trims.
 - [ ] `/tools shell allowed`: o/a/y set the policy, the lit press does nothing (it warns under `NEONSIDEKICK_COMMAND_POLICY`), and
   Shift+letter starts a filter; Caps Lock filters on a Unix terminal.
-- [ ] The Web UI's sheet in Safari and Chrome on the Mac: opens on ⏳ Queue, the mode radios line up in columns (subgrid, Safari 16+),
+- [x] The Web UI's sheet in Safari and Chrome on the Mac: opens on ⏳ Queue, the mode radios line up in columns (subgrid, Safari 16+),
   and at 430–520 px each label sits over its buttons with every word whole.
 
 ## reset-keeps-docker (2026-11-21, plan snug-hugging-lake; merged to main)
@@ -524,7 +524,7 @@ Nine items: the GPU note over the embedded legend, `/remember` folded into `/mem
 PowerShell showing every editable color, and → edit / Del delete in the `/theme` list.
 
 - [x] `pwsh ./build.ps1 -TestOnly` green.
-- [ ] In iTerm2 and Terminal.app, the `/theme` list's → opens the editor on the highlighted theme (a built-in asks for its copy), and
+- [x] In iTerm2 and Terminal.app, the `/theme` list's → opens the editor on the highlighted theme (a built-in asks for its copy), and
   Del (fn+Backspace on a laptop) on a custom theme asks and sends it to the Trash; on a built-in it says why (#9).
 - [x] The preview shows the PowerShell block's `$variables` in tint and the ghost text row in the editor's card (#8).
 - [x] `/memory remember x` saves; the 💾 pane's `r` opens its input row (#2, #3).
@@ -544,7 +544,7 @@ on black, the Sessions tab's whole titles, and `/theme delete <name>`.
   under them, and `🚫` lines up with the other marks (#2).
 - [x] `/theme export synthwave test-del`, then `/theme delete test-del` and yes: the file lands in the Trash and the question and
   done line say "Trash" (#9).
-- [ ] With *Web UI profile theme* off, the Web UI in Safari is on black with neutral grey panels, the picture overlay and sheets
+- [x] With *Web UI profile theme* off, the Web UI in Safari is on black with neutral grey panels, the picture overlay and sheets
   too (#7).
 
 ## mcp-ask-picker (2026-11-20, plan idempotent-mixing-ripple; merged to main)
@@ -594,13 +594,13 @@ the windows' chrome and the terminal's colors go through the existing per-OS lay
 - [ ] The AD compare over managed Kerberos against `samba_ad_dev` (`/ad memberof <a> compare:<b>`, and `nested`).
 - [x] The render tools with Chrome or Edge in `/Applications`: a Mermaid flowchart, a chart from a CSV, a collage of a pictures folder;
   `PictureRenderTests` run (not skipped) and the `render:png` smoke check passes on the published app.
-- [ ] A daylight theme (`/theme paper`) and a dark one (`/theme synthwave`) in Terminal.app and iTerm2 with *Themed background* on: the
+- [x] A daylight theme (`/theme paper`) and a dark one (`/theme synthwave`) in Terminal.app and iTerm2 with *Themed background* on: the
   text and cursor colors (OSC 10/12) taken or ignored, readable either way (#158 sends them for a dark theme too); the AppKit windows'
   title bars light on paper and dark on synthwave.
 - [x] The log window (`/log`) on `/theme paper`: its scroller knob is dark on the light ground (#79, `MacLineWindow`).
 - [x] `net_http` to a site with a bad certificate (`https://expired.badssl.com/`): the hop says the certificate isn't trusted and names
   the failure, as `/net tls` does (#63's validation callback on the Mac's TLS).
-- [ ] `/theme edit` on a copy: the pane's arrows (Shift for ×5) and the picker's bars draw and step in Terminal.app.
+- [x] `/theme edit` on a copy: the pane's arrows (Shift for ×5) and the picker's bars draw and step in Terminal.app.
 
 ## webui-phone-embedded (2026-11-16, plan lucid-roaming-lantern; merged to main)
 
@@ -613,13 +613,13 @@ and reloads it at the next message. Expected the same on a Mac, except that the 
   `SettingsMenuTests.EmbeddedFit`, `EmbeddedModelFilterTests`, `UseTrackerTests`, `EmbeddedIdleUnloadTests`, `LlmSessionIdleUnloadTests`,
   `ChatScreenTests.EmbeddedIdle`, the `WebUiHostTests`/`WebUiPageTests`/`WebUiTests` `Attach`, `Files`, `Queue` and `Sessions` parts and
   `ChatScreenTests.WebAttach`/`WebFiles`/`WebQueue`/`WebSessions` among them.
-- [ ] Hand check: an iPhone's HEIC photo sent with 📎 decodes on the Mac with no refusal (ImageIO reads HEIC; Windows needs an extension).
+- [x] Hand check: an iPhone's HEIC photo sent with 📎 decodes on the Mac with no refusal (ImageIO reads HEIC; Windows needs an extension).
 - [x] The catalog's marks read the Metal working set: the legend's "N GB" is the `--smoke` line's "working set" figure (10,922 MiB on the
   16 GB M4, so "11 GB"), not a share of the RAM worked out by hand.
 - [ ] Hand check: *Embedded idle unload (min)* at 1 on the Metal llama-server: after a minute idle, "🦙 Unloaded … after 1 min idle"
   and 💤 on the Status bar; the next message reloads it under 🦙, and the server's stdin guard closes as at any stop (no orphan
   `llama-server` in Activity Monitor).
-- [ ] Review fixes (2026-11-16, plan kind-plotting-charm, #65): a phone HEIC whose `ftyp` brand is `hevc` or `heis` (not `heic`/`mif1`)
+- [x] Review fixes (2026-11-16, plan kind-plotting-charm, #65): a phone HEIC whose `ftyp` brand is `hevc` or `heis` (not `heic`/`mif1`)
   attaches with 📎 and decodes through ImageIO with no refusal (`ImageIOFormats.HeifBrands` is the one list now; no other Mac change).
 
 ## web-tools (2026-11-15, plan sorted-gliding-sedgewick; merged to main)
@@ -638,7 +638,7 @@ whose fourth field is a UUID, or whose agent is `NeonSidekick` (`MarkOfTheWeb.Is
 - [ ] **The fence follows the mark:** with the file tools on, ask the model to `read_pdf` a Safari-downloaded PDF and then a PDF of your
   own; `--log` (or `/sessions export`) shows the first answer's text inside `⟪ ⟫` with the note last, the second bare. The same with a
   downloaded `.docx` through `read_office`.
-- [ ] **The sources line's links** in Terminal.app and iTerm2: a turn that runs `web_fetch` ends with `📚 Title (host)`; Option+click (or
+- [x] **The sources line's links** in Terminal.app and iTerm2: a turn that runs `web_fetch` ends with `📚 Title (host)`; Option+click (or
   Shift+click) on the title opens the page; a page with no title shows its host alone.
 - [x] **The export:** `/sessions export` of that session lists the turn's sources as links in the Markdown and in the HTML.
 
@@ -684,7 +684,7 @@ The fixes from the review of v0.5.7..b3ce2e98. Most are portable and covered by 
   video's queued commands reaching it.
 - [x] Open item, not fixed (C1): the Mac video window carries no level between plays (`SoundOf` has no caller there). Does a new play
   keep the last volume and mute? Write down what it does.
-- [ ] Safari on an iPhone (B1, B2, C3): Cancel at the microphone prompt, then Allow: the mic indicator goes off. Two tabs: 🔊 off in one
+- [x] Safari on an iPhone (B1, B2, C3): Cancel at the microphone prompt, then Allow: the mic indicator goes off. Two tabs: 🔊 off in one
   turns it off in the other. The Video tab: a file replacing one still autoplaying shows no tap hint for the new one.
 
 ## webui-botchat-resume (2026-11-14, plan dapper-crunching-yao)
@@ -694,7 +694,7 @@ history). No Mac difference expected: it is the page and the screen's queue.
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `WebUiTests.*BotResume*`/`*Chord*`, `WebUiHostTests.*BotResume*`,
   `ChatScreenTests.*Resume*FromThePage*` among them.
-- [ ] Hand check (an iPhone): `/botchat` from the page, ⏭️ until it stops; 👥 shows with the Mac's 👥, a tap carries the chat on with no
+- [x] Hand check (an iPhone): `/botchat` from the page, ⏭️ until it stops; 👥 shows with the Mac's 👥, a tap carries the chat on with no
   `/botchat --resume` row, the Mac flashes "📱 resumed the botchat", and the voices play on the phone under 🔊.
 
 ## webui-voice (2026-11-13, plan proud-cuddling-sifakis)
@@ -706,10 +706,10 @@ expected: the voice models and the synthesizer are the same, and the page runs i
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `WebAudioCaptureTests`, `WebAudioPlaybackTests`, `WebEventHubTests`,
   `WebUiHostTests.*Voice*`/`*Clip*`, `VoiceSessionTests`, `SpeechSessionTests` and the `ChatScreenTests` voice ones (`APhoneListen_*`,
   `APagesLine_*`, `APcLine_*`, `ABotChatFromThePage_Speaks*`) among them.
-- [ ] Hand check (*Web UI voice* on, the HTTPS address, an iPhone): 🎤 listens and its message is answered; with 🔊 on the reply plays on
+- [x] Hand check (*Web UI voice* on, the HTTPS address, an iPhone): 🎤 listens and its message is answered; with 🔊 on the reply plays on
   the phone (from the loudspeaker), never on the Mac; with 🔊 off it's silent.
-- [ ] Hand check: the Mac's push-to-talk is refused while the phone listens, and a reply typed at the Mac speaks at the Mac under *TTS output*.
-- [ ] Hand check: `/botchat` of two profiles from the phone, each heard in its own voice on the phone.
+- [x] Hand check: the Mac's push-to-talk is refused while the phone listens, and a reply typed at the Mac speaks at the Mac under *TTS output*.
+- [x] Hand check: `/botchat` of two profiles from the phone, each heard in its own voice on the phone.
 
 ## settings-transfer (2026-11-13, plan parsed-yawning-papert)
 
@@ -749,10 +749,10 @@ UI's YouTube tab (macOS 14+, the tab's own floor).
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `VideoFilesTests`, `MediaFileServerTests`, `WebVideoPlayerTests` and
   `WebUiHostTests.AVideoFile_*`/`OverFunnel_*` among them.
-- [ ] `WebUiYouTubePageTests.AFile_*`, `AFileGone_*` and `AReload_OffersTheFile_*` in Chrome (they skip without Edge on Windows only).
+- [x] `WebUiYouTubePageTests.AFile_*`, `AFileGone_*` and `AReload_OffersTheFile_*` in Chrome (they skip without Edge on Windows only).
 - [x] Hand check: `/view clip.mp4` and `/video clip.mp4` open QuickTime Player, the answer starting "The video window can't play it
   (the video window here doesn't play files)…"; `/video status` says it went to its default app, and `/video pause` says the app can't control it.
-- [ ] Hand check: *Video files play in* `webui-window`, *Web UI YouTube controls* on, *Web UI reach* `lan`: `/video clip.mp4` plays on an
+- [x] Hand check: *Video files play in* `webui-window`, *Web UI YouTube controls* on, *Web UI reach* `lan`: `/video clip.mp4` plays on an
   iPhone's YouTube tab (Safari), seeks, pauses for a minute and plays on; a reload offers Resume.
 - [x] `/tools` shows Files › Video (*Video tools*, *Video files play in*).
 - [ ] Later, the spike: `file.html` loaded with `loadFileURL:allowingReadAccessToURL:` (`MacBrowserKit.LoadFile`'s pattern), with
@@ -766,11 +766,11 @@ color, and the status row's ⏭️ does what Esc does at the PC through the key 
 Mac-specific code: the watcher is portable (under `UnixConsoleInput`).
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `KeySourceTests.PressCancel_*` among them (the no-keyboard case too).
-- [ ] `WebUiPageTests.Chat_ASpeakerLine_*`, `Chat_TheSkip_*` and `Chat_ATapOnTheSkip_*` in Chrome.
+- [x] `WebUiPageTests.Chat_ASpeakerLine_*`, `Chat_TheSkip_*` and `Chat_ATapOnTheSkip_*` in Chrome.
 - [ ] Hand check: with *Web UI commands* on and *Web UI reach* `lan`, start `/botchat` from Safari on an iPhone. The speakers are colored,
   pictures show, a typed line joins the chat; ⏭️ steps through the ladder (voice, bot, chat) with TTS on; Stop ends it; `/botchat --resume`
   from the phone carries on.
-- [ ] The status row at the phone's width with ⏭️ and the spinner's label: no sideways scroll, ⏭️ drawn as an emoji.
+- [x] The status row at the phone's width with ⏭️ and the spinner's label: no sideways scroll, ⏭️ drawn as an emoji.
 
 ## llama.cpp b13146 (2026-12-10, Qwen4)
 
