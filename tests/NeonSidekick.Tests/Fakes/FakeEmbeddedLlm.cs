@@ -101,6 +101,9 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     /// <summary>Awaited inside an install after its first label, before it lands: a test holds it open to cancel it.</summary>
     public Func<CancellationToken, Task>? InstallGate { get; set; }
 
+    /// <summary>The label an install reports as its phase, in place of <c>downloading X…</c>: a file's own percent, say (2026-12-17).</summary>
+    public string? InstallLabel { get; set; }
+
     /// <summary>Awaited inside a start, main or extra, before it lands (later on 2026-09-29): the race the links once had.</summary>
     public Func<CancellationToken, Task>? StartGate { get; set; }
 
@@ -260,7 +263,7 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     public async Task<ModelResult> InstallAsync(EmbeddedModel model, AppSettingsData effective, Action<string>? phase, CancellationToken cancellationToken)
     {
         Installs.Add(model.Id);
-        phase?.Invoke("downloading " + model.Display + "…");
+        phase?.Invoke(InstallLabel ?? "downloading " + model.Display + "…");
         if (InstallGate is { } gate)
         {
             await gate(cancellationToken);

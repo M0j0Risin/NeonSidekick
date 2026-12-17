@@ -23,10 +23,12 @@ internal sealed partial class ChatScreen
 {
     /// <summary>
     /// One embedded pick, queued or running. <paramref name="Model"/> null is the llama.cpp runtime alone (a partial resumed), of
-    /// <paramref name="Backend"/> (the partial's own, 2026-12-08, review #44); <paramref name="Serial"/> 0 an install-only resume, which never
-    /// switches; <paramref name="Generation"/> the LLM generation at the pick.
+    /// <paramref name="Backend"/> (the partial's own, 2026-12-08, review #44); <paramref name="Serial"/> 0 an install-only pick (Install only, or
+    /// ▶), which never switches; <paramref name="Generation"/> the LLM generation at the pick. <paramref name="Resumed"/>: ▶'s pick, the only one
+    /// whose start says "resuming" (2026-12-17, the Mac pass: an Install only on a fresh home said "📥 resuming …", serial 0 read as a resume).
     /// </summary>
-    private sealed record EmbeddedPick(string Name, EmbeddedModel? Model, Func<Task>? Installed, long Serial, long Generation, DownloadHandle Row, LlamaBackend? Backend = null);
+    private sealed record EmbeddedPick(string Name, EmbeddedModel? Model, Func<Task>? Installed, long Serial, long Generation, DownloadHandle Row, LlamaBackend? Backend = null,
+        bool Resumed = false);
 
     private readonly object _pickGate = new();
     private readonly List<EmbeddedPick> _embeddedQueue = [];
@@ -178,9 +180,9 @@ internal sealed partial class ChatScreen
     /// hold (2026-12-11, review #33: any pick did, so a new one jumped the held line).
     /// </summary>
     private async Task PickEmbeddedDownloadAsync(IEmbeddedLlm embedded, EmbeddedModel model, Func<Task>? installed, bool installOnly, CancellationToken cancellationToken,
-        bool releasesHold = false)
+        bool releasesHold = false, bool resumed = false)
     {
-        var pick = NewPick(embedded, model, installed, installOnly ? 0 : Interlocked.Increment(ref _embeddedPickSerial));
+        var pick = NewPick(embedded, model, installed, installOnly ? 0 : Interlocked.Increment(ref _embeddedPickSerial)) with { Resumed = resumed };
         _embeddedDownloads++;
         await QueueOrRunAsync(pick, releasesHold).ConfigureAwait(false);
     }
@@ -290,7 +292,7 @@ internal sealed partial class ChatScreen
         }
 
         _downloading = pick.Model;
-        _transcript.Notice(pick.Serial == 0 || pick.Model is null ? DownloadText.Resuming(pick.Name) : BackgroundJobText.DownloadStarted(pick.Model));
+        _transcript.Notice(pick.Resumed || pick.Model is null ? DownloadText.Resuming(pick.Name) : BackgroundJobText.DownloadStarted(pick.Model));
         await _jobs.StartAsync(
             BackgroundJobKind.EmbeddedDownload,
             async (phase, token) =>
@@ -983,7 +985,7 @@ internal sealed partial class ChatScreen
             DownloadRegistry.Current.Remove(entry.Id);
         }
 
-        await PickEmbeddedDownloadAsync(embedded, model, installed: null, installOnly: true, _lifetime, releasesHold: true).ConfigureAwait(false);   // ▶ (review #33)
+        await PickEmbeddedDownloadAsync(embedded, model, installed: null, installOnly: true, _lifetime, releasesHold: true, resumed: true).ConfigureAwait(false);   // ▶ (review #33)
     }
 
     // The test DeletePartial goes by: the bin when File › Delete to Recycle bin is on and there is one (the prompts say so, review #72).

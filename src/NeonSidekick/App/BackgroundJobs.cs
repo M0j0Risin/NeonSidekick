@@ -318,8 +318,18 @@ public sealed partial class BackgroundJobs
             : null;
     }
 
+    /// <summary>
+    /// <paramref name="strip"/> with its last percentage (<c>⠋ 📥 42%</c>) replaced by <paramref name="percent"/>; unchanged with none
+    /// (2026-12-17: the lower rule's 📥 gives the whole install's percent in place of the file's). Pinned.
+    /// </summary>
+    public static string WithPercent(string strip, string percent) =>
+        StripPercentPattern().Replace(strip, percent, 1);
+
     [GeneratedRegex(@"(\d{1,3})%\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex PercentPattern();
+
+    [GeneratedRegex(@"\d{1,3}%(?!.*\d%)", RegexOptions.CultureInvariant)]
+    private static partial Regex StripPercentPattern();
 
     [GeneratedRegex(@"\((\d+) of (\d+)\)\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex CountPattern();

@@ -24,6 +24,18 @@ public partial class ChatScreenTests
         input.Push(Keys.Enter);                           // Install: the pane closes, the screen downloads or queues
     }
 
+    /// <summary>The keys from the input line to the catalog's Install only of its <paramref name="index"/>th model (0-based).</summary>
+    private static void InstallOnlyFromTheCatalog(ScriptedInput input, int index)
+    {
+        PushLine(input, "/settings");
+        input.Push(Enumerable.Repeat(Keys.Right, (int)SettingsTab.Embedded).ToArray());
+        input.Push(Keys.Down, Keys.Enter);                // the catalog, on the first model
+        input.Push(Enumerable.Repeat(Keys.Down, index).ToArray());
+        input.Push(Keys.Enter);                           // its page: Install first, Install only second
+        input.Push(Keys.Down, Keys.Enter);                // Install only: the pane stays, the download starts behind it
+        input.Push(Keys.Escape, Keys.Escape, Keys.Escape);
+    }
+
     /// <summary>An embedded model's <c>/downloads</c> row name: its name and quant.</summary>
     private static string Named(EmbeddedModel model) => DownloadText.ModelName(model.Display, model.Quant);
 
@@ -629,10 +641,124 @@ public partial class ChatScreenTests
             }
         };
 
-        await RunAsync();
+        string output = await RunAsync();
 
         Assert.Equal(0, installsUnderTheReply);
         Assert.Equal([model.Id], embedded.Installs);
+        Assert.Contains(DownloadText.Resuming(Named(model)), output);   // ▶ is a resume, and says so (2026-12-17)
+    }
+
+    /// <summary>
+    /// Install only on a model with nothing on disk says the download started, not "resuming" (2026-12-17, the Mac pass: a fresh home's first
+    /// Install only said "📥 resuming …", since an install-only pick's serial 0 was read as a resume; ▶ alone says it now).
+    /// </summary>
+    [Fact]
+    public async Task Downloads_InstallOnly_SaysTheDownloadStarted_NotResuming()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.EmbeddedLlmServer = true; });
+        UsePane();
+        var input = Scripted();
+        var embedded = UseEmbedded(new FakeEmbeddedLlm());
+        var model = EmbeddedModelCatalog.Models[0];
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0:
+                    step++;
+                    InstallOnlyFromTheCatalog(input, 0);
+                    break;
+                case 1:
+                    if (embedded.Installs.Count > 0 && DownloadRegistry.Current.Snapshot().Any(e => e.Kind == DownloadKind.Model && e.State == DownloadState.Done))
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        string output = await RunAsync();
+
+        Assert.Equal([model.Id], embedded.Installs);
+        Assert.Contains(BackgroundJobText.DownloadStarted(model), output);
+        Assert.DoesNotContain(DownloadText.Resuming(Named(model)), output);
+        Assert.Empty(embedded.Starts);   // install only: no switch
+    }
+
+    /// <summary>
+    /// The lower rule's 📥 reads the whole install's percent, as <c>/downloads</c> does, not the file being fetched (2026-12-17, the Mac pass: the
+    /// rule said 22% of the model's file while the pane said 18% of the install, and would fall back to 0% at the next file). The install's
+    /// phase says 80% of its file; its row has 250 of 1,000 bytes: the rule reads 25%.
+    /// </summary>
+    [Fact]
+    public async Task Downloads_TheDownloadGlyph_ReadsTheWholeInstallsPercent_NotTheFiles()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        UsePane();
+        var input = Scripted();
+        var embedded = UseEmbedded(new FakeEmbeddedLlm());
+        var model = EmbeddedModelCatalog.Models[0];
+        embedded.Download = _ => 1000;
+        embedded.InstallLabel = "downloading " + model.Display + " (4 GB)… 80%";
+        var release = new TaskCompletionSource();
+        var reported = new TaskCompletionSource();
+        bool idle = false;
+        embedded.InstallGate = async ct =>
+        {
+            DownloadRegistry.Parent!.Wrap((IProgress<(long Received, long? Total)>?)null).Report((250, 1000));
+            StepPastTheGrace(() => Volatile.Read(ref idle));      // the job past its grace, the line the user's
+            reported.TrySetResult();
+            await release.Task.WaitAsync(ct);
+        };
+        string whole = BackgroundJobText.DownloadGlyph + " " + DownloadText.Percent(0.25).Trim();
+        string file = BackgroundJobText.DownloadGlyph + " 80%";
+        string? seen = null;
+        int step = 0, tries = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0:
+                    step++;
+                    InstallFromTheCatalog(input, 0);
+                    break;
+                case 1:
+                    Volatile.Write(ref idle, true);
+                    if (!reported.Task.IsCompleted)
+                    {
+                        break;
+                    }
+
+                    if (Output.Contains(whole, StringComparison.Ordinal) || Output.Contains(file, StringComparison.Ordinal) || ++tries > 20)
+                    {
+                        step++;
+                        seen = Output;
+                        release.SetResult();
+                        break;
+                    }
+
+                    _time.Advance(ScreenPane.Tick);
+                    PushLine(input, "/cwd");                   // a line to draw the rule again and read once more
+                    break;
+                case 2:
+                    if (embedded.Starts.Count > 0)
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        await RunAsync();
+
+        Assert.NotNull(seen);
+        Assert.Contains(whole, seen);
+        Assert.DoesNotContain(file, seen);
     }
 
     /// <summary>📥 on the Tool bar (2026-12-08, the user's ask): a double-click opens <c>/downloads</c>.</summary>

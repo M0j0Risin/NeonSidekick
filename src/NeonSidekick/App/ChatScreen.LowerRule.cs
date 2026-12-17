@@ -236,6 +236,9 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// 📥 (2026-12-07, the /downloads plan): any running download of the registry, not the embedded one alone — the embedded job's strip
     /// (<c>⠋ 📥 42%</c>) when it runs, else the largest running one's percent; <c>+n</c> for the others. The update's stays on its own 📦.
+    /// The embedded strip's percent is its pick's row's, the whole install's as <c>/downloads</c> shows it (2026-12-17, the Mac pass: the job's
+    /// label is the file being fetched, so the rule read 22% of the model's file while the pane read 18% of the install, and fell back to 0% at
+    /// each file); a label with no percent (verifying, unpacking) is drawn as it is.
     /// </summary>
     private string DownloadItemText()
     {
@@ -245,11 +248,16 @@ internal sealed partial class ChatScreen
             pickRow = _runningPick?.Row.Id;
         }
 
-        var others = Downloads.DownloadRegistry.Current.Snapshot()
-            .Where(e => e.Active && e.Kind != Downloads.DownloadKind.Update && e.Id != pickRow).ToList();
+        var snapshot = Downloads.DownloadRegistry.Current.Snapshot();
+        var others = snapshot.Where(e => e.Active && e.Kind != Downloads.DownloadKind.Update && e.Id != pickRow).ToList();
         string embedded = _jobs.Strip(static kind => kind == BackgroundJobKind.EmbeddedDownload);
         if (embedded.Length > 0)
         {
+            if (snapshot.FirstOrDefault(e => e.Id == pickRow) is { Fraction: { } whole })
+            {
+                embedded = BackgroundJobs.WithPercent(embedded, Downloads.DownloadText.Percent(whole).Trim());
+            }
+
             return others.Count > 0 ? embedded + " " + Downloads.DownloadText.More(others.Count) : embedded;
         }
 

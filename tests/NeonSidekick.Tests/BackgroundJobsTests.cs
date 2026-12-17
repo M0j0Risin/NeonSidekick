@@ -372,4 +372,16 @@ public sealed class BackgroundJobsTests
 
         Assert.Null(seen);
     }
+
+    /// <summary>
+    /// <see cref="BackgroundJobs.WithPercent"/> puts another percentage in place of a strip's (2026-12-17: the lower rule's 📥 gives the whole
+    /// install's); a strip with none is left as it is.
+    /// </summary>
+    [Fact]
+    public void WithPercent_ReplacesTheStripsPercent_AndLeavesOneWithoutAlone()
+    {
+        Assert.Equal("⠋ 📥 25%", BackgroundJobs.WithPercent("⠋ 📥 80%", "25%"));
+        Assert.Equal("⠋ 📥 7%", BackgroundJobs.WithPercent("⠋ 📥 100%", "7%"));
+        Assert.Equal("⠋ 📥", BackgroundJobs.WithPercent("⠋ 📥", "25%"));
+    }
 }
