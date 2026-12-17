@@ -591,7 +591,7 @@ the windows' chrome and the terminal's colors go through the existing per-OS lay
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
 - [x] `/net http https://example.com` and a redirecting site (`http://github.com`): each hop, the version, the headers.
-- [ ] The AD compare over managed Kerberos against `samba_ad_dev` (`/ad memberof <a> compare:<b>`, and `nested`).
+- [x] The AD compare over managed Kerberos against `samba_ad_dev` (`/ad memberof <a> compare:<b>`, and `nested`).
 - [x] The render tools with Chrome or Edge in `/Applications`: a Mermaid flowchart, a chart from a CSV, a collage of a pictures folder;
   `PictureRenderTests` run (not skipped) and the `render:png` smoke check passes on the published app.
 - [x] A daylight theme (`/theme paper`) and a dark one (`/theme synthwave`) in Terminal.app and iTerm2 with *Themed background* on: the
@@ -722,10 +722,10 @@ zip's `dpapi:` keys are blanked by their prefix without touching the Keychain.
 - [x] Hand check: `/settings export` writes the zip to `~/Downloads` (macOS may ask once to let the terminal reach Downloads).
 - [x] Mac to Mac: a skill with an executable script, exported and imported into a scratch home (`NEONSIDEKICK_HOME`), keeps its execute bit,
   and a `0600` `profile.json` (with a Web UI token, so the import rewrites it) keeps `0600`. `ModeBits_OwnerReadWrite_AndAFixedFileKeepsItsMode` passes.
-- [ ] A Windows zip imported on the Mac (scratch home): *Shell default shell* `cmd` reset to the Mac's but `bash` kept, the API keys blank, no
+- [x] A Windows zip imported on the Mac (scratch home): *Shell default shell* `cmd` reset to the Mac's but `bash` kept, the API keys blank, no
   Keychain item made (`security find-generic-password -s NeonSidekick` unchanged), a `C:\` working folder reset to the profile's `files/`,
   *Image editor* and *Draft editor* blank, and *Shell police*'s forbidden list holding the Mac's own entries, not Windows'.
-- [ ] A Mac zip imported on Windows: the `keychain:` keys blank, a `/Users/…` working folder reset, and a `bash` default shell reset to
+- [x] A Mac zip imported on Windows: the `keychain:` keys blank, a `/Users/…` working folder reset, and a `bash` default shell reset to
   `powershell` (Windows doesn't always have bash).
 
 ## ha-camera-command (2026-11-13, plan buzzing-spinning-nest)
