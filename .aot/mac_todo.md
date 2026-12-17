@@ -679,7 +679,7 @@ The fixes from the review of v0.5.7..b3ce2e98. Most are portable and covered by 
 - [ ] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `MidiBoardTests`, `MidiBindingsTests`, `KeySourceMidiTests`, `VoiceSessionTests`,
   `SpeechSessionTests`, `WebAudioPlaybackTests`, `WebAudioCaptureTests`, `LlmSessionDockerTests`, `SettingsArchiveTests`,
   `WebUiPageTests.Listen` and `WebUiYouTubePageTests.Files` among them.
-- [ ] CoreMIDI's handle is cached now (A7): `--smoke` still passes `midi:coremidi`, and `/midi`'s Devices tab still names each device.
+- [x] CoreMIDI's handle is cached now (A7): `--smoke` still passes `midi:coremidi`, and `/midi`'s Devices tab still names each device.
 - [ ] Two identical devices on the IAC bus (A1, #1): bind the first, then add the second; the first's presses keep their own binding.
   Remove the second: the one left matches whatever its occurrence.
 - [ ] The Mac video window (C5): a file played while a YouTube video still loads (send a seek first) starts at 0, none of the old
@@ -796,15 +796,15 @@ MIDI control over CoreMIDI (`Midi/MacMidiSystem.cs`, `Midi/CoreMidiNative.cs`), 
 device (a pedal, pad or keyboard); the IAC Driver bus (Audio MIDI Setup › MIDI Studio) works as a stand-in with a MIDI app sending to it.
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes (`MidiSystemTests.Mac_ListsWithoutThrowing_AndAnInputNotThereIsGone` runs here).
-- [ ] With `NEONSIDEKICK_TEST_MIDI_DEVICE` set to the device's name, `MidiSystemTests.TheNamedInput_…` passes (CoreMIDI is multi-client: the second open succeeds).
+- [x] With `NEONSIDEKICK_TEST_MIDI_DEVICE` set to the device's name, `MidiSystemTests.TheNamedInput_…` passes (CoreMIDI is multi-client: the second open succeeds).
 - [x] `--smoke` on the published exe: `midi:coremidi` passes (and passes with a note where the MIDI server can't start).
-- [ ] `--midi-check` on the published exe lists the device, opens it, and prints each press raw and decoded ("· press"); Ctrl+C ends it cleanly.
-- [ ] The read proc under AOT: a burst of presses (a pad roll) prints every one, no crash, no lost message.
-- [ ] `/midi learn` in the app: press, pick `/tts` + `toggle`, saved; the press then toggles speech at the idle line and during a reply.
-- [ ] Hot-plug: start with the device unplugged and a binding saved; plug it in: within a few seconds a press runs (the rescan sees a new source without a notify proc). If not, note it: the fix is a notify proc on a run-loop thread.
-- [ ] Unplug while open: no crash, the Devices tab drops it, and plugging back in reopens it.
-- [ ] A second copy of the app: both hear the pedal (multi-client), each running its own binding.
-- [ ] The device name shown is its display name (not "MIDI input 1").
+- [x] `--midi-check` on the published exe lists the device, opens it, and prints each press raw and decoded ("· press"); Ctrl+C ends it cleanly.
+- [x] The read proc under AOT: a burst of presses (a pad roll) prints every one, no crash, no lost message.
+- [x] `/midi learn` in the app: press, pick `/tts` + `toggle`, saved; the press then toggles speech at the idle line and during a reply.
+- [x] Hot-plug: start with the device unplugged and a binding saved; plug it in: within a few seconds a press runs (the rescan sees a new source without a notify proc). If not, note it: the fix is a notify proc on a run-loop thread.
+- [x] Unplug while open: no crash, the Devices tab drops it, and plugging back in reopens it.
+- [x] A second copy of the app: both hear the pedal (multi-client), each running its own binding.
+- [x] The device name shown is its display name (not "MIDI input 1").
 
 ## one-local-model (2026-11-10, plan wild-dancing-quiche)
 
