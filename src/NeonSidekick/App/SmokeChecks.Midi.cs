@@ -39,7 +39,8 @@ public static partial class SmokeChecks
 
     /// <summary>
     /// <c>midi:coremidi</c> (2026-11-12, the MIDI plan): CoreMIDI bound by its install name in the published binary, a client made and
-    /// disposed, the sources counted and the first one's name read. A MIDI server that can't start (a runner with no window server) passes
+    /// disposed, then the app's own client made on its run-loop thread with its notify proc (2026-12-17, the Mac pass's hot-plug fix), the
+    /// sources counted and the first one's name read. A MIDI server that can't start (a runner with no window server) passes
     /// with a note, as <c>keys:carbon</c> skips there; any other failure fails. Skipped off a Mac.
     /// </summary>
     public static unsafe SmokeCheck ProbeMidiCoreMidi()
@@ -81,9 +82,10 @@ public static partial class SmokeChecks
             }
 
             _ = CoreMidiNative.MIDIClientDispose(client);
+            _ = MacMidiSystem.Client();
             nuint sources = CoreMidiNative.MIDIGetNumberOfSources();
             string? first = sources > 0 ? CoreMidiNative.NameOf(CoreMidiNative.MIDIGetSource(0)) : null;
-            return new SmokeCheck(name, true, "a client made and disposed; " + ((ulong)sources).ToString(CultureInfo.InvariantCulture) + " source(s)"
+            return new SmokeCheck(name, true, "a client made and disposed; the notification thread's client made; " + ((ulong)sources).ToString(CultureInfo.InvariantCulture) + " source(s)"
                 + (first is null ? "" : "; the first is \"" + first + "\""));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

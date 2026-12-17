@@ -7,13 +7,20 @@ namespace NeonSidekick.Midi;
 /// CoreMIDI as the Mac's MIDI backend calls it (2026-11-12, the MIDI plan), <see cref="Audio.AudioQueueNative"/>'s rules: objects are
 /// <c>uint</c> refs, CoreFoundation strings <c>nint</c>s, the read proc an <c>[UnmanagedCallersOnly]</c> static handed over as a function
 /// pointer, nothing marshalled by value. <c>MIDIInputPortCreate</c> and its <c>MIDIReadProc</c> are marked "to be deprecated" but are in the
-/// current SDK; the replacement takes a block and hands over UMP words. No notify proc is given, so no run loop is needed; the read proc
-/// runs on CoreMIDI's own thread. A system framework: nothing ships beside the exe.
+/// current SDK; the replacement takes a block and hands over UMP words. The read proc runs on CoreMIDI's own thread. The client's notify
+/// proc, and with it the process's copy of the source list, runs on the run loop of the thread that made the client (2026-12-17, the Mac
+/// pass: made with none and on a pool thread, the list never changed, so a pad plugged in after the start was never seen and one pulled out
+/// stayed listed; <see cref="MacMidiSystem"/> keeps a thread of its own running one). System frameworks: nothing ships beside the exe.
 /// </summary>
 [SupportedOSPlatform("macos")]
 internal static unsafe partial class CoreMidiNative
 {
     public const string CoreMidi = "/System/Library/Frameworks/CoreMIDI.framework/CoreMIDI";
+
+    private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+
+    /// <summary><c>kMIDIMsgSetupChanged</c>: a <c>MIDINotification</c>'s <c>messageID</c> when a device, entity or endpoint came or went.</summary>
+    public const int SetupChanged = 1;
 
     /// <summary><c>kMIDIServerStartErr</c>: the MIDI server couldn't start (a session without a window server, a CI runner).</summary>
     public const int ServerStartError = -10845;
@@ -23,6 +30,10 @@ internal static unsafe partial class CoreMidiNative
 
     [LibraryImport(CoreMidi)]
     public static partial int MIDIClientCreate(nint name, nint notifyProc, nint notifyRefCon, uint* outClient);
+
+    /// <summary>Runs the calling thread's run loop until it has nothing left to serve (it returns at once with no source in it).</summary>
+    [LibraryImport(CoreFoundation)]
+    public static partial void CFRunLoopRun();
 
     [LibraryImport(CoreMidi)]
     public static partial int MIDIClientDispose(uint client);

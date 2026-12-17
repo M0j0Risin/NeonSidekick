@@ -9,7 +9,10 @@ namespace NeonSidekick.Midi;
 
 /// <summary>
 /// The MIDI inputs over CoreMIDI (2026-11-12, the MIDI plan). Sources are shared: another app hears the same pedal. One client for the
-/// process, made at the first open (so a start with MIDI off never starts the MIDI server); one input port per open input, its read proc
+/// process, made at the first listing or open (so a start with MIDI off never starts the MIDI server) on a thread of its own that runs its
+/// run loop for the life of the process: CoreMIDI updates a process's source list only there (2026-12-17, the Mac pass, a Python probe side
+/// by side: with no run loop the count stayed 3 through an unplug and a replug, with one it went 0 and back to 3 within a second; made on a
+/// pool thread at the first open, a pad plugged in after the start was never seen and one pulled out stayed listed). One input port per open input, its read proc
 /// keyed by a number rather than a <see cref="GCHandle"/>, so a packet that arrives as the port goes finds nothing instead of a freed
 /// handle. The read proc copies each packet's bytes and wakes the input's pump, which hands them on (a packet may hold several messages;
 /// <see cref="MidiParser"/> splits them). Proven by <c>midi:coremidi</c> and <c>--midi-check</c> on the Mac.
@@ -22,11 +25,21 @@ public sealed unsafe class MacMidiSystem : IMidiSystem
     private static readonly ConcurrentDictionary<long, MacInput> s_inputs = new();
     private static long s_next;
 
-    private readonly Lock _gate = new();
-    private uint _client;
+    // The process's client, shared by every instance (tests, --midi-check and the app each make their own system).
+    private static readonly Lock s_gate = new();
+    private static uint s_client;
 
     public IReadOnlyList<MidiInputInfo> Inputs()
     {
+        try
+        {
+            _ = Client();   // the list follows plugs and unplugs only once the client's thread runs
+        }
+        catch (MidiException ex)
+        {
+            DiagnosticLog.Debug(Category, "Listing without a client: " + ex.Message);   // a MIDI server that can't start lists what it can, as before
+        }
+
         nuint count = CoreMidiNative.MIDIGetNumberOfSources();
         var list = new List<MidiInputInfo>((int)Math.Min(count, 64));
         for (nuint i = 0; i < count; i++)
@@ -94,33 +107,98 @@ public sealed unsafe class MacMidiSystem : IMidiSystem
         }
     }
 
-    /// <summary>The process's client, made once; a failure is the user's sentence (the server couldn't start, as on a runner).</summary>
-    private uint Client()
+    /// <summary>
+    /// The process's client, made once on the thread <see cref="RunClient"/> keeps; a failure is the user's sentence (the server couldn't
+    /// start, as on a runner) and the next call tries again. Internal for <c>midi:coremidi</c>, which proves the thread and its notify proc.
+    /// </summary>
+    internal static uint Client()
     {
-        lock (_gate)
+        lock (s_gate)
         {
-            if (_client != 0)
+            if (s_client != 0)
             {
-                return _client;
+                return s_client;
             }
 
-            nint name = CfString("NeonSidekick");
-            try
+            var made = new ClientStart();
+            var thread = new Thread(RunClient) { IsBackground = true, Name = "CoreMIDI notifications" };
+            thread.Start(made);
+            made.Done.Wait();
+            made.Done.Dispose();
+            if (made.Status != 0)
             {
-                uint client;
-                int status = CoreMidiNative.MIDIClientCreate(name, 0, 0, &client);
-                if (status != 0)
-                {
-                    throw new MidiException(MidiText.NoMidiServer(status));
-                }
-
-                _client = client;
-                return client;
+                throw new MidiException(MidiText.NoMidiServer(made.Status));
             }
-            finally
+
+            s_client = made.Client;
+            return made.Client;
+        }
+    }
+
+    private sealed class ClientStart
+    {
+        public ManualResetEventSlim Done { get; } = new(false);
+
+        public int Status { get; set; }
+
+        public uint Client { get; set; }
+    }
+
+    // The client's thread: make it here, then serve this thread's run loop for good. CFRunLoopRun returns only when the loop holds nothing,
+    // which a live client's port never lets happen; a pause keeps a loop that did empty from spinning.
+    private static void RunClient(object? state)
+    {
+        var made = (ClientStart)state!;
+        int status;
+        uint client = 0;
+        nint name = 0;
+        try
+        {
+            name = CfString("NeonSidekick");
+            status = CoreMidiNative.MIDIClientCreate(name, (nint)(delegate* unmanaged[Cdecl]<int*, nint, void>)&OnNotify, 0, &client);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn(Category, "MIDIClientCreate failed: " + ex.Message, ex);
+            status = -1;
+        }
+        finally
+        {
+            if (name != 0)
             {
                 Images.ImageIONative.CFRelease(name);
             }
+        }
+
+        made.Client = client;
+        made.Status = status;
+        made.Done.Set();
+        if (status != 0)
+        {
+            return;
+        }
+
+        while (true)
+        {
+            CoreMidiNative.CFRunLoopRun();
+            Thread.Sleep(1000);
+        }
+    }
+
+    /// <summary>The notify proc, on the client's thread: a log line when the setup changes (the board's rescan reads the new list).</summary>
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void OnNotify(int* message, nint refCon)
+    {
+        try
+        {
+            if (message != null && *message == CoreMidiNative.SetupChanged)
+            {
+                DiagnosticLog.Debug(Category, "CoreMIDI's setup changed.");
+            }
+        }
+        catch (Exception)
+        {
+            // Nothing may escape a notify proc.
         }
     }
 
