@@ -800,7 +800,7 @@ device (a pedal, pad or keyboard); the IAC Driver bus (Audio MIDI Setup › MIDI
 - [x] `--smoke` on the published exe: `midi:coremidi` passes (and passes with a note where the MIDI server can't start).
 - [x] `--midi-check` on the published exe lists the device, opens it, and prints each press raw and decoded ("· press"); Ctrl+C ends it cleanly.
 - [x] The read proc under AOT: a burst of presses (a pad roll) prints every one, no crash, no lost message.
-- [x] `/midi learn` in the app: press, pick `/tts` + `toggle`, saved; the press then toggles speech at the idle line and during a reply.
+- [x] `/midi learn` in the app: press, pick `/tts` (bare, the toggle), saved; the press then toggles speech at the idle line and during a reply.
 - [x] Hot-plug: start with the device unplugged and a binding saved; plug it in: within a few seconds a press runs (the rescan sees a new source without a notify proc). If not, note it: the fix is a notify proc on a run-loop thread.
 - [x] Unplug while open: no crash, the Devices tab drops it, and plugging back in reopens it.
 - [x] A second copy of the app: both hear the pedal (multi-client), each running its own binding.
