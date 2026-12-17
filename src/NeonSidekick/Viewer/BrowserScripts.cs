@@ -45,6 +45,7 @@ public static class BrowserScripts
           const r = el.getAttribute('role'); if (r) return r.split(' ')[0];
           const t = el.tagName.toLowerCase(), ty = typeOf(el);
           if (t === 'a') return 'link';
+          if (t === 'label' && el.control && typeOf(el.control) === 'file') return 'input:file';
           if (t === 'input') {
             if (['button', 'submit', 'reset', 'image'].includes(ty)) return 'button';
             if (ty === 'checkbox' || ty === 'radio') return ty;
@@ -98,9 +99,13 @@ public static class BrowserScripts
           let n = 0; for (let i = 0; i < x.length; i++) n = (Math.imul(n, 31) + x.charCodeAt(i)) | 0;
           return (n >>> 0).toString(36);
         };
+        // A label standing in for a file input the page hides (the usual styled "Choose a photo"), listed in its place (2026-12-17, the Mac
+        // pass): one with a listed control inside it is left to that control.
+        const fileLabel = el => el.tagName === 'LABEL' && !!el.control && typeOf(el.control) === 'file' && !shown(el.control) && !el.querySelector(SEL);
         const walk = () => {
           const all = [];
-          for (const el of document.querySelectorAll(SEL)) {
+          for (const el of document.querySelectorAll(SEL + ',label')) {
+            if (el.tagName === 'LABEL' && !el.matches(SEL) && !fileLabel(el)) continue;
             if (el.matches('[tabindex]') && !el.matches(NATIVE) && el.tabIndex < 0) continue;
             if (el.closest('[aria-hidden=true],[inert]')) continue;
             if (!shown(el)) continue;

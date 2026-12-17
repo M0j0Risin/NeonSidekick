@@ -223,6 +223,30 @@ public sealed class BrowserScriptsPageTests
         Assert.Equal("file", BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.AtPoint(0.5, 0.75)))!.Field);
     }
 
+    /// <summary>
+    /// A plain label standing in for a file input the page hides is listed in its place as a file field (2026-12-17, the Mac pass: a styled
+    /// "Choose a photo" label left the upload out of <c>browser_read</c> entirely), and resolves as one; a label whose input is shown, or
+    /// a checkbox's, stays out of the list.
+    /// </summary>
+    [Fact]
+    public async Task AFileInputHiddenBehindAPlainLabel_IsListedAsAFileField()
+    {
+        await using var page = await HeadlessPage.StartAsync(offline: true);
+        if (page is null)
+        {
+            return;
+        }
+
+        await GoAsync(page, "<!doctype html><html><head><title>x</title></head><body><p><label>Name <input name=n></label></p>"
+            + "<p><label for=f style='border:1px solid;padding:4px'>Choose a photo</label><input id=f type=file style='display:none'></p>"
+            + "<p><label for=c>Agree</label><input id=c type=checkbox></p><button>Send</button></body></html>");
+        var list = BrowserElements.ParseList(await page.TextAsync(BrowserScripts.List(all: true)))!;
+        Assert.Equal(["input:text", "input:file", "checkbox", "button"], list.Items.Select(e => e.Role));
+        var upload = list.Items.Single(e => e.Role == "input:file");
+        Assert.Equal("Choose a photo", upload.Name);
+        Assert.Equal("file", BrowserElements.ParseTarget(await page.TextAsync(BrowserScripts.Resolve(upload.Index, upload.Key)))!.Field);
+    }
+
     // The fixture written into the blank page (a data: address would be judged by GoAsync's own address check).
     private static async Task GoAsync(HeadlessPage page, string html)
     {
