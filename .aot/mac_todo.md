@@ -667,7 +667,7 @@ Oracle and PostgreSQL connections, with checklist pages in both wizards. All por
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `QueryTextExportTests` (CSV/JSON and the DuckDB round trip), `QueryPlanTests`,
   `TableProfileTests`, `SchemaListTests` and `ToolsMenuTests.SchemaLists` among them.
 - [x] With `postgres_dev` reachable: the live PostgreSQL facts, `ASchemaList_SetsTheSearchPath_JoinsAcrossIt_AndRefusesAThird` included.
-- [ ] Hand check: the Oracle and PostgreSQL wizards' Schemas checklist under `UnixConsoleInput` (Enter and Space toggle, a/n all or
+- [x] Hand check: the Oracle and PostgreSQL wizards' Schemas checklist under `UnixConsoleInput` (Enter and Space toggle, a/n all or
   none, Continue goes on, Esc one back). Since the review fixes (2026-11-15) the page reorders itself: Shift+↑/↓ moves a row and
   Shift+Home/End sends it to the top or bottom (the terminal must pass Shift+arrows through), and the first ticked row is saved first.
 - [ ] A CSV export opened in Numbers: UTF-8 read right through the BOM, and a guarded `-abc` shown as text.
