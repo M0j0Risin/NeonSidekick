@@ -60,7 +60,7 @@ for Unix dates and waits, the driven Browser window's scripts reading into open 
 default bars: Usage pinned right on the status bar, TOKS and TTFT on the perf bar.
 - [x] Passes on the Mac (in the suite run): `MacLogReviewTests`, `MacLogReviewMacTests`, `MacUnifiedLogTests`, `UnixTimeTests`,
   `BrowserControlTests`, `GgufHeaderTests`, `GgufReaderTests`.
-- [ ] NEONSIDEKICK_TEST_BROWSER_WINDOW=1, `LiveBrowserDriveTests` passes. By hand, `browser_read` on a page whose file input sits behind
+- [x] NEONSIDEKICK_TEST_BROWSER_WINDOW=1, `LiveBrowserDriveTests` passes. By hand, `browser_read` on a page whose file input sits behind
   a `<label>` lists it as a file field, as on Windows.
 - [x] A fresh profile in iTerm2: the status bar ends with Usage, the perf bar shows TOKS and TTFT after a reply.
 - [ ] With several GGUFs installed, `/server`'s first open after the start doesn't pause (the log's Debug line gives the header count and time).
@@ -72,7 +72,7 @@ default bars: Usage pinned right on the status bar, TOKS and TTFT on the perf ba
 Portable code with Mac paths unproven: the `claude` CLI started by the Claude Code server, the LAN scan rows (macOS asks a terminal for
 *Local Network* access), and download progress drawn at most every 100 ms.
 - [x] pwsh ./build.ps1 -TestOnly passes on the Mac (`ScanScopeTests`, `DoubleClickTests` among them).
-- [ ] With `claude` signed in on the Mac: the Claude Code server answers; after the first reply `/usage` › Context shows Plan limits and
+- [x] With `claude` signed in on the Mac: the Claude Code server answers; after the first reply `/usage` › Context shows Plan limits and
   the Claude Code breakdown, and the session's title is set.
 - [ ] *Skills › Reflection profile* naming a profile on the embedded server while the chat is embedded too: the reflection is skipped,
   sharing this Mac's GPU, with the reason.
@@ -93,10 +93,10 @@ Built on Windows, unproven on the Mac: the two keys in the Keychain (`HostedApis
 Built on Windows, unproven on the Mac: the Mac driver's `EndDriveAct` clears the act's let-through and `DriveAllows` takes it only for a load
 to its site; the shared page scripts' focus (shadow roots, `frame`), point lookup (`AtPoint`) and bot-check rule (short page and a marker).
 - [x] pwsh ./build.ps1 -TestOnly passes on the Mac (`BrowserScriptsPageTests` need Edge; on the Mac they pass without proving anything).
-- [ ] A form on one site posting to another: the click asks or goes once, and the page receives the form's fields; then a click whose act
+- [x] A form on one site posting to another: the click asks or goes once, and the page receives the form's fields; then a click whose act
   question you answer No leaves no let-through (a page script's load to that site afterwards is judged and asked about).
-- [ ] A sign-in page with a reCAPTCHA (v2 checkbox or v3): `browser_read` lists it, not "a bot check shows".
-- [ ] A Stripe-style card field in an iframe, clicked, then `browser_key` Enter: the secret question asks ("a field inside a frame").
+- [x] A sign-in page with a reCAPTCHA (v2 checkbox or v3): `browser_read` lists it, not "a bot check shows".
+- [x] A Stripe-style card field in an iframe, clicked, then `browser_key` Enter: the secret question asks ("a field inside a frame").
 
 ## review fixes of the last ten commits (2026-12-10, on shell-sandboxing, plan pure-scribbling-clock)
 
@@ -105,12 +105,12 @@ to `webView:didStartProvisionalNavigation:`, the act window, the let-through-onc
 - [x] pwsh ./build.ps1 -TestOnly passes on the Mac (`MacBrowserTests.Jobs_AHostReachedWhileDriven_IsLeftOut_UntilVisitedAfter` included).
 - [x] NEONSIDEKICK_TEST_BROWSER_WINDOW=1, `LiveBrowserDriveTests` passes: a send after a load since the read is refused, and the framed
   page's `/refused` frame is cancelled and named by `TakeEventsAsync`.
-- [ ] A link with a server redirect (e.g. `http://` to `https://`) counts as one load: after it, `browser_back` returns to the page before
+- [x] A link with a server redirect (e.g. `http://` to `https://`) counts as one load: after it, `browser_back` returns to the page before
   it, and the page stays the model's (no "your page" question).
-- [ ] A form posting to a site not looked up yet: the click asks or goes once, and the page receives the form's fields (no second question).
-- [ ] Under *Web browser network mode* `internet`, a public page with an iframe to `http://192.168.x.x/` loads without the frame, and the
+- [x] A form posting to a site not looked up yet: the click asks or goes once, and the page receives the form's fields (no second question).
+- [x] Under *Web browser network mode* `internet`, a public page with an iframe to `http://192.168.x.x/` loads without the frame, and the
   next answer names it as refused.
-- [ ] While the model drives, click a link yourself, then let the model act: it asks "your page" first.
+- [x] While the model drives, click a link yourself, then let the model act: it asks "your page" first.
 - [x] Private conversation with a checkpoint, then `/private off`: the checkpoint refs are gone from `<profile>/checkpoints/*.git`.
 
 ## twinkling-stream: the model drives the Browser window, saved LLM servers, private crash record (2026-12-09, on shell-sandboxing)
@@ -118,9 +118,9 @@ to `webView:didStartProvisionalNavigation:`, the act window, the let-through-onc
 Built on Windows from the Mac's own primitives (`Viewer/MacBrowserWindow.Drive.cs`); nothing of the Mac driver has run.
 - [x] pwsh ./build.ps1 -TestOnly passes on the Mac.
 - [x] NEONSIDEKICK_TEST_BROWSER_WINDOW=1, `LiveBrowserDriveTests` passes (list, type, click-submit, Back, the gate's ask and refusal, a screenshot).
-- [ ] *Web browser open* `browser-control`: ask the model to open a local test page and fill its form; the window comes front without the app taking the keyboard, the title reads "Driven by the model", and the typed text reaches the field (insertText: into a web view whose window isn't key).
-- [ ] `browser_key` Escape, the arrows, PageDown, Home and Space reach the page (AppKit's function-key characters).
-- [ ] A download the driven page starts is cancelled, and the hosts it reached hand no cookies to `web_fetch` afterwards.
+- [x] *Web browser open* `browser-control`: ask the model to open a local test page and fill its form; the window comes front without the app taking the keyboard, the title reads "Driven by the model", and the typed text reaches the field (insertText: into a web view whose window isn't key).
+- [x] `browser_key` Escape, the arrows, PageDown, Home and Space reach the page (AppKit's function-key characters).
+- [x] A download the driven page starts is cancelled, and the hosts it reached hand no cookies to `web_fetch` afterwards.
 - [x] /settings › Local › Self-hosted › LLM servers: a key typed is saved in the Keychain form (`keychain:`), and a 401 server asks for it.
 - [x] A private conversation killed (`kill -9`) leaves `<profile>/private/<pid>-<ticks>.json`; the next start asks once about its pictures.
 
@@ -187,11 +187,11 @@ The Seatbelt profile grew (review #96, #97, #98, #101/#34, #102, #33). None of i
 - [x] `pwsh ./build.ps1 -TestOnly` passes, `SeatbeltLiveTests` among them: the new rules parse (`sandbox-exec` refuses a bad profile).
 - [x] **#102 trusted files:** isolated, `echo x > .claude/settings.json`, `touch NEON.md`, `echo x >> .git/config` and `mkdir .git/hooks/x` are
   each refused; `git commit` in the working folder still works. Does a different case (`claude.md`) get past the literal on APFS?
-- [ ] **#102 `/claude` under isolation:** a project `.claude/settings.json` hook doesn't run; with isolation off it does.
+- [x] **#102 `/claude` under isolation:** a project `.claude/settings.json` hook doesn't run; with isolation off it does.
 - [ ] **#97 agents:** isolated `ssh-add -l` says it can't reach the agent (even with `SSH_AUTH_SOCK` set by hand to the launchd socket);
   `gpg --card-status` or a signing command can't reach `~/.gnupg`'s sockets. Does the `path-regex` rule for `/private/tmp/com.apple.launchd.*/Listeners` parse?
 - [ ] **#98 credential files:** isolated `cat ~/.git-credentials`, `cat ~/.netrc`, `ls ~/.config/gh` are refused.
-- [ ] **#96 Docker sockets:** with OrbStack or Colima (or a Docker context naming another socket), isolated `curl --unix-socket <it> http://x/_ping` is refused.
+- [x] **#96 Docker sockets:** with OrbStack or Colima (or a Docker context naming another socket), isolated `curl --unix-socket <it> http://x/_ping` is refused.
 - [ ] **#101/#34 private temp:** isolated `echo $TMPDIR` names `…/NeonSidekick-isolated/<profile>`; `dotnet build` and `pip download` write
   their caches under `…/folders/<repo>-<hash>/`; `/shell env` lists TMPDIR, TMP and the tool folders.
 - [ ] **#33:** a server on the Mac bound to 0.0.0.0 is reachable isolated at the Mac's LAN address under `internet` (documented, not fixed).
@@ -339,7 +339,7 @@ wizard is Source → Kind → Checkpoint → Name then a summary (LoRAs, VAE, *b
 takes a recent run or a PNG/WebP ComfyUI saved. No Mac-specific code, so no `[MacFact]` tests.
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
-- [ ] By hand, with a ComfyUI server: Del on a workflow says Trash, and the files are in the Trash; Test opens its picture in the picture
+- [x] By hand, with a ComfyUI server: Del on a workflow says Trash, and the files are in the Trash; Test opens its picture in the picture
   viewer (WebKit) and the notice names where it went; Open the JSON opens it in the Mac's editor.
 
 ## private-conversations (2026-11-25, plan playful-rolling-harp)
@@ -351,7 +351,7 @@ Three items: `/private` (a conversation kept out of every store; `--private`, `N
       `ChatScreenTests.Private*`, `ScreenPaneTests`' lower-rule drop order.
 - [ ] 🕶️'s cells on the upper rule in Terminal.app and iTerm2 (`─ ⤡ 🎞️ 🕶️ ────`): the title and the last glyph stay in place; the lower rule's 🎙️ the same.
 - [x] The pictures question at `/exit` in a private conversation with a pasted picture: Delete removes it (not to the Trash), the caption says "the Trash".
-- [ ] `/claude` in a private conversation: nothing new under `~/.claude/projects` for that folder.
+- [x] `/claude` in a private conversation: nothing new under `~/.claude/projects` for that folder.
 
 ## code-audit-commits (2026-11-25, plan indexed-enchanting-prism)
 
@@ -464,7 +464,7 @@ MCP pictures, resources and `mcp_read`; MCP sign-in (OAuth); sessions that remem
 - [x] `pwsh ./build.ps1 -TestOnly` green.
 - [x] `./NeonSidekick --smoke` on the published build: the MCP check names the picture and the read, and the `McpOAuth` check passes
       (the Keychain seal of `mcp-tokens.json`).
-- [ ] By hand (A): an MCP tool's picture (the Docker MCP gateway's `browser_take_screenshot`) decoded through ImageIO, its thumbnail in
+- [x] By hand (A): an MCP tool's picture (the Docker MCP gateway's `browser_take_screenshot`) decoded through ImageIO, its thumbnail in
       iTerm2, and the session saved without it.
 - [ ] By hand (B): `/mcp` › Servers, `s` on a hosted server (Linear): `open` brings up the browser, the 127.0.0.1 redirect listener
       gets the callback (macOS may ask about incoming connections), the row turns connected; a restart reuses the tokens with no browser;
@@ -630,12 +630,12 @@ Docker's, Home Assistant's, YouTube's and git's text fenced as untrusted (`⟪ �
 whose fourth field is a UUID, or whose agent is `NeonSidekick` (`MarkOfTheWeb.IsInternetQuarantine`), a rule taken from Mojave-era write-ups.
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
-- [ ] **The quarantine values:** `xattr -p com.apple.quarantine <file>` on a Safari download, a Chrome download, a Mail attachment, a
+- [x] **The quarantine values:** `xattr -p com.apple.quarantine <file>` on a Safari download, a Chrome download, a Mail attachment, a
   `download_file` file and a PDF opened and saved in Preview. Record each value. Expected: the browsers and Mail carry a UUID in the
   fourth field, `download_file`'s reads `0081;…;NeonSidekick;`, and Preview's has no UUID.
 - [ ] **AirDrop and Messages (the review's #77):** the same `xattr -p` on a file received by AirDrop and one saved from Messages. Record
   each value and whether the rule reads it as from the internet; a file from a nearby device may well count, which would fence it.
-- [ ] **The fence follows the mark:** with the file tools on, ask the model to `read_pdf` a Safari-downloaded PDF and then a PDF of your
+- [x] **The fence follows the mark:** with the file tools on, ask the model to `read_pdf` a Safari-downloaded PDF and then a PDF of your
   own; `--log` (or `/sessions export`) shows the first answer's text inside `⟪ ⟫` with the note last, the second bare. The same with a
   downloaded `.docx` through `read_office`.
 - [x] **The sources line's links** in Terminal.app and iTerm2: a turn that runs `web_fetch` ends with `📚 Title (host)`; Option+click (or
@@ -767,7 +767,7 @@ Mac-specific code: the watcher is portable (under `UnixConsoleInput`).
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `KeySourceTests.PressCancel_*` among them (the no-keyboard case too).
 - [x] `WebUiPageTests.Chat_ASpeakerLine_*`, `Chat_TheSkip_*` and `Chat_ATapOnTheSkip_*` in Chrome.
-- [ ] Hand check: with *Web UI commands* on and *Web UI reach* `lan`, start `/botchat` from Safari on an iPhone. The speakers are colored,
+- [x] Hand check: with *Web UI commands* on and *Web UI reach* `lan`, start `/botchat` from Safari on an iPhone. The speakers are colored,
   pictures show, a typed line joins the chat; ⏭️ steps through the ladder (voice, bot, chat) with TTS on; Stop ends it; `/botchat --resume`
   from the phone carries on.
 - [x] The status row at the phone's width with ⏭️ and the spinner's label: no sideways scroll, ⏭️ drawn as an emoji.
