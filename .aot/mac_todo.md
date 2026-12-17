@@ -47,7 +47,7 @@ windows); Ctrl+] stays `/terminal`.
   opens the file. With VS Code in neither Applications folder, the error says it isn't found.
 - [x] *Code editor* `cursor` (or `code` on PATH): `/code` opens through it, and a folder with a space in its name survives.
 - [x] Ctrl+. in the picture viewer runs `/code`; Ctrl+] in the terminal opens a Terminal window (an iTerm2 tab under iTerm2).
-- [ ] A click on a two-tier pane's group title (`/settings`' Agents) opens its first tab, in iTerm2 and Terminal.app.
+- [x] A click on a two-tier pane's group title (`/settings`' Agents) opens its first tab, in iTerm2 and Terminal.app.
 - [x] The model's `command_editor` create in a scratch home: Keep · View · Discard asks; View opens the draft; Keep writes
   `<profile>/commands/<name>.md`.
 - [ ] `/comfy doctor` against a ComfyUI server on the Mac (MPS): the GPU row shows a figure or none, never an error; `--try` makes a
@@ -271,7 +271,8 @@ viewer's Show in the thumbnails. Mac code: `VtInputParser` (SUB/EM, ESC ENQ/ESC 
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
 - [x] In Terminal and iTerm2, Ctrl+Z and Ctrl+Y undo and redo on the line, idle and under a reply; Cmd+Z does nothing to it.
-- [ ] With Option as Meta, Ctrl+Option+E opens `/sessions` and Ctrl+Option+H opens `/theme`; without it, both type.
+- [x] With Option as Meta (iTerm2's Esc+), Ctrl+Option+E opens `/sessions` and Ctrl+Option+H opens `/theme`; with Option as Normal, iTerm2
+  sends the bare Ctrl+letter, so the chord runs its Ctrl binding (Ctrl+E `/explore`) and nothing types. (Reworded 2026-12-17: "both type" was untrue.)
 - [x] `/keycheck` lists Ctrl+Option+E and H free.
 - [x] `/ask off` under a reply stops its next question.
 - [x] `/favorites` pane: the strip's buttons show and their letters work; fn+Shift+⌫ clears the tab's set after a yes; plain Shift+⌫ erases the find as ⌫ does.
@@ -319,7 +320,7 @@ The set-password rows gone (a password-only wizard edit writes only the password
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
 - [x] **B2:** a password-only wizard edit on a `credman` entry writes only the Keychain item, and the JSON file's bytes don't change.
-- [ ] **L:** the lower rule's `🖼️  00:38` and `⚡ 1` read cleanly in Terminal.app and iTerm2, with no overlap after the emoji.
+- [x] **L:** the lower rule's `🖼️  00:38` and `⚡ 1` read cleanly in Terminal.app and iTerm2, with no overlap after the emoji.
 - [x] **G2:** the Context tab's cursor (▶) and ↑/↓, Space and Enter through `UnixConsoleInput`.
 
 ## review-fixes-last3 (2026-11-26, plan keen-petting-pebble)
@@ -349,7 +350,7 @@ Three items: `/private` (a conversation kept out of every store; `--private`, `N
 
 - [x] Passes on the Mac (in the suite run): `PrivateConversationTests` (the db and WAL bytes after the delete, the rule's 🕶️, the hidden log),
       `ChatScreenTests.Private*`, `ScreenPaneTests`' lower-rule drop order.
-- [ ] 🕶️'s cells on the upper rule in Terminal.app and iTerm2 (`─ ⤡ 🎞️ 🕶️ ────`): the title and the last glyph stay in place; the lower rule's 🎙️ the same.
+- [x] 🕶️'s cells on the upper rule in Terminal.app and iTerm2 (`─ ⤡ 🎞️ 🕶️ ────`): the title and the last glyph stay in place; the lower rule's 🎙️ the same.
 - [x] The pictures question at `/exit` in a private conversation with a pasted picture: Delete removes it (not to the Trash), the caption says "the Trash".
 - [x] `/claude` in a private conversation: nothing new under `~/.claude/projects` for that folder.
 
@@ -404,7 +405,8 @@ the list's buttons read `🚫 off · 🔒 ask · 🚀 yolo`.
   `ToolsMenuTests.OnThePane_TheShellTab_SitsBetweenFilesAndAsk_PolicyAndShellArePickers_TheListRemoves_Unix` pass (in the suite run).
 - [x] By hand in iTerm2 or Terminal.app: allow a command for the session, open `/tools shell allowed`; it shows under This session, and
   Enter forgets it after a yes. A `/profile` switch empties the group.
-- [ ] By hand: a double-click on the toolbar's 🐚 opens the policy picker with no buttons on its title row.
+- [x] By hand: a double-click on the toolbar's Shell policy icon (🚫/🔒/🚀; 🐚 left the toolbar in `9c464460`) opens the policy picker with no
+  buttons on its title row. (Reworded 2026-12-17.)
 - [x] Glyph widths in both iTerm2 and Terminal.app: the toolbar's 🚀 under yolo, the list's `🚫 off · 🔒 ask · 🚀 yolo` buttons and the lower rule's
   process count `⚡1` (a double-click on it opens `/process`), with
   no overlap or stray gap.
@@ -504,8 +506,8 @@ name the server kept, and the Web UI sheet's open, tab switches, failed reads an
 - [x] `pwsh ./build.ps1 -TestOnly` green (the perf, menu and string tests are portable; WebUiPageTests run on Windows only).
 - [x] In iTerm2 and Terminal.app, CTX on the performance bar shows – before a connect and the share after a reply, past 100% when the
   server trims.
-- [ ] `/tools shell allowed`: o/a/y set the policy, the lit press does nothing (it warns under `NEONSIDEKICK_COMMAND_POLICY`), and
-  Shift+letter starts a filter; Caps Lock filters on a Unix terminal.
+- [x] `/tools shell allowed`: Shift+letter starts a filter. (Reworded 2026-12-17: the o/a/y policy buttons left this page in `4d5fb96f`
+  for ⊠ clear all; the policy is the Shell policy picker's now. Caps Lock filtering on a Unix terminal is untried.)
 - [x] The Web UI's sheet in Safari and Chrome on the Mac: opens on ⏳ Queue, the mode radios line up in columns (subgrid, Safari 16+),
   and at 430–520 px each label sits over its buttons with every word whole.
 
