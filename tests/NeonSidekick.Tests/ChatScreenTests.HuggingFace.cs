@@ -158,7 +158,8 @@ public partial class ChatScreenTests
             Assert.NotEqual(dflash, mtp);
             Assert.Contains(HfText.DrafterRow.PadRight(HfText.InstallLabelWidth) + "DFlash · drafter-Q8_0.gguf", output);
             Assert.Contains(dflash + " ", output);
-            Assert.DoesNotContain(mtp + " ", output);
+            // A whole size only (2026-12-18, the Mac pass: an MTP estimate of 7.6 GB was "found" in the free-space line's "37.6 GB free").
+            Assert.DoesNotMatch(@"(?<![\d.])" + System.Text.RegularExpressions.Regex.Escape(mtp) + " ", output);
         }
         finally
         {
