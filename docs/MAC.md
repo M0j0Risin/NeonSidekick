@@ -133,7 +133,8 @@ The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windo
 * **The project's trusted files:** a command can't write the working directory's `.claude`, `.neon`, `.git/hooks`, `.git/config`, `.mcp.json`, `NEON.md`, `AGENTS.md` or `CLAUDE.md`.
 * **A private temp:** isolated commands get their own temp folder, and .NET, NuGet, npm and pip caches there, one set per working directory.
 * **Still readable:** your other files (git reads your own git settings, with no fallback to *Git › User name* and *email*), which a command can send out unless *Shell › Isolation network* is `none`. Remote git over SSH needs isolation off.
-* **The network:** `none` closes it; `internet`, `lan` and `both` all allow everything off this Mac, since the sandbox can't tell them apart. A server on this Mac that listens on every address stays reachable at its network address.
+* **The network:** `none` closes it; `internet`, `lan` and `both` all allow everything off this Mac, since the sandbox can't tell them apart. This Mac's own network addresses are closed like loopback, so a server on this Mac that listens on every address stays out of reach.
+* **HTTPS from .NET and PowerShell** fails isolated: their certificate checks go through the Keychain's service, which stays blocked. A `dotnet build` or `dotnet restore` that downloads packages stops with NU1301, and so do `pwsh`'s web commands; restore with isolation off. `curl`, Python, npm and pip are not affected.
 * **A denylist:** it blocks what it names, so a determined program may find another way out.
 * **Not on a Mac:** the job limits, the watch, the admin drop and *Shell › Isolation read folders*. A command's process group is still stopped whole.
 * **`/shell`:** no container, so no `/shell isolation purge`; `/shell doctor` runs its probes and starts each tool whether isolation is on or off; `/shell env` shows the private temp's variables.

@@ -95,6 +95,8 @@ public static class SeatbeltProfile
         }
         else
         {
+            // "localhost" covers this Mac's own network addresses too (2026-12-18, the Mac pass: a server bound to 0.0.0.0 was refused at the
+            // Mac's LAN address isolated and reached unisolated), so the gap MAC.md once named isn't there.
             sb.Append("(deny network-outbound (remote ip \"localhost:*\"))\n");
         }
 
@@ -107,7 +109,9 @@ public static class SeatbeltProfile
 
         // The Keychain's services, Apple Events and LaunchServices (open, osascript). The two services by name weren't enough (2026-12-01, the
         // branch's second CI run: open -g -a TextEdit exited 0 under them), so every coreservices and lsd service goes, and the two programs
-        // themselves can't be started; SeatbeltLiveTests runs a copy of open past the exec rule and logs the lookups it makes.
+        // themselves can't be started; SeatbeltLiveTests runs a copy of open past the exec rule and logs the lookups it makes. Kept though .NET and
+        // pwsh check a server's certificate through com.apple.SecurityServer, so their HTTPS fails isolated (NuGet's NU1301, "bad certificate
+        // format"): 2026-12-18, the user's call after the Mac pass; MAC.md says so.
         sb.Append("(deny mach-lookup\n");
         sb.Append("  (global-name \"com.apple.SecurityServer\")\n");
         sb.Append("  (global-name \"com.apple.securityd.xpc\")\n");
