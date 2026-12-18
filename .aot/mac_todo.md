@@ -27,13 +27,14 @@ Paste this into a Claude Code session in the repo on the PC once the Mac's work 
 changed, before the branch goes to `main`.
 
 ```
-The Mac pass of 2026-12-18 is pushed on the shell-sandboxing branch, through afcfdb79 (main is behind it). Pull it and run the PC's suite over it. Read CLAUDE.md, then .aot/mac_results.md for what the Mac proved and changed.
+The Mac passes of 2026-12-18 are pushed on the shell-sandboxing branch, through 86013622 (main is behind it). Pull it and run the PC's suite over it. Read CLAUDE.md, then .aot/mac_results.md for what the Mac proved and changed.
 
-Setup: git fetch, check out shell-sandboxing at origin/shell-sandboxing, and tell me the commit you're on. Stop and tell me if afcfdb79 isn't in its history, or if the working tree isn't clean.
+Setup: git fetch, check out shell-sandboxing at origin/shell-sandboxing, and tell me the commit you're on. Stop and tell me if 86013622 isn't in its history, or if the working tree isn't clean.
 
 What the Mac changed since the PC last ran the suite (36147311 and before were the last pass's):
 - d3573769: the Mac's Browser window (MacBrowserWindow, MacBrowserRules.PageTitle); its rule tests in MacBrowserTests run on every OS.
 - 04e3f6ea: Speech/OnnxRuntimeExit, called last by Program.cs (it replaced the inline OrtEnv release) and from the test assembly's ProcessExit in ModuleInit. On Windows it does nothing, so the PC's exit must be unchanged.
+- 324ceb36 is the PC's own (the Mac Browser window's title and visit after the review of d3573769): the Mac proved it in the afternoon pass (mac_results.md's top section, all seven boxes) and changed no code after it. One finding for you to weigh, not a failure: an https PDF got no title from WebKit 26.6 at all (the window bare, browser_screenshot's Title: (none)), not WebKit's own name as MacBrowserRules.PageTitle's comment expects.
 - The .aot/ commits (results and ticks only).
 
 Run: .\build.ps1 -TestOnly from PowerShell (not Git Bash), all output to a file, never cut to its last lines; read failures from that log (Select-String for '^\s+Failed |Failed!|Passed!'). Never rerun the whole suite with plain dotnet test; if a class fails, rerun only it with -Filter … -Repeat N to tell a flake from a failure. No publish unless I ask.
