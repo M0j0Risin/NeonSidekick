@@ -1,5 +1,42 @@
 # Mac results
 
+## The pass of 2026-12-18 (afternoon) at `112c952a` (through `324ceb36`)
+
+On `shell-sandboxing` at `112c952a`, macOS 15.8.3 (24H241), arm64, 16 GB. One section was open: *Browser window: the title and visit
+after the review of 2026-12-18*, numbered 1 here (the two prompts are not counted; the older pass below numbers its sections as they
+stood at `0f203dbf`).
+
+The full build (`pwsh ./build.ps1`): the suite 26,498 passed, 0 failed, 1,018 skipped; 0 warnings; coverage 87.2%; publish; the first
+smoke `SMOKE PASS  134 checks` (`mcp:oauth` passed this time); no new crash report.
+The gated `LiveBrowserDriveTests` (`NEONSIDEKICK_TEST_BROWSER_WINDOW=1`), run as an extra: **not run in effect**, it failed at once at
+`BeginAsync` (line 50), as recorded in the pass of 2026-12-15..17: `dotnet test` gives a Mac no AppKit loop, and that pass ran it from a
+scratch host on the main thread. No box asked for it; the hand checks below drove the real window.
+
+The hand checks ran in the published app (iTerm2, a scratch home, a profile with *Web tools* on and *Web › Browser open*
+`browser-control`). The SGLang server was down (port 30000 closed), so the model was a loopback scripted stand-in calling exactly the
+tool asked for: the transcript shows the tool's own result line.
+
+- 1.1 **passed** `MacBrowserTests.Rules_AFinishedPagesTitle_IsTheDocumentsOwn_AnEmptyOneTheViewsOnlyWhenItIsNotTheLastPages` and
+  `Rules_ACommittedPage_TakesTheViewsTitle_OnlyWhenItIsNotTheLastPages` passed in the suite and by name; smoke `browser:webkit` PASS.
+- 1.2 **passed** `/browser https://httpbingo.org/links/5/0` ("Links"), then `/browser …/redirect-to?url=https://httpbingo.org/html`:
+  `browser_screenshot`'s result read `Title: (none)  URL: https://httpbingo.org/html`; the window's title bare and the history menu's
+  newest row the bare address under "Links" (the user's eyes); ⌘R there kept the title bare.
+- 1.3 **passed** (the user) `example.com` typed in the bar, its link clicked as the page appeared: both "Example Domain" and IANA's
+  page are in the history menu.
+- 1.4 **passed** `/browser …/links/5/0` then `…/links/5/1`, both titled "Links": the window's title and both history rows "Links".
+- 1.5 **passed (said)** `https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf` typed in the bar showed inline, and the
+  window's title was `NeonSidekick browser` alone (the user's screenshot); `browser_screenshot` there said `Title: (none)`. So WebKit
+  26.6 gave this PDF no name of its own, not the one `PageTitle`'s comment expects; nothing stale was shown either (the page before was
+  example.com's).
+- 1.6 **passed** (the user) ⌘D the moment a new page appeared: from "Example Domain" to `httpbingo.org/html` the name was empty, never
+  "Example Domain"; from "Example Domain" to `httpbingo.org/links/5/2` it was "Links".
+- 1.7 **passed** (the user) On `/links/5/2`, `/view staged.pdf` (a PDF in the working directory, staged on `files.neonsidekick.example`),
+  then Back: the history's newest row still "Links" for `/links/5/2`, no row for the staged PDF, the window's title `Links · NeonSidekick browser`.
+
+Not run: nothing of the section. The scratch home was deleted and the test window closed with `/exit`.
+
+## The pass of 2026-12-18 (morning) at `0f203dbf`
+
 The pass of 2026-12-18 on `shell-sandboxing` at `0f203dbf` (through `d3573769`), macOS 15.8.3 (24H241), arm64, 16 GB.
 Boxes are `section.box`, counted from the second `## ` heading of `mac_todo.md`.
 
