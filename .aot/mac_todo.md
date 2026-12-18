@@ -238,10 +238,11 @@ No job limits, watch or admin drop on a Mac; the watch's and the read folders' r
 - [x] By hand, isolation on: a write in the working directory works; one to `~/Desktop` is refused; `cat ~/.ssh/config` is refused;
   `curl http://127.0.0.1:<port>` to a local server is refused under `internet`; `curl https://example.com` works under `internet` and fails
   under `none`; `docker ps` is refused; `open .` and `osascript -e 'tell app "Finder" to activate'` fail.
-- [ ] Toolchains isolated: `git status`/`commit`, `python3`, `node`, `pwsh`, `dotnet build` in a repo working directory; note which fail.
+- [x] Toolchains isolated: `git status`/`commit`, `python3`, `node`, `pwsh` and `dotnet build` in a repo working directory work; a `dotnet build`
+  that downloads packages fails (NU1301: the Keychain rule blocks .NET's certificate checks; kept, MAC.md says so).
 - [x] A working directory named `a "b" (c)\d` still sandboxes (the parameters, never spliced text).
-- [ ] Package caches: Windows points .NET, NuGet, npm and pip's caches into the container (`IsolatedToolFolders`); the Mac's Seatbelt denies writes
-  outside ROOT/TMP, so `dotnet build`, `npm install` and `pip install` likely fail on `~/.nuget`, `~/.npm`, `~/Library/Caches`. Note which.
+- [x] Package caches: isolated, .NET, NuGet, npm and pip's caches go to the private temp (`IsolatedToolFolders`), so `npm install`, `pip download`
+  and `pip install` in a venv work; a `dotnet build` that downloads packages fails (NU1301, as in 16.7: the Keychain rule, kept).
 
 ## private-stays-on (2026-11-30, plan the-commands-clear-and-prancy-sprout)
 

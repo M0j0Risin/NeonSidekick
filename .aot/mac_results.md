@@ -284,10 +284,10 @@ Batch 1: 57 passed, 4 not proven. Batches 2 and 3 are at the end of this file. B
 - 16.9 **passed**: isolated `env` has no `GITHUB_TOKEN` or `MY_API_KEY`; `/shell env` lists both as withheld.
 - 19.3 **passed** (stand-in, isolated): inside write works; `~/Desktop`, `~/.ssh/config`, loopback http, `docker ps`, `open .` and `osascript` refused; `https://example.com` works under
   `internet`, fails under `none`.
-- 19.4 **noted**: `git status`/`commit`, `python3`, `node`, `pwsh`, and `dotnet build` of a project with no packages work. **`dotnet build` with a package fails** (NU1301, "bad certificate
+- 19.4 **passed** (reworded 2026-12-18, the Keychain rule kept): `git status`/`commit`, `python3`, `node`, `pwsh`, and `dotnet build` of a project with no packages work. **`dotnet build` with a package fails** (NU1301, "bad certificate
   format"), and so does any HTTPS from .NET or `pwsh`: the rule denying `com.apple.SecurityServer` alone causes it (each rule tried by itself under `sandbox-exec`).
 - 19.5 **passed**: `a "b" (c)\d` as the working folder: a write inside works, `~/Desktop` and `~/.ssh/config` refused.
-- 19.6 **noted**: `npm install`, `pip download` and `pip install` in a venv work, their caches in the private temp; `dotnet build` with a package fails as in 19.4. `pip install --user`
+- 19.6 **passed** (reworded 2026-12-18, the Keychain rule kept): `npm install`, `pip download` and `pip install` in a venv work, their caches in the private temp; `dotnet build` with a package fails as in 19.4. `pip install --user`
   is refused by Homebrew's Python itself (PEP 668), not by isolation.
 - 23.7 **passed in part** (TUI): on a case-sensitive APFS image `/favorites add cat.png` beside `Cat.PNG` says "cat.png is not there", as it should: there it is another name. On the
   default volume `cat.png` is stored as `Cat.PNG`, the real name; its line says "★ cat.png is a favorite".
