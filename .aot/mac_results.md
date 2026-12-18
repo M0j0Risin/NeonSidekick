@@ -31,7 +31,21 @@ The full build (`pwsh ./build.ps1`): the suite 26,497 passed, 0 failed, 1,018 sk
   exit-path abort, no ggml frame on another thread). By plain `dotnet test --diag`, 6 runs each of `WhisperNetTranscriberTests` and of
   `SmokeChecksTests.ProbeWhisper*` alone gave none. So the smoke class carries it alone at a lower rate, the transcriber class never in
   16 runs, and the pair most often; the `ProbeWhisperVad` probe by itself didn't show it in 6.
-  No fix tried.
+  No fix tried in the boxes' own run; the fix came after, below.
+
+**The cause and the fix (after the boxes, the same day, `04e3f6ea`).** It was never Whisper's. `dotnet test --diag` caught the test
+host's stderr on an aborted run: `libc++abi: terminating due to uncaught exception of type std::__1::system_error: mutex lock failed:
+Invalid argument`. A scratch `DYLD_INSERT_LIBRARIES` interposer over `pthread_mutex_lock` (printing the stack and `dladdr` of the mutex
+on EINVAL; lldb attached to the test host stalled CoreCLR) named it on its first run: the mutex is ONNX Runtime's
+`onnxruntime::webgpu::WebGpuContextFactory::mutex_` in `libonnxruntime.dylib`, locked by `WebGpuContextFactory::Cleanup()` from the
+static `std::unique_ptr<OrtEnv>`'s destructor under `exit()` → `__cxa_finalize_ranges`, after the mutex was destroyed. ggml's
+`ggml_uncaught_exception` is only the process's terminate handler (installed when Whisper.net loads ggml), so it reported every abort.
+`Program.cs` has released the ORT environment before exiting since 2026-10-06; the test assembly never did, and the smoke's ONNX and Kokoro
+probes make one. The fix: `Speech/OnnxRuntimeExit.Release()`, called last by `Program.cs` and from the test assembly's `ProcessExit`
+(`ModuleInit`). After it, on this Mac:
+- The pair, `build.ps1 -TestOnly … -Repeat 30`: 30 of 30 passed, **0** new `.ips` (13 of 30 before).
+- With the interposer loaded, 10 more runs: no failed lock, every test host's exit code 0.
+- The whole suite, `pwsh ./build.ps1 -TestOnly`: 26,497 passed, 0 failed, 0 warnings, coverage 87.2%, no new `.ips`.
 
 ## 2. Browser window: the bubble and title a new page left behind
 
