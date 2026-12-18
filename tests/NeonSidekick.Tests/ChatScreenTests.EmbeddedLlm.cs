@@ -4,6 +4,7 @@ using NeonSidekick.Docker;
 using NeonSidekick.Downloads;
 using NeonSidekick.Llm;
 using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
@@ -318,6 +319,83 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(EmbeddedLlmText.PausedNotice, output);   // its end dropped: the files are gone, not paused
         Assert.Empty(embedded.Starts);
         Assert.Equal("http://127.0.0.1:1234/v1", _settings.Current.LlmUrl);
+    }
+
+    /// <summary>
+    /// Under <c>--url embedded --model gemma-4-e2b</c> with the start's load cancelled (Ctrl+C at its spinner), nothing is connected; the override
+    /// as <c>--url</c> puts it, the saved settings under it.
+    /// </summary>
+    private FakeEmbeddedLlm CancelledStartUnderUrlOverride(ScriptedInput input)
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = "http://127.0.0.1:1234/v1"; d.LlmModel = "phi"; });
+        _overriddenBy = f => f is SettingsField.LlmUrl or SettingsField.LlmModel ? SidekickOptions.UrlFlag : null;
+        _effectiveSettings = () =>
+        {
+            var effective = AppSettings.Copy(_settings.Current);
+            effective.LlmUrl = "embedded";
+            effective.LlmModel = "gemma-4-e2b";
+            return effective;
+        };
+
+        var embedded = UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b", "gemma-4-e4b-qat"));
+        int starts = 0;
+        embedded.StartGate = async ct =>
+        {
+            if (Interlocked.Increment(ref starts) == 1)
+            {
+                input.Push(Keys.CtrlC);   // the start's load, cancelled at its spinner
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+        };
+
+        return embedded;
+    }
+
+    /// <summary>
+    /// A <c>/server</c> pick under <c>--url</c> only saves, the launch keeping the override's server; but with nothing connected (a cancelled
+    /// load) a pick of the very model the override names connects it (2026-12-18, the Mac pass: it said "--url still overrides this launch" and
+    /// stayed on "No LLM server", while <c>/model</c> connected).
+    /// </summary>
+    [Fact]
+    public async Task Server_UnderAUrlOverride_AfterACancelledLoad_PickingTheOverridesModel_ConnectsIt()
+    {
+        var input = WhenIdle(
+            i =>
+            {
+                PushLine(i, "/server embedded");
+                i.Push(Keys.Enter, Keys.Escape);   // Gemma 4 E2B, the first row; keep the reasoning
+            },
+            i => PushLine(i, "/exit"));
+        var embedded = CancelledStartUnderUrlOverride(input);
+
+        string output = await RunAsync(input);
+
+        Assert.Contains(ChatScreen.ConnectCancelledNotice(NoticeGlyphs.Llm), output);
+        Assert.Equal(["gemma-4-e2b", "gemma-4-e2b"], embedded.Starts);
+        Assert.Contains(EmbeddedConnectedE2b, output);
+        Assert.NotNull(_session.Endpoint);
+    }
+
+    /// <summary>The other side of that rule: another model picked then only saves, as before, since a connect would load the override's.</summary>
+    [Fact]
+    public async Task Server_UnderAUrlOverride_AfterACancelledLoad_PickingAnotherModel_OnlySaves()
+    {
+        var input = WhenIdle(
+            i =>
+            {
+                PushLine(i, "/server embedded");
+                i.Push(Keys.Down, Keys.Enter);   // Gemma 4 E4B QAT
+            },
+            i => PushLine(i, "/exit"));
+        var embedded = CancelledStartUnderUrlOverride(input);
+
+        string output = await RunAsync(input);
+
+        Assert.Equal(["gemma-4-e2b"], embedded.Starts);
+        Assert.Contains("  ! " + SettingsMenu.OverrideNotice(SidekickOptions.UrlFlag), output);
+        Assert.DoesNotContain(SettingsMenu.ReasoningTitle, output);
+        Assert.Null(_session.Endpoint);
+        Assert.Equal("gemma-4-e4b-qat", _settings.Current.LlmModel);   // saved for the next launch
     }
 
     [Fact]

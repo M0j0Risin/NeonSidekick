@@ -276,7 +276,7 @@ internal sealed partial class ChatScreen
         }
 
         _menu.SaveServer(DockerEndpoint.BaseUrl(name));
-        if (_overriddenBy(SettingsField.LlmUrl) is not null)
+        if (PickHeldByOverride(DockerEndpoint.BaseUrl(name)))
         {
             return;
         }

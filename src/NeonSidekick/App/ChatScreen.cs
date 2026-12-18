@@ -16133,6 +16133,40 @@ internal sealed partial class ChatScreen
         }
     }
 
+    /// <summary>
+    /// Whether a <c>/server</c> pick only saves, an override of the LLM URL (<c>--url</c> or its variable) keeping this launch on the override's
+    /// server, so the pick's reasoning and connect are skipped. Not while nothing is connected and the pick is the very server — for an embedded
+    /// row, the very model (<paramref name="embeddedModel"/>) — the override puts in force (2026-12-18, the Mac pass: a load cancelled under
+    /// <c>--url embedded</c> left "No LLM server", and picking that model on <c>/server</c> said only "--url still overrides this launch" while
+    /// <c>/model</c> connected it): then the pick connects as any other. Another server or model picked then still only saves, since connecting
+    /// would load the override's, not the one picked.
+    /// </summary>
+    private bool PickHeldByOverride(Uri baseUrl, string? embeddedModel = null)
+    {
+        if (_overriddenBy(SettingsField.LlmUrl) is null)
+        {
+            return false;
+        }
+
+        if (_session.Endpoint is not null)
+        {
+            return true;
+        }
+
+        var effective = _effective();
+        if (EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(baseUrl))
+        {
+            return !EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(effective.LlmUrl) || !string.Equals(effective.LlmModel, embeddedModel, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (DockerEndpoint.ContainerOf(baseUrl) is { } container)
+        {
+            return !string.Equals(DockerEndpoint.ContainerOf(effective.LlmUrl), container, StringComparison.Ordinal);
+        }
+
+        return !Llm.ApiKeys.SameServer(effective.LlmUrl, baseUrl.AbsoluteUri);
+    }
+
     /// <summary><see cref="UseEmbeddedModelAsync"/> for a picked <c>/server</c> row: the row carries the catalog id as its one model.</summary>
     private async Task UseEmbeddedRowAsync(LlmServer row, CancellationToken cancellationToken, bool reasoning = true)
     {
@@ -16200,7 +16234,7 @@ internal sealed partial class ChatScreen
         }
 
         _menu.SaveEmbeddedModel(model.Id);
-        if (_overriddenBy(SettingsField.LlmUrl) is not null)
+        if (PickHeldByOverride(EmbeddedLlm.EmbeddedEndpoint.BaseUrl, model.Id))
         {
             return;
         }
@@ -16635,7 +16669,7 @@ internal sealed partial class ChatScreen
         }
 
         _menu.SaveServer(picked.BaseUrl);
-        if (_overriddenBy(SettingsField.LlmUrl) is not null)
+        if (PickHeldByOverride(picked.BaseUrl))
         {
             return;
         }
