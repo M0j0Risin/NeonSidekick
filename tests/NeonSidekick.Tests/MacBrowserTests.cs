@@ -848,15 +848,32 @@ public class MacBrowserTests
     }
 
     [Fact]
-    public void Rules_AFinishedPagesTitle_IsTheDocumentsOwn_AnEmptyOneMeaningNone_TheViewsWithNoAnswer()
+    public void Rules_AFinishedPagesTitle_IsTheDocumentsOwn_AnEmptyOneTheViewsOnlyWhenItIsNotTheLastPages()
     {
         // The Mac pass's finding 24: a page with no <title> kept the last page's, the view still saying "Redirect start".
-        Assert.Null(MacBrowserRules.PageTitle("", "Redirect start"));
-        Assert.Null(MacBrowserRules.PageTitle("   ", "Redirect start"));
-        Assert.Equal("Example Domain", MacBrowserRules.PageTitle(" Example Domain ", "Redirect start"));
-        Assert.Equal("Redirect start", MacBrowserRules.PageTitle(null, "Redirect start"));   // the read failed: the view's
-        Assert.Null(MacBrowserRules.PageTitle(null, null));
+        Assert.Null(MacBrowserRules.PageTitle("", "Redirect start", "Redirect start"));
+        Assert.Null(MacBrowserRules.PageTitle("   ", " Redirect start ", "Redirect start"));
+        Assert.Equal("Example Domain", MacBrowserRules.PageTitle(" Example Domain ", "Redirect start", "Redirect start"));
+        // The review of d3573769 (#5): a document WebKit names itself (a PDF, a picture, a video) answers empty; the view's name stands.
+        Assert.Equal("file.pdf", MacBrowserRules.PageTitle("", " file.pdf ", "Redirect start"));
+        Assert.Equal("file.pdf", MacBrowserRules.PageTitle("", "file.pdf", null));
+        Assert.Null(MacBrowserRules.PageTitle("", "  ", "Redirect start"));
+        Assert.Null(MacBrowserRules.PageTitle("", null, null));
+        Assert.Throws<ArgumentNullException>(() => MacBrowserRules.PageTitle(null!, "Redirect start", null));
         Assert.Equal("document.title", MacBrowserRules.DocumentTitleScript);
+    }
+
+    [Fact]
+    public void Rules_ACommittedPage_TakesTheViewsTitle_OnlyWhenItIsNotTheLastPages()
+    {
+        // The review of d3573769 (#3, #6, #8, #12): WebKit's title at a commit is often still the last page's.
+        Assert.Null(MacBrowserRules.CommittedTitle("Redirect start", "Redirect start"));
+        Assert.Null(MacBrowserRules.CommittedTitle(" Redirect start ", "Redirect start"));
+        Assert.Equal("Links", MacBrowserRules.CommittedTitle(" Links ", "Redirect start"));
+        Assert.Equal("Links", MacBrowserRules.CommittedTitle("Links", null));
+        Assert.Null(MacBrowserRules.CommittedTitle("", "Redirect start"));
+        Assert.Null(MacBrowserRules.CommittedTitle("   ", null));
+        Assert.Null(MacBrowserRules.CommittedTitle(null, null));
     }
 
     [Fact]

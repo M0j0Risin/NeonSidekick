@@ -128,9 +128,10 @@ internal sealed partial class MacBrowserWindow
         }
     }
 
-    private void RetitleVisit(string title)
+    // The newest visit's title changed when it is url's page.
+    private void RetitleVisit(string title, string? url)
     {
-        var retitled = BrowserHistory.Retitle(_history, Source, title);
+        var retitled = BrowserHistory.Retitle(_history, url, title);
         if (!ReferenceEquals(retitled, _history))
         {
             _history = retitled;
@@ -244,10 +245,13 @@ internal sealed partial class MacBrowserWindow
         }
     }
 
-    // A saved page that loaded names its link when it had no name yet.
-    private void FillLinkName()
+    // A saved page that loaded names its link when it had no name yet: the view's page, or url's (2026-12-18, a load's title answer
+    // names the link of the page it was asked of). The bar's ☆ knows only the view's page; for another, FillName finds none unsaved.
+    private void FillLinkName(string? url = null)
     {
-        if (_barState.Saved && _links.FillName(Source, _pageTitle))
+        string? page = url ?? Source;
+        bool current = string.Equals(page, Source, StringComparison.Ordinal);
+        if ((!current || _barState.Saved) && _links.FillName(page, _pageTitle))
         {
             DiagnosticLog.Debug("Browser", "A link took its page's title as its name.");
         }

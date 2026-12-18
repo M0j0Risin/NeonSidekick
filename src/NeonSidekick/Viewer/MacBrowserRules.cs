@@ -362,14 +362,34 @@ public static class MacBrowserRules
 
     /// <summary>
     /// The finished page's title (2026-12-17, the Mac pass's finding 24): the document's own answer to <see cref="DocumentTitleScript"/>,
-    /// an empty one meaning the page has none, else, with no answer, the view's <c>title</c>; blank is null. WebKit kept the last page's
-    /// title on a page with no <c>&lt;title&gt;</c> (httpbingo's <c>/html</c> after a redirect), saying nothing changed, so the window,
-    /// the history and the model's page state all read the wrong one.
+    /// trimmed, when it has one. WebKit kept the last page's title on a page with no <c>&lt;title&gt;</c> (httpbingo's <c>/html</c> after
+    /// a redirect), saying nothing changed, so the window, the history and the model's page state all read the wrong one.
+    /// <para>A blank answer is no title, except that the view's own <paramref name="viewTitle"/> stands when it is not
+    /// <paramref name="before"/>, the title the last document had (2026-12-18, the review of d3573769's #5): WebKit names a PDF,
+    /// picture or video document itself, and their <c>document.title</c> is empty. A failed read never comes here: the window keeps
+    /// what it has, the view's title being the stale one.</para>
     /// </summary>
-    public static string? PageTitle(string? documentAnswer, string? viewTitle)
+    public static string? PageTitle(string documentAnswer, string? viewTitle, string? before)
     {
-        string? title = documentAnswer ?? viewTitle;
-        return string.IsNullOrWhiteSpace(title) ? null : title.Trim();
+        ArgumentNullException.ThrowIfNull(documentAnswer);
+        return string.IsNullOrWhiteSpace(documentAnswer) ? CommittedTitle(viewTitle, before) : documentAnswer.Trim();
+    }
+
+    /// <summary>
+    /// The title a new document starts with as it commits (2026-12-18, the review of d3573769's #3, #6, #8 and #12): the view's,
+    /// trimmed, only when it is not blank and not <paramref name="before"/>, the title the last document had; else none. WebKit
+    /// keeps the last page's title over a page with no <c>&lt;title&gt;</c>, and the window read it as the new page's: the model's
+    /// page state, ⌘D's name and the newest visit's title took it. A real title still comes with the title change or the load's end.
+    /// </summary>
+    public static string? CommittedTitle(string? viewTitle, string? before)
+    {
+        if (string.IsNullOrWhiteSpace(viewTitle))
+        {
+            return null;
+        }
+
+        string title = viewTitle.Trim();
+        return string.Equals(title, before?.Trim(), StringComparison.Ordinal) ? null : title;
     }
 
     /// <summary>A download's row in the bar's menu: its name and how far it is, or how it ended. Pinned.</summary>

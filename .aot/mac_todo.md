@@ -47,6 +47,22 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
+## Browser window: the title and visit after the review of 2026-12-18 (on shell-sandboxing)
+
+Built on Windows, unproven on the Mac: the review of d3573769 found the load-end title read could lose a visit and let the last page's
+title through. Now a commit takes the view's title only when it is not the last page's (`MacBrowserRules.CommittedTitle`), the visit is
+recorded at the load's end at once, and the `document.title` answer only corrects the title, for its own load (`MacBrowserRules.PageTitle`).
+- [ ] Passes on the Mac (in the suite run): `MacBrowserTests.Rules_AFinishedPagesTitle_*` and `Rules_ACommittedPage_*`; the smoke's `browser:webkit`.
+- [ ] The finding 24 check again: a page with a `<title>`, then httpbingo's `/redirect-to?url=https://httpbingo.org/html`. The window's
+  title is `NeonSidekick browser` alone, the history menu's newest row is the bare address, and the model's `browser_screenshot` says
+  `Title: (none)`. Then ⌘R there: the title stays bare.
+- [ ] Click a link the moment a page finishes loading (example.com's own link): both pages are in the history menu. (An HTTP redirect
+  won't do here: its hops never finish.)
+- [ ] Two pages with the same `<title>` back to back: the window and the history keep it on both.
+- [ ] An https PDF opened inline: say what the window's title shows (WebKit's own name for it, expected).
+- [ ] Save a link (⌘D) the moment a new page appears: its name is the new page's title, or none for a page without one, never the last page's.
+- [ ] Back from a page never recorded (a staged PDF, `open_url` on one) to the newest visit: that row's title in the history menu is unchanged.
+
 ## The Whisper abort at a test process's exit (2026-12-17, seen in the last pass's first build, not looked into)
 
 The 2026-12-15 pass saw a test process abort as it exited at 20:51, `ggml_uncaught_exception` in libggml-base-whisper, with no test failed.

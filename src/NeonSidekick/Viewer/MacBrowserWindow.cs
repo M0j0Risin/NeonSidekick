@@ -493,6 +493,10 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
     private nint _activity;
     private BrowserFullScreen _full;
     private string? _pageTitle;
+    // The title the last document had, kept as a new one commits, and the count of documents committed (2026-12-18, the review of
+    // d3573769): a load's title answer is trusted only while its document is the one in the view.
+    private string? _titleBefore;
+    private long _loads;
     private string? _shownTitle;
     // The main frame's latest answers, (address, status), newest last (2026-10-26, the bot check's redesign: WebKit's documents carry no
     // responseStatus, so a look's document takes the status of the answer for its address, BrowserCheckWatch through Describe).
@@ -920,14 +924,26 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
     /// <summary>
     /// A new document is in the view (2026-12-17, the Mac pass's finding 24). The link the pointer was over went with the old page, whose
     /// status script never says it left, so the bubble kept it on the next page: cleared here. And WebKit didn't always say the title
-    /// changed (a page with no <c>&lt;title&gt;</c> kept the last page's), so the view's is read again; <see cref="Finished"/> asks the page.
+    /// changed (a page with no <c>&lt;title&gt;</c> kept the last page's), so the view's is taken only when it is not the last page's
+    /// (<see cref="MacBrowserRules.CommittedTitle"/>, 2026-12-18, the review of d3573769: the stale one reached the model's page state,
+    /// ⌘D's name and, through a retitle, the newest visit). No visit is retitled here; <see cref="Finished"/> asks the page.
+    /// <para>The load count goes up here, and only here: a new document replaces the one a pending title answer was asked of. A
+    /// navigation that starts and then becomes a download leaves the page, and its answer, as they were.</para>
     /// </summary>
     public void Committed()
     {
         Hovered("");
-        TakeTitle(MacBrowserKit.Title(_web));
+        _loads++;
+        _titleBefore = _pageTitle;
+        _pageTitle = MacBrowserRules.CommittedTitle(MacBrowserKit.Title(_web), _titleBefore);
+        ShowTitle();
     }
 
+    /// <summary>
+    /// A load's end: the visit recorded and a saved link named at once, with the title as held (2026-12-18, the review of d3573769:
+    /// recorded only in the title answer, a visit was lost when the page changed its own address, moved on, closed or never answered).
+    /// Then the page's own <c>document.title</c> is asked for (finding 24), and its answer only corrects the title, for this load alone.
+    /// </summary>
     public void Finished()
     {
         RefreshBar();
@@ -937,28 +953,34 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         }
 
         FocusPage();
-        // The page's own title before the visit is kept (finding 24): the history, a saved link's name and the model's page state read it.
+        RecordVisit();
+        FillLinkName();
+
         string? at = Source;
+        long load = _loads;
+        string? before = _titleBefore;
         MacBrowserKit.EvaluateText(_web, MacBrowserRules.DocumentTitleScript, answer =>
         {
-            if (!Alive || _web == 0 || _errorShownFor is not null || !string.Equals(Source, at, StringComparison.Ordinal))
+            if (answer is null || !Alive || _web == 0 || _errorShownFor is not null || _loads != load)
             {
-                return;   // on to another page since: its own end records it
+                return;   // no answer (the title stays as it is), or another document since
             }
 
-            TakeTitle(MacBrowserRules.PageTitle(answer, MacBrowserKit.Title(_web)));
-            RecordVisit();
-            FillLinkName();
+            TakeTitle(MacBrowserRules.PageTitle(answer, MacBrowserKit.Title(_web), before), at);
+            FillLinkName(at);
         });
     }
 
-    /// <summary>The page's title taken (blank is none): the newest visit retitled when it is this page, and the window's title shown.</summary>
-    private void TakeTitle(string? title)
+    /// <summary>
+    /// The page's title taken (blank is none): the newest visit retitled when it is <paramref name="url"/>'s page (the view's address
+    /// when none is given), and the window's title shown.
+    /// </summary>
+    private void TakeTitle(string? title, string? url = null)
     {
         _pageTitle = string.IsNullOrWhiteSpace(title) ? null : title;
         if (_errorShownFor is null && _pageTitle is not null)
         {
-            RetitleVisit(_pageTitle);
+            RetitleVisit(_pageTitle, url ?? Source);
         }
 
         ShowTitle();
