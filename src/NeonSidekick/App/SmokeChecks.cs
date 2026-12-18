@@ -332,6 +332,19 @@ public static partial class SmokeChecks
         }
     }
 
+    /// <summary>
+    /// <c>mcp:oauth</c>'s hint when its 30 s ran out on a Mac (2026-12-18, the Mac pass: the first smoke after a publish ended "Failed: canceled"
+    /// while macOS asked for the Keychain, the re-signed exe's first use of it being this check's sealing of the tokens; the rerun passed). Pinned.
+    /// </summary>
+    public const string McpOAuthKeychainHint = "the check's 30 s ran out; on a fresh publish macOS asks for the Keychain first, so answer it and run --smoke again";
+
+    /// <summary>
+    /// <c>mcp:oauth</c>'s line for a sign-in that didn't connect: its state and detail, and on a Mac whose budget ran out
+    /// <see cref="McpOAuthKeychainHint"/> after them. Pure.
+    /// </summary>
+    public static string McpOAuthSignInFailed(string? state, string? detail, bool timedOut, bool mac) =>
+        $"the sign-in ended {state}: {detail}" + (timedOut && mac ? " (" + McpOAuthKeychainHint + ")" : "");
+
     private static async Task<(SmokeCheck Check, bool PortBusy)> ProbeMcpOAuthOnceAsync(string name)
     {
         using var stub = new Mcp.McpOAuthStub();
@@ -371,7 +384,8 @@ public static partial class SmokeChecks
                 var signedIn = await first.SignInAsync("smoke", effective, budget.Token).ConfigureAwait(false);
                 if (signedIn is not { State: McpState.Connected } || signedIn.Tools.Count != 1)
                 {
-                    return (new SmokeCheck(name, false, $"the sign-in ended {signedIn?.State}: {signedIn?.Detail}"), Mcp.McpText.IsSignInPortBusy(signedIn?.Detail));
+                    return (new SmokeCheck(name, false, McpOAuthSignInFailed(signedIn?.State.ToString(), signedIn?.Detail, budget.IsCancellationRequested, OperatingSystem.IsMacOS())),
+                        Mcp.McpText.IsSignInPortBusy(signedIn?.Detail));
                 }
             }
 

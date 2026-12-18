@@ -156,6 +156,20 @@ public class SmokeChecksTests
         Assert.Equal("3 tools listed as smoke__echo… (smoke) through McpSession; echo asked, allowed and answered; audited with the token redacted; a picture decoded; a resource read", check.Detail);
     }
 
+    /// <summary>
+    /// <c>mcp:oauth</c>'s failure line (2026-12-18, the Mac pass): the state and detail as before, and the Keychain hint only when the check's
+    /// time ran out on a Mac, where a fresh publish's first Keychain use waits on a prompt.
+    /// </summary>
+    [Fact]
+    public void McpOAuthSignInFailed_NamesTheKeychain_OnlyWhenTheTimeRanOutOnAMac()
+    {
+        Assert.Equal("the sign-in ended Failed: canceled (" + SmokeChecks.McpOAuthKeychainHint + ")",
+            SmokeChecks.McpOAuthSignInFailed("Failed", "canceled", timedOut: true, mac: true));
+        Assert.Equal("the sign-in ended Failed: canceled", SmokeChecks.McpOAuthSignInFailed("Failed", "canceled", timedOut: true, mac: false));
+        Assert.Equal("the sign-in ended Failed: refused", SmokeChecks.McpOAuthSignInFailed("Failed", "refused", timedOut: false, mac: true));
+        Assert.Equal("the check's 30 s ran out; on a fresh publish macOS asks for the Keychain first, so answer it and run --smoke again", SmokeChecks.McpOAuthKeychainHint);
+    }
+
     /// <summary>The MCP sign-in (2026-11-21, feature idea #32): the SDK's OAuth path over the stub, the loopback listener, the sealed tokens reused.</summary>
     [Fact]
     public void ProbeMcpOAuth_SignsInOnce_AndASecondStartReusesTheTokens()
