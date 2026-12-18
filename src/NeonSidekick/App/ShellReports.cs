@@ -203,12 +203,14 @@ internal static class ShellReports
             return (new ShellDoctorProbes(null, null, [new ShellProbeLine(ShellMark.Skip, ShellText.ProbesLabel, ShellText.ProbeNotRun(ShellCheck.StripError(refused).Split('\n')[0]))]), tools);
         }
 
-        // The network probes on Windows (2026-12-02, the user's ask): a Mac's Seatbelt doesn't tell the internet from the local network, so not there yet.
+        // The network probes (2026-12-02, the user's ask): the internet and the router on Windows; a Mac's one row since 2026-12-18 (the Mac pass's
+        // 17.1), since its Seatbelt doesn't tell the internet from the local network.
         ProcessLaunch Launch(string line) => ShellCommandLine.For(kind, line, executable, root) with { Containment = containment };
         return await spinner.RunAsync(ShellText.ProbingLabel, async () =>
         {
             var probes = await ShellDoctor.ProbeAsync(inputs.Runner, Launch, root, host.UserFolder, host.Windows, host.FileExists, cancellationToken,
-                host.Windows ? await ShellDoctor.NetTargetsAsync(IsolationNetworks.Resolve(isolated), cancellationToken).ConfigureAwait(false) : null).ConfigureAwait(false);
+                host.Windows ? await ShellDoctor.NetTargetsAsync(IsolationNetworks.Resolve(isolated), cancellationToken).ConfigureAwait(false)
+                    : await ShellDoctor.MacNetTargetsAsync(IsolationNetworks.Resolve(isolated), cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
             var started = await ShellDoctor.ProbeToolsAsync(inputs.Runner, Launch, tools, host.Windows, ShellDoctor.ToolProbeTimeout, cancellationToken).ConfigureAwait(false);
             return (probes, started);
         }).ConfigureAwait(false);

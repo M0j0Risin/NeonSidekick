@@ -137,7 +137,7 @@ The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windo
 * **HTTPS from .NET and PowerShell** fails isolated: their certificate checks go through the Keychain's service, which stays blocked. A `dotnet build` or `dotnet restore` that downloads packages stops with NU1301, and so do `pwsh`'s web commands; restore with isolation off. `curl`, Python, npm and pip are not affected.
 * **A denylist:** it blocks what it names, so a determined program may find another way out.
 * **Not on a Mac:** the job limits, the watch, the admin drop and *Shell › Isolation read folders*. A command's process group is still stopped whole.
-* **`/shell`:** no container, so no `/shell isolation purge`; `/shell doctor` runs its probes and starts each tool whether isolation is on or off; `/shell env` shows the private temp's variables.
+* **`/shell`:** no container, so no `/shell isolation purge`; `/shell doctor` runs its probes and starts each tool whether isolation is on or off, with one `network` row for the internet and the LAN together; `/shell env` shows the private temp's variables.
 
 ## SQL Server sign-in
 

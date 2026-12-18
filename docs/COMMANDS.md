@@ -604,7 +604,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
 * **`/shell doctor`:** isolation and the police (its mode, then the [jurisdiction](SETTINGS.md#shell)'s checks in force as their checklist glyphs), then whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
-* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, and on Windows the internet (`www.msftconnecttest.com`) and your router, each judged by *Shell › Isolation network*.
+* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, then the internet (`www.msftconnecttest.com`) and your router on Windows, or one `network` row on a Mac (its sandbox can't tell the two apart), each judged by *Shell › Isolation network*.
 * **`/shell readfolders [<folder>]`:** alone, opens *Shell › Isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.

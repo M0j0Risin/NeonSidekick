@@ -316,7 +316,8 @@ public static class ShellDoctor
         ArgumentNullException.ThrowIfNull(facts);
         // The checklist's label column first (2026-12-02, the user's ask): the status block's labels are padded to it, so every ⧉ and value in
         // the report starts in one column.
-        var labels = new[] { ShellText.InsideLabel, ShellText.OutsideLabel, ShellText.LoopbackLabel, ShellText.InternetLabel, ShellText.LanLabel, ShellText.ProbesLabel }
+        var labels = new[] { ShellText.InsideLabel, ShellText.OutsideLabel, ShellText.LoopbackLabel, ShellText.InternetLabel, ShellText.LanLabel, ShellText.MacNetLabel,
+                ShellText.ProbesLabel }
             .Concat(facts.Tools.Select(tool => tool.Label));
         int labelCells = labels.Max(TextCells.Width);
         // At least the status block's label column (2026-12-04: its glyph labels made it 15 cells, one past the checklist's with powershell): 4 is
@@ -614,10 +615,11 @@ public static class ShellDoctor
     /// policy are for the model's and the user's lines.
     /// </summary>
     /// <remarks>
-    /// <paramref name="network"/> (2026-12-02, the user's ask; Windows): after the loopback probe, each target the container connects to with
+    /// <paramref name="network"/> (2026-12-02, the user's ask; Windows, a Mac too since 2026-12-18): after the loopback probe, each target the container connects to with
     /// Windows PowerShell 5.1 (<see cref="NetProbeLine"/>), judged against the mode (<see cref="JudgeNetwork"/>). The caller has already checked
     /// from the app that each target answers, since a container's blocked connection is dropped, not refused (the 2026-12-01 hand run), so only
-    /// a target known to answer tells "blocked" from "no one there".
+    /// a target known to answer tells "blocked" from "no one there". On a Mac (2026-12-18, the Mac pass's 17.1) one target, run through
+    /// <see cref="MacNetProbeLine"/> and read by <see cref="ParseMacNetProbe"/>; Seatbelt's block is an immediate EPERM, not a drop.
     /// <para>Since 2026-12-03 (plan reactive-taco items #3/#4/#7) the inside write comes back apart (the folder row holds it), the outside write
     /// is a row on your user folder, and loopback, internet and lan are rows on their <c>host:port</c>, each with its access column.</para>
     /// <para>Later on 2026-12-03 (the user's asks) both writes use one file name, which comes back with the inside write
@@ -656,9 +658,24 @@ public static class ShellDoctor
                 continue;
             }
 
-            var (ranFailed, output) = await RunReadingAsync(runner, launch(NetProbeLine(ShellContainment.WindowsPowerShellPath(), target.Host, target.Port)), cancellationToken)
-                .ConfigureAwait(false);
-            lines.Add(JudgeNetwork(target, ranFailed is null ? ParseNetProbe(output) : null, ranFailed));
+            if (windows)
+            {
+                var (ranFailed, output) = await RunReadingAsync(runner, launch(NetProbeLine(ShellContainment.WindowsPowerShellPath(), target.Host, target.Port)), cancellationToken)
+                    .ConfigureAwait(false);
+                lines.Add(JudgeNetwork(target, ranFailed is null ? ParseNetProbe(output) : null, ranFailed));
+            }
+            else if (!exists(client))
+            {
+                lines.Add(JudgeNetwork(target with { Skip = ShellText.ProbeNotRun(Path.GetFileName(client) + " " + ShellText.DoctorNotFound) }, null, null));
+            }
+            else
+            {
+                // A Mac (2026-12-18): nc's own lines, both streams, so no shell syntax rides the line (zsh and bash alike); the log keeps what it said.
+                var (ranFailed, output) = await RunReadingAsync(runner, launch(MacNetProbeLine(client, target.Host, target.Port)), cancellationToken, errors: true)
+                    .ConfigureAwait(false);
+                DiagnosticLog.Debug(ShellKinds.Category, "shell doctor: the network probe said: " + (output.Length > 0 ? output.Replace('\n', ' ') : "(nothing)"));
+                lines.Add(JudgeNetwork(target, ranFailed is null ? ParseMacNetProbe(output) : null, ranFailed));
+            }
         }
 
         return new ShellDoctorProbes(inside.Wrote, inside.NotRun, lines, inside.File, outside, inside.Deleted);
@@ -842,6 +859,60 @@ public static class ShellDoctor
         ];
     }
 
+    /// <summary>
+    /// A Mac's network target for <paramref name="mode"/> (2026-12-18, the Mac pass's 17.1, the user's pick): one row, <see cref="ShellText.MacNetLabel"/>,
+    /// on <see cref="InternetProbeHost"/>, checked from the app first as Windows' are. Seatbelt can't tell the internet from the local network, so
+    /// every mode but <c>none</c> allows it (MAC.md), and a router probe would say nothing the internet's doesn't.
+    /// </summary>
+    public static async Task<IReadOnlyList<ShellNetTarget>> MacNetTargetsAsync(IsolationNetwork mode, CancellationToken cancellationToken)
+    {
+        bool answers = await AnswersAsync(InternetProbeHost, InternetProbePort, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        return [MacNetTarget(mode, answers)];
+    }
+
+    /// <summary>The Mac's one target, given whether the app reached <see cref="InternetProbeHost"/> (the control). Pure.</summary>
+    public static ShellNetTarget MacNetTarget(IsolationNetwork mode, bool answers)
+    {
+        string shown = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{InternetProbeHost}:{InternetProbePort}");
+        bool allowed = mode != IsolationNetwork.None;
+        return answers
+            ? new ShellNetTarget(ShellText.MacNetLabel, InternetProbeHost, InternetProbePort, shown, allowed)
+            : new ShellNetTarget(ShellText.MacNetLabel, null, 0, shown, allowed, ShellText.ProbeNetAppNoAnswer);
+    }
+
+    /// <summary>
+    /// A Mac's network probe line (2026-12-18): Apple's <c>nc</c>, a connect only (<c>-z</c>), verbose so it says how it went, with a 3 s connect limit
+    /// (<c>-G</c>; <c>-w</c> alone leaves a silent host to the system's 75 s). No shell syntax, so it reads alike in zsh and bash. Pure; the host is
+    /// the app's own, never typed.
+    /// </summary>
+    public static string MacNetProbeLine(string nc, string host, int port)
+    {
+        int seconds = ContainerWaitMs / 1000;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{nc} -z -v -G {seconds} -w {seconds} {host} {port}");
+    }
+
+    /// <summary>
+    /// <c>nc -z -v</c>'s verdict in <paramref name="output"/> (2026-12-18, read on this Mac): true for "Connection to … succeeded!" or a refusal (an
+    /// answer either way, as Windows' script reads one), false for any other failed connect — Seatbelt's block is "Operation not permitted"
+    /// (EPERM, one line per address), a silent host "Operation timed out", a name that won't resolve <c>getaddrinfo</c>'s — and null when it said
+    /// neither (it didn't run). Whole lines only, as <see cref="ParseNetProbe"/>. Pure.
+    /// </summary>
+    public static bool? ParseMacNetProbe(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        var lines = output.Split('\n').Select(line => line.Trim()).ToList();
+        if (lines.Any(line => line.StartsWith("Connection to ", StringComparison.Ordinal) && line.EndsWith(" succeeded!", StringComparison.Ordinal))
+            || lines.Any(line => line.StartsWith("nc: ", StringComparison.Ordinal) && line.EndsWith("failed: Connection refused", StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        return lines.Any(line => line.StartsWith("nc: ", StringComparison.Ordinal)
+            && (line.Contains(" failed: ", StringComparison.Ordinal) || line.StartsWith("nc: getaddrinfo", StringComparison.Ordinal)))
+            ? false : null;
+    }
+
     /// <summary>The first default gateway that is an IPv4 address and not 0.0.0.0, as text; null for none. Pure.</summary>
     public static string? PickGateway(IEnumerable<IPAddress> gateways)
     {
@@ -1007,7 +1078,7 @@ public static class ShellDoctor
         windows ? "echo neon> \"" + path + "\"" : "echo neon > '" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
     /// <summary>Runs one probe's launch to its end (or the timeout): why it couldn't start (null when it ran), and what it printed on stdout (2026-12-03, the review's #2: an error's echo of the script is never read as its verdict).</summary>
-    private static async Task<(string? Failed, string Output)> RunReadingAsync(ShellRunner runner, ProcessLaunch launch, CancellationToken cancellationToken)
+    private static async Task<(string? Failed, string Output)> RunReadingAsync(ShellRunner runner, ProcessLaunch launch, CancellationToken cancellationToken, bool errors = false)
     {
         ProcessSession session;
         try
@@ -1023,7 +1094,7 @@ public static class ShellDoctor
         {
             session.CloseInput();
             await session.WaitAsync(ProbeTimeout, cancellationToken).ConfigureAwait(false);
-            return (null, string.Join("\n", session.Output.Lines().Concat(session.Output.Unfinished()).Where(line => !line.IsError).Select(line => line.Text)));
+            return (null, string.Join("\n", session.Output.Lines().Concat(session.Output.Unfinished()).Where(line => errors || !line.IsError).Select(line => line.Text)));
         }
     }
 

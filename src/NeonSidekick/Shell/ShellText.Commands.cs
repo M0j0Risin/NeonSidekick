@@ -624,6 +624,12 @@ public static partial class ShellText
     public const string LanLabel = "lan";
 
     /// <summary>
+    /// A Mac's one network row of <c>/shell doctor</c> (2026-12-18, the Mac pass's 17.1, the user's pick): Seatbelt can't tell the internet from the
+    /// local network, so <c>internet</c>, <c>lan</c> and <c>both</c> all allow it and <c>none</c> blocks it. Pinned.
+    /// </summary>
+    public const string MacNetLabel = "network";
+
+    /// <summary>
     /// The inside write's failure, the inside row's note (2026-12-03, plan reactive-taco item #7: the inside write folds into the folder row, so its
     /// pass needs no words). Pinned. "writing inside failed" until later on 2026-12-03 (the row's label says inside now).
     /// </summary>

@@ -91,6 +91,51 @@ public class ShellDoctorNetworkTests
             [.. ForbiddenStrings.SharedDefaults, .. ForbiddenStrings.WindowsDefaults]));
     }
 
+    /// <summary>
+    /// A Mac's probe reads Apple's <c>nc -z -v</c> (2026-12-18, the Mac pass's 17.1; each line as this Mac's nc printed it): a success or a refusal is
+    /// an answer, Seatbelt's EPERM, a timeout or an unresolved name is none, and anything else (a shell's complaint) is no verdict.
+    /// </summary>
+    [Theory]
+    [InlineData("Connection to www.msftconnecttest.com port 80 [tcp/http] succeeded!", true)]
+    [InlineData("nc: connectx to 127.0.0.1 port 1 (tcp) failed: Connection refused", true)]
+    [InlineData("nc: connectx to www.msftconnecttest.com port 80 (tcp) failed: Operation not permitted\nnc: connectx to www.msftconnecttest.com port 80 (tcp) failed: Operation not permitted", false)]
+    [InlineData("nc: connectx to 10.255.255.1 port 80 (tcp) failed: Operation timed out", false)]
+    [InlineData("nc: getaddrinfo: nodename nor servname provided, or not known", false)]
+    [InlineData("zsh: command not found: nc", null)]
+    [InlineData("", null)]
+    public void Parse_ReadsAMacsNc(string output, bool? expected) => Assert.Equal(expected, ShellDoctor.ParseMacNetProbe(output));
+
+    /// <summary>The Mac's line: nc, a connect only, verbose, the container's wait as a 3 s connect limit; no shell syntax and no default forbidden string.</summary>
+    [Fact]
+    public void TheMacLine_IsNcAlone_WithAConnectLimit_AndHoldsNoForbiddenString()
+    {
+        string line = ShellDoctor.MacNetProbeLine("/usr/bin/nc", ShellDoctor.InternetProbeHost, ShellDoctor.InternetProbePort);
+
+        Assert.Equal("/usr/bin/nc -z -v -G 3 -w 3 www.msftconnecttest.com 80", line);
+        Assert.Equal(-1, line.IndexOfAny(['$', ';', '&', '|', '<', '>', '"', '\'']));
+        Assert.Null(ForbiddenStrings.Find(line, [.. ForbiddenStrings.SharedDefaults, .. ForbiddenStrings.MacDefaults]));
+    }
+
+    /// <summary>
+    /// A Mac's one target (2026-12-18): <see cref="ShellText.MacNetLabel"/> on the internet's host, allowed under every mode but <c>none</c> (Seatbelt
+    /// can't tell the internet from the LAN), and a skip with why when the app itself got no answer.
+    /// </summary>
+    [Fact]
+    public void TheMacTarget_IsOneRow_AllowedUnlessNone_AndASkipWithoutTheControl()
+    {
+        foreach (var mode in Enum.GetValues<IsolationNetwork>())
+        {
+            var target = ShellDoctor.MacNetTarget(mode, answers: true);
+            Assert.Equal((ShellText.MacNetLabel, ShellDoctor.InternetProbeHost, 80, "www.msftconnecttest.com:80", mode != IsolationNetwork.None, (string?)null),
+                (target.Label, target.Host, target.Port, target.Shown, target.Allowed, target.Skip));
+        }
+
+        var silent = ShellDoctor.MacNetTarget(IsolationNetwork.Internet, answers: false);
+        Assert.Equal((null, ShellText.ProbeNetAppNoAnswer, "www.msftconnecttest.com:80"), (silent.Host, silent.Skip, silent.Shown));
+        var blocked = ShellDoctor.JudgeNetwork(ShellDoctor.MacNetTarget(IsolationNetwork.None, answers: true), reached: false, failed: null);
+        Assert.Equal((ShellMark.Good, ShellText.ProbeNetBlocked, ShellText.MacNetLabel), (blocked.Mark, blocked.Detail, blocked.Label));
+    }
+
     [Fact]
     public void TheGateway_IsTheFirstIPv4_NeverAnyOrIPv6()
     {
