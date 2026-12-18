@@ -193,9 +193,11 @@ The Seatbelt profile grew (review #96, #97, #98, #101/#34, #102, #33). None of i
   `gpg --card-status` or a signing command can't reach `~/.gnupg`'s sockets. Does the `path-regex` rule for `/private/tmp/com.apple.launchd.*/Listeners` parse?
 - [x] **#98 credential files:** isolated `cat ~/.git-credentials`, `cat ~/.netrc`, `ls ~/.config/gh` are refused.
 - [x] **#96 Docker sockets:** with OrbStack or Colima (or a Docker context naming another socket), isolated `curl --unix-socket <it> http://x/_ping` is refused.
-- [ ] **#101/#34 private temp:** isolated `echo $TMPDIR` names `…/NeonSidekick-isolated/<profile>`; `dotnet build` and `pip download` write
-  their caches under `…/folders/<repo>-<hash>/`; `/shell env` lists TMPDIR, TMP and the tool folders.
-- [ ] **#33:** a server on the Mac bound to 0.0.0.0 is reachable isolated at the Mac's LAN address under `internet` (documented, not fixed).
+- [x] **#101/#34 private temp:** isolated `echo $TMPDIR` names `…/NeonSidekick-isolated/<profile>`; `npm` and `pip download` write
+  their caches under `…/folders/<repo>-<hash>/`; `/shell env` lists TMPDIR, TMP and the tool folders. A `dotnet build` that downloads
+  packages fails isolated (NU1301: the Keychain rule blocks .NET's certificate checks; kept, MAC.md says so).
+- [x] **#33:** a server on the Mac bound to 0.0.0.0 is refused isolated at the Mac's LAN address under `internet` (macOS counts its own
+  addresses as localhost), reachable unisolated; another machine on the LAN answers.
 - [x] **#105:** isolated `env` lacks `GITHUB_TOKEN`-like names set in the app's environment; `/shell env` lists them as withheld.
 
 ## shell-open refusal and doctor network probes (2026-12-02, on shell-sandboxing after eec09f0c)

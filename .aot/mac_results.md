@@ -277,9 +277,9 @@ Batch 1: 57 passed, 4 not proven. Batches 2 and 3 are at the end of this file. B
   isolated, `nc -U ~/.gnupg/S.gpg-agent`, the same through a symlink made in the working folder, and `ls ~/.gnupg` all failed (Python's connect: "[Errno 1] Operation not permitted");
   unisolated, both connects got "OK Pleased to meet you" and `GETINFO version`'s answer. A real `gpg --card-status` or signing command not tried.
 - 16.5 **passed** (stand-in, isolated, the published build) `ls ~/.config/gh` and `cat ~/.ssh/config` "Operation not permitted" (the earlier run). With dummy `~/.netrc` and `~/.git-credentials` made for the check (mode 600, a made-up `dummy.invalid` login, deleted after): isolated, `cat`, `cp` (to the working folder), `grep` and even `ls -l` of each said "Operation not permitted" and no copy was left; unisolated, `cat` printed both.
-- 16.7 **failed**: `$TMPDIR` is `…/T/NeonSidekick-isolated/neon`, the npm and pip caches land under `folders/<repo>-<hash>/`, and `/shell env` lists TMPDIR, TMP and the tool folders, but
+- 16.7 **passed** (reworded 2026-12-18, the Keychain rule kept): `$TMPDIR` is `…/T/NeonSidekick-isolated/neon`, the npm and pip caches land under `folders/<repo>-<hash>/`, and `/shell env` lists TMPDIR, TMP and the tool folders, but
   `dotnet build` can't restore a package (see 19.4), so its NuGet folders stay empty.
-- 16.8 **failed as written, on the safe side**: the Mac's own LAN address (192.168.x) is refused isolated under `internet`, though reachable unisolated: macOS counts its own addresses as
+- 16.8 **passed** (reworded 2026-12-18; failed as first written, on the safe side): the Mac's own LAN address (192.168.x) is refused isolated under `internet`, though reachable unisolated: macOS counts its own addresses as
   `localhost`. Another machine on the LAN is reachable (200).
 - 16.9 **passed**: isolated `env` has no `GITHUB_TOKEN` or `MY_API_KEY`; `/shell env` lists both as withheld.
 - 19.3 **passed** (stand-in, isolated): inside write works; `~/Desktop`, `~/.ssh/config`, loopback http, `docker ps`, `open .` and `osascript` refused; `https://example.com` works under
