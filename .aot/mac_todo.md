@@ -25,6 +25,19 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
+## The Whisper abort at a test process's exit (2026-12-17, seen in the last pass's first build, not looked into)
+
+The 2026-12-15 pass saw a test process abort as it exited at 20:51, `ggml_uncaught_exception` in libggml-base-whisper, with no test failed.
+That is ggml's handler for a C++ exception nothing caught; on a Mac the process ends through the C exit, which runs native cleanup (Windows
+ends at once and skips it). The app and the tests release Whisper first (`VoiceSession`, `using` in `WhisperNetTranscriberTests` and
+`SmokeChecksTests.ProbeWhisperVad`), so the cause is unknown. Gather the evidence; no fix is tried here.
+- [ ] The crash report: `~/Library/Logs/DiagnosticReports/` for a `testhost-…` or `dotnet-…` `.ips` from 2026-12-15 near 20:51. If it is
+  there, copy its exception type, the crashed thread's frames and any other thread inside ggml or Whisper.net into `mac_results.md`
+  (no user names or paths from this Mac).
+- [ ] Whether it repeats: with a Whisper model for the model tests (`NEONSIDEKICK_TEST_WHISPER_MODEL`, or one in `~/.neonsidekick/models`),
+  `pwsh ./build.ps1 -TestOnly -Filter "FullyQualifiedName~WhisperNetTranscriberTests|FullyQualifiedName~SmokeChecksTests" -Repeat 30`
+  (each run its own process). Say how many runs passed, and whether `DiagnosticReports` gained an `.ips` after it; if so, its frames as above.
+
 ## Browser window: the bubble and title a new page left behind (2026-12-17, the last pass's finding 24, on shell-sandboxing)
 
 Built on Windows, unproven on the Mac: the window now takes WebKit's `didCommitNavigation`, where it clears the status bubble and reads
