@@ -642,7 +642,7 @@ whose fourth field is a UUID, or whose agent is `NeonSidekick` (`MarkOfTheWeb.Is
 - [x] **The quarantine values:** `xattr -p com.apple.quarantine <file>` on a Safari download, a Chrome download, a Mail attachment, a
   `download_file` file and a PDF opened and saved in Preview. Record each value. Expected: the browsers and Mail carry a UUID in the
   fourth field, `download_file`'s reads `0081;…;NeonSidekick;`, and Preview's has no UUID.
-- [ ] **AirDrop and Messages (the review's #77):** the same `xattr -p` on a file received by AirDrop and one saved from Messages. Record
+- [x] **AirDrop and Messages (the review's #77):** the same `xattr -p` on a file received by AirDrop and one saved from Messages. Record
   each value and whether the rule reads it as from the internet; a file from a nearby device may well count, which would fence it.
 - [x] **The fence follows the mark:** with the file tools on, ask the model to `read_pdf` a Safari-downloaded PDF and then a PDF of your
   own; `--log` (or `/sessions export`) shows the first answer's text inside `⟪ ⟫` with the note last, the second bare. The same with a
