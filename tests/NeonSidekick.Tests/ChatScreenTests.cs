@@ -8590,7 +8590,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("(loop stopped after 1 message)", ChatScreen.LoopStoppedNotice(1));
         Assert.Equal("(loop stopped after 3 messages)", ChatScreen.LoopStoppedNotice(3));
 
-        Assert.Equal([new CompletionItem("infinite", ChatScreen.LoopInfiniteNote)], ChatScreen.ArgumentItems("/loop", "", Sources()));
+        Assert.Equal([new CompletionItem("infinite", ChatScreen.LoopInfiniteNote), new CompletionItem("end", LoopText.EndNote), new CompletionItem("kill", LoopText.KillNote)], ChatScreen.ArgumentItems("/loop", "", Sources()));   // end and kill since 2026-12-18
         Assert.Equal([new CompletionItem("infinite", ChatScreen.LoopInfiniteNote)], ChatScreen.ArgumentItems("/loop", "inf", Sources()));
         Assert.Empty(ChatScreen.ArgumentItems("/loop", "3", Sources()));
         Assert.Empty(ChatScreen.ArgumentItems("/loop", "infinite ", Sources()));
@@ -10642,7 +10642,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// A homeassistant push writes the Home Assistant settings and the home bar into the target; its other keys, Web UI › Home controls and
+    /// A homeassistant push writes the Home Assistant settings and the home bar into the target; its other keys, Web UI › Home and
     /// Offered switches stay. The done line names the URL, never the key.
     /// </summary>
     [Fact]
@@ -11511,7 +11511,8 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Width = 240;
         _geometry = new ScreenGeometry(() => null, () => 100);
         StepsWhenIdle(
-            input => { input.PushClick(ToolbarBlank(), 103); input.PushClick(ToolbarBlank(), 103); },  // under off: the blanks, so /settings
+            input => { input.PushClick(ToolbarBlank(), 103); input.PushClick(ToolbarBlank(), 103); },  // under off: the blanks, so the tool bar's page (2026-12-18), the settings under it
+            Key(Keys.Escape),
             Key(Keys.Escape),
             Line("/tools"),
             input => input.Push([.. Enumerable.Repeat(Keys.Right, ToolsMenuTests.LeafIndex(ToolsText.ShellTabTitle)), Keys.Enter, Keys.Down, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter, Keys.Escape]),   // the Shell tab, the policy picker on off, yolo picked and confirmed (2026-10-03), the pane closed: the row redrawn with the open lock
@@ -11541,7 +11542,8 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Width = 240;
         _geometry = new ScreenGeometry(() => null, () => 100);
         StepsWhenIdle(
-            input => { input.PushClick(ToolbarBlank(), 103); input.PushClick(ToolbarBlank(), 103); },  // under off: the blanks, so /settings
+            input => { input.PushClick(ToolbarBlank(), 103); input.PushClick(ToolbarBlank(), 103); },  // under off: the blanks, so the tool bar's page (2026-12-18), the settings under it
+            Key(Keys.Escape),
             Key(Keys.Escape),
             Line("/tools"),
             input => input.Push([.. Enumerable.Repeat(Keys.Right, ToolsMenuTests.LeafIndex(ToolsText.ShellTabTitle)), Keys.Enter, Keys.Down, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter, Keys.Escape]),   // the Shell tab, the policy picker on off, yolo picked and confirmed (2026-10-03), the pane closed: the row redrawn with the open lock
@@ -12707,6 +12709,7 @@ public partial class ChatScreenTests : IDisposable
                 input.PushClick(3, 102);
                 input.PushClick(3, 102);
             },
+            Key(Keys.Escape),                                    // the status bar's page (2026-12-18), the Layout tab under it
             Key(Keys.Escape),                                    // the settings list closed
             input =>
             {
@@ -12718,7 +12721,8 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // the Client group's second strip (later on 2026-10-10)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout"], 6, 240)[0]) + "\n", output);   // the Client group's second strip (later on 2026-10-10), on Layout since 2026-12-18: the status bar's page opened over it
+        Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.StatusBarItems), output);
         Assert.DoesNotContain("› /settings", output);
         Assert.Contains("› hi!", output);
         Assert.Equal("hi!", Assert.Single(_chat.Requests).Last(m => m.Role == ChatRole.User).Text);
@@ -12745,9 +12749,10 @@ public partial class ChatScreenTests : IDisposable
             Key(Keys.Escape),                                    // the Usage pane closed
             input =>
             {
-                input.PushClick(60, 102);                        // past the tally: the row
+                input.PushClick(60, 102);                        // past the tally: the row, its own page since 2026-12-18
                 input.PushClick(60, 102);
             },
+            Key(Keys.Escape),                                    // the status bar's page, the Layout tab under it
             Key(Keys.Escape),                                    // the settings closed
             input => input.Push(Keys.Char('!'), Keys.Enter),
             Line("/exit"));
@@ -12808,6 +12813,7 @@ public partial class ChatScreenTests : IDisposable
             Key(Keys.Escape),
             input => { input.PushClick(ToolbarBlank(), 103); input.PushClick(ToolbarBlank(), 103); },  // the blanks: /settings (later on 2026-09-21; nothing before) (found, not counted, since 📡 🧩 📅 🏢 later still on 2026-10-15)
             Key(Keys.Escape),
+            Key(Keys.Escape),                                    // its own page first (2026-12-18), the settings under it
             input =>
             {
                 input.PushClick(226, 103);                       // the path
@@ -12880,6 +12886,7 @@ public partial class ChatScreenTests : IDisposable
             Key(Keys.Escape),
             input => { input.PushClick(ToolbarBlank(), 103); input.PushClick(ToolbarBlank(), 103); },  // the blanks: /settings (later on 2026-09-21; nothing before)
             Key(Keys.Escape),
+            Key(Keys.Escape),                                    // its own page first (2026-12-18), the settings under it
             input =>
             {
                 input.PushClick(226, 103);                       // the path
@@ -12932,15 +12939,92 @@ public partial class ChatScreenTests : IDisposable
         Assert.Null(ChatScreen.OffPaneLine(Tool(ScreenPane.ToolbarZone.Glyph, "📈", 24)));   // the rising chart was /perfbar until it was retired (2026-10-14)
         Assert.Null(ChatScreen.OffPaneLine(Tool(ScreenPane.ToolbarZone.Glyph, "🧰", 0)));
         Assert.Equal("/cwd browse", ChatScreen.OffPaneLine(Tool(ScreenPane.ToolbarZone.Path, "", 200)));
-        Assert.Equal("/settings", ChatScreen.OffPaneLine(Tool(ScreenPane.ToolbarZone.Row, "", -1)));
+        Assert.Equal("/settings bar:toolbar", ChatScreen.OffPaneLine(Tool(ScreenPane.ToolbarZone.Row, "", -1)));   // each bar's own page since 2026-12-18
+        Assert.Equal("/settings bar:perf", ChatScreen.OffPaneLine(new(null, ScreenPane.PerfBarHit)));
+        Assert.Equal("/settings bar:home", ChatScreen.OffPaneLine(new(null, ScreenPane.HomeBarHit)));
+        Assert.Equal("/settings bar:hints", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.HintsBar, "", -1)));
         Assert.Equal("/server", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Trailer, "", 232)));
         Assert.Equal("/reasoning", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Mark, "", 238)));
-        Assert.Equal("/settings", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Row, "", -1)));
+        Assert.Equal("/settings bar:status", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Row, "", -1)));
         Assert.Equal("/settings", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Scrolled, "", -1)));
         Assert.Null(ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Strip, "🔊", 0)));
         Assert.Null(ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Queued, "", 3)));
         Assert.Null(ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Usage, "", 5)));
         Assert.Null(ChatScreen.OffPaneLine(new ScreenPane.OffPaneHit(null, null)));
+
+        // The lower rule (2026-12-18): the four items that open a pane name it; one that acts names nothing, so the click is the close alone.
+        static string? Rule(LowerRuleKind kind) => ChatScreen.OffPaneLine(new ScreenPane.OffPaneHit(null, null, kind));
+        Assert.Equal("/downloads", Rule(LowerRuleKind.Download));
+        Assert.Equal("/queue", Rule(LowerRuleKind.Queued));
+        Assert.Equal("/process", Rule(LowerRuleKind.Processes));
+        Assert.Equal("/update", Rule(LowerRuleKind.Update));
+        Assert.All(Enum.GetValues<LowerRuleKind>().Except([LowerRuleKind.Download, LowerRuleKind.Queued, LowerRuleKind.Processes, LowerRuleKind.Update]), kind => Assert.Null(Rule(kind)));
+
+        // The bar lines read back as the row whose page they open; anything else is a search.
+        Assert.Equal(SettingsField.ToolbarItems, ChatScreen.SettingsBarOf("bar:toolbar"));
+        Assert.Equal(SettingsField.ShowPerformanceBar, ChatScreen.SettingsBarOf("bar:perf"));
+        Assert.Equal(SettingsField.ShowHomeBar, ChatScreen.SettingsBarOf("bar:home"));
+        Assert.Equal(SettingsField.StatusBarItems, ChatScreen.SettingsBarOf("bar:status"));
+        Assert.Equal(SettingsField.HintsBar, ChatScreen.SettingsBarOf("bar:hints"));
+        Assert.Null(ChatScreen.SettingsBarOf("bar:none"));
+        Assert.Null(ChatScreen.SettingsBarOf("status bar"));
+    }
+
+    /// <summary>
+    /// A bar's open space opens that bar's own page (2026-12-18, the user's ask; a bare /settings until then), by a double-click or a right-click: Esc lands
+    /// on the Layout tab with the cursor on the bar's row, a second Esc closes. The same bar's open space under its page closes it.
+    /// </summary>
+    [Theory]
+    [InlineData(102, SettingsField.StatusBarItems, false)]
+    [InlineData(102, SettingsField.StatusBarItems, true)]
+    [InlineData(103, SettingsField.ToolbarItems, false)]
+    [InlineData(103, SettingsField.ToolbarItems, true)]
+    [InlineData(104, SettingsField.ShowPerformanceBar, false)]
+    [InlineData(104, SettingsField.ShowPerformanceBar, true)]
+    public async Task ABarsOpenSpace_OpensItsOwnPage_EscLandsOnItsRow_AgainCloses(int row, SettingsField field, bool right)
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ToolbarItems = ["settings"]; d.PerformanceBarItems = ["cpu"]; d.PerformanceBarLook = "text"; });
+        _perfSource.Next = new NeonSidekick.Perf.PerfSnapshot(34, 62, null, 91);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 240;
+        _geometry = new ScreenGeometry(() => null, () => 100);   // row 100, the rule 101, the status bar 102, the toolbar 103, the performance bar 104
+        string page = "", list = "", after = "";
+        int mark = 0;
+        void Click(ScriptedInput input, int y)
+        {
+            mark = Output.Length;
+            if (right)
+            {
+                input.PushClick(120, y, MouseButton.Right);
+            }
+            else
+            {
+                input.PushClick(120, y);
+                input.PushClick(121, y);
+            }
+        }
+
+        StepsWhenIdle(
+            input =>
+            {
+                _time.Advance(ScreenPane.Tick);   // the sampler's first reading
+                _time.Advance(ScreenPane.Tick);   // the pane's tick draws the bar
+                Click(input, row);
+            },
+            input => { page = Output[mark..]; mark = Output.Length; input.Push(Keys.Escape); },
+            input => { list = Output[mark..]; input.Push(Keys.Escape); },
+            input => Click(input, row),
+            input => Click(input, HintRowUnderPane() + row - 102),   // its own bar under the page: closed, nothing opened
+            input => { after = Output[mark..]; PushLine(input, "/exit"); });
+
+        string output = await RunAsync();
+
+        string name = SettingsMenu.FieldName(field);
+        Assert.Contains(SettingsMenu.GroupCrumb(SettingsTab.Layout) + " › " + name, page, StringComparison.Ordinal);
+        Assert.Contains("\n▸ " + name, list, StringComparison.Ordinal);
+        Assert.DoesNotContain(SettingsMenu.Title, after, StringComparison.Ordinal);
+        Assert.DoesNotContain("› /settings", output);
+        Assert.Empty(_chat.Requests);
     }
 
     /// <summary>
@@ -13022,7 +13106,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(output.LastIndexOf(allowed, StringComparison.Ordinal) < output.LastIndexOf(tools, StringComparison.Ordinal), output);   // the last Tools is the officer's landing
         Assert.Equal(1, output.Split(police).Length - 1);      // the 👮 pair under Tools; on its own row it closes the pane
         Assert.True(output.LastIndexOf(tools, StringComparison.Ordinal) < output.IndexOf(police, StringComparison.Ordinal), output);
-        Assert.Equal(2, output.Split(settings).Length - 1);    // from under Tools twice; never from its own glyph or blanks
+        Assert.Equal(1, output.Split(settings).Length - 1);    // ⚙️ under Tools; the blanks there open the tool bar's own page (2026-12-18), never the list
         Assert.True(output.IndexOf(help, StringComparison.Ordinal) < toolsUnderHelp, output);
         Assert.Equal(2, output.Split(sessions).Length - 1);    // the 💬 pair at idle, then from under Skills; never from its own glyph
         Assert.Equal(3, output.Split(skills).Length - 1);      // from under Sessions, from under Usage, from under Memory
@@ -13107,7 +13191,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(output.LastIndexOf(allowed, StringComparison.Ordinal) < output.LastIndexOf(tools, StringComparison.Ordinal), output);   // the last Tools is the officer's landing
         Assert.Equal(1, output.Split(police).Length - 1);      // the 👮 pair under Tools; on its own row it closes the pane
         Assert.True(output.LastIndexOf(tools, StringComparison.Ordinal) < output.IndexOf(police, StringComparison.Ordinal), output);
-        Assert.Equal(2, output.Split(settings).Length - 1);    // from under Tools twice; never from its own glyph or blanks
+        Assert.Equal(1, output.Split(settings).Length - 1);    // ⚙️ under Tools; the blanks there open the tool bar's own page (2026-12-18), never the list
         Assert.True(output.IndexOf(help, StringComparison.Ordinal) < toolsUnderHelp, output);
         Assert.Equal(2, output.Split(sessions).Length - 1);    // the 💬 pair at idle, then from under Skills; never from its own glyph
         Assert.Equal(3, output.Split(skills).Length - 1);      // from under Sessions, from under Usage, from under Memory
@@ -13142,7 +13226,8 @@ public partial class ChatScreenTests : IDisposable
             input => { input.PushClick(226, 103); input.PushClick(225, 103); },                             // the path at the idle line: the folder picker
             input => { int y = ToolbarUnderPane(); input.PushClick(226, y); input.PushClick(225, y); },   // the path under it: closed, the directory kept
             Line("/settings"),
-            input => { int y = HintRowUnderPane(); input.PushClick(60, y); input.PushClick(60, y); },     // the hint row's blanks under the settings: closed
+            input => { int y = HintRowUnderPane(); input.PushClick(60, y); input.PushClick(60, y); },     // the hint row's blanks under the settings: the status bar's page (2026-12-18; closed until then)
+            input => { int y = HintRowUnderPane(); input.PushClick(60, y); input.PushClick(60, y); },     // again under it: closed
             input => input.Push(Keys.Char('h'), Keys.Char('i'), Keys.Enter),
             Line("/exit"));
 
@@ -13650,9 +13735,9 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, false, 59)]   // Ctrl+Alt+. joined 2026-12-13 (/terminal; Ctrl+. is /code)   // Ctrl+V joined 2026-12-04 (Windows Terminal's paste)   // Ctrl+Alt+O and T went 2026-12-01 (the police and allowed pages became rows, /shell)   // Ctrl+Alt+L joined 2026-11-30 (/learn)   // Ctrl+Alt+E and H joined 2026-11-29 (/sessions and /theme moved there; Ctrl+Z and Y became the line's undo and redo, two Editing rows)   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
-    [InlineData(true, false, 60)]
-    [InlineData(true, true, 61)]   // the word moves and deletes joined (2026-10-04)
+    [InlineData(false, false, 60)]   // Ctrl+Alt+F joined 2026-12-18 (/favorites)   // Ctrl+Alt+. joined 2026-12-13 (/terminal; Ctrl+. is /code)   // Ctrl+V joined 2026-12-04 (Windows Terminal's paste)   // Ctrl+Alt+O and T went 2026-12-01 (the police and allowed pages became rows, /shell)   // Ctrl+Alt+L joined 2026-11-30 (/learn)   // Ctrl+Alt+E and H joined 2026-11-29 (/sessions and /theme moved there; Ctrl+Z and Y became the line's undo and redo, two Editing rows)   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
+    [InlineData(true, false, 61)]
+    [InlineData(true, true, 62)]   // the word moves and deletes joined (2026-10-04)
     public void KeyRows_ListWhatApplies(bool voiceOn, bool wakeReady, int count)
     {
         var rows = ChatScreen.KeyRows(voiceOn, ConsoleKey.F8, wakeReady, "hey neon", mac: false);   // Windows' list on any machine (2026-10-07)
@@ -13722,7 +13807,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+T", "open the tools pane", "/tools"),   // 2026-10-18, the user's pick (Ctrl+Alt+T until then; /toolbar before)
             new("Ctrl+U", "open the usage pane", "/usage"),   // from Ctrl+Alt+G
             new("Ctrl+W", "open the Web UI in a browser, signed in", "/webui browser"),   // 2026-10-18, the user's pick (/homebar until then)
-        ], rows[^39..^18]);   // ^38..^17 until Ctrl+Alt+. joined (2026-12-13)   // ^40..^19 until Ctrl+Alt+O and T went (2026-12-01); ^39..^18 until Ctrl+Alt+L joined (2026-11-30); ^40 until Ctrl+Y's row went (2026-11-07); ^17 until /sessions came to Ctrl+Y (2026-11-08); ^16 until Ctrl+Y and Z left for Editing (2026-11-29)
+        ], rows[^40..^19]);   // ^39..^18 until Ctrl+Alt+F joined (2026-12-18)   // ^38..^17 until Ctrl+Alt+. joined (2026-12-13)   // ^40..^19 until Ctrl+Alt+O and T went (2026-12-01); ^39..^18 until Ctrl+Alt+L joined (2026-11-30); ^40 until Ctrl+Y's row went (2026-11-07); ^17 until /sessions came to Ctrl+Y (2026-11-08); ^16 until Ctrl+Y and Z left for Editing (2026-11-29)
 
         // The command chords after them (2026-09-30), one block A to Z by the letter since the pane chords joined later that day.
         Assert.Equal(
@@ -13731,6 +13816,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+C", "start a new conversation and clear the screen", "/clear"),
             new("Ctrl+Alt+D", "open the MCP pane", "/mcp"),
             new("Ctrl+Alt+E", "open /usage on its Sessions tab", "/sessions"),   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
+            new("Ctrl+Alt+F", "open the favorites pane", "/favorites"),   // 2026-12-18, the user's ask
             new("Ctrl+Alt+H", "open the theme picker", "/theme"),   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
             new("Ctrl+Alt+K", "stop the extra embedded servers a botchat left running", "/botchat --kill"),   // 2026-10-11, the user's ask
             new("Ctrl+Alt+L", "start a background learning turn", "/learn"),   // 2026-11-30, the user's ask
@@ -13744,7 +13830,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+W", "open the Web UI pane", "/webui"),   // 2026-10-18, the user's pick
             new("Ctrl+Alt+X", "unload the embedded model at once (press twice)"),   // 2026-10-01, the user's place
             new("Ctrl+Alt+Z", "start a new conversation with the splash", "/splash"),   // 2026-10-18, the user's pick (Ctrl+Alt+P until then)
-        ], rows[^17..]);   // Ctrl+Alt+O (the police) and T (the allowed commands) went 2026-12-01; Ctrl+Alt+L joined 2026-11-30; Ctrl+Alt+Y's row went 2026-11-08 (/sessions on Ctrl+Y); Ctrl+Alt+E and H joined 2026-11-29
+        ], rows[^18..]);   // Ctrl+Alt+F joined 2026-12-18   // Ctrl+Alt+O (the police) and T (the allowed commands) went 2026-12-01; Ctrl+Alt+L joined 2026-11-30; Ctrl+Alt+Y's row went 2026-11-08 (/sessions on Ctrl+Y); Ctrl+Alt+E and H joined 2026-11-29
 
         // Every chord's command is the one it runs, and a row with none runs none: Ctrl+L (the learning's cancel, 2026-10-04) and
         // the kill switch (2026-10-01). The ESC ESC and wake rows name a command they do not type for you.
@@ -17825,10 +17911,10 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public void Vault_Errors_ArePinned()
     {
-        Assert.Equal("Obsidian tools is off; /vault shows nothing until it is on (the Obsidian tab of /tools).", ChatScreen.VaultToolsOffError);
-        Assert.Equal("No Obsidian vault is set; set Obsidian › Vault in /tools › Apps › Obsidian.", ChatScreen.VaultNotSetError);
-        Assert.Equal(@"The Obsidian vault D:\Notes cannot be reached.", ChatScreen.VaultUnreachableError(@"D:\Notes"));
-        Assert.Equal(@"D:\Notes is not an Obsidian vault (it has no .obsidian folder).", ChatScreen.VaultNotAVaultError(@"D:\Notes"));
+        Assert.Equal("Obsidian tools is off; turn it on with /tools obsidian.", ChatScreen.VaultToolsOffError);
+        Assert.Equal("No Obsidian vault is set; pick one with /tools obsidian, then v (a folder Obsidian has opened).", ChatScreen.VaultNotSetError);
+        Assert.Equal(@"The Obsidian vault D:\Notes cannot be reached; reconnect it, or pick another with /tools obsidian, then v.", ChatScreen.VaultUnreachableError(@"D:\Notes"));
+        Assert.Equal(@"D:\Notes is not an Obsidian vault (it has no .obsidian folder); open it in Obsidian once, or pick another with /tools obsidian, then v.", ChatScreen.VaultNotAVaultError(@"D:\Notes"));
         Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Vault, hasArgs: false));   // as /tree: the info pane under a reply (later on 2026-09-27), the turn owning the transcript
     }
 
@@ -17859,6 +17945,37 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(Assistant.ObsidianRule, _chat.Requests[0][0].Text!, StringComparison.Ordinal);
         Assert.Contains(VaultDeleteTool.ToolName, second);
         Assert.Contains(Assistant.ObsidianRule + " " + Assistant.ObsidianDeleteRule, _chat.Requests[1][0].Text!, StringComparison.Ordinal);
+    }
+
+    /// <summary>The vault's README.md (2026-12-18): its sentence rides the next turn once the file is there, and not with vault_read switched off.</summary>
+    [Fact]
+    public async Task Turn_TheVaultsReadme_IsNamedOnceItIsThere_AndVaultReadIsOffered()
+    {
+        string vault = Path.Combine(_dir, "Vault");
+        Directory.CreateDirectory(Path.Combine(vault, ".obsidian"));
+        _settings.Update(d => { d.TtsOutput = false; d.ObsidianVault = vault; });
+        _chat.EnqueueText("One.");
+        _chat.EnqueueText("Two.");
+        _chat.EnqueueText("Three.");
+        PushLine("hi");
+        PushLine("/exit");
+        await RunAsync();
+
+        File.WriteAllText(Path.Combine(vault, "README.md"), "The vault's rules.");
+        PushLine("again");
+        PushLine("/exit");
+        await RunAsync();
+
+        _settings.Update(d => d.ToolsDisabled = [VaultReadTool.ToolName]);
+        PushLine("once more");
+        PushLine("/exit");
+        await RunAsync();
+
+        Assert.DoesNotContain(Assistant.ObsidianReadmeRule, _chat.Requests[0][0].Text!, StringComparison.Ordinal);
+        Assert.Contains(Assistant.ObsidianRule + " " + Assistant.ObsidianDeleteRule + " " + Assistant.ObsidianReadmeRule, _chat.Requests[1][0].Text!, StringComparison.Ordinal);
+        Assert.DoesNotContain("The vault's rules.", _chat.Requests[1][0].Text!, StringComparison.Ordinal);
+        Assert.Contains(Assistant.ObsidianRule, _chat.Requests[2][0].Text!, StringComparison.Ordinal);
+        Assert.DoesNotContain(Assistant.ObsidianReadmeRule, _chat.Requests[2][0].Text!, StringComparison.Ordinal);
     }
 
     [WindowsFact]
@@ -20298,14 +20415,16 @@ public partial class ChatScreenTests : IDisposable
                 input.PushClick(3, 102);
                 input.PushClick(3, 102);
             },
+            Key(Keys.Escape),   // the status bar's page (2026-12-18), the Layout tab under it
             Key(Keys.Escape),
             Line("hi"),
             Line("/exit"));
 
         string output = await RunAsync();
 
-        Assert.Contains("▸ Profile", output);
-        int settings = output.IndexOf("▸ Profile", StringComparison.Ordinal);
+        string row = "\n▸ " + SettingsMenu.FieldName(SettingsField.StatusBarItems);
+        Assert.Contains(row, output);
+        int settings = output.IndexOf(row, StringComparison.Ordinal);
         Assert.Equal(0, Refreshes(output[..settings]));   // the settings opened over the splash, nothing wiped
         Assert.Equal(1, Refreshes(output));               // the line after them did
         Assert.Contains("› hi", output[LastScreen(output)..]);
@@ -27369,10 +27488,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(["docs/", "docs/tools/"], Texts(ChatScreen.ArgumentItems("/explore", "d", sources)));   // the sandbox's folders, a full-path prefix (/tree's until 2026-12-05: a file too since, /open's path list)
         Assert.Equal(["test/"], Texts(ChatScreen.ArgumentItems("/explore", "t", sources)));
         Assert.Equal(["test/"], Texts(ChatScreen.ArgumentItems("/terminal", "t", sources)));   // /explore's folders (2026-10-03)
-        Assert.Empty(ChatScreen.ArgumentItems("/vault", "", sources));   // no vault source, no list (2026-09-23)
+        Assert.Equal([NeonSidekick.Obsidian.ObsidianText.InitSubWord], Texts(ChatScreen.ArgumentItems("/vault", "", sources)));   // no vault source, no folders (2026-09-23); init since 2026-12-18
         var vaultSources = sources with { VaultFolders = prefix => new[] { "Daily/", "Projects/", "Projects/Neon/" }.Where(f => f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList() };
         Assert.Equal(["Projects/", "Projects/Neon/"], Texts(ChatScreen.ArgumentItems("/vault", "P", vaultSources)));   // the vault's folders, as /tree's
-        Assert.Equal(["Daily/", "Projects/", "Projects/Neon/"], Texts(ChatScreen.ArgumentItems("/vault", "", vaultSources)));
+        Assert.Equal([NeonSidekick.Obsidian.ObsidianText.InitSubWord, "Daily/", "Projects/", "Projects/Neon/"], Texts(ChatScreen.ArgumentItems("/vault", "", vaultSources)));
         Assert.Empty(ChatScreen.ArgumentItems("/read", "", sources));   // a path list, ArgumentPaths (2026-09-17)
         Assert.Equal([new CompletionItem("all", CopyText.CopyAllNote), new CompletionItem("code", CopyText.CopyCodeNote), new CompletionItem("model", CopyText.CopyModelNote), new CompletionItem("--thinking", CopyText.CopyThinkingNote)], ChatScreen.ArgumentItems("/copy", "", sources));   // model since 2026-12-05
         Assert.Equal([new CompletionItem("code", CopyText.CopyCodeNote)], ChatScreen.ArgumentItems("/copy", "co", sources));   // 2026-11-01
@@ -27991,7 +28110,8 @@ public partial class ChatScreenTests : IDisposable
         _geometry = new ScreenGeometry(() => null, () => 100);   // an empty line: row 100, the rule 101, the hint row 102, the toolbar 103
         StepsWhenIdle(
             input => input.PushClick(226, 103, MouseButton.Right),   // the path: nothing
-            input => input.PushClick(ToolbarBlank(), 103, MouseButton.Right),   // the blanks: the settings (read off the row since 2026-10-17, the Mac pass: a macOS temp path reaches column 120)
+            input => input.PushClick(ToolbarBlank(), 103, MouseButton.Right),   // the blanks: the tool bar's page, the settings under it (read off the row since 2026-10-17, the Mac pass: a macOS temp path reaches column 120)
+            Key(Keys.Escape),
             Key(Keys.Escape),
             input => input.PushClick(0, 103, MouseButton.Right),     // ⚙️: the settings
             input => { int y = ToolbarUnderPane(); input.PushClick(3, y, MouseButton.Right); },   // 🛠️ under it: the settings closed, the tools opened
@@ -28028,15 +28148,17 @@ public partial class ChatScreenTests : IDisposable
                 _time.Advance(ScreenPane.Tick);   // the pane's tick draws the bar
                 input.PushClick(120, 104, MouseButton.Right);   // the performance bar: the settings
             },
-            input => { int y = ToolbarUnderPane() + 1; input.PushClick(120, y, MouseButton.Right); },   // the bar under the pane: closes them
-            input => input.PushClick(120, 102, MouseButton.Right),   // the hint row's blanks: the settings again
+            input => { int y = ToolbarUnderPane() + 1; input.PushClick(120, y, MouseButton.Right); },   // the bar under its page: closes it
+            input => input.PushClick(120, 102, MouseButton.Right),   // the hint row's blanks: the status bar's page
+            Key(Keys.Escape),
             Key(Keys.Escape),
             Line("/exit"));
 
         string output = await RunAsync();
 
         string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n";
-        Assert.Equal(2, output.Split(settings).Length - 1);   // opened, closed, opened again: a miss under the pane would leave it open, one title
+        Assert.Equal(1, output.Split(settings).Length - 1);   // the list under the second page alone: the first click's page closed to the idle line (2026-12-18)
+        Assert.Contains(SettingsMenu.FieldName(SettingsField.ShowPerformanceBar), output);
         Assert.DoesNotContain("› /settings", output);
         Assert.Empty(_chat.Requests);
     }

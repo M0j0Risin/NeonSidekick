@@ -67,6 +67,15 @@ public interface IWebUiHost : IAsyncDisposable
 /// </summary>
 public sealed class WebUiHost : IWebUiHost
 {
+    /// <summary>The page that says the server is up, to anyone it lets in.</summary>
+    public const string HealthPath = "/health";
+
+    /// <summary>
+    /// <see cref="HealthPath"/>'s own header (2026-12-18): it names the app and nothing else (no profile, version or token; the sign-in page names it to
+    /// the same strangers), so a second copy can tell the port is another copy's (<see cref="WebUiPortCheck.AnotherCopyAsync"/>). Pinned: copies of two versions read it.
+    /// </summary>
+    public const string HealthHeader = "X-NeonSidekick";
+
     /// <summary>The most bytes a request body may hold.</summary>
     public const long MaxBodyBytes = 64 * 1024;
 
@@ -271,8 +280,9 @@ public sealed class WebUiHost : IWebUiHost
             string path = context.Request.Path.Value ?? "/";
             bool get = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
             bool post = HttpMethods.IsPost(context.Request.Method);
-            if (path == "/health")
+            if (path == HealthPath)
             {
+                response.Headers[HealthHeader] = "web-ui";
                 await TextAsync(context, "ok").ConfigureAwait(false);
                 return;
             }
@@ -890,7 +900,7 @@ public sealed class WebUiHost : IWebUiHost
 
     /// <summary>
     /// A bot check card's picture (2026-10-17): the screen's answer for the ask and the width (clamped), its tag the ETag, an unchanged picture a
-    /// 304 with no body. 403 with <i>Web UI › Bot check control</i> off, 404 for a check that is over, 503 when the window didn't draw in time.
+    /// 304 with no body. 403 with <i>Web UI › Bot check</i> off, 404 for a check that is over, 503 when the window didn't draw in time.
     /// </summary>
     private async Task BotCheckFrameAsync(HttpContext context)
     {

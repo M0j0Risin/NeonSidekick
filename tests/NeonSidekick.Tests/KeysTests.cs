@@ -83,6 +83,7 @@ public class KeysTests
     [InlineData(ConsoleKey.D, '\x04', "/mcp")]
     [InlineData(ConsoleKey.E, '\x05', "/sessions")]   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
     [InlineData(ConsoleKey.H, '\x08', "/theme")]      // 2026-11-29, the user's pick (plain Ctrl+Z until then)
+    [InlineData(ConsoleKey.F, '\x06', "/favorites")]   // 2026-12-18, the user's ask (plain Ctrl+F stays /find)
     [InlineData(ConsoleKey.P, '\x10', "/prompts")]   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
     // Ctrl+Alt+Y was /sessions from 2026-10-18 until 2026-11-08 (plain Ctrl+Y since): KeysTests.ShortcutLine_CtrlAltY_IsFree.
     [InlineData(ConsoleKey.Z, '\x1a', "/splash")]   // 2026-10-18, the user's pick (Ctrl+Alt+P until then)

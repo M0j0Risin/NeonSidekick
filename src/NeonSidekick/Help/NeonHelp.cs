@@ -376,7 +376,8 @@ internal static class NeonHelp
     /// <summary>
     /// The settings whose name is <paramref name="q"/> (case aside, a unit suffix like <c>(s)</c> optional): <see cref="Find"/>'s step 8. Since 2026-12-12 (the
     /// user's asks: the rows lost their tab's word, <c>Camera watch interval (s)</c> now <c>Camera › Watch interval (s)</c>) also the tab's title followed by
-    /// the label, the way most old names read, so a model or a user asking by one still lands; the Model tab's as <c>LLM</c> too, its old title.
+    /// the label, the way most old names read, so a model or a user asking by one still lands; the Model tab's as <c>LLM</c> too, its old title. A row's
+    /// name before 2026-12-18 (<see cref="HelpLocation.OldName"/>) is its name too; a plain word is never one (<see cref="HelpLocation.IsPlainWord"/>).
     /// </summary>
     private static List<SettingsField> SettingsNamedExactly(string q)
     {
@@ -384,7 +385,8 @@ internal static class NeonHelp
         // A trailing s let go too (2026-12-12): a bare "checkpoint" names File › Checkpoints and Plans › Checkpoint alike, as it did while neither label was one word.
         static string Singular(string s) => s.Length > 3 && s.EndsWith('s') ? s[..^1] : s;
         bool Is(string name) => Squash(name) == wanted || Squash(WithoutUnit(name)) == wanted || Singular(Squash(name)) == Singular(wanted);
-        return HelpLocation.Rows.Where(r => Is(r.Label) || Is((r.Menu ?? r.Tab) + " " + r.Label)
+        return HelpLocation.Rows.Where(r => (Is(r.Label) && !HelpLocation.IsPlainWord(r.Field)) || Is((r.Menu ?? r.Tab) + " " + r.Label)
+            || (HelpLocation.OldName(r.Field) is { } old && (Is(old) || Is((r.Menu ?? r.Tab) + " " + old)))
             || (string.Equals(r.Menu ?? r.Tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && Is("LLM " + r.Label))).Select(r => r.Field).ToList();
     }
 
@@ -398,7 +400,9 @@ internal static class NeonHelp
         }
 
         // The shortest name first: "voice" is TTS voice before TTS voice preview.
-        var holding = HelpLocation.Rows.Where(r => Squash(r.Label).Contains(wanted, StringComparison.Ordinal)).OrderBy(r => r.Label.Length).Select(r => r.Field).ToList();
+        var holding = HelpLocation.Rows.Where(r => Squash(r.Label).Contains(wanted, StringComparison.Ordinal)
+                || (HelpLocation.OldName(r.Field) is { } old && Squash(old).Contains(wanted, StringComparison.Ordinal)))
+            .OrderBy(HelpLocation.NameLength).Select(r => r.Field).ToList();
         return holding.Count <= HelpText.MaxMatches ? holding : [];
     }
 
@@ -417,10 +421,10 @@ internal static class NeonHelp
         }
 
         return HelpLocation.Rows
-            .Select((row, index) => (Row: row, Score: Score(words, row.Label + " " + row.Place, HelpSettings.Describe(row.Field)), Index: index))
+            .Select((row, index) => (Row: row, Score: Score(words, HelpLocation.SearchName(row), HelpSettings.Describe(row.Field)), Index: index))
             .Where(i => i.Score > 0 && !SettingsMenu.ShownOnly(i.Row.Field))   // a shown-only row is nothing to set (2026-12-04)
             .OrderByDescending(i => i.Score)
-            .ThenBy(i => i.Row.Label.Length)
+            .ThenBy(i => HelpLocation.NameLength(i.Row))
             .ThenBy(i => i.Index)
             .Take(max)
             .Select(i => i.Row)
@@ -450,7 +454,7 @@ internal static class NeonHelp
             foreach (var row in HelpLocation.RowsFor(windows))
             {
                 string description = HelpSettings.Describe(row.Field);
-                items.Add((Score(words, row.Label + " " + row.Place, description), row.Label.Length, () => SwitchSetting(row.Field, live, windows)));
+                items.Add((Score(words, HelpLocation.SearchName(row), description), HelpLocation.NameLength(row), () => SwitchSetting(row.Field, live, windows)));
             }
         }
 

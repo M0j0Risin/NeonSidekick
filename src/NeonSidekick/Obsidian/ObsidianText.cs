@@ -25,7 +25,7 @@ public enum VaultOutcome
 /// since it is the transcript's one-line note (<see cref="Note"/>). Paths are the vault's spelling:
 /// relative, <c>/</c>-separated.
 /// </summary>
-public static class ObsidianText
+public static partial class ObsidianText
 {
     /// <summary>What every tool description says the vault is, so any of the words finds the tools.</summary>
     public const string VaultWords = "the user's Obsidian vault (their notes)";

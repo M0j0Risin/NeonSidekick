@@ -754,8 +754,8 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// Whether every conversation starts private (2026-11-25, the private-conversations plan): nothing of it is saved to
-    /// <c>sessions.db</c>, the input-line history, the skills or memory, and it leaves per <see cref="PrivatePictures"/> and
-    /// <see cref="PrivateLogText"/>. <c>/private off</c> starts a normal one; the next <c>/new</c> or start is private again.
+    /// <c>sessions.db</c>, the input-line history, the skills, memory or (its words) the log, and its pictures leave per
+    /// <see cref="PrivatePictures"/>. <c>/private off</c> starts a normal one; the next <c>/new</c> or start is private again.
     /// <c>--private</c> and <c>NEONSIDEKICK_PRIVATE</c> set it for one run (and then <c>/private off</c> is refused).
     /// </summary>
     public bool PrivateAtStart { get; set; }
@@ -773,12 +773,6 @@ public sealed class AppSettingsData
     /// uses the bin), <c>bin</c> (as usual), <c>delete</c> (for good). Fixed when the conversation goes private. No variable.
     /// </summary>
     public string PrivateDeletes { get; set; } = Sessions.PrivateDeletes.Default;
-
-    /// <summary>
-    /// Whether the <c>--log</c> file hides what a private conversation says (2026-11-25): <c>hide</c> (the default: every line keeps its time,
-    /// level and category and reads <c>[private]</c>, audit lines whole) or <c>keep</c>. Fixed when the conversation goes private. No variable.
-    /// </summary>
-    public string PrivateLogText { get; set; } = Sessions.PrivateLogText.Default;
 
     /// <summary>
     /// Whether reflection may learn skills and the model save memories during a private conversation (2026-11-25; off by default). Read at
@@ -3970,7 +3964,7 @@ public sealed class AppSettingsData
     public bool WebUiChatControls { get; set; } = true;
 
     /// <summary>
-    /// Whether the Web UI's Chat tab offers voice (2026-11-13, the webui-voice plan; off by default; shown as <i>Web UI › Voice controls</i> since
+    /// Whether the Web UI's Chat tab offers voice (2026-11-13, the webui-voice plan; off by default; shown as <i>Web UI › Voice</i> since
     /// 2026-11-20): on, the page shows 🎤 (tap to talk into the
     /// app's Whisper, on the HTTPS address) and 🔊 (replies to that page's messages spoken there, from Kokoro). It loads Kokoro, Whisper and Silero
     /// for the page even with <see cref="TtsOutput"/> and <see cref="SttInput"/> off, which stay the PC's switches alone; the page never starts a

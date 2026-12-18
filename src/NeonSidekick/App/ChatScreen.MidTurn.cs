@@ -254,6 +254,7 @@ internal sealed partial class ChatScreen
         // 2026-11-25 (the private-conversations plan): /private waits for the reply. Since 2026-11-30 (on|off, bare toggles, new gone) every form does,
         // so a toggle never cuts a reply short.
         SlashCommand.Private => MidTurnClass.Deferred,
+        SlashCommand.Loop when LoopText.WordOf(args) is not null => MidTurnClass.Quick,   // 2026-12-18: taken ahead of the policy (TakeLoopWord); a loop still waits
         // Bare /compact auto lands on its row over the reply (2026-12-09, Item #22); its set and the compact wait, by the default arm.
         SlashCommand.Compact when CompactArgs.Parse(args) is CompactArgs.AutoLand => MidTurnClass.Pane,
         SlashCommand.Usage when UsageText.IsSysprompt(args) => MidTurnClass.Deferred,
@@ -368,6 +369,11 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task<bool> OnMidTurnLineAsync(KeySource.WatchedLine line, CancellationTokenSource turnCts, CancellationToken paneToken)
     {
+        if (TakeLoopWord(line))
+        {
+            return true;   // /loop end and /loop kill (2026-12-18): done here and now, whatever the policy, the queue or the load
+        }
+
         if (PromptsCommand.SavesPaste(line.Line) && line.Line is { } pasted)
         {
             // /prompts save with a pasted block (2026-10-13, the user's pick): the one line holding a paste read as the command it reads as,
@@ -545,7 +551,8 @@ internal sealed partial class ChatScreen
     private readonly ConcurrentQueue<SubmittedLine> _pendingLines = new();
 
     /// <summary>The line hook of a watch that takes no command (a spinner's, a listen's): every line waits for the idle line (2026-09-25).</summary>
-    private Task<bool> PendLineAsync(KeySource.WatchedLine line) => Task.FromResult(line.Line is { } submitted && Pend(submitted));
+    /// <remarks><c>/loop end</c> and <c>/loop kill</c> first (2026-12-18): a message loop's wait and an audit's are such watches.</remarks>
+    private Task<bool> PendLineAsync(KeySource.WatchedLine line) => Task.FromResult(TakeLoopWord(line) || (line.Line is { } submitted && Pend(submitted)));
 
     /// <summary>
     /// The pane phase of a mid-turn pane command, on the watcher task; its acts are posted. Then
@@ -709,7 +716,8 @@ internal sealed partial class ChatScreen
                 // ends under the pane opens them, and their changes are carried out at its close (HandOver).
                 {
                     var reply = Reply;
-                    var changes = await _menu.ShowAsync(cancellationToken, reply, words: args).ConfigureAwait(false);
+                    var bar = SettingsBarOf(args);   // a bar's open space (2026-12-18), as at the idle line
+                    var changes = await _menu.ShowAsync(cancellationToken, reply, open: bar, words: bar is null ? args : null).ConfigureAwait(false);
                     HandOver(reply, changes, reply.Running ? null : _menu.TakePendingEmbeddedModel());
                 }
 

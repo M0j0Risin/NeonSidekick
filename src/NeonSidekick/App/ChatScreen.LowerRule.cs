@@ -284,14 +284,13 @@ internal sealed partial class ChatScreen
     /// </summary>
     private string? LowerRuleClick(LowerRuleKind kind, bool watched = false)
     {
+        if (LowerRulePane(kind) is { } pane)
+        {
+            return pane;
+        }
+
         switch (kind)
         {
-            case LowerRuleKind.Update:
-                return Updates.UpdateText.Word;
-            case LowerRuleKind.Processes:
-                return ProcessWindowText.Word;
-            case LowerRuleKind.Queued:
-                return SlashCommands.QueueWord;
             case LowerRuleKind.Pinned when watched:
                 HoldUnpin();   // 2026-11-30, the user's ask: the unpin, held for the idle line (the pane until then, G20)
                 return null;
@@ -300,8 +299,6 @@ internal sealed partial class ChatScreen
             case LowerRuleKind.Loop:
                 ToggleLoopEnd();
                 return null;
-            case LowerRuleKind.Download:
-                return Downloads.DownloadText.Word;
             case LowerRuleKind.Pictures:
                 DrainPictures();
                 return null;
@@ -383,18 +380,121 @@ internal sealed partial class ChatScreen
     /// The loop under way asked to end after its pass, or (2026-11-29, the user's ask) that ask taken back by a second double-click: the Ralph
     /// loop's, else the audit's, else the <c>/loop</c>'s (<see cref="LoopItemText"/>'s order). No notice either way; a Debug line per flip.
     /// </summary>
-    private void ToggleLoopEnd()
+    /// <returns>What it did (2026-12-18): true the end asked, false taken back, null no loop on the rule. <c>/loop end</c> says it.</returns>
+    private bool? ToggleLoopEnd()
     {
-        PassEnd? end = _ralphStrip is not null && _ralphEnd is { } ralph ? ralph
-            : _audit.StripPass is not null && _auditEnd is { } audit ? audit
-            : _loopRule is not null && _loopEnd is { } loop ? loop
-            : null;
-        if (end is not null)
+        bool? asked = null;
+        if (LiveLoopEnd() is { } end)
         {
-            DiagnosticLog.Debug(LoopText.Category, LoopText.EndToggledLogLine(end.Toggle()));
+            asked = end.Toggle();
+            DiagnosticLog.Debug(LoopText.Category, LoopText.EndToggledLogLine(asked.Value));
         }
 
         _webUi.StatusNudge();
+        return asked;
+    }
+
+    /// <summary>The end of the loop the lower rule shows (<see cref="LoopItemText"/>'s order), null with none. Any thread.</summary>
+    private PassEnd? LiveLoopEnd() =>
+        _ralphStrip is not null && _ralphEnd is { } ralph ? ralph
+            : _audit.StripPass is not null && _auditEnd is { } audit ? audit
+            : _loopRule is not null && _loopEnd is { } loop ? loop
+            : null;
+
+    /// <summary>A wait between two passes is on (<see cref="DelayOrEndedAsync"/>): an end asked there ends the loop on the spot, and its own notice says so.</summary>
+    private volatile bool _passWaiting;
+
+    /// <summary>
+    /// <c>/loop kill</c> landed between two turns of a <c>/plan gaps</c> review (2026-12-18): a review has no <see cref="PassEnd"/>, so
+    /// <see cref="GapUserSpoke"/> reads this beside its line count and the next pass never starts. Cleared where <see cref="_gapBaseline"/> is set,
+    /// and after any turn with no review.
+    /// </summary>
+    private volatile bool _gapKilled;
+
+    /// <summary>
+    /// <c>/loop end</c> or <c>/loop kill</c> done now, on whatever thread took it (2026-12-18, the user's ask): never queued, posted or counted as a
+    /// line, since a counted line ends an audit by itself and a posted act waits for the turn the kill is to stop. Returns the line to say, if any:
+    /// a wait ended, and a kill, are said by the loop's own notice.
+    /// </summary>
+    private string? LoopWordNow(LoopWord word)
+    {
+        // Never Closing's converged review: its passes are over, the plan's pane is next.
+        bool gaps = _plan.Closing is { Converged: false };
+        if (word == LoopWord.End)
+        {
+            bool waiting = _passWaiting;
+            return ToggleLoopEnd() switch
+            {
+                true => waiting ? null : LoopText.EndAskedNotice,
+                false => LoopText.EndTakenBackNotice,
+                null => gaps ? LoopText.GapEndNotice : LoopText.NoLoopNotice,
+            };
+        }
+
+        var end = LiveLoopEnd();
+        if (end is null && !gaps)
+        {
+            return LoopText.NoLoopNotice;
+        }
+
+        DiagnosticLog.Debug(LoopText.Category, LoopText.KillLogLine);
+        var scopes = LoopScopesNow();
+        if (scopes.Count == 0)
+        {
+            Ended();   // between two passes: the next one never starts
+            return null;
+        }
+
+        // Off this thread, as the Web UI's Stop: a cancel runs the turn's own callbacks. The end is asked after it, so the loop reads the cancel
+        // first ("stopped", as Esc), and a cancel the loop would survive (a compaction's between passes) still ends it.
+        _ = Task.Run(() =>
+        {
+            foreach (var scope in scopes)
+            {
+                VoiceSession.SafeCancel(scope.Cts);
+            }
+
+            Ended();
+            _speech.Stop();
+        });
+        return null;
+
+        void Ended()
+        {
+            end?.Ask();
+            if (gaps)
+            {
+                _gapKilled = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A line that is <c>/loop end</c> or <c>/loop kill</c>, taken ahead of every hook's own rule (2026-12-18). What it says is posted to the turn
+    /// under a reply; in a watch that is no turn (a compaction, a loop's wait) it goes through <see cref="_learnNotices"/>, as the camera's
+    /// click does: the watcher never writes the transcript beside its one writer.
+    /// </summary>
+    private bool TakeLoopWord(KeySource.WatchedLine line)
+    {
+        if (line.Text is not { } text || ParseLine(text) is not (SlashCommand.Loop, var args) || LoopText.WordOf(args) is not { } word)
+        {
+            return false;
+        }
+
+        if (LoopWordNow(word) is { } notice)
+        {
+            if (_turnRunning)
+            {
+                Post(() => _transcript.Notice(notice));
+            }
+            else
+            {
+                _learnNotices.Enqueue(notice);
+                SignalAlert();
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -405,6 +505,19 @@ internal sealed partial class ChatScreen
     /// (a gap review's retry with no audit running) is the plain delay.
     /// </summary>
     private async Task DelayOrEndedAsync(TimeSpan wait, PassEnd? end, CancellationToken cancellationToken)
+    {
+        _passWaiting = end is not null;
+        try
+        {
+            await DelayOrEndedCoreAsync(wait, end, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _passWaiting = false;
+        }
+    }
+
+    private async Task DelayOrEndedCoreAsync(TimeSpan wait, PassEnd? end, CancellationToken cancellationToken)
     {
         long started = _time.GetTimestamp();
         while (true)

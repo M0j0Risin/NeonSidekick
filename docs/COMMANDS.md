@@ -172,6 +172,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/open <file>` | Opens a file from the working directory in its default app. |
 | `/delete <path>` | Deletes a file or a folder with everything in it, after a yes, to the Recycle bin under *File › Delete to Recycle bin*. `/undo` doesn't bring it back; the Recycle bin does. |
 | `/vault [<path>]` | The same pane over the *Obsidian › Vault* (💎 Vault); needs *Obsidian tools* on. See [Tree pane](INTERFACE.md#tree-pane). |
+| `/vault init` | Adds what the vault lacks of the [starter files](TOOLS.md#obsidian): a README of rules, note templates and folders. It asks first and changes no file that is there. |
 | `/terminal [<folder>]` | Opens a terminal there: Windows Terminal (else a console window), or on a Mac Terminal or iTerm2. Ctrl+Alt+. runs it. |
 | `/code [<path>]` | Opens the working directory, or a folder or file in it, in VS Code (or *Code editor*). Ctrl+. runs it. A folder named `audit` or `init` opens as `./audit`. |
 | `/code init [<focus> ...]` | Drafts the working folder's `NEON.md` from a survey of it, shown on a pane before anything is written. See [Project notes](#project-notes). |
@@ -407,6 +408,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/botchat [--turns <n>] [--minutes <n>] [<profile> ...] [--] [<topic>]` | Lets profiles talk to each other until you stop them, or until a limit. See [Bot conversations](#bot-conversations). |
 | `/botchat --resume [<line>]`, `/botchat --kill` | Carries on the last bot conversation, or stops the extra embedded servers the bots started. |
 | `/loop <count>\|infinite [<delay>] <message>`, `/loop <count>\|infinite [<delay>] /comfy imagine\|/read <arguments>` | Sends a message, or runs `/comfy imagine` or `/read`, that many times or until Esc. See [Loops](#loops). |
+| `/loop end`, `/loop kill` | Ends the running loop after its pass, or stops it now. See [Loops](#loops). |
 | `/bench [<id>\|reasoning\|structured\|long\|all]` | Runs benchmark tests against the connected model. See [Benchmark tests](#benchmark-tests). |
 | `/bench forget all\|last\|<model> [<level>]` | Deletes saved runs: all, the newest, or one model's (at one level if given; `-` for none). A model name may hold spaces; one named `all` or `last` needs its level. Asks first, except headless. |
 | `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection › Writes* `update-only` only improves one. Needs *Agent skills* and *Model › Offer tools*. |
@@ -442,7 +444,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 * **The plan's shape:** no clean end while a step lacks `Done when:`, one step is oversized, steps sit outside `## Steps` or a parent has a by-hand check. A plan too long for a Ralph pass to send whole is noted, not a gap.
   * A clean pass that drops unfinished steps, ticks or sections, or cuts much of the plan, is refused; a pass with gaps is told what it dropped.
   * A plan over the [*Plan size limit*](SETTINGS.md#plans) (20,000 characters by default) is refused once in its pass and trimmed there, a minor fix; a clean pass that changed steps is checked by one more.
-* **When it stops:** after the clean passes (the approval pane returns); when a pass changes nothing or repeats itself; on Esc; at the count given or *Plans › Gap review › Max passes*.
+* **When it stops:** after the clean passes (the approval pane returns); when a pass changes nothing or repeats itself; on Esc; at the count given or *Plans › Gap review › Max passes*; on `/loop kill`.
   * A server failure is tried once more; a pass that ends without `present_plan` is asked for it once.
   * A message (PC or Web UI) pauses it after the pass: `/plan gaps resume` goes on, `/plan show` says where it stands.
   * A clean pass at the limit returns the pane unconfirmed; a limit below the clean count lowers that count for the run.
@@ -480,7 +482,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **It can't go on:** a blocked step, two passes with no progress, a step failing its checks twice or using *Plans › Max step passes*, a pass that deleted unfinished steps, a check refused as it was due, or an error.
   * A stall after a failed review says what the review found.
 * **It needs you:** a `By hand:` step with nobody to ask (no pane, no Web UI) stops the loop, naming the step, its check and the files its passes changed.
-* **A limit or you:** the pass cap (*Plans › Ralph loop › Max passes*, or the count given), the token budget, Esc, the Web UI's Stop, the wake phrase (its request runs after the stop) or a working directory change. A stop you didn't cause rings *Plans › Ralph loop › Stop tone*.
+* **A limit or you:** the pass cap (*Plans › Ralph loop › Max passes*, or the count given), the token budget, Esc, `/loop end` or `/loop kill`, the Web UI's Stop, the wake phrase (its request runs after the stop) or a working directory change. A stop you didn't cause rings *Plans › Ralph loop › Stop tone*.
 * **A message typed** during a pass (PC or Web UI) pauses the loop after it: `/plan ralph` resumes (checks first), `/plan show` says where it stands, and a summary lists every pass. A step that kept failing leaves its edits in place, named.
 * **Resuming** happens only in the loop's own folder: after a working directory change, `/plan ralph <name>` starts that folder's plan afresh, its checks confirmed again. A plan done or canceled while paused is never resumed; `/plan ralph` says so and forgets the loop.
 
@@ -506,7 +508,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **Clean passes:** it ends after *Plans › Code audit › Clean streak* passes in a row find nothing new (or, with [*Code audit low keeps streak*](SETTINGS.md#plans) on, only low changes); a pass after a clean one reads unread files first. *Plans › Pass tool calls* guides, never cuts off. The pane says how much of the scope was read.
   * Only an audit that read the whole scope says "converged"; short of it, the end says how much it read and the way on.
 * **Retractions:** a retracted finding reported again is refused unless it says, in `reopen`, why the retraction was wrong; then it comes back under its own id.
-* **When it stops:** the clean passes, the pass limit, the same findings again, a pass with no `present_audit`, a message, a double-click on 🔎, Esc, `/new`, `/clear`, or a profile or folder change. Each stop says why; `/code audit resume <name>` runs more.
+* **When it stops:** the clean passes, the pass limit, the same findings again, a pass with no `present_audit`, a message, a double-click on 🔎 or `/loop end`, `/loop kill`, Esc, `/new`, `/clear`, or a profile or folder change. Each stop says why; `/code audit resume <name>` runs more.
   * A server failure is tried once more; a pass that ends without `present_audit` is asked for it once.
   * A stop you didn't cause, a failed pass or a working directory change rings *Plans › Code audit › Stop tone*.
 * **The pane** shows the open findings and its choices, on the Web UI page too ([keys](INTERFACE.md#pane-keys)):
@@ -538,7 +540,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **Tools:** pictures ([Botchat pictures](SETTINGS.md#botchat-pictures)), tools, skills and memory, per the Botchat settings. Never advisors. A Claude Code bot gets them under *Botchat servers* `multi`; on the chat's own Claude Code (`single`) it's text only.
 * **Length:** `--turns 20` ends after twenty replies, `--minutes 30` after half an hour; a speaking bot finishes first. *Botchat max turns* sets a default, and `--resume` keeps the chat's limits.
 * **Joining in:** a typed line joins before the next reply; with *STT input* on, push-to-talk cuts in. Esc stops the voice, then the bot, then the chat; `/botchat --resume` carries on.
-* **From the Web UI:** the chat shows on the page; its voices play there while *Web UI › Voice controls* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *Web UI › Voice controls* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).
+* **From the Web UI:** the chat shows on the page; its voices play there while *Web UI › Voice* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *Web UI › Voice* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).
 * **Saved** as its own session under *Session logging*, except in a [private conversation](INTERFACE.md#private-conversations).
 
 ### Claude Code from the chat
@@ -615,7 +617,9 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 ### Loops
 
 * A delay waits after each reply (`/loop infinite 1m check the build`): one word (`30s`, `5m`, `1h30m`, never a bare number), up to 24 hours.
-* Esc or Ctrl+C stops the loop; a double-click on ⟳ on the [lower rule](INTERFACE.md#the-screen) ends it after the message or run in progress (another takes that back); a canceled or failed turn ends it.
+* Esc, Ctrl+C or `/loop kill` stops the loop at once; a canceled or failed turn ends it.
+* `/loop end`, or a double-click on ⟳ on the [lower rule](INTERFACE.md#the-screen), ends it after the message or run in progress. The same again before then keeps it going.
+* Both words work on a [Ralph loop](#ralph-loop) and a code audit too, and `/loop kill` on a `/plan gaps` review. They act at once, under a reply or in a wait.
 * `/comfy imagine …` and `/read …` run with no model in between (`/loop infinite 5s /comfy imagine score_9, 1girl`); a [custom command](#custom-commands) sends its prompt each time (`/loop 3 /review src`). Nothing else can be looped.
 * From the Web UI's page (with *Web UI › Commands* on), its Stop ends a loop; `/read` can't be looped there.
 
@@ -716,6 +720,7 @@ A monitor, every monitor or one window, nothing to install (macOS 14 or later on
 ### Profiles
 
 * **Names:** 1 to 32 letters, digits, `-` or `_`, not starting with `-`, and not one of `/profile`'s words (`add`, `push`, `keys`…). One starting with `_` is temporary, off the picker. The default is `neon`.
+* **Adding one** from the picker's top row asks for a name, then offers the same three starts: a copy, `--default` or `--root`.
 * **Files:** a folder per profile in the home's `profiles` folder: `profile.json`, `persona.md`, `operata.md` and `vocalia.md` at its top, the other settings files (memories, MCP servers, connections, prompts, videos, links) in `configs`.
 * **Starting:** every start opens `neon`; a switch lasts until the app closes. A desktop shortcut, `--profile <name>` or `NEONSIDEKICK_PROFILE` opens another for a launch; an unknown name exits with code 2.
 * **Reset** keeps the URLs, model, API keys, paths, *Web › Search method*, *Claude Code executable* and avatars unless `--all`; `neon` resets only while loaded. **Push and pull** ask first; the bare forms copy only `profile.json`.

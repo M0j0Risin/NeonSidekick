@@ -154,7 +154,7 @@ They need no server unless the row says so.
 | `/midi …` | An error: MIDI buttons are heard only by the full-screen app. |
 | `/hf …` | An error: the pane needs the screen; the [Hugging Face tools](TOOLS.md#hugging-face) work headless. |
 | `/update …` | An error: [updates](COMMANDS.md#updating) run only in the full-screen app. |
-| `/code init …` | An error: it asks before it writes, so it runs only in the full-screen app. |
+| `/code init …`, `/vault init` | An error: they ask before they write, so they run only in the full-screen app. |
 | `/private …` | An error: use `--private`, which makes the whole run private. |
 | `/delete …` | An error: nobody is here to answer its question; ask the model (its `delete` tool). |
 | `/skills add …` | An error: the installer is gone; `/skills new` writes a skill. |
@@ -217,7 +217,7 @@ Each flag lasts one run and outranks its variable and the saved setting. Each ex
 | `--prompt-file <file>` | As `--prompt`, the file one message; a relative path starts from where you launch. A missing or blank file is exit 2. | `--prompt-file D:\Jobs\ask.md` |
 | `--quiet` | Only the replies on stdout; everything else on stderr. | `--quiet 2> run.log` |
 | `--session <id>\|last` | Carries on a stored session ([below](#carrying-on-a-session)). An unknown id is exit 2. | `--session last` |
-| `--private` | Nothing of the run reaches the session store, nor the log's words under *Private log text* `hide`. Its file checkpoints go at the end, its pictures under *Private pictures* `delete`, and its deletes under *Private deletes* `delete` (`ask` uses the Recycle bin) ([more](INTERFACE.md#private-conversations)). | `--private --prompt "…"` |
+| `--private` | Nothing of the run reaches the session store, nor its words the log. Its file checkpoints go at the end, its pictures under *Private pictures* `delete`, and its deletes under *Private deletes* `delete` (`ask` uses the Recycle bin) ([more](INTERFACE.md#private-conversations)). | `--private --prompt "…"` |
 
 `mcp:<server>` names a server as `mcp.json` spells it; another case matches only when one server fits. A name that matches no server, or several, is exit 2 before anything starts. An entry that changes nothing under the run's settings gets a `[notice]`.
 

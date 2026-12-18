@@ -150,7 +150,7 @@ public partial class ChatScreenTests
         Assert.NotEmpty(ha!);
         Assert.DoesNotContain(ha!, t => t.Contains("stills", StringComparison.Ordinal));
         Assert.Contains(vaultOn!, t => t.EndsWith("notes/", StringComparison.Ordinal));
-        Assert.Empty(vaultOff!);
+        Assert.DoesNotContain(vaultOff!, t => t.EndsWith('/'));   // init alone (2026-12-18), no folder
         page!.Dispose();
     }
 }

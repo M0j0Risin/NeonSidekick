@@ -492,6 +492,52 @@ public class NeonHelpTests
         Assert.StartsWith("Setting Show thinking\n", Invoke("Show thinking"), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The Web UI tab's short names (2026-12-18): a bare "video" still answers what it did, never the switch alone; with the tab's name, by its old
+    /// name or as a setting, the row answers, here and in the /settings search.
+    /// </summary>
+    [Theory]
+    [InlineData("chat", SettingsField.WebUiChatControls, "Chat controls")]
+    [InlineData("voice", SettingsField.WebUiVoice, "Voice controls")]
+    [InlineData("home", SettingsField.WebUiHomeControls, "Home controls")]
+    [InlineData("shopping", SettingsField.WebUiShoppingControls, "Shopping controls")]
+    [InlineData("video", SettingsField.WebUiYouTubeControls, "Video controls")]
+    [InlineData("bot check", SettingsField.WebUiBotCheckControl, "Bot check control")]
+    [InlineData("theme", SettingsField.WebUiProfileTheme, "Profile theme")]
+    public void AWebUiRowsPlainWord_IsNotItsAnswer_ButItsTabsNameAndItsOldNameAre(string word, SettingsField field, string oldName)
+    {
+        string row = "Setting " + SettingsMenu.FieldName(field) + "\n";
+        string place = HelpLocation.Of(field).Path;
+        Assert.Equal(word, SettingsMenu.FieldName(field).ToLowerInvariant());
+        Assert.Equal(oldName, HelpLocation.OldName(field));
+        foreach (string? kind in new[] { null, "setting" })
+        {
+            string bare = Invoke(word, kind);
+            Assert.False(bare.StartsWith(row + "  Where: " + place + " ", StringComparison.Ordinal) && !bare.Contains("\n\n", StringComparison.Ordinal), bare);
+        }
+
+        foreach (string query in new[] { "web ui " + word, oldName, "Web UI " + oldName })
+        {
+            string answer = Invoke(query);
+            Assert.StartsWith(row, answer, StringComparison.Ordinal);
+            Assert.Contains(place, answer, StringComparison.Ordinal);
+        }
+
+        Assert.Contains(NeonHelp.FindSettings("web ui " + word), r => r.Field == field);
+        Assert.Equal(field, NeonHelp.FindSettings(oldName)[0].Field);
+    }
+
+    /// <summary>The other three renames of 2026-12-18: the old name still finds the row.</summary>
+    [Theory]
+    [InlineData("connection details", SettingsField.WebUiConnectionDetails)]
+    [InlineData("sign in mode", SettingsField.WebUiSignInMode)]
+    [InlineData("browser botcheck window", SettingsField.WebBrowserBotcheckWindow)]
+    public void ARenamedRow_AnswersToItsOldName(string query, SettingsField field)
+    {
+        Assert.StartsWith("Setting " + SettingsMenu.FieldName(field) + "\n", Invoke(query), StringComparison.Ordinal);
+        Assert.Contains(NeonHelp.FindSettings(query), r => r.Field == field);
+    }
+
     [Fact]
     public void ALongAnswer_IsCut_WithTheNote()
     {

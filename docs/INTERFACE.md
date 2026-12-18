@@ -50,7 +50,7 @@ From top to bottom:
   * **📤** your messages waiting to be sent (`📤 2 queued`), shown while any wait.
   * **⏰** the timers running: countdowns, `ringing`, ⏱️ stopwatches, ➤ one that sends a prompt.
   * **📦** a new version and how its [update](COMMANDS.md#updating) stands (`📦 0.5.7`, `42%`, `checking`, `at quit`, `back to 0.5.6 at quit`); *Check for updates at start* off hides the plain `📦 0.5.7`.
-  * **The loop:** 🔁 a [Ralph loop](COMMANDS.md#ralph-loop) (`🔁 step 2/5 · pass 3`), 🔎 a [code audit](COMMANDS.md#code-audit) (`🔎 2/5`), ⟳ a [`/loop`](COMMANDS.md#loops) (`⟳ 3/10`, `⟳ 3/∞` with no end). A double-click ends it after the pass in progress (`· ending`); another before then takes that back.
+  * **The loop:** 🔁 a [Ralph loop](COMMANDS.md#ralph-loop) (`🔁 step 2/5 · pass 3`), 🔎 a [code audit](COMMANDS.md#code-audit) (`🔎 2/5`), ⟳ a [`/loop`](COMMANDS.md#loops) (`⟳ 3/10`, `⟳ 3/∞` with no end). A double-click, or `/loop end`, ends it after the pass in progress (`· ending`); another before then takes that back.
   * **📥** any download, `+n` for more at once (a double-click opens `/downloads`); **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up; **🫖** the embedded model reading its first prompt ahead ([Embedded warm-up](SETTINGS.md#embedded)); **🛡️** a shell command setting up [Shell isolation](SETTINGS.md#shell-isolation) for its folder.
   * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🛡️, 🔌, 🎙️, 🔈, 🫖 and 🧠 (still while it waits for your Keep or Discard).
   * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the running processes.
@@ -74,6 +74,8 @@ From top to bottom:
 | ⚡ n | `/process` |
 | 📤 n queued | `/queue` |
 | ⏰ | asks, then cancels them all (at the idle line) |
+
+Over an open pane, 📥, 📤, ⚡ and 📦 close it and open their own (or only close it, when it is their own); the other items only close the pane.
 * **A mark:** `/mark <color>` colors both rules and puts the session's name on a slab of that color for the conversation, kept with its session; `/mark default` takes it off.
 * **Five bars**, in *Toolbar order*: [hints](#the-hints-bar) (while there is a hint), [status](#the-status-bar), [toolbar](#the-toolbar), [performance](#the-performance-bar), [home](#the-home-bar).
 * **A short window** drops the home bar, then the performance bar, then the toolbar; the hints bar goes last.
@@ -152,6 +154,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | A Ralph loop's checkpoint | `k` keep · `r` redo with a note (typed below) · `v` view the changes · `s` stop the loop · Esc keeps |
 | A Ralph loop's by-hand check | `w` it works · `r` redo with a note (typed below) · `v` view the changes (where it opens, so Enter alone ticks nothing) · `s` stop the loop · Esc stops |
 | `/code init`'s draft pane | `w` write · `t` write and turn on (when a setting keeps the notes out) · `v` view the change · `r` revise (typed below; Esc back) · `c` cancel · Esc cancels |
+| `/vault init`'s pane | `w` write · `v` view the new files · `c` cancel · Esc cancels |
 | `/code init`'s questions (which file, a long file, a new conversation) | Enter chooses · Esc cancels |
 | A code audit's done pane | `p` fix via plan (with a finding open) · `g` more passes… · `k` keep the report · `d` discard it · Esc keeps |
 | `/find` | type to find (a paste or right-click adds a first line) · Enter or F3 older · Shift+Enter or Shift+F3 newer · PgUp/PgDn scroll · Ctrl+↑/↓ previous or next message · Esc, Ctrl+F or a double-click outside done |
@@ -192,6 +195,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/tools` › Files › Video | `p` *Video › Video player* |
 | `/tools` › Core › Shell | `d` runs `/shell doctor`, `e` runs `/shell env` (the pane closes, the report lands in the transcript) |
 | `/tools` › Apps › ComfyUI | `d` runs `/comfy doctor` (the pane closes, the report lands in the transcript) |
+| `/settings` › Client › Web UI | Alt+W opens the `/webui` pane, the sign-in links; Esc there comes back |
 | `/tools camera` | `w` watch · `l` live · `s` snap · `c` screen |
 | *ComfyUI › Workflows* | Space offers or hides · `a` all · `n` none · `c` checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
 | The connection lists (*SQL connections* … *UNC shares*, *EventLog › Computers*, *Services › Computers*, *Tasks › Computers*, *Directory › Domains*) | Space offers or hides · `a` all · `n` none · `o` opens a file · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
@@ -342,6 +346,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+Alt+C | `/clear` | stops it first |
 | Ctrl+Alt+D | `/mcp` | over it |
 | Ctrl+Alt+E | `/sessions` (`/usage` › Sessions) | over it |
+| Ctrl+Alt+F | `/favorites` | over it |
 | Ctrl+Alt+H | `/theme` | waits |
 | Ctrl+Alt+K | `/botchat --kill` (the extra embedded servers a botchat left) | waits |
 | Ctrl+Alt+L | `/learn` | waits |
@@ -398,7 +403,7 @@ The keys that apply right now, on a row of their own over the status bar (*Hints
 * **auto** (the default): the row comes with a hint and stays, blank, until you send, a reply ends, a pane opens or closes, the window is resized, or 10 idle seconds pass. Typing never moves the input line; a hover never brings the row up.
 * **always** keeps the row; **off** puts the hints at the end of the status bar's left group.
 * During a reply it shows only a pane's keys or the kill switch's warning; **Esc to stop** stays on the status bar.
-* A double-click opens `/settings`. It moves with the other bars in *Toolbar order*.
+* A double-click or a right-click opens its setting, *Layout › Hints bar*. It moves with the other bars in *Toolbar order*.
 
 ## The status bar
 
@@ -423,7 +428,7 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 | the tokens or spinner | `/usage` |
 | 🕶️ (private) | clears the conversation, as `/clear`, after a yes |
 | 👥 (after a botchat) | `/botchat --resume` |
-| blank space (a right-click too) | `/settings` |
+| blank space (a right-click too) | *Layout › Status bar*, its checklist; Esc there goes to the Layout tab |
 
 ## The toolbar
 
@@ -456,7 +461,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | the working directory (`~` for your user folder) | pinned right | `/cwd browse` |
 | **Model name** (an embedded model's alias, as an id) and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning` |
 | **KV cache** | off by default, pinned right before the model; an embedded model's KV precision, like `8-bit`, nothing on other servers | `/server kv` |
-| blank space | — | `/settings` |
+| blank space | — | *Layout › Tool bar*, its checklist |
 
 * **Dividers** (`│`) show only between two visible items ([Bar checklists](#bar-checklists)).
 * **Narrow window:** the icons come first; the model name and the path shrink, then go; then items drop from the right group, then the left.
@@ -473,7 +478,7 @@ Meters updated once a second (*Performance bar*): **CPU**, **RAM**, **GPU**, **V
 * While the bar shows CTX or TOKS, the Status bar leaves out its % or tok/s.
 * **On a Mac** RAM is Activity Monitor's *Memory Used*; GMEM is the GPU's share of what macOS lets it use.
 * Meters are pinned left, center (the default) or right. On a narrow row they shrink, then show numbers only, then the side groups give way.
-* A double-click or a right-click on the bar opens `/settings`.
+* A double-click or a right-click on the bar opens its checklist, *Layout › Performance bar*.
 
 ## The home bar
 
@@ -488,7 +493,7 @@ Chips for Home Assistant rooms and devices, the shopping list and this PC's moni
 * **A right-click** opens the chip's actions (a room's: its devices). A chip shows `…` until a change is reported, `!` after six seconds without.
 * **Asks first:** unlocking, opening a garage, gate or door, and disarming an alarm. An alarm that wants a code is disarmed in Home Assistant itself.
 * **Live:** while shown, the bar follows its devices. A refused key isn't retried until the URL or key changes.
-* **Narrow window:** names shrink, the side groups give way, then the center pages behind ‹ ›. A double-click or right-click on blank space opens `/settings`.
+* **Narrow window:** names shrink, the side groups give way, then the center pages behind ‹ ›. A double-click or right-click on blank space opens the bar's setting, *Layout › Home bar*.
 
 **The picker** (Enter on *Home bar*, or `/homebar edit`):
 
@@ -641,7 +646,7 @@ Where YouTube videos play under *YouTube › Open links in* `youtube-window`, th
 
 A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebKit: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac)). When you close it, its cookies go to the web tools.
 
-* **What opens it:** the web tools, for a bot check ([TOOLS.md](TOOLS.md#the-browser-window)), which a Web UI page can also see and drive with *Web UI › Bot check control* on ([A bot check from the page](#a-bot-check-from-the-page)). `/browser [url]` opens it for you (bare, on *Web › Browser home page*).
+* **What opens it:** the web tools, for a bot check ([TOOLS.md](TOOLS.md#the-browser-window)), which a Web UI page can also see and drive with *Web UI › Bot check* on ([A bot check from the page](#a-bot-check-from-the-page)). `/browser [url]` opens it for you (bare, on *Web › Browser home page*).
 * **Driven by the model** (*Web › Browser open* `browser-control`): its title starts *model* and it doesn't take the keyboard; closing it stops the drive ([TOOLS.md](TOOLS.md#driving-the-browser-window)).
 * **The bar:** back, forward, reload (✕ stops a load), home, a padlock (https) or a warning (http), the address box, Go, and open in your default browser.
 * **The address box:** words that aren't an address search with *Web › Search method* (DuckDuckGo's site under `metasearch`, which has no results page); `file:`, `javascript:` and local paths are refused.
@@ -684,7 +689,7 @@ Not kept:
 
 * Turns, titles and typed lines in `sessions.db`, and the session's Claude Code threads, with no folder for the working directory under `~/.claude/projects`.
 * Reflections, skill uses and the model's own memories, unless *Private learning* is on.
-* The words in the `--log` file under *Private log text* `hide`: each line reads `[private]`, and `crash.log` keeps no messages. Database, Docker, admin, monitor and Home Assistant audit lines stay whole.
+* The words in the `--log` file: each line reads `[private]`, and `crash.log` keeps no messages. Database, Docker, admin, monitor and Home Assistant audit lines stay whole.
 * Its copies in the clipboard history: `/copy` and the windows' copies are marked to stay out of it (Win+V, cloud sync, clipboard managers).
 * The pictures you choose to delete.
 
@@ -713,7 +718,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI › Reach
 
 ### Signing in
 
-* **The pane:** `/webui` (Ctrl+Alt+W, or the toolbar's 📱) shows a tab per address of the computer running NeonSidekick, each with its sign-in link, and a QR code wherever a phone can reach it. Scan the code with the phone's camera, or open the link in a browser that reaches that address (`localhost`: this computer alone).
+* **The pane:** `/webui` (Ctrl+Alt+W, the toolbar's 📱, or Alt+W on its settings tab) shows a tab per address of the computer running NeonSidekick, each with its sign-in link, and a QR code wherever a phone can reach it. Scan the code with the phone's camera, or open the link in a browser that reaches that address (`localhost`: this computer alone).
 * **The addresses:** the HTTPS one first when there is one ([Tailscale Serve](#https-through-tailscale-serve)), then Tailscale's ([Away from home](#away-from-home)), then the home network's adapters, fastest first (`localhost` under `local`).
 * **HTTPS only:** keep *Web UI › Reach* at `local`; the tabs are then the HTTPS one and `localhost`.
 * Other VPN tunnels (and WSL's virtual switch on Windows) aren't listed, but a browser through them connects with the address typed.
@@ -724,7 +729,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI › Reach
 
 #### The pane's buttons
 
-* **The strip:** `📱 Web UI │ HTTPS · 100.78.20.125 · 192.168.1.217 │ enabled │ lan │ reset │ copy`, the address tabs, then the buttons.
+* **The strip:** `📱 Web UI │ HTTPS · 100.78.20.125 · 192.168.1.217 │ ● enabled │ ⇄ lan │ ↺ reset │ ⧉  copy`, the address tabs, then the buttons.
 * `e` turns *Web UI* on or off, `l` switches *Web UI › Reach* between `lan` and `local`, `r` makes a new token after a yes (as `/webui reset`). The server restarts at once.
 * **copy** (`c`) puts the shown tab's sign-in link on the clipboard; `/webui copy` puts the first tab's.
 * **A double-click on the link or the QR code** opens it on the app's computer, as `/webui browser` does.
@@ -733,7 +738,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI › Reach
 #### On the app's computer: `/webui browser`
 
 * `/webui browser` (or Ctrl+W) opens the Web UI signed in: in the Browser window under *Web › Browser open* `browser-window` or `browser-control`, else in your default browser (always, with `--external`).
-* **The link:** the default browser signs in as *Web UI › Sign in mode* says. The Browser window gets a one-time link (good once, for a minute) while *Web › Browser privacy* is `keep-history`, else the usual one.
+* **The link:** the default browser signs in as *Web UI › Sign-in mode* says. The Browser window gets a one-time link (good once, for a minute) while *Web › Browser privacy* is `keep-history`, else the usual one.
 * The transcript and the log say where it opened, never the link. The Browser window keeps no sign-in link in its history or links, never shows one to the model, and never hands the Web UI's cookie to the web tools.
 
 #### Away from home
@@ -755,7 +760,7 @@ The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real ce
 
 ### The tabs
 
-* **The tabs:** Chat, Home, Shopping and Video, each shown only while its setting is on: *Web UI › Chat controls* (on by default), *Web UI › Home controls*, *Web UI › Shopping controls* and *Web UI › Video controls* (off).
+* **The tabs:** Chat, Home, Shopping and Video, each shown only while its setting is on: *Web UI › Chat* (on by default), *Web UI › Home*, *Web UI › Shopping* and *Web UI › Video* (off).
 * **The ☰ menu:** Chat is a link in the header; the other tabs that are on sit behind ☰, which names the open one (🏠 Home ▾); ℹ️ About is last.
 * **With Chat off** the page opens on Home, else Shopping, else Video, and the phone gets no transcript, message line or questions (the PC asks as always).
 * With none on, the page names the four settings and opens a tab once one is on. A tab turned off while open moves to one that's on.
@@ -768,7 +773,7 @@ The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real ce
 * **Sending:** Enter sends on a desktop; on a phone it adds a line (tap ➤). ✕ clears the box and *Undo* puts it back. Stop (■) shows while a reply runs or this page's voice plays on.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
 * **Attachments are saved** in the profile's `images\pasted` folder, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
-* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI › Connection details* adds a `%` or `*` connection's server and database.
+* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI › Connection notes* adds a `%` or `*` connection's server and database.
 * **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and on the [Queue tab](#queue-prompts-history-and-memory), not in `/queue`) and goes when the reply ends, even under *Queue mode* `manual`. At most 20 wait, 48 KB each.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
 * **Dropped** by `/clear`, `/new`, a resume, a rewind, a profile switch or *Queue cancel mode* `empty`. Their text and attachments go back to the page, except on a profile switch; `/queue clear` leaves them.
@@ -826,7 +831,7 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 
 #### Voice
 
-With *Web UI › Voice controls* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, whatever *TTS output* and *STT input* say.
+With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, whatever *TTS output* and *STT input* say.
 
 * **🎤** listens until you stop talking; a second tap sends at once, and Cancel (or Esc on a desktop) drops it. It needs the HTTPS address ([HTTPS through Tailscale Serve](#https-through-tailscale-serve)).
 * **What you said** goes where *STT destination* says: sent as a message (never a command), or put in this page's box.
@@ -852,7 +857,7 @@ With *Web UI › Voice controls* on, the Chat tab talks both ways. While the tab
 
 ### The Home tab
 
-**Home** is the house and the PC at a glance, shown only with *Web UI › Home controls* on (off by default).
+**Home** is the house and the PC at a glance, shown only with *Web UI › Home* on (off by default).
 
 * **The tiles:** the home bar's items in its order, names and emoji, live and colored as on the bar (🛒 stays on Shopping).
   * A tap does what a double-click on the chip does; a camera's opens its sheet with a still and ↻.
@@ -870,7 +875,7 @@ With *Web UI › Voice controls* on, the Chat tab talks both ways. While the tab
 **YouTube** plays videos on the phone (or a browser) in the app's own player, so `youtube_control`, `youtube_status`, `/youtube pause` and Home's Now playing reach it.
 
 * **Where plays go:** the model's plays go to the tab while *YouTube › Open links in* is `webui-window`.
-* **The fallback:** with *Web UI › Video controls* off (the default), or the Web UI not serving, `webui-window` plays in the PC's video window. Without a video window (a Mac before macOS 14) there is no tab.
+* **The fallback:** with *Web UI › Video* off (the default), or the Web UI not serving, `webui-window` plays in the PC's video window. Without a video window (a Mac before macOS 14) there is no tab.
 * **With it on**, the tab shows whatever *YouTube › Open links in* says: a video you start there plays there; `youtube_play`, `/youtube` and `open_url` follow the setting.
 * **The jump:** a play with no Video tab in view waits for one, and the open pages go there; while you're typing or answering, a *▶ A video is waiting — Watch* banner shows instead. Unopened, it goes after 10 minutes.
 * **Which tab plays:** the one shown most recently; a playing tab keeps playing, even hidden. The others offer *Play here*, taking the video over from about 3 seconds back.
@@ -895,7 +900,7 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 
 | Kind | Commands | On the page |
 |---|---|---|
-| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code audit …`, `/code init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/comfy imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/clear history`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/comfy doctor` (not `--try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
+| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code audit …`, `/code init [<focus> ...]`, `/vault init` (needs *Obsidian tools*), `/claude`, `/advisor`, `/help <words>`, `/comfy imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/clear history`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/comfy doctor` (not `--try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
 | List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy offered` | A card with the lines; Close |
 | Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/downloads`, `/settings export\|import`, `/clear pictures`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
@@ -903,7 +908,7 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 | Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, bare `/compact auto`, `/advisor list`, `/code` and `/code <path>`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
 
 * **A Ralph loop:** its confirm, checkpoint and by-hand check ask on both sides; the status row shows 🔁 (🔎 for an audit, ⟳ for a `/loop`), and Stop ends the loop.
-* **`/loop`** runs as at the PC (a looped `/read` is refused).
+* **`/loop`** runs as at the PC (a looped `/read` is refused); `/loop end` and `/loop kill` act at once.
 * **Pointers:** bare `/shopping` points at the Shopping tab; bare `/youtube` and `/youtube list` at the Video tab's saved videos (or its setting while the tab is off). Bare `/about` points at ☰ › About.
 * **`/queue send|mode|cancel`** point at the [Queue tab](#queue-prompts-history-and-memory).
 * **`/ha camera`** points at the Home tab's camera tiles, for the cameras on the home bar (or at its setting while the tab is off).
@@ -918,8 +923,8 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 
 A bot check (a Cloudflare click, a captcha) runs in the PC's Browser window, since its pass is a cookie only that browser can use ([TOOLS.md](TOOLS.md#the-browser-window)). The Chat tab brings it to you:
 
-* **The allow question** (*Web › Browser botcheck window* `ask`): Deny, Allow once or Allow for this session, on both sides at once; the first answer wins.
-* **The card** offers *Give up*; with *Web UI › Bot check control* on, it also shows the window live:
+* **The allow question** (*Web › Browser bot check window* `ask`): Deny, Allow once or Allow for this session, on both sides at once; the first answer wins.
+* **The card** offers *Give up*; with *Web UI › Bot check* on, it also shows the window live:
   * **Tap** to click; **touch and hold** to press and hold, let go to release.
   * 🔍 zooms (fit, 2×, 3×); ▲ ▼ scroll the page.
   * The text box types into the field you tapped; ⏎ ⌫ ⇥ send Enter, Backspace and Tab.
@@ -933,14 +938,14 @@ A bot check (a Cloudflare click, a captcha) runs in the PC's Browser window, sin
 * Private here doesn't mean safe (a router's NAT loopback, Docker or Tailscale can present one): the token is the gate.
 * **Plain HTTP:** the page itself is plain HTTP; for HTTPS, see [HTTPS through Tailscale Serve](#https-through-tailscale-serve).
 * **The firewall:** Windows asks to let the app through the first time it serves the network; allow it on private networks (on one Windows calls Public, the phone can't connect). A Mac asks too.
-* **A port that won't open:** another program uses it, or Windows reserves it (`netsh int ipv4 show excludedportrange protocol=tcp` lists the reserved ranges). Pick another in *Web UI › Port*.
+* **A port that won't open:** another running NeonSidekick serves the Web UI there, another program uses it, or Windows reserves it (`netsh int ipv4 show excludedportrange protocol=tcp` lists the reserved ranges). The notice says which. To run two copies, give one profile another *Web UI › Port*.
 * **Too fast:** taps, uploads, a bot check card's input, Ask the house, voice and pasted sign-ins are limited per address; past that the page says to slow down.
 * **Voice:** a page's audio goes only to and from a signed-in page, and is never saved.
 * **Files:** the video file playing and the files the model made serve only to a signed-in page, over Tailscale Funnel too. Made files come whole and never run as the page.
 
 ### The page's look
 
-* **The theme:** with *Web UI › Profile theme* on (the default), the pages take the profile's theme and follow a `/theme` at once; off, they keep their own look: black, like the app's windows with *Themed external windows* off.
+* **The theme:** with *Web UI › Theme* on (the default), the pages take the profile's theme and follow a `/theme` at once; off, they keep their own look: black, like the app's windows with *Themed external windows* off.
 * **Add to Home Screen** installs the page as an app that opens full screen on Chat. One added from Safari keeps its own cookies: paste the sign-in link (or its token) on its sign-in page.
 * **Reduced motion:** with the phone's reduce-motion on, the spinner and animations stand still. The controls carry labels for a screen reader.
 * **A new version** reloads the page once, its draft kept.

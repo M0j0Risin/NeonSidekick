@@ -47,7 +47,7 @@ public sealed record WebUiWanted(bool On, int Port, WebUiAudience Audience, stri
 /// Starts, stops and restarts the Web UI's server as the settings say (2026-10-14): <see cref="ReconcileAsync"/> moves to the wanted
 /// state — one call at a time, behind a gate, so two restarts never fight over the port — and does nothing when the server already
 /// runs as wanted, or a start failed for exactly this wanted state (the idle line's backstop asks again at every loop). A port that
-/// cannot be bound (in use, or in a range Windows reserves: "access denied") is one error notice and the server stays off. The notices go
+/// cannot be bound is one notice for the cause found (<see cref="WebUiPortProblem"/>, 2026-12-18) and the server stays off. The notices go
 /// through the session's queue (<see cref="WebUiSession.Notice"/>), so the screen prints them on its own task.
 /// </summary>
 public sealed class WebUiController : IAsyncDisposable
@@ -58,13 +58,17 @@ public sealed class WebUiController : IAsyncDisposable
     private readonly WebUiSession _session;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private IWebUiHost? _host;
+    private readonly Func<int, Task<bool>> _anotherCopy;
     private WebUiWanted _settled = WebUiWanted.Off;
+    private volatile WebUiPortProblem _problem;
     private bool _disposed;
 
     /// <param name="factory">Makes a server over the session (<see cref="WebUiHost"/> in the app); null = no Web UI in this build.</param>
-    public WebUiController(Func<IWebUiBackend, IWebUiHost>? factory, WebUiSession session)
+    /// <param name="anotherCopy">Whether a taken port is another copy of the app's (<see cref="WebUiPortCheck.AnotherCopyAsync"/>; the tests' own).</param>
+    public WebUiController(Func<IWebUiBackend, IWebUiHost>? factory, WebUiSession session, Func<int, Task<bool>>? anotherCopy = null)
     {
         _factory = factory;
+        _anotherCopy = anotherCopy ?? WebUiPortCheck.AnotherCopyAsync;
         _session = session ?? throw new ArgumentNullException(nameof(session));
     }
 
@@ -76,6 +80,9 @@ public sealed class WebUiController : IAsyncDisposable
 
     /// <summary>The port it serves on, or 0.</summary>
     public int Port => Volatile.Read(ref _host)?.Port ?? 0;
+
+    /// <summary>Why it isn't serving, when the last start failed (2026-12-18): what <c>/webui</c>'s pane and <c>/webui browser</c> say.</summary>
+    public WebUiPortProblem Problem => _problem;
 
     /// <summary>To whom it serves now.</summary>
     public WebUiAudience Audience => _settled.Audience;
@@ -108,6 +115,7 @@ public sealed class WebUiController : IAsyncDisposable
             }
 
             _settled = wanted;
+            _problem = WebUiPortProblem.None;
             if (!wanted.On)
             {
                 return;
@@ -120,8 +128,16 @@ public sealed class WebUiController : IAsyncDisposable
             }
             catch (Exception e) when (e is IOException or SocketException or InvalidOperationException)
             {
-                DiagnosticLog.Warn(Category, "Web UI: port " + wanted.Port + " could not be opened: " + e.Message);
-                _session.Notice(WebUiText.PortFailedError(wanted.Port, Reason(e)), error: true);
+                var problem = WebUiPortCheck.KindOf(e);
+                if (problem == WebUiPortProblem.InUse && await _anotherCopy(wanted.Port).ConfigureAwait(false))
+                {
+                    problem = WebUiPortProblem.AnotherCopy;
+                }
+
+                // Info, not a warning (2026-12-18): the screen prints warnings, and the notice says it already; the log keeps the whole reason.
+                DiagnosticLog.Info(Category, "Web UI: port " + wanted.Port + " could not be opened (" + problem + "): " + e.Message);
+                _problem = problem;
+                _session.Notice(WebUiText.PortFailed(wanted.Port, problem, e.Message, OperatingSystem.IsWindows()), error: problem != WebUiPortProblem.AnotherCopy);
                 await StopQuietlyAsync(host).ConfigureAwait(false);
                 return;
             }
@@ -293,13 +309,6 @@ public sealed class WebUiController : IAsyncDisposable
     /// <summary>Whether <paramref name="type"/> is a wired or wireless card rather than a tunnel, a dial-up link or the loopback.</summary>
     public static bool IsPhysical(NetworkInterfaceType type) => type is NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211
         or NetworkInterfaceType.GigabitEthernet or NetworkInterfaceType.FastEthernetT or NetworkInterfaceType.FastEthernetFx or NetworkInterfaceType.Ethernet3Megabit;
-
-    private static string Reason(Exception e) =>
-        e is SocketException { SocketErrorCode: SocketError.AccessDenied } || e.InnerException is SocketException { SocketErrorCode: SocketError.AccessDenied }
-            ? "access denied"
-            : e is SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse } || e.InnerException is SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse }
-                ? "address in use"
-                : e.Message;
 
     private static async Task StopQuietlyAsync(IWebUiHost host)
     {

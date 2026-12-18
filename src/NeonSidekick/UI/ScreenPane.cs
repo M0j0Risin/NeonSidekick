@@ -546,6 +546,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         /// <c>/settings</c> › Embedded › KV cache (<c>/server kv</c>). Last, so the pinned numbers stand.
         /// </summary>
         Kv,
+
+        /// <summary>
+        /// Anywhere on the Hints bar, a row of its own (2026-12-18, the user's ask: a bar's open space opens that bar's settings; <see cref="Row"/>,
+        /// the Status bar's, until then). With <i>Hints bar</i> off the hints are on the Status bar's row, and so is the click. Last, for the same reason.
+        /// </summary>
+        HintsBar,
     }
 
     /// <summary>Where on the hint row a click landed: the zone, the strip glyph under it (<c>""</c> elsewhere) and the zone's first column (−1 for the row).</summary>
@@ -647,10 +653,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// <summary>The part of the toolbar a click landed on (<see cref="TryHitToolbar"/>).</summary>
     public enum ToolbarZone
     {
-        /// <summary>
-        /// Anywhere that is neither a strip glyph nor the path: a separator, a blank — or anywhere on the performance bar
-        /// under the row (2026-09-29, the user's ask: the bar opens <c>/settings</c> as the blanks do).
-        /// </summary>
+        /// <summary>Anywhere that is neither a strip glyph nor the path: a separator, a blank. The performance and home bars' too until 2026-12-18 (<see cref="Perf"/>, <see cref="Home"/>).</summary>
         Row,
 
         /// <summary>One of the strip's glyphs at the row's start (<see cref="ToolbarHit.Glyph"/> says which).</summary>
@@ -671,13 +674,22 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         /// there (<c>/server kv</c>), as the hint row's.
         /// </summary>
         Kv,
+
+        /// <summary>Anywhere on the performance bar (2026-12-18, the user's ask: each bar's open space opens its own settings page; <see cref="Row"/> from 2026-09-29 until then).</summary>
+        Perf,
+
+        /// <summary>The home bar's blanks: no chip, page arrow or status glyph (2026-12-18, as <see cref="Perf"/>; <see cref="Row"/> from 2026-10-12 until then).</summary>
+        Home,
     }
 
     /// <summary>Where on the toolbar a click landed: the zone, the strip glyph under it (<c>""</c> elsewhere) and the zone's first column (−1 for the row).</summary>
     public readonly record struct ToolbarHit(ToolbarZone Zone, string Glyph, int Column);
 
-    /// <summary>A click anywhere on the performance bar (2026-09-29), or on the home bar's blanks (2026-10-12): the toolbar's blanks, so every reader answers it with <c>/settings</c>. Pinned.</summary>
-    public static readonly ToolbarHit PerfBarHit = new(ToolbarZone.Row, "", -1);
+    /// <summary>A click anywhere on the performance bar (2026-09-29): its settings page, as the toolbar's blanks are the toolbar's. Pinned.</summary>
+    public static readonly ToolbarHit PerfBarHit = new(ToolbarZone.Perf, "", -1);
+
+    /// <summary>A click on the home bar's blanks (2026-10-12; a hit of its own since 2026-12-18): its settings page. Pinned.</summary>
+    public static readonly ToolbarHit HomeBarHit = new(ToolbarZone.Home, "", -1);
 
     /// <param name="inner">The console the pane draws on.</param>
     /// <param name="geometry">Where the cursor is; null disables the pane (a plain transcript).</param>
@@ -869,11 +881,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// The part of the hint row or the toolbar a click off an open pane names (later on
-    /// 2026-09-21): <see cref="Toolbar"/> on the toolbar row (a glyph, the path or the blanks) or the performance bar (the blanks' <see cref="PerfBarHit"/>, 2026-09-29),
+    /// 2026-09-21): <see cref="Toolbar"/> on the toolbar row (a glyph, the path or the blanks), the performance bar (<see cref="PerfBarHit"/>, 2026-09-29) or the home bar's blanks (<see cref="HomeBarHit"/>),
     /// <see cref="Hint"/> on the standing hint row (the model name, its reasoning mark, a strip
     /// glyph or the rest — never the queued count or the tally, which are not drawn under a pane).
+    /// <see cref="LowerRule"/> is the lower rule's item (2026-12-18, the user's ask: 📥 over an open pane opens its own, as a toolbar icon does).
     /// </summary>
-    public readonly record struct OffPaneHit(HintHit? Hint, ToolbarHit? Toolbar);
+    public readonly record struct OffPaneHit(HintHit? Hint, ToolbarHit? Toolbar, LowerRuleKind? LowerRule = null);
 
     /// <summary>
     /// <see cref="OffPaneHit"/> for buffer cell (<paramref name="x"/>, <paramref name="y"/>) —
@@ -897,9 +910,14 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 return null;
             }
 
-            if ((_perfRows > 0 && y == top + PerfRowBelowCursor) || HomeBlankAt(x, y, top))
+            if (BarBlankAt(x, y, top) is { } blank)
             {
-                return new OffPaneHit(null, PerfBarHit);
+                return new OffPaneHit(null, blank);
+            }
+
+            if (LowerRuleItemNow(x, y, top) is { } item)
+            {
+                return new OffPaneHit(null, null, item);
             }
 
             if (_toolbarRows > 0 && y == top + ToolbarRowBelowCursor)
@@ -909,7 +927,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             if (_busyLabel is null && _hintsRows > 0 && y == top + HintsRowBelowCursor)
             {
-                return new OffPaneHit(new HintHit(HintZone.Row, "", -1), null);   // the Hints bar's text (2026-10-14): /settings, as the Status bar's
+                return new OffPaneHit(new HintHit(HintZone.HintsBar, "", -1), null);   // the Hints bar's text (2026-10-14)
             }
 
             if (_busyLabel is null && y == top + HintRowBelowCursor)
@@ -942,8 +960,11 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             ToolbarZone.Model => ToolbarModelKey,
             ToolbarZone.Mark => ToolbarMarkKey,
             ToolbarZone.Kv => ToolbarKvKey,
+            ToolbarZone.Perf => PerfBarKey,
+            ToolbarZone.Home => HomeBarKey,
             _ => -5 - tool.Column,
         },
+        { LowerRule: { } item } => InputLine.LowerRulePairKey(item),   // by kind, not column: a spinner or a percent moves the item between two clicks
         { Hint: { Zone: HintZone.Path } } => HintPathKey,
         { Hint: { } row } => row.Zone == HintZone.Strip ? -400_000 - row.Column : -300_000 - (int)row.Zone,
         _ => MenuPane.OutsideRow,
@@ -960,6 +981,15 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>The hint row's KV cache precision in the pairing keys (2026-12-04): its zone's number would be a strip glyph's. Pinned.</summary>
     public const int HintKvKey = -500_007;
+
+    /// <summary>The Hints bar in the pairing keys (2026-12-18), for <see cref="HintKvKey"/>'s reason. Pinned.</summary>
+    public const int HintsBarKey = -500_008;
+
+    /// <summary>The performance bar in the off-pane and pairing keys (2026-12-18): one click on it and one on the toolbar's blanks are two firsts. Pinned.</summary>
+    public const int PerfBarKey = -500_009;
+
+    /// <summary>The home bar's blanks in the off-pane and pairing keys (2026-12-18). Pinned.</summary>
+    public const int HomeBarKey = -500_010;
 
     /// <summary>The clock the tick and the busy row run on; the overlays share it (a menu's double-click).</summary>
     public TimeProvider Time => _time;
@@ -1677,21 +1707,32 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         lock (_gate)
         {
-            if (!_drawn || _drawnOverlay || _batch > 0 || _modal > 0 || _geometry?.CursorTop() is not int top || y != top + FirstBarRowBelowCursor - 1)
+            if (!_drawn || _drawnOverlay || _batch > 0 || _modal > 0 || _geometry?.CursorTop() is not int top)
             {
                 return null;
             }
 
-            foreach (var (kind, column, cells) in _lowerItemSpans)
-            {
-                if (x >= column - 1 && x <= column + cells)
-                {
-                    return kind;
-                }
-            }
+            return LowerRuleItemNow(x, y, top);
+        }
+    }
 
+    /// <summary><see cref="LowerRuleItemAt"/> as drawn, under a cursor at buffer row <paramref name="top"/>, a pane open or not (2026-12-18, <see cref="OffPaneHitAt"/>'s). Under the gate.</summary>
+    private LowerRuleKind? LowerRuleItemNow(int x, int y, int top)
+    {
+        if (y != top + FirstBarRowBelowCursor - 1)
+        {
             return null;
         }
+
+        foreach (var (kind, column, cells) in _lowerItemSpans)
+        {
+            if (x >= column - 1 && x <= column + cells)
+            {
+                return kind;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The transcript rows the window must keep over the strip and the smallest pane for the strip to be drawn.</summary>
@@ -6059,8 +6100,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             if (_hintsRows > 0 && y == top + HintsRowBelowCursor)
             {
-                // The Hints bar (2026-10-14): plain text from edge to edge, as the Status bar's own text — no glyph, tally or timers.
-                hit = new HintHit(HintZone.Row, "", -1);
+                // The Hints bar (2026-10-14): plain text from edge to edge — no glyph, tally or timers; a zone of its own since 2026-12-18.
+                hit = new HintHit(HintZone.HintsBar, "", -1);
                 return true;
             }
 
@@ -6240,9 +6281,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// pane there: a double-click is the overlay's dismiss, <see cref="TryHitOutside"/>, and
     /// <see cref="OffPaneHitAt"/> names the part for the screen's switch), when no bar is drawn,
     /// when the pane is lifted, or when the console cannot say where the cursor is.
-    /// The performance bar is the toolbar's blanks anywhere on it (<see cref="PerfBarHit"/>; 2026-09-29, the user's ask),
-    /// with the toolbar or without it, and so are the home bar's blanks (2026-10-12, the user's ask: a double-click on any free
-    /// space of a bar opens the settings); its chips, page arrows and status glyph are its own (<see cref="TryHitHomeBar"/>).
+    /// The performance bar answers anywhere on it (<see cref="PerfBarHit"/>; 2026-09-29, the user's ask), with the toolbar or
+    /// without it, and the home bar on its blanks (<see cref="HomeBarHit"/>; 2026-10-12, the user's ask: a double-click on any free
+    /// space of a bar opens the settings, that bar's own since 2026-12-18); its chips, page arrows and status glyph are its own (<see cref="TryHitHomeBar"/>).
     /// </summary>
     public bool TryHitToolbar(int x, int y, out ToolbarHit hit)
     {
@@ -6259,9 +6300,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 return false;
             }
 
-            if ((_perfRows > 0 && y == top + PerfRowBelowCursor) || HomeBlankAt(x, y, top))
+            if (BarBlankAt(x, y, top) is { } blank)
             {
-                hit = PerfBarHit;
+                hit = blank;
                 return true;
             }
 
@@ -6351,6 +6392,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// </summary>
     private bool HomeBlankAt(int x, int y, int top) =>
         _homeRows > 0 && y == top + HomeRowBelowCursor && UI.HomeBar.HitAt(_homeSpans, x) is null;
+
+    /// <summary>The performance bar's hit, the home bar's on its blanks, or null off both. Under the gate.</summary>
+    private ToolbarHit? BarBlankAt(int x, int y, int top) =>
+        _perfRows > 0 && y == top + PerfRowBelowCursor ? PerfBarHit : HomeBlankAt(x, y, top) ? HomeBarHit : null;
 
     /// <summary>
     /// The zone of column <paramref name="x"/> on a toolbar whose strip is <paramref name="strip"/>

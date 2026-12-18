@@ -16,7 +16,7 @@ public partial class SidekickAppTests
 
             Assert.False(PrivateMode.Active);
             Assert.False(PrivateMode.HideLog);
-            Assert.True(PrivateMode.HidAtExit);   // Private log text hide, the default
+            Assert.True(PrivateMode.HidAtExit);   // always, since Private log text was retired (2026-12-18)
             Assert.True(PrivateMode.HideCrash);
         }
         finally

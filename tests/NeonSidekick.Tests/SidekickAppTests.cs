@@ -1248,6 +1248,22 @@ public partial class SidekickAppTests : IDisposable
         Assert.Equal(Assistant.SystemPrompt(false, [], web: true, sessions: true, timers: false, git: true, shell: true, native: true, help: true, save: false), _chat.Requests[3][0].Text);
     }
 
+    /// <summary>The vault's README.md (2026-12-18): the headless rules send the model to it as the screen's do.</summary>
+    [Fact]
+    public async Task Headless_TheVaultsReadme_IsNamedInTheRules()
+    {
+        ServerOn1234("llama");
+        string vault = Path.Combine(_dir, "Vault");
+        Directory.CreateDirectory(Path.Combine(vault, ".obsidian"));
+        File.WriteAllText(Path.Combine(vault, "README.md"), "The vault's rules.");
+        _settings.Update(d => { d.ObsidianTools = true; d.ObsidianVault = vault; });
+        _chat.EnqueueText("Hi.");
+
+        await Headless("hello\n");
+
+        Assert.Contains(Assistant.ObsidianReadmeRule, _chat.Requests[0][0].Text!, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Headless_MemoryOff_OffersTheClockToolsOnly()
     {

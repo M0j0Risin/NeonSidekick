@@ -280,17 +280,17 @@ internal sealed partial class ChatScreen
     /// marked pending until the state changes; or the line that asks or opens its pane); a right-click opens its pane; ‹ › turn
     /// the page (the ⌂ status glyph's note and its double-click to the picker went later on 2026-10-12, the user's call). A click on the bar's blanks is not the bar's: it
     /// goes on to the readers as a click on the toolbar's blanks (<see cref="ScreenPane.TryHitToolbar"/>), so a double-click there
-    /// opens <c>/settings</c> as on every other bar (2026-10-12, the user's ask; spent until then). Since 2026-10-13 (the user's ask: as
+    /// opens the bar's settings page as on every other bar (2026-10-12, the user's ask; spent until then). Since 2026-10-13 (the user's ask: as
     /// on the home bar) a right-click on a toolbar glyph is its double-click's line too (<see cref="ToolbarRightClick"/>), and later that
-    /// day (the user's ask) a right-click on a bar's open space is the blanks' <c>/settings</c>.
+    /// day (the user's ask) a right-click on a bar's open space is the blanks' line too.
     /// </summary>
     /// <summary>
     /// A right-click on a toolbar glyph (2026-10-13, the user's ask: as a home bar chip's): its double-click's line
     /// (<see cref="ToolbarWord"/>), read as a command chord's wherever the click is read — the idle line, a pane, under a reply — and never
     /// the line's paste. The path, the model's name and its mark are not ours (the user's call). Later on 2026-10-13 (the user's ask: "just
-    /// like double-clicking" there) a bar's open space is <c>/settings</c> too, as its double-click is: the toolbar's blanks and dividers,
-    /// anywhere on the performance bar and the home bar's blanks (<see cref="ScreenPane.ToolbarZone.Row"/>), and the hint row's
-    /// (<see cref="ScreenPane.HintZone.Row"/>: its text and blanks, never a glyph, the name, the path, the timers, the tally or the
+    /// like double-clicking" there) a bar's open space opens its settings too, as its double-click does (<see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/>,
+    /// the bar's own page since 2026-12-18): the toolbar's blanks and dividers, anywhere on the performance bar, the home bar's blanks, anywhere on the
+    /// Hints bar, and the hint row's (<see cref="ScreenPane.HintZone.Row"/>: its text and blanks, never a glyph, the name, the path, the timers, the tally or the
     /// scroll's row) — a right-click anywhere else is the line's: a paste on the input row, a code block's copy in the transcript (2026-12-01). Under an open pane the bars are off their hit tests, so the click is read
     /// as the off-pane pair's (<see cref="ScreenPane.OffPaneHitAt"/>), and the line closes the pane it names or switches to another, as
     /// that pair does.
@@ -310,7 +310,7 @@ internal sealed partial class ChatScreen
         }
 
         ScreenPane.HintHit? hint = tool is null && _pane.TryHitHint(click.X, click.Y, out var row) ? row : off?.Hint;
-        return tool is { Zone: ScreenPane.ToolbarZone.Row } || hint is { Zone: ScreenPane.HintZone.Row } ? HomeClick.Run(SlashCommands.SettingsWord) : HomeClick.NotOurs;
+        return (tool is { } bar ? BarSettingsLine(bar.Zone) : hint is { } text ? BarSettingsLine(text.Zone) : null) is { } page ? HomeClick.Run(page) : HomeClick.NotOurs;
     }
 
     private HomeClick HomeBarClick(InputEvent.Click click)

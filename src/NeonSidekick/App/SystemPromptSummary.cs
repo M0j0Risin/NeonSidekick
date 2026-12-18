@@ -154,7 +154,8 @@ public sealed record SystemPromptFacts(
     bool MemoryHere = false,
     int ProjectNotOffered = 0,
     bool SkillEditor = true,
-    bool ShellPoliceDatabases = true)
+    bool ShellPoliceDatabases = true,
+    bool ObsidianReadme = false)
 {
     /// <summary>
     /// These facts with the group <paramref name="group"/> switches turned off (2026-11-02, the review: the <c>/usage</c> Context tab's
@@ -252,6 +253,9 @@ public sealed record SystemPromptFacts(
 
     /// <summary>Whether that rule is followed by <see cref="Assistant.ObsidianDeleteRule"/>: <c>vault_delete</c> offered — the setting <c>Obsidian allow delete</c> on and the tool not switched off (later on 2026-09-22).</summary>
     public bool ObsidianDelete => Obsidian && ObsidianAllowDelete && !Off(NeonSidekick.Llm.Tools.VaultDeleteTool.ToolName);
+
+    /// <summary>Whether the vault sentences end with <see cref="Assistant.ObsidianReadmeRule"/> (2026-12-18): a README.md at the vault's root, and <c>vault_read</c> not switched off.</summary>
+    public bool VaultReadme => Obsidian && ObsidianReadme && !Off(NeonSidekick.Llm.Tools.VaultReadTool.ToolName);
 
     /// <summary>Whether the rules carry <see cref="Assistant.SqlRule"/>: tools on, a connection defined with the switch on, and at least one SQL tool offered (2026-09-23).</summary>
     public bool Sql => ToolsEnabled && SqlEnabled && SqlTools > 0;
@@ -561,7 +565,7 @@ public static partial class SystemPromptSummary
 
         bool customRules = !string.IsNullOrWhiteSpace(facts.OperatingRules);
         string defaultLabel = !facts.ToolsEnabled ? $"default ({ToolsOffSuffix})" : !facts.FilesEnabled ? $"default ({FilesOffSuffix})" : "default";
-        string rules = customRules ? facts.OperatingRules!.Trim() : Assistant.DefaultRules(facts.Markdown, facts.ToolsEnabled, facts.FilesEnabled, web: facts.Web, ask: facts.ToolsEnabled ? facts.Ask : null, sessions: facts.Sessions, download: facts.Download, delete: !facts.Off(DeleteTool.ToolName), mcp: facts.Mcp, timers: facts.Timers, git: facts.Git, shell: facts.Shell, police: facts.Police, obsidian: facts.Obsidian, obsidianDelete: facts.ObsidianDelete, sql: facts.Sql, native: facts.Native, homeAssistant: facts.HomeAssistant, oracle: facts.Oracle, mysql: facts.MySql, unc: facts.Unc, uncFetch: facts.Unc && facts.UncFetch, uncWrite: facts.Unc && facts.UncWrite, docker: facts.Docker, dockerWrite: facts.Docker && facts.DockerWrite, help: facts.Help, sqlite: facts.Sqlite, postgres: facts.Postgres, sqliteWrite: facts.SqliteWriting, serverWrites: facts.ServerWrites, images: facts.Images, advisors: facts.Advisors, shopping: facts.Shopping, eventLog: facts.EventLog, admin: facts.ToolsEnabled ? facts.Admin : AdminRules.None, clock: facts.Clock, duckDb: facts.DuckDb, duckDbWrite: facts.DuckDbWriting, databasesPoliced: facts.DatabasesPoliced);
+        string rules = customRules ? facts.OperatingRules!.Trim() : Assistant.DefaultRules(facts.Markdown, facts.ToolsEnabled, facts.FilesEnabled, web: facts.Web, ask: facts.ToolsEnabled ? facts.Ask : null, sessions: facts.Sessions, download: facts.Download, delete: !facts.Off(DeleteTool.ToolName), mcp: facts.Mcp, timers: facts.Timers, git: facts.Git, shell: facts.Shell, police: facts.Police, obsidian: facts.Obsidian, obsidianDelete: facts.ObsidianDelete, sql: facts.Sql, native: facts.Native, homeAssistant: facts.HomeAssistant, oracle: facts.Oracle, mysql: facts.MySql, unc: facts.Unc, uncFetch: facts.Unc && facts.UncFetch, uncWrite: facts.Unc && facts.UncWrite, docker: facts.Docker, dockerWrite: facts.Docker && facts.DockerWrite, help: facts.Help, sqlite: facts.Sqlite, postgres: facts.Postgres, sqliteWrite: facts.SqliteWriting, serverWrites: facts.ServerWrites, images: facts.Images, advisors: facts.Advisors, shopping: facts.Shopping, eventLog: facts.EventLog, admin: facts.ToolsEnabled ? facts.Admin : AdminRules.None, clock: facts.Clock, duckDb: facts.DuckDb, duckDbWrite: facts.DuckDbWriting, databasesPoliced: facts.DatabasesPoliced, obsidianReadme: facts.VaultReadme);
         sections.Add(new(
             OperataLabel,
             customRules ? $"{OperataFile.FileName} ({rules.Length.ToString(CultureInfo.InvariantCulture)} chars)" : defaultLabel,
@@ -707,6 +711,7 @@ public static partial class SystemPromptSummary
             databasesPoliced: facts.DatabasesPoliced,
             obsidian: facts.Obsidian,
             obsidianDelete: facts.ObsidianDelete,
+            obsidianReadme: facts.VaultReadme,
             sql: facts.Sql,
             native: facts.Native,
             plan: facts.ToolsEnabled ? facts.PlanDirective : null,

@@ -9,7 +9,7 @@ using NeonSidekick.Web;
 
 namespace NeonSidekick.Tests;
 
-/// <summary>A web tool's bot check on the screen (2026-10-13): the ask pane under each <c>Web › Browser botcheck window</c>, the waiting pane, and <c>/browser</c>.</summary>
+/// <summary>A web tool's bot check on the screen (2026-10-13): the ask pane under each <c>Web › Browser bot check window</c>, the waiting pane, and <c>/browser</c>.</summary>
 public partial class ChatScreenTests
 {
     /// <summary>The fake Browser window the chat screen gets; null (the default) is a screen with none.</summary>

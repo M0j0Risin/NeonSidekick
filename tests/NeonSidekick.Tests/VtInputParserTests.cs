@@ -109,6 +109,7 @@ public class VtInputParserTests
         var more = Parse("\x1b\x05\x1a\x19").Select(Key).ToList();
         Assert.Equal(new ConsoleKeyInfo('\x05', ConsoleKey.E, false, true, true), more[0]);
         Assert.Equal("/sessions", Keys.ShortcutLine(more[0]));
+        Assert.Equal("/favorites", Keys.ShortcutLine(Key(Assert.Single(Parse("\x1b\x06")))));   // ESC ACK, Ctrl+Option+F (2026-12-18)
         Assert.Null(Keys.ShortcutLine(more[1]));
         Assert.False(InputLine.Editor.UndoKey(more[1]));
         Assert.True(InputLine.Editor.UndoKey(more[2]));

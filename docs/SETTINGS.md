@@ -99,7 +99,6 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
 | Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good (favorites stay). After a crash, at the next start ([INTERFACE](INTERFACE.md#private-conversations)). | `ask` |
 | Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. Read when a conversation goes private. | `ask` |
-| Private log text | `hide`: the `--log` file reads `[private]` for what a private conversation says. `keep` logs it as usual. | `hide` |
 | Private learning | Lets reflection learn skills and the model save memories in a private conversation. | off |
 
 #### Web UI
@@ -112,16 +111,16 @@ A browser front end for this profile, on this computer or (with *Reach* `lan` or
 | Port | The TCP port (1024–65535); one in use or reserved keeps it off with a notice. A change signs browsers out, and [Tailscale Serve](INTERFACE.md#https-through-tailscale-serve) needs its command again. | 8765 |
 | Reach | `local` (this computer, and what a proxy on it forwards, such as Tailscale Serve) or `lan` (your home network and Tailscale tailnet). Either way, a browser signs in with `/webui`'s link. | `local` |
 | HTTPS address | `auto` (or empty) offers Tailscale Serve's address (Windows only; on a Mac, type it), `off` none, or your proxy's `https://host[:port]`. Its link holds the token: type only an address that reaches this computer. | `auto` |
-| Sign in mode | How `/webui browser` and a double-click on `/webui`'s link or QR code sign your default browser in: `one-time-link` (good once, for a minute, so history keeps no token) or `url-with-token` (the usual link, which history may keep). See [Web UI](INTERFACE.md#web-ui). | `one-time-link` |
+| Sign-in mode | How `/webui browser` and a double-click on `/webui`'s link or QR code sign your default browser in: `one-time-link` (good once, for a minute, so history keeps no token) or `url-with-token` (the usual link, which history may keep). See [Web UI](INTERFACE.md#web-ui). | `one-time-link` |
 | Commands | Chat tab: lets the page run the slash commands that work from a phone ([Commands from the page](INTERFACE.md#commands-from-the-page)). Off, it only sends messages. | off |
-| Connection details | Chat tab: the page's dropdown shows the `%` and `*` connections' server and database, not just names. The chat shows what the model says either way. | off |
-| Bot check control | Chat tab: the page shows a running bot check live and your taps and typing go into it ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)). Off: only the allow question and *Give up*. | off |
-| Profile theme | Dresses the pages in the profile's theme, following a `/theme` at once; your lines and review lines take the terminal's colors. Off, they keep their own look. | on |
-| Chat controls | Shows the Chat tab: transcript, message line and the app's questions. Off, the page opens on another [tab](INTERFACE.md#web-ui), with no voice; the PC is unchanged. | on |
-| Voice controls | Chat tab: 🎤 to speak a message and 🔊 to hear replies on the page ([Voice](INTERFACE.md#voice)). While the Chat tab is on, the PC downloads and loads the voice models for it, even with its own voice off. | off |
-| Home controls | Shows the [Home tab](INTERFACE.md#the-home-tab) and lets it act. Unlocking, opening a garage, gate or door, and disarming still ask; `/ha` in the chat follows *Commands*. | off |
-| Shopping controls | Shows the Shopping tab: add, tick, change, place and remove lines, and change the store. `/shopping` at the PC is unchanged. | off |
-| Video controls | Shows the [Video tab](INTERFACE.md#the-video-tab) (macOS 14+ on a Mac): it plays videos started there and keeps the saved list. Off, `webui-window` (either setting) plays in the PC's video window. | off |
+| Connection notes | Chat tab: the page's dropdown shows the `%` and `*` connections' server and database, not just names. The chat shows what the model says either way. | off |
+| Bot check | Chat tab: the page shows a running bot check live and your taps and typing go into it ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)). Off: only the allow question and *Give up*. | off |
+| Theme | Dresses the pages in the profile's theme, following a `/theme` at once; your lines and review lines take the terminal's colors. Off, they keep their own look. | on |
+| Chat | Shows the Chat tab: transcript, message line and the app's questions. Off, the page opens on another [tab](INTERFACE.md#web-ui), with no voice; the PC is unchanged. | on |
+| Voice | Chat tab: 🎤 to speak a message and 🔊 to hear replies on the page ([Voice](INTERFACE.md#voice)). While the Chat tab is on, the PC downloads and loads the voice models for it, even with its own voice off. | off |
+| Home | Shows the [Home tab](INTERFACE.md#the-home-tab) and lets it act. Unlocking, opening a garage, gate or door, and disarming still ask; `/ha` in the chat follows *Commands*. | off |
+| Shopping | Shows the Shopping tab: add, tick, change, place and remove lines, and change the store. `/shopping` at the PC is unchanged. | off |
+| Video | Shows the [Video tab](INTERFACE.md#the-video-tab) (macOS 14+ on a Mac): it plays videos started there and keeps the saved list. Off, `webui-window` (either setting) plays in the PC's video window. | off |
 
 #### TTS
 
@@ -625,7 +624,7 @@ The tools most profiles use, and the pane's own options.
 | Web tools | Offers `web_search`, `web_fetch`, `open_url`, `web_links`, `web_save_link` and `download_file`; the link tools read and change the profile's links ([Web](TOOLS.md#web)). | off |
 | Browser mode | `auto`: HTTP, falling back to a headless browser for a blocked or empty page. `http`: never falls back. `browser`: the browser for every page but a PDF (over HTTP). | `auto` |
 | Browser path | The Chromium-based browser for headless fetches and for making, reading and editing PDFs. Empty finds Edge, Chrome or Brave (on a Mac, Chromium too, in `/Applications`). | empty (found) |
-| Browser botcheck window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
+| Browser bot check window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
 | Browser home page | Where the Browser window's home button and a bare `/browser` go: an address (`example.com`, `localhost:3000`), or empty for a blank page. | empty |
 | Browser privacy | `keep-history` keeps the Browser window's visited pages for its history menu; `clear-history` clears them on close. Cookies and sign-ins stay (`/browser clear all` removes them). | `clear-history` |
 | Browser open | Where `open_url` links go: `default-browser`, `browser-window` (the app's Browser window, one page at a time; else the default browser), or `browser-control` (the window, and the model drives it: [TOOLS.md](TOOLS.md#driving-the-browser-window)). A YouTube link follows *YouTube › Open links in*. | `browser-window` |
@@ -809,7 +808,7 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | Setting | What it does | Default |
 |---|---|---|
 | Obsidian tools | Offers the vault tools (search, list, read, links, daily, write, properties, move) once a vault is set. | off |
-| Vault | The vault's folder (the one holding `.obsidian`), separate from the working directory. | empty |
+| Vault | The vault's folder (the one holding `.obsidian`), separate from the working directory. A `README.md` at its root is read before other vault work. | empty |
 | Allow delete (.trash) | Offers `vault_delete`: a note or attachment goes to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says. | on |
 
 #### HuggingFace

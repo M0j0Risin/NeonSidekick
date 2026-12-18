@@ -54,7 +54,6 @@ public static partial class HelpSettings
         SettingsField.PrivateAtStart => "Every conversation starts private, so nothing of it is saved.",
         SettingsField.PrivatePictures => "A private conversation's pictures at its end: ask, keep or delete.",
         SettingsField.PrivateDeletes => "What the model's deletes do in a private conversation: ask first, go to the " + Files.FileText.RecycleBinName + ", or go for good.",
-        SettingsField.PrivateLogText => "Whether the --log file hides what a private conversation says.",
         SettingsField.PrivateLearning => "Lets a private conversation learn skills and save memories.",
         SettingsField.SessionShowName => "Which session titles show above the input row: all, model-written (only names the model wrote or you typed) or none.",
         SettingsField.SessionTabTitle => "The terminal tab's title: the profile, the profile and the session's name, or the session's name.",

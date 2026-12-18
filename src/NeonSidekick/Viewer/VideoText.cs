@@ -163,7 +163,7 @@ public static class VideoText
     /// <summary>The note before a file play's answer when <c>webui-window</c> fell back to the window: the Web UI isn't serving. Pinned.</summary>
     public static readonly string WebUiOffFellBack = YouTubeText.FellBackToWindow(YouTubeText.WebUiNotServing, "video file");
 
-    /// <summary>The note when <c>webui-window</c> fell back to the window because <i>Web UI › Video controls</i> is off (no tab). Pinned.</summary>
+    /// <summary>The note when <c>webui-window</c> fell back to the window because <i>Web UI › Video</i> is off (no tab). Pinned.</summary>
     public static readonly string WebUiControlsOffFellBack = YouTubeText.FellBackToWindow(YouTubeText.WebUiControlsOff, "video file");
 
     /// <summary>

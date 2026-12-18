@@ -71,3 +71,8 @@ NEON.md
 
 # macOS Desktop Services Store
 .DS_Store
+
+# What Obsidian writes when assets/vaults/starter is opened in it
+assets/vaults/*/.obsidian/*
+!assets/vaults/*/.obsidian/daily-notes.json
+!assets/vaults/*/.obsidian/templates.json

@@ -70,6 +70,13 @@ public partial class SidekickAppTests
         Assert.Contains("[error] " + ProjectInit.ProjectInitText.NotHeadlessError, output);
     }
 
+    [Fact]
+    public async Task Headless_VaultInit_IsTheScreensAlone()
+    {
+        string output = await Headless("/vault init\n", exitCode: 4);   // 2026-12-18: it asks before it writes, as /code init
+        Assert.Contains("[error] " + Obsidian.ObsidianText.InitNotHeadlessError, output);
+    }
+
     [Theory]
     [InlineData("/hf\n")]
     [InlineData("/hf qwen fits\n")]

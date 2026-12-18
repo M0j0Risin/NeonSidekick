@@ -210,6 +210,26 @@ internal sealed partial class ChatScreen
         return (Volatile.Read(ref _botLadder), scopes);
     }
 
+    /// <summary>
+    /// What <c>/loop kill</c> cancels, read now (2026-12-18): every <see cref="KillScopeKind.Work"/> and <see cref="KillScopeKind.Load"/> scope (Esc
+    /// cancels a load too, the Web UI's Stop doesn't), never the user's editor or a <c>/claude</c> run, and never a botchat's ladder. Each is marked
+    /// as Stop's are, so the turn that owns one ends as Esc ends it.
+    /// </summary>
+    private List<KillScope> LoopScopesNow()
+    {
+        var scopes = new List<KillScope>();
+        for (var outer = Volatile.Read(ref _killScopes); outer is not null; outer = outer.Outer)
+        {
+            if (outer.Kind is KillScopeKind.Work or KillScopeKind.Load)
+            {
+                outer.WebStopped = true;
+                scopes.Add(outer);
+            }
+        }
+
+        return scopes;
+    }
+
     /// <summary>Cancels what <see cref="StopTargetsNow"/> took: a scope already disposed (its token source too) is passed over.</summary>
     private static void CancelTargets((BotEscLadder? Ladder, List<KillScope> Scopes) targets)
     {

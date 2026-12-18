@@ -98,7 +98,7 @@ public static class WebCommands
         SlashCommand.Model, SlashCommand.Reasoning, SlashCommand.Tts, SlashCommand.Voice, SlashCommand.Ask, SlashCommand.Memory,   // /ask (2026-11-29): on|off, as /tts
         SlashCommand.Timer, SlashCommand.Cwd, SlashCommand.Tree, SlashCommand.Vault, SlashCommand.Delete, SlashCommand.Browser, SlashCommand.Prompts, SlashCommand.Favorites,
         SlashCommand.Code,   // 2026-12-14: /code audit and /code init live under it (the bare word and a path are an editor at the PC)
-        SlashCommand.Plan, SlashCommand.CodeAudit, SlashCommand.ProjectInit, SlashCommand.Process, SlashCommand.Learn, SlashCommand.Imagine, SlashCommand.Comfy, SlashCommand.HomeAssistant,
+        SlashCommand.Plan, SlashCommand.CodeAudit, SlashCommand.ProjectInit, SlashCommand.VaultInit, SlashCommand.Process, SlashCommand.Learn, SlashCommand.Imagine, SlashCommand.Comfy, SlashCommand.HomeAssistant,
         SlashCommand.Docker, SlashCommand.EventLog, SlashCommand.Net, SlashCommand.Services, SlashCommand.Tasks, SlashCommand.Ad, SlashCommand.Monitor, SlashCommand.Camera, SlashCommand.Screen, SlashCommand.Shopping, SlashCommand.Print, SlashCommand.Pdf, SlashCommand.Docx,
         SlashCommand.Rename, SlashCommand.Claude, SlashCommand.Advisor, SlashCommand.Bench, SlashCommand.Avatar, SlashCommand.Loop,
         SlashCommand.Shell,   // 2026-12-01: doctor, check and env alone; the forms that change the guards are the PC's
@@ -312,6 +312,8 @@ public static class WebCommands
             SlashCommand.BotChat => WebCommandVerdict.Run,
             // 2026-11-23 (review #41): /code init's questions and its Write pane are asked on the page and the PC (ProjectInitAskAsync, AskBothAsync).
             SlashCommand.ProjectInit => WebCommandVerdict.Run,
+            // 2026-12-18: its question is on the page and the PC (RaceAsync), under /vault's own switch.
+            SlashCommand.VaultInit => settings.ObsidianTools ? WebCommandVerdict.Run : Refused(WebUiText.Needs(Obsidian.ObsidianText.InitWord, "Obsidian tools")),
             // 2026-12-14: the bare /code and /code <path> open an editor at the PC; the page is pointed at the forms that run.
             SlashCommand.Code => Pane(word, Audits.AuditText.Word + " or " + ProjectInit.ProjectInitText.Word),
             // 2026-11-13 (settings transfer): the zip is written to and read from the PC's Downloads; never from the page.

@@ -280,7 +280,8 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null, () => 100);   // an empty line: row 100, the rule 101, the Hints bar 102 (while it has a row), the Status bar 103
         StepsWhenIdle(
             Key(Keys.CtrlC),
-            input => { input.PushClick(5, 102); input.PushClick(5, 102); },   // the Hints bar's text: the settings
+            input => { input.PushClick(5, 102); input.PushClick(5, 102); },   // the Hints bar's text: its own page (2026-12-18), the settings under it
+            Key(Keys.Escape),
             Key(Keys.Escape),
             Line("/exit"));
 
@@ -288,6 +289,7 @@ public partial class ChatScreenTests
 
         Assert.Contains("\n" + ChatScreen.ExitHint + "\n" + Row(""), output);
         Assert.Contains("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", output);
+        Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.HintsBar), output);
         Assert.DoesNotContain("› /settings", output);
     }
 

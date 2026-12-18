@@ -115,7 +115,7 @@ public static class WebHomeView
     /// The entities a sheet or an action may name (2026-10-15, the second review: nothing off the home bar): each entity tile's own, and each area
     /// tile's members of the room pane's domains. The areas themselves under their <c>area:</c> reference. Since 2026-10-16 (the user's call in
     /// choosing every room for the tab's Rooms) <paramref name="rooms"/>' too: each box's switch (an area under its <c>area:</c> reference, a
-    /// zone's group light by its id) and every device row's entity. Acting still needs <i>Web UI › Home controls</i> and the actions as they are now.
+    /// zone's group light by its id) and every device row's entity. Acting still needs <i>Web UI › Home</i> and the actions as they are now.
     /// </summary>
     public static IReadOnlySet<string> Reach(IReadOnlyList<string> items, HaCatalog? catalog, IReadOnlyList<string> roomDomains, IReadOnlyList<WebHomeRoom>? rooms = null)
     {

@@ -1102,7 +1102,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.ReflectionAutoLearn, SettingsField.ReflectionReasoning, SettingsField.ReflectionWindow, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionMaxRequests,
                 SettingsField.HideExitAutocomplete, SettingsField.CommandTypoIntercept, SettingsField.WelcomeSplash, SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory,
                 SettingsField.QueueMode, SettingsField.QueueCancelMode,
-                SettingsField.SessionLogging, SettingsField.SessionRetentionDays, SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLogText, SettingsField.PrivateLearning, SettingsField.SessionTool, SettingsField.SessionSearchMaxResults,
+                SettingsField.SessionLogging, SettingsField.SessionRetentionDays, SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLearning, SettingsField.SessionTool, SettingsField.SessionSearchMaxResults,
                 SettingsField.ToolsDollarMention, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionCooldownMode,
                 SettingsField.DraftEditor, SettingsField.FileViewImageMaxPerCall,
                 SettingsField.McpServers, SettingsField.McpConnectTimeoutSeconds, SettingsField.GitLibTools, SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits,
@@ -1214,7 +1214,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.WebUiShoppingControls,   // later on 2026-10-15: the Shopping tab only while on
                 SettingsField.TimerTools,              // later on 2026-10-15: the timer tools' switch (/tools › Core › Timers)
                 SettingsField.FileDeletesToRecycleBin, // later on 2026-10-15: deletes to the Recycle bin (/tools › Files › File, second)
-                SettingsField.WebUiSignInMode,    // later on 2026-10-15: how /webui browser signs the default browser in (/tools › Core › Web; /settings › Client › Web UI as Web UI › Sign in mode since 2026-11-20)
+                SettingsField.WebUiSignInMode,    // later on 2026-10-15: how /webui browser signs the default browser in (/tools › Core › Web; /settings › Client › Web UI as Web UI › Sign-in mode since 2026-11-20)
                 // later still on 2026-10-15, the admin-tools plan: the four admin families together (Admin › Network, Services, Tasks, Directory; Network on Core until 2026-10-16)
                 SettingsField.NetworkTools, SettingsField.NetworkToolsReach, SettingsField.NetworkMaxHostsPerTurn, SettingsField.NetworkMaxPortsPerTurn, SettingsField.NetworkAllowedHosts, SettingsField.NetworkDeniedHosts,
                 SettingsField.ServiceTools, SettingsField.ServiceWrites, SettingsField.ServiceComputersOffered,
@@ -3531,9 +3531,65 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal([ChatScreen.ProfileCreatedNotice("lab")], menu.TakeProfileCreatedNotices());
         Assert.Empty(menu.TakeProfileCreatedNotices());
         Assert.Contains("+ Add a profile…", Output);
-        Assert.Contains(ProfileText.CopySettingsRow(Profiles.DefaultName), Output);
-        Assert.Contains("Start from the default settings", Output);
-        Assert.Contains("Start from new settings, everything disabled", Output);   // 2026-12-06
+        // The name step says a choice follows, and the choices say what comes along and the switch that does the same (2026-12-18, the user's pick).
+        Assert.Contains("Name the new profile; next, choose what it starts from", Output);
+        Assert.Contains("Enter = next · Esc = back", Output);
+        Assert.Contains("What should it start from?", Output);
+        Assert.Contains("▸ Copy neon  its settings, memories and prompts\n  Default    default settings, nothing copied    --default\n  Root       everything off, nothing copied      --root\n", Output);
+        pane.Dispose();
+    }
+
+    /// <summary>The choices' columns (2026-12-18): padded past the longest label, a 32-character profile name too; where they don't fit the notes go first, then the switches, never a label.</summary>
+    [Fact]
+    public void ProfileSeedRows_LineUp_AndGiveWayInANarrowWindow()
+    {
+        string longest = new('n', 32);
+        var wide = ProfileText.SeedRows(longest, int.MaxValue);
+        Assert.Equal(["Copy " + longest + "  ", "Default" + new string(' ', 32), "Root" + new string(' ', 35)], wide.Select(r => r.Label));
+        Assert.Equal(["its settings, memories and prompts", "default settings, nothing copied    --default", "everything off, nothing copied      --root"], wide.Select(r => r.Dim));
+
+        Assert.Equal(wide, ProfileText.SeedRows(longest, 39 + 36 + 9));            // just fits
+        Assert.Equal(["", "--default", "--root"], ProfileText.SeedRows(longest, 39 + 36 + 8).Select(r => r.Dim));
+        var bare = ProfileText.SeedRows(longest, 39 + 8);
+        Assert.Equal(["Copy " + longest, "Default", "Root"], bare.Select(r => r.Label));
+        Assert.All(bare, r => Assert.Equal("", r.Dim));
+    }
+
+    /// <summary>
+    /// Alt+W on Settings › Client › Web UI opens the /webui pane's door once and comes back to the same row (2026-12-18, the user's ask), with its
+    /// hint there alone; on another tab, and with no door (no server in the build), it does nothing. A plain w is the search's.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AltW_OnTheWebUiTab_OpensItsPane_AndComesBack(bool door)
+    {
+        var (menu, pane) = PaneMenu();
+        int opened = 0;
+        if (door)
+        {
+            menu.WebUiPane = _ => { opened++; _settings.Update(d => d.WebUiPort = 9000); return Task.CompletedTask; };
+        }
+
+        Push(Keys.Alt('w'));                                             // the Chat tab: nothing
+        Push(Keys.Down, Keys.Alt('w'), Keys.Escape);
+        await menu.ShowAsync(CancellationToken.None, midTurn: false);
+        Assert.Equal(0, opened);
+        Assert.DoesNotContain(SettingsMenu.WebUiTabKeys, Output);
+
+        int mark = Output.Length;
+        Push(Keys.Alt('w'), Keys.Escape);
+        await menu.ShowAsync(CancellationToken.None, ReplyRun.Idle, at: SettingsField.WebUiPort);
+        string shown = Output[mark..];
+        Assert.Equal(door ? 1 : 0, opened);
+        Assert.Equal(door, shown.Contains(SettingsMenu.WebUiTabKeys, StringComparison.Ordinal));
+        Assert.Contains("\n▸ Port              " + (door ? "9000" : "8765"), shown, StringComparison.Ordinal);   // the row it was on, its value read again
+
+        mark = Output.Length;
+        Push(Keys.Char('w'), Keys.Escape, Keys.Escape);
+        await menu.ShowAsync(CancellationToken.None, ReplyRun.Idle, at: SettingsField.WebUi);
+        Assert.Contains(SettingsMenu.SearchCrumbLabel("w"), Output[mark..], StringComparison.Ordinal);
+        Assert.Equal(door ? 1 : 0, opened);
         pane.Dispose();
     }
 
@@ -3545,7 +3601,7 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Char('+'), Keys.Enter);
         PushText("clean");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Enter);                             // Start from the default settings
+        Push(Keys.Down, Keys.Enter);                             // Default
 
         Assert.True(await menu.PickProfileAsync(CancellationToken.None));
 
@@ -3564,7 +3620,7 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Char('+'), Keys.Enter);
         PushText("bare");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Enter);                  // Start from new settings, everything disabled
+        Push(Keys.Down, Keys.Down, Keys.Enter);                  // Root
 
         Assert.True(await menu.PickProfileAsync(CancellationToken.None));
 
@@ -4003,10 +4059,10 @@ public partial class SettingsMenuTests : IDisposable
 
         // Each tab under the strip, padded to its own column (26, 26, 32, 19, 26; Common 32 until its plan, Ralph and audit rows went to Automation, 2026-10-21), the whole tab in view, nothing of another tab on it.
         // Every tab headed since later on 2026-10-10 (the user's ask), Sessions' save thinking up in the Saving run.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging   on\n  Save thinking     off\n  Retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Naming mode       model-written\n  Show name         all\n  Tab title         profile\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start  off\n  Private pictures  ask\n  Private deletes   ask\n  Private log text  hide\n  Private learning  off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging   on\n  Save thinking     off\n  Retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Naming mode       model-written\n  Show name         all\n  Tab title         profile\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start  off\n  Private pictures  ask\n  Private deletes   ask\n  Private learning  off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
         // The Web UI tab (2026-10-14, the user's ask): the switch, the port and the reach under Server; since 2026-10-16 (the user's ask) what the
         // page may do under Guardrails and which tabs it shows under Tabs ("The page" held both until then); the connection details off since then; the bot check control on under them since 2026-10-17; the reach local since 2026-11-08.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Server", 120) + "\n▸ Web UI              off\n  Port                8765\n  Reach               local\n  HTTPS address       auto\n  Sign in mode        one-time-link\n  \n" + MenuLayout.Heading("Guardrails", 120) + "\n  Commands            off\n  Connection details  off\n  Bot check control   off\n  \n" + MenuLayout.Heading("Page", 120) + "\n  Profile theme       on\n  Chat controls       on\n  Voice controls      off\n  Home controls       off\n  Shopping controls   off\n  Video controls      off\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Server", 120) + "\n▸ Web UI            off\n  Port              8765\n  Reach             local\n  HTTPS address     auto\n  Sign-in mode      one-time-link\n  \n" + MenuLayout.Heading("Guardrails", 120) + "\n  Commands          off\n  Connection notes  off\n  Bot check         off\n  \n" + MenuLayout.Heading("Page", 120) + "\n  Theme             on\n  Chat              on\n  Voice             off\n  Home              off\n  Shopping          off\n  Video             off\n", 120);
         // The Layout tab (Toolbars from 2026-11-21, the user's ask and headings, until 2026-12-05): Chat's Layout rows first since then, in screen order (the user's pick):
         // Header, Menus, Bars, Order, padded to Working directory in header (27) and the gap (Performance bar's 15 until then).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Header", 120) + "\n▸ Show header                  on\n  Working directory in header  off\n  \n" + MenuLayout.Heading("Menus", 120) + "\n  Menus max height             full\n  \n" + MenuLayout.Heading("Bars", 120) + "\n  Hints bar                    auto\n  Status bar                   default\n  Tool bar                     20 of 54\n  Performance bar              CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · led\n  Home bar                     off\n  \n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order                default\n", 120);
@@ -5029,7 +5085,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task Toggle_DollarMention_IsRow76_TheLast_OnByDefault_NoReconnect()
     {
         // The $-mention switch (2026-09-19): the enum's last member, /tools' Options tab on the pane.
-        Down(80);   // one row up since Allow skill delete went, 2026-09-23; one down for Show header, 2026-10-01; four down for the Private rows, 2026-11-25; one for Private deletes, 2026-12-03; one up for the scan setting, gone 2026-12-11
+        Down(79);   // one row up since Allow skill delete went, 2026-09-23; one down for Show header, 2026-10-01; four down for the Private rows, 2026-11-25; one for Private deletes, 2026-12-03; one up for the scan setting, gone 2026-12-11; one up for Private log text, gone 2026-12-18
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
@@ -5049,7 +5105,7 @@ public partial class SettingsMenuTests : IDisposable
     {
         // 2026-09-19: the enum's last member, the General tab's last row on the pane; a command line, not a path, so nothing is checked here.
         _console.Profile.Width = 240;
-        Down(84);   // one row up since Allow skill delete went, 2026-09-23; one down for Show header, 2026-10-01; four down for the Private rows, 2026-11-25; one for Private deletes, 2026-12-03; one up for the scan setting, gone 2026-12-11
+        Down(83);   // one row up since Allow skill delete went, 2026-09-23; one down for Show header, 2026-10-01; four down for the Private rows, 2026-11-25; one for Private deletes, 2026-12-03; one up for the scan setting, gone 2026-12-11; one up for Private log text, gone 2026-12-18
         Push(Keys.Enter);                           // Draft editor: empty
         _console.Input.PushText("code --wait");
         Push(Keys.Enter);                           // saved
@@ -5198,7 +5254,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(30, _settings.Current.SessionRetentionDays);
         // The seven rows padded to the tab's own column (28) in the user's order (the show-name picker under the naming mode, the tool above the search cap; save thinking last
         // from 2026-09-28, under the logging switch since 2026-10-10), in three runs since 2026-10-10, then the picker's page, then the notices on the status line.
-        AssertTabEnds("\n" + Head(SettingsTab.Sessions) + "\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging   on\n  Save thinking     off\n  Retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Naming mode       model-written\n  Show name         all\n  Tab title         profile\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start  off\n  Private pictures  ask\n  Private deletes   ask\n  Private log text  hide\n  Private learning  off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
+        AssertTabEnds("\n" + Head(SettingsTab.Sessions) + "\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging   on\n  Save thinking     off\n  Retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Naming mode       model-written\n  Show name         all\n  Tab title         profile\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start  off\n  Private pictures  ask\n  Private deletes   ask\n  Private learning  off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
         AssertPickerEnds("\n" + Titled(GroupBreadcrumb(SettingsTab.Sessions, "Sessions › Naming mode")) + "\n \n  first-line     the session is named after its first sent line\n▸ model-written  the model writes a short title after the first turn\n", 120);
         Assert.Contains("\n  · Retention (days): 30 days\n", Output);
         Assert.Contains("\n▸ Retention (days)  30 days\n", Output);
@@ -5217,7 +5273,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsTab.Layout, (SettingsTab)6);      // 6 since Botchat left Client (2026-12-07), 7 until then; Client's last, after TTS and STT, since 2026-12-05 (the user's ask); a root tab, last, 2026-11-29..12-05; Client's last from 2026-11-21
         Assert.Equal(SettingsTab.Embedded, (SettingsTab)7);   // 7 since 2026-12-07 (8 until then); Local's first since 2026-12-06 (the user's ask); LLM second under Client (above), after the Client group's seven 2026-12-05..06
         Assert.Equal(SettingsTab.SelfHosted, (SettingsTab)8);      // 8 since 2026-12-07 (9 until then); after Embedded since 2026-12-06; right after LLM until then (Http from 2026-10-10; after Embedded for part of 2026-12-04, then back, the user's change of mind)
-        Assert.Equal([SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays, SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle, SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLogText, SettingsField.PrivateLearning], SettingsMenu.TabFields[(int)SettingsTab.Sessions]);   // the Private rows 2026-11-25   // the tool switch and the search cap on /tools › Core › Sessions since 2026-11-21
+        Assert.Equal([SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays, SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle, SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLearning], SettingsMenu.TabFields[(int)SettingsTab.Sessions]);   // the Private rows 2026-11-25   // the tool switch and the search cap on /tools › Core › Sessions since 2026-11-21
         // Save thinking (2026-09-28): a toggle off by default; the Sessions tab's last row until 2026-10-10, under the logging switch since.
         Assert.True(SettingsMenu.IsToggle(SettingsField.SessionSaveThinking));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.SessionSaveThinking, new AppSettingsData(), ""));

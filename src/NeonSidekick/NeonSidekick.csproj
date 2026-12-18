@@ -279,6 +279,10 @@
     <!-- The embedded catalog, one file per Hugging Face repository (2026-12-09, Item #16), and the sampling cards (Item #17). -->
     <EmbeddedResource Include="..\..\assets\models\llm\**\*.json" LogicalName="models/llm/%(RecursiveDir)%(Filename)%(Extension)" Visible="false" />
     <EmbeddedResource Include="..\..\assets\models\sampling-cards.json" LogicalName="models/sampling-cards.json" Visible="false" />
+    <!-- The starter vault (2026-12-18, the user's ask): assets\vaults\<id>\ is a vault as a folder, its notes and the two .obsidian
+         settings files that point at them, written by /vault init (Obsidian/StarterVault). Named one by one, so what Obsidian adds when
+         the asset is opened in it (workspace.json and the like, ignored by git) is never shipped. -->
+    <EmbeddedResource Include="..\..\assets\vaults\**\*.md;..\..\assets\vaults\**\daily-notes.json;..\..\assets\vaults\**\templates.json" LogicalName="vaults/%(RecursiveDir)%(Filename)%(Extension)" Visible="false" />
     <!-- The default persona (2026-10-03, the user's ask): assets\prompts\persona.md is Assistant.DefaultPersona, what the
          prompt carries without a persona.md and what /sys persona seeds the file with. Edit the asset; the next build has it. -->
     <EmbeddedResource Include="..\..\assets\prompts\persona.md" LogicalName="prompts/persona.md" Visible="false" />

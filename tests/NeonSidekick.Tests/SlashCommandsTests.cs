@@ -158,6 +158,9 @@ public class SlashCommandsTests
         Assert.Equal((SlashCommand.Code, "auditing"), SlashCommands.Parse("/code auditing"));
         Assert.Equal((SlashCommand.Code, "./audit"), SlashCommands.Parse("/code ./audit"));
         Assert.Equal((SlashCommand.ProjectInit, ""), SlashCommands.Parse("/code init"));
+        Assert.Equal((SlashCommand.VaultInit, ""), SlashCommands.Parse("/vault Init"));   // 2026-12-18
+        Assert.Equal((SlashCommand.Vault, "./init"), SlashCommands.Parse("/vault ./init"));   // a folder so named
+        Assert.Equal(SlashCommand.Overloaded, SlashCommands.Parse("/vault init now").Command);
         Assert.Equal((SlashCommand.ProjectInit, "tests build"), SlashCommands.Parse("/code Init tests build"));
         Assert.Equal((SlashCommand.Code, "./init"), SlashCommands.Parse("/code ./init"));
         Assert.Equal((SlashCommand.Code, "initial"), SlashCommands.Parse("/code initial"));

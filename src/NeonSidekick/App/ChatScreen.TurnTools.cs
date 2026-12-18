@@ -66,6 +66,9 @@ internal sealed record TurnToolInputs
     public bool ShellNative { get; init; }
     public IReadOnlyList<AIFunction>? Obsidian { get; init; }
     public bool ObsidianEnabled { get; init; }
+
+    /// <summary>Whether the vault's root holds a README.md (2026-12-18): with <c>vault_read</c> offered, the rules send the model to it first.</summary>
+    public bool ObsidianReadme { get; init; }
     public IReadOnlyList<AIFunction>? Sql { get; init; }
     public bool SqlEnabled { get; init; }
     public IReadOnlyList<AIFunction>? Comfy { get; init; }
@@ -359,6 +362,8 @@ internal sealed partial class ChatScreen
         tools = obsidian ? [.. tools, .. obsidianTools!] : tools;
         // The vault rule's delete sentence rides only while vault_delete is offered (later on 2026-09-22): Obsidian allow delete on, the tool not switched off.
         bool obsidianDelete = obsidian && obsidianTools!.Any(t => t is VaultDeleteTool);
+        // And its README sentence (2026-12-18) only while vault_read is there to read it.
+        bool obsidianReadme = obsidian && inputs.ObsidianReadme && obsidianTools!.Any(t => t is VaultReadTool);
         // The SQL tools after the vault tools (2026-09-23): the setting SQL tools and a connection in sql.json are the group's switch.
         bool sql = inputs.SqlEnabled && sqlTools is { Count: > 0 };
         tools = sql ? [.. tools, .. sqlTools!] : tools;
@@ -490,7 +495,7 @@ internal sealed partial class ChatScreen
         tools = ask is not null ? [.. tools, .. askTools!] : tools;
         // … and the rules say so after the shell sentence, naming the groups offered.
         bool native = shell && inputs.ShellNative;
-        var rules = new TurnRules(web, files, ask, sessions, download, delete, mcp, timers, git, shell, police, obsidian, obsidianDelete, sql, native, home, oracle, mysql, unc, uncFetch, uncWrite, docker, dockerWrite, help, sqlite, postgres, sqliteWrite, ServerWritesOf(tools), images, advisors, shopping, eventLog, admin, clock, duckDb, duckDbWrite, DatabasesPoliced: databasesPoliced);
+        var rules = new TurnRules(web, files, ask, sessions, download, delete, mcp, timers, git, shell, police, obsidian, obsidianDelete, sql, native, home, oracle, mysql, unc, uncFetch, uncWrite, docker, dockerWrite, help, sqlite, postgres, sqliteWrite, ServerWritesOf(tools), images, advisors, shopping, eventLog, admin, clock, duckDb, duckDbWrite, DatabasesPoliced: databasesPoliced, ObsidianReadme: obsidianReadme);
         return new TurnToolSet(
             tools,
             offered,

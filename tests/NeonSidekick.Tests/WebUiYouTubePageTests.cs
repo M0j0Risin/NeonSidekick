@@ -115,7 +115,7 @@ public sealed partial class WebUiYouTubePageTests : IAsyncLifetime
         }
 
         await page.WaitAsync("document.getElementById('notabs') !== null", "the page that says none is on");
-        Assert.Contains("Web UI › Video controls", await page.TextAsync("document.getElementById('notabs').textContent"), StringComparison.Ordinal);
+        Assert.Contains("Web UI › Video", await page.TextAsync("document.getElementById('notabs').textContent"), StringComparison.Ordinal);
 
         _backend.TabsOn = new WebTabs(false, false, false, YouTube: true);
         _backend.PulseNow = new WebPulse(false, 0, null, "", "tag", false, false, false, YouTubeTab: true);

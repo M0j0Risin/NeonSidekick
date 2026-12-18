@@ -335,7 +335,7 @@ public interface IWebUiBackend
     /// <summary>The sheet's Clear (2026-11-29, <c>/favorites clear</c>): the tab's set unmarked, the page's two taps its yes.</summary>
     WebReply ClearFavorites(WebFavoritesClear request, IPAddress? remote) => new(WebOutcome.NotFound);
 
-    /// <summary><c>/theme.css</c> (2026-10-15): the profile's theme, empty while <i>Web UI › Profile theme</i> is off.</summary>
+    /// <summary><c>/theme.css</c> (2026-10-15): the profile's theme, empty while <i>Web UI › Theme</i> is off.</summary>
     string ThemeCss();
 
     /// <summary><c>/manifest.webmanifest</c> (2026-10-15): an installed page's name, start, icons and colors.</summary>

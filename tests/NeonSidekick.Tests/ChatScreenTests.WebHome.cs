@@ -9,7 +9,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The Web UI's Home tab on the screen (2026-10-15, the plan's Part D) over the scripted Home Assistant: a read holds the tiles' states with the
 /// bar hidden and lets them go after the lease; a tap switches a light and marks the PC's chip; an unlock asks first; nothing acts with
-/// <i>Web UI › Home controls</i> off or off the bar's and the rooms' reach; the rooms' switches and rows (2026-10-16); the video remote and the
+/// <i>Web UI › Home</i> off or off the bar's and the rooms' reach; the rooms' switches and rows (2026-10-16); the video remote and the
 /// meters' reads.
 /// </summary>
 public partial class ChatScreenTests
@@ -212,7 +212,7 @@ public partial class ChatScreenTests
         Assert.Single(replies);
     }
 
-    /// <summary>The rooms' controls with <i>Web UI › Home controls</i> off (2026-10-16): a room's switch and a row's act refused like every action.</summary>
+    /// <summary>The rooms' controls with <i>Web UI › Home</i> off (2026-10-16): a room's switch and a row's act refused like every action.</summary>
     [Fact]
     public async Task HomeTab_TheRooms_WithControlsOff_AreRefused()
     {

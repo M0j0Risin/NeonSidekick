@@ -277,7 +277,7 @@ public sealed partial class WebUiHostTests
         Assert.False(WebTabs.All.YouTube);
         Assert.False(new WebTabs(true, true, true, true).Has((WebTab)99));
         Assert.Equal(WebUiText.YouTubeTabOff, WebUiText.TabOff(WebTab.YouTube));
-        Assert.Contains("Web UI › Video controls", WebUiText.YouTubeTabOff, StringComparison.Ordinal);
+        Assert.Contains("Web UI › Video", WebUiText.YouTubeTabOff, StringComparison.Ordinal);
         Assert.Equal("", WebUiText.TabOff((WebTab)99));
         Assert.Equal("/video", new WebTabs(false, false, false, YouTube: true).FirstOtherPage);
         Assert.Equal("/shopping", new WebTabs(false, false, true, YouTube: true).FirstOtherPage);

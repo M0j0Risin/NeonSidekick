@@ -34,7 +34,7 @@ public sealed record PdfRequest(string? Path = null, Uri? Url = null, string? Ma
 /// inlined from the sandbox only, <see cref="MaxInlineBytes"/> at most. Every failure is an <c>Error:</c> sentence, never a throw.
 /// <para>
 /// Since 2026-10-13 a web page behind a bot check that wants a person can be printed by the Browser window itself
-/// (<see cref="BotCheckSolver"/>, per <c>Web › Browser botcheck window</c>): with someone to ask, the page is first fetched as
+/// (<see cref="BotCheckSolver"/>, per <c>Web › Browser bot check window</c>): with someone to ask, the page is first fetched as
 /// <c>web_fetch</c> would (<see cref="WebFetcher.FetchAsync"/>), and when that answer offers the window
 /// (<see cref="BotCheck.Offers(FetchResult)"/>) the user solves the check there and WebView2 prints the page it let through. Any other
 /// ending goes on as before: the headless browser prints what it gets.

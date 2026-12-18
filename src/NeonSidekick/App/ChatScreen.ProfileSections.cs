@@ -538,7 +538,7 @@ internal sealed partial class ChatScreen
     /// copied deep and null staying null, as <see cref="AppSettings.Copy"/> does. <c>homeassistant</c> carries the <c>Home Assistant API
     /// key</c> too, as stored (a home bar without it shows nothing; it stays in <c>keys</c>): a <c>dpapi:</c> value reads the same in any
     /// profile of this Windows user, a Mac's <c>keychain:</c> one likewise (one app key, nothing per profile), <see cref="CopyKeys"/>'
-    /// reasoning. Not <c>Web UI › Home controls</c>, not the ha_ tools' Offered switches (the user's call). Each prefix
+    /// reasoning. Not <c>Web UI › Home</c>, not the ha_ tools' Offered switches (the user's call). Each prefix
     /// (<c>HomeAssistant</c>/<c>HomeBar</c>, <c>Toolbar</c>, <c>PerformanceBar</c>, <c>StatusBar</c> and <c>HintsBar</c>, <c>BarOrder</c>)
     /// names exactly these properties, which a test holds, so a new one can't be missed. <c>servers</c> (2026-10-07, the user's list, and the
     /// three groups they added: the Claude Code server, the embedded tuning, the Docker server timings) spans several prefixes in part, so its

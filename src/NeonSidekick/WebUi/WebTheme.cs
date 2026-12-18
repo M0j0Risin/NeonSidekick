@@ -7,7 +7,7 @@ using Spectre.Console;
 namespace NeonSidekick.WebUi;
 
 /// <summary>
-/// The PC's theme on the Web UI's pages (2026-10-15, the plan's E10, behind <i>Web UI › Profile theme</i>): <c>/theme.css</c>, the palette's colors as
+/// The PC's theme on the Web UI's pages (2026-10-15, the plan's E10, behind <i>Web UI › Theme</i>): <c>/theme.css</c>, the palette's colors as
 /// the page's tokens over <c>app.css</c>'s own — the accents, the tones, the grounds and the inks — and the manifest an installed page takes its
 /// colors from. The pages are dark: a theme whose ink does not read on its own ground (under <see cref="MinContrast"/>) lends its accents and
 /// tones alone, the page keeping its own grounds and inks. Off, an empty sheet: <c>app.css</c> stands. Pure.
@@ -73,7 +73,7 @@ public static class WebTheme
             return "";
         }
 
-        var css = new StringBuilder("/* The profile's theme, ").Append(CommentSafe(palette.Name)).Append(" (2026-10-15, Web UI › Profile theme). */\n:root {\n");
+        var css = new StringBuilder("/* The profile's theme, ").Append(CommentSafe(palette.Name)).Append(" (2026-10-15, Web UI › Theme). */\n:root {\n");
         void Token(string name, Color color) => css.Append("  ").Append(name).Append(": ").Append(Hex(color)).Append(";\n");
         // Built here, never the pickers' cache (2026-10-22, a review: a request's thread and the PC's /theme preview rebuilt one shared slot in turn).
         var styles = Theme.StylesBuilt(palette);
@@ -139,7 +139,7 @@ public static class WebTheme
 
     /// <summary>
     /// The ground the page shows (2026-11-17, the admin-themes-render review's #82): the theme's <see cref="ThemePalette.Bg"/> while
-    /// <paramref name="on"/> (<i>Web UI › Profile theme</i>) and the theme <see cref="Readable"/>, else <c>app.css</c>'s own.
+    /// <paramref name="on"/> (<i>Web UI › Theme</i>) and the theme <see cref="Readable"/>, else <c>app.css</c>'s own.
     /// </summary>
     public static Color GroundOf(ThemePalette palette, bool on)
     {

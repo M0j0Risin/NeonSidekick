@@ -129,7 +129,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(WebUiText.PaneTitle + " │ enabled │ local │ reset ", output);
+        Assert.Contains(WebUiText.PaneTitle + " │ ● enabled │ ⌂ local │ ↺ reset ", output);
         AssertReplyWhole();
         Assert.DoesNotContain(ChatScreen.MidTurnDeferredNotice("/webui"), output);
         Assert.Single(_chat.Requests);

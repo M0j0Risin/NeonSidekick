@@ -365,6 +365,36 @@ public partial class ScreenPaneTests : IDisposable
         Assert.Null(ScreenPane.LowerRuleDropRank(LowerRuleKind.Camera));
     }
 
+    /// <summary>
+    /// Under a drawn pane an off-pane click names the lower rule's item (2026-12-18, the user's ask), never the rule beside it; its pairing key is its
+    /// kind's, so a percent that moves the item between two clicks doesn't part them. The guarded test still refuses there.
+    /// </summary>
+    [Fact]
+    public void LowerRuleItems_UnderAPane_AreNamedByAnOffPaneClick_PairedWhileTheyMove()
+    {
+        _cursorTop = 100;
+        string download = "📥 9%";
+        using var pane = Pane();
+        pane.LowerRuleItems = () => [new(LowerRuleKind.Download, download), new(LowerRuleKind.Processes, "⚡ 1")];
+        pane.Show();
+        pane.ShowOverlay(new Markup("a\nb"), "keys", close: true);   // rows 100–101, the lower rule 102
+
+        int At(LowerRuleKind kind) => Enumerable.Range(0, 40).First(x => pane.OffPaneHitAt(x, 102)?.LowerRule == kind);
+        int first = At(LowerRuleKind.Download);
+        var hit = pane.OffPaneHitAt(first, 102);
+        Assert.Equal(new ScreenPane.OffPaneHit(null, null, LowerRuleKind.Download), hit);
+        Assert.Null(pane.OffPaneHitAt(1, 102));            // the line itself
+        Assert.Null(pane.LowerRuleItemAt(first, 102));
+
+        download = "📥 100%";
+        _time.Advance(ScreenPane.Tick);
+        int moved = At(LowerRuleKind.Download);
+        Assert.True(moved < first);
+        Assert.Equal(ScreenPane.OutsideKeyOf(hit), ScreenPane.OutsideKeyOf(pane.OffPaneHitAt(moved, 102)));
+        Assert.NotEqual(ScreenPane.OutsideKeyOf(hit), ScreenPane.OutsideKeyOf(pane.OffPaneHitAt(At(LowerRuleKind.Processes), 102)));
+        Assert.NotEqual(ScreenPane.OutsideKeyOf(hit), ScreenPane.OutsideKeyOf(null));   // the transcript's
+    }
+
     /// <summary>Each item takes a click on its cells and the space either side (2026-11-23), never on the rule glyphs between two; the pair keys stay apart.</summary>
     [Fact]
     public void LowerRuleItems_EachHasItsOwnClickArea_NoneOnTheGlyphsBetween()
@@ -416,6 +446,8 @@ public partial class ScreenPaneTests : IDisposable
             ("hint timers", ScreenPane.HintTimersKey),   // retired on 2026-11-29 (the timers went to the lower rule), still taken
             ("toolbar path", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Path, "", 0))),
             ("toolbar row", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Row, "", 0))),
+            ("performance bar", InputLine.ToolbarPairKey(ScreenPane.PerfBarHit)),   // 2026-12-18, each bar its own
+            ("home bar", InputLine.ToolbarPairKey(ScreenPane.HomeBarHit)),
             ("toolbar kv", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Kv, "", 0))),   // 2026-12-05, review #25
         };
         for (int column = 0; column <= 500; column++)
@@ -6288,13 +6320,13 @@ public partial class ScreenPaneTests : IDisposable
         Assert.Contains("\nidle\n🔧" + new string(' ', 33) + @"D:\x" + "\nCPU 5%", Output);
         Assert.True(pane.TryHitToolbar(1, 103, out var tool));
         Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Glyph, "🔧", 0), tool);
-        Assert.True(pane.TryHitToolbar(1, 104, out tool));   // the bar is the toolbar's blanks anywhere on it (2026-09-29): /settings
+        Assert.True(pane.TryHitToolbar(1, 104, out tool));   // the bar is one part anywhere on it (2026-09-29): its own page since 2026-12-18
         Assert.Equal(ScreenPane.PerfBarHit, tool);
         Assert.True(pane.TryHitToolbar(30, 104, out tool));
-        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Row, "", -1), tool);
+        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Perf, "", -1), tool);
         Assert.Equal(new ScreenPane.OffPaneHit(null, new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Glyph, "🔧", 0)), pane.OffPaneHitAt(1, 103));
         Assert.Equal(new ScreenPane.OffPaneHit(null, ScreenPane.PerfBarHit), pane.OffPaneHitAt(1, 104));
-        Assert.Equal(-4, ScreenPane.OutsideKeyOf(pane.OffPaneHitAt(1, 104)));   // pairs with the blanks
+        Assert.Equal(-500_009, ScreenPane.OutsideKeyOf(pane.OffPaneHitAt(1, 104)));   // its own (the toolbar's blanks' until 2026-12-18)
         Assert.False(pane.TryHitToolbar(1, 105, out _));
         int draws = Draws;
 
@@ -6362,10 +6394,10 @@ public partial class ScreenPaneTests : IDisposable
         Assert.False(pane.TryHitHomeBar(0, 105, out _));   // the run ahead of the chips is a blank (the ⌂ was there until it went)
         Assert.True(pane.TryHitHomeBar(18, 105, out var hit));
         Assert.Equal((HomeTarget.Chip, 0), (hit.Target, hit.Index));
-        Assert.False(pane.TryHitHomeBar(30, 105, out _));   // a blank: the toolbar's blanks since 2026-10-12, /settings on a double-click
+        Assert.False(pane.TryHitHomeBar(30, 105, out _));   // a blank: the toolbar's readers have it since 2026-10-12, its own page since 2026-12-18
         Assert.True(pane.TryHitToolbar(30, 105, out tool));
-        Assert.Equal(ScreenPane.PerfBarHit, tool);
-        Assert.Equal(new ScreenPane.OffPaneHit(null, ScreenPane.PerfBarHit), pane.OffPaneHitAt(30, 105));
+        Assert.Equal(ScreenPane.HomeBarHit, tool);
+        Assert.Equal(new ScreenPane.OffPaneHit(null, ScreenPane.HomeBarHit), pane.OffPaneHitAt(30, 105));
         Assert.Equal(new ScreenPane.OffPaneHit(null, ScreenPane.PerfBarHit), pane.OffPaneHitAt(4, 104));   // the perf bar's, not a chip's
         Assert.False(pane.TryHitHomeBar(4, 104, out _));
         int draws = Draws;
@@ -6604,6 +6636,11 @@ public partial class ScreenPaneTests : IDisposable
         Assert.Null(pane.OffPaneHitAt(5, 99));     // the upper rule
         Assert.Null(pane.OffPaneHitAt(5, 102));    // the lower rule
         Assert.Null(pane.OffPaneHitAt(0, 100));    // the overlay's row
+
+        // The bars' blanks and the lower rule's items have keys of their own (2026-12-18); an item's goes by its kind, wherever a percent moves it.
+        Assert.Equal(InputLine.ToolbarPairKey(ScreenPane.PerfBarHit), ScreenPane.OutsideKeyOf(new ScreenPane.OffPaneHit(null, ScreenPane.PerfBarHit)));
+        Assert.Equal(InputLine.ToolbarPairKey(ScreenPane.HomeBarHit), ScreenPane.OutsideKeyOf(new ScreenPane.OffPaneHit(null, ScreenPane.HomeBarHit)));
+        Assert.Equal(InputLine.LowerRulePairKey(LowerRuleKind.Download), ScreenPane.OutsideKeyOf(new ScreenPane.OffPaneHit(null, null, LowerRuleKind.Download)));
         Assert.False(pane.TryHitToolbar(1, 104, out _));   // the guarded test still refuses under the overlay
         Assert.False(pane.TryHitHint(33, 103, out _));
 

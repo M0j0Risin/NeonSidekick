@@ -1320,7 +1320,7 @@ function askCard(ask) {
 }
 
 // ── A bot check's card (2026-10-17): the PC's Browser window, live, driven from here ──────────
-// While a bot check runs in the PC's Browser window (Web UI › Bot check control on), its card shows the window — a picture read about three
+// While a bot check runs in the PC's Browser window (Web UI › Bot check on), its card shows the window — a picture read about three
 // times a second, nothing sent while it is unchanged (the ETag) — and sends taps, holds, scrolls and typing into it, so a check met away
 // from home can be passed from the phone. The view outlives renderAsks' rebuilds: kept by its ask's id and moved into the new card, stopped
 // once its ask is gone. Its picture's box is exactly the picture (no letterbox), so a tap's place is a fraction of the window's view.

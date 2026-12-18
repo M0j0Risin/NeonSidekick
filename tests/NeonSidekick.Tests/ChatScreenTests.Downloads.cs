@@ -949,6 +949,82 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// A double-click on 📥 over another pane closes it and opens <c>/downloads</c> at once (2026-12-18, the user's ask), and over <c>/downloads</c>
+    /// itself only closes it; at the idle line, and under a reply, which runs on.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Downloads_ADoubleClickOnTheGlyph_OverAPane_SwitchesToIt_AndOverItselfCloses(bool underAReply)
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Width = 120;
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        var running = DownloadRegistry.Current.Begin("a model", DownloadKind.Model, Path.Combine(_dir, "a.gguf"), 100, resumable: true);
+        void Click(ScriptedInput i)
+        {
+            // The pane's lower edge, which carries 📥 here (OverlayRowsDrawn looks for a bare one).
+            var lines = Output.Split('\n');
+            int top = Array.FindLastIndex(lines, l => l.EndsWith(ScreenPane.CloseGlyph, StringComparison.Ordinal));
+            int rule = 100 + Array.FindIndex(lines, top, l => l.EndsWith("% ─", StringComparison.Ordinal)) - top;
+            i.PushClick(117, rule);
+            i.PushClick(117, rule);
+        }
+
+        string afterSettings = "", afterItself = "";
+        int mark = 0;
+        int title = 0;
+        var steps = new Action<ScriptedInput>[]
+        {
+            Line("/settings"),
+            i => { mark = Output.Length; Click(i); },
+            i => { afterSettings = Output[mark..]; title = CountOf(Output, DownloadText.Title); mark = Output.Length; Click(i); },
+        };
+        try
+        {
+            if (underAReply)
+            {
+                _chat.EnqueueText("One ", "two.");
+                _chat.BeforeUpdate = async (n, ct) =>
+                {
+                    if (n != 1)
+                    {
+                        return;
+                    }
+
+                    PushLine(Scripted(), "/settings");
+                    await UntilAsync(() => Output.Contains(SettingsMenu.Title + " │ ", StringComparison.Ordinal), ct);
+                    await UntilAsync(() => Output[Output.LastIndexOf(SettingsMenu.Title, StringComparison.Ordinal)..].Contains("% ─\n", StringComparison.Ordinal), ct);
+                    steps[1](Scripted());
+                    await UntilAsync(() => Output[mark..].Contains(DownloadText.Title, StringComparison.Ordinal), ct);
+                    await UntilAsync(() => Output[Output.LastIndexOf(DownloadText.Title, StringComparison.Ordinal)..].Contains("% ─\n", StringComparison.Ordinal), ct);
+                    steps[2](Scripted());
+                    await UntilAsync(() => Scripted().Queued == 0, ct);
+                };
+                LinesWhenIdle("hi", "/exit");
+            }
+            else
+            {
+                StepsWhenIdle([.. steps, i => { afterItself = Output[mark..]; PushLine(i, "/exit"); }]);
+            }
+
+            string output = await RunAsync();
+
+            Assert.True(afterSettings.Contains(DownloadText.Title, StringComparison.Ordinal), output);
+            Assert.True(title > 0);
+            Assert.DoesNotContain(DownloadText.Title, afterItself, StringComparison.Ordinal);
+            Assert.DoesNotContain("› /downloads", output);
+            Assert.Equal(underAReply ? 1 : 0, _chat.Requests.Count);
+            Assert.Equal(DownloadState.Running, DownloadRegistry.Current.Snapshot().Single(e => e.Name == "a model").State);
+        }
+        finally
+        {
+            running.End(DownloadState.Done);
+        }
+    }
+
+    /// <summary>
     /// A double-click on 📥 opens <c>/downloads</c> and pauses nothing (2026-12-07; it paused the download before): Esc leaves the pane, the
     /// download goes on, installs and switches.
     /// </summary>

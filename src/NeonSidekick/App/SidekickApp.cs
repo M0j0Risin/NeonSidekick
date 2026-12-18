@@ -1478,7 +1478,8 @@ public sealed partial class SidekickApp
                 ShellPoliceDatabases = effective.ShellPoliceDatabases,
                 ShellNative = effective.ShellPreferNative,
                 Obsidian = ChatScreen.ObsidianToolsFor(vaultTools, effective),
-                ObsidianEnabled = ChatScreen.ObsidianOffered(effective),
+                ObsidianEnabled = ChatScreen.ObsidianOffered(effective, out bool vaultReadme),
+                ObsidianReadme = vaultReadme,
                 Sql = sqlTools,
                 SqlEnabled = ChatScreen.SqlOffered(effective, sql),
                 Comfy = comfyTools,
@@ -2273,6 +2274,13 @@ public sealed partial class SidekickApp
                 if (LineParse(text) is (SlashCommand.ProjectInit, _))
                 {
                     await HeadlessLineAsync("[error] " + ProjectInit.ProjectInitText.NotHeadlessError).ConfigureAwait(false);
+                    continue;
+                }
+
+                // /vault init (2026-12-18): it asks before it writes too.
+                if (LineParse(text) is (SlashCommand.VaultInit, _))
+                {
+                    await HeadlessLineAsync("[error] " + Obsidian.ObsidianText.InitNotHeadlessError).ConfigureAwait(false);
                     continue;
                 }
 

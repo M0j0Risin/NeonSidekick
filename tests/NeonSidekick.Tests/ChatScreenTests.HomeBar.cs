@@ -668,11 +668,11 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// A double-click on the home bar's blank space opens <c>/settings</c> (2026-10-12, the user's ask: as on the other bars; a
-    /// spent click until then), and switches nothing.
+    /// A double-click on the home bar's blank space opens its own page in <c>/settings</c> (2026-12-18; the first tab from 2026-10-12, the user's
+    /// ask: as on the other bars; a spent click until then), and switches nothing. Esc there is the Layout tab, on its row.
     /// </summary>
     [Fact]
-    public async Task HomeBar_ADoubleClickOnItsBlanks_OpensTheSettings()
+    public async Task HomeBar_ADoubleClickOnItsBlanks_OpensItsOwnPage()
     {
         var server = HomeServer();
         _settings.Update(d => d.HomeBarItems = ["entity:light.desk"]);
@@ -681,6 +681,7 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null, () => 100);   // the hint row at 102, the home bar at 103, its chips centred (2026-10-12)
         int mark = -1;
         bool opened = false;
+        bool landed = false;
         var input = Scripted();
         input.OnWait = () =>
         {
@@ -691,10 +692,16 @@ public partial class ChatScreenTests
             input.PushClick(20, 103);
             input.OnWait = () =>
             {
-                opened = Output[mark..].Contains(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ", StringComparison.Ordinal);
-                input.OnWait = null;
+                opened = Output[mark..].Contains(" › " + SettingsMenu.FieldName(SettingsField.ShowHomeBar), StringComparison.Ordinal);
+                mark = Output.Length;
                 input.Push(Keys.Escape);
-                PushLine(input, "/exit");
+                input.OnWait = () =>
+                {
+                    landed = Output[mark..].Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.ShowHomeBar), StringComparison.Ordinal);
+                    input.OnWait = null;
+                    input.Push(Keys.Escape);
+                    PushLine(input, "/exit");
+                };
             };
         };
 
@@ -702,6 +709,7 @@ public partial class ChatScreenTests
 
         Assert.True(mark >= 0);
         Assert.True(opened);
+        Assert.True(landed);
         Assert.Empty(server.Calls);
         Assert.Equal("off", server.StateOf("light.desk"));
     }

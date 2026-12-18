@@ -513,7 +513,7 @@ internal sealed partial class ChatScreen
     // The /loop words and lines (2026-09-21, the user's ask). Pinned.
     public const string LoopInfiniteWord = "infinite";
     public const string LoopInfiniteNote = "send the message until Esc or Ctrl+C stops it: /loop infinite [delay] <message>";
-    public const string LoopUsageError = "Usage: /loop <count> [delay] <message>, or /loop infinite [delay] <message>; delay like 30s, 5m, 1h30m (Esc or Ctrl+C stops it).";
+    public const string LoopUsageError = "Usage: /loop <count>|infinite [delay] <message>, delay like 30s, 5m, 1h30m; /loop end ends it after this pass, /loop kill now.";
     /// <summary>The longest wait between passes: <c>/timer</c>'s ceiling, 24 hours (2026-09-24).</summary>
     public static readonly TimeSpan LoopMaxDelay = TimeSpan.FromHours(24);
     /// <summary>The notice before the wait between two passes.</summary>
@@ -2024,6 +2024,7 @@ internal sealed partial class ChatScreen
         // /code init (2026-11-23): present_project_notes over the pass, its pane the Write pane.
         _presentNotes = new PresentProjectNotesTool(_projectInit, _files, ReviewProjectNotesAsync, OnProjectNotesWritten);
         _notesMenu = new ProjectNotesApprovalMenu(_menuPane, _input, ViewProjectNotesAsync);
+        _vaultInitMenu = new VaultInitMenu(_menuPane);   // /vault init (2026-12-18)
         // Menus read console.Input themselves; over the key source they also see type-ahead.
         _flow = new FlowSink(this);
         _queuedClicks = new DoubleClick(_pane.Time);
@@ -2094,6 +2095,7 @@ internal sealed partial class ChatScreen
         // The /sampling pane (2026-09-28): the per-model overrides; a save resolves the connected assistant's sampling again.
         _samplingMenu = new SamplingMenu(settings, _menu, _flow, _menuPane, _input, () => _session.Endpoint, () => overriddenBy(SettingsField.LlmSampling), RefreshSampling, token => _session.ServerSamplingAsync(_effective(), token), _effective, () => _session.CardsApply);
         _menu.SamplingPane = _samplingMenu.ShowAsync;
+        _menu.WebUiPane = _webUiController.Available ? ShowWebUiOverSettingsAsync : null;   // 2026-12-18: Alt+W on the Web UI tab
         // The embedded model's tab (2026-09-29): its catalog and live rows over the session's service, the backend under the effective settings.
         _menu.EmbeddedLlm = _session.Embedded;
         // The Docker tab's container checklist (2026-10-02): the screen's engine door, the pipe the settings name.
@@ -3082,11 +3084,60 @@ internal sealed partial class ChatScreen
     /// <summary>The line the path's double-click runs: <c>/cwd browse</c>, the picker on the pane. Pinned.</summary>
     public const string CwdBrowseLine = "/cwd " + CwdBrowseWord;
 
+    /// <summary>What <c>/settings</c> is followed by in a bar's own line (<see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/>): nothing a search would be typed as.</summary>
+    private const string SettingsBarPrefix = "bar:";
+
+    /// <summary>
+    /// The line a double-click or a right-click on a bar's open space runs (2026-12-18, the user's ask: that bar's own page; a bare <c>/settings</c>
+    /// on its first tab until then): <c>/settings bar:perf</c>, the app's own form, neither offered nor documented, read by <see cref="SettingsBarOf"/>.
+    /// Null for a part that is no bar's open space. Pure.
+    /// </summary>
+    public static string? BarSettingsLine(ScreenPane.ToolbarZone zone) => zone switch
+    {
+        ScreenPane.ToolbarZone.Row => BarSettingsLine(PaneBars.Toolbar),
+        ScreenPane.ToolbarZone.Perf => BarSettingsLine(PaneBars.Perf),
+        ScreenPane.ToolbarZone.Home => BarSettingsLine(PaneBars.Home),
+        _ => null,
+    };
+
+    /// <summary><see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/> for the status bar's and the hints bar's text and blanks. Pure.</summary>
+    public static string? BarSettingsLine(ScreenPane.HintZone zone) => zone switch
+    {
+        ScreenPane.HintZone.Row => BarSettingsLine(PaneBars.Status),
+        ScreenPane.HintZone.HintsBar => BarSettingsLine(PaneBars.Hints),
+        _ => null,
+    };
+
+    private static string BarSettingsLine(string bar) => SlashCommands.SettingsWord + " " + SettingsBarPrefix + bar;
+
+    /// <summary>The row whose page <c>/settings</c>' argument asks for (<see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/>'s form); null for any other argument. Pure.</summary>
+    internal static SettingsField? SettingsBarOf(string args)
+    {
+        string text = args.Trim();
+        return text.StartsWith(SettingsBarPrefix, StringComparison.Ordinal) && PaneBars.Names.Contains(text[SettingsBarPrefix.Length..])
+            ? PaneBars.RowOf(text[SettingsBarPrefix.Length..]) : null;
+    }
+
+    /// <summary>
+    /// The pane a lower rule item opens, by its command: 📦 <c>/update</c>, ⚡ <c>/process</c>, 📤 <c>/queue</c> and 📥 <c>/downloads</c>; null for an item
+    /// that acts instead (the loop, the setups, 🖼️, 🧠, 🧟, 📷, 📌). Read by the item's double-click and, since 2026-12-18 (the user's ask), by one over
+    /// an open pane (<see cref="OffPaneLine"/>). Pure; pinned.
+    /// </summary>
+    public static string? LowerRulePane(LowerRuleKind kind) => kind switch
+    {
+        LowerRuleKind.Update => Updates.UpdateText.Word,
+        LowerRuleKind.Processes => ProcessWindowText.Word,
+        LowerRuleKind.Queued => SlashCommands.QueueWord,
+        LowerRuleKind.Download => Downloads.DownloadText.Word,
+        _ => null,
+    };
+
     /// <summary>
     /// The command a double-click off an open pane names (later on 2026-09-21, the user's ask): a
-    /// toolbar glyph's word, the path's <see cref="CwdBrowseLine"/>, the toolbar's blanks
-    /// <c>/settings</c>; on the hint row the model name <c>/server</c> (2026-09-22), its reasoning mark
-    /// <c>/reasoning</c>, the blanks <c>/settings</c> (scrolled or not). A strip glyph names
+    /// toolbar glyph's word, the path's <see cref="CwdBrowseLine"/>, a bar's blanks that bar's page
+    /// (<see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/>); on the hint row the model name <c>/server</c> (2026-09-22), its reasoning mark
+    /// <c>/reasoning</c>; on the lower rule an item that opens a pane (<see cref="LowerRulePane"/>, 2026-12-18), where one that acts names nothing,
+    /// so a click meant to close a pane never cancels a job. A strip glyph names
     /// nothing (the switches are the idle line's), nor does the tally (never
     /// drawn under a pane). The screen closes the pane the word owns, or switches to the one it
     /// names (<see cref="HandleAsync"/>, <see cref="RunPaneAsync"/>). Pinned.
@@ -3099,17 +3150,17 @@ internal sealed partial class ChatScreen
             ScreenPane.ToolbarZone.Model => SlashCommands.ServerWord,   // 2026-10-12: as the hint row's model name
             ScreenPane.ToolbarZone.Mark => SlashCommands.ReasoningWord,   // later on 2026-10-12: as the hint row's mark
             ScreenPane.ToolbarZone.Kv => ServerKvLine,   // 2026-12-04: the KV cache's precision after it
-            ScreenPane.ToolbarZone.Row => SlashCommands.SettingsWord,
-            _ => ToolbarWord(tool.Glyph),
+            _ => BarSettingsLine(tool.Zone) ?? ToolbarWord(tool.Glyph),
         },
+        { LowerRule: { } item } => LowerRulePane(item),
         { Hint: { } row } => row.Zone switch
         {
             ScreenPane.HintZone.Trailer => SlashCommands.ServerWord,
             ScreenPane.HintZone.Mark => SlashCommands.ReasoningWord,
             ScreenPane.HintZone.Kv => ServerKvLine,   // 2026-12-04
             ScreenPane.HintZone.Path => CwdBrowseLine,
-            ScreenPane.HintZone.Row or ScreenPane.HintZone.Scrolled => SlashCommands.SettingsWord,
-            _ => null,
+            ScreenPane.HintZone.Scrolled => SlashCommands.SettingsWord,
+            _ => BarSettingsLine(row.Zone),
         },
         _ => null,
     };
@@ -3712,6 +3763,7 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+Alt+C", "start a new conversation and clear the screen", "/clear"));
         rows.Add(new("Ctrl+Alt+D", "open the MCP pane", "/mcp"));
         rows.Add(new("Ctrl+Alt+E", "open /usage on its Sessions tab", SlashCommands.SessionsWord));   // 2026-11-29, the user's pick (plain Ctrl+Y until then); the Sessions tab since 2026-12-04
+        rows.Add(new("Ctrl+Alt+F", "open the favorites pane", Favorites.FavoritesCommand.Word));   // 2026-12-18, the user's ask
         rows.Add(new("Ctrl+Alt+H", "open the theme picker", "/theme"));   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
         rows.Add(new("Ctrl+Alt+K", "stop the extra embedded servers a botchat left running", BotChat.KillLine));
         rows.Add(new("Ctrl+Alt+L", "start a background learning turn", "/learn"));   // 2026-11-30, the user's ask
@@ -4313,12 +4365,11 @@ internal sealed partial class ChatScreen
             if (_pane.TryHitToolbar(click.X, click.Y, out var tool))
             {
                 // The path (the folder picker) is inert here: a glyph's word answers, and the
-                // blanks' /settings (later on 2026-09-21, a pane under the reply as at idle).
+                // blanks' page (/settings later on 2026-09-21, the bar's own since 2026-12-18; a pane under the reply as at idle).
                 string? word = tool.Zone switch
                 {
                     ScreenPane.ToolbarZone.Glyph => ToolbarWord(tool.Glyph),
-                    ScreenPane.ToolbarZone.Row => SlashCommands.SettingsWord,
-                    _ => null,
+                    _ => BarSettingsLine(tool.Zone),
                 };
                 if (word is not null)
                 {
@@ -5757,7 +5808,8 @@ internal sealed partial class ChatScreen
             MemoryHere: MemoryMode.Saves(effective) && LearnsNow(effective) && Composed().Tools.OfType<SaveMemoryTool>().FirstOrDefault()?.OffersHere == true,
             // As the turn's own set has it (2026-11-26, the review's #43): withheld while private, or switched off in /tools.
             SkillEditor: Composed().Tools.Any(t => t.Name == SkillEditorTool.ToolName),
-            ShellPoliceDatabases: effective.ShellPoliceDatabases);
+            ShellPoliceDatabases: effective.ShellPoliceDatabases,
+            ObsidianReadme: Composed().Rules.ObsidianReadme);   // the vault's README.md (2026-12-18), as the turn's own set found it
     }
 
     /// <summary>
@@ -6872,8 +6924,8 @@ internal sealed partial class ChatScreen
                 return MentionCompleter.Matches(sources.Folders(argText).Select(folder => new CompletionItem(folder, "")).ToList(), argText);
 
             case SlashCommand.Vault:
-                // The vault's folders, as /tree's are the sandbox's (2026-09-23, the user's ask).
-                return MentionCompleter.Matches((sources.VaultFolders?.Invoke(argText) ?? []).Select(folder => new CompletionItem(folder, "")).ToList(), argText);
+                // init (2026-12-18), then the vault's folders, as /tree's are the sandbox's (2026-09-23, the user's ask).
+                return MentionCompleter.Matches([new(ObsidianText.InitSubWord, ObsidianText.InitNote), .. (sources.VaultFolders?.Invoke(argText) ?? []).Select(folder => new CompletionItem(folder, ""))], argText);
 
             case SlashCommand.Copy:
             {
@@ -7035,8 +7087,8 @@ internal sealed partial class ChatScreen
                 return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(BenchChoices(), argText);
 
             case SlashCommand.Loop:
-                // The one word; a count and the message are free text (2026-09-21).
-                return MentionCompleter.Matches([new(LoopInfiniteWord, LoopInfiniteNote)], argText);
+                // The words; a count and the message are free text (2026-09-21; end and kill 2026-12-18).
+                return MentionCompleter.Matches([new(LoopInfiniteWord, LoopInfiniteNote), new(LoopText.EndWord, LoopText.EndNote), new(LoopText.KillWord, LoopText.KillNote)], argText);
 
             case SlashCommand.BotChat:
                 return BotChatChoices(argText, sources);
@@ -8611,6 +8663,17 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// <see cref="ObsidianOffered(AppSettingsData)"/>, with <paramref name="readme"/> whether the vault's root holds a README.md (2026-12-18). Looked for
+    /// only once the vault answered, so one on a lost share is waited for no longer than before.
+    /// </summary>
+    public static bool ObsidianOffered(AppSettingsData effective, out bool readme)
+    {
+        bool offered = ObsidianOffered(effective);
+        readme = offered && ObsidianVault.HasReadme(effective.ObsidianVault);
+        return offered;
+    }
+
+    /// <summary>
     /// The SQL tools (2026-09-23; <c>sql_columns</c> and <c>sql_indexes</c> later that day; <c>sql_databases</c> gone 2026-10-09 with
     /// the lock to each connection's database), offered on every turn while <see cref="SqlOffered"/> says so (headless too): the
     /// connections first, then the catalog from the database down to a table and its indexes, the query last. Each reads the settings
@@ -9573,7 +9636,7 @@ internal sealed partial class ChatScreen
         // The folder from the memory tools when recall_memory isn't offered (2026-11-22, the review's #2): the prompt keeps this folder's memories.
         string? promptFolder = recall?.Folder ?? inputs.Memory.OfType<RecallMemoryTool>().FirstOrDefault()?.Folder;
         bool memoryHere = inputs.MemorySave && set.Tools.OfType<SaveMemoryTool>().FirstOrDefault()?.OffersHere == true;   // #33
-        assistant.History.SystemPrompt = Assistant.SystemPrompt(speechOutput, memoryEnabled ? memory.Snapshot(promptFolder) : null, persona.Read(), operata.Read(), vocalia.Read(), web: r.Web, files: r.Files, ask: r.Ask, project: project, skills: catalog, skillEditor: set.Tools.Any(t => string.Equals(t.Name, SkillEditorTool.ToolName, StringComparison.Ordinal)), markdown: markdown, sessions: r.Sessions, download: r.Download, recall: recall is not null, delete: r.Delete, mcp: r.Mcp, timers: r.Timers, git: r.Git, shell: r.Shell, police: r.Police, obsidian: r.Obsidian, obsidianDelete: r.ObsidianDelete, sql: r.Sql, native: r.Native, plan: inputs.Plan?.DirectiveFor(r.Advisors ? set.Advisors?.Advisors : null, r.Web ? PlanTurn.ResearchOf(set.Tools) : null) ?? inputs.Pass?.Directive, homeAssistant: r.HomeAssistant, oracle: r.Oracle, mysql: r.MySql, unc: r.Unc, uncFetch: r.UncFetch, uncWrite: r.UncWrite, docker: r.Docker, dockerWrite: r.DockerWrite, help: r.Help, sqlite: r.Sqlite, postgres: r.Postgres, save: inputs.MemorySave, sqliteWrite: r.Sqlite && r.SqliteWrite, serverWrites: r.ServerWrites, images: r.Images, advisors: r.Advisors, shopping: r.Shopping, globalSkills: globalSkills, eventLog: r.EventLog, clock: r.Clock, duckDb: r.DuckDb, duckDbWrite: r.DuckDb && r.DuckDbWrite, mcpNotes: set.McpNotes, memoryHere: memoryHere, databasesPoliced: r.DatabasesPoliced);
+        assistant.History.SystemPrompt = Assistant.SystemPrompt(speechOutput, memoryEnabled ? memory.Snapshot(promptFolder) : null, persona.Read(), operata.Read(), vocalia.Read(), web: r.Web, files: r.Files, ask: r.Ask, project: project, skills: catalog, skillEditor: set.Tools.Any(t => string.Equals(t.Name, SkillEditorTool.ToolName, StringComparison.Ordinal)), markdown: markdown, sessions: r.Sessions, download: r.Download, recall: recall is not null, delete: r.Delete, mcp: r.Mcp, timers: r.Timers, git: r.Git, shell: r.Shell, police: r.Police, obsidian: r.Obsidian, obsidianDelete: r.ObsidianDelete, sql: r.Sql, native: r.Native, plan: inputs.Plan?.DirectiveFor(r.Advisors ? set.Advisors?.Advisors : null, r.Web ? PlanTurn.ResearchOf(set.Tools) : null) ?? inputs.Pass?.Directive, homeAssistant: r.HomeAssistant, oracle: r.Oracle, mysql: r.MySql, unc: r.Unc, uncFetch: r.UncFetch, uncWrite: r.UncWrite, docker: r.Docker, dockerWrite: r.DockerWrite, help: r.Help, sqlite: r.Sqlite, postgres: r.Postgres, save: inputs.MemorySave, sqliteWrite: r.Sqlite && r.SqliteWrite, serverWrites: r.ServerWrites, images: r.Images, advisors: r.Advisors, shopping: r.Shopping, globalSkills: globalSkills, eventLog: r.EventLog, clock: r.Clock, duckDb: r.DuckDb, duckDbWrite: r.DuckDb && r.DuckDbWrite, mcpNotes: set.McpNotes, memoryHere: memoryHere, databasesPoliced: r.DatabasesPoliced, obsidianReadme: r.ObsidianReadme);
     }
 
     /// <summary>
@@ -9626,7 +9689,8 @@ internal sealed partial class ChatScreen
         ShellPoliceDatabases = effective.ShellPoliceDatabases,
         ShellNative = effective.ShellPreferNative,
         Obsidian = ObsidianToolsFor(_vaultTools, effective),
-        ObsidianEnabled = ObsidianOffered(effective),
+        ObsidianEnabled = ObsidianOffered(effective, out bool vaultReadme),
+        ObsidianReadme = vaultReadme,
         Sql = SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()),
         SqlEnabled = SqlOffered(effective, _sql),
         Comfy = _comfyTools,
@@ -12015,16 +12079,17 @@ internal sealed partial class ChatScreen
     // ── /vault (2026-09-22) ─────────────────────────────────────────────────
 
     /// <summary><c>/vault</c> while the setting <c>Obsidian tools</c> is off. Pinned.</summary>
-    public const string VaultToolsOffError = "Obsidian tools is off; /vault shows nothing until it is on (the Obsidian tab of /tools).";
+    /// <remarks>Each of the four says what to do, for <c>/vault</c> and <c>/vault init</c> alike (2026-12-18, the user's ask).</remarks>
+    public const string VaultToolsOffError = "Obsidian tools is off; turn it on with /tools obsidian.";
 
     /// <summary><c>/vault</c> with the setting <c>Obsidian › Vault</c> empty. Pinned.</summary>
-    public const string VaultNotSetError = "No Obsidian vault is set; set Obsidian › Vault in /tools › Apps › Obsidian.";
+    public const string VaultNotSetError = "No Obsidian vault is set; pick one with /tools obsidian, then v (a folder Obsidian has opened).";
 
     /// <summary><c>/vault</c> when the vault's folder is not there — a drive unplugged, a share offline, a path mistyped. Pinned.</summary>
-    public static string VaultUnreachableError(string root) => $"The Obsidian vault {root} cannot be reached.";
+    public static string VaultUnreachableError(string root) => $"The Obsidian vault {root} cannot be reached; reconnect it, or pick another with /tools obsidian, then v.";
 
     /// <summary><c>/vault</c> when the folder is there but holds no <c>.obsidian</c> folder. Pinned.</summary>
-    public static string VaultNotAVaultError(string root) => $"{root} is not an Obsidian vault (it has no .obsidian folder).";
+    public static string VaultNotAVaultError(string root) => $"{root} is not an Obsidian vault (it has no .obsidian folder); open it in Obsidian once, or pick another with /tools obsidian, then v.";
 
     /// <summary>
     /// <c>/vault</c> (2026-09-22, the user's ask: "similar to tree"): the vault's folders and notes as
@@ -14398,7 +14463,7 @@ internal sealed partial class ChatScreen
                         // name is /server (2026-09-22, the user's call: server, model, then reasoning,
                         // as the typed command; /model before), the reasoning mark after it /reasoning (2026-09-21), the
                         // brain the reflection's cancel, a speech glyph its switch off, the token
-                        // tally /usage (2026-09-21), anywhere else /settings.
+                        // tally /usage (2026-09-21), anywhere else the bar's own page (2026-12-18; /settings until then).
                         // The pane zones go through HandleAsync as the typed word would (later on
                         // 2026-09-21), so a double-click off the pane it opens can switch panes.
                         _timers.Acknowledge();
@@ -14442,7 +14507,7 @@ internal sealed partial class ChatScreen
                                 ScreenPane.HintZone.Kv => ServerKvLine,   // the KV cache's precision after it (2026-12-04)
                                 ScreenPane.HintZone.Path => CwdBrowseLine,   // the working directory (later on 2026-10-12), as the tool bar's path
                                 ScreenPane.HintZone.Usage => SlashCommands.UsageWord,
-                                _ => SlashCommands.SettingsWord,
+                                _ => BarSettingsLine(hint.Hit.Zone) ?? SlashCommands.SettingsWord,
                             };
                             if (await HandleAsync(hintLine, [], cancellationToken).ConfigureAwait(false))
                             {
@@ -14453,8 +14518,8 @@ internal sealed partial class ChatScreen
                         break;
                     case InputResult.ToolbarRow tool:
                         // A double-click on the toolbar (2026-09-21): a pane glyph's word, the
-                        // path's /cwd browse, or the blanks' /settings (later that day, as the hint
-                        // row's blanks), through the dispatch as the typed line — without the
+                        // path's /cwd browse, or the bar's own page off its blanks (/settings later that day, the
+                        // page since 2026-12-18), through the dispatch as the typed line — without the
                         // transcript row or the history, the draft back after, as the hint row's.
                         // A glyph the strip does not name is nothing (the officer was, until /police later on 2026-09-22).
                         _timers.Acknowledge();
@@ -14466,8 +14531,7 @@ internal sealed partial class ChatScreen
                             ScreenPane.ToolbarZone.Model => SlashCommands.ServerWord,   // the model's name (2026-10-12), as the hint row's
                             ScreenPane.ToolbarZone.Mark => SlashCommands.ReasoningWord,   // its reasoning glyph (later on 2026-10-12)
                             ScreenPane.ToolbarZone.Kv => ServerKvLine,   // the KV cache's precision after it (2026-12-04)
-                            ScreenPane.ToolbarZone.Row => SlashCommands.SettingsWord,
-                            _ => ToolbarWord(tool.Hit.Glyph),
+                            _ => BarSettingsLine(tool.Hit.Zone) ?? ToolbarWord(tool.Hit.Glyph),
                         };
                         if (TogglesWindow(toolbarLine) && CloseByChord(toolbarLine!))
                         {
@@ -17433,7 +17497,9 @@ internal sealed partial class ChatScreen
                 // export and import (2026-11-13) are verbs, routed before the pane (and its no-terminal check); any other word still searches.
                 if (!await TrySettingsTransferAsync(args, cancellationToken).ConfigureAwait(false))
                 {
-                    await OpenSettingsAsync(cancellationToken, words: args).ConfigureAwait(false);
+                    // A bar's open space (2026-12-18): that bar's page, Esc leaving the Layout tab on its row.
+                    var bar = SettingsBarOf(args);
+                    await OpenSettingsAsync(cancellationToken, open: bar, words: bar is null ? args : null).ConfigureAwait(false);
                 }
 
                 return false;
@@ -17475,6 +17541,10 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Vault:
                 await HandleVaultAsync(args, _transcript, cancellationToken).ConfigureAwait(false);
+                return false;
+
+            case SlashCommand.VaultInit:
+                await HandleVaultInitAsync(cancellationToken).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Explore:
@@ -18739,6 +18809,13 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task<bool> HandleLoopAsync(string args, IReadOnlyList<ImageAttachment> images, CancellationToken cancellationToken)
     {
+        if (LoopText.WordOf(args) is not null)
+        {
+            // The idle line: whatever loop the word meant is over (2026-12-18). Under one it never gets here (TakeLoopWord).
+            _transcript.Notice(LoopText.NoLoopNotice);
+            return false;
+        }
+
         if (!TryParseLoopArgs(args, out int? count, out TimeSpan? delay, out string message))
         {
             _transcript.Error(LoopUsageError);

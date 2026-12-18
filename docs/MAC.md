@@ -84,7 +84,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 * **Undo.** Ctrl+Z and Ctrl+Y undo and redo on the line; Cmd+Z is the terminal's and never reaches the app.
 * **Pasting files.** A file copied in Finder pastes as its path, which attaches a picture or PDF. A right-click in a filter or find box pastes the first copied file's path (on Windows, nothing).
 * **Right-clicks in iTerm2** reach the app with *Enable mouse reporting* on (Settings › Profiles › Terminal) and the *Right Button* › *Open Context Menu* row deleted (Settings › Pointer › Bindings).
-* **Without them** iTerm2 opens its own menu: use Ctrl+V to paste, and double-click a bar's open space for `/settings`.
+* **Without them** iTerm2 opens its own menu: use Ctrl+V to paste, and double-click a bar's open space for its settings.
 * **Selecting text with the mouse:** hold Fn (Terminal.app) or Option (iTerm2), or press Cmd+R in Terminal.app to turn the app's mouse off and on.
 
 ### Windows
@@ -209,7 +209,7 @@ Not yet tried on a Mac:
 * **The menus marking the row under the pointer.** The same setting in Terminal.app.
 * **Moving settings between a PC and a Mac** (`/settings export` and `import`): keys left blank, the shell and forbidden commands made the Mac's, and a script's execute bit kept.
 * **An MCP sign-in** (the browser, the return to this computer and the Keychain), **an MCP tool's pictures**, and **`--prompt` with a pipe under zsh.**
-* **Undo and redo on the line** (Ctrl+Z, Ctrl+Y), and Ctrl+Option+E, H and L; Option+H on `/usage`'s Sessions tab.
+* **Undo and redo on the line** (Ctrl+Z, Ctrl+Y), and Ctrl+Option+E, F, H and L; Option+H on `/usage`'s Sessions tab.
 * **Shell › Isolation** with real toolchains, `open` and AppleScript refused, and the Docker socket refused under `internet`.
 
 Known limits:

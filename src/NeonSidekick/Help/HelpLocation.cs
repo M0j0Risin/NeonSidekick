@@ -80,6 +80,48 @@ internal static class HelpLocation
         Rows.Where(r => string.Equals(r.Pane, pane, StringComparison.Ordinal) && string.Equals(r.Menu, menu, StringComparison.Ordinal)).ToList();
 
     /// <summary>
+    /// The names rows wore before 2026-12-18 (the user's ask: under the Web UI tab's <i>Page</i> the word "controls" says nothing), so someone who
+    /// remembers one, or a model that read it in an older conversation, still finds the row in <c>neon_help</c> and in <c>/settings</c>' search.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<SettingsField, string> s_oldNames = new Dictionary<SettingsField, string>
+    {
+        [SettingsField.WebUiChatControls] = "Chat controls",
+        [SettingsField.WebUiVoice] = "Voice controls",
+        [SettingsField.WebUiHomeControls] = "Home controls",
+        [SettingsField.WebUiShoppingControls] = "Shopping controls",
+        [SettingsField.WebUiYouTubeControls] = "Video controls",
+        [SettingsField.WebUiBotCheckControl] = "Bot check control",
+        [SettingsField.WebUiProfileTheme] = "Profile theme",
+        [SettingsField.WebUiConnectionDetails] = "Connection details",
+        [SettingsField.WebUiSignInMode] = "Sign in mode",
+        [SettingsField.WebBrowserBotcheckWindow] = "Browser botcheck window",
+    };
+
+    /// <summary>The name <paramref name="field"/> wore before it was shortened; null for a row that kept its own.</summary>
+    public static string? OldName(SettingsField field) => s_oldNames.GetValueOrDefault(field);
+
+    /// <summary>
+    /// Whether <paramref name="field"/>'s name is a plain word only its tab explains (2026-12-18): <i>Web UI › Video</i> is never the one answer to a bare
+    /// "video", which would hide the tools, the bars and the settings named for it (<i>TTS voice</i> for "voice"). "Web UI video" and its old name are.
+    /// </summary>
+    public static bool IsPlainWord(SettingsField field) => field is SettingsField.WebUiChatControls or SettingsField.WebUiVoice or SettingsField.WebUiHomeControls
+        or SettingsField.WebUiShoppingControls or SettingsField.WebUiYouTubeControls or SettingsField.WebUiBotCheckControl or SettingsField.WebUiProfileTheme;
+
+    /// <summary>What a search reads as the row's name: its label, its place and its old name.</summary>
+    public static string SearchName(HelpRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Label + " " + row.Place + (OldName(row.Field) is { } old ? " " + old : "");
+    }
+
+    /// <summary>The length a tie between rows goes by, the shorter first: the old name's where there is one, so a plain word doesn't jump ahead of the rows it is in.</summary>
+    public static int NameLength(HelpRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return (OldName(row.Field) ?? row.Label).Length;
+    }
+
+    /// <summary>
     /// The row's value in a fresh profile, as the menu shows it (<see cref="SettingsMenu.FieldValue(SettingsField, AppSettingsData, string)"/>
     /// over a new <see cref="AppSettingsData"/>): never this profile's, which the manual does not read (the user's call, 2026-10-02).
     /// The profile row's value is the root pointer's, not the profile's, so it reads <see cref="Profiles.DefaultName"/>; a value the

@@ -90,7 +90,7 @@ public static class HelpCommands
         ]),
         new("/browser",
         [
-            new("/browser [<url>]", "Open the page, or *Web › Browser home page* (a blank page when that is empty), in the Browser window, the app's own browser, to sign in to a site or get past its bot check. When you close it, its cookies for the sites it visited go to the web tools for this run, so `web_fetch` and `download_file` reach those sites as you did; the window keeps its own cookies between runs in the profile's `webview2-browser` folder, each profile its own. Its bar has back, forward, reload, home, history (🕘), links (☆, ★ on a saved page), an address box (words search with *Web › Search method*) and a button that opens the page in your default browser. Ctrl+W closes it, F5 reloads, Alt+← and Alt+→ go back and forward, Ctrl+L goes to the address box, Ctrl+H opens the history, Ctrl+D saves or unsaves the page, Ctrl+Shift+O opens the links and F11 goes full screen (Esc leaves it). The web tools open the same window on a bot check they cannot get past, per *Web › Browser botcheck window*. Ctrl+B opens it on the home page and closes it again. Works while a reply runs. Not headless."),
+            new("/browser [<url>]", "Open the page, or *Web › Browser home page* (a blank page when that is empty), in the Browser window, the app's own browser, to sign in to a site or get past its bot check. When you close it, its cookies for the sites it visited go to the web tools for this run, so `web_fetch` and `download_file` reach those sites as you did; the window keeps its own cookies between runs in the profile's `webview2-browser` folder, each profile its own. Its bar has back, forward, reload, home, history (🕘), links (☆, ★ on a saved page), an address box (words search with *Web › Search method*) and a button that opens the page in your default browser. Ctrl+W closes it, F5 reloads, Alt+← and Alt+→ go back and forward, Ctrl+L goes to the address box, Ctrl+H opens the history, Ctrl+D saves or unsaves the page, Ctrl+Shift+O opens the links and F11 goes full screen (Esc leaves it). The web tools open the same window on a bot check they cannot get past, per *Web › Browser bot check window*. Ctrl+B opens it on the home page and closes it again. Works while a reply runs. Not headless."),
             new("/browser clear history|all", "Clear the pages the Browser window visited, its list of visits too (`history`), or after a yes the history, all cookies (sign-ins go with them) and all site data: the cache, site storage, autofill and site settings (`all`). Your links stay. The web tools also forget the cookies the window gave them. The window opens hidden for it when it isn't open. *Web › Browser privacy* `clear-history` clears the history by itself at each close."),
             new("/browser <n>", "Open link n, its number in `/browser links`, in the Browser window."),
             new("/browser save [<url> [<name>]]", "Save a link to the profile's links: the address with the words after it as its name, or with no address the page the Browser window shows, its title as the name. A link saved by its address alone takes its page's title once the window visits it. Headless, give the address."),
@@ -227,7 +227,7 @@ public static class HelpCommands
         ]),
         new("/favorites",
         [
-            new("/favorites", "Open your favorite pictures: a tab for all, one per category, Missing and Duplicates. Enter on a picture offers its actions (view, categories, note, attach, copy, ComfyUI input, remove); the set buttons act on All or a category's tab, and Shift+Del clears it after a yes. On Duplicates, Enter keeps that one and unmarks its twins. Mark a picture with F in the picture viewer or thumbnails, or their right-click menu."),
+            new("/favorites", "Open your favorite pictures: a tab for all, one per category, Missing and Duplicates. Enter on a picture offers its actions (view, categories, note, attach, copy, ComfyUI input, remove); the set buttons act on All or a category's tab, and Shift+Del clears it after a yes. On Duplicates, Enter keeps that one and unmarks its twins. Mark a picture with F in the picture viewer or thumbnails, or their right-click menu. Ctrl+Alt+F runs it too."),
             new("/favorites list [<category>]", "Print the favorites, numbered, with their categories and notes. Headless, the one form that works."),
             new("/favorites categories", "Make, rename, merge, sort, clear and delete categories, and give each a note."),
             new("/favorites add [<path>|last] [<category>]", "Mark a picture: a path, `last` (the conversation's newest picture with a file), or the strip's highlighted one. Quote a name with spaces."),
@@ -305,8 +305,10 @@ public static class HelpCommands
         ]),
         new("/loop",
         [
-            new("/loop <count>|infinite [<delay>] <message>", "Send the message that many times, or until Esc or Ctrl+C, waiting for each reply; a double-click on ⟳ on the lower rule ends it after the message in progress, and another before then takes that back. A delay is one word such as `30s`, `5m` or `1h30m` (never a bare number), up to 24 hours."),
+            new("/loop <count>|infinite [<delay>] <message>", "Send the message that many times, or until Esc or Ctrl+C, waiting for each reply; `/loop end` (or a double-click on ⟳ on the lower rule) ends it after the message in progress, and again before then takes that back. A delay is one word such as `30s`, `5m` or `1h30m` (never a bare number), up to 24 hours."),
             new("/loop <count>|infinite [<delay>] /comfy imagine|/read <arguments>", "Run `/comfy imagine` or `/read` itself on each pass, with no model in between; no other command can be looped."),
+            new("/loop end", "End the running loop after the pass in progress, as a double-click on its item on the lower rule does: a Ralph loop, a code audit or a `/loop`. The same again before then keeps it going; in a wait between passes the loop ends there."),
+            new("/loop kill", "Stop the running loop at once, as Esc does, a `/plan gaps` review too. A Ralph loop or an audit can be resumed."),
         ]),
         new("/mark",
         [
@@ -669,6 +671,7 @@ public static class HelpCommands
         new("/vault",
         [
             new("/vault [<path>]", "Browse the *Obsidian › Vault*, or a folder in it, on the 💎 Vault pane, like `/tree`: dot-folders left out, Enter opening a note in its default app, Del moving one note or attachment where the vault sends deleted files after a yes (its links stay). It fails if *Obsidian tools* is off, no vault is set, or the folder cannot be reached or has no `.obsidian`. From the Web UI, or without the pane, a text tree."),
+            new("/vault init", "Set up the *Obsidian › Vault* with the starter files it lacks: a `README.md` with rules the model reads first, a daily note template, a recipe template, the Obsidian settings that use them, and the `Daily Notes` and `Recipes` folders. It lists them and asks first (Write, View or Cancel), and never changes a file that is there. Open the folder in Obsidian once before. A folder named `init` is `/vault ./init`."),
         ]),
         new("/video",
         [
@@ -694,7 +697,7 @@ public static class HelpCommands
             new("/webui", "Show the Web UI: on or off, its port and reach, and a tab per address with its sign-in link to open in a browser and, where a phone can reach it, a QR code to scan (the HTTPS tab first when there is one; Tailscale Serve's works anywhere on your tailnet); its buttons: Alt+E turns it on or off, Alt+L switches the reach between lan and local, Alt+R makes a new token after a yes, Alt+C copies the shown link. A double-click on the link or the QR code opens it on this PC, as `/webui browser` does. The link signs the browser in and leaves the address bar at once; the browser keeps a cookie for a year. *Web UI* (`/settings` › Client › Web UI) turns it on. Opens over a reply too. Ctrl+Alt+W runs it too."),
             new("/webui on|off", "Turn the Web UI on or off for this profile: the server starts or stops at once."),
             new("/webui copy", "Copy the first sign-in link (the HTTPS one, else Tailscale's, when there is one) to the clipboard."),
-            new("/webui browser [--external]", "Open the Web UI on this PC, signed in: in the Browser window under *Web › Browser open* `browser-window`, else in your default browser, signed in as *Web UI › Sign in mode* says (a link good once for a minute, or the usual link). `--external` always uses the default browser. The Web UI must be on. Ctrl+W runs it too."),
+            new("/webui browser [--external]", "Open the Web UI on this PC, signed in: in the Browser window under *Web › Browser open* `browser-window`, else in your default browser, signed in as *Web UI › Sign-in mode* says (a link good once for a minute, or the usual link). `--external` always uses the default browser. The Web UI must be on. Ctrl+W runs it too."),
             new("/webui reset", "Make a new sign-in token, after a yes: every browser signed in will be signed out, and `/webui` shows the new link."),
         ]),
         new("/window",

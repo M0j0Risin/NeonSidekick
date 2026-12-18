@@ -178,7 +178,39 @@ public sealed class PrivateConversationTests : IDisposable
         Assert.Equal("CLAUDE_CODE_FORCE_SESSION_PERSISTENCE", ClaudeProcess.ForceSessionPersistenceVariable);
     }
 
-    /// <summary>Under <c>hide</c> the <c>--log</c> file keeps each line's time, level and category, never its words; an audit line stays whole.</summary>
+    /// <summary>
+    /// <c>Private log text</c> is retired (2026-12-18): a profile that said <c>keep</c> loads, hides from now on and saves without the key. The hide
+    /// outlasts the conversation until its jobs have stopped, and a conversation private again before then stays hidden.
+    /// </summary>
+    [Fact]
+    public async Task TheLogIsAlwaysHidden_WhateverAnOldProfileSaid()
+    {
+        string file = NeonSidekick.Settings.Profiles.ProfileFile(_dir, NeonSidekick.Settings.Profiles.DefaultName);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, """{ "PrivateLogText": "keep", "PrivatePictures": "keep" }""");
+        var conversation = new PrivateConversation();
+        using (var settings = new NeonSidekick.Settings.AppSettings(_dir))
+        {
+            Assert.Equal("keep", settings.Current.PrivatePictures);   // the rest of the file is read
+            conversation.Enter(PrivateReason.Command, settings.Current);
+            Assert.True(PrivateMode.HideLog);
+            settings.Update(d => d.PrivatePictures = "delete");
+            await settings.FlushAsync();
+        }
+
+        Assert.DoesNotContain("PrivateLogText", File.ReadAllText(file), StringComparison.Ordinal);
+
+        conversation.Leave();
+        Assert.True(PrivateMode.HideLog);   // its jobs may still write
+        conversation.Enter(PrivateReason.Command, new NeonSidekick.Settings.AppSettingsData());
+        conversation.ReleaseLog();
+        Assert.True(PrivateMode.HideLog);   // another private one is on
+        conversation.Leave();
+        conversation.ReleaseLog();
+        Assert.False(PrivateMode.HideLog);
+    }
+
+    /// <summary>In a private conversation the <c>--log</c> file keeps each line's time, level and category, never its words; an audit line stays whole.</summary>
     [Fact]
     public void TheLogFile_HidesWhatIsSaid_AndKeepsAuditLinesWhole()
     {
@@ -216,7 +248,7 @@ public sealed class PrivateConversationTests : IDisposable
         }
     }
 
-    /// <summary>Under <c>hide</c> a crash entry keeps the types and the stacks, never a message (inner ones too).</summary>
+    /// <summary>In a private conversation a crash entry keeps the types and the stacks, never a message (inner ones too).</summary>
     [Fact]
     public void ACrashEntry_UnderHide_HasNoMessage()
     {

@@ -2,6 +2,13 @@ using System.Globalization;
 
 namespace NeonSidekick.App;
 
+/// <summary>The two words about the loop under way (2026-12-18): <c>/loop end</c> and <c>/loop kill</c>.</summary>
+public enum LoopWord
+{
+    End,
+    Kill,
+}
+
 /// <summary>
 /// A running <c>/loop</c>'s item on the lower rule and its "end after this pass" (2026-11-23, the user's ask): <c>⟳ 3/10</c> while pass 3
 /// of 10 runs or waits before the next, <c>⟳ 3/∞</c> for <c>/loop infinite</c> (<c>⟳ 3</c> until 2026-11-29, the user's pick); a double-click on it ends the loop after the pass in progress
@@ -33,6 +40,32 @@ public static class LoopText
 
     /// <summary><c>Loop end asked after this pass</c> / <c>Loop end taken back</c>: a double-click's flip (2026-11-29). Pinned.</summary>
     public static string EndToggledLogLine(bool asked) => asked ? "Loop end asked after this pass" : "Loop end taken back";
+
+    // /loop end and /loop kill (2026-12-18, the user's ask). Pinned.
+    /// <summary><c>/loop end</c>: the double-click's end after this pass, and its take-back.</summary>
+    public const string EndWord = "end";
+    /// <summary><c>/loop kill</c>: the loop stopped at once, as Esc does.</summary>
+    public const string KillWord = "kill";
+    public const string EndNote = "end the running loop after this pass; again before then keeps it going";
+    public const string KillNote = "stop the running loop now, as Esc does";
+    /// <summary>The line <c>/loop end</c> says, a narrow window dropping the item that shows it (the click says nothing).</summary>
+    public const string EndAskedNotice = "(loop ends after this pass; /loop end again keeps it going)";
+    public const string EndTakenBackNotice = "(loop goes on)";
+    public const string NoLoopNotice = "(no loop is running)";
+    /// <summary><c>/loop end</c> during a <c>/plan gaps</c> review, which has no item on the lower rule and no end after its pass.</summary>
+    public const string GapEndNotice = "(a gap review has no end after this pass; /loop kill or Esc stops it)";
+    /// <summary>The kill's Debug line.</summary>
+    public const string KillLogLine = "Loop kill asked";
+
+    /// <summary>The word <c>/loop</c>'s argument is alone, any case, else null: neither was a loop line before (a count or <c>infinite</c> comes first). Pure.</summary>
+    public static LoopWord? WordOf(string args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        string word = args.Trim();
+        return string.Equals(word, EndWord, StringComparison.OrdinalIgnoreCase) ? LoopWord.End
+            : string.Equals(word, KillWord, StringComparison.OrdinalIgnoreCase) ? LoopWord.Kill
+            : null;
+    }
 
     /// <summary>A command loop ended by the double-click, worded as <c>ChatScreen.LoopCommandStoppedNotice</c>.</summary>
     public static string CommandEndedNotice(int ran) => $"(loop ended after {UsageText.Plural(ran, "run", "runs")}, as asked)";

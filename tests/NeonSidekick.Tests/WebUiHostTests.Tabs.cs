@@ -30,9 +30,9 @@ public sealed partial class WebUiHostTests
         var none = await PageAsync("/");
         Assert.Equal(HttpStatusCode.OK, none.Status);
         Assert.Contains("notabs.js", none.Body, StringComparison.Ordinal);
-        Assert.Contains("Web UI › Chat controls", none.Body, StringComparison.Ordinal);
-        Assert.Contains("Web UI › Home controls", none.Body, StringComparison.Ordinal);
-        Assert.Contains("Web UI › Shopping controls", none.Body, StringComparison.Ordinal);
+        Assert.Contains("Web UI › Chat", none.Body, StringComparison.Ordinal);
+        Assert.Contains("Web UI › Home", none.Body, StringComparison.Ordinal);
+        Assert.Contains("Web UI › Shopping", none.Body, StringComparison.Ordinal);
 
         // Signed out, the sign-in page as ever, whatever is on.
         using var signedOut = await _client.SendAsync(Get("/", signedIn: false));

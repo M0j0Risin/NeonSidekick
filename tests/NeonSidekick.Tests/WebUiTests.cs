@@ -977,7 +977,7 @@ public sealed partial class WebUiTests : IDisposable
         string safe = WebTheme.CommentSafe(name);
         Assert.DoesNotContain("*/", safe, StringComparison.Ordinal);
         string css = WebTheme.Css(UI.Theme.Current with { Name = name }, on: true);
-        Assert.Equal(css.IndexOf("*/", StringComparison.Ordinal), css.IndexOf(" (2026-10-15, Web UI › Profile theme). */", StringComparison.Ordinal) + " (2026-10-15, Web UI › Profile theme). ".Length);
+        Assert.Equal(css.IndexOf("*/", StringComparison.Ordinal), css.IndexOf(" (2026-10-15, Web UI › Theme). */", StringComparison.Ordinal) + " (2026-10-15, Web UI › Theme). ".Length);
     }
 
     [Theory]
@@ -1297,7 +1297,7 @@ public sealed partial class WebUiTests : IDisposable
         Assert.False(App.SettingsMenu.IsWebUiField(App.SettingsField.WebUiHttpsAddress));
         Assert.False(App.SettingsMenu.RefusedMidTurn(App.SettingsField.WebUiHttpsAddress));
         Assert.False(App.SettingsMenu.IsToggle(App.SettingsField.WebUiHttpsAddress));
-        // Web UI › Sign in mode (2026-11-20, the user's ask: Web browser sign in mode on /tools › Web until then): read when the
+        // Web UI › Sign-in mode (2026-11-20, the user's ask: Web browser sign in mode on /tools › Web until then): read when the
         // default browser is sent to the page, so neither a restart nor refused under a reply; a picker.
         Assert.False(App.SettingsMenu.IsWebUiField(App.SettingsField.WebUiSignInMode));
         Assert.False(App.SettingsMenu.RefusedMidTurn(App.SettingsField.WebUiSignInMode));
@@ -1604,7 +1604,122 @@ public sealed partial class WebUiTests : IDisposable
         Assert.False(controller.Serving);
         var notice = Assert.Single(_session.TakeNotices());
         Assert.True(notice.Error);
-        Assert.Equal(WebUiText.PortFailedError(8765, "Failed to bind"), notice.Text);
+        Assert.Equal("Web UI: port 8765 could not be opened (Failed to bind); pick another in /settings › Client › Web UI.", notice.Text);
+        Assert.Equal(WebUiPortProblem.Other, controller.Problem);
+    }
+
+    /// <summary>
+    /// A second copy on the first one's port (2026-12-18, the user's report): two real servers, Kestrel's own exception unwrapped, the first asked over
+    /// loopback; one plain notice, nothing the screen prints as a warning, and the pane's and /webui browser's line. Off again, the cause is gone.
+    /// </summary>
+    [Fact]
+    public async Task APortAnotherCopyServes_IsAPlainNotice_AndThePaneSaysSo()
+    {
+        await using var first = new WebUiHost(new FakeWebUiBackend(), Path.GetTempPath());
+        await first.StartAsync(new WebUiBinding(WebUiAudience.Local, FreePort(), "t"), CancellationToken.None);
+        var warnings = new List<string>();
+        void Record(Diagnostics.DiagnosticEvent e)
+        {
+            if (e.Level >= Diagnostics.DiagnosticLevel.Warning)
+            {
+                lock (warnings)
+                {
+                    warnings.Add(e.Message);
+                }
+            }
+        }
+
+        Diagnostics.DiagnosticLog.Emitted += Record;
+        try
+        {
+            await using var controller = new WebUiController(b => new WebUiHost(b, Path.GetTempPath()), _session);
+            await controller.ReconcileAsync(new WebUiWanted(true, first.Port, WebUiAudience.Local, "t"));
+
+            var notice = Assert.Single(_session.TakeNotices());
+            Assert.False(notice.Error);
+            Assert.Equal($"(📱 Web UI not started here: another NeonSidekick is already serving it on port {first.Port}. To run both, give this profile another port in /settings › Client › Web UI.)", notice.Text);
+            Assert.Equal(WebUiPortProblem.AnotherCopy, controller.Problem);
+            Assert.Empty(warnings);
+            Assert.Equal($"Web UI: on, not serving: another NeonSidekick has port {first.Port}", WebUiText.StatusLines(true, false, first.Port, WebUiAudience.Local, problem: controller.Problem)[0]);
+            Assert.Equal($"The Web UI isn't serving: another NeonSidekick has port {first.Port}.", WebUiText.BrowserNotServing(first.Port, controller.Problem));
+
+            await controller.ReconcileAsync(WebUiWanted.Off);
+            Assert.Equal(WebUiPortProblem.None, controller.Problem);
+        }
+        finally
+        {
+            Diagnostics.DiagnosticLog.Emitted -= Record;
+        }
+    }
+
+    /// <summary>A loopback port free now: localhost takes no port 0.</summary>
+    private static int FreePort()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+
+    /// <summary>A port another program has (2026-12-18): one that never answers is given up on within the limit, one that answers something else is no copy either.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APortAnotherProgramHas_IsAnError_ThatNamesIt(bool answers)
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        using var stop = new CancellationTokenSource();
+        int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        var serve = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync(stop.Token);
+            if (answers)
+            {
+                await client.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"u8.ToArray(), stop.Token);
+            }
+
+            await Task.Delay(Timeout.Infinite, stop.Token);
+        });
+        try
+        {
+            await using var controller = new WebUiController(b => new WebUiHost(b, Path.GetTempPath()), _session);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            await controller.ReconcileAsync(new WebUiWanted(true, port, WebUiAudience.Local, "t"));
+
+            Assert.True(watch.Elapsed < WebUiPortCheck.ProbeLimit + TimeSpan.FromSeconds(9), watch.Elapsed.ToString());
+            var notice = Assert.Single(_session.TakeNotices());
+            Assert.True(notice.Error);
+            Assert.Equal($"Web UI: port {port} is in use by another program; pick another in /settings › Client › Web UI.", notice.Text);
+            Assert.Equal($"Web UI: on, not serving: another program has port {port}", WebUiText.StatusLines(true, false, port, WebUiAudience.Local, problem: controller.Problem)[0]);
+        }
+        finally
+        {
+            stop.Cancel();
+            listener.Stop();
+            await Assert.ThrowsAnyAsync<Exception>(() => serve);
+        }
+    }
+
+    /// <summary>A refused port (2026-12-18): Windows' reserved ranges named only on Windows; nobody is asked who has it.</summary>
+    [Fact]
+    public async Task ARefusedPort_SaysAccessDenied_TheRangesOnWindowsOnly()
+    {
+        var denied = new IOException("Failed to bind", new InvalidOperationException("wrapped", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.AccessDenied)));
+        Assert.Equal(WebUiPortProblem.Denied, WebUiPortCheck.KindOf(denied));
+        bool asked = false;
+        await using var controller = new WebUiController(_ => new FakeHost { Fail = denied }, _session, _ => { asked = true; return Task.FromResult(true); });
+
+        await controller.ReconcileAsync(new WebUiWanted(true, 8765, WebUiAudience.Local, "t"));
+
+        Assert.False(asked);
+        Assert.Equal(WebUiText.PortFailed(8765, WebUiPortProblem.Denied, "", OperatingSystem.IsWindows()), Assert.Single(_session.TakeNotices()).Text);
+        Assert.Equal("Web UI: port 8765 could not be opened: access denied. Windows may reserve it (netsh int ipv4 show excludedportrange protocol=tcp lists the reserved ranges); pick another in /settings › Client › Web UI.",
+            WebUiText.PortFailed(8765, WebUiPortProblem.Denied, "", windows: true));
+        Assert.Equal("Web UI: port 8765 could not be opened: access denied; pick another in /settings › Client › Web UI.", WebUiText.PortFailed(8765, WebUiPortProblem.Denied, "", windows: false));
+        Assert.Equal("The Web UI isn't serving: port 8765 could not be opened: access denied.", WebUiText.BrowserNotServing(8765, WebUiPortProblem.Denied));
+        Assert.Equal("The Web UI isn't serving on port 8765 yet.", WebUiText.BrowserNotServing(8765));   // still starting
     }
 
     [Fact]

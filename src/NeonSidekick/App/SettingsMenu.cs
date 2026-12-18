@@ -233,8 +233,6 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Sessions.PrivateDeletes.Names"/> (<see cref="Settings.AppSettingsData.PrivateDeletes"/>, 2026-12-03); fixed when a conversation goes private.</summary>
     PrivateDeletes,
 
-    /// <summary>A picker over <see cref="Sessions.PrivateLogText.Names"/> (<see cref="Settings.AppSettingsData.PrivateLogText"/>, 2026-11-25); fixed when a conversation goes private.</summary>
-    PrivateLogText,
 
     /// <summary>A toggle: reflection and <c>save_memory</c> while private (<see cref="Settings.AppSettingsData.PrivateLearning"/>, 2026-11-25); read at each turn.</summary>
     PrivateLearning,
@@ -1287,7 +1285,7 @@ public enum SettingsField
 
     /// <summary>
     /// A toggle: whether the Chat tab offers voice, 🎤 and 🔊 (<see cref="Settings.AppSettingsData.WebUiVoice"/>, 2026-11-13; shown as
-    /// <i>Web UI › Voice controls</i> since 2026-11-20). The Web UI tab's
+    /// <i>Web UI › Voice</i> since 2026-11-20). The Web UI tab's
     /// Tabs run, right after <see cref="WebUiChatControls"/> (it extends the Chat tab; with the tab off, nothing loads for it, 2026-11-14). Reconnects
     /// both voice sessions (<see cref="SettingsMenu.IsWebVoiceField"/>, the Chat tab's row too), so refused under a reply. Last in the enum, as every newcomer.
     /// </summary>
@@ -1513,7 +1511,7 @@ public enum SettingsTab
     /// <summary>The session store's rows (2026-09-18): second, under Client after Chat, since 2026-10-10 (the user's order); after STT from 2026-09-29 (the user's order; second from later on 2026-09-18, last that morning).</summary>
     Sessions,
 
-    /// <summary>The Web UI's rows (2026-10-14, the user's ask: a Web UI tab under Client, after Botchat; between Sessions and Botchat since 2026-11-29, the user's ask; before TTS since Botchat left Client, 2026-12-07) in three runs since 2026-10-16 (the user's ask): Server (the switch, the port and the reach), Guardrails (commands, connection details) and Tabs (the theme and each tab's switch).</summary>
+    /// <summary>The Web UI's rows (2026-10-14, the user's ask: a Web UI tab under Client, after Botchat; between Sessions and Botchat since 2026-11-29, the user's ask; before TTS since Botchat left Client, 2026-12-07) in three runs since 2026-10-16 (the user's ask): Server (the switch, the port and the reach), Guardrails (commands, connection notes) and Tabs (the theme and each tab's switch).</summary>
     WebUi,
 
     /// <summary>The speech-output rows: under Voice with STT from 2026-10-10, under Client after Botchat since 2026-12-05 (the user's ask: the Voice group gone, TTS and STT two tabs); after Web UI since Botchat left Client (2026-12-07).</summary>
@@ -1661,6 +1659,12 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The hint row of <c>/settings</c>' own tabs (2026-10-04): <see cref="TabKeys"/> and the search a typed letter starts. Pinned.</summary>
     public const string SettingsTabKeys = "Enter = edit · Space = flip · type = search · ←/→ tabs · Esc = close";
+
+    /// <summary>The Web UI tab's hint while <see cref="WebUiPane"/> is there (2026-12-18, the user's ask): Alt+W, since a letter alone starts the search. Pinned.</summary>
+    public const string WebUiTabKeys = "Enter = edit · Space = flip · Alt+W = sign-in links · type = search · ←/→ tabs · Esc = close";
+
+    /// <summary>The Web UI tab's key to the <c>/webui</c> pane (2026-12-18), Ctrl+Alt+W's letter. Pinned.</summary>
+    public const char WebUiPaneKey = 'w';
     public const string EditKeys = "Enter = save · Esc = back";
 
     /// <summary>The Model avatar and User avatar rows' value while there is none (2026-10-10). Pinned.</summary>
@@ -2068,7 +2072,7 @@ internal sealed partial class SettingsMenu
          SettingsField.LlmPictureKeep, SettingsField.LlmPictureMegabytes, SettingsField.LlmUseFunVerbs],
         [SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays,
          SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle,
-         SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLogText, SettingsField.PrivateLearning],
+         SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLearning],
         [SettingsField.WebUi, SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails, SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls, SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls],
         // TTS, STT and Layout under Client after Botchat (2026-12-05, the user's ask), the Voice group gone; after Web UI since Botchat left (2026-12-07).
         [SettingsField.TtsOutput, SettingsField.TtsSource, SettingsField.TtsHttpUrl, SettingsField.TtsVoicePreview, SettingsField.TtsVoicePreset, SettingsField.TtsVoice, SettingsField.TtsVoice2, SettingsField.TtsVoiceMix, SettingsField.TtsSpeed],
@@ -2354,6 +2358,12 @@ internal sealed partial class SettingsMenu
     /// once the screen has built it; null (a test's menu) opens nothing.
     /// </summary>
     public Func<CancellationToken, Task>? SamplingPane { get; set; }
+
+    /// <summary>
+    /// What Alt+W on the Web UI tab opens (2026-12-18, the user's ask: the tab's settings and the sign-in links are on two panes): the screen's
+    /// <c>/webui</c> pane over this one, the server first brought in step with what the tab just changed. Null where there is no server: neither the key nor its hint.
+    /// </summary>
+    public Func<CancellationToken, Task>? WebUiPane { get; set; }
 
     /// <summary>
     /// The embedded model's catalog and installs (2026-09-29), set by the screen: the Embedded model tab's live rows and the
@@ -2962,14 +2972,14 @@ internal sealed partial class SettingsMenu
         SettingsField.WebUiReach => "Reach",   // "Web UI reach" until 2026-12-12 (the user's ask)
         SettingsField.WebUiHttpsAddress => "HTTPS address",   // "Web UI HTTPS address" until 2026-12-12 (the user's ask)
         SettingsField.WebUiCommands => "Commands",   // "Web UI commands" until 2026-12-12 (the user's ask)
-        SettingsField.WebUiConnectionDetails => "Connection details",   // "Web UI connection details" until 2026-12-12 (the user's ask)
-        SettingsField.WebUiBotCheckControl => "Bot check control",   // "Web UI bot check control" until 2026-12-12 (the user's ask)
-        SettingsField.WebUiHomeControls => "Home controls",   // "Web UI home controls" until 2026-12-12 (the user's ask)
-        SettingsField.WebUiChatControls => "Chat controls",   // "Web UI chat controls" until 2026-12-12 (the user's ask)
-        SettingsField.WebUiVoice => "Voice controls",   // "Web UI voice" until 2026-11-20 (the user's call: named as its neighbors); "Web UI voice controls" until 2026-12-12 (the user's ask)
-        SettingsField.WebUiShoppingControls => "Shopping controls",   // "Web UI shopping controls" until 2026-12-12 (the user's ask)
-        SettingsField.WebUiYouTubeControls => "Video controls",   // "Web UI video controls" until 2026-12-12 (the user's ask)
-        SettingsField.WebUiProfileTheme => "Profile theme",   // "Web UI profile theme" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiConnectionDetails => "Connection notes",   // "Connection details" until 2026-12-18 (the user's ask); "Web UI connection details" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiBotCheckControl => "Bot check",   // "Bot check control" until 2026-12-18 (the user's ask); "Web UI bot check control" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiHomeControls => "Home",   // "Home controls" until 2026-12-18 (the user's ask); "Web UI home controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiChatControls => "Chat",   // "Chat controls" until 2026-12-18 (the user's ask); "Web UI chat controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiVoice => "Voice",   // "Voice controls" until 2026-12-18 (the user's ask); "Web UI voice" until 2026-11-20 (the user's call: named as its neighbors); "Web UI voice controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiShoppingControls => "Shopping",   // "Shopping controls" until 2026-12-18 (the user's ask); "Web UI shopping controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiYouTubeControls => "Video",   // "Video controls" until 2026-12-18 (the user's ask); "Web UI video controls" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiProfileTheme => "Theme",   // "Profile theme" until 2026-12-18 (the user's ask); "Web UI profile theme" until 2026-12-12 (the user's ask)
         SettingsField.TranscriptThumbnails => "Show thumbnails",   // Image thumbnail size until 2026-12-05 (the user's call); "Transcript thumbnails" until 2026-12-12 (the user's ask)
         SettingsField.FileTreeMaxLength => "Tree max entries",   // "File /tree max entries" until 2026-12-12 (the user's ask)
         SettingsField.FileTreeShowSizes => "Tree show sizes",   // "File /tree show sizes" until 2026-12-12 (the user's ask)
@@ -3132,11 +3142,11 @@ internal sealed partial class SettingsMenu
         SettingsField.ObsidianAllowDelete => "Allow delete (.trash)",   // "Obsidian allow delete" until 2026-09-23 (the user's call: the row says where a delete goes); "Obsidian allow delete (.trash)" until 2026-12-12 (the user's ask)
         SettingsField.WebBrowserMode => "Browser mode",   // "Web browser mode" until 2026-12-12 (the user's ask)
         SettingsField.WebBrowserPath => "Browser path",   // "Web browser path" until 2026-12-12 (the user's ask)
-        SettingsField.WebBrowserBotcheckWindow => "Browser botcheck window",   // "Web browser botcheck window" until 2026-12-12 (the user's ask)
+        SettingsField.WebBrowserBotcheckWindow => "Browser bot check window",   // "Browser botcheck window" until 2026-12-18 (the user's ask); "Web browser botcheck window" until 2026-12-12 (the user's ask)
         SettingsField.WebBrowserHomePage => "Browser home page",   // "Web browser home page" until 2026-12-12 (the user's ask)
         SettingsField.BrowserPrivacy => "Browser privacy",   // "Web browser privacy" until 2026-12-12 (the user's ask)
         SettingsField.WebOpenLinksIn => "Browser open",   // "Web browser open" until 2026-12-12 (the user's ask)
-        SettingsField.WebUiSignInMode => "Sign in mode",   // "Web UI sign in mode" until 2026-12-12 (the user's ask)
+        SettingsField.WebUiSignInMode => "Sign-in mode",   // "Sign in mode" until 2026-12-18 (the user's ask); "Web UI sign in mode" until 2026-12-12 (the user's ask)
         SettingsField.WebBrowserNetworkMode => "Browser network mode",   // "Web browser network mode" until 2026-12-12 (the user's ask)
         SettingsField.WebSearxngUrl => "SearXNG URL",   // "Web SearXNG URL" until 2026-12-12 (the user's ask)
         SettingsField.WebMetasearchEngines => "Metasearch engines",   // "Web metasearch engines" until 2026-12-12 (the user's ask)
@@ -3278,7 +3288,6 @@ internal sealed partial class SettingsMenu
         SettingsField.PrivateAtStart => "Private at start",
         SettingsField.PrivatePictures => "Private pictures",
         SettingsField.PrivateDeletes => "Private deletes",
-        SettingsField.PrivateLogText => "Private log text",
         SettingsField.PrivateLearning => "Private learning",
         SettingsField.SessionRetentionDays => "Retention (days)",   // "Session retention (days)" until 2026-12-12 (the user's ask)
         SettingsField.SessionSearchMaxResults => "Session search max results",
@@ -3684,7 +3693,6 @@ internal sealed partial class SettingsMenu
             SettingsField.PrivateAtStart => OnOff(data.PrivateAtStart),
             SettingsField.PrivatePictures => data.PrivatePictures,
             SettingsField.PrivateDeletes => data.PrivateDeletes,
-            SettingsField.PrivateLogText => data.PrivateLogText,
             SettingsField.PrivateLearning => OnOff(data.PrivateLearning),
             SettingsField.SessionRetentionDays => Days(data.SessionRetentionDays),
             SettingsField.SessionSearchMaxResults => Results(data.SessionSearchMaxResults),
@@ -4679,7 +4687,7 @@ internal sealed partial class SettingsMenu
     public static string WebOpenLinksInLabel(string name) =>
         Markup.Escape(name.PadRight(16)) + Theme.DimMarkup(Web.OpenLinksIn.Describe(name));
 
-    /// <summary>One row of the Web UI sign in mode picker (later on 2026-10-15): the choice and its hint, padded to fifteen (<c>url-with-token</c> is fourteen). Pinned.</summary>
+    /// <summary>One row of the Web UI sign-in mode picker (later on 2026-10-15): the choice and its hint, padded to fifteen (<c>url-with-token</c> is fourteen). Pinned.</summary>
     public static string WebSignInModeLabel(string name) =>
         Markup.Escape(name.PadRight(15)) + Theme.DimMarkup(Web.WebSignInMode.Describe(name));
 
@@ -4778,10 +4786,6 @@ internal sealed partial class SettingsMenu
     /// <summary>One row of the private-deletes picker (2026-12-03): the word and its hint, padded to eight. Pinned.</summary>
     public static string PrivateDeletesLabel(string name) =>
         Markup.Escape(name.PadRight(8)) + Theme.DimMarkup(Sessions.PrivateDeletes.Describe(name));
-
-    /// <summary>One row of the private-log-text picker (2026-11-25): the word and its hint, padded to eight. Pinned.</summary>
-    public static string PrivateLogTextLabel(string name) =>
-        Markup.Escape(name.PadRight(8)) + Theme.DimMarkup(Sessions.PrivateLogText.Describe(name));
 
     /// <summary>One row of the session-show-name picker: the word and its hint, padded to fifteen like the naming mode's. Pinned.</summary>
     public static string SessionShowNameLabel(string name) =>
@@ -5107,6 +5111,7 @@ internal sealed partial class SettingsMenu
                 var saved = _settings.Current;
                 var located = open is { } first ? Locate(first, saved) : null;
                 var picked = located ?? await PickSettingAsync(saved, tab, cursor, cancellationToken).ConfigureAwait(false);
+                saved = _settings.Current;   // the pick may have been through the /webui pane, which saves its own (2026-12-18)
                 // The opened row alone (2026-11-23, /advisor list): taken before open is spent, so its edit's end closes the menu. Only when the row
                 // was found (review #99): a pick from the tab it fell back to is an ordinary visit.
                 _openOnly = only && located is not null;
@@ -5367,6 +5372,20 @@ internal sealed partial class SettingsMenu
                 }
 
                 int leaf = (int)TabAt(pick.Tab, pick.Sub);
+                if (pick.Button >= 0)
+                {
+                    // The Web UI tab's Alt+W (2026-12-18), taken before the row, which it would otherwise open: the /webui pane, then the tab again on
+                    // the same row, its values read again, since that pane switches Web UI and Reach.
+                    if (WebUiPane is { } open)
+                    {
+                        await open(cancellationToken).ConfigureAwait(false);
+                    }
+
+                    saved = _settings.Current;
+                    (tab, cursor) = (leaf, pick.Row);
+                    continue;
+                }
+
                 var drawn = TabRows(leaf, vis);
                 if (pick.Row >= 0 && pick.Row < drawn.Count && drawn[pick.Row] is { } field)
                 {
@@ -5451,14 +5470,26 @@ internal sealed partial class SettingsMenu
                 };
         }
 
-        return MenuPage.Tabbed(Title, tabs, at, SettingsTabKeys) with { Footer = (s, row) => TabRows((int)TabAt(s, 0), vis)[row] is { } field ? FieldFooter(field, _settings.Current) : null };
+        return MenuPage.Tabbed(Title, tabs, at, SettingsTabKeys) with
+        {
+            Footer = (s, row) => TabRows((int)TabAt(s, 0), vis)[row] is { } field ? FieldFooter(field, _settings.Current) : null,
+            Buttons = WebUiPane is null ? [] : [WebUiButton()],
+        };
 
         // A letter typed on a tab starts the settings search (2026-10-04): the tab's filter, never shown, hands it over. Each tab says its own rows under the list.
         MenuTab Leaf(SettingsTab t) => FieldsTab(TabTitles[(int)t], ShownTabFields((int)t, vis), saved, profile, TabSections.GetValueOrDefault(t), shortNames: true) with
         {
             Filter = "",
+            Hint = t == SettingsTab.WebUi && WebUiPane is not null ? WebUiTabKeys : null,
             Footer = row => TabRows((int)t, vis) is var rows && row >= 0 && row < rows.Count && rows[row] is { } field ? FieldFooter(field, _settings.Current) : null,
         };
+    }
+
+    /// <summary>The Web UI tab's one key (2026-12-18), tied to its tab and sub-tab and hidden, as <c>/tools</c> › Core › Shell's are; the page filters, so it answers Alt+W alone.</summary>
+    private static MenuButton WebUiButton()
+    {
+        var (strip, sub) = PlaceOf(SettingsTab.WebUi);
+        return new MenuButton(WebUi.WebUiText.PaneTitle, WebUiPaneKey) { Hidden = true, Tab = strip, Sub = sub };
     }
 
     /// <summary>
@@ -6663,11 +6694,11 @@ internal sealed partial class SettingsMenu
             InputResult result;
             if (_pane.Enabled)
             {
-                result = await _pane.EditAsync(page with { Hint = EditKeys, Caption = ProfileText.AddProfileNameTitle }, row, _input, initial, allowEmpty: false, cancellationToken).ConfigureAwait(false);
+                result = await _pane.EditAsync(page with { Hint = ProfileText.AddProfileNameKeys, Caption = ProfileText.AddProfileNameTitle }, row, _input, initial, allowEmpty: false, cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                Flow.Notice(PromptTitle(ProfileText.AddProfileNameTitle, EditKeys));
+                Flow.Notice(PromptTitle(ProfileText.AddProfileNameTitle, ProfileText.AddProfileNameKeys));
                 result = await _input.ReadAsync(initial, remember: false, allowEmpty: false, cancellationToken: cancellationToken, escapeCancels: true).ConfigureAwait(false);
             }
 
@@ -6686,9 +6717,13 @@ internal sealed partial class SettingsMenu
                 continue;
             }
 
-            // The seed rows in ProfileSeed's order (2026-12-06, the user's ask: --root's row third).
+            // The seed rows in ProfileSeed's order (2026-12-06, the user's ask: --root's row third), each with what comes along and its switch (2026-12-18).
             var seed = new MenuPage(label + " › " + name,
-                [Markup.Escape(ProfileText.CopySettingsRow(_settings.ProfileName)), Markup.Escape(ProfileText.StartDefaultRow), Markup.Escape(ProfileText.StartRootRow)], PickKeys);
+                [.. ProfileText.SeedRows(_settings.ProfileName, _pane.Enabled ? _pane.ListWidth(side: false) - TextCells.Width(MenuPane.NoPointer) : int.MaxValue)
+                    .Select(r => Markup.Escape(r.Label) + (r.Dim.Length == 0 ? "" : Theme.DimMarkup(r.Dim)))], PickKeys)
+            {
+                Caption = ProfileText.AddProfileSeedTitle,
+            };
             if (await PickAsync(seed, 0, cancellationToken).ConfigureAwait(false) is not { } how)
             {
                 return null;
@@ -7188,11 +7223,6 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.PrivateDeletes)
         {
             return await PickWordAsync(field, Sessions.PrivateDeletes.Names, PrivateDeletesLabel, saved.PrivateDeletes, (d, w) => d.PrivateDeletes = w, cancellationToken).ConfigureAwait(false);
-        }
-
-        if (field == SettingsField.PrivateLogText)
-        {
-            return await PickWordAsync(field, Sessions.PrivateLogText.Names, PrivateLogTextLabel, saved.PrivateLogText, (d, w) => d.PrivateLogText = w, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.QueueMode)
@@ -11054,7 +11084,7 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>The Web UI sign in mode picker (later on 2026-10-15): one <see cref="WebSignInModeLabel"/> row per <see cref="Web.WebSignInMode.Names"/> entry, the saved one under the cursor.</summary>
+    /// <summary>The Web UI sign-in mode picker (later on 2026-10-15): one <see cref="WebSignInModeLabel"/> row per <see cref="Web.WebSignInMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickWebSignInModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = Web.WebSignInMode.Names;

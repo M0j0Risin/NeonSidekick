@@ -69,7 +69,7 @@ public static class DiagnosticLog
         var evt = new DiagnosticEvent(DateTime.UtcNow, level, category, message, exception, audit);
         if (EchoToConsole)
         {
-            // The headless echo follows Private log text (2026-11-25): a hidden line reads [private], an audit line whole.
+            // The headless echo hides as the log file does (2026-11-25; always in a private run since 2026-12-18): a hidden line reads [private], an audit line whole.
             if (!EchoWarningsToStderr)
             {
                 Console.WriteLine($"[{category}] {PrivateMode.Shown(evt)}");

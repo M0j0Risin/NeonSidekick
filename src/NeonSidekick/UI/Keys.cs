@@ -201,6 +201,9 @@ public static class Keys
     /// On 2026-11-30 (the user's ask) Ctrl+Alt+L, free since 2026-10-18 (a RegisterHotKey probe found it free globally that day), is
     /// <c>/learn</c>: a background learning turn on the last turn, as typed. Its FF counts as no character, so an AltGr+L that types ł is
     /// still ł; Ctrl+L alone stays the reflection's cancel (<see cref="IsLearnCancel"/>). On a Mac, ESC FF reaches it with Option as Meta.
+    /// On 2026-12-18 (the user's ask) Ctrl+Alt+F, never used before (a RegisterHotKey probe found it free globally that day), is
+    /// <c>/favorites</c>. Its ACK counts as no character, so an AltGr+F that types [ is still [; plain Ctrl+F stays <c>/find</c>. On a Mac,
+    /// ESC ACK reaches it with Option as Meta.
     /// On 2026-12-14 (the user's ask) Ctrl+Alt+Q is <c>/queue send</c>, the queue pane's ➤ send, in place of <c>/queue clear</c>: clearing
     /// is left to the pane's <c>x</c> and the typed <c>/queue clear</c>, with no chord. Its DC1 still counts as no character.
     /// </summary>
@@ -265,6 +268,7 @@ public static class Keys
             (ConsoleKey.M, '\0' or '\r') => "/memory",
             (ConsoleKey.D, '\0' or '\x04') => "/mcp",
             (ConsoleKey.E, '\0' or '\x05') => App.SlashCommands.SessionsWord,   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
+            (ConsoleKey.F, '\0' or '\x06') => Favorites.FavoritesCommand.Word,   // 2026-12-18, the user's ask
             (ConsoleKey.H, '\0' or '\x08') => "/theme",   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
             (ConsoleKey.U, '\0' or '\x15') => "/comfy view",
             (ConsoleKey.V, '\0' or '\x16') => "/camera live",

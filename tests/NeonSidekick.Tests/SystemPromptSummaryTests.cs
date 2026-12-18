@@ -987,6 +987,13 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Contains(Assistant.ObsidianRule, SystemPromptSummary.PromptSections(on)[1].Body);
         Assert.DoesNotContain(Assistant.ObsidianRule, SystemPromptSummary.PromptSections(on with { ObsidianTools = 0 })[1].Body);
         Assert.Equal(Assistant.SystemPrompt(false, [], skills: [], obsidian: true), SystemPromptSummary.SystemPrompt(on));
+
+        // The vault's README.md (2026-12-18): its sentence as the real prompt has it, gone with vault_read switched off or no vault tool offered.
+        var readme = on with { ObsidianReadme = true };
+        Assert.Equal(Assistant.SystemPrompt(false, [], skills: [], obsidian: true, obsidianReadme: true), SystemPromptSummary.SystemPrompt(readme));
+        Assert.Contains(Assistant.ObsidianReadmeRule, SystemPromptSummary.PromptSections(readme)[1].Body);
+        Assert.False((readme with { DisabledTools = new HashSet<string> { VaultReadTool.ToolName } }).VaultReadme);
+        Assert.False((readme with { ObsidianTools = 0 }).VaultReadme);
     }
 
     /// <summary>The SQL rule (2026-09-23), the Obsidian shape: it rides while any SQL tool is offered; no heading of its own since 2026-09-26.</summary>

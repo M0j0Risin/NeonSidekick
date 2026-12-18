@@ -40,6 +40,24 @@ public sealed class ObsidianToolsTests : IDisposable
 
     private T Tool<T>() where T : AIFunction => _tools.OfType<T>().Single();
 
+    /// <summary>The vault's README.md (2026-12-18): the root's own alone, and vault_read of that name returns it though a subfolder has one too.</summary>
+    [Fact]
+    public async Task HasReadme_IsTheRootsOwn_AndVaultReadFindsIt()
+    {
+        Assert.False(ObsidianVault.HasReadme(null));
+        Assert.False(ObsidianVault.HasReadme("  "));
+        Assert.False(ObsidianVault.HasReadme(Path.Combine(_dir, "nowhere")));
+        Directory.CreateDirectory(Path.Combine(_root, "Projects"));
+        File.WriteAllText(Path.Combine(_root, "Projects", ObsidianVault.ReadmeName), "The project's own.");
+        Assert.False(ObsidianVault.HasReadme(_root));
+
+        File.WriteAllText(Path.Combine(_root, ObsidianVault.ReadmeName), "The vault's rules.");
+        Assert.True(ObsidianVault.HasReadme(_root));
+        string read = await Invoke<VaultReadTool>(("note", ObsidianVault.ReadmeName));
+        Assert.Contains("The vault's rules.", read, StringComparison.Ordinal);
+        Assert.DoesNotContain("The project's own.", read, StringComparison.Ordinal);
+    }
+
     private static AIFunctionArguments Args(params (string Name, object? Value)[] pairs) => new(pairs.ToDictionary(p => p.Name, p => p.Value));
 
     private static JsonElement Json(string raw)

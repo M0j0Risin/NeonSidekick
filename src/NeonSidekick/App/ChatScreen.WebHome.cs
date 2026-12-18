@@ -327,7 +327,7 @@ internal sealed partial class ChatScreen
 
     // ── Acting ──────────────────────────────────────────────────────────────
 
-    /// <summary>The refusal every action gets while <i>Web UI › Home controls</i> is off.</summary>
+    /// <summary>The refusal every action gets while <i>Web UI › Home</i> is off.</summary>
     private static readonly WebReply HomeControlsOff = new(WebOutcome.Forbidden, WebUiText.HomeControlsOff);
 
     /// <summary>

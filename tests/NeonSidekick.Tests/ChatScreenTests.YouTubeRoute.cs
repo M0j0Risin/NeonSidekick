@@ -19,7 +19,7 @@ public partial class ChatScreenTests
 
     private static string PageOf(char c) => new(c, 22);
 
-    // youTubeTab: Web UI › Video controls (2026-10-16), on with the Web UI unless a test says otherwise.
+    // youTubeTab: Web UI › Video (2026-10-16), on with the Web UI unless a test says otherwise.
     private void YouTubeRouteFixture(string target, bool webUi = false, bool? youTubeTab = null)
     {
         YouTubeFixture(key: false);
@@ -136,7 +136,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// <i>Web UI › Video controls</i> off (2026-10-16, the user's ask): there is no tab, and <c>webui-window</c> plays in the video window,
+    /// <i>Web UI › Video</i> off (2026-10-16, the user's ask): there is no tab, and <c>webui-window</c> plays in the video window,
     /// saying why; the model's description names the window.
     /// </summary>
     [Fact]

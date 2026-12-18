@@ -48,6 +48,19 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
+## The ideas batch of 2026-12-18 (on ideas-batch-2026-12-18)
+
+Built on Windows, unproven on the Mac. What differs there: the keys a terminal sends, the port's error, and the glyphs' widths.
+- [ ] Passes on the Mac (in the suite run): `KeysTests`, `VtInputParserTests`, `StarterVaultTests`, `WebUiTests.APort*` and
+  `ARefusedPort_SaysAccessDenied_TheRangesOnWindowsOnly`, and the Unix twins of the toolbar click tests.
+- [ ] Ctrl+Option+F opens `/favorites` in Terminal.app and in iTerm2 (Option as Meta), at the idle line and over a reply; again closes it.
+- [ ] `/settings` › Client › Web UI: Option+W opens the `/webui` pane, and Esc there comes back to the same row.
+- [ ] Two copies of the app with the Web UI on and the same port: the second says another NeonSidekick is already serving it, once, as a
+  plain notice, and its `/webui` pane says the same. With `python3 -m http.server 8765` on the port instead: in use by another program.
+- [ ] The `/webui` pane's buttons read `● enabled │ ⌂ local │ ↺ reset │ ⧉  copy` with nothing overlapping, and a click on each glyph works.
+- [ ] A double-click on each bar's blank space opens that bar's own page, and Esc there shows the Layout tab on its row.
+- [ ] `/vault init` on a folder Obsidian has opened: View, then Write, makes the README, the templates, and the two folders.
+
 ## Browser window: the title and visit after the review of 2026-12-18 (324ceb36, on shell-sandboxing)
 
 Built on Windows, unproven on the Mac: the review of d3573769 found the load-end title read could lose a visit and let the last page's

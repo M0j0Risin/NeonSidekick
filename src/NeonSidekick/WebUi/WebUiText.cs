@@ -17,10 +17,39 @@ public static class WebUiText
     /// <summary>The server stopped. Pinned.</summary>
     public const string StoppedNotice = "(" + Glyph + "Web UI stopped)";
 
-    /// <summary>It could not listen: the port is taken or Windows reserves it. Pinned.</summary>
-    public static string PortFailedError(int port, string reason) =>
-        "Web UI: port " + port.ToString(CultureInfo.InvariantCulture) + " could not be opened (" + reason.TrimEnd('.') + "). Another program may use it, or Windows reserves it "
-        + "(netsh int ipv4 show excludedportrange protocol=tcp lists the reserved ranges); pick another in /settings › Client › Web UI.";
+    /// <summary>
+    /// It could not listen, said for the cause found (2026-12-18, the user's report; one long guess until then): another copy of the app (a plain
+    /// notice), another program, a refusal (with Windows' reserved ranges only on Windows), or <paramref name="reason"/> as given. Pinned.
+    /// </summary>
+    public static string PortFailed(int port, WebUiPortProblem problem, string reason, bool windows)
+    {
+        string number = port.ToString(CultureInfo.InvariantCulture);
+        return problem switch
+        {
+            WebUiPortProblem.AnotherCopy => "(" + Glyph + "Web UI not started here: another NeonSidekick is already serving it on port " + number
+                + ". To run both, give this profile another port in /settings › Client › Web UI.)",
+            WebUiPortProblem.InUse => "Web UI: port " + number + " is in use by another program; " + PickAnotherPort,
+            WebUiPortProblem.Denied => "Web UI: port " + number + " could not be opened: access denied"
+                + (windows ? ". Windows may reserve it (netsh int ipv4 show excludedportrange protocol=tcp lists the reserved ranges); " : "; ") + PickAnotherPort,
+            _ => "Web UI: port " + number + " could not be opened (" + reason.TrimEnd('.') + "); " + PickAnotherPort,
+        };
+    }
+
+    private const string PickAnotherPort = "pick another in /settings › Client › Web UI.";
+
+    /// <summary>Why it isn't serving, short, for the pane's status line and <c>/webui browser</c> (2026-12-18); null while no start failed. Pinned.</summary>
+    public static string? NotServingWhy(int port, WebUiPortProblem problem)
+    {
+        string number = port.ToString(CultureInfo.InvariantCulture);
+        return problem switch
+        {
+            WebUiPortProblem.AnotherCopy => "another NeonSidekick has port " + number,
+            WebUiPortProblem.InUse => "another program has port " + number,
+            WebUiPortProblem.Denied => "port " + number + " could not be opened: access denied",
+            WebUiPortProblem.Other => "port " + number + " could not be opened",
+            _ => null,
+        };
+    }
 
     /// <summary>A new token was made (none was saved, or this machine cannot read the saved one): browsers sign in again. Pinned.</summary>
     public const string TokenMintedNotice = "(" + Glyph + "a new Web UI sign-in token was made: open /webui's link again in each browser)";
@@ -66,8 +95,10 @@ public static class WebUiText
     /// <summary><c>/webui browser</c> with the Web UI off.</summary>
     public const string BrowserWebUiOff = "The Web UI is off: /webui on starts it.";
 
-    /// <summary><c>/webui browser</c> while the server isn't serving (a port refused, still starting).</summary>
-    public static string BrowserNotServing(int port) => "The Web UI isn't serving on port " + port.ToString(System.Globalization.CultureInfo.InvariantCulture) + " yet.";
+    /// <summary><c>/webui browser</c> while the server isn't serving: why, when its start failed (2026-12-18), else it is still starting.</summary>
+    public static string BrowserNotServing(int port, WebUiPortProblem problem = WebUiPortProblem.None) => NotServingWhy(port, problem) is { } why
+        ? "The Web UI isn't serving: " + why + "."
+        : "The Web UI isn't serving on port " + port.ToString(System.Globalization.CultureInfo.InvariantCulture) + " yet.";
 
     /// <summary>The Web UI not opened on this PC (the shell refused the open): the system's words, never the link or the token.</summary>
     public static string BrowserOpenFailed(string detail) => "Could not open the Web UI on this PC: " + detail;
@@ -86,7 +117,7 @@ public static class WebUiText
 
     public const string CopyWord = "copy link";
 
-    public const string CopyButton = "copy";
+    public const string CopyButton = "⧉  copy";   // the glyphs 2026-12-18, the user's ask: bare words read as more address tabs; two blanks, the glyph draws wide (as /hf's)
 
     /// <summary>The pane's hint under the link: a double-click on it, or on the QR code (2026-10-20), opens it here.</summary>
     public const string LinkOpenHint = "Double-click the link or the QR code to open it on this PC; c copies it.";
@@ -247,12 +278,13 @@ public static class WebUiText
     /// <summary>
     /// The pane's first lines: on or off, the port, the reach. Under <c>local</c> with an HTTPS address the reach says so (2026-10-31: the tab
     /// beside it reaches the tailnet); <paramref name="serveHint"/> (<see cref="WebUiHttpsState.ServeHint"/>) ends them, a line per <c>\n</c>.
+    /// <paramref name="problem"/> is why a start failed (2026-12-18).
     /// </summary>
-    public static IReadOnlyList<string> StatusLines(bool on, bool serving, int port, WebUiAudience audience, WebUiHttps? https = null, string? serveHint = null)
+    public static IReadOnlyList<string> StatusLines(bool on, bool serving, int port, WebUiAudience audience, WebUiHttps? https = null, string? serveHint = null, WebUiPortProblem problem = WebUiPortProblem.None)
     {
         var lines = new List<string>
         {
-            "Web UI: " + (on ? serving ? "on" : "on, not serving (see the notice above)" : "off (/webui on, or /settings › Client › Web UI)"),
+            "Web UI: " + (on ? serving ? "on" : "on, not serving" + (NotServingWhy(port, problem) is { } why ? ": " + why : " yet") : "off (/webui on, or /settings › Client › Web UI)"),
             "Port: " + port.ToString(CultureInfo.InvariantCulture),
             "Reach: " + WebUiReach.Name(audience) + " — " + WebUiReach.Describe(WebUiReach.Name(audience))
                 + (audience == WebUiAudience.Local && https is not null ? LocalPlusHttps : ""),
@@ -423,8 +455,8 @@ public static class WebUiText
     /// <summary>What the pane's hint calls the on/off button: <c>e = on/off</c>. Pinned.</summary>
     public const string EnabledWord = "on/off";
 
-    /// <summary>The on/off button on <c>/webui</c>'s strip, first after the label: what <i>Web UI</i> is now, <c>enabled</c> or <c>disabled</c>. Pinned.</summary>
-    public static string EnabledButton(bool on) => on ? "enabled" : "disabled";
+    /// <summary>The on/off button on <c>/webui</c>'s strip, first after the label: what <i>Web UI</i> is now, <c>● enabled</c> or <c>○ disabled</c> (the glyphs of <c>/process</c>' running and ended, 2026-12-18). Pinned.</summary>
+    public static string EnabledButton(bool on) => on ? "● enabled" : "○ disabled";
 
     /// <summary>The reach button's key on <c>/webui</c>'s pane (2026-10-14, the user's ask): l, the button reading lan or local.</summary>
     public const char ReachKey = 'l';
@@ -439,10 +471,10 @@ public static class WebUiText
     public const string ResetWord = "new token";
 
     /// <summary>The reset button on <c>/webui</c>'s strip, after the reach: a new sign-in token, after a yes. Pinned.</summary>
-    public const string ResetButton = "reset";
+    public const string ResetButton = "↺ reset";   // the glyph 2026-12-18, as "↺ restore defaults"
 
-    /// <summary>The reach button on <c>/webui</c>'s strip, after the on/off one: <i>Web UI › Reach</i> now, <c>lan</c> or <c>local</c>. Pinned.</summary>
-    public static string ReachButton(WebUiAudience audience) => WebUiReach.Name(audience);
+    /// <summary>The reach button on <c>/webui</c>'s strip, after the on/off one: <i>Web UI › Reach</i> now, <c>⇄ lan</c> or <c>⌂ local</c> (the glyphs 2026-12-18, the user's ask). Pinned.</summary>
+    public static string ReachButton(WebUiAudience audience) => (audience == WebUiAudience.Local ? "⌂ " : "⇄ ") + WebUiReach.Name(audience);
 
     /// <summary>An address's tab title: the host the link names.</summary>
     public static string LinkTabTitle(string link) => Uri.TryCreate(link, UriKind.Absolute, out var uri) ? uri.Host : link;
@@ -455,20 +487,20 @@ public static class WebUiText
     /// <summary>An API call without the cookie.</summary>
     public const string SignInNeeded = "Sign in first: open the link /webui shows in the app.";
 
-    /// <summary>An API of the Chat tab while <i>Web UI › Chat controls</i> is off (later on 2026-10-15); the page goes to <c>/</c>.</summary>
-    public const string ChatTabOff = "The Chat tab is off: Web UI › Chat controls in /settings › Client › Web UI turns it on.";
+    /// <summary>An API of the Chat tab while <i>Web UI › Chat</i> is off (later on 2026-10-15); the page goes to <c>/</c>.</summary>
+    public const string ChatTabOff = "The Chat tab is off: Web UI › Chat in /settings › Client › Web UI turns it on.";
 
-    /// <summary>An API of the Home tab while <i>Web UI › Home controls</i> is off (later on 2026-10-15).</summary>
-    public const string HomeTabOff = "The Home tab is off: Web UI › Home controls in /settings › Client › Web UI turns it on.";
+    /// <summary>An API of the Home tab while <i>Web UI › Home</i> is off (later on 2026-10-15).</summary>
+    public const string HomeTabOff = "The Home tab is off: Web UI › Home in /settings › Client › Web UI turns it on.";
 
-    /// <summary>An API of the Shopping tab while <i>Web UI › Shopping controls</i> is off (later on 2026-10-15); bare <c>/shopping</c> from the page too.</summary>
-    public const string ShoppingTabOff = "The Shopping tab is off: Web UI › Shopping controls in /settings › Client › Web UI turns it on.";
+    /// <summary>An API of the Shopping tab while <i>Web UI › Shopping</i> is off (later on 2026-10-15); bare <c>/shopping</c> from the page too.</summary>
+    public const string ShoppingTabOff = "The Shopping tab is off: Web UI › Shopping in /settings › Client › Web UI turns it on.";
 
     /// <summary>
-    /// An API of the Video tab while the tab is off (2026-10-16; <i>Web UI › Video controls</i> since later that day, <i>YouTube open links
+    /// An API of the Video tab while the tab is off (2026-10-16; <i>Web UI › Video</i> since later that day, <i>YouTube open links
     /// in</i> <c>webui-window</c> until then), and <c>/youtube list</c> typed in Chat then.
     /// </summary>
-    public const string YouTubeTabOff = "The Video tab is off: Web UI › Video controls in /settings › Client › Web UI turns it on.";
+    public const string YouTubeTabOff = "The Video tab is off: Web UI › Video in /settings › Client › Web UI turns it on.";
 
     /// <summary>The sentence for a tab that is off; each tab named (2026-10-16: a newcomer never reads another tab's).</summary>
     public static string TabOff(WebTab tab) => tab switch
@@ -1207,8 +1239,8 @@ public static class WebUiText
     /// <summary>Over the last picture while the window isn't drawing.</summary>
     public const string BotCheckStalled = "The window isn't drawing right now (is the PC asleep?). Give up, or wait and it may come back.";
 
-    /// <summary>A bot check card's input or picture refused with Web UI › Bot check control off.</summary>
-    public const string BotCheckControlOff = "Web UI › Bot check control is off: the page can't see or drive the Browser window.";
+    /// <summary>A bot check card's input or picture refused with Web UI › Bot check off.</summary>
+    public const string BotCheckControlOff = "Web UI › Bot check is off: the page can't see or drive the Browser window.";
 
     /// <summary>A picture or input for a check that is over, or never was.</summary>
     public const string BotCheckGone = "That bot check is over.";
@@ -1331,7 +1363,7 @@ public static class WebUiText
     // ── The Home tab (2026-10-15) ─────────────────────────────────────────────
 
     /// <summary>
-    /// Every Home action while <i>Web UI › Home controls</i> is off: a page from before the switch (later on 2026-10-15, the tab itself goes with the
+    /// Every Home action while <i>Web UI › Home</i> is off: a page from before the switch (later on 2026-10-15, the tab itself goes with the
     /// setting, so the host answers its 404 first; this is the backstop's 403).
     /// </summary>
     public const string HomeControlsOff = HomeTabOff;
@@ -1663,7 +1695,7 @@ public static class WebUiText
     // ── Voice (2026-11-13, the webui-voice plan) ──────────────────────────────
 
     /// <summary>The fix a voice failure names when only the Web UI wants voice: <c>/tts on</c> and <c>/stt on</c> would switch the PC's on too. Pinned.</summary>
-    public const string VoiceRetryFix = "turn Web UI › Voice controls off and on at the PC to try again";
+    public const string VoiceRetryFix = "turn Web UI › Voice off and on at the PC to try again";
 
     /// <summary>A page started listening, flashed on the PC's hint row like any page action.</summary>
     public const string ListeningFlash = Glyph + "listening on the Web UI";
@@ -1677,8 +1709,8 @@ public static class WebUiText
     /// <summary>A page's 🎤 while the PC or another page listens. Pinned.</summary>
     public const string VoiceBusy = "The PC or another page is listening; try again when it's done.";
 
-    /// <summary>A voice post with <i>Web UI › Voice controls</i> off, or the Chat tab off. Pinned.</summary>
-    public const string VoiceOff = "Voice is off at the PC (/settings › Client › Web UI › Voice controls).";
+    /// <summary>A voice post with <i>Web UI › Voice</i> off, or the Chat tab off. Pinned.</summary>
+    public const string VoiceOff = "Voice is off at the PC (/settings › Client › Web UI › Voice).";
 
     /// <summary>The voice models load at the PC (a connect running). Pinned.</summary>
     public const string VoiceGettingReady = "The PC is getting voice ready; try again in a moment.";

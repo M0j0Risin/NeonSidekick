@@ -37,6 +37,7 @@ public class ConsistencyPassTests
     public static TheoryData<string> Hints() =>
     [
         MemoryMenu.Keys, MemoryMenu.SwitchKeys, MemoryMenu.EmptySwitchKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, QueueMenu.EmptyKeysWithClear, RewindText.Keys,
+        SettingsMenu.SettingsTabKeys, SettingsMenu.WebUiTabKeys, ProfileText.AddProfileNameKeys,   // the Web UI tab's Alt+W and the add row's name step (2026-12-18)
         SettingsMenu.SwitchKeys, SettingsMenu.ToggleKeys, SettingsMenu.DefaultToggleKeys, SettingsMenu.ToolbarToggleKeys, SettingsMenu.PerfBarToggleKeys,
         SettingsMenu.AllowedCommandsKeys, SettingsMenu.AllowedCommandsPaneKeys, SettingsMenu.AllowedCommandsEmptyKeys, SettingsMenu.OfferedToggleKeys,
         SettingsMenu.WebToggleKeys, SettingsMenu.WebToggleOpenKeys, SettingsMenu.CameraToggleKeys, SettingsMenu.ChangedKeys, SettingsMenu.ProfileKeys,

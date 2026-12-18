@@ -370,7 +370,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The pane's buttons (2026-10-14, the user's ask: <c>📱 Web UI │ enabled │ lan │ reset │ …</c>): l switches local to lan, saves it, restarts
+    /// The pane's buttons (2026-10-14, the user's ask: <c>📱 Web UI │ ● enabled │ ⇄ lan │ ↺ reset │ …</c>): l switches local to lan, saves it, restarts
     /// the server on it and opens the pane again, its button reading lan.
     /// </summary>
     [Fact]
@@ -393,14 +393,82 @@ public partial class ChatScreenTests
 
         Assert.Equal("lan", _settings.Current.WebUiReach);
         Assert.Equal(WebUiAudience.LocalAreaNetwork, made[^1].Started!.Audience);
-        string before = WebUiText.PaneTitle + " │ enabled │ local │ reset ";   // one address (localhost): a pane of one tab shows no title
-        string after = " │ enabled │ lan │ reset ";   // after the address tabs when the LAN lists more than one (2026-12-06: the tabs first)
+        string before = WebUiText.PaneTitle + " │ ● enabled │ ⌂ local │ ↺ reset ";   // one address (localhost): a pane of one tab shows no title
+        string after = " │ ● enabled │ ⇄ lan │ ↺ reset ";   // after the address tabs when the LAN lists more than one (2026-12-06: the tabs first)
         Assert.Contains(before, output);
         Assert.Contains(after, output);
         Assert.True(output.IndexOf(before, StringComparison.Ordinal) < output.IndexOf(after, StringComparison.Ordinal), output);
         Assert.Contains(InfoPane.ButtonsHint([('e', "on/off"), ('l', "lan/local"), ('r', "new token"), ('c', "copy link")], tabs: false), output);   // copy later on 2026-10-15
-        Assert.Equal("lan", WebUiText.ReachButton(WebUiAudience.LocalAreaNetwork));
-        Assert.Equal("local", WebUiText.ReachButton(WebUiAudience.Local));
+        Assert.Equal("⇄ lan", WebUiText.ReachButton(WebUiAudience.LocalAreaNetwork));
+        Assert.Equal("⌂ local", WebUiText.ReachButton(WebUiAudience.Local));
+    }
+
+    /// <summary>
+    /// Alt+W on Settings › Client › Web UI (2026-12-18, the user's ask): <i>Web UI</i> just turned on there, the pane over it shows the server up and
+    /// its link, its reach button switches the reach, and Esc comes back to the tab with both values read again. Over a reply too, which runs on.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AltW_OnTheWebUiTab_ShowsLiveLinks_AndComesBackWithTheReachChanged(bool underAReply)
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.WebUi = underAReply; d.WebUiReach = "local"; });
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+        var made = new List<RecordingHost>();
+        _webUiHost = _ => { var host = new RecordingHost(); made.Add(host); return host; };
+        void OnThePane(ScriptedInput i)
+        {
+            i.Push(Keys.Right, Keys.Right, Keys.Right);   // Chat, Model, Sessions, Web UI
+            if (!underAReply)
+            {
+                i.Push(Keys.Char(' '));   // its first row flipped on: refused while a reply runs, so on from the start there
+            }
+
+            i.Push(Keys.Alt(SettingsMenu.WebUiPaneKey), Keys.Alt(WebUiText.ReachKey), Keys.Escape, Keys.Escape);
+        }
+
+        ScriptedInput input;
+        if (underAReply)
+        {
+            input = Scripted();
+            MidTurnFixture(i =>
+            {
+                if (i == 0)
+                {
+                    PushLine(input, "/settings");
+                }
+                else if (i == 1)
+                {
+                    OnThePane(input);   // the pane has the keys by now
+                }
+            });
+            _console.Profile.Width = 160;
+        }
+        else
+        {
+            input = WhenIdle(i => { PushLine(i, "/settings"); OnThePane(i); }, i => PushLine(i, "/exit"));
+        }
+
+        string output = await RunAsync(input);
+
+        Assert.True(_settings.Current.WebUi, output);
+        Assert.Equal("lan", _settings.Current.WebUiReach);
+        Assert.NotEmpty(made);
+        Assert.Contains(SettingsMenu.WebUiTabKeys, output);
+        int pane = output.IndexOf(" │ ● enabled │ ⌂ local │ ↺ reset ", StringComparison.Ordinal);   // after the reconcile: on, not "off"
+        Assert.True(pane >= 0, output);
+        Assert.Contains("http://localhost:", output[pane..], StringComparison.Ordinal);
+        int back = output.LastIndexOf("\n▸ Web UI ", StringComparison.Ordinal);   // the row it left from
+        Assert.True(back > output.LastIndexOf(" │ ⇄ lan │ ", StringComparison.Ordinal), output);
+        Assert.Matches(new System.Text.RegularExpressions.Regex(@"\n  Reach +lan"), output[back..]);
+        if (underAReply)
+        {
+            Assert.Contains("three.", output);   // whole, the reach's own notice between its parts
+            Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
+            Assert.Single(_chat.Requests);
+        }
     }
 
     /// <summary>The on/off button (2026-10-14, the user's ask): e turns a disabled Web UI on, starts the server and opens the pane on its address; again turns it off.</summary>
@@ -426,14 +494,14 @@ public partial class ChatScreenTests
         var host = Assert.Single(made);
         Assert.Equal(WebUiAudience.Local, host.Started!.Audience);
         Assert.True(host.Stopped);
-        string off = WebUiText.PaneTitle + " │ disabled │ local │ reset ";
-        string on = WebUiText.PaneTitle + " │ enabled │ local │ reset ";
+        string off = WebUiText.PaneTitle + " │ ○ disabled │ ⌂ local │ ↺ reset ";
+        string on = WebUiText.PaneTitle + " │ ● enabled │ ⌂ local │ ↺ reset ";
         Assert.Contains(off, output);
         Assert.Contains(on, output);
         Assert.True(output.IndexOf(off, StringComparison.Ordinal) < output.IndexOf(on, StringComparison.Ordinal), output);
         Assert.True(output.IndexOf(on, StringComparison.Ordinal) < output.LastIndexOf(off, StringComparison.Ordinal), output);
-        Assert.Equal("enabled", WebUiText.EnabledButton(true));
-        Assert.Equal("disabled", WebUiText.EnabledButton(false));
+        Assert.Equal("● enabled", WebUiText.EnabledButton(true));
+        Assert.Equal("○ disabled", WebUiText.EnabledButton(false));
     }
 
     /// <summary>The reset button (later on 2026-10-14, the user's ask): r asks first; a yes makes a new token and restarts the server on it, a no keeps both.</summary>

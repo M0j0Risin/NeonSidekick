@@ -689,7 +689,8 @@ internal sealed partial class ChatScreen
     /// A message typed on the PC, held, or sent from the page since the gap review began or resumed (2026-11-17, the gap-audit-reliability
     /// plan: the review read only an automatic queue's count, so a held line or the page's never paused it).
     /// </summary>
-    private bool GapUserSpoke() => LinesNow() != _gapBaseline;
+    /// <remarks>Or <c>/loop kill</c> landed between its turns (2026-12-18, <see cref="_gapKilled"/>).</remarks>
+    private bool GapUserSpoke() => LinesNow() != _gapBaseline || _gapKilled;
 
     /// <summary>The line's pictures, less those the model cannot see (said): a picture it cannot see would stop the pass before it began.</summary>
     private IReadOnlyList<ImageAttachment> AuditPictures(IReadOnlyList<ImageAttachment> images)

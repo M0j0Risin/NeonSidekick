@@ -1641,8 +1641,8 @@ public class InputLineTests : IDisposable
     }
 
     /// <summary>
-    /// The performance bar (2026-09-29, the user's ask): two clicks anywhere on it end the read as the toolbar's blanks —
-    /// the screen's /settings — with the toolbar over it or without one; a click on the blanks then one on the bar pairs.
+    /// The performance bar (2026-09-29, the user's ask): two clicks anywhere on it end the read as the toolbar's blanks do,
+    /// with the toolbar over it or without one: the screen's own page for the bar, so a click on the blanks then one on the bar is no pair (2026-12-18).
     /// </summary>
     [Fact]
     public async Task OnThePane_ADoubleClickOnThePerfBar_EndsTheRead_AsTheToolbarsBlanks()
@@ -1667,14 +1667,16 @@ public class InputLineTests : IDisposable
         Assert.Equal(ScreenPane.PerfBarHit, tool.Hit);
         Assert.Equal("a draft", tool.Draft);
 
-        // The blanks, then the bar: one part.
+        // The toolbar's blanks, then the bar: two parts since 2026-12-18 (each opens its own page), so the bar's second click is the pair.
         scripted.PushClick(20, 103);
         scripted.PushClick(2, 104);
+        scripted.PushClick(2, 104);
         tool = Assert.IsType<InputResult.ToolbarRow>(await line.ReadAsync(initialText: "a draft"));
-        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Row, "", -1), tool.Hit);
+        Assert.Equal(ScreenPane.PerfBarHit, tool.Hit);
 
         // No toolbar: the bar under the hint row, at 103.
         pane.Toolbar = static () => null;
+        time.Advance(ScreenPane.Tick);   // drawn without it: the blanks and the bar were one part until 2026-12-18, so the row didn't matter
         scripted.PushClick(5, 103);
         scripted.PushClick(5, 103);
         tool = Assert.IsType<InputResult.ToolbarRow>(await line.ReadAsync(initialText: "a draft"));

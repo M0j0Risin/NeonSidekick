@@ -3,8 +3,8 @@ namespace NeonSidekick.Diagnostics;
 /// <summary>
 /// The two process-wide switches of a private conversation (2026-11-25, the private-conversations plan), beside <see cref="DiagnosticLog"/> since the
 /// writers that read them are static and run on any thread. <see cref="HideLog"/>: the <c>--log</c> file and <c>crash.log</c> show
-/// <see cref="Placeholder"/> for what is said (<c>Private log text</c> <c>hide</c>), set at entry and cleared once the ended conversation's jobs have
-/// stopped. <see cref="Active"/>: a private conversation is on, whatever that setting says — the clipboard writers mark their copies by it, on Windows and the Mac. Both off
+/// <see cref="Placeholder"/> for what is said, set at every entry (the setting <c>Private log text</c>, which could keep it, was retired on 2026-12-18) and cleared once the
+/// ended conversation's jobs have stopped, so their last lines stay hidden too. <see cref="Active"/>: a private conversation is on now — the clipboard writers mark their copies by it, on Windows and the Mac. Both off
 /// in the tests' <c>ModuleInit</c>, and put back by a scope after a test that goes private (the suite is one process).
 /// </summary>
 public static class PrivateMode

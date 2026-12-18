@@ -177,6 +177,8 @@ internal sealed partial class ChatScreen
             HistoryClear = WebClearHistory,
             // The status row's 🧠 (2026-10-17): the reflection canceled from the page, as Ctrl+L does.
             LearnCancel = WebCancelLearn,
+            // /loop end and /loop kill from the page (2026-12-18), done on the request's thread, never queued.
+            LoopWordNow = WebLoopWord,
             // The status row's ⏭️ (2026-11-12): ESC's step in a botchat, pressed through the watcher.
             BotSkip = WebSkip,
             // Its 👥 (2026-11-14): the last botchat carried on, as Ctrl+Alt+B does, its line run as a chord.
@@ -824,8 +826,8 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The Web UI's tabs on now (later on 2026-10-15, the user's call: a tab exists only while its controls are on): <i>Web UI › Chat controls</i>,
-    /// <i>home controls</i>, <i>shopping controls</i>, and (2026-10-16) <i>Web UI › Video controls</i> where there is a web player, whatever
+    /// The Web UI's tabs on now (later on 2026-10-15, the user's call: a tab exists only while its controls are on): <i>Web UI › Chat</i>,
+    /// <i>Home</i>, <i>Shopping</i>, and (2026-10-16) <i>Web UI › Video</i> where there is a web player, whatever
     /// <i>YouTube › Open links in</i> says. Any thread.
     /// </summary>
     private WebTabs WebTabsNow()
@@ -837,7 +839,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The Video tab's chores on the session's 1-second tick (2026-10-16): a request held too long dropped, and the tab's video stopped
-    /// (its place saved) once the tab is off (<i>Web UI › Video controls</i> off, or the Web UI not serving). Not on <i>YouTube › Open links in</i>
+    /// (its place saved) once the tab is off (<i>Web UI › Video</i> off, or the Web UI not serving). Not on <i>YouTube › Open links in</i>
     /// alone: the tab plays its saved list under <c>youtube-window</c> too, and a play in the video window closes the tab's through the router's
     /// switch. A playing PC window is left alone the other way round, until the next play.
     /// </summary>
@@ -928,6 +930,15 @@ internal sealed partial class ChatScreen
             _speech.Stop();
         });
         return WebReply.Ok;
+    }
+
+    /// <summary><c>/loop end</c> or <c>/loop kill</c> from the page (2026-12-18, a Kestrel thread): what it says goes through the session's notices.</summary>
+    private void WebLoopWord(LoopWord word)
+    {
+        if (LoopWordNow(word) is { } notice)
+        {
+            _webUi.Notice(notice);
+        }
     }
 
     /// <summary>
@@ -1262,7 +1273,7 @@ internal sealed partial class ChatScreen
     /// link (its tab's <c>http://host:port</c> or <c>https://host[:port]</c>). <i>Web › Browser open</i> <c>browser-window</c> (and not <paramref name="external"/>) opens
     /// the app's Browser window with the usual sign-in link, or a one-time link under <i>Web › Browser privacy</i> <c>keep-history</c>, whose kept
     /// history would hold the token; a window that can't take it now, and <c>default-browser</c>, go to the default browser, signed in as
-    /// <i>Web UI › Sign in mode</i> says. The notice and the log name where, never the link; the window hands none of its cookies over.
+    /// <i>Web UI › Sign-in mode</i> says. The notice and the log name where, never the link; the window hands none of its cookies over.
     /// </summary>
     private async Task OpenWebUiHereAsync(string? baseAddress, bool external, INoticeSink sink)
     {
@@ -1287,7 +1298,7 @@ internal sealed partial class ChatScreen
 
         if (!_webUiController.Serving)
         {
-            sink.Error(WebUiText.BrowserNotServing(effective.WebUiPort));
+            sink.Error(WebUiText.BrowserNotServing(effective.WebUiPort, _webUiController.Problem));
             return;
         }
 
@@ -1375,6 +1386,30 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// <c>/webui</c>'s pane over <c>/settings</c> › Client › Web UI (2026-12-18, the user's ask: Alt+W there), at the idle line or over a reply. The
+    /// server is first brought in step with what the tab just changed, as closing the settings does (<see cref="ReconcileWebUi"/>: a <i>Web UI</i> turned
+    /// off ends the pages' voice too), so the links are live and not "off"; one that takes longer than <see cref="BrowserServerWait"/> shows as it stands.
+    /// Its lines go through the flow sink, which finds the right task; the settings are drawn again under it when it closes.
+    /// </summary>
+    private async Task ShowWebUiOverSettingsAsync(CancellationToken cancellationToken)
+    {
+        ReconcileWebUi();
+        if (_webUiReconciling is { IsCompleted: false } pending)
+        {
+            try
+            {
+                await pending.WaitAsync(BrowserServerWait, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // Still starting: the pane says what is serving now.
+            }
+        }
+
+        await ShowWebUiAsync(_flow, onWatcher: _turnRunning, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// <c>/webui</c>'s pane: on or off, the port, the reach and a tab per address with its QR code and link (the token in them, never in the
     /// transcript but without a pane). Three buttons lead the strip (2026-10-14, the user's ask, <see cref="InfoAction"/>): <c>enabled</c>/<c>disabled</c>
     /// switches <i>Web UI</i>, <c>lan</c>/<c>local</c> <i>Web UI › Reach</i>, and <c>reset</c> makes a new token after a yes (<c>/webui reset</c>);
@@ -1395,7 +1430,7 @@ internal sealed partial class ChatScreen
             var links = WebUiLinksNow(https, audience, fresh: false);
             bool serving = _webUiController.Serving;
             // One set of status lines a pass (2026-11-01, the review's P8-4), for the plain lines and every tab.
-            var statusLines = WebUiText.StatusLines(effective.WebUi, serving, serving ? _webUiController.Port : effective.WebUiPort, audience, https, serveHint);
+            var statusLines = WebUiText.StatusLines(effective.WebUi, serving, serving ? _webUiController.Port : effective.WebUiPort, audience, https, serveHint, _webUiController.Problem);
             var lines = WebUiText.PaneLines(statusLines, serving, audience, links, https);
             if (!_pane.Enabled)
             {

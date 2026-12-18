@@ -295,11 +295,24 @@ public class AssistantTests
     [Fact]
     public void SystemPrompt_ObsidianDelete_FollowsTheVaultRule_OnlyWithIt()
     {
-        Assert.Equal("vault_delete moves a note or attachment into the vault's .trash, where Obsidian can restore it; use it only when the user asks for a deletion.", Assistant.ObsidianDeleteRule);
+        Assert.Equal("vault_delete moves a note or attachment where the vault sends deleted files (the system's bin, or the vault's .trash), where it can be restored; use it only when the user asks for a deletion.", Assistant.ObsidianDeleteRule);
         Assert.Equal(Assistant.DefaultSystemPrompt + " " + Assistant.ObsidianRule + " " + Assistant.ObsidianDeleteRule, Assistant.SystemPrompt(false, null, obsidian: true, obsidianDelete: true));
         Assert.Equal(Assistant.DefaultSystemPrompt, Assistant.SystemPrompt(false, null, obsidianDelete: true));   // no vault rule, no delete sentence
         Assert.Equal(Assistant.DefaultRules(false, true, obsidian: true), Assistant.DefaultRules(false, true, obsidian: true, obsidianDelete: false));
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.PlainTextRule, Assistant.SystemPrompt(false, null, tools: false, obsidian: true, obsidianDelete: true));
+    }
+
+    /// <summary>The vault's README sentence (2026-12-18): last of the vault's, with delete on or off, and never without the vault rule.</summary>
+    [Fact]
+    public void SystemPrompt_ObsidianReadme_EndsTheVaultSentences_OnlyWithThem()
+    {
+        Assert.Equal("The vault has a README.md: before any other vault call, read it with vault_read (note README.md), unless its text is already in this conversation, and keep to the layout, naming and rules it gives for the vault.", Assistant.ObsidianReadmeRule);
+        Assert.Equal(Assistant.DefaultSystemPrompt + " " + Assistant.ObsidianRule + " " + Assistant.ObsidianReadmeRule, Assistant.SystemPrompt(false, null, obsidian: true, obsidianReadme: true));
+        Assert.Equal(Assistant.DefaultSystemPrompt + " " + Assistant.ObsidianRule + " " + Assistant.ObsidianDeleteRule + " " + Assistant.ObsidianReadmeRule,
+            Assistant.SystemPrompt(false, null, obsidian: true, obsidianDelete: true, obsidianReadme: true));
+        Assert.Equal(Assistant.DefaultSystemPrompt, Assistant.SystemPrompt(false, null, obsidianReadme: true));
+        Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.PlainTextRule, Assistant.SystemPrompt(false, null, tools: false, obsidian: true, obsidianReadme: true));
+        Assert.Equal(Assistant.DefaultPersona + "\n\nAnswer in haiku.", Assistant.SystemPrompt(false, null, operatingRules: "Answer in haiku.", obsidian: true, obsidianReadme: true));
     }
 
     /// <summary>The shell rule (2026-09-21): after the git rule, before the ask rule, only with tools, only while the tool is offered; it names the tool, its two arguments, the sandbox as the start, the approval and the finality of a denial.</summary>

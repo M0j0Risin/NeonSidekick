@@ -28,6 +28,16 @@ public static class PaneBars
     /// <summary>Every bar in the default order, top to bottom. Pinned.</summary>
     public static readonly string[] Names = [Hints, Status, Toolbar, Perf, Home];
 
+    /// <summary>The settings row that shows or hides a bar, or picks what is on it (the rows carry the bars' names): the page its open space opens.</summary>
+    public static SettingsField RowOf(string id) => id switch
+    {
+        Hints => SettingsField.HintsBar,
+        Status => SettingsField.StatusBarItems,
+        Toolbar => SettingsField.ToolbarItems,
+        Perf => SettingsField.ShowPerformanceBar,
+        _ => SettingsField.ShowHomeBar,
+    };
+
     /// <summary>A bar's name on the page and in the row's value. Pinned.</summary>
     public static string Title(string id) => id switch
     {

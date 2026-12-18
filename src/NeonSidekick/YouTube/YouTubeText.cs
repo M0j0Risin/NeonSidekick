@@ -575,8 +575,8 @@ public static class YouTubeText
     /// <summary>Why the Web UI can't take a play: it isn't serving (2026-11-13, a whole clause both families' notes share).</summary>
     public const string WebUiNotServing = "the Web UI isn't serving";
 
-    /// <summary>Why the Web UI can't take a play: <i>Web UI › Video controls</i> is off, so there is no tab.</summary>
-    public const string WebUiControlsOff = "Web UI › Video controls is off";
+    /// <summary>Why the Web UI can't take a play: <i>Web UI › Video</i> is off, so there is no tab.</summary>
+    public const string WebUiControlsOff = "Web UI › Video is off";
 
     /// <summary>A play's note when <c>webui-window</c> fell back to the window (2026-11-13: one sentence for both families, its noun theirs).</summary>
     public static string FellBackToWindow(string reason, string noun) => $"{Capitalized(reason)}, so the {noun} plays in the video window instead. ";
@@ -584,7 +584,7 @@ public static class YouTubeText
     /// <summary>The note before a play's answer when <c>webui-window</c> fell back to the window (2026-10-16): the Web UI isn't serving.</summary>
     public static readonly string WebUiOffFellBack = FellBackToWindow(WebUiNotServing, "video");
 
-    /// <summary>The note when <c>webui-window</c> fell back to the window because <i>Web UI › Video controls</i> is off (2026-10-16): there is no tab.</summary>
+    /// <summary>The note when <c>webui-window</c> fell back to the window because <i>Web UI › Video</i> is off (2026-10-16): there is no tab.</summary>
     public static readonly string WebUiControlsOffFellBack = FellBackToWindow(WebUiControlsOff, "video");
 
     /// <summary>The note when <c>browser-window</c> went to the default browser (2026-10-16): the Browser window's reason.</summary>

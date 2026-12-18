@@ -241,6 +241,12 @@ public enum SlashCommand
     /// </summary>
     ProjectInit,
 
+    /// <summary>
+    /// <c>/vault init</c> (2026-12-18, the user's design): the starter README, templates and folders the profile's Obsidian vault lacks, shown on a
+    /// pane and written after a yes; nothing there is changed, and no model is asked. Interactive only; waits for the idle line under a reply.
+    /// </summary>
+    VaultInit,
+
     /// <summary><c>/expand</c>: every folded tool run, code block, diff (2026-10-04), thinking block and command output (2026-12-06) in the transcript unfolded, and the ones to come (2026-09-22, the user's ask: what <c>/tools expand</c> did that morning, as a root word). No argument; Ctrl+O flips the same state.</summary>
     Expand,
 
@@ -639,7 +645,7 @@ public static class SlashCommands
             new("/tts", "toggle speech output"),
             new(Updates.UpdateText.Word, "update the app from its GitHub releases"),
             new("/usage", "context, sessions, database, bench…"),   // database since 2026-12-06, the list cut so it fits 40 cells; sessions since 2026-12-04; the root tabs since 2026-11-28 (Item #19); "context, bench, prompt, tools, skills" earlier that day   // "token usage and what fills the context" until 2026-11-07 (/sys' tabs folded in); "usage, …" dropped for models (2026-11-21) to stay in 40 cells
-            new("/vault", "browse the Obsidian vault"),
+            new("/vault", "browse or set up the Obsidian vault"),
             new("/view", "view images, folders, PDFs or videos"),
             new(Viewer.VideoFileCommand.Word, "play a video file, or control it"),
             new("/webui", "serve the chat to a browser"),
@@ -909,6 +915,7 @@ public static class SlashCommands
         (SlashCommand.Usage, UsageText.SessionsWord, SlashCommand.Session),
         (SlashCommand.Code, Audits.AuditText.SubWord, SlashCommand.CodeAudit),
         (SlashCommand.Code, ProjectInit.ProjectInitText.SubWord, SlashCommand.ProjectInit),
+        (SlashCommand.Vault, Obsidian.ObsidianText.InitSubWord, SlashCommand.VaultInit),   // 2026-12-18
         (SlashCommand.Comfy, ComfyImagineSubWord, SlashCommand.Imagine),
         (SlashCommand.Clear, ClearHistorySubWord, SlashCommand.MsgClear),
         (SlashCommand.Clear, ClearPicturesSubWord, SlashCommand.ImgClear),

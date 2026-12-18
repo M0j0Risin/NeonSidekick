@@ -21,7 +21,7 @@ namespace NeonSidekick.Llm.Tools;
 /// Nothing is read or opened; <c>view_image</c> and <c>read_file</c> look at the result.
 /// <para>
 /// Since 2026-10-13 a refusal that may be a bot check (<see cref="BotCheck.Offers(OpenedDownload)"/>) can be shown to the user in the
-/// Browser window (<see cref="BotCheckSolver"/>, per <c>Web › Browser botcheck window</c>): once they are through it, the window's cookies
+/// Browser window (<see cref="BotCheckSolver"/>, per <c>Web › Browser bot check window</c>): once they are through it, the window's cookies
 /// go to the HTTP client and the download is asked for once more. A site that ties its clearance to the browser's own connection
 /// refuses that too, which the result says.
 /// </para>

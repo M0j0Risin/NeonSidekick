@@ -84,8 +84,9 @@ public partial class ScreenPaneTests
         Assert.Equal(1, pane.HintsRows);
         Assert.EndsWith(Rule(40) + "\n" + Arrows + "\nidle", Output);
         Assert.True(pane.TryHitHint(5, 102, out var hit));
-        Assert.Equal(ScreenPane.HintZone.Row, hit.Zone);   // plain text: /settings, as the Status bar's own
-        Assert.True(pane.TryHitHint(5, 103, out _));        // the Status bar under it
+        Assert.Equal(ScreenPane.HintZone.HintsBar, hit.Zone);   // plain text, a zone of its own since 2026-12-18: its own settings page
+        Assert.True(pane.TryHitHint(5, 103, out hit));        // the Status bar under it
+        Assert.Equal(ScreenPane.HintZone.Row, hit.Zone);
 
         // The hint goes as the draft fills: the row stays, blank, written in place.
         keys = null;

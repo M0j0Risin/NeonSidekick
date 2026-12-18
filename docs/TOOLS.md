@@ -100,9 +100,9 @@ Under *Web tools*.
 
 The app's own browser (macOS 14+ on a Mac), for a bot check the web tools can't pass. Its bar, keys, history and links: [The Browser window](INTERFACE.md#the-browser-window).
 
-* **When:** `web_fetch`, `download_file` and `convert_to_pdf` offer it on a 403 or 503 page, or a check's page; never for a rate limit, an API's JSON or XML refusal, or headless. *Web › Browser botcheck window* says whether it asks first.
+* **When:** `web_fetch`, `download_file` and `convert_to_pdf` offer it on a 403 or 503 page, or a check's page; never for a rate limit, an API's JSON or XML refusal, or headless. *Web › Browser bot check window* says whether it asks first.
 * **Solving:** Esc, *Give up*, closing the window or 5 minutes gives up. Once the check is gone and the page settles, the window closes and the tool goes on with that page.
-* **From the phone:** the Web UI's Chat tab can answer it and, with *Web UI › Bot check control*, drive the window ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)).
+* **From the phone:** the Web UI's Chat tab can answer it and, with *Web UI › Bot check*, drive the window ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)).
 * **Cookies:** the site's cookies go to the web tools for this run. A page that ends on another site is refused, and none of its cookies are read. On a Mac: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac).
 
 #### Driving the Browser window
@@ -597,7 +597,7 @@ A workflow can take up to three pictures.
 Under *YouTube tools*. Videos play where *YouTube › Open links in* says:
 
 * The app's [video window](INTERFACE.md#the-video-window): it needs the WebView2 Runtime on Windows, macOS 14+ on a Mac.
-* The Browser window, the default browser, or the Web UI's [Video tab](INTERFACE.md#the-video-tab) (with *Web UI › Video controls* on).
+* The Browser window, the default browser, or the Web UI's [Video tab](INTERFACE.md#the-video-tab) (with *Web UI › Video* on).
 * The app's players refuse a video YouTube won't let be embedded.
 
 | Tool | Arguments | What it does |
@@ -631,6 +631,8 @@ Under *Obsidian tools*, on the files of the vault *Obsidian › Vault* names (Ob
 | `vault_move` | `note, to` | Renames or moves a note and rewrites every link to it, in properties and canvases too; a move that fails puts the rewritten notes back. |
 | `vault_delete` | `note` | Moves a note or attachment (never a folder) to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says; never for good outside a private conversation's *Private deletes*. Only under *Obsidian › Allow delete (.trash)*. |
 
+* **The vault's own rules:** a `README.md` at the vault's root is read before other vault work, so it can set the layout, naming and rules.
+* **A starter vault:** `/vault init` adds such a README, a daily note and a recipe template, the Obsidian settings that use them, and the `Daily Notes` and `Recipes` folders. Only what is missing is written, after you say yes; `/undo` doesn't cover it.
 * **Changes find their note strictly:** a write, move, delete or property change takes a path or a name, never an alias, and asks for the path when several notes share the name. A link never resolves by an alias, as in Obsidian.
 * **Limits:** 200,000 characters a write, 2 MB a note; a link or value shows 200 characters, a result 32,000.
 

@@ -64,15 +64,8 @@ internal static class HelpInterface
     public const string IsolationLine = "Its icon: 🫧 while Shell › Isolation is on, 🦋 while it is off; dark while Shell policy is off.";   // 2026-12-02
     public const string IsolationNetworkLine = "Its icon: 🧱 none, 🌍 internet, 🏡 lan, 🌉 both; dark while Shell policy or Shell › Isolation is off.";   // 2026-12-09 (Item #13)
 
-    /// <summary>The settings row that shows or hides each bar (the rows carry the bars' names).</summary>
-    private static SettingsField RowOf(string id) => id switch
-    {
-        PaneBars.Hints => SettingsField.HintsBar,
-        PaneBars.Status => SettingsField.StatusBarItems,
-        PaneBars.Toolbar => SettingsField.ToolbarItems,
-        PaneBars.Perf => SettingsField.ShowPerformanceBar,
-        _ => SettingsField.ShowHomeBar,
-    };
+    /// <summary>The settings row that shows or hides each bar (<see cref="PaneBars.RowOf"/>).</summary>
+    private static SettingsField RowOf(string id) => PaneBars.RowOf(id);
 
     /// <summary>Whether a setting is a bar's own row: under <c>any</c> its name is the bar's ("tool bar"), so the bar answers, naming the row.</summary>
     public static bool IsBarRow(SettingsField field) => PaneBars.Names.Any(id => RowOf(id) == field);

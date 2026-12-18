@@ -152,6 +152,18 @@ public sealed partial class WebUiHostTests : IAsyncLifetime
         Assert.False(response.Headers.Contains("Server"));
     }
 
+    /// <summary>/health names the app to a second copy (2026-12-18), without a cookie and nothing more; no other answer carries it.</summary>
+    [Fact]
+    public async Task Health_NamesTheApp_AndNothingElse()
+    {
+        using var health = await _client.SendAsync(Get("/health", signedIn: false));
+        using var signin = await _client.SendAsync(Get("/signin", signedIn: false));
+
+        Assert.Equal("ok", await health.Content.ReadAsStringAsync());
+        Assert.Equal("web-ui", Assert.Single(health.Headers.GetValues("X-NeonSidekick")));
+        Assert.False(signin.Headers.Contains(WebUiHost.HealthHeader));
+    }
+
     [Fact]
     public async Task APost_WithoutTheHeaderOrJson_IsRefused()
     {
@@ -511,7 +523,7 @@ public sealed partial class WebUiHostTests : IAsyncLifetime
         using var same = await _client.SendAsync(again);
         Assert.Equal(HttpStatusCode.NotModified, same.StatusCode);
 
-        _backend.Css = "";   // Web UI › Profile theme off: an empty sheet, its own ETag
+        _backend.Css = "";   // Web UI › Theme off: an empty sheet, its own ETag
         using var off = await _client.GetAsync("/theme.css");
         Assert.Equal("\"default\"", off.Headers.ETag?.ToString());
         Assert.Equal("", await off.Content.ReadAsStringAsync());

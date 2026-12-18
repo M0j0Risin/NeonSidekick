@@ -410,6 +410,12 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary>The screen's cancel of the running reflection (2026-10-17, the status row's 🧠); null: none.</summary>
     public Func<IPAddress?, WebReply>? LearnCancel { get; set; }
 
+    /// <summary>
+    /// <c>/loop end</c> and <c>/loop kill</c> at once (2026-12-18): a queued line would wait for the loop's end, and its count alone ends an audit.
+    /// On the request's thread. The screen fills it; null queues the line as any command.
+    /// </summary>
+    public Action<LoopWord>? LoopWordNow { get; set; }
+
     public WebReply CancelLearning(IPAddress? remote) => LearnCancel is { } cancel ? cancel(remote) : new WebReply(WebOutcome.NotFound);
 
     /// <summary>The screen's ESC step in a botchat (2026-11-12, the status row's ⏭️); null: none.</summary>
@@ -441,7 +447,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     public WebEntry? Entry(long seq) => Feed.EntryOf(seq, (Func<string, string, string>)WebUiMarkdown.ToHtml);
 
-    /// <summary>Whether the pages wear the profile's theme (2026-10-15, <i>Web UI › Profile theme</i>, read per request); null: they do.</summary>
+    /// <summary>Whether the pages wear the profile's theme (2026-10-15, <i>Web UI › Theme</i>, read per request); null: they do.</summary>
     public Func<bool>? ProfileTheme { get; set; }
 
     public string ThemeCss() => WebTheme.Css(UI.Theme.Current, ProfileTheme?.Invoke() ?? true);
@@ -968,6 +974,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
         // A command (later on 2026-10-14): checked here, and again as the screen takes it (the settings may change in between). The settings
         // are read only for a line that may be one (2026-10-31, review P2-7: every message read the catalog).
+        LoopWord? loopWord = null;
         var commandSettings = !request.AsText && text.TrimStart().StartsWith('/') ? CommandSettings?.Invoke() ?? default : default;
         if (!request.AsText && WebCommands.Parse(text, commandSettings) is var (command, args) && command != SlashCommand.None)
         {
@@ -988,11 +995,21 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
             {
                 return new WebReply(WebOutcome.Refused, verdict.Reason, verdict.AsText, verdict.Use);
             }
+
+            loopWord = command == SlashCommand.Loop ? LoopText.WordOf(args) : null;
         }
 
         if (!Remember(request.Id))
         {
             return WebReply.Ok;   // a retry of a message already taken
+        }
+
+        if (loopWord is { } word && LoopWordNow is { } now)
+        {
+            // After Remember, so a retried post never takes the end back; before the queue's cap and its count (2026-12-18).
+            Accepted?.Invoke(text);
+            now(word);
+            return WebReply.Ok;
         }
 
         if (WaitingCount >= MaxWaiting)

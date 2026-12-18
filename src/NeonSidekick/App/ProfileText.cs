@@ -116,17 +116,55 @@ public static class ProfileText
     /// <summary>The profile picker's top row (2026-11-24, the user's ask): a new profile, named, then copied, from the defaults, or with everything off. Pinned.</summary>
     public const string AddProfileRow = "+ Add a profile…";
 
-    /// <summary>The name prompt's title on the add row. Pinned.</summary>
-    public const string AddProfileNameTitle = "Name the new profile";
+    /// <summary>The name prompt's title on the add row; since 2026-12-18 it says a second step follows (the user took Enter there for the create). Pinned.</summary>
+    public const string AddProfileNameTitle = "Name the new profile; next, choose what it starts from";
+
+    /// <summary>The name step's keys: Enter goes on to the choices (2026-12-18; <c>Enter = save</c> until then). Pinned.</summary>
+    public const string AddProfileNameKeys = "Enter = next · Esc = back";
+
+    /// <summary>The choices page's caption (2026-12-18, the user's pick). Pinned.</summary>
+    public const string AddProfileSeedTitle = "What should it start from?";
 
     /// <summary>The seed page's first row: the loaded profile's saved settings, as <c>/profile add</c> copies them. Pinned.</summary>
-    public static string CopySettingsRow(string loaded) => $"Copy {loaded}'s settings";
+    public static string CopySettingsRow(string loaded) => "Copy " + loaded;
 
-    /// <summary>The seed page's second row: the compiled defaults, as <c>/profile add --default</c> (2026-12-06; "Start fresh (defaults)" until then). Pinned.</summary>
-    public const string StartDefaultRow = "Start from the default settings";
+    /// <summary>What <see cref="CopySettingsRow"/> brings along, dim after it (2026-12-18). Pinned.</summary>
+    public const string CopySettingsNote = "its settings, memories and prompts";
+
+    /// <summary>The seed page's second row: the compiled defaults, as <c>/profile add --default</c> (2026-12-06; its short name 2026-12-18). Pinned.</summary>
+    public const string StartDefaultRow = "Default";
+
+    public const string StartDefaultNote = "default settings, nothing copied";
 
     /// <summary>The seed page's third row (2026-12-06, the user's ask): everything off, as <c>/profile add --root</c>. Pinned.</summary>
-    public const string StartRootRow = "Start from new settings, everything disabled";
+    public const string StartRootRow = "Root";
+
+    public const string StartRootNote = "everything off, nothing copied";
+
+    /// <summary>
+    /// The seed page's rows in <c>ProfileSeed</c>'s order (2026-12-18, the user's pick): the label, then dim what comes along and the
+    /// <c>/profile add</c> switch that does the same, in columns. Where <paramref name="cells"/> can't hold all three the notes go first, then the
+    /// switches; a label is never cut for them. Pure.
+    /// </summary>
+    public static IReadOnlyList<(string Label, string Dim)> SeedRows(string loaded, int cells)
+    {
+        (string Label, string Note, string Switch)[] rows =
+        [
+            (CopySettingsRow(loaded), CopySettingsNote, ""),
+            (StartDefaultRow, StartDefaultNote, DefaultFlag),
+            (StartRootRow, StartRootNote, RootFlag),
+        ];
+        int labels = rows.Max(r => UI.TextCells.Width(r.Label)) + 2;
+        int notes = rows.Max(r => UI.TextCells.Width(r.Note)) + 2;
+        int switches = rows.Max(r => UI.TextCells.Width(r.Switch));
+        bool withNotes = labels + notes + switches <= cells;
+        bool withSwitches = withNotes || labels + switches <= cells;
+        return [.. rows.Select(r =>
+        {
+            string dim = ((withNotes ? UI.TextCells.Cell(r.Note, notes) : "") + (withSwitches ? r.Switch : "")).TrimEnd();
+            return (dim.Length == 0 ? r.Label : UI.TextCells.Cell(r.Label, labels), dim);
+        })];
+    }
 
     private static string Counted(int count, string one, string many) =>
         count == 1 ? "1 " + one : $"{count.ToString(CultureInfo.InvariantCulture)} {many}";

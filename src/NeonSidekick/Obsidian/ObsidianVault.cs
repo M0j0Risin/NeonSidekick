@@ -97,6 +97,30 @@ public sealed class ObsidianVault
         }
     }
 
+    /// <summary>The note at a vault's root that holds its own rules (2026-12-18, the user's ask): layout, naming, what to check before saving.</summary>
+    public const string ReadmeName = "README.md";
+
+    /// <summary>
+    /// Whether <paramref name="root"/> holds a <see cref="ReadmeName"/> (2026-12-18): the default rules then send the model to it first
+    /// (<see cref="Llm.Assistant.ObsidianReadmeRule"/>). The root's own alone: one in a subfolder is a note like any other.
+    /// </summary>
+    public static bool HasReadme(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            return false;
+        }
+
+        try
+        {
+            return File.Exists(Path.Combine(root.Trim(), ReadmeName));
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>The root in force, full and without a trailing separator; empty when the setting is.</summary>
     public string Root
     {

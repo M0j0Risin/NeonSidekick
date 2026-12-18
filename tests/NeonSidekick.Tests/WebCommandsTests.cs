@@ -418,6 +418,9 @@ public sealed class WebCommandsTests
     [Fact]
     public void ProjectInit_Runs()
     {
+        // /vault init (2026-12-18) runs as it does, under Obsidian tools alone.
+        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/vault init", On with { ObsidianTools = true }));
+        Assert.False(WebCommands.Check("/vault init", On with { ObsidianTools = false }).Allowed);
         Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/code init", On));
         Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/code init build and test", On));
     }

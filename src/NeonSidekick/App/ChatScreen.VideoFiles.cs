@@ -28,13 +28,13 @@ internal sealed partial class ChatScreen
         /// <summary>No web player, <i>Web UI</i> off, or the Web UI not serving.</summary>
         WebUiOff,
 
-        /// <summary><i>Web UI › Video controls</i> off: there is no Video tab.</summary>
+        /// <summary><i>Web UI › Video</i> off: there is no Video tab.</summary>
         ControlsOff,
     }
 
     /// <summary>
     /// The one test both families' <c>webui-window</c> make (2026-11-13, the review's fix: <see cref="PlayTarget"/> and
-    /// <see cref="FilePlayTarget"/> had a copy each): a router with a web sink, <i>Web UI</i> on and serving, <i>Web UI › Video controls</i>
+    /// <see cref="FilePlayTarget"/> had a copy each): a router with a web sink, <i>Web UI</i> on and serving, <i>Web UI › Video</i>
     /// on. A reason, not a sentence: each caller words it with its own family's fallback.
     /// </summary>
     private WebSinkState WebSinkReady(Settings.AppSettingsData effective) =>

@@ -36,7 +36,7 @@ public sealed record PrivateFilesResult(int Pictures, int Pdfs, IReadOnlyList<st
 /// <summary>
 /// A private conversation (2026-11-25, the private-conversations plan; the screen and headless alike): whether the conversation is private and why, the
 /// stretch's random id (what a page, a queued line or a late job compares against, so one that has ended is never mistaken for the next), the two
-/// values fixed at entry (<c>Private pictures</c>, <c>Private log text</c>), and the conversation's lists — the input lines it stored before a switch
+/// values fixed at entry (<c>Private pictures</c>, <c>Private deletes</c>), and the conversation's lists — the input lines it stored before a switch
 /// (deleted by the switch), the pictures and PDFs the app itself wrote, the shell spill logs and temp copies — with the end's file deletes as one method.
 /// The lists are kept for every conversation, private or not, and reset with it, so a switch mid-conversation knows what came before; the files an
 /// end couldn't delete are owed apart (<see cref="Owe"/>), kept past a reset and tried again at the next end and the exit.
@@ -128,11 +128,11 @@ public sealed class PrivateConversation
 
     /// <summary>
     /// One stretch's state, swapped whole by <see cref="Enter"/> and <see cref="Leave"/> (2026-11-26, the review's #86): a Kestrel read, or
-    /// <see cref="ReleaseLog"/> on a reflection's continuation, sees one stretch's id, reason, pictures value and hide together, never a mix.
+    /// <see cref="ReleaseLog"/> on a reflection's continuation, sees one stretch's id, reason and fixed values together, never a mix.
     /// </summary>
-    private sealed record StretchState(string Id, PrivateReason Reason, PrivatePicturesMode Pictures, bool HideLog, PrivateDeletesMode Deletes)
+    private sealed record StretchState(string Id, PrivateReason Reason, PrivatePicturesMode Pictures, PrivateDeletesMode Deletes)
     {
-        public static readonly StretchState None = new("", PrivateReason.None, PrivatePicturesMode.Ask, false, PrivateDeletesMode.Ask);
+        public static readonly StretchState None = new("", PrivateReason.None, PrivatePicturesMode.Ask, PrivateDeletesMode.Ask);
     }
 
     private volatile StretchState _state = StretchState.None;
@@ -155,11 +155,9 @@ public sealed class PrivateConversation
     /// <summary><c>Private deletes</c> as it was when the conversation went private (2026-12-03): what the model's deletes do.</summary>
     public PrivateDeletesMode Deletes => _state.Deletes;
 
-    /// <summary><c>Private log text</c> as it was when the conversation went private: whether the log hides it.</summary>
-    public bool HideLog => _state.HideLog;
-
     /// <summary>
-    /// The conversation goes private: a new stretch id, the three values fixed, the process-wide switches on (<see cref="PrivateMode"/>). The lists stay:
+    /// The conversation goes private: a new stretch id, the two values fixed, the process-wide switches on (<see cref="PrivateMode"/>; the log's
+    /// hide always since 2026-12-18, the user's call: the setting <c>Private log text</c>, <c>hide</c> or <c>keep</c>, is retired). The lists stay:
     /// what the conversation wrote before is still its own to delete. Returns the new id.
     /// </summary>
     public string Enter(PrivateReason reason, AppSettingsData effective)
@@ -171,14 +169,11 @@ public sealed class PrivateConversation
         }
 
         string id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
-        var state = new StretchState(id, reason, PrivatePictures.Resolve(effective), PrivateLogText.Resolve(effective), PrivateDeletes.Resolve(effective));
+        var state = new StretchState(id, reason, PrivatePictures.Resolve(effective), PrivateDeletes.Resolve(effective));
         _state = state;
         PrivateMode.BeginStretch();   // a hosted provider's session_id is new for each stretch (2026-12-13, review #12)
         PrivateMode.Active = true;
-        if (state.HideLog)
-        {
-            PrivateMode.HideLog = true;
-        }
+        PrivateMode.HideLog = true;
 
         // What came before the switch is the conversation's too: the whole lists, written now.
         _recording = true;
@@ -201,11 +196,10 @@ public sealed class PrivateConversation
         }
     }
 
-    /// <summary>The log's hide switch off: the ended conversation's jobs have stopped. Never while another stretch is on and hides.</summary>
+    /// <summary>The log's hide switch off: the ended conversation's jobs have stopped. Never while another stretch is on.</summary>
     public void ReleaseLog()
     {
-        var state = _state;
-        if (state.Id.Length == 0 || !state.HideLog)
+        if (!IsPrivate)
         {
             PrivateMode.HideLog = false;
         }
