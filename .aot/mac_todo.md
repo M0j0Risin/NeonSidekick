@@ -203,9 +203,9 @@ The Seatbelt profile grew (review #96, #97, #98, #101/#34, #102, #33). None of i
 ## shell-open refusal and doctor network probes (2026-12-02, on shell-sandboxing after eec09f0c)
 
 `/shell doctor`'s internet and router probes are Windows only: Seatbelt doesn't tell the internet from the local network (`internet`, `lan`
-and `both` all allow any address but loopback), so a Mac would get one "network" probe. Not built.
+and `both` all allow any address but loopback), so a Mac gets one "network" probe (built 2026-12-18).
 
-- [ ] Decide and build a Mac network probe: `nc -z -w 3 www.msftconnecttest.com 80` in the Seatbelt sandbox, ✓ refused under `none`,
+- [x] Decide and build a Mac network probe: `nc -z -w 3 www.msftconnecttest.com 80` in the Seatbelt sandbox, ✓ refused under `none`,
       ✓ reached under the others, after the app reaches it itself. Prove a blocked connect's error (EPERM "Operation not permitted" expected).
 - [x] The shell-open refusal is Windows only (`ShellRunner.CheckContainment`'s AppContainer branch); on a Mac the Seatbelt sandbox
       refuses an isolated `open .` itself (seen in 19.3).
