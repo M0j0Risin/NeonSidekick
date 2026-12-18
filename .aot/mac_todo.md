@@ -223,7 +223,6 @@ which `AudioQueueCapture` doesn't override (the plain `Stop`, as before).
   prints one `-c N -ngl M` line.
 - [x] With *Embedded KV cache* `fit`, a start logs `Embedded KV cache fit: … → <precision> (context target 128k)`.
 - [x] `8-bit` and `4-bit` start on Metal (a quantized V cache needs flash attention; if one refuses, the error names the setting).
-- [ ] Bench Metal's micro-batch before `-ub 2048` is allowed there: the pinned `llama-bench` at `-ub 512`, `1024`, `2048` on a 27B at ~44k tokens.
 - [x] The warm-up: the log's `Warm-up: N tokens read in X s` after a load, and the first message's first token in a second or two.
 - [x] The perf bar's first open doesn't stall the pane (turn it on with `/perfbar` and type at once).
 
@@ -790,11 +789,8 @@ binaries' load commands on the PC, never run. `llama-fit-params` now loads `libl
 - [x] In a scratch home, installing an embedded model downloads `llama-b13146-bin-macos-arm64.tar.gz`, `llama/b13146-metal/` passes the
       files check, `llama-server` starts with no quarantine or codesign prompt, and an old `b12262-metal` folder is pruned.
 - [x] Embedded KV cache `fit` logs a real pick (not "llama-fit-params isn't in the runtime folder" or "no fit" for every precision).
-- [ ] A Qwen3.8 model answers a turn on Metal; Qwen4 35B A3B (built in since 906496a9, its DFlash drafter from `MTP/`) loads and answers, with a picture.
 - [x] A Gemma 4 model with its MTP drafter answers a turn on Metal (speculative decoding on); a picture turn works (from the b12262
   section, whose install and prune checks went with it: b13146 is pinned now).
-- [ ] Muse Glimmer 30B Uncensored (20.8 GB, an `/hf` install of TrevorJS's repo since a92e4f9c) with its DFlash drafter loads on Metal
-  and answers a turn. Ask me first: it's a large download (skipped in the last three passes).
 
 ## midi-control (2026-11-12, plan i-d-like-to-plan-cosmic-horizon)
 
@@ -849,3 +845,14 @@ Design work, not checks: plain bullets, counted by no tally.
   (`MacBrowserKit.LoadFile`'s pattern), with `AllowNavigation` and `WebKitPage.IsOurFrame` admitting that one file URL, reading a video
   outside the page's folder; else AVKit's `AVPlayerView`. Results decide whether the Mac's window plays files (QuickTime Player and the
   phone's Video tab play them meanwhile, 58.3 and 58.4).
+
+Needs a Mac with 32 GB or more (moved 2026-12-18, the user's call: nothing of them fits this 16 GB Mac's 10.7 GiB GPU budget, the
+smallest Qwen3.8 build being 14.9 GB). Moving them renumbered startup-hangs-kv-cache's 18.6 and 18.7 to 18.5 and 18.6, and llama.cpp
+b13146's 60.5 to 60.4; commits before 2026-12-18 use the old numbers.
+
+- From startup-hangs-kv-cache (18.5 until 2026-12-18): Bench Metal's micro-batch before `-ub 2048` is allowed there: the pinned
+  `llama-bench` at `-ub 512`, `1024`, `2048` on a 27B at ~44k tokens.
+- From llama.cpp b13146 (60.4 until 2026-12-18): A Qwen3.8 model answers a turn on Metal; Qwen4 35B A3B (built in since 906496a9, its
+  DFlash drafter from `MTP/`) loads and answers, with a picture.
+- From llama.cpp b13146 (60.6 until 2026-12-18): Muse Glimmer 30B Uncensored (20.8 GB, an `/hf` install of TrevorJS's repo since a92e4f9c)
+  with its DFlash drafter loads on Metal and answers a turn. Ask me first: it's a large download (skipped in the last three passes).
