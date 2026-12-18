@@ -86,8 +86,8 @@ Portable code with Mac paths unproven: the `claude` CLI started by the Claude Co
 
 Built on Windows, unproven on the Mac: the two keys in the Keychain (`HostedApis` entries), the Gemini client's own transport.
 - [x] pwsh ./build.ps1 -TestOnly passes on the Mac.
-- [ ] /settings › Frontier › OpenRouter: type a key (it switches on), quit, start again: the key is still set; the same on the Gemini tab.
-- [ ] One reply with a tool call from each: an OpenRouter model, then a Gemini model (`gemini-3.5-flash-lite`).
+- [x] /settings › Frontier › OpenRouter: type a key (it switches on), quit, start again: the key is still set; the same on the Gemini tab.
+- [x] One reply with a tool call from each: an OpenRouter model, then a Gemini model (`gemini-3.5-flash-lite`).
 
 ## review fixes of the last ten commits (2026-12-11, on shell-sandboxing, plan abundant-singing-neumann)
 

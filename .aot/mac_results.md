@@ -31,6 +31,12 @@ Batch 1: 57 passed, 4 not proven. Batches 2 and 3 are at the end of this file. B
 ### 5. hosted-providers: Gemini and OpenRouter as Frontier servers (2026-12-11, branch hosted-providers, plan majestic-skipping-galaxy)
 
 - 5.1 **passed**: pwsh ./build.ps1 -TestOnly passes on the Mac. (suite green)
+- 5.2 **passed** (2026-12-18, the published build, a scratch home; the user typed both keys) each key switched its provider on; in a copy started
+  afterwards from the saved profile both rows read `(set, encrypted)` and both providers `on`, no Keychain error logged; `/server` listed Google
+  Gemini (13 chat models) and OpenRouter (309). Neither key appears in the profile's JSON or either log.
+- 5.3 **passed** (the same chat) OpenRouter `openai/gpt-oss-20b`, reasoning low: it called `get_current_time` with `{"zone":"America/Chicago"}`
+  and answered from it, 2 requests in 1.8 s; then Gemini `gemini-3.5-flash-lite`, reasoning low: `get_current_time` with `{"zone":"Asia/Tokyo"}`,
+  answered from it, 2 requests in 8.0 s.
 
 ### 6. review fixes of the last ten commits (2026-12-11, on shell-sandboxing, plan abundant-singing-neumann)
 
