@@ -31,10 +31,10 @@ The 2026-12-15 pass saw a test process abort as it exited at 20:51, `ggml_uncaug
 That is ggml's handler for a C++ exception nothing caught; on a Mac the process ends through the C exit, which runs native cleanup (Windows
 ends at once and skips it). The app and the tests release Whisper first (`VoiceSession`, `using` in `WhisperNetTranscriberTests` and
 `SmokeChecksTests.ProbeWhisperVad`), so the cause is unknown. Gather the evidence; no fix is tried here.
-- [ ] The crash report: `~/Library/Logs/DiagnosticReports/` for a `testhost-…` or `dotnet-…` `.ips` from 2026-12-15 near 20:51. If it is
+- [x] The crash report: `~/Library/Logs/DiagnosticReports/` for a `testhost-…` or `dotnet-…` `.ips` from 2026-12-15 near 20:51. If it is
   there, copy its exception type, the crashed thread's frames and any other thread inside ggml or Whisper.net into `mac_results.md`
   (no user names or paths from this Mac).
-- [ ] Whether it repeats: with a Whisper model for the model tests (`NEONSIDEKICK_TEST_WHISPER_MODEL`, or one in `~/.neonsidekick/models`),
+- [x] Whether it repeats: with a Whisper model for the model tests (`NEONSIDEKICK_TEST_WHISPER_MODEL`, or one in `~/.neonsidekick/models`),
   `pwsh ./build.ps1 -TestOnly -Filter "FullyQualifiedName~WhisperNetTranscriberTests|FullyQualifiedName~SmokeChecksTests" -Repeat 30`
   (each run its own process). Say how many runs passed, and whether `DiagnosticReports` gained an `.ips` after it; if so, its frames as above.
 
@@ -43,9 +43,9 @@ ends at once and skips it). The app and the tests release Whisper first (`VoiceS
 Built on Windows, unproven on the Mac: the window now takes WebKit's `didCommitNavigation`, where it clears the status bubble and reads
 the view's title again, and at a load's end reads `document.title` in the app's world before the visit is kept (`MacBrowserWindow.Committed`,
 `Finished`, `MacBrowserRules.PageTitle`).
-- [ ] Passes on the Mac (in the suite run): `MacBrowserTests.Rules_AFinishedPagesTitle_*`; the smoke's `browser:webkit` (the delegate takes the new method).
-- [ ] Hover a link to another page and click it: once the next page is up, the bubble at the bottom left is gone; hovering a link there shows its own.
-- [ ] A page with a `<title>`, then a link (through a redirect, as httpbingo's `/redirect-to?url=https://httpbingo.org/html`) to one with
+- [x] Passes on the Mac (in the suite run): `MacBrowserTests.Rules_AFinishedPagesTitle_*`; the smoke's `browser:webkit` (the delegate takes the new method).
+- [x] Hover a link to another page and click it: once the next page is up, the bubble at the bottom left is gone; hovering a link there shows its own.
+- [x] A page with a `<title>`, then a link (through a redirect, as httpbingo's `/redirect-to?url=https://httpbingo.org/html`) to one with
   none: the window's title is `NeonSidekick browser` alone (`model · NeonSidekick browser` while driven), and the history menu's newest row
   is the bare address, not the last page's title. The model's `browser_screenshot` there says `Title: (none)`.
 

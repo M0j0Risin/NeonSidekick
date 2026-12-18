@@ -1,0 +1,48 @@
+# Mac results
+
+The pass of 2026-12-18 on `shell-sandboxing` at `0f203dbf` (through `d3573769`), macOS 15.8.3 (24H241), arm64, 16 GB.
+Boxes are `section.box`, counted from the second `## ` heading of `mac_todo.md`.
+
+The full build (`pwsh ./build.ps1`): the suite 26,497 passed, 0 failed, 1,018 skipped; publish; the first smoke failed only `mcp:oauth`
+("the check's 30 s ran out", the fresh publish's Keychain prompt); `--smoke` again: `SMOKE PASS  134 checks`.
+
+## 1. The Whisper abort at a test process's exit
+
+- 1.1 **passed (gathered)** The crash report. `~/Library/Logs/DiagnosticReports/dotnet-2026-12-15-205112.ips` is there (20:51:12 -0600), and
+  so are 11 more `dotnet-*.ips` from 12-16 and 12-17 like it, and one from this pass's full build (23:35:54, the test process launched at
+  23:25:51, its run's whole length: the suite passed). All 13 are the same:
+  - Exception `EXC_CRASH (SIGABRT)`, "abort() called".
+  - The crashed thread is the main thread, at the process's exit, in a static destructor's throw:
+    `dyld start` → `dyld4::LibSystemHelpers::exit` → `exit` → `__cxa_finalize_ranges` → `std::terminate` → `std::__terminate` →
+    `ggml_uncaught_exception()` (libggml-base-whisper) → `_objc_terminate()` → `demangling_terminate_handler()` → `abort_message` → `abort`.
+    So a C++ exception left a destructor run by `__cxa_finalize` (a static object's, or a library's at unload). ggml's handler is only
+    the one that caught it, not the thrower.
+  - Other threads inside ggml or Whisper.net: in 10 of the 13 one dispatch worker sits in
+    `__ggml_metal_rsets_init_block_invoke` (libggml-metal-whisper) → `usleep` → `nanosleep`, ggml-metal's residency-set keep-alive loop,
+    still running while `exit` destroys the statics; in the other 3 no ggml frame is on any thread. No thread is in libwhisper itself.
+  - The reports don't name the exception's type: libc++ writes "terminating due to uncaught exception of type …" to stderr, and the
+    test host's stderr isn't kept after it has said goodbye (vstest's `--diag` logs, tried here, end at "Testhost process exiting").
+- 1.2 **passed (gathered)** Whether it repeats: with `~/.neonsidekick/models/ggml-base.en.bin` (no Whisper test skipped),
+  `pwsh ./build.ps1 -TestOnly -Filter "FullyQualifiedName~WhisperNetTranscriberTests|FullyQualifiedName~SmokeChecksTests" -Repeat 30`:
+  **30 of 30 runs passed** (33 passed, 6 skipped each: probes a Mac skips), and **13 new `.ips`** came in during those
+  three minutes (08:10:33 to 08:12:36), every one the same exit-path abort with the metal keep-alive thread alive, as above. So it repeats
+  in about 4 runs in 10, never failing a test. Each class alone after it, the same way (`build.ps1 -TestOnly -Filter … -Repeat 10`):
+  `WhisperNetTranscriberTests` 10 of 10 passed, **no** report; `SmokeChecksTests` 10 of 10 passed, **1** report (08:18:14, the same
+  exit-path abort, no ggml frame on another thread). By plain `dotnet test --diag`, 6 runs each of `WhisperNetTranscriberTests` and of
+  `SmokeChecksTests.ProbeWhisper*` alone gave none. So the smoke class carries it alone at a lower rate, the transcriber class never in
+  16 runs, and the pair most often; the `ProbeWhisperVad` probe by itself didn't show it in 6.
+  No fix tried.
+
+## 2. Browser window: the bubble and title a new page left behind
+
+- 2.1 **passed** `MacBrowserTests.Rules_AFinishedPagesTitle_IsTheDocumentsOwn_AnEmptyOneMeaningNone_TheViewsWithNoAnswer` passed in the
+  suite and by name; smoke `browser:webkit` PASS ("WebKit as Safari 26.6: … a visit's close handed 2 cookies over").
+- 2.2 **passed** (the user's eyes) In `/browser https://httpbingo.org/links/5/0`: a link hovered and clicked, the bubble gone once the next
+  page was up; a link there hovered showed its own address.
+- 2.3 **passed** From that titled page ("Links"), `https://httpbingo.org/redirect-to?url=https://httpbingo.org/html` typed in the
+  address bar (the page has no `<title>`): the window's title `NeonSidekick browser` alone and the history menu's newest row the bare
+  address (the user's eyes); the model (SGLang Qwen3.8 27B, *Web › Browser open* `browser-control`, Allow once) called
+  `browser_screenshot` and its reply quoted `Title: (none)` and `URL: https://httpbingo.org/html` (unprompted, in the tool's own format;
+  the stored result itself not read). The driven title (`model · NeonSidekick browser`) was not looked at.
+
+Not run: nothing. Scratch home deleted after; the test window closed with `/exit`.
