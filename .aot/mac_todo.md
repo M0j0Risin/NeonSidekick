@@ -22,7 +22,7 @@ Rules: write the results to .aot/mac_results.md, one line per checkbox (its sect
 ```
 
 Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on shell-sandboxing through 36147311; results in
-`mac_results.md`, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
+`mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
 ## Later, out of this pass (2026-12-18, the user's call)
