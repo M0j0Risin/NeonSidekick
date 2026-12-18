@@ -6,9 +6,9 @@ Paste this into a Claude Code session in the repo on the Mac. `.aot/` is tracked
 back the same way (commit `.aot/` only when I say).
 
 ```
-Prove everything still open in .aot/mac_todo.md on this Mac. It is all on the shell-sandboxing branch, pushed, through d3573769 (main is behind it). Read CLAUDE.md, then every section of .aot/mac_todo.md, newest first.
+Prove everything still open in .aot/mac_todo.md on this Mac. It is all on the shell-sandboxing branch, pushed, through 324ceb36 (main is behind it). Read CLAUDE.md, then every section of .aot/mac_todo.md, newest first.
 
-Setup: git fetch, check out shell-sandboxing at origin/shell-sandboxing, and tell me the commit you're on. Stop and tell me if d3573769 isn't in its history.
+Setup: git fetch, check out shell-sandboxing at origin/shell-sandboxing, and tell me the commit you're on. Stop and tell me if 324ceb36 isn't in its history.
 
 Before running anything, sort every open checkbox into these batches (a list in your reply, each box named by its section), then work batch by batch, never section by section:
 
@@ -47,7 +47,7 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
-## Browser window: the title and visit after the review of 2026-12-18 (on shell-sandboxing)
+## Browser window: the title and visit after the review of 2026-12-18 (324ceb36, on shell-sandboxing)
 
 Built on Windows, unproven on the Mac: the review of d3573769 found the load-end title read could lose a visit and let the last page's
 title through. Now a commit takes the view's title only when it is not the last page's (`MacBrowserRules.CommittedTitle`), the visit is
