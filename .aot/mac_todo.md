@@ -6,9 +6,9 @@ Paste this into a Claude Code session in the repo on the Mac. `.aot/` is tracked
 back the same way (commit `.aot/` only when I say).
 
 ```
-Prove everything still open in .aot/mac_todo.md on this Mac. It is all on the shell-sandboxing branch, pushed, through b05c6acb (main is behind it). Read CLAUDE.md, then every section of .aot/mac_todo.md, newest first.
+Prove everything still open in .aot/mac_todo.md on this Mac. It is all on the shell-sandboxing branch, pushed, through d3573769 (main is behind it). Read CLAUDE.md, then every section of .aot/mac_todo.md, newest first.
 
-Setup: git fetch, check out shell-sandboxing at origin/shell-sandboxing, and tell me the commit you're on. Stop and tell me if b05c6acb isn't in its history.
+Setup: git fetch, check out shell-sandboxing at origin/shell-sandboxing, and tell me the commit you're on. Stop and tell me if d3573769 isn't in its history.
 
 Before running anything, sort every open checkbox into these batches (a list in your reply, each box named by its section), then work batch by batch, never section by section:
 
