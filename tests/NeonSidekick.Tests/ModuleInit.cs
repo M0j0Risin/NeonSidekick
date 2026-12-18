@@ -11,6 +11,7 @@ namespace NeonSidekick.Tests;
 /// <para>On a Mac ImageIO is registered as MagicScaler's codecs (2026-10-07), as <c>Program.cs</c> does, before any test touches a picture.</para>
 /// <para>Synthwave is put in force too (2026-10-05): the app starts on <see cref="UI.ThemeName.Default"/>, collider from that day until 2026-11-07,
 /// but the suite's renders pin synthwave's colours, and <see cref="Fakes.ThemeScope"/> puts it back after every theme test.</para>
+/// <para>ONNX Runtime's environment is released as the process exits (2026-12-18), as <c>Program.cs</c> releases it: <see cref="Speech.OnnxRuntimeExit"/>.</para>
 /// </summary>
 internal static class ModuleInit
 {
@@ -38,5 +39,9 @@ internal static class ModuleInit
         Diagnostics.PrivateMode.HideLog = false;
         Diagnostics.PrivateMode.Active = false;
         Diagnostics.PrivateMode.HidAtExit = false;
+
+        // ONNX Runtime's environment goes before the C exit, as Program.cs lets it go (2026-12-18, the Mac pass): its static destructor
+        // locked a mutex already destroyed, and about 4 test processes in 10 on a Mac aborted at exit (Speech.OnnxRuntimeExit says why).
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Speech.OnnxRuntimeExit.Release();
     }
 }

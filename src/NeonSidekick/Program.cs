@@ -875,11 +875,8 @@ await settings.FlushAsync().ConfigureAwait(false);
 
 // ONNX Runtime 1.22 aborts the process at exit on macOS while its environment lives ("mutex lock failed: Invalid argument"
 // from its static destructors, exit code 134; the first Mac smoke, 2026-10-06, after kokoro:ort made one): released here, last,
-// only when something made one.
-if (!OperatingSystem.IsWindows() && Microsoft.ML.OnnxRuntime.OrtEnv.IsCreated)
-{
-    Microsoft.ML.OnnxRuntime.OrtEnv.Instance().Dispose();
-}
+// only when something made one (Speech/OnnxRuntimeExit, which names the destructor; the test assembly calls it too since 2026-12-18).
+NeonSidekick.Speech.OnnxRuntimeExit.Release();
 
 // The update installs here (2026-11-04, self-update): the interactive app's way out, after a caught crash too, with the log still open, and before the Windows-only end below, so a Mac runs it as well. It never changes the exit code.
 if (updateInteractive)
