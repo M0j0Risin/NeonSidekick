@@ -274,7 +274,7 @@ Batch 1: 57 passed, 4 not proven. Batches 2 and 3 are at the end of this file. B
   Another case (`claude.md`, `neon.md`) does not get past the rule on this APFS volume.
 - 16.4 **passed in part**: `ssh-add -l` "Could not open a connection to your authentication agent"; with the launchd socket by hand "Operation not permitted" (unisolated it reaches the
   agent), so the `path-regex` rule parses and holds. gpg is not installed here: not run.
-- 16.5 **passed in part**: `ls ~/.config/gh` and `cat ~/.ssh/config` "Operation not permitted". `~/.git-credentials` and `~/.netrc` don't exist on this Mac ("No such file"), so nothing is proven for them.
+- 16.5 **passed** (stand-in, isolated, the published build) `ls ~/.config/gh` and `cat ~/.ssh/config` "Operation not permitted" (the earlier run). With dummy `~/.netrc` and `~/.git-credentials` made for the check (mode 600, a made-up `dummy.invalid` login, deleted after): isolated, `cat`, `cp` (to the working folder), `grep` and even `ls -l` of each said "Operation not permitted" and no copy was left; unisolated, `cat` printed both.
 - 16.7 **failed**: `$TMPDIR` is `…/T/NeonSidekick-isolated/neon`, the npm and pip caches land under `folders/<repo>-<hash>/`, and `/shell env` lists TMPDIR, TMP and the tool folders, but
   `dotnet build` can't restore a package (see 19.4), so its NuGet folders stay empty.
 - 16.8 **failed as written, on the safe side**: the Mac's own LAN address (192.168.x) is refused isolated under `internet`, though reachable unisolated: macOS counts its own addresses as
