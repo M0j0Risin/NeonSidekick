@@ -38,6 +38,8 @@ What the Mac changed since the PC last ran the suite (36147311 and before were t
 
 Run: .\build.ps1 -TestOnly from PowerShell (not Git Bash), all output to a file, never cut to its last lines; read failures from that log (Select-String for '^\s+Failed |Failed!|Passed!'). Never rerun the whole suite with plain dotnet test; if a class fails, rerun only it with -Filter … -Repeat N to tell a flake from a failure. No publish unless I ask.
 
+If you start the app at all (this run doesn't need it), start it from a shell that carries my own PATH, never a launcher that passes a bare one, and check with /shell doctor that dotnet, node and npm are found before trusting a "not found". On the Mac on 2026-12-18 an iTerm2 window started with a command got launchd's bare PATH, and the doctor reported all three missing; started from a login shell they were found and ran. CLAUDE.md is local, so the PC's copy lacks the Mac's note on this.
+
 Report: the totals, coverage, the 0-warning build line, and every failure with its message. If something fails, say whether it touches the Mac's changes above, and propose a fix without committing it. Don't commit, push or merge into main: tell me it's green and I'll decide.
 ```
 
