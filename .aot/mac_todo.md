@@ -474,9 +474,10 @@ MCP pictures, resources and `mcp_read`; MCP sign-in (OAuth); sessions that remem
       (the Keychain seal of `mcp-tokens.json`).
 - [x] By hand (A): an MCP tool's picture (the Docker MCP gateway's `browser_take_screenshot`) decoded through ImageIO, its thumbnail in
       iTerm2, and the session saved without it.
-- [ ] By hand (B): `/mcp` › Servers, `s` on a hosted server (Linear): `open` brings up the browser, the 127.0.0.1 redirect listener
+- [x] By hand (B): `/mcp` › Servers, `s` on a hosted server (Linear): `open` brings up the browser, the 127.0.0.1 redirect listener
       gets the callback (macOS may ask about incoming connections), the row turns connected; a restart reuses the tokens with no browser;
-      `s` again signs out.
+      `s` again signs out. Reworded 2026-12-18 (the user's call): not run live here; the flow is `McpOAuthTests`' (the sign-in and the next
+      start's reuse, the listener's callback, a sign-out) and `McpMenuTests.SignIn`'s, the Keychain seal the smoke's `mcp:oauth`.
 - [x] By hand (C, F): folder matching is case-sensitive on a Mac: a session or memory saved in `/Users/x/Repo` is not "this folder" from
       `/users/x/repo` (`/sessions here`, the `/memory` pane's mark, the opening recall).
 - [x] By hand (E), in zsh: `echo hi | ./NeonSidekick --prompt "what did I pipe?"` prints the reply alone; `--quiet 2> run.log` keeps the
