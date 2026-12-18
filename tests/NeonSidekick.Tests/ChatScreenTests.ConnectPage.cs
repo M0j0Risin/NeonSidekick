@@ -76,7 +76,7 @@ public partial class ChatScreenTests
             string started = BackgroundJobText.DownloadStarted(EmbeddedModelCatalog.Models[0]);
             Assert.Contains(started, output);
             Assert.DoesNotContain(ChatScreen.ConnectTitle, output[output.IndexOf(started, StringComparison.Ordinal)..]);   // the line is the user's
-            Assert.False(_settings.Current.EmbeddedLlmServer);   // on once the model is there to use (2026-10-22, the user's call after a review)
+            Assert.True(_settings.Current.EmbeddedLlmServer);   // on as the download starts (2026-12-18, the user's call; at its end from 2026-10-22), so a pause can resume
             Assert.Empty(embedded.Starts);
         }
         finally

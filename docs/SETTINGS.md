@@ -182,7 +182,7 @@ A model the app downloads and runs itself on llama.cpp's `llama-server`, on Wind
 
 * **Install:** *Install and use* on a model's page downloads it in the background (📥 on the lower rule; a double-click opens `/downloads`), then switches to it; *Install only* stays put. A second one queues behind it.
 * **From `/hf`:** Alt+I on a quant in no catalog reviews and installs it into your catalog; it then wears 🤗 here and reads `hf` in `/server`'s band. *Remove* keeps its row, *Forget* drops it.
-* **Switch:** needs *Embedded servers enabled*; Connect a model's *Download an embedded model* turns it on once your model is ready.
+* **Switch:** needs *Embedded servers enabled*; Connect a model's *Download an embedded model* turns it on as your model's download starts (at once when it's installed already). While it's off, `/downloads` shows ▶ on a paused download but says to turn it on first.
 * **Use:** `/server` and the startup picker list an **Embedded** row per installed model; `/model` picks between them.
 * **Loading:** the status bar shows `🦙 loading <model>`; Esc, Ctrl+C or a double-click on the spinner cancels.
 * **Each row:** the name, quantization, size and state (`installed`, `download`, `partial · 42%`, `update` when the catalog has replaced the file), the context it got at its last load with these settings, else an estimate (`~`) (installed models), a fit mark for this GPU alone (`✅` fits, `⚠️` small context only, `🚫` won't fit, `🐢` partly on the CPU), then ⚡ a drafter, 👁️ images, 🛠️ tool calls, ⛓️‍💥 uncensored, 🤗 installed from `/hf`.

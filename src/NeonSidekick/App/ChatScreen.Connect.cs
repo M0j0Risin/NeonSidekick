@@ -268,8 +268,8 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The embedded row (2026-10-21, the user's ask: <c>Embedded servers enabled</c> is off by default, and the catalog refuses a pick
     /// while it is): the catalog, its pick put to use with the switch off, which goes on as the model is used — an installed one at once, a
-    /// download at its end (2026-10-22, the user's call after a review: switched on for the visit and back off after, a crash, a failed or
-    /// cancelled download, or a download already running before the row left it on with no model). True when the page should end — a profile
+    /// download as it starts (2026-12-18, the user's call: at its end from 2026-10-22, when switching it on for the visit was turned down since a
+    /// crash, a failed or cancelled download, or one already running left it on with no model; but a paused download then had no ▶). True when the page should end — a profile
     /// switched during the visit, or a download this visit started left running behind the line, whose end connects
     /// (<see cref="StartEmbeddedDownloadAsync"/>); the page would stand over it otherwise.
     /// </summary>

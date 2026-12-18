@@ -592,6 +592,38 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// ▶ with <c>Embedded servers enabled</c> off (2026-12-18, the Mac pass: the row had no ▶ then, so the key did nothing and the pane said
+    /// nothing): offered, and refused with the switch to set; nothing installs.
+    /// </summary>
+    [Fact]
+    public async Task Downloads_ResumeWithTheSwitchOff_SaysWhy_AndInstallsNothing()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.EmbeddedLlmServer = false; });
+        UsePane();
+        var model = EmbeddedModelCatalog.Models[0];
+        var embedded = UseEmbedded(new FakeEmbeddedLlm().Partial(model.Id, 10));
+        var paused = DownloadRegistry.Current.Begin(Named(model), DownloadKind.Model, EmbeddedModelCatalog.Folder(embedded.ModelsDirectory, model), 100, resumable: true);
+        paused.End(DownloadState.Paused);
+        PushLine(DownloadText.Word);
+        _console.Input.PushKey(Keys.Char(DownloadText.PauseKey));   // ▶ on the paused row
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(DownloadText.ResumeButton, output);
+        Assert.Contains(EmbeddedLlmText.ResumeSwitchedOffError, output);
+        Assert.Empty(embedded.Installs);
+    }
+
+    [Fact]
+    public void SwitchedOffWords_ArePinned()
+    {
+        Assert.Equal("download paused; set Embedded servers enabled to on in /settings › Local › Embedded, then resume it in /downloads", EmbeddedLlmText.PausedSwitchedOffNotice);
+        Assert.Equal("the embedded LLM is off, so its downloads wait; set Embedded servers enabled to on in /settings › Local › Embedded to resume", EmbeddedLlmText.ResumeSwitchedOffError);
+    }
+
+    /// <summary>
     /// ▶ from the pane under a reply waits for the idle line (2026-12-08, review #95 and #97): said so on the pane, nothing installs under the
     /// reply, and it runs once the reply ends.
     /// </summary>

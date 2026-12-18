@@ -16192,7 +16192,8 @@ internal sealed partial class ChatScreen
         }
 
         // Switched off (2026-09-29): the catalog still removes, but nothing is used or downloaded to be used — save from the Connect a model page,
-        // where the switch goes on as the model is put to use (2026-10-22, the user's call after a review: installed now, or once its download ends).
+        // where the switch goes on as the model is put to use (2026-10-22, the user's call after a review: installed now; a download's at its start since
+        // 2026-12-18, at its end until then).
         bool switchOn = !_effective().EmbeddedLlmServer;
         if (switchOn && !_embeddedFromConnect)
         {
@@ -16213,6 +16214,13 @@ internal sealed partial class ChatScreen
                 && reasoning && _overriddenBy(SettingsField.LlmUrl) is null)
             {
                 await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
+            }
+
+            // The Connect page's download turns the switch on as it starts (2026-12-18, the user's call after the Mac pass: on at its end until then, a
+            // paused one's row had no ▶ while the switch was off, a dead key in /downloads); a cancelled or failed download leaves it on.
+            if (switchOn && !_settings.Current.EmbeddedLlmServer)
+            {
+                _settings.Update(d => d.EmbeddedLlmServer = true);
             }
 
             await StartEmbeddedDownloadAsync(model, () => SwitchToEmbeddedAsync(model, reasoning: false, cancellationToken, switchOn), cancellationToken).ConfigureAwait(false);

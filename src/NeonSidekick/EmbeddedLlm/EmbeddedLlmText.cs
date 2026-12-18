@@ -26,6 +26,15 @@ public static class EmbeddedLlmText
     /// <summary>The note after a cancelled download: what is on disk stays.</summary>
     public const string PausedNotice = "download paused; pick the model again or resume it in /downloads";
 
+    /// <summary>
+    /// <see cref="PausedNotice"/> while <c>Embedded servers enabled</c> is off (2026-12-18, the Mac pass: ▶ said nothing then), and ▶'s refusal: the
+    /// switch to set first. Pinned.
+    /// </summary>
+    public const string PausedSwitchedOffNotice = "download paused; set Embedded servers enabled to on in /settings › Local › Embedded, then resume it in /downloads";
+
+    /// <summary>▶ on a paused embedded download while <c>Embedded servers enabled</c> is off (2026-12-18). Pinned.</summary>
+    public const string ResumeSwitchedOffError = "the embedded LLM is off, so its downloads wait; set Embedded servers enabled to on in /settings › Local › Embedded to resume";
+
     /// <summary>A model list's detail: how many embedded models are installed (2026-11-23, review #38).</summary>
     public static string InstalledCount(int count) =>
         count == 1 ? "1 embedded model" : $"{count.ToString(CultureInfo.InvariantCulture)} embedded models";

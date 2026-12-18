@@ -371,7 +371,7 @@ internal sealed partial class ChatScreen
             }
             else
             {
-                _transcript.Notice(EmbeddedLlmText.PausedNotice);
+                _transcript.Notice(_effective().EmbeddedLlmServer ? EmbeddedLlmText.PausedNotice : EmbeddedLlmText.PausedSwitchedOffNotice);
                 if (pick.Row.PauseAsked)
                 {
                     lock (_pickGate)
@@ -846,6 +846,13 @@ internal sealed partial class ChatScreen
     // it runs now, on the screen's task.
     private Task ResumeFromPaneAsync(DownloadEntry entry, PartialFile? partial, INoticeSink sink)
     {
+        // Offered with the switch off too, and refused there with the reason (2026-12-18, the Mac pass: the row had no ▶ then, so the key did nothing).
+        if (!_effective().EmbeddedLlmServer)
+        {
+            sink.Error(EmbeddedLlmText.ResumeSwitchedOffError);
+            return Task.CompletedTask;
+        }
+
         if (!_turnRunning)
         {
             return ResumeDownloadAsync(entry, partial);
@@ -931,8 +938,9 @@ internal sealed partial class ChatScreen
 
     // ▶ on a partial of a catalog model or the pinned runtime, or on a paused row that names a catalog model; never while the embedded switch is
     // off (a resume is an install, and nothing is downloaded to be used then).
+    // The switch aside since 2026-12-18: ▶ shows with Embedded servers enabled off and says why it can't resume (ResumeFromPaneAsync).
     private bool CanResume(DownloadEntry entry, PartialFile? partial) =>
-        _session.Embedded is { } embedded && _effective().EmbeddedLlmServer
+        _session.Embedded is { } embedded
         && (partial is { Runtime: true } || (partial?.Model ?? ModelNamed(embedded, entry)) is not null);
 
     /// <summary>
