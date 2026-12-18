@@ -25,6 +25,17 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
+## Browser window: the bubble and title a new page left behind (2026-12-17, the last pass's finding 24, on shell-sandboxing)
+
+Built on Windows, unproven on the Mac: the window now takes WebKit's `didCommitNavigation`, where it clears the status bubble and reads
+the view's title again, and at a load's end reads `document.title` in the app's world before the visit is kept (`MacBrowserWindow.Committed`,
+`Finished`, `MacBrowserRules.PageTitle`).
+- [ ] Passes on the Mac (in the suite run): `MacBrowserTests.Rules_AFinishedPagesTitle_*`; the smoke's `browser:webkit` (the delegate takes the new method).
+- [ ] Hover a link to another page and click it: once the next page is up, the bubble at the bottom left is gone; hovering a link there shows its own.
+- [ ] A page with a `<title>`, then a link (through a redirect, as httpbingo's `/redirect-to?url=https://httpbingo.org/html`) to one with
+  none: the window's title is `NeonSidekick browser` alone (`model · NeonSidekick browser` while driven), and the history menu's newest row
+  is the bare address, not the last page's title. The model's `browser_screenshot` there says `Title: (none)`.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

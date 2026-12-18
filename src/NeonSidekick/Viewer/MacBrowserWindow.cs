@@ -917,6 +917,17 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         RefreshBar();
     }
 
+    /// <summary>
+    /// A new document is in the view (2026-12-17, the Mac pass's finding 24). The link the pointer was over went with the old page, whose
+    /// status script never says it left, so the bubble kept it on the next page: cleared here. And WebKit didn't always say the title
+    /// changed (a page with no <c>&lt;title&gt;</c> kept the last page's), so the view's is read again; <see cref="Finished"/> asks the page.
+    /// </summary>
+    public void Committed()
+    {
+        Hovered("");
+        TakeTitle(MacBrowserKit.Title(_web));
+    }
+
     public void Finished()
     {
         RefreshBar();
@@ -925,9 +936,32 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
             return;   // the window's own error page: no visit, no answer
         }
 
-        RecordVisit();
-        FillLinkName();
         FocusPage();
+        // The page's own title before the visit is kept (finding 24): the history, a saved link's name and the model's page state read it.
+        string? at = Source;
+        MacBrowserKit.EvaluateText(_web, MacBrowserRules.DocumentTitleScript, answer =>
+        {
+            if (!Alive || _web == 0 || _errorShownFor is not null || !string.Equals(Source, at, StringComparison.Ordinal))
+            {
+                return;   // on to another page since: its own end records it
+            }
+
+            TakeTitle(MacBrowserRules.PageTitle(answer, MacBrowserKit.Title(_web)));
+            RecordVisit();
+            FillLinkName();
+        });
+    }
+
+    /// <summary>The page's title taken (blank is none): the newest visit retitled when it is this page, and the window's title shown.</summary>
+    private void TakeTitle(string? title)
+    {
+        _pageTitle = string.IsNullOrWhiteSpace(title) ? null : title;
+        if (_errorShownFor is null && _pageTitle is not null)
+        {
+            RetitleVisit(_pageTitle);
+        }
+
+        ShowTitle();
     }
 
     public void Failed(bool provisional, string? domain, long code, string message, string? failingUrl)
@@ -953,13 +987,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         switch (key)
         {
             case "title":
-                _pageTitle = MacBrowserKit.Title(_web);
-                if (_errorShownFor is null && !string.IsNullOrEmpty(_pageTitle))
-                {
-                    RetitleVisit(_pageTitle);
-                }
-
-                ShowTitle();
+                TakeTitle(MacBrowserKit.Title(_web));
                 break;
             case "URL":
                 string? source = Source;

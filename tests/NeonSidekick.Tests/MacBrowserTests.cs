@@ -848,6 +848,18 @@ public class MacBrowserTests
     }
 
     [Fact]
+    public void Rules_AFinishedPagesTitle_IsTheDocumentsOwn_AnEmptyOneMeaningNone_TheViewsWithNoAnswer()
+    {
+        // The Mac pass's finding 24: a page with no <title> kept the last page's, the view still saying "Redirect start".
+        Assert.Null(MacBrowserRules.PageTitle("", "Redirect start"));
+        Assert.Null(MacBrowserRules.PageTitle("   ", "Redirect start"));
+        Assert.Equal("Example Domain", MacBrowserRules.PageTitle(" Example Domain ", "Redirect start"));
+        Assert.Equal("Redirect start", MacBrowserRules.PageTitle(null, "Redirect start"));   // the read failed: the view's
+        Assert.Null(MacBrowserRules.PageTitle(null, null));
+        Assert.Equal("document.title", MacBrowserRules.DocumentTitleScript);
+    }
+
+    [Fact]
     public void Rules_TheDownloadMenu_RowsTheirActions_AndReadsTheCommandBack()
     {
         Assert.Equal(BrowserText.NoDownloads, Assert.Single(MacBrowserRules.DownloadMenu([])).Label);

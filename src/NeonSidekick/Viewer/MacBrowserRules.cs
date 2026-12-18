@@ -357,6 +357,21 @@ public static class MacBrowserRules
         return text.Length <= 160 ? text : text[..100] + "…" + text[^59..];
     }
 
+    /// <summary>The script that reads the main frame's own title, run in the app's world at a load's end (<see cref="PageTitle"/>).</summary>
+    public const string DocumentTitleScript = "document.title";
+
+    /// <summary>
+    /// The finished page's title (2026-12-17, the Mac pass's finding 24): the document's own answer to <see cref="DocumentTitleScript"/>,
+    /// an empty one meaning the page has none, else, with no answer, the view's <c>title</c>; blank is null. WebKit kept the last page's
+    /// title on a page with no <c>&lt;title&gt;</c> (httpbingo's <c>/html</c> after a redirect), saying nothing changed, so the window,
+    /// the history and the model's page state all read the wrong one.
+    /// </summary>
+    public static string? PageTitle(string? documentAnswer, string? viewTitle)
+    {
+        string? title = documentAnswer ?? viewTitle;
+        return string.IsNullOrWhiteSpace(title) ? null : title.Trim();
+    }
+
     /// <summary>A download's row in the bar's menu: its name and how far it is, or how it ended. Pinned.</summary>
     public static string DownloadLabel(MacDownloadRow row)
     {

@@ -25,6 +25,9 @@ internal interface IBrowserViewSink
 
     void Started();
 
+    /// <summary>A main-frame navigation's new document is in the view (not a same-document change): the old page and its scripts are gone.</summary>
+    void Committed();
+
     void Finished();
 
     /// <summary>A navigation failed (<paramref name="provisional"/>: before anything was shown), with the error's domain, code and words.</summary>
@@ -560,6 +563,7 @@ internal static unsafe partial class MacBrowserKit
             Add("webView:decidePolicyForNavigationAction:decisionHandler:", (nint)(delegate* unmanaged<nint, nint, nint, nint, nint, void>)&DecideAction, "v@:@@@?");
             Add("webView:decidePolicyForNavigationResponse:decisionHandler:", (nint)(delegate* unmanaged<nint, nint, nint, nint, nint, void>)&DecideResponse, "v@:@@@?");
             Add("webView:didStartProvisionalNavigation:", (nint)(delegate* unmanaged<nint, nint, nint, nint, void>)&Started, "v@:@@");
+            Add("webView:didCommitNavigation:", (nint)(delegate* unmanaged<nint, nint, nint, nint, void>)&Committed, "v@:@@");
             Add("webView:didFinishNavigation:", (nint)(delegate* unmanaged<nint, nint, nint, nint, void>)&Finished, "v@:@@");
             Add("webView:didFailNavigation:withError:", (nint)(delegate* unmanaged<nint, nint, nint, nint, nint, void>)&Failed, "v@:@@@");
             Add("webView:didFailProvisionalNavigation:withError:", (nint)(delegate* unmanaged<nint, nint, nint, nint, nint, void>)&FailedProvisional, "v@:@@@");
@@ -686,6 +690,9 @@ internal static unsafe partial class MacBrowserKit
 
     [UnmanagedCallersOnly]
     private static void Started(nint self, nint selector, nint webView, nint navigation) => Sink(self, static s => s.Started(), "navigation start");
+
+    [UnmanagedCallersOnly]
+    private static void Committed(nint self, nint selector, nint webView, nint navigation) => Sink(self, static s => s.Committed(), "navigation commit");
 
     [UnmanagedCallersOnly]
     private static void Finished(nint self, nint selector, nint webView, nint navigation) => Sink(self, static s => s.Finished(), "navigation end");
