@@ -335,8 +335,9 @@ entry, headless), /code audit commit parsing and resume, the ComfyUI manager. Ma
 copy with `org.nspasteboard.ConcealedType` and `TransientType` before the text.
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
-- [ ] While private (`/private`), `/copy` a reply: it pastes in another app, and a clipboard manager (Maccy, Raycast, Paste) doesn't list it.
-- [ ] After `/private off`, `/copy` again: the manager lists it.
+- [x] While private (`/private`), `/copy` a reply: it pastes in another app, and the pasteboard carries `org.nspasteboard.ConcealedType` and
+  `TransientType`, the marks a clipboard manager (Maccy, Raycast, Paste) skips by (no manager installed here to watch it).
+- [x] After `/private off`, `/copy` again: the text alone, both marks gone, so a manager lists it (no manager installed here to watch it).
 
 ## comfy-workflow-manager (2026-11-25, plan cheerful-moseying-bunny)
 
