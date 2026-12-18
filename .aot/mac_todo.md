@@ -21,6 +21,26 @@ Before running anything, sort every open checkbox into these batches (a list in 
 Rules: write the results to .aot/mac_results.md, one line per checkbox (its section and its text): passed, failed with the evidence, or not run with why. Say plainly what you didn't run. Tick a checkbox in mac_todo.md only when you saw it pass.
 ```
 
+## The prompt for Claude on the PC (the pull after a Mac pass)
+
+Paste this into a Claude Code session in the repo on the PC once the Mac's work is pushed. It runs the PC's own suite over what the Mac
+changed, before the branch goes to `main`.
+
+```
+The Mac pass of 2026-12-18 is pushed on the shell-sandboxing branch, through afcfdb79 (main is behind it). Pull it and run the PC's suite over it. Read CLAUDE.md, then .aot/mac_results.md for what the Mac proved and changed.
+
+Setup: git fetch, check out shell-sandboxing at origin/shell-sandboxing, and tell me the commit you're on. Stop and tell me if afcfdb79 isn't in its history, or if the working tree isn't clean.
+
+What the Mac changed since the PC last ran the suite (36147311 and before were the last pass's):
+- d3573769: the Mac's Browser window (MacBrowserWindow, MacBrowserRules.PageTitle); its rule tests in MacBrowserTests run on every OS.
+- 04e3f6ea: Speech/OnnxRuntimeExit, called last by Program.cs (it replaced the inline OrtEnv release) and from the test assembly's ProcessExit in ModuleInit. On Windows it does nothing, so the PC's exit must be unchanged.
+- The .aot/ commits (results and ticks only).
+
+Run: .\build.ps1 -TestOnly from PowerShell (not Git Bash), all output to a file, never cut to its last lines; read failures from that log (Select-String for '^\s+Failed |Failed!|Passed!'). Never rerun the whole suite with plain dotnet test; if a class fails, rerun only it with -Filter … -Repeat N to tell a flake from a failure. No publish unless I ask.
+
+Report: the totals, coverage, the 0-warning build line, and every failure with its message. If something fails, say whether it touches the Mac's changes above, and propose a fix without committing it. Don't commit, push or merge into main: tell me it's green and I'll decide.
+```
+
 Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on shell-sandboxing through 36147311; results in
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
