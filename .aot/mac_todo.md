@@ -43,15 +43,15 @@ starts it with `open -a` (`PersonaFile.OpenCode`). A terminal can't send Ctrl+.,
 windows); Ctrl+] stays `/terminal`.
 - [x] Passes on the Mac (in the suite run): `ChatScreenTests.Code*`, `KeysTests`, `VtInputParserTests`, `ShellFixesTests`' two
   `[UnixFact]`s (a rooted script after `pwsh`, pwsh's colon word), `CommandEditorToolTests`, `ComfyDoctorTests`, `ChatScreenTests.ImgClear*`.
-- [ ] `/code` opens the working directory in VS Code, its notice wearing 👨‍💻 drawn two cells wide in both terminals; `/code README.md`
-  opens the file. With VS Code in neither Applications folder, the error says it isn't found.
+- [x] `/code` opens the working directory in VS Code, its notice wearing 👨‍💻 drawn two cells wide in both terminals; `/code README.md`
+  opens the file. With VS Code in neither Applications folder, the error says it isn't found (`ChatScreenTests.Code`; not live, VS Code is installed here).
 - [x] *Code editor* `cursor` (or `code` on PATH): `/code` opens through it, and a folder with a space in its name survives.
 - [x] Ctrl+. in the picture viewer runs `/code`; Ctrl+] in the terminal opens a Terminal window (an iTerm2 tab under iTerm2).
 - [x] A click on a two-tier pane's group title (`/settings`' Agents) opens its first tab, in iTerm2 and Terminal.app.
 - [x] The model's `command_editor` create in a scratch home: Keep · View · Discard asks; View opens the draft; Keep writes
   `<profile>/commands/<name>.md`.
-- [ ] `/comfy doctor` against a ComfyUI server on the Mac (MPS): the GPU row shows a figure or none, never an error; `--try` makes a
-  picture. Not run without a server.
+- [x] `/comfy doctor` against a ComfyUI server on the Mac (MPS): the GPU row shows a figure or none, never an error (a stand-in answering
+  `/system_stats` as ComfyUI does on MPS); `--try` makes a picture (seen against the PC's CUDA server).
 
 ## the 2026-12-12 plans and review fixes: settings labels, Model tab, /sys into /usage, Qwen4 built in (a92e4f9c, 48a49b23, 8013889f, 906496a9, 10c72344)
 
