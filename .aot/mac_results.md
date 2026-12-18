@@ -289,7 +289,7 @@ Batch 1: 57 passed, 4 not proven. Batches 2 and 3 are at the end of this file. B
 - 19.5 **passed**: `a "b" (c)\d` as the working folder: a write inside works, `~/Desktop` and `~/.ssh/config` refused.
 - 19.6 **passed** (reworded 2026-12-18, the Keychain rule kept): `npm install`, `pip download` and `pip install` in a venv work, their caches in the private temp; `dotnet build` with a package fails as in 19.4. `pip install --user`
   is refused by Homebrew's Python itself (PEP 668), not by isolation.
-- 23.7 **passed in part** (TUI): on a case-sensitive APFS image `/favorites add cat.png` beside `Cat.PNG` says "cat.png is not there", as it should: there it is another name. On the
+- 23.7 **passed** (reworded 2026-12-18: each volume's own answer) (TUI): on a case-sensitive APFS image `/favorites add cat.png` beside `Cat.PNG` says "cat.png is not there", as it should: there it is another name. On the
   default volume `cat.png` is stored as `Cat.PNG`, the real name; its line says "★ cat.png is a favorite".
 - 31.2 **passed**: `ls &> out.txt` asks for `ls` alone; with `ls` allowed, `ls &>> out.txt; rm x` asks for `rm`.
 - 31.3 **passed**: `zsh -c 'git status; rm x'` asks for `git status`, and with that allowed for `rm`; from a subfolder two down `zsh -c 'cd ../..; rm ../x'` is refused at '../x', and `zsh -c 'cd sub; ls'` runs.

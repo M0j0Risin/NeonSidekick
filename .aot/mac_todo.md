@@ -295,7 +295,8 @@ windows, the three model tools, the pin, `~` completion, the Web UI's ☆/🏷�
 - [x] Right-click: ★ Favorite shows its check mark; Categories › lists the categories, one checked after a click; none made: the greyed hint.
 - [x] `/comfy thumbs`, F on a thumbnail: ★ on its caption; ⌫ twice on it says to unmark first.
 - [x] `/favorites thumbs <category>` and `/favorites show <category>`: the set in its order; unmarking one with F drops it out.
-- [ ] A favorite named `Cat.PNG` on a case-sensitive volume, marked as `cat.png` by `/favorites add`: it stores the real name.
+- [x] A favorite named `Cat.PNG`, marked as `cat.png` by `/favorites add`: on the default volume (case ignored) it stores the real name; on a
+  case-sensitive one `cat.png` is another name, so it says "cat.png is not there".
 
 ## usage-context-cleanup (2026-11-28, plan recursive-popping-starlight)
 
