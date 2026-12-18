@@ -63,7 +63,7 @@ default bars: Usage pinned right on the status bar, TOKS and TTFT on the perf ba
 - [x] NEONSIDEKICK_TEST_BROWSER_WINDOW=1, `LiveBrowserDriveTests` passes. By hand, `browser_read` on a page whose file input sits behind
   a `<label>` lists it as a file field, as on Windows.
 - [x] A fresh profile in iTerm2: the status bar ends with Usage, the perf bar shows TOKS and TTFT after a reply.
-- [ ] With several GGUFs installed, `/server`'s first open after the start doesn't pause (the log's Debug line gives the header count and time).
+- [x] With several GGUFs installed, `/server`'s first open after the start doesn't pause (the log's Debug line gives the header count and time).
 - [x] `/usage` › Prompt's ✏️ persona (Option+P with Option as Meta) opens `persona.md` in the editor; `/hf`'s list sorts on Option+O and
   refreshes on Option+R.
 
@@ -78,7 +78,7 @@ Portable code with Mac paths unproven: the `claude` CLI started by the Claude Co
   sharing this Mac's GPU, with the reason.
 - [x] Settings › Local › LLM servers › 🔍 Scan local network: the Local Network prompt (if any) is answered once, then a server on the
   LAN is found and saved. Note whether a denied prompt says why nothing was found.
-- [ ] During a model download, a fast double-click on the lower rule's 📥 opens `/downloads` in iTerm2 and Terminal.app, and typing
+- [x] During a model download, a fast double-click on the lower rule's 📥 opens `/downloads` in iTerm2 and Terminal.app, and typing
   doesn't stall.
 
 ## hosted-providers: Gemini and OpenRouter as Frontier servers (2026-12-11, branch hosted-providers, plan majestic-skipping-galaxy)
@@ -134,7 +134,7 @@ Built on Windows from the Mac's own primitives (`Viewer/MacBrowserWindow.Drive.c
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
 - [x] `/settings`: the strip reads `Client · Local · Frontier · Agents`; Local's second strip is `Embedded · Self-hosted · Docker`, ←/→ walk Chat → LLM → … → Plans.
-- [ ] In iTerm2 and Terminal.app, `/server` shows the Embedded, Self-hosted and Frontier headings (no Docker section on a Mac), a blank row between them; under Embedded the buttons row and the two legend rows line up (emoji widths), and a click on each button presses it.
+- [x] In iTerm2 and Terminal.app, `/server` shows the Embedded, Self-hosted and Frontier headings (no Docker section on a Mac), a blank row between them; under Embedded the buttons row and the legend row (one row since 2026-12-09, the GPU's size in it) line up (emoji widths), and a click on each button presses it.
 - [x] `/skills add x` gives the `/skills` usage error.
 
 ## /process foreground runs and the move to the background (2026-12-05, on shell-sandboxing)
@@ -146,9 +146,9 @@ Built on Windows from the Mac's own primitives (`Viewer/MacBrowserWindow.Drive.c
 
 ## settings regroup, layer counts (2026-12-04, on shell-sandboxing)
 
-- [ ] `/settings` › Local › Embedded with *Embedded VRAM only* off: load a model, then read *GPU layers* (`auto  N of M`) and *CPU layers*
+- [x] `/settings` › Local › Embedded with *Embedded VRAM only* off: load a model, then read *GPU layers* (`auto  N of M`) and *CPU layers*
   (`K of M`). Metal has never printed its load lines here: if both stay blank, say so (nothing should refuse or error).
-- [ ] *Embedded VRAM only* on: *CPU layers* is gone and *GPU layers* reads `M of M`; a set count adds `(VRAM only enabled)`.
+- [x] *Embedded VRAM only* on: *CPU layers* is gone and *GPU layers* reads `M of M`; a set count adds `(VRAM only enabled)`.
 - [x] The strip reads `Client · Local · Frontier · Agents`, Local's `Embedded · Self-hosted · Docker`; Client › Chat shows its ten headings.
 - [x] `/tools` › Files › File ends with *Draft editor* and Image with *Image viewer*, each under Outside apps; `open -W -t` in Draft editor
   still makes `/draft` wait with *File tools* off.
@@ -216,12 +216,12 @@ which `AudioQueueCapture` doesn't override (the plain `Stop`, as before).
 
 - [x] Passes on the Mac (in the suite run): `EmbeddedLlmCoreTests` (the fit probe's lines and pick), `EmbeddedFitTests`, `BackgroundJobsTests`,
   `PerfSamplerTests`, the warm-up's screen tests.
-- [ ] `llama-fit-params` is in the Metal runtime folder and runs from there: `./llama-fit-params -m <model.gguf> -ngl all --parallel 1 -ctk q8_0 -ctv q8_0`
+- [x] `llama-fit-params` is in the Metal runtime folder and runs from there: `./llama-fit-params -m <model.gguf> -ngl all --parallel 1 -ctk q8_0 -ctv q8_0`
   prints one `-c N -ngl M` line.
-- [ ] With *Embedded KV cache* `fit`, a start logs `Embedded KV cache fit: … → <precision> (context target 128k)`.
-- [ ] `8-bit` and `4-bit` start on Metal (a quantized V cache needs flash attention; if one refuses, the error names the setting).
+- [x] With *Embedded KV cache* `fit`, a start logs `Embedded KV cache fit: … → <precision> (context target 128k)`.
+- [x] `8-bit` and `4-bit` start on Metal (a quantized V cache needs flash attention; if one refuses, the error names the setting).
 - [ ] Bench Metal's micro-batch before `-ub 2048` is allowed there: the pinned `llama-bench` at `-ub 512`, `1024`, `2048` on a 27B at ~44k tokens.
-- [ ] The warm-up: the log's `Warm-up: N tokens read in X s` after a load, and the first message's first token in a second or two.
+- [x] The warm-up: the log's `Warm-up: N tokens read in X s` after a load, and the first message's first token in a second or two.
 - [x] The perf bar's first open doesn't stall the pane (turn it on with `/perfbar` and type at once).
 
 ## shell-sandboxing (2026-11-30, plan validated-skipping-aho)
@@ -453,7 +453,7 @@ Settings › Advisor list › an advisor gains Change the model and Change the r
 - [x] `pwsh ./build.ps1 -TestOnly` green.
 - [x] By hand: `/advisor list` in iTerm2 and Terminal.app opens the list, and one Esc closes the pane (a lone Esc goes through
   `VtInputParser`'s timing on a Mac).
-- [ ] By hand: Change the model on a Metal embedded advisor lists the installed models, and on a Claude Code advisor lists its aliases.
+- [x] By hand: Change the model on a Metal embedded advisor lists the installed models, and on a Claude Code advisor lists its aliases.
 - [x] By hand: the Advisor list and the bare `/advisor` line up in iTerm2 and Terminal.app with a role holding an emoji (`TextCells` is
   tuned for Windows Terminal, so the cell count is the question).
 - Note: no Docker runs on a Mac, so a Docker advisor shows its saved model (or `default model`), never a running container's.
@@ -482,7 +482,7 @@ Review fixes (2026-11-22, the 22-pass review of 7269eeb1):
 - [x] `./NeonSidekick --prompt "hi"` with nothing piped and a terminal stdin: the silent-pipe notice says `< /dev/null`.
 - [x] A memory or session saved with a `C:\…` folder (copy a Windows `memory.json` / `sessions.db` over) isn't "this folder", and a resume
       asks nothing (the folder-gone notice).
-- [ ] A text-only model on the Mac's llama-server (no mmproj) refuses an MCP picture: the turn goes again without it, the notice says so
+- [x] A text-only model on the Mac's llama-server (no mmproj) refuses an MCP picture: the turn goes again without it, the notice says so
       once, and later turns send none.
 - [x] A broken `configs/mcp-tokens.json` (garbage) is moved to `mcp-tokens.json.bad` at the next connect, and the store starts fresh.
 
@@ -495,7 +495,7 @@ for a model known blind, and the home, perf and tool bar pages keeping a hidden 
 - [x] By hand: `/settings` › Client › Toolbars after Web UI, **Bars** over the five bar rows and **Order** over *Toolbar order* in full.
 - [x] By hand: hide each bar from its page (`/homebar edit`'s **bar:**, `/perfbar edit` and `/toolbar edit`'s `h`): the items stay listed, dim; an edit keeps it hidden; **bar:** shows the edited set.
 - [x] By hand: `/tools` › Core › Sessions between Timers and Ask; with *Session tools* off, the toolbar's 💾 is not dimmed.
-- [ ] The botchat guard on the Metal embedded model with *Embedded vision* off: one "reads no pictures" notice, no pictures sent, and with *Botchat camera* on, the camera stays off.
+- [x] The botchat guard on the Metal embedded model with *Embedded vision* off: one "reads no pictures" notice, no pictures sent, and with *Botchat camera* on, the camera stays off.
 
 ## ctx-reset-review-fixes (2026-11-21, plan sorted-inventing-eich; on main at 719d6dd8, pushed)
 
@@ -542,8 +542,8 @@ read-only and *Botchat image mode* autonomous by default, `/memory on` and *Botc
 on black, the Sessions tab's whole titles, and `/theme delete <name>`.
 
 - [x] `pwsh ./build.ps1 -TestOnly` green.
-- [ ] In iTerm2 and Terminal.app, Settings › Local › Embedded models and `/server` show the two legend rows and the dim GPU note
-  under them, and `🚫` lines up with the other marks (#2).
+- [x] In iTerm2 and Terminal.app, Settings › Local › Embedded models and `/server` show the one legend row (since 2026-12-09)
+  ending in the GPU's size, and `🚫` lines up with the other marks (#2).
 - [x] `/theme export synthwave test-del`, then `/theme delete test-del` and yes: the file lands in the Trash and the question and
   done line say "Trash" (#9).
 - [x] With *Web UI profile theme* off, the Web UI in Safari is on black with neutral grey panels, the picture overlay and sheets
@@ -619,7 +619,7 @@ and reloads it at the next message. Expected the same on a Mac, except that the 
 - [x] Hand check: an iPhone's HEIC photo sent with 📎 decodes on the Mac with no refusal (ImageIO reads HEIC; Windows needs an extension).
 - [x] The catalog's marks read the Metal working set: the legend's "N GB" is the `--smoke` line's "working set" figure (10,922 MiB on the
   16 GB M4, so "11 GB"), not a share of the RAM worked out by hand.
-- [ ] Hand check: *Embedded idle unload (min)* at 1 on the Metal llama-server: after a minute idle, "🦙 Unloaded … after 1 min idle"
+- [x] Hand check: *Embedded idle unload (min)* at 1 on the Metal llama-server: after a minute idle, "🦙 Unloaded … after 1 min idle"
   and 💤 on the Status bar; the next message reloads it under 🦙, and the server's stdin guard closes as at any stop (no orphan
   `llama-server` in Activity Monitor).
 - [x] Review fixes (2026-11-16, plan kind-plotting-charm, #65): a phone HEIC whose `ftyp` brand is `hevc` or `heis` (not `heic`/`mif1`)
@@ -783,11 +783,11 @@ tarball's library links moved from `.0` to `.1` and the versioned files to `1.1.
 binaries' load commands on the PC, never run. `llama-fit-params` now loads `libllama-fit-params-impl.dylib` too (in the tarball, not a required file).
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes (`EmbeddedLlmCoreTests.TheMetalBuild_IsPinned_WithItsLinksAndTheirFiles`).
-- [ ] In a scratch home, installing an embedded model downloads `llama-b13146-bin-macos-arm64.tar.gz`, `llama/b13146-metal/` passes the
+- [x] In a scratch home, installing an embedded model downloads `llama-b13146-bin-macos-arm64.tar.gz`, `llama/b13146-metal/` passes the
       files check, `llama-server` starts with no quarantine or codesign prompt, and an old `b12262-metal` folder is pruned.
-- [ ] Embedded KV cache `fit` logs a real pick (not "llama-fit-params isn't in the runtime folder" or "no fit" for every precision).
+- [x] Embedded KV cache `fit` logs a real pick (not "llama-fit-params isn't in the runtime folder" or "no fit" for every precision).
 - [ ] A Qwen3.8 model answers a turn on Metal; Qwen4 35B A3B (built in since 906496a9, its DFlash drafter from `MTP/`) loads and answers, with a picture.
-- [ ] A Gemma 4 model with its MTP drafter answers a turn on Metal (speculative decoding on); a picture turn works (from the b12262
+- [x] A Gemma 4 model with its MTP drafter answers a turn on Metal (speculative decoding on); a picture turn works (from the b12262
   section, whose install and prune checks went with it: b13146 is pinned now).
 - [ ] Muse Glimmer 30B Uncensored (20.8 GB, an `/hf` install of TrevorJS's repo since a92e4f9c) with its DFlash drafter loads on Metal
   and answers a turn. Ask me first: it's a large download (skipped in the last three passes).
@@ -817,7 +817,7 @@ the row's on/off line (portable text, so no `[MacFact]` test).
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac.
 - [x] `neon_help` (or `/help settings`) for *LLM one local model* reads the Mac text: no Docker containers named.
-- [ ] Live: *LLM one local model* off, load the embedded model, then connect to another server on this Mac (e.g. LM Studio): the
+- [x] Live: *LLM one local model* off, load the embedded model, then connect to another server on this Mac (e.g. LM Studio): the
   embedded model stays loaded (Activity Monitor › GPU, or the perf bar); Ctrl+Option+X twice unloads it and the other server stays connected.
   Pressed during a reply from the other server, the reply goes on, and the notice says the server in use stays connected.
   On again: picking another server unloads it as before.
