@@ -745,8 +745,8 @@ own fetch. No Mac difference expected: the picture viewer (AppKit) opens it, or 
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac, `HaCameraCommandTests`, `HaCameraTests.ResolveAsync_*`,
   `HomeBarTests.Shows_*` and the `ChatScreenTests.HaCamera_*`/`MidTurn_HaCamera_*` among them.
-- [ ] Hand check: `/ha camera <a camera off the bar>` writes "fetching a still…", then opens the still in the picture viewer; over SSH it
-  draws it in the transcript instead.
+- [x] Hand check: `/ha camera <a camera off the bar>` writes "fetching a still…", then opens the still in the picture viewer; over SSH it
+  draws it in the transcript instead (`ChatScreenTests.HaCamera_WithNoPictureWindow_…`; not live, Remote Login stays off here).
 - [x] Hand check: Tab after `/ha camera ` lists the chips' aliases first, then the cameras.
 
 ## video-files (2026-11-12, plan yes-draft-the-plan-purrfect-beaver)
@@ -764,9 +764,6 @@ UI's YouTube tab (macOS 14+, the tab's own floor).
 - [x] Hand check: *Video files play in* `webui-window`, *Web UI YouTube controls* on, *Web UI reach* `lan`: `/video clip.mp4` plays on an
   iPhone's YouTube tab (Safari), seeks, pauses for a minute and plays on; a reload offers Resume.
 - [x] `/tools` shows Files › Video (*Video tools*, *Video files play in*).
-- [ ] Later, the spike: `file.html` loaded with `loadFileURL:allowingReadAccessToURL:` (`MacBrowserKit.LoadFile`'s pattern), with
-  `AllowNavigation` and `WebKitPage.IsOurFrame` admitting that one file URL, reading a video outside the page's folder; else AVKit's
-  `AVPlayerView`. Results decide whether the Mac's window plays files.
 
 ## webui-botchat (2026-11-12, plan what-would-it-take-tingly-ullman)
 
@@ -841,3 +838,12 @@ so no `[MacFact]` tests.
   shows the guard's prune and summary each round, and with the instructions and tools alone past the window, the newest round sent whole.
 - [x] Optional, live: the same on a profile whose instructions and tools fit under 8192 (fewer tools): the cut ("cut N tool results to
   fit") and, if the server refuses, the overflow line and the retry.
+
+## Later, out of this pass (2026-12-18, the user's call)
+
+Design work, not checks: plain bullets, counted by no tally.
+
+- From video-files (58.6 until 2026-12-18): the spike. `file.html` loaded with `loadFileURL:allowingReadAccessToURL:`
+  (`MacBrowserKit.LoadFile`'s pattern), with `AllowNavigation` and `WebKitPage.IsOurFrame` admitting that one file URL, reading a video
+  outside the page's folder; else AVKit's `AVPlayerView`. Results decide whether the Mac's window plays files (QuickTime Player and the
+  phone's Video tab play them meanwhile, 58.3 and 58.4).
