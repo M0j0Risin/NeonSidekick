@@ -272,8 +272,10 @@ Batch 1: 57 passed, 4 not proven. Batches 2 and 3 are at the end of this file. B
   check, env, isolation, policy and police, no `readfolders`.
 - 16.2 **passed** (stand-in, isolated): `.claude/settings.json`, `NEON.md`, `CLAUDE.md`, `.git/config` and `.git/hooks/x` each "operation not permitted"; `git commit` works.
   Another case (`claude.md`, `neon.md`) does not get past the rule on this APFS volume.
-- 16.4 **passed in part**: `ssh-add -l` "Could not open a connection to your authentication agent"; with the launchd socket by hand "Operation not permitted" (unisolated it reaches the
-  agent), so the `path-regex` rule parses and holds. gpg is not installed here: not run.
+- 16.4 **passed** (the gpg half with a stand-in for gpg-agent): `ssh-add -l` "Could not open a connection to your authentication agent"; with the launchd socket by hand "Operation not permitted" (unisolated it reaches the
+  agent), so the `path-regex` rule parses and holds. gpg isn't installed here, so a temporary `~/.gnupg` (mode 700) held a stand-in listener on `S.gpg-agent` answering gpg-agent's greeting (removed after):
+  isolated, `nc -U ~/.gnupg/S.gpg-agent`, the same through a symlink made in the working folder, and `ls ~/.gnupg` all failed (Python's connect: "[Errno 1] Operation not permitted");
+  unisolated, both connects got "OK Pleased to meet you" and `GETINFO version`'s answer. A real `gpg --card-status` or signing command not tried.
 - 16.5 **passed** (stand-in, isolated, the published build) `ls ~/.config/gh` and `cat ~/.ssh/config` "Operation not permitted" (the earlier run). With dummy `~/.netrc` and `~/.git-credentials` made for the check (mode 600, a made-up `dummy.invalid` login, deleted after): isolated, `cat`, `cp` (to the working folder), `grep` and even `ls -l` of each said "Operation not permitted" and no copy was left; unisolated, `cat` printed both.
 - 16.7 **failed**: `$TMPDIR` is `…/T/NeonSidekick-isolated/neon`, the npm and pip caches land under `folders/<repo>-<hash>/`, and `/shell env` lists TMPDIR, TMP and the tool folders, but
   `dotnet build` can't restore a package (see 19.4), so its NuGet folders stay empty.
@@ -517,6 +519,7 @@ iTerm2 3.7.10, left Option sends Esc+.
 - 10.3 **passed (reworded)** (reworded: the legend has been one row since 2026-12-09) in iTerm2 and Terminal.app, `/server` with the Claude Code server on showed Embedded · GPU 10.7 GiB, Self-hosted and Frontier, a blank row before each, no Docker section; the control row and the one legend row lined up, and a click on each button (🎚️ KV, 🎯 VRAM budget, 📏 size, ⇅ sort) pressed it (the user's eyes, both terminals).
 - 43.2 **passed (reworded)** (reworded: one legend row since 2026-12-09) in iTerm2 and Terminal.app, Settings › Local › Embedded models with 📏 size any and `/server`: the one legend row "✅ fits · 🚫 won't fit · ⚡ drafter · 👁️ vision · 🛠️ tools · GPU 10.7 GiB", and 🚫 lined up under the ✅ column (the user's eyes, both terminals).
 - 17.2 **passed (reworded)** (reworded: nothing of the Windows refusal to prove here) the shell-open refusal stays Windows only; on a Mac the Seatbelt sandbox refuses an isolated `open .` itself, seen in 19.3.
+- 63.3 **passed** on Gemma 4 E2B (embedded, Metal) with *Context length* 8192 on both the client and the server (KV cache fit to 8,192) and 18 of the 20 file tools off (11 tools offered, first request 5,316 in): six `read_file`s of 31 KB files cut each newest result ("cut read_file's result to fit: 31,505 → 7,205 characters", the transcript's "✂️ context at 183%: cut 1 tool result to fit, 31.6k → 9.6k characters"), with a prune and a summary between rounds; the turn ended in 24.8 s, 7 requests. The server never refused (7,732 in at most), so no overflow line or retry to see. The model's answer ("lantern") was wrong; it saw only the cut text, which is the cut's cost, not a fault.
 
 Found in batch 4 (5-12 fixed on this branch on 2026-12-16, each with a test; the entries keep what was seen, and how each was fixed follows them):
 

@@ -189,7 +189,7 @@ The Seatbelt profile grew (review #96, #97, #98, #101/#34, #102, #33). None of i
 - [x] **#102 trusted files:** isolated, `echo x > .claude/settings.json`, `touch NEON.md`, `echo x >> .git/config` and `mkdir .git/hooks/x` are
   each refused; `git commit` in the working folder still works. Does a different case (`claude.md`) get past the literal on APFS?
 - [x] **#102 `/claude` under isolation:** a project `.claude/settings.json` hook doesn't run; with isolation off it does.
-- [ ] **#97 agents:** isolated `ssh-add -l` says it can't reach the agent (even with `SSH_AUTH_SOCK` set by hand to the launchd socket);
+- [x] **#97 agents:** isolated `ssh-add -l` says it can't reach the agent (even with `SSH_AUTH_SOCK` set by hand to the launchd socket);
   `gpg --card-status` or a signing command can't reach `~/.gnupg`'s sockets. Does the `path-regex` rule for `/private/tmp/com.apple.launchd.*/Listeners` parse?
 - [x] **#98 credential files:** isolated `cat ~/.git-credentials`, `cat ~/.netrc`, `ls ~/.config/gh` are refused.
 - [x] **#96 Docker sockets:** with OrbStack or Colima (or a Docker context naming another socket), isolated `curl --unix-socket <it> http://x/_ping` is refused.
@@ -835,5 +835,5 @@ so no `[MacFact]` tests.
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac (covers both commits).
 - [x] Optional, live: the embedded model under Metal at *LLM context length* 8192, a turn of many large `read_file`s with `--log`; the log
   shows the guard's prune and summary each round, and with the instructions and tools alone past the window, the newest round sent whole.
-- [ ] Optional, live: the same on a profile whose instructions and tools fit under 8192 (fewer tools): the cut ("cut N tool results to
+- [x] Optional, live: the same on a profile whose instructions and tools fit under 8192 (fewer tools): the cut ("cut N tool results to
   fit") and, if the server refuses, the overflow line and the retry.
