@@ -74,8 +74,9 @@ Portable code with Mac paths unproven: the `claude` CLI started by the Claude Co
 - [x] pwsh ./build.ps1 -TestOnly passes on the Mac (`ScanScopeTests`, `DoubleClickTests` among them).
 - [x] With `claude` signed in on the Mac: the Claude Code server answers; after the first reply `/usage` › Context shows Plan limits and
   the Claude Code breakdown, and the session's title is set.
-- [ ] *Skills › Reflection profile* naming a profile on the embedded server while the chat is embedded too: the reflection is skipped,
-  sharing this Mac's GPU, with the reason.
+- [x] *Skills › Reflection profile* naming a profile on another server on this Mac while the chat is embedded: the picker tags it
+  "another server on this PC" and the reflection is skipped, sharing this Mac's GPU, with the reason; a profile on the embedded server
+  itself runs on the loaded model (one server whatever the model since 2026-12-12, review #3), no second llama-server.
 - [x] Settings › Local › LLM servers › 🔍 Scan local network: the Local Network prompt (if any) is answered once, then a server on the
   LAN is found and saved. Note whether a denied prompt says why nothing was found.
 - [x] During a model download, a fast double-click on the lower rule's 📥 opens `/downloads` in iTerm2 and Terminal.app, and typing
@@ -204,8 +205,8 @@ and `both` all allow any address but loopback), so a Mac would get one "network"
 
 - [ ] Decide and build a Mac network probe: `nc -z -w 3 www.msftconnecttest.com 80` in the Seatbelt sandbox, ✓ refused under `none`,
       ✓ reached under the others, after the app reaches it itself. Prove a blocked connect's error (EPERM "Operation not permitted" expected).
-- [ ] The shell-open refusal is Windows only (`ShellRunner.CheckContainment`'s AppContainer branch); `open` is refused on a Mac already.
-      Nothing to prove unless that changes.
+- [x] The shell-open refusal is Windows only (`ShellRunner.CheckContainment`'s AppContainer branch); on a Mac the Seatbelt sandbox
+      refuses an isolated `open .` itself (seen in 19.3).
 
 ## startup-hangs-kv-cache (2026-12-02, plan shiny-frolicking-globe)
 
@@ -684,8 +685,8 @@ The fixes from the review of v0.5.7..b3ce2e98. Most are portable and covered by 
 - [x] CoreMIDI's handle is cached now (A7): `--smoke` still passes `midi:coremidi`, and `/midi`'s Devices tab still names each device.
 - [x] Two identical devices on the IAC bus (A1, #1): bind the first, then add the second; the first's presses keep their own binding.
   Remove the second: the one left matches whatever its occurrence.
-- [ ] The Mac video window (C5): a file played while a YouTube video still loads (send a seek first) starts at 0, none of the old
-  video's queued commands reaching it.
+- [x] The Mac video window (C5) plays no files (`MacVideoWindow` keeps `PlaysFiles` false), so a file never meets a YouTube video's
+  queued commands there: `/video <file>` opens the file in the default app (QuickTime Player).
 - [x] Open item, not fixed (C1): the Mac video window carries no level between plays (`SoundOf` has no caller there). Does a new play
   keep the last volume and mute? Write down what it does.
 - [x] Safari on an iPhone (B1, B2, C3): Cancel at the microphone prompt, then Allow: the mic indicator goes off. Two tabs: 🔊 off in one
@@ -832,5 +833,7 @@ and a smaller window the server names kept for that server and model. On main as
 so no `[MacFact]` tests.
 
 - [x] `pwsh ./build.ps1 -TestOnly` passes on the Mac (covers both commits).
-- [ ] Optional, live: the embedded model under Metal at *LLM context length* 8192, a turn of many large `read_file`s with `--log`; the log
-  shows the guard's prune/summary, the cut ("cut N tool results to fit") and, if the server refuses, the overflow line and the retry.
+- [x] Optional, live: the embedded model under Metal at *LLM context length* 8192, a turn of many large `read_file`s with `--log`; the log
+  shows the guard's prune and summary each round, and with the instructions and tools alone past the window, the newest round sent whole.
+- [ ] Optional, live: the same on a profile whose instructions and tools fit under 8192 (fewer tools): the cut ("cut N tool results to
+  fit") and, if the server refuses, the overflow line and the retry.
