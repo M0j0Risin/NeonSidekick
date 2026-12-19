@@ -20,12 +20,12 @@ For developers, modes are included for planning, building and auditing code proj
 ## Privacy first, No black box
 
 - With an embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
-- With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the converstation can also remain on your computer.
+- With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the conversation can also remain on your computer.
 - Frontier models all have their own policies for what they store, but every attempt is made to honor privacy within their frameworks.
 - Robust session management allows rewind, restore, export, search and purge operations.
 - `/usage` shows **everything** the model is sent: the prompt, every tool and every skill.
 - `/bench` provides benchmark tests to quickly validate model responses and reasoning levels.
-- `/private` allows unlogged sessions with deletes handled discretely.
+- `/private` allows unlogged sessions with deletes handled discreetly.
 
 ## Local first, Frontier flexible, Secure
 
