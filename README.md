@@ -5,42 +5,43 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple&logoColor=white)
 
-Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, your smart home and creative projects. Automatic reflection writes and improves skills from your work, and the model helps you write custom commands. A built-in Web UI lets you use it on the go. Beyond the terminal, windows open for a web browser, pictures, videos and logs.
+Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, your smart home and creative projects. Search the web, search databases, examine your computer's event logs, control smart home devices and generate images using ComfyUI with the model's help or with handy slash commands. A diverse set of tools and commands are included for most common tasks.  Pick and choose them easily with the dedicated `/tools`, `/commands`, `/skills` and `/usage` panes.
 
-For developers, agent modes are included for planning, building and auditing code projects. Plan mode builds Ralph-loop-friendly plans and executes them. Gap review finds and closes gaps in plans. Code audit finds issues and feeds its findings back into Plan mode. Frontier advisors can review or confirm findings from a local model, or vice versa.
+Tools are provided to manage skills and commands to extend functionality. Automatic reflection writes and improves skills from your work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
+
+For developers, modes are included for planning, building and auditing code projects. Plan mode builds Ralph-loop-friendly plans. Gap review finds and closes gaps in the plans. Execute plans with or without a Ralph loop. Frontier advisors can review or confirm findings from a local model, or vice versa. Code audit finds issues and feeds its findings back into Plan mode.
 
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
 </p>
 
-## No black box, no censorship, privacy first
+## Privacy first, No black box
 
+- With a local embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
+- Beyond the safety rules for the shell and other tools, **all** other content filtering is left to the model.
+- `/private` mode allows unlogged sessions with nothing saved.
 - `/usage` shows **everything** the model is sent: the prompt, every tool and every skill.
 - The persona and operating rules are files you can edit.
-- Beyond the safety rules for the shell and other tools, **all** content filtering is left to the model.
-- `/private` leaves nothing in the session history: no saved session, no new memories or skills, and it asks before keeping its pictures.
-- With the embedded model, your conversation stays on your computer; only tools you turn on, such as web search, reach outside it.
-- Web search is built in: a metasearch asks Bing, Brave, DuckDuckGo, Startpage and Wikipedia directly, with no account or API key; pick the engines, or use your own SearXNG.
 
-## Local first, frontier flexible, self-contained, secure
+## Local first, frontier flexible, secure
 
+- One self-contained app: it installs no services or background daemons and requires no .Net runtime.
 - Optimized for local, single-GPU workflows.
 - Purpose-built tools recover when a small local model fumbles a call.
 - Flexible auto-compaction for local and frontier models alike.
-- Profiles and advisors allow local and frontier models to be freely mixed and serve any role in your workflow.
-- One self-contained app: it installs no services, background daemons or scheduled tasks.
-- Shell policy, police and isolation modes for the processes and builds a model runs.
+- Profiles and advisors allow local and frontier models to be freely mixed for any workflow.
+- Shell policy, police and isolation modes to secure the processes and builds run by models.
 - Keys, passwords and sign-ins are saved encrypted and never put in the conversation; only you, on your computer, can read them.
 
 ## Embedded models
 
-On Windows or an Apple Silicon Mac, the app runs a model itself, privately, on a built-in llama.cpp.
+On Windows or an Apple Silicon Mac, the app can run a model itself, privately, on a built-in llama.cpp.
 
-- A starter catalog of suggested models, ready to download.
-- Browse Hugging Face in the terminal (`/hf`) with simple filters, see which quants fit your computer, and install one into your own catalog.
+- A starter catalog of suggested models is included, ready to download.
+- Browse Hugging Face (`/hf`) with simple filters, see which quants fit your computer, and install more into your own catalog.
 - GPU layers, KV cache and context adjust automatically to fit your VRAM and quality preferences.
 - Selectable vision projectors and drafters.
-- NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
+- Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
 ## Local servers
 
@@ -53,7 +54,7 @@ Full support for common OpenAI-compatible LLM servers on your machine or network
 - Unsloth
 - llama.cpp
 
-Your vLLM or SGLang containers in Docker Desktop can be servers too (Windows only).
+Your LLM servers in Docker containers can be servers too (Windows only).
 
 ## Frontier models
 
@@ -67,58 +68,39 @@ Connect a frontier model as your main model, an advisor or both; an advisor gets
 
 ## Shell safety
 
-The file tools are restricted to the working directory by design, so they police themselves. Every other tool has safety built in for the job it does, but the shell can do almost anything. So the shell is held by three tiers, set to fit your needs and context.
+The file tools are restricted to the working directory by design, so they police themselves. Every other tool has safety built in for the job it does, but the shell can do almost anything. So the shell is held by three tiers, set to fit your needs from completely locked down, to the wild west!
 
-Tier one: the outer policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
+**Tier one:** the outer policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
 
 - 🚫 **off** (default): no shell or script tool is offered.
 - 🔒 **ask**: you approve each command not on the allowed list.
-- 🚀 **yolo**: commands run unasked; the shell police still checks. Switching to it asks first.
+- 🚀 **yolo**: commands run unasked; the shell police still check for infractions if it is on.
 
-Tier two: the shell police protects its jurisdictions with varying attention.
+**Tier two:** the shell police monitor for infractions with varying attention.
 
 - 🥷 **off**: no checks at all; switching to it asks first.
 - 👮 **patrol** (default): checks each command's text before it runs.
 - 🕵️ **detective**: as patrol, and watches the programs a command starts (Windows only).
 
-The shell police has five jurisdictions, all on by default; each but the first can be turned off.
+**Jurisdictions:** areas the shell police may monitor for infractions, all on by default; each but the first can be turned off.
 
-- 🚧 **Outside and trusted paths**: the model can't name a path outside the working directory, or the app's own files, in a shell command. Required for the police.
+- 🚧 **Outside and trusted paths (always)**: the model can't name a path outside the working directory or the app's own files in a shell command.
 - 🤐 **Forbidden strings**: the model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
-- 📜 **Project file**: the model can't rewrite its own instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) without asking.
+- 📜 **Project file**: the model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) without asking.
 - 🛢️ **Database commands**: the model can't use the shell to get around the database tools, which keep databases read-only unless you allow writes.
 - 🏛️ **Admin commands**: the model can't use the shell to get around the admin tools, which ask before changing services, tasks or the directory.
 
-Tier three: isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([on a Mac](docs/MAC.md#shell-isolation)).
+**Tier three:** isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([on a Mac](docs/MAC.md#shell-isolation)).
 
-- 🫧 **isolated**: the operating system holds the limits, so even a command that slips past the police can't change anything outside the working directory or reach a local server or Docker.
-- 🦋 **unisolated** (default): shell commands run with your own rights.
+- 🫧 **isolated**: the operating system holds the boundary, so even a command that slips past the police can't change anything outside the working directory.
+- 🦋 **unisolated** (default): shell commands run normally, with your own rights.
 
-Network: under isolation, the container's network can be cut off or opened as needed.
+**Network:** under isolation, the container's network can be cut off or opened as needed.
 
 - 🧱 **none** (default): no network at all.
 - 🌍 **internet**: the internet, not your local network.
 - 🏡 **lan**: your local network, not the internet.
 - 🌉 **both**: the internet and your local network.
-
-## Contents
-
-- [Getting started](#getting-started)
-- [License](#license)
-- More documentation:
-  - [The interface, in full](docs/INTERFACE.md): every key, bar and window
-  - [Slash commands](docs/COMMANDS.md)
-  - [Tools](docs/TOOLS.md)
-  - [Settings reference](docs/SETTINGS.md)
-  - [On a Mac](docs/MAC.md)
-  - [Headless and scripted runs](docs/HEADLESS.md)
-  - [Command-line options](docs/COMMANDLINE.md)
-  - [Environment variables](docs/ENVIRONMENT.md)
-  - Setup guides: [SearXNG](docs/DOCKER_SEARXNG_WIN_MAC.md), [vLLM](docs/DOCKER_VLLM_WIN.md), [SGLang](docs/DOCKER_SGLANG_WIN.md) and [Home Assistant with MQTT](docs/DOCKER_HOMEASSISTANT_WIN_MAC.md) in Docker (vLLM and SGLang on Windows only)
-- For developers:
-  - [Building from source](docs/BUILD.md)
-  - [Components & libraries](docs/COMPONENTS.md)
-  - [Test containers](docs/TESTCONTAINERS.md)
 
 ## Getting started
 
@@ -169,3 +151,19 @@ At first start, **Connect a model** walks you through picking one.
 ## License
 
 GPLv3; see [LICENSE](LICENSE). The built-in metasearch is AGPL-3.0-or-later; see [its license](LICENSE-AGPL), which a release package carries as `LICENSE-AGPL`. Built on the libraries in [COMPONENTS.md](docs/COMPONENTS.md).
+
+## Documentation
+
+  - [The interface, in full](docs/INTERFACE.md): every key, bar and window
+  - [Slash commands](docs/COMMANDS.md)
+  - [Tools](docs/TOOLS.md)
+  - [Settings reference](docs/SETTINGS.md)
+  - [On a Mac](docs/MAC.md)
+  - [Headless and scripted runs](docs/HEADLESS.md)
+  - [Command-line options](docs/COMMANDLINE.md)
+  - [Environment variables](docs/ENVIRONMENT.md)
+  - Setup guides: [SearXNG](docs/DOCKER_SEARXNG_WIN_MAC.md), [vLLM](docs/DOCKER_VLLM_WIN.md), [SGLang](docs/DOCKER_SGLANG_WIN.md) and [Home Assistant with MQTT](docs/DOCKER_HOMEASSISTANT_WIN_MAC.md) in Docker (vLLM and SGLang on Windows only)
+- For developers:
+  - [Building from source](docs/BUILD.md)
+  - [Components & libraries](docs/COMPONENTS.md)
+  - [Test containers](docs/TESTCONTAINERS.md)
