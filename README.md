@@ -36,7 +36,7 @@ For developers, modes are included for planning, building and auditing code proj
 - Flexible auto-compaction for local and frontier models alike.
 - Profiles and advisors allow local and frontier models to be freely mixed for any workflow.
 - Shell policy, police and isolation modes to secure the processes and builds run by models.
-- Keys, passwords and sign-ins are saved encrypted and never put in the conversation; only you, on your computer, can read them.
+- Keys, passwords and sign-ins are saved encrypted and never put in the conversation.
 
 ## Embedded models
 
