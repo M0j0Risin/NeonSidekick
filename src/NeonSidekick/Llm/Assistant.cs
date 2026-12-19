@@ -60,6 +60,34 @@ public sealed class Assistant
     /// <summary>The manifest name <c>assets/prompts/persona.md</c> is embedded under.</summary>
     public const string DefaultPersonaResourceName = "prompts/persona.md";
 
+    /// <summary>The name the embedded persona's identity line carries, the default profile's (<see cref="DefaultPersonaFor"/> swaps it). Pinned.</summary>
+    public const string DefaultPersonaName = "Neon";
+
+    /// <summary>What <see cref="DefaultIdentity"/> opens with, ahead of the name. Pinned.</summary>
+    public const string IdentityOpening = "You are ";
+
+    /// <summary>What follows the name in <see cref="DefaultIdentity"/>: <c>, a friendly and concise terminal sidekick.</c></summary>
+    public static readonly string IdentityTail = DefaultIdentity[(IdentityOpening.Length + DefaultPersonaName.Length)..];
+
+    /// <summary>
+    /// <see cref="DefaultPersona"/> under a profile's own name (2026-12-18, the user's ask): in a profile <c>zack</c> it opens "You are Zack, …",
+    /// the rest as it is. The default profile (<c>neon</c> in any casing), no name and a name that comes to nothing give the text byte for byte. Pure.
+    /// </summary>
+    public static string DefaultPersonaFor(string? profileName)
+    {
+        string shown = PersonaName(profileName);
+        return shown == DefaultPersonaName ? DefaultPersona : IdentityOpening + shown + DefaultPersona[(IdentityOpening.Length + DefaultPersonaName.Length)..];
+    }
+
+    /// <summary>A profile's name as its persona says it: the first letter capitalized, the rest as typed, a temporary profile's leading <c>_</c> dropped. Pure.</summary>
+    public static string PersonaName(string? profileName)
+    {
+        string name = (profileName ?? "").Trim().TrimStart(Settings.Profiles.TemporaryPrefix);
+        return name.Length == 0 || Settings.Profiles.NameEquals(name, DefaultPersonaName)
+            ? DefaultPersonaName
+            : char.ToUpperInvariant(name[0]) + name[1..];
+    }
+
     private static string ReadDefaultPersona() => PersonaFile.Normalize(App.EmbeddedText.Read(DefaultPersonaResourceName, "The default persona"));
 
     /// <summary>
@@ -895,7 +923,8 @@ public sealed class Assistant
 
     /// <summary>
     /// The system prompt for a turn, in this order: the persona (<paramref name="persona"/> from
-    /// <c>persona.md</c>, or <see cref="DefaultPersona"/> when it is null or blank) followed by the
+    /// <c>persona.md</c>, or <paramref name="defaultPersona"/> when it is null or blank: the profile's <see cref="DefaultPersonaFor"/>
+    /// since 2026-12-18, null <see cref="DefaultPersona"/>) followed by the
     /// operating rules (<paramref name="operatingRules"/> from <c>operata.md</c>, or
     /// <see cref="OperatingRules"/> when null or blank), each as its own block (since 2026-10-03; both default
     /// had been one paragraph, which the sectioned default persona would have run into the rules); the memory section
@@ -933,12 +962,12 @@ public sealed class Assistant
     /// the memory directive loses its save sentences (<see cref="MemoryPrompt.ReadOnlyDirective"/>). With <paramref name="globalSkills"/>
     /// false (2026-10-13, the profile's <c>Global skills</c> off) the skills block names no global scope (<see cref="Skills.SkillsPrompt.EditorSentenceProfileOnly"/>).
     /// </summary>
-    public static string SystemPrompt(bool speechOutput, IReadOnlyList<string>? memories, string? persona = null, string? operatingRules = null, string? voiceDirective = null, bool tools = true, bool web = false, bool files = true, AskLimits? ask = null, ProjectNotes? project = null, IReadOnlyList<Skills.Skill>? skills = null, bool markdown = false, bool sessions = false, bool download = true, bool recall = true, bool delete = true, bool mcp = false, bool timers = true, bool git = false, bool shell = false, bool police = true, bool obsidian = false, bool obsidianDelete = false, bool sql = false, bool native = false, string? plan = null, bool homeAssistant = false, bool oracle = false, bool mysql = false, bool unc = false, bool uncFetch = false, bool uncWrite = false, bool docker = false, bool dockerWrite = false, bool help = false, bool sqlite = false, bool postgres = false, bool save = true, bool sqliteWrite = false, ServerWrites serverWrites = ServerWrites.None, bool images = false, bool advisors = false, bool shopping = false, bool globalSkills = true, bool eventLog = false, AdminRules admin = AdminRules.None, bool clock = true, bool duckDb = false, bool duckDbWrite = false, IReadOnlyList<Mcp.McpServerNote>? mcpNotes = null, bool memoryHere = false, bool skillEditor = true, bool databasesPoliced = true, bool obsidianReadme = false)
+    public static string SystemPrompt(bool speechOutput, IReadOnlyList<string>? memories, string? persona = null, string? operatingRules = null, string? voiceDirective = null, bool tools = true, bool web = false, bool files = true, AskLimits? ask = null, ProjectNotes? project = null, IReadOnlyList<Skills.Skill>? skills = null, bool markdown = false, bool sessions = false, bool download = true, bool recall = true, bool delete = true, bool mcp = false, bool timers = true, bool git = false, bool shell = false, bool police = true, bool obsidian = false, bool obsidianDelete = false, bool sql = false, bool native = false, string? plan = null, bool homeAssistant = false, bool oracle = false, bool mysql = false, bool unc = false, bool uncFetch = false, bool uncWrite = false, bool docker = false, bool dockerWrite = false, bool help = false, bool sqlite = false, bool postgres = false, bool save = true, bool sqliteWrite = false, ServerWrites serverWrites = ServerWrites.None, bool images = false, bool advisors = false, bool shopping = false, bool globalSkills = true, bool eventLog = false, AdminRules admin = AdminRules.None, bool clock = true, bool duckDb = false, bool duckDbWrite = false, IReadOnlyList<Mcp.McpServerNote>? mcpNotes = null, bool memoryHere = false, bool skillEditor = true, bool databasesPoliced = true, bool obsidianReadme = false, string? defaultPersona = null)
     {
         bool customPersona = !string.IsNullOrWhiteSpace(persona);
         bool customRules = !string.IsNullOrWhiteSpace(operatingRules);
         string defaultRules = DefaultRules(markdown, tools, files, web, ask, sessions, download, delete, mcp, timers, git, shell, police, obsidian, obsidianDelete, sql, native, homeAssistant, oracle, mysql, unc, uncFetch, uncWrite, docker, dockerWrite, help, sqlite, postgres, sqliteWrite, serverWrites, images, advisors, shopping, eventLog, admin, clock: clock, duckDb: duckDb, duckDbWrite: duckDbWrite, databasesPoliced: databasesPoliced, obsidianReadme: obsidianReadme);
-        var sb = new StringBuilder((customPersona ? persona!.Trim() : DefaultPersona) + "\n\n" + (customRules ? operatingRules!.Trim() : defaultRules));
+        var sb = new StringBuilder((customPersona ? persona!.Trim() : defaultPersona ?? DefaultPersona) + "\n\n" + (customRules ? operatingRules!.Trim() : defaultRules));
         if (project is not null)
         {
             sb.Append("\n\n").Append(ProjectNotesSection(project));
@@ -1258,7 +1287,7 @@ public sealed class Assistant
 
     /// <summary>
     /// Whether every turn's thinking goes back to the server, not only the turn in flight's (2026-09-28, the setting
-    /// <c>LLM preserve thinking</c>, off by default): the requests carry <see cref="OpenAICompatibleChatClient.PreserveThinkingKey"/>,
+    /// <c>Common › Preserve thinking</c>, off by default): the requests carry <see cref="OpenAICompatibleChatClient.PreserveThinkingKey"/>,
     /// which sends the history's <see cref="TextReasoningContent"/> back as <c>reasoning_content</c> on every assistant
     /// message and asks the chat template to keep it. The turn in flight's goes back either way. Read at each turn.
     /// </summary>
@@ -1292,7 +1321,7 @@ public sealed class Assistant
     /// <summary>How a wire sends thinking back (2026-12-11, the hosted-providers plan: two states were three).</summary>
     public enum ThinkingWire
     {
-        /// <summary>As <c>LLM preserve thinking</c> says.</summary>
+        /// <summary>As <c>Common › Preserve thinking</c> says.</summary>
         Setting,
 
         /// <summary>The turn in flight's alone: the Anthropic API, the OpenAI API, OpenRouter but for DeepSeek's models.</summary>
@@ -1324,7 +1353,7 @@ public sealed class Assistant
         Anthropic.ClaudeApi.IsClaudeApi(url) || OpenAIPlatform.OpenAIApi.IsOpenAIApi(url) || Hosted.HostedProviders.For(url) is not null;
 
     /// <summary>
-    /// Whether an earlier turn's thinking goes back for <paramref name="modelId"/> at <paramref name="url"/> with <c>LLM preserve thinking</c>
+    /// Whether an earlier turn's thinking goes back for <paramref name="modelId"/> at <paramref name="url"/> with <c>Common › Preserve thinking</c>
     /// <paramref name="preserve"/>: one answer for the turn and <c>/usage</c>.
     /// </summary>
     public static bool EarlierThinkingSentFor(Uri? url, string? modelId, bool preserve) => ThinkingWireFor(url, modelId) switch
@@ -1437,7 +1466,7 @@ public sealed class Assistant
     }
 
     /// <summary>
-    /// The sampling every request of this assistant carries (2026-09-28, the setting <c>LLM sampling</c>): the turn's, the
+    /// The sampling every request of this assistant carries (2026-09-28, the setting <c>Common › Sampling</c>): the turn's, the
     /// summariser's and a side request's (<see cref="RequestAsync"/>: the session's title, the skill learner), resolved for
     /// the connected model (<see cref="LlmSampling.Resolve(Settings.AppSettingsData, string?, bool)"/>) at the connect and again before each
     /// turn, so an edit lands at the next turn. Null or <see cref="LlmSampling.None"/> sends nothing and leaves the server's defaults. A request
@@ -1617,7 +1646,7 @@ public sealed class Assistant
     /// The mid-turn guard's estimate of <paramref name="messages"/> as the wire sends them (2026-11-01, riding along with the
     /// <c>/usage</c> Context tab): an earlier turn's thinking only while <see cref="EarlierThinkingSent"/>
     /// (<see cref="ConversationCompactor.ThinkingFrom"/>), so a summary of earlier turns isn't credited with thinking that was
-    /// never being sent: <c>LLM preserve thinking</c> on the OpenAI-compatible wire; never on the Anthropic and OpenAI APIs, which send the
+    /// never being sent: <c>Common › Preserve thinking</c> on the OpenAI-compatible wire; never on the Anthropic and OpenAI APIs, which send the
     /// turn in flight's alone (2026-11-02, the review).
     /// </summary>
     internal long SentEstimate(IReadOnlyList<ChatMessage> messages) =>

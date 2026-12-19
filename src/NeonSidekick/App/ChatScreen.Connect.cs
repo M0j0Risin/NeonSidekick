@@ -10,7 +10,7 @@ namespace NeonSidekick.App;
 public enum ConnectChoice
 {
     /// <summary>
-    /// Add a self-hosted server (2026-12-11, the user's pick: the scan row and the URL row in one): <c>Settings › Local › LLM servers</c>, where a
+    /// Add a self-hosted server (2026-12-11, the user's pick: the scan row and the URL row in one): <c>Settings › Local › Saved servers</c>, where a
     /// server is added by URL or found by a scan; then, with none connected and one saved, a look through the saved servers, past any URL saved
     /// (2026-10-22, a review: the saved, dead URL was tried again instead).
     /// </summary>
@@ -101,7 +101,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     /// <remarks>
     /// Since 2026-10-21 (every server off by default, the user's call) it also stands after a profile switch with nothing to connect to
-    /// and after a bare <c>/server</c> with nothing offered; the self-hosted row opens <c>LLM servers</c> (2026-12-11), and the embedded row lets
+    /// and after a bare <c>/server</c> with nothing offered; the self-hosted row opens <c>Saved servers</c> (2026-12-11), and the embedded row lets
     /// the catalog put a model to use with <c>Embedded servers enabled</c> off, switching it on then (<see cref="EmbeddedRowAsync"/>). A profile
     /// switched during a row's visit ends the page: that switch connected the new profile and offered its own (one check for every row,
     /// <see cref="VisitAsync"/>, 2026-10-22, a review: each row had its own copy).
@@ -141,7 +141,7 @@ internal sealed partial class ChatScreen
             switch (rows[item].Choice)
             {
                 case ConnectChoice.SelfHosted:
-                    // LLM servers (2026-12-11, the user's pick): add one by URL, or scan for one. A server used there already reconnected; with
+                    // Saved servers (2026-12-11, the user's pick): add one by URL, or scan for one. A server used there already reconnected; with
                     // none connected and one saved, the saved servers are looked through now (one that answers connects, several open the
                     // picker), past a saved URL that is not answering (2026-10-22, a review: the connect tried that one again); else the page again.
                     if (!await VisitAsync(SettingsField.LlmServers, profile, cancellationToken).ConfigureAwait(false))

@@ -365,6 +365,15 @@ public static class WebUiText
     /// <summary>A saved <i>Web UI › HTTPS address</i> that is neither a word nor an address (2026-11-01, the review's P4-3). Never echoes it. Pinned.</summary>
     public const string HttpsSettingBrokenHint = "Web UI › HTTPS address isn't auto, off or an https address: detecting instead.";
 
+    /// <summary>The page's line while a message waits behind a pane that only shows something at the PC (2026-12-18): the pane's name without its glyph. Pinned.</summary>
+    public static string ClosePaneAtPc(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        int space = title.IndexOf(' ', StringComparison.Ordinal);
+        string name = space > 0 && !title.AsSpan(0, space).ContainsAnyInRange('0', 'z') ? title[(space + 1)..] : title;
+        return "⏸ Waiting for the PC: close " + name.Trim() + " there.";
+    }
+
     /// <summary>Under the HTTPS tab's link when no QR code holds it (a very long address). Pinned.</summary>
     public const string QrTooLongNote = "The link is too long for a QR code: copy it or open it below.";
 

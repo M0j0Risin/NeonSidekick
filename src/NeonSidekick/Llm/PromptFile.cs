@@ -18,6 +18,9 @@ namespace NeonSidekick.Llm;
 /// </summary>
 public abstract class PromptFile
 {
+    /// <summary>What the prompt carries without the file, and what <see cref="EnsureExists"/> seeds: a persona's names its profile (2026-12-18).</summary>
+    public string DefaultText => _defaultText;
+
     private readonly Func<string> _filePath;
     private readonly string _defaultText;
     private readonly string _category;

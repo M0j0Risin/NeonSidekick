@@ -548,7 +548,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     {
         Interlocked.Exchange(ref _pulseRead, _time.GetTimestamp());
         var state = _state();
-        return new WebPulse(state.Busy, Asks.OpenAsks().Count, state.WaitingAtPc, state.Theme, WebUiAssets.Current, state.ChatTab, state.HomeTab, state.ShoppingTab, state.YouTubeTab, state.Watch);
+        return new WebPulse(state.Busy, Asks.OpenAsks().Count, state.WaitingAtPc, state.Theme, WebUiAssets.Current, state.ChatTab, state.HomeTab, state.ShoppingTab, state.YouTubeTab, state.Watch, state.ClosePane);
     }
 
     /// <summary>When a pulse was last built (a timestamp of the session's clock; <see cref="long.MinValue"/> for never: a clock may start at 0), read without a lock.</summary>

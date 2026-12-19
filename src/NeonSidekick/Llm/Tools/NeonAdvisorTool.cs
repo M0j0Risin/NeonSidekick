@@ -230,7 +230,7 @@ public sealed class NeonAdvisorTool : AIFunction
         int rounds = Math.Clamp(effective.AdvisorMaxToolIterations, 0, AppSettingsData.MaxAdvisorToolIterations);
         var (offered, rules) = rounds > 0 ? _offered() : ([], "");
         var tools = ReadOnlyOf(offered);
-        string system = (string.IsNullOrWhiteSpace(profile.Persona) ? Assistant.DefaultPersona : profile.Persona.Trim())
+        string system = (string.IsNullOrWhiteSpace(profile.Persona) ? Assistant.DefaultPersonaFor(profile.Name) : profile.Persona.Trim())
             + "\n\n" + AdvisorText.Framing(_master(), advisor.Role, tools.Count > 0)
             + (tools.Count > 0 && rules.Length > 0 ? "\n\n" + rules : "");
         var history = new ConversationHistory(system);

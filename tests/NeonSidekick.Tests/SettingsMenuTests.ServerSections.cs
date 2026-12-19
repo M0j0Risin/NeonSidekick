@@ -34,7 +34,7 @@ public partial class SettingsMenuTests
 
         Assert.Equal([1, 2, 0, 3, 1, 0, 3, 3], servers.Select(SettingsMenu.ServerSection));
         Assert.Equal([2, 5, 0, 4, 1, 3, 6, 7], SettingsMenu.SectionOrder(servers));   // each section in the order it had
-        Assert.Equal(["Embedded", "Self-hosted", "Docker", "Frontier"], SettingsMenu.ServerSectionTitles);
+        Assert.Equal(["Embedded", "Endpoints", "Docker", "Frontier"], SettingsMenu.ServerSectionTitles);
         Assert.Equal(0, SettingsMenu.OpeningServerRow(servers));   // the first Self-hosted row
         Assert.Equal(3, SettingsMenu.OpeningServerRow([EmbeddedRow("a"), DockerRow("x"), EmbeddedRow("b"), anthropic]));   // Frontier, over the models and Docker
         Assert.Equal(0, SettingsMenu.OpeningServerRow([DockerRow("x"), EmbeddedRow("a")]));   // neither: the first row in section order
@@ -71,7 +71,7 @@ public partial class SettingsMenuTests
         int settingsRow = Output.IndexOf(EmbeddedLlmText.KvButtonGlyph + " KV: ", StringComparison.Ordinal);
         int legend = Output.IndexOf(EmbeddedLlmText.CapabilityLegendOf([EmbeddedModelCatalog.Find("gemma-4-e2b")!], uncensored: false)!, StringComparison.Ordinal);
         int model = Output.IndexOf("Gemma 4 E2B", StringComparison.Ordinal);   // the row shows the display name
-        int selfHosted = Output.IndexOf("── Self-hosted", StringComparison.Ordinal);
+        int selfHosted = Output.IndexOf("── Endpoints", StringComparison.Ordinal);
         int studio = Output.IndexOf("LM Studio", StringComparison.Ordinal);
         int docker = Output.IndexOf("── Docker", StringComparison.Ordinal);
         int frontier = Output.IndexOf("── Frontier", StringComparison.Ordinal);
@@ -221,7 +221,7 @@ public partial class SettingsMenuTests
         Assert.Contains("📏 size: ", last);
         Assert.Contains(EmbeddedLlmText.NoFilterMatch, last);
         Assert.DoesNotContain("⚡ drafter", last);   // no row shown: no legend (2026-12-09, Item #6)
-        Assert.Contains("── Self-hosted", last);
+        Assert.Contains("── Endpoints", last);
         pane.Dispose();
     }
 
@@ -274,7 +274,7 @@ public partial class SettingsMenuTests
         Assert.Contains("📏 size: 8GB · ⇅ sort (name) ", last);
         Assert.DoesNotContain("uncensored", last);   // no uncensored build listed: no button (2026-12-06)
         Assert.DoesNotContain("⚡ drafter", last);   // no row shown: no legend (2026-12-09, Item #6)
-        Assert.Contains("── Self-hosted", last);
+        Assert.Contains("── Endpoints", last);
         Assert.Contains(EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true), Output);
         Assert.DoesNotContain("x unc", Output);
 

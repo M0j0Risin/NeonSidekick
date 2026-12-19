@@ -95,7 +95,7 @@ Elsewhere:
 
 | Command | What it does |
 |---|---|
-| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, the Anthropic, OpenAI, Gemini and OpenRouter APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *⚙️ Manage servers…* ends the Self-hosted list (add a server there), *📦 Manage catalog…* the Embedded list, *🐳 Manage LLM containers…* the Docker list (*Docker server containers*). A word picks that kind; Docker servers are Windows only. |
+| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, the Anthropic, OpenAI, Gemini and OpenRouter APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *⚙️ Manage servers…* ends the Endpoints list (add a server there), *📦 Manage catalog…* the Embedded list, *🐳 Manage LLM containers…* the Docker list (*Docker server containers*). A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. On Gemini and OpenRouter, the highlighted model's price and context window show under the list; on OpenRouter, buttons narrow it by maker, price, context, reasoning and pictures. |
 | `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
@@ -155,7 +155,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
 | `/mcp` | Connects [MCP servers](INTERFACE.md#words-used-here) (outside programs offering the model more tools) and switches their tools on or off. |
-| `/usage persona [reset\|template [<id>]]`, `/usage operata [reset]`, `/usage vocalia [reset]` | Edits `persona.md`, `operata.md` (the operating rules) or `vocalia.md` (added to every spoken reply) in your editor, or resets it after a yes. `template` lists the advisor templates, or writes one's persona after a yes. |
+| `/usage persona [reset\|template [<id>]]`, `/usage operata [reset]`, `/usage vocalia [reset]` | Edits `persona.md` (seeded under the profile's name), `operata.md` (the operating rules) or `vocalia.md` (added to every spoken reply) in your editor, or resets it after a yes. `template` lists the advisor templates, or writes one's persona after a yes. |
 | `/avatar` | Opens the emoji picker for the *Model avatar* ([The avatar picker](INTERFACE.md#the-avatar-picker)). |
 | `/avatar <emoji>`, `/avatar <words>`, `/avatar clear` | Sets that emoji, opens the picker on the words, or clears it (replies open with ● again). |
 | `/avatar model [<emoji>\|<words>\|clear]` | The same, naming the *Model avatar*. |

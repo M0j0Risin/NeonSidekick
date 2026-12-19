@@ -406,7 +406,7 @@ const Neon = (() => {
     watch(p.youTubeTab === true ? (p.watch || null) : null);
     // With Chat off the PC's questions are the PC's alone: no dot, no count, no (n), no vibration.
     const chatOn = p.chatTab !== false;
-    const waiting = chatOn ? (p.asks || 0) + (p.waitingAtPc ? 1 : 0) : 0;
+    const waiting = chatOn ? (p.asks || 0) + (p.waitingAtPc || p.closePane ? 1 : 0) : 0;
     const link = document.getElementById('chat-link');
     if (link) {
       link.classList.toggle('busy', chatOn && !!p.busy && waiting === 0);

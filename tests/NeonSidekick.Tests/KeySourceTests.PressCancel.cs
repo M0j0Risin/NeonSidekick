@@ -88,6 +88,34 @@ public partial class KeySourceTests
         Assert.Equal(Interrupt.Cancel, await watch);
     }
 
+    /// <summary>A pane that steps aside for the press (2026-12-18, <c>/webui</c>'s): the press is taken ahead of the pane's return; one that won't, refuses it whole.</summary>
+    [Fact]
+    public async Task PressCancel_ThroughAPaneThatStepsAside_IsTakenBeforeItComesBack()
+    {
+        var keys = new KeySource(new ScriptedInput(), FastPoll);
+        var order = new List<string>();
+        var aside = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task back = Task.CompletedTask;
+        using var turn = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        var watch = keys.WatchAsync(turn, stop.Token, null, null, softCancel: () => { order.Add("press"); return true; }, firstPane: async () =>
+        {
+            await aside.Task;
+            back = keys.RequestPaneAsync(() => { order.Add("back"); return Task.CompletedTask; }, ownPane: true);
+        });
+        await WaitUntilAsync(() => !keys.PendingLine.IsCompleted);
+
+        Assert.Equal(CancelPress.InPhase, keys.PressCancel(() => false));
+        Assert.Equal(CancelPress.Taken, keys.PressCancel(() => aside.TrySetResult()));
+        await WaitUntilAsync(() => order.Count == 2);
+
+        Assert.Equal(["press", "back"], order);
+        Assert.False(turn.IsCancellationRequested);
+        await back;
+        stop.Cancel();
+        Assert.Equal(Interrupt.None, await watch);
+    }
+
     [Fact]
     public async Task PressCancel_WithNoKeyboard_StillCancelsTheTurn()
     {

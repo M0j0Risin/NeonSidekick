@@ -484,9 +484,10 @@ public sealed record WebHomeModel(string Model, string Server, int? Context, boo
 
 /// <summary>
 /// What the Chat badge on the other tabs reads (2026-10-15): a reply running, the asks open, what the PC waits on, the theme's name, the files' tag;
-/// the tabs on; and (2026-10-16) whether the Video tab is, and the banner's words while a video waits for it (<see cref="Watch"/>, null for none).
+/// the tabs on; and (2026-10-16) whether the Video tab is, and the banner's words while a video waits for it (<see cref="Watch"/>, null for none);
+/// and the pane at the PC a message waits behind (2026-12-18), counted as what the PC waits on is.
 /// </summary>
-public sealed record WebPulse(bool Busy, int Asks, string? WaitingAtPc, string Theme, string Assets, bool ChatTab = true, bool HomeTab = true, bool ShoppingTab = true, bool YouTubeTab = false, string? Watch = null);
+public sealed record WebPulse(bool Busy, int Asks, string? WaitingAtPc, string Theme, string Assets, bool ChatTab = true, bool HomeTab = true, bool ShoppingTab = true, bool YouTubeTab = false, string? Watch = null, string? ClosePane = null);
 
 /// <summary>The Home tab's own words, the app's like every other.</summary>
 public sealed record WebHomeWords(
@@ -615,7 +616,7 @@ public sealed record WebAskView(
 /// <see cref="BotChat"/> (2026-11-12): a botchat's ladder stands, so the status row offers ⏭️; <see cref="BotResume"/> (2026-11-14): a stopped one can
 /// be carried on from the page, so it offers 👥 in that spot (the PC's 👥, the page's own resume not yet on its way). <see cref="VoiceListen"/> and <see cref="VoiceSpeak"/>
 /// (2026-11-13, the webui-voice plan): 🎤's and 🔊's flag and words in one, as <see cref="Watch"/> is: null hides the button, <c>""</c> is ready, a
-/// sentence dims it and says why.
+/// sentence dims it and says why. <see cref="ClosePane"/> (2026-12-18): the sentence naming the PC's open pane a message waits behind, null for none.
 /// </summary>
 public sealed record WebState(
     string Profile,
@@ -645,7 +646,8 @@ public sealed record WebState(
     string QueueTag = "",
     string FilesTag = "",
     string SessionsTag = "",
-    string Private = "");
+    string Private = "",
+    string? ClosePane = null);
 
 /// <summary>
 /// What a page gets on (re)connecting: the transcript, the open asks, the state, the app's words the page shows of its own, the drafts held for

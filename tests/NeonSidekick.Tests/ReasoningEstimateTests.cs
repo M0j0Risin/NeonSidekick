@@ -9,7 +9,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The reasoning count the app estimates when the server streams thinking but counts none (2026-09-29, the setting
-/// <c>LLM reasoning estimate</c>): llama.cpp's shape through the real SDK and adapter, the characters' estimate, the
+/// <c>Common › Thinking estimate</c>): llama.cpp's shape through the real SDK and adapter, the characters' estimate, the
 /// <c>/tokenize</c> count and its fallback, the flag through <see cref="TokenUsage"/> and the <c>~</c> in <c>/usage</c>.
 /// </summary>
 public class ReasoningEstimateTests
@@ -299,7 +299,7 @@ public class ReasoningEstimateTests
         Assert.Equal(ReasoningEstimate.Tokenize, ReasoningEstimates.Resolve(new AppSettingsData { LlmReasoningEstimate = "exact" }));
         Assert.All(ReasoningEstimates.Names, n => Assert.False(string.IsNullOrEmpty(ReasoningEstimates.Describe(n))));
         Assert.Equal("tokenize  [#9A8BB8]llama.cpp's /tokenize counts it exactly (one short request); other servers ÷ 4[/]", SettingsMenu.ReasoningEstimateLabel("tokenize"));
-        Assert.Equal("LLM reasoning estimate", SettingsMenu.FieldName(SettingsField.LlmReasoningEstimate));
+        Assert.Equal("Thinking estimate", SettingsMenu.FieldName(SettingsField.LlmReasoningEstimate));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmReasoningEstimate));   // read at each request: no reconnect
         Assert.False(SettingsMenu.IsToggle(SettingsField.LlmReasoningEstimate));
         Assert.Equal("chars", AppSettings.Copy(new AppSettingsData { LlmReasoningEstimate = "chars" }).LlmReasoningEstimate);

@@ -44,7 +44,7 @@ public sealed record LlmServer(Uri BaseUrl, string Name, ProbeResult Result)
 
     /// <summary>
     /// The server's own <c>owned_by</c> when it is one we recognise, else the port's conventional
-    /// owner, else <c>host:port</c>. A saved name (<paramref name="savedName"/>, its <c>LLM servers</c> entry's, 2026-12-09, Item #6) wins for a
+    /// owner, else <c>host:port</c>. A saved name (<paramref name="savedName"/>, its <c>Saved servers</c> entry's, 2026-12-09, Item #6) wins for a
     /// self-hosted URL: an SGLang on :1234 named "SGLang" shows as SGLang, not LM Studio. Pinned by tests.
     /// </summary>
     public static string NameFor(Uri baseUrl, string? ownedBy, string? savedName = null)

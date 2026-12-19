@@ -1255,6 +1255,57 @@ public partial class KeySourceTests
         Assert.Equal(0, keys.Buffered);
     }
 
+    /// <summary>A pane coming back (2026-12-18) is served before the first key read: an ESC typed for it closes it and never cancels the reply; the rest is type-ahead.</summary>
+    [Fact]
+    public async Task Watch_FirstPane_ReadsTheKeysTypedAhead_AndAnEscInItLeavesTheReplyRunning()
+    {
+        var input = new ScriptedInput();
+        var keys = new KeySource(input, FastPoll);
+        var seen = new List<ConsoleKey>();
+        input.Push(Keys.Escape, Keys.Char('z'));
+        using var turn = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        var watch = keys.WatchAsync(turn, stop.Token, null, null, _ => Task.FromResult(false), firstPane: async () =>
+        {
+            if (await keys.ReadInputAsync(CancellationToken.None) is InputEvent.Key { Info: var k })
+            {
+                seen.Add(k.Key);
+            }
+        });
+        await WaitUntilAsync(() => keys.Buffered == 1);
+
+        Assert.Equal([ConsoleKey.Escape], seen);
+        Assert.False(turn.IsCancellationRequested);
+        Assert.True(keys.PendingLine.IsCompleted);
+        stop.Cancel();
+        Assert.Equal(Interrupt.None, await watch);
+    }
+
+    /// <summary>A question tells the open pane it waits, whether it was listening or not (2026-12-18); a pane of the user's own coming back tells nobody.</summary>
+    [Fact]
+    public async Task RequestPane_AQuestionSaysItWaits_AndAPaneComingBackDoesNot()
+    {
+        var keys = new KeySource(new ScriptedInput(), FastPoll);
+        int asked = 0;
+        keys.PaneAsked = () => asked++;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var turn = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        var watch = keys.WatchAsync(turn, stop.Token, null, null, _ => Task.FromResult(false), firstPane: () => release.Task);
+        await WaitUntilAsync(() => !keys.PendingLine.IsCompleted);
+
+        var own = keys.RequestPaneAsync(() => Task.CompletedTask, ownPane: true);
+        Assert.Equal((0, false), (asked, keys.PaneAskWaits));
+        var question = keys.RequestPaneAsync(() => Task.CompletedTask);
+        Assert.Equal((1, true), (asked, keys.PaneAskWaits));
+
+        release.SetResult();
+        await Task.WhenAll(own, question).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(keys.PaneAskWaits);
+        stop.Cancel();
+        Assert.Equal(Interrupt.None, await watch);
+    }
+
     [Fact]
     public async Task RequestPane_NoKeyboard_StillRunsThePhase_AndAThrowingPhaseCompletes()
     {

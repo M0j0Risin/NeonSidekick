@@ -77,7 +77,7 @@ public static partial class UsageText
 
     /// <summary>
     /// The reasoning count as shown: <c>1,234</c> when the server or <c>/tokenize</c> counted it, <c>~1,234</c> when the app guessed it by the
-    /// characters or a part of the sum (2026-09-29, <c>LLM reasoning estimate</c>, the busy row's <see cref="EstimateMark"/>; only the guess since
+    /// characters or a part of the sum (2026-09-29, <c>Common › Thinking estimate</c>, the busy row's <see cref="EstimateMark"/>; only the guess since
     /// 2026-12-07, the user's pick), null when neither.
     /// </summary>
     public static string? ReasoningValue(TokenUsage usage) =>
@@ -608,7 +608,7 @@ public static partial class UsageText
     public const string ReplyRunningNote = "a reply is running";
 
     /// <summary>
-    /// The Thinking row's note with <c>LLM preserve thinking</c> off: the next request sends none of it back. Shortened on 2026-11-27 (the user's
+    /// The Thinking row's note with <c>Common › Preserve thinking</c> off: the next request sends none of it back. Shortened on 2026-11-27 (the user's
     /// call), and again on 2026-11-28 (Item #2 of the /usage cleanup, the user's ask: the setting's name read long; Space and Enter on the row
     /// reach it). Pinned.
     /// </summary>
@@ -654,7 +654,7 @@ public static partial class UsageText
     // ── the model line (2026-12-05, the user's picks: the Model section gives way to one line above the meter) ──
 
     public const string ServerEmbedded = "embedded";
-    public const string ServerSelfHosted = "self-hosted";
+    public const string ServerSelfHosted = "endpoint";
     public const string ServerDocker = "Docker";
     public const string ServerAnthropic = "Anthropic";
     public const string ServerOpenAI = "OpenAI";

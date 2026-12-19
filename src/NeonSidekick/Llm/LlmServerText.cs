@@ -5,8 +5,11 @@ namespace NeonSidekick.Llm;
 /// <summary>The saved LLM servers' words (2026-12-09, the twinkling-stream plan's Item #6): the list, its rows and pages, the picker's rows. Pinned by tests.</summary>
 public static class LlmServerText
 {
-    /// <summary>The display word for a server that isn't a sentinel or a hosted API (reserved as a name).</summary>
-    public const string SelfHostedWord = "self-hosted";
+    /// <summary>The display word for a server that isn't a sentinel or a hosted API (reserved as a name): "endpoint" since 2026-12-18, with the tab's name.</summary>
+    public const string SelfHostedWord = "endpoint";
+
+    /// <summary>The display word until 2026-12-18, still reserved as a name.</summary>
+    public const string OldSelfHostedWord = "self-hosted";
 
     /// <summary>
     /// Model ID's picker after a Server change it can't ask (2026-12-13, review #9: an embedded model, a Docker container or the Claude CLI): its
@@ -14,10 +17,10 @@ public static class LlmServerText
     /// </summary>
     public const string ModelListAfterClose = "Model › Server changed: its models list once the pane closes.";
 
-    /// <summary>The setting's and the manager pane's name.</summary>
-    public const string ListName = "LLM servers";
+    /// <summary>The setting's and the manager pane's name (2026-12-18, the user's pick; "LLM servers" until then).</summary>
+    public const string ListName = "Saved servers";
 
-    /// <summary>The picker's action row that opens the manager pane (the Self-hosted section's one since 2026-12-10: <c>+ Type a URL…</c> went, the user's ask).</summary>
+    /// <summary>The picker's action row that opens the manager pane (the Endpoints section's one since 2026-12-10: <c>+ Type a URL…</c> went, the user's ask).</summary>
     public const string ManageRow = "⚙️ Manage servers…";
 
     /// <summary>The manager pane's first row.</summary>
@@ -74,7 +77,7 @@ public static class LlmServerText
     public static string Scanning(ScanScope scope) => $"Scanning {ScanPlace(scope)} for LLM servers…";
 
     /// <summary>
-    /// The notice after a scan that added servers: <c>LLM servers: 2 added from localhost (LM Studio, vLLM); 1 already saved</c>. Pinned.
+    /// The notice after a scan that added servers: <c>Saved servers: 2 added from localhost (LM Studio, vLLM); 1 already saved</c>. Pinned.
     /// </summary>
     public static string ScanAdded(ScanScope scope, IReadOnlyList<string> added, int alreadySaved)
     {
@@ -83,7 +86,7 @@ public static class LlmServerText
             + (alreadySaved > 0 ? $"; {alreadySaved.ToString(CultureInfo.InvariantCulture)} already saved" : "");
     }
 
-    /// <summary>The notice after a scan that added nothing: <c>LLM servers: nothing new on localhost (ports 1234, 8000, …)</c>. Pinned.</summary>
+    /// <summary>The notice after a scan that added nothing: <c>Saved servers: nothing new on localhost (ports 1234, 8000, …)</c>. Pinned.</summary>
     public static string ScanNothingNew(ScanScope scope) => $"{ListName}: nothing new on {ScanPlace(scope)} (ports {LlmEndpointProbe.CandidatePortList})";
 
     /// <summary>A server's page's hint.</summary>
@@ -147,10 +150,10 @@ public static class LlmServerText
     public static string NothingAnswered(string host) => $"Nothing answered on {host}'s usual ports. Add the port (host:port).";
 
     /// <summary>A sentinel typed as a self-hosted server.</summary>
-    public const string NotSelfHosted = "That's not a self-hosted server: pick it in /server.";
+    public const string NotSelfHosted = "That's not an endpoint you add: pick it in /server.";
 
     /// <summary>A URL the list already holds.</summary>
-    public static string AlreadySaved(string url) => $"{url} is already in the LLM servers.";
+    public static string AlreadySaved(string url) => $"{url} is already in {ListName}.";
 
     /// <summary>A name over <see cref="SelfHostedServers.NameMax"/>.</summary>
     public static string NameTooLong(int max) => string.Create(CultureInfo.InvariantCulture, $"A name is at most {max} characters.");
@@ -180,7 +183,7 @@ public static class LlmServerText
     public static string RemovedNotice(string name) => $"{ListName}: {name} removed";
 
     /// <summary>The removal's question.</summary>
-    public static string RemoveQuestion(string name) => $"Remove {name} from the LLM servers? Its key goes too.";
+    public static string RemoveQuestion(string name) => $"Remove {name} from {ListName}? Its key goes too.";
 
     /// <summary>The removal's second line for the server in use.</summary>
     public const string RemoveInUseLine = "It's the server in use: Model › Server and Model › Model ID are cleared, and the next connect looks for a server.";
@@ -195,11 +198,11 @@ public static class LlmServerText
     public const string VariableInForce = "NEONSIDEKICK_LLM_API_KEY is set, so it is the key the server in use gets; no key was asked for.";
 
     /// <summary>The one line when an older profile's key reaches the first server that joins.</summary>
-    public static string PendingKeyAttached(string name) => $"The LLM API key from before went to {name} (LLM servers).";
+    public static string PendingKeyAttached(string name) => $"The LLM API key from before went to {name} ({ListName}).";
 
     /// <summary>A saved key this user can't decrypt (another user's or machine's profile).</summary>
     public static string KeyNotDecrypted(string whose) =>
-        $"The saved key for {whose} could not be decrypted (another user's or machine's profile?); sending none. Type it again in LLM servers.";
+        $"The saved key for {whose} could not be decrypted (another user's or machine's profile?); sending none. Type it again in {ListName}.";
 
     /// <summary><c>Model › Server</c>'s value for a self-hosted server.</summary>
     public static string SelfHostedValue(string url) => $"{SelfHostedWord} ({url})";
@@ -212,5 +215,5 @@ public static class LlmServerText
 
     /// <summary>The configured server wants a key and none is saved for it (the log's warning; headless's startup line). Pinned.</summary>
     public static string NeedsKeyWarning(string url) =>
-        $"{url} wants a key: add it in /settings › Local › Self-hosted › LLM servers, or set NEONSIDEKICK_LLM_API_KEY.";
+        $"{url} wants a key: add it in /settings › Local › Endpoints › {ListName}, or set NEONSIDEKICK_LLM_API_KEY.";
 }

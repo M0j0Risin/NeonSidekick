@@ -107,7 +107,7 @@ public sealed class SelfHostedServersTests
         Assert.Null(SelfHostedServers.NameProblem("👩‍💻 box", list, null));   // a ZWJ inside an emoji sequence
         Assert.Equal(LlmServerText.NameTaken("Gaming pc"), SelfHostedServers.NameProblem("Gaming pc", list, null));
         Assert.Null(SelfHostedServers.NameProblem("gaming PC", list, list[0]));   // renaming an entry to its own name
-        foreach (string reserved in new[] { "Anthropic API", "openai api", "Claude Code", "Docker", "embedded", "self-hosted" })
+        foreach (string reserved in new[] { "Anthropic API", "openai api", "Claude Code", "Docker", "embedded", "endpoint", "Self-hosted" })
         {
             Assert.Equal(LlmServerText.NameReserved(reserved), SelfHostedServers.NameProblem(reserved, list, null));
         }
@@ -359,7 +359,7 @@ public sealed class SelfHostedServersTests
     }
 
     /// <summary>
-    /// A loopback find on a saved loopback entry's port and path is that entry (2026-12-11: one rule for the probe's merge and <c>LLM servers</c>' scan
+    /// A loopback find on a saved loopback entry's port and path is that entry (2026-12-11: one rule for the probe's merge and <c>Saved servers</c>' scan
     /// rows); another port, another path, a host off this machine or a Docker entry is not. (A saved loopback server under the <c>lan</c> scan, left
     /// unasked, went with the scan setting.)
     /// </summary>

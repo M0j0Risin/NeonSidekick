@@ -81,7 +81,7 @@ internal sealed class RuledRows
     }
 
     /// <summary>
-    /// The groups under headings with lead blocks and gaps (2026-12-06, the user's asks: <c>/server</c>'s Embedded, Self-hosted, Docker and Frontier
+    /// The groups under headings with lead blocks and gaps (2026-12-06, the user's asks: <c>/server</c>'s Embedded, Endpoints, Docker and Frontier
     /// sections, a blank row between them, the Embedded section's filter buttons and legend under its heading with a blank row around each).
     /// <paramref name="leads"/>[g] are group g's blocks, each a list of rows, drawn after its heading: a blank row above the first (none at the list's
     /// top), one between two, and one after the last when the group has rows; an empty block is left out with its blank. A group with no rows but a
@@ -91,7 +91,7 @@ internal sealed class RuledRows
     /// blocks, tails and blanks are <see cref="Notes"/>, never items.
     /// </summary>
     /// <param name="spaced">
-    /// Groups with no heading that still get one blank row before them (2026-12-09, Item #6: <c>/server</c>'s Self-hosted action rows under their servers,
+    /// Groups with no heading that still get one blank row before them (2026-12-09, Item #6: <c>/server</c>'s Endpoints action rows under their servers,
     /// the user's ask), a note, never an item.
     /// </param>
     public static RuledRows Of(IReadOnlyList<IReadOnlyList<string>> groups, IReadOnlyList<string?>? headings, IReadOnlyList<IReadOnlyList<IReadOnlyList<string>>?>? leads, bool gap,

@@ -243,8 +243,14 @@ internal sealed partial class ChatScreen
     /// (<see cref="_webDispatching"/>). A pane the user opens at the PC under such a turn trips it too (a Debug line; only tests listen). Its blind
     /// spot, kept: "no ask open" is any ask, so a PC-only pane opened while an unrelated ask waits on the page goes unrecorded.
     /// </remarks>
+    /// <remarks><c>/webui</c>'s pane coming back (2026-12-18) is the user's own, opened before the page's line: never recorded.</remarks>
     private void PaneOpening(string title)
     {
+        if (_webUiPaneReturned)
+        {
+            return;
+        }
+
         bool fromWeb = FromWebNow || (_turnRunning && (_sentFromWeb || _webDispatching));
         if (fromWeb && _webUi.Asks.OpenAsks().Count == 0)
         {
@@ -822,7 +828,9 @@ internal sealed partial class ChatScreen
             FilesTag: WebFilesTagNow(),
             SessionsTag: WebSessionsTagNow(),
             // The private stretch's id (2026-11-25): the header's 🕶️, and a page that kept another drops its draft and its ↑ list.
-            Private: _private.StretchId);
+            Private: _private.StretchId,
+            // A message held behind a pane that only shows something (2026-12-18): which to close.
+            ClosePane: ClosePaneAtPc());
     }
 
     /// <summary>
@@ -901,6 +909,22 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// The page's line for a message held behind a pane that only shows something (2026-12-18, the user's pick: the page says which to close): <c>/help</c>,
+    /// <c>/about</c>… at the idle line. Null under a reply, where such a pane holds nothing up, with an ask open on the page, with nothing waiting (lines
+    /// held after a cancel have a banner of their own), and for a <c>/webui</c> pane, which steps aside by itself.
+    /// </summary>
+    private string? ClosePaneAtPc()
+    {
+        if (_turnRunning || !(_webUi.LinesReady || _webDispatching) || _webUi.Asks.OpenAsks().Count > 0
+            || Volatile.Read(ref _webUiPaneAside) is not null || _menuPane.OpenTitle is { Length: > 0 })
+        {
+            return null;
+        }
+
+        return _info.OpenTitle is { Length: > 0 } title ? WebUiText.ClosePaneAtPc(title) : null;
+    }
+
+    /// <summary>
     /// The page's Stop (a Kestrel thread): speech stopped and the model's work cancelled — a reply, a compact, a botchat, an advisor,
     /// <c>/comfy imagine</c>, <c>/bench</c>, <c>/loop</c>'s wait — never the user's own editor and never a model's load (Ctrl+C's at the PC).
     /// Before the reply's first event it withdraws the message, as ESC does.
@@ -928,6 +952,10 @@ internal sealed partial class ChatScreen
         {
             CancelTargets(targets);
             _speech.Stop();
+            if (targets.Ladder is not null)
+            {
+                Post(static () => { });   // a botchat's pause between bots woken, as RequestBotEnd wakes it (2026-12-18): it ran its clock out first
+            }
         });
         return WebReply.Ok;
     }
@@ -962,7 +990,8 @@ internal sealed partial class ChatScreen
     /// The status row's ⏭️ during a botchat (2026-11-12, plan what-would-it-take-tingly-ullman; a Kestrel thread): ESC pressed through the
     /// watcher (<see cref="KeySource.PressCancel"/>), so it means what ESC means at that moment — the voice, then the bot, then the chat; over a
     /// picture's spinner, the picture alone. The audit line and the PC's hint row; the ladder's own notices reach the page through the
-    /// transcript. Conflict with no botchat or between its waits, and while a question or a pane has the keys.
+    /// transcript. Conflict with no botchat or between its waits, and while a question or a pane has the keys (but <c>/webui</c>'s, which steps aside for it
+    /// since 2026-12-18).
     /// </summary>
     private WebReply WebSkip(IPAddress? remote)
     {
@@ -976,7 +1005,7 @@ internal sealed partial class ChatScreen
             return new WebReply(WebOutcome.Conflict, WebUiText.AnswerFirst);
         }
 
-        switch (_keys.PressCancel())
+        switch (_keys.PressCancel(StepWebUiPaneAside))
         {
             case CancelPress.InPhase:
                 return new WebReply(WebOutcome.Conflict, WebUiText.AnswerFirst);
@@ -1162,7 +1191,7 @@ internal sealed partial class ChatScreen
         switch (args.Trim().ToLowerInvariant())
         {
             case "":
-                await ShowWebUiAsync(_transcript, onWatcher: false, cancellationToken).ConfigureAwait(false);
+                await ShowWebUiAsync(_transcript, onWatcher: false, cancellationToken, stepsAside: true).ConfigureAwait(false);
                 return;
             case "on":
             case "off":
@@ -1382,7 +1411,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        await ShowWebUiAsync(sink, onWatcher: true, cancellationToken).ConfigureAwait(false);
+        await ShowWebUiAsync(sink, onWatcher: true, cancellationToken, stepsAside: true).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1416,16 +1445,39 @@ internal sealed partial class ChatScreen
     /// pressed, the setting is saved, the server starts, stops or restarts on it, and the pane opens again on what changed. Its lines go through
     /// <paramref name="sink"/>; <paramref name="onWatcher"/> (over a reply, later on 2026-10-15) leaves the server's queued notices to the turn
     /// task's act drain, the transcript's one writer under a reply.
+    ///
+    /// <para><paramref name="stepsAside"/> (2026-12-18, the user's ask: a phone's first message hung behind the very pane it was signed in from): the pane
+    /// hands the keys and the loop back when work waits for them (a page's line, a reply's end, a question under the reply), keeps where it stood
+    /// (<see cref="_webUiPaneBack"/>) and is opened again there by whoever runs next. Closed by the user it stays closed. Not over <c>/settings</c>, which holds
+    /// the loop itself.</para>
     /// </summary>
-    private async Task ShowWebUiAsync(INoticeSink sink, bool onWatcher, CancellationToken cancellationToken)
+    private async Task ShowWebUiAsync(INoticeSink sink, bool onWatcher, CancellationToken cancellationToken, bool stepsAside = false)
+    {
+        var stay = stepsAside ? Interlocked.Exchange(ref _webUiPaneBack, null) : null;
+        _webUiPaneReturned = stay is not null;
+        try
+        {
+            await ShowWebUiPassesAsync(sink, onWatcher, stepsAside, stay, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _webUiPaneReturned = false;
+        }
+    }
+
+    /// <summary><see cref="ShowWebUiAsync"/>'s passes: the pane opened again after each button, until the user closes it or it steps aside.</summary>
+    private async Task ShowWebUiPassesAsync(INoticeSink sink, bool onWatcher, bool stepsAside, WebUiStay? stay, CancellationToken cancellationToken)
     {
         // The shown tab by its title (2026-10-31): the HTTPS tab can come or go between two passes, so an index would land on another address.
-        string? shownTitle = null;
+        string? shownTitle = stay?.Tab;
         while (true)
         {
             var effective = _effective();
             var audience = WebUiReach.Resolve(effective);
-            var (https, serveHint) = await WebUiHttpsAsync(effective, cancellationToken).ConfigureAwait(false);
+            // A pane coming back keeps the HTTPS address it had (2026-12-18), sparing Tailscale's ask at every message, while what it rests on stands.
+            var state = stay is not null && stay.Holds(effective, _webUiController) ? stay.Https : await WebUiHttpsAsync(effective, cancellationToken).ConfigureAwait(false);
+            stay = null;
+            var (https, serveHint) = state;
             bool once = WebUiText.OnceOnly(https, audience);
             var links = WebUiLinksNow(https, audience, fresh: false);
             bool serving = _webUiController.Serving;
@@ -1489,7 +1541,35 @@ internal sealed partial class ChatScreen
                 }
             }
 
-            await _info.ShowAsync(WebUiText.PaneTitle, tabs, shownTab, cancellationToken, buttons).ConfigureAwait(false);
+            if (!stepsAside)
+            {
+                await _info.ShowAsync(WebUiText.PaneTitle, tabs, shownTab, cancellationToken, buttons).ConfigureAwait(false);
+            }
+            else
+            {
+                using var aside = ArmWebUiPane(onWatcher);
+                try
+                {
+                    bool shown = !aside.IsCancellationRequested;   // work already waiting: aside at once, nothing drawn
+                    if (shown)
+                    {
+                        using var read = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, aside.Token);
+                        await _info.ShowAsync(WebUiText.PaneTitle, tabs, shownTab, read.Token, buttons).ConfigureAwait(false);
+                    }
+
+                    if (aside.IsCancellationRequested && (!shown || _info.CutShort))
+                    {
+                        int at = shown ? _info.LastTab : shownTab;
+                        Volatile.Write(ref _webUiPaneBack, new WebUiStay(at < tabs.Count ? tabs[at].Title : null, state, _webUiController.Port, effective.WebUiHttpsAddress, _webUiController.Serving));
+                        return;
+                    }
+                }
+                finally
+                {
+                    DisarmWebUiPane(onWatcher);
+                }
+            }
+
             shownTab = _info.LastTab;
             shownTitle = shownTab < tabs.Count ? tabs[shownTab].Title : null;
             switch (_info.Pressed?.Key)
@@ -1539,6 +1619,109 @@ internal sealed partial class ChatScreen
             }
         }
     }
+
+    // ── The pane steps aside and comes back (2026-12-18, the user's ask: the page's chat froze while /webui's pane was open) ──
+
+    /// <summary>Where a <c>/webui</c> pane that stepped aside stood: its tab, and its HTTPS address with what that rests on.</summary>
+    private sealed record WebUiStay(string? Tab, WebUiHttpsState Https, int Port, string? Address, bool Serving)
+    {
+        public bool Holds(AppSettingsData effective, WebUiController controller) =>
+            Serving == controller.Serving && Port == controller.Port && string.Equals(Address, effective.WebUiHttpsAddress, StringComparison.Ordinal);
+    }
+
+    // The stay to come back to: written as the pane steps aside, taken as it opens again (the idle loop, or the next reply's first pane). Never set by a pane the user closed.
+    private WebUiStay? _webUiPaneBack;
+
+    // The open pane's own signal to step aside; null with none open that can. Cancelled off other threads (a page's line, a question asked under the reply).
+    private CancellationTokenSource? _webUiPaneAside;
+
+    // The running watch is over (EndWatchAsync): a fresh one per watch (BeginReplyRun). Not _replyEnded, which never fires under a botchat or a load.
+    private CancellationTokenSource _watchOver = new();
+
+    // Whether the open pane came back by itself: PaneOpening records none of its opens.
+    private volatile bool _webUiPaneReturned;
+
+    // What a pane coming back under the running watch is run with: the turn it may cancel (through a chord) and the panes' close token.
+    private (CancellationTokenSource Cts, CancellationToken PaneToken) _webUiPaneReturns;
+
+    /// <summary>
+    /// The open pane's signal, armed before its read (and again at each pass): at the idle line it is the line's own alert, so whatever ends an idle read
+    /// steps the pane aside; under a watch it follows the watch's end, and <see cref="StepWebUiPaneAside"/> fires it for a question. Work that came before the
+    /// arm fires it at once.
+    /// </summary>
+    private CancellationTokenSource ArmWebUiPane(bool onWatcher)
+    {
+        var aside = onWatcher ? CancellationTokenSource.CreateLinkedTokenSource(_watchOver.Token) : new CancellationTokenSource();
+        Volatile.Write(ref _webUiPaneAside, aside);
+        if (!onWatcher)
+        {
+            Volatile.Write(ref _alertSignal, aside);
+        }
+
+        if (onWatcher ? _keys.PaneAskWaits : IdleWorkWaits)
+        {
+            aside.Cancel();
+        }
+
+        return aside;
+    }
+
+    private void DisarmWebUiPane(bool onWatcher)
+    {
+        Volatile.Write(ref _webUiPaneAside, null);
+        if (!onWatcher)
+        {
+            Volatile.Write(ref _alertSignal, null);
+        }
+    }
+
+    /// <summary>The open <c>/webui</c> pane, if one can, steps aside now; false with none. From any thread.</summary>
+    private bool StepWebUiPaneAside()
+    {
+        if (Volatile.Read(ref _webUiPaneAside) is not { } aside)
+        {
+            return false;
+        }
+
+        VoiceSession.SafeCancel(aside);
+        return true;
+    }
+
+    /// <summary>The pane that stepped aside, as the first phase of the watch starting now; null when none did.</summary>
+    private Func<Task>? WebUiPaneReturn() => _pane.Enabled && Volatile.Read(ref _webUiPaneBack) is not null ? ReturnWebUiPaneAsync : null;
+
+    /// <summary>
+    /// The pane again, on the watcher, through <see cref="RunPaneAsync"/> as a typed <c>/webui</c> is: another pane a chord or a double-click off it names opens
+    /// in its place, and a chord that names none is offered as the live row's is.
+    /// </summary>
+    private async Task ReturnWebUiPaneAsync()
+    {
+        if (Volatile.Read(ref _webUiPaneBack) is null)
+        {
+            return;   // opened again by hand meanwhile
+        }
+
+        var (cts, paneToken) = _webUiPaneReturns;
+        if (await RunPaneAsync(SlashCommand.WebUi, "", paneToken).ConfigureAwait(false) is { } chord)
+        {
+            await OnMidTurnLineAsync(KeySource.ChordLine(chord), cts, paneToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>A pane that stepped aside for a question under the reply is queued behind it; at the watch's end it waits for the idle line or the next reply.</summary>
+    private void WebUiPaneAfterAsk()
+    {
+        if (Volatile.Read(ref _webUiPaneBack) is not null && !_watchOver.IsCancellationRequested)
+        {
+            _ = _keys.RequestPaneAsync(ReturnWebUiPaneAsync, ownPane: true);
+        }
+    }
+
+    /// <summary>For the tests: whether a <c>/webui</c> pane that can step aside is open.</summary>
+    internal bool WebUiPaneOpenForTests => Volatile.Read(ref _webUiPaneAside) is not null;
+
+    /// <summary>For the tests: the open pane's title; null with none open.</summary>
+    internal string? OpenPaneTitleForTests => _menuPane.OpenTitle ?? _info.OpenTitle;
 
     /// <summary>For the tests: the session the fake server drives.</summary>
     internal WebUiSession WebUiSessionForTests => _webUi;

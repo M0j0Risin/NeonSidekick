@@ -240,6 +240,15 @@ public class PersonaFileTests : IDisposable
     }
 
     [Fact]
+    public void EnsureExists_ForAProfile_SeedsTheTextUnderItsName()
+    {
+        var persona = new PersonaFile(_dir, "zack");
+        Assert.StartsWith("You are Zack, ", persona.DefaultText, StringComparison.Ordinal);
+        Assert.True(persona.EnsureExists());
+        Assert.Equal(persona.DefaultText, persona.Read());
+    }
+
+    [Fact]
     public void EnsureExists_CreatesTheFileWithTheDefaultPersona_Once()
     {
         var persona = new PersonaFile(_dir);

@@ -321,7 +321,7 @@ public sealed class EnvironmentOverrides
     public string? DockerPipe => Read(DockerPipeVariable);
 
     /// <summary>
-    /// Sampling for this launch, or null when unset or refused (2026-09-28, the setting <c>LLM sampling</c>): a JSON object
+    /// Sampling for this launch, or null when unset or refused (2026-09-28, the setting <c>Common › Sampling</c>): a JSON object
     /// in wire names, <c>{"temperature":0.6,"top_k":20,"typical_p":0.9}</c> — the named fields in their ranges, any other
     /// key the extra body (<see cref="Llm.LlmSampling.TryParseEntry"/>). <see cref="ApplyTo"/> lays it over every model's
     /// entry and <c>*</c>, so it wins for whatever model is connected; a field it does not name keeps the saved value.

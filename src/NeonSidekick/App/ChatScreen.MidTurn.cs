@@ -92,6 +92,7 @@ internal sealed partial class ChatScreen
     {
         var previous = Interlocked.Exchange(ref _replyEnded, new CancellationTokenSource());
         previous.Dispose();
+        Interlocked.Exchange(ref _watchOver, new CancellationTokenSource()).Dispose();
     }
 
     // Whether the turn's stage is a tool's (2026-10-04): the busy row's step clock (ScreenPane.StepClockShown).
@@ -885,6 +886,7 @@ internal sealed partial class ChatScreen
                 try
                 {
                     await ShowWebUiMidTurnAsync(_flow, cancellationToken).ConfigureAwait(false);
+                    WebUiPaneAfterAsk();
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -1223,21 +1225,24 @@ internal sealed partial class ChatScreen
     /// <see cref="OnMidTurnLineAsync"/> — a pane opens here, an act is posted to the waiting flow, a cancel goes through
     /// <paramref name="cts"/>. <paramref name="softCancel"/> and <paramref name="cancel"/> are the watch's own;
     /// <paramref name="spend"/> is asked after the scroll, which every key passes (it ends a click pair). The caller stops <paramref name="stop"/>, awaits the watcher and
-    /// ends the wait (<see cref="EndTurnAsync"/>, or <see cref="EndWatchAsync"/>).
+    /// ends the wait (<see cref="EndTurnAsync"/>, or <see cref="EndWatchAsync"/>). <paramref name="webUiBack"/> (2026-12-18): a <c>/webui</c> pane that
+    /// stepped aside comes back under this watch (a botchat's speech); the other waits run with it off.
     /// </summary>
-    private Task<Interrupt> StartReplyWatch(CancellationTokenSource cts, CancellationToken stop, CancellationToken cancellationToken, Func<bool>? softCancel = null, Func<ConsoleKeyInfo, bool>? cancel = null, Func<InputEvent, bool>? spend = null)
+    private Task<Interrupt> StartReplyWatch(CancellationTokenSource cts, CancellationToken stop, CancellationToken cancellationToken, Func<bool>? softCancel = null, Func<ConsoleKeyInfo, bool>? cancel = null, Func<InputEvent, bool>? spend = null, bool webUiBack = false)
     {
         _turnRunning = true;
         BeginReplyRun();
         var paneToken = NewPaneClose(cancellationToken);
         _queuedClicks.Reset();
+        _webUiPaneReturns = (cts, paneToken);
         return _keys.WatchAsync(cts, stop, null, null,
             onLine: _pane.Enabled ? line => OnMidTurnLineAsync(line, cts, paneToken) : null,
             softCancel: softCancel,
             spend: e => SpendScroll(e) || (spend is not null && spend(e)),
             cancel: cancel,
             onClick: _pane.Enabled ? HintClickLine : null,
-            editor: LiveEditor);
+            editor: LiveEditor,
+            firstPane: webUiBack ? WebUiPaneReturn() : null);
     }
 
     /// <summary>The watchers' scroll: a wheel notch or a scroll key pages the transcript, and any of them ends a click pair.</summary>
@@ -1390,6 +1395,8 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task EndWatchAsync(bool closePane)
     {
+        // First, whatever closePane says (2026-12-18): /webui's pane steps aside, so the turn can end, and comes back at the idle line or under the next reply.
+        VoiceSession.SafeCancel(_watchOver);
         if (closePane && _paneClose is { } close)
         {
             VoiceSession.SafeCancel(close);

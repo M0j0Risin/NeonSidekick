@@ -51,7 +51,7 @@ public partial class ChatScreenTests
             Assert.Contains(PrivateText.ClearQuestion, output, StringComparison.Ordinal);
             Assert.Contains(PrivateText.NotClearedNotice, output, StringComparison.Ordinal);
             int no = output.IndexOf(PrivateText.NotClearedNotice, StringComparison.Ordinal);
-            Assert.True(output.IndexOf(PrivateText.NewNotice, no, StringComparison.Ordinal) > no, "cleared after the yes");
+            Assert.True(output.IndexOf(PrivateText.StartNotice, no, StringComparison.Ordinal) > no, "cleared after the yes");
             Assert.DoesNotContain("› " + ChatScreen.PrivateClearLine, output, StringComparison.Ordinal);
             using var store = OpenSessions();
             Assert.Equal(0, store.Count);
@@ -102,7 +102,7 @@ public partial class ChatScreenTests
             Assert.Equal(said, output.LastIndexOf(deferred, StringComparison.Ordinal));
             Assert.True(output.IndexOf("three.", StringComparison.Ordinal) > 0, "the reply went on");
             Assert.True(output.IndexOf(PrivateText.ClearQuestion, StringComparison.Ordinal) > said);
-            Assert.True(output.LastIndexOf(PrivateText.NewNotice, StringComparison.Ordinal) > said, "cleared at the reply's end");
+            Assert.True(output.LastIndexOf(PrivateText.StartNotice, StringComparison.Ordinal) > said, "cleared at the reply's end");
         }
         finally
         {
@@ -202,7 +202,7 @@ public partial class ChatScreenTests
         try
         {
             string output = await RunAsync();
-            Assert.Contains(PrivateText.EnteredNotice, output, StringComparison.Ordinal);
+            Assert.Contains(PrivateText.StartNotice, output, StringComparison.Ordinal);
             Assert.Equal(said, output.Contains(PrivateText.DeletesForGoodNote, StringComparison.Ordinal));
         }
         finally
@@ -226,7 +226,7 @@ public partial class ChatScreenTests
         {
             string output = await RunAsync();
 
-            Assert.Contains(PrivateText.EnteredNotice, output);
+            Assert.Contains(PrivateText.StartNotice, output);
             using var store = OpenSessions();
             Assert.Equal(0, store.Count);
             Assert.DoesNotContain(store.CommandHistory(), l => l.Contains("ZebraQuartz", StringComparison.Ordinal) || l.StartsWith("/private", StringComparison.Ordinal));
@@ -253,7 +253,7 @@ public partial class ChatScreenTests
         {
             string output = await RunAsync();
 
-            Assert.Contains(PrivateText.DeletedNotice(1)[..20], output);
+            Assert.Contains(PrivateText.DeletedNotice(1), output);
             using (var store = OpenSessions())
             {
                 Assert.Equal(0, store.Count);
@@ -320,7 +320,7 @@ public partial class ChatScreenTests
             string output = await RunAsync();
 
             Assert.Contains(PrivateText.OffRefused(SidekickOptions.PrivateFlag), output);
-            Assert.Contains(PrivateText.NewNotice, output);
+            Assert.Contains(PrivateText.StartNotice, output);
             using var store = OpenSessions();
             Assert.Equal(0, store.Count);
             Assert.Empty(store.CommandHistory());
@@ -396,9 +396,6 @@ public partial class ChatScreenTests
 
             Assert.True(there);
             Assert.Empty(Drawn());
-            // Going private under delete says so, and offers a favorite as the way to keep one (2026-12-14, the user's words: a favorite is never deleted).
-            Assert.Contains(PrivateText.DeleteNote, output);
-            Assert.Contains("favorite", PrivateText.DeleteNote);
         }
         finally
         {
@@ -503,7 +500,7 @@ public partial class ChatScreenTests
         {
             string output = await RunAsync();
 
-            Assert.Contains(PrivateText.NewNotice, output);
+            Assert.Contains(PrivateText.StartNotice, output);
             using var store = OpenSessions();
             Assert.Equal(0, store.Count);
             Assert.Empty(store.CommandHistory());
@@ -530,7 +527,7 @@ public partial class ChatScreenTests
         {
             string output = await RunAsync();
 
-            Assert.Contains(PrivateText.NewNotice, output);
+            Assert.Contains(PrivateText.StartNotice, output);
             using var store = OpenSessions();
             Assert.Equal(0, store.Count);
             Assert.Empty(store.CommandHistory());
@@ -586,7 +583,7 @@ public partial class ChatScreenTests
         {
             string output = await RunAsync();
 
-            int entered = output.IndexOf(PrivateText.EnteredNotice, StringComparison.Ordinal);
+            int entered = output.IndexOf(PrivateText.StartNotice, StringComparison.Ordinal);
             Assert.True(entered >= 0, output);
             Assert.True(output.IndexOf(PrivateText.OffNotice, entered, StringComparison.Ordinal) > entered, output);
             using var store = OpenSessions();

@@ -258,19 +258,27 @@ public static partial class BotChat
     /// <summary>
     /// A bot's persona without the default identity line (2026-10-13, the user's call: a bot on the default persona was told
     /// "You are Neon" and then <see cref="Rules"/>' "You are ada", two identities). Blank is <see cref="Assistant.DefaultPersona"/>;
-    /// a persona opening with <see cref="Assistant.DefaultIdentity"/> on a line of its own (the default, or a <c>persona.md</c>
-    /// seeded from it by <c>/usage persona</c>) loses that line and the blank lines after it, and one that is nothing else is the
+    /// a persona opening with <see cref="Assistant.DefaultIdentity"/>, under any profile's name (2026-12-18: <see cref="Assistant.DefaultPersonaFor"/>),
+    /// on a line of its own (the default, or a <c>persona.md</c> seeded from it by <c>/usage persona</c>) loses that line and the blank lines after it, and one that is nothing else is the
     /// default less its first line. Any other persona is untouched. The text arrives LF-folded and trimmed (<see cref="PromptFile.Read"/>). Pure.
     /// </summary>
     public static string BotPersona(string? persona)
     {
         string text = string.IsNullOrWhiteSpace(persona) ? Assistant.DefaultPersona : persona.Trim();
-        string identity = Assistant.DefaultIdentity;
-        if (!text.StartsWith(identity, StringComparison.Ordinal) || (text.Length > identity.Length && text[identity.Length] is not '\n' and not '\r'))
+        int end = text.IndexOfAny(['\r', '\n']);
+        string first = end < 0 ? text : text[..end];
+        if (!IsDefaultIdentity(first))
             return text;
-        string rest = text[identity.Length..].TrimStart('\r', '\n');
-        return rest.Length > 0 ? rest : Assistant.DefaultPersona[identity.Length..].TrimStart('\n');
+        string rest = text[first.Length..].TrimStart('\r', '\n');
+        return rest.Length > 0 ? rest : Assistant.DefaultPersona[Assistant.DefaultIdentity.Length..].TrimStart('\n');
     }
+
+    /// <summary>Whether a line is the default persona's identity sentence, whichever profile it names: one word for the name, so a line of the user's own stays.</summary>
+    private static bool IsDefaultIdentity(string line) =>
+        line.Length > Assistant.IdentityOpening.Length + Assistant.IdentityTail.Length
+        && line.StartsWith(Assistant.IdentityOpening, StringComparison.Ordinal)
+        && line.EndsWith(Assistant.IdentityTail, StringComparison.Ordinal)
+        && line[Assistant.IdentityOpening.Length..^Assistant.IdentityTail.Length].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>
     /// The main chat's last messages in a bot's system prompt (2026-10-10, <c>Botchat recent context</c>): what the user and their assistant

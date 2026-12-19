@@ -48,7 +48,7 @@ public static partial class HelpSettings
 
         // /settings › Client › Sessions
         SettingsField.SessionLogging => "Saves every finished turn, except a private conversation's, so /sessions can list, search and restore it.",
-        SettingsField.SessionSaveThinking => "Saves each reply's thinking with the session, so a resumed session can send it back while LLM preserve thinking is on. Makes the database bigger.",
+        SettingsField.SessionSaveThinking => "Saves each reply's thinking with the session, so a resumed session can send it back while Common › Preserve thinking is on. Makes the database bigger.",
         SettingsField.SessionRetentionDays => "Deletes sessions at startup once their last turn is older than this many days (0–3650; 0 = keep forever).",
         SettingsField.SessionNamingMode => "A session's title: model-written asks the model for a short name after the first turn; first-line uses the first line you sent.",
         SettingsField.PrivateAtStart => "Every conversation starts private, so nothing of it is saved.",
@@ -140,8 +140,8 @@ public static partial class HelpSettings
         SettingsField.EmbeddedVision => "Loads the model's vision projector so it can read images, at the cost of more memory (about 1 GB for most models). Off, images are refused.",
         SettingsField.EmbeddedDrafter => "Speeds up replies: the model drafts tokens ahead and checks them, so the text is the same, only faster. Turn it off if a model misbehaves with it.",
 
-        // /settings › Local › Self-hosted
-        SettingsField.LlmServers => "Your self-hosted servers, each with an optional name and its own key, saved encrypted. Add one by URL or scan for one; a server joins once used.",
+        // /settings › Local › Endpoints, then Common's four (2026-12-18)
+        SettingsField.LlmServers => "LM Studio, llama.cpp, vLLM, SGLang, Ollama or any other OpenAI-compatible server, on this PC or your network. Each can have a name and its own key, saved encrypted. Add one by URL or scan for one.",
         SettingsField.LlmPreserveThinking => "Sends the model's thinking from earlier turns back to a local server and asks the chat template to keep it. It costs context.",
         SettingsField.LlmReasoningEstimate => "Fills in /usage's Thinking count when the server doesn't count thinking: tokenize asks llama.cpp for the exact count, chars estimates from its length, off shows —.",
         SettingsField.LlmSampling => "Sampling overrides per model (temperature, top_p, top_k and more). The row lists the models that have some; Enter opens the /sampling pane, where Space switches a model's off, keeping its values.",

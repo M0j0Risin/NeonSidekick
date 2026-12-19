@@ -7,7 +7,7 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// The saved LLM servers on the screen (2026-12-09, the twinkling-stream plan's Item #6): <c>/server</c>'s Self-hosted action row
+/// The saved LLM servers on the screen (2026-12-09, the twinkling-stream plan's Item #6): <c>/server</c>'s Endpoints action row
 /// (<see cref="LlmServerText.ManageRow"/>; <c>+ Type a URL…</c> went 2026-12-10, the user's ask: the manager's Add reads one), the 401 question (a key asked, tried, and saved on the server's
 /// entry only once accepted), a server joining the list once used, an older profile's pending key reaching the first one that joins, and
 /// <c>Model › Server</c>'s Enter opening the picker from the settings pane.

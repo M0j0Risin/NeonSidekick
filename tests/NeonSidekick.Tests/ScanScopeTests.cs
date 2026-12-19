@@ -2,7 +2,7 @@ using NeonSidekick.Llm;
 
 namespace NeonSidekick.Tests;
 
-/// <summary><see cref="ScanScope"/>'s helper, kept for <c>LLM servers</c>' scan rows when the scan setting was retired (2026-12-11).</summary>
+/// <summary><see cref="ScanScope"/>'s helper, kept for <c>Saved servers</c>' scan rows when the scan setting was retired (2026-12-11).</summary>
 public class ScanScopeTests
 {
     [Fact]

@@ -33,7 +33,7 @@ Get-Content error.log | NeonSidekick.exe --prompt "Why did this fail?"   # the l
 - **A headless run never checks for updates or installs one.** A run started during an [update](COMMANDS.md#updating) waits for it, with nothing added to stdout.
   - Its start still settles the install folder: it undoes an interrupted install and tidies a leftover download. A finished install's line and a failure's report wait for the next interactive start.
   - An old copy started during or just after an update runs nothing, and says on stderr to start it again ([exit codes](#exit-codes)).
-- **A fresh profile does little headless.** The model gets only the clock (*Clock tools*), help (*Help tools*), memory reading (*Memory mode* `read-only`), past-session and skill tools, and no server is looked for but your saved ones (*LLM servers*).
+- **A fresh profile does little headless.** The model gets only the clock (*Clock tools*), help (*Help tools*), memory reading (*Memory mode* `read-only`), past-session and skill tools, and no server is looked for but your saved ones (*Saved servers*).
   - Set up a server (or `--url`) and the tool groups the job needs first, in the TUI (`/settings`, `/tools`) or `profile.json`.
 - **Project skills use saved trust only.** A repo's `.agents/skills` and `.claude/skills` are offered once trusted in the TUI ([Project skills and trust](SETTINGS.md#project-skills-and-trust)); a folder not trusted, or changed since, gets a `[notice]` at the start.
 - **Offer entries in each family's list first.** The SQL, Oracle, MySQL, PostgreSQL, SQLite, DuckDB, UNC and ComfyUI tools offer nothing until entries are offered on `/tools`: *SQL connections* … *UNC shares*, *ComfyUI › Workflows*.
@@ -204,7 +204,7 @@ Each flag lasts one run and outranks its variable and the saved setting. Each ex
 
 | Flag | In a headless run | Example |
 |---|---|---|
-| `--url <url>` | The LLM server: a URL, or `embedded`, `claude-code` or `docker:<container>` (below). Its key is its *LLM servers* entry's, or `NEONSIDEKICK_LLM_API_KEY`, never on the command line; a server wanting a key it lacks is a warning line. An older profile's LLM API key is tried there and kept on its entry once accepted. | `--url http://gpu-box:8080/v1` |
+| `--url <url>` | The LLM server: a URL, or `embedded`, `claude-code` or `docker:<container>` (below). Its key is its *Saved servers* entry's, or `NEONSIDEKICK_LLM_API_KEY`, never on the command line; a server wanting a key it lacks is a warning line. An older profile's LLM API key is tried there and kept on its entry once accepted. | `--url http://gpu-box:8080/v1` |
 | `--model <id>` | The model; with `--url`, pins both for a reproducible run. | `--url http://127.0.0.1:1234/v1 --model gemma-3-27b-it` |
 | `--cwd <path>` | The working directory, for the file, GitLib, shell and download tools. | `--cwd D:\Repo\MyApp` |
 | `--profile <name>` | The profile (else `NEONSIDEKICK_PROFILE`, else `neon`). An unknown name exits with code 2. | `--profile automation` |

@@ -34,7 +34,7 @@ namespace NeonSidekick.Llm;
 /// <param name="CostUsd">What the requests cost in US dollars, priced where the model's price is known (the Anthropic API, <see cref="Anthropic.ClaudePrice"/>); null for a local server.</param>
 /// <param name="ReasoningEstimated">
 /// Whether <see cref="Reasoning"/> is (or, in a sum, includes) the app's characters guess rather than a count (2026-09-29,
-/// <c>LLM reasoning estimate</c>: llama.cpp and Ollama stream the thinking but do not count it). Shown as <c>~</c>. An answered <c>/tokenize</c>
+/// <c>Common › Thinking estimate</c>: llama.cpp and Ollama stream the thinking but do not count it). Shown as <c>~</c>. An answered <c>/tokenize</c>
 /// count is exact and not marked (2026-12-07, the user's pick).
 /// </param>
 /// <param name="UntimedOutput">

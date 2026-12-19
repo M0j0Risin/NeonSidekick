@@ -22,7 +22,7 @@ public static class ModelErrorText
     /// What to do about a refused key, the Frontier tabs named from the table (2026-12-11, the hosted-providers plan): "Anthropic, OpenAI,
     /// Gemini or OpenRouter". Pinned.
     /// </summary>
-    public static readonly string KeyNextStep = "/settings › Local › Self-hosted › LLM servers sets the server's key (/settings › Frontier › "
+    public static readonly string KeyNextStep = "/settings › Local › Endpoints › " + LlmServerText.ListName + " sets the server's key (/settings › Frontier › "
         + FrontierTabs() + " for theirs).";
 
     private static string FrontierTabs()

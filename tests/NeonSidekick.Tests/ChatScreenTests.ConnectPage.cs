@@ -11,7 +11,7 @@ namespace NeonSidekick.Tests;
 /// The Connect a model page with every server off by default (2026-10-21, the user's call): it stands after the no-server line
 /// when nothing is offered at all, at the start, after a profile switch and after a bare <c>/server</c>; its embedded row switches
 /// <c>Embedded servers enabled</c> on as a model is put to use (2026-10-22; on for the visit and back off after until then), its self-hosted row
-/// opens <c>LLM servers</c> (2026-12-11; a scan row that asked where to look first until then).
+/// opens <c>Saved servers</c> (2026-12-11; a scan row that asked where to look first until then).
 /// </summary>
 public partial class ChatScreenTests
 {
@@ -103,7 +103,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The self-hosted row (2026-12-11, the user's pick: the scan row and the URL row in one) opens <c>LLM servers</c>; a scan there adds the stub on
+    /// The self-hosted row (2026-12-11, the user's pick: the scan row and the URL row in one) opens <c>Saved servers</c>; a scan there adds the stub on
     /// 1234, and the saved server is connected after, the page gone.
     /// </summary>
     [Fact]

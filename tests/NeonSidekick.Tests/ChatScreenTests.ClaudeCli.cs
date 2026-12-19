@@ -40,6 +40,23 @@ public partial class ChatScreenTests
         Assert.Empty(host.Starts);   // the CLI starts with the first message, its prompt and tools known
     }
 
+    /// <summary>Esc at the startup picker takes the first Frontier row, Claude Code since 2026-12-18, where it took the Anthropic API.</summary>
+    [Fact]
+    public async Task Startup_Escape_WithClaudeCodeAndTheAnthropicApi_LandsOnClaudeCode()
+    {
+        _http.Map("https://api.anthropic.com/v1/models", System.Net.HttpStatusCode.OK, "{\"data\":[{\"id\":\"claude-sonnet-5\"}]}");
+        _settings.Update(d => { d.TtsOutput = false; d.LlmUrl = ""; d.LlmServers = []; d.AnthropicApi = true; d.AnthropicApiKey = "sk-ant-test"; });
+        UseClaudeCli();
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(SettingsMenu.StartupServerTitle, output);
+        Assert.Equal(ClaudeCliEndpoint.BaseUrl, _endpoints[^1].BaseUrl);
+        Assert.Equal("", _settings.Current.LlmUrl);
+    }
+
     [Fact]
     public async Task Server_ClaudeCli_NotOffered_SaysHowToTurnItOn()
     {

@@ -151,6 +151,31 @@ public class AssistantTests
         Assert.Equal(Assistant.DefaultPersona + "\n\n" + Assistant.OperatingRules, Assistant.DefaultSystemPrompt);
     }
 
+    /// <summary>The built-in persona under a profile's name (2026-12-18, the user's ask): the first letter capitalized, the rest of the text as it is.</summary>
+    [Theory]
+    [InlineData("neon", "Neon")]
+    [InlineData("NEON", "Neon")]
+    [InlineData("zack", "Zack")]
+    [InlineData("AAATest", "AAATest")]
+    [InlineData("mary-ann", "Mary-ann")]
+    [InlineData("_test", "Test")]
+    [InlineData("_", "Neon")]
+    [InlineData("", "Neon")]
+    [InlineData(null, "Neon")]
+    [InlineData("abcdefghijklmnopqrstuvwxyz012345", "Abcdefghijklmnopqrstuvwxyz012345")]
+    public void DefaultPersonaFor_NamesTheProfile_AndChangesNothingElse(string? profile, string shown)
+    {
+        string persona = Assistant.DefaultPersonaFor(profile);
+
+        Assert.StartsWith("You are " + shown + ", a friendly and concise terminal sidekick.\n", persona, StringComparison.Ordinal);
+        Assert.Equal(Assistant.DefaultPersona[Assistant.DefaultIdentity.Length..], persona[persona.IndexOf('\n')..]);
+        Assert.True(persona.Length <= PersonaFile.MaxLength, $"{persona.Length} characters");
+        if (shown == "Neon")
+        {
+            Assert.Equal(Assistant.DefaultPersona, persona);
+        }
+    }
+
     [Fact]
     public void DefaultPersona_IsTheRepositoryAsset_LfAndTrimmed_WithinThePersonaCap()
     {

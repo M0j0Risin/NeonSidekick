@@ -28,7 +28,7 @@ internal sealed partial class ChatScreen
     /// What the <c>/usage</c> Context tab shows (2026-11-01), read as the next turn would build it and with none of a turn's side effects:
     /// the system prompt's sections (<see cref="SystemPromptSummary.PromptSections"/>, what the Prompt and Skills tabs show), the offered tool groups
     /// (<see cref="ToolGroups"/>, the Tools tab), and the history's breakdown with the thinking the next request sends back
-    /// (none of an earlier turn's unless <c>LLM preserve thinking</c> is on, since the next request starts a turn). While a reply runs the
+    /// (none of an earlier turn's unless <c>Common › Preserve thinking</c> is on, since the next request starts a turn). While a reply runs the
     /// history is the turn's own list, appended to without a lock, so it is not read (2026-11-02, the review): the tab shows the main
     /// assistant's <see cref="Assistant.LastSentEstimate"/> (marked as last sent), else works the history out from the server's count. The
     /// settings and the <c>/tools</c> list are read once, for the prompt and the groups alike. Since 2026-11-28 (Item #1 of the /usage cleanup)

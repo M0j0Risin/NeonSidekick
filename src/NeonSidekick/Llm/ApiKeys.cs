@@ -8,7 +8,7 @@ namespace NeonSidekick.Llm;
 /// <summary>
 /// Which key a request carries (2026-10-03, out of <c>ClaudeApi.KeyFor</c> when the OpenAI API joined): the Anthropic API's
 /// own for its host, the OpenAI API's own for its host (each empty when none — the API then answers 401, which says so), and for
-/// every other server its own <c>LLM servers</c> entry's key (2026-12-09, Item #6), else the <c>empty</c> placeholder.
+/// every other server its own <c>Saved servers</c> entry's key (2026-12-09, Item #6), else the <c>empty</c> placeholder.
 /// <c>NEONSIDEKICK_LLM_API_KEY</c> (carried in <see cref="AppSettingsData.LlmApiKey"/>, which the load-time migration leaves <c>empty</c>
 /// otherwise) goes only to the server in use (<see cref="AppSettingsData.LlmUrl"/>), so a scan never sends it to another host.
 /// Switching servers must never send one's key to another.

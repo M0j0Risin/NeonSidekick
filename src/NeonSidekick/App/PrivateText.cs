@@ -29,14 +29,12 @@ public static class PrivateText
     /// <summary>The usage line for a word <c>/private</c> doesn't take (2026-11-30, in <c>/tts</c>' wording).</summary>
     public const string Usage = "/private takes on or off, or nothing to toggle.";
 
-    /// <summary>The conversation went private: <c>/private</c> or <c>/private on</c>.</summary>
-    public const string EnteredNotice = Glyph + " This conversation is private from here: nothing of it is saved.";
-
     /// <summary>
-    /// A fresh private conversation: after a start under the flag, variable or setting, and after <c>/clear</c>, <c>/new</c>, <c>/splash</c> or
-    /// <c>/bench</c> in a private chat (2026-11-30).
+    /// Every private conversation's opening line (2026-12-18, the user's words; up to four lines until then): <c>/private on</c>, a start under the flag,
+    /// variable or setting, a profile switch, and <c>/clear</c>, <c>/new</c>, <c>/splash</c> or <c>/bench</c> in a private chat. What is kept and what the
+    /// pictures do is in INTERFACE.md, and the end asks or says its own.
     /// </summary>
-    public const string NewNotice = Glyph + " A private conversation: nothing of it is saved.";
+    public const string StartNotice = Glyph + " Private: this session is not saved and logs are redacted.";
 
     /// <summary>The end's yes/no (2026-11-30, the user's answer: ending asks first, Esc stays private).</summary>
     public const string EndQuestion = "End the private conversation? The next one is saved.";
@@ -118,23 +116,17 @@ public static class PrivateText
     /// <summary>The switch's yes/no when the conversation holds file checkpoints but no row (logging off, a failed turn).</summary>
     public const string SwitchCheckpointsQuestion = "Make this conversation private?\nIts earlier file changes can no longer be undone.";
 
-    /// <summary>The switch deleted the row. Pinned.</summary>
-    public static string DeletedNotice(long id) => string.Create(CultureInfo.InvariantCulture, $"{Glyph} Session #{id} deleted. This conversation is private from here: nothing of it is saved.");
+    /// <summary>The switch deleted the row: said above <see cref="StartNotice"/>. Pinned.</summary>
+    public static string DeletedNotice(long id) => string.Create(CultureInfo.InvariantCulture, $"Session #{id} deleted.");
 
     /// <summary>The switch's delete failed: nothing changed.</summary>
     public const string DeleteFailedError = "The session couldn't be deleted, so the conversation isn't private. See /log.";
 
-    /// <summary>Going private under <c>ask</c>.</summary>
-    public const string AskNote = "You'll be asked about this conversation's pictures when it ends.";
-
-    /// <summary>Going private under <c>delete</c>; a favorite is never deleted at the end, so the note offers that way too (2026-12-14, the user's words).</summary>
-    public const string DeleteNote = "Pictures from this conversation are deleted when it ends. Copy or favorite any you want to keep.";
-
     /// <summary>
-    /// Going private under <c>Private deletes</c> <c>delete</c> (2026-12-03): the model's deletes skip the bin. Pinned. A file it deletes can still
-    /// come back with <c>/undo</c> while the conversation lasts, so it says no more than the bin.
+    /// Under <see cref="StartNotice"/> when <c>Private deletes</c> is <c>delete</c> (2026-12-03; with the way to the setting 2026-12-18): the model's deletes skip
+    /// the bin. Pinned.
     /// </summary>
-    public static string DeletesForGoodNote => "The model's deletes here are for good: nothing goes to the " + Files.FileText.RecycleBinName + ".";
+    public static string DeletesForGoodNote => "⚠️ Deletes skip the " + Files.FileText.RecycleBinName + ". Change it in /settings › Client › Sessions › Private deletes.";
 
     /// <summary>The delete card's question (2026-12-03, <c>Private deletes</c> <c>ask</c>). Pinned.</summary>
     public static string DeleteQuestion(string name) => $"Delete {name}?";
@@ -168,9 +160,6 @@ public static class PrivateText
 
     /// <summary>The delete card's failure line in the log.</summary>
     public const string DeleteAskFailed = "The private delete card failed: ";
-
-    /// <summary>What deliberate saves still do while private: said once, at entry.</summary>
-    public const string SavesNote = "What you save on purpose (a memory, a prompt, an export, a print) and what the tools change still stays.";
 
     /// <summary>With no row: <c>/rename</c>, <c>/sessions title</c>, a bare <c>/sessions export</c>.</summary>
     public const string NotSavedNotice = "This conversation is private and isn't saved.";

@@ -48,7 +48,7 @@ internal sealed class SamplingMenu
     /// <param name="overriddenBy">The variable overriding the sampling for this launch, or null (<c>NEONSIDEKICK_LLM_SAMPLING</c>).</param>
     /// <param name="changed">Called after every save: the screen resolves the connected assistant's sampling again.</param>
     /// <param name="serverDefaults">What the connected server says it applies (<see cref="LlmSession.ServerSamplingAsync"/>), asked once each time the pane opens; null asks nothing.</param>
-    /// <param name="effective">The effective settings (2026-12-07), for the mode in force and <c>LLM sampling cards</c>; null reads the saved ones.</param>
+    /// <param name="effective">The effective settings (2026-12-07), for the mode in force and <c>Common › Sampling cards</c>; null reads the saved ones.</param>
     /// <param name="cardsApply">Whether the cards apply on the connected server (2026-12-08, review fix #13: <see cref="LlmSession.CardsApply"/>),
     /// read after the server's defaults are asked; null, they do.</param>
     public SamplingMenu(AppSettings settings, SettingsMenu menu, INoticeSink transcript, MenuPane pane, InputLine input, Func<LlmEndpoint?> endpoint, Func<string?> overriddenBy, Action changed, Func<CancellationToken, Task<ServerSampling?>>? serverDefaults = null, Func<AppSettingsData>? effective = null, Func<bool>? cardsApply = null)
@@ -99,7 +99,7 @@ internal sealed class SamplingMenu
 
     /// <summary>
     /// What a page shows beyond the map (2026-12-07): the mode in force (<see cref="SamplingModes.For"/>), the <c>/reasoning</c> word for its
-    /// glyph, and whether the cards' values are sent (<c>LLM sampling cards</c>).
+    /// glyph, and whether the cards' values are sent (<c>Common › Sampling cards</c>).
     /// </summary>
     /// <param name="Local">Whether the connected server takes the cards (2026-12-08, review fix #13: local servers only); false shows no card
     /// value and says why in the caption.</param>

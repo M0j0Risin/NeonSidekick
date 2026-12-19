@@ -31,7 +31,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     /// <summary>The transport, the caller's or the owned one: the <c>/tokenize</c> request of a reasoning estimate goes over it too.</summary>
     private readonly HttpClient _http;
 
-    /// <summary>The setting <c>LLM reasoning estimate</c>, read at each request (2026-09-29); null estimates nothing.</summary>
+    /// <summary>The setting <c>Common › Thinking estimate</c>, read at each request (2026-09-29); null estimates nothing.</summary>
     private readonly Func<ReasoningEstimate>? _reasoningEstimate;
 
     /// <summary>Set once <c>/tokenize</c> failed: this client estimates by the characters from then on, asking no more.</summary>
@@ -238,7 +238,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
     /// <summary>
     /// The reasoning count of <paramref name="details"/> estimated from <paramref name="thinking"/> (2026-09-29, the setting
-    /// <c>LLM reasoning estimate</c>) when the server reported none — llama.cpp and Ollama stream the thinking but do not
+    /// <c>Common › Thinking estimate</c>) when the server reported none — llama.cpp and Ollama stream the thinking but do not
     /// count it — and marked with <see cref="ReasoningEstimatedKey"/> when it is the characters' guess (an answered <c>/tokenize</c> count is
     /// not marked, 2026-12-07). A reported count, <c>0</c> included, is left alone, and so is a request that streamed no thinking.
     /// </summary>
@@ -532,7 +532,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
     /// <summary>
     /// The <see cref="ChatOptions.AdditionalProperties"/> key <see cref="Assistant.PreserveThinking"/> sets (2026-09-28,
-    /// the setting <c>LLM preserve thinking</c>): send every turn's thinking back, not only the turn in flight's, and ask
+    /// the setting <c>Common › Preserve thinking</c>): send every turn's thinking back, not only the turn in flight's, and ask
     /// the chat template to keep it (<see cref="WithRawFields"/>). Read here and taken off the options before the
     /// adapter sees them; the Anthropic API client ignores it.
     /// </summary>
@@ -544,7 +544,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
     /// <summary>
     /// The <see cref="ChatOptions.AdditionalProperties"/> key <see cref="LlmSampling.ApplyTo"/> sets (2026-09-28, the setting
-    /// <c>LLM sampling</c>): the request's <see cref="LlmSampling"/>, whose top_k, min_p, repetition penalty and extra body
+    /// <c>Common › Sampling</c>): the request's <see cref="LlmSampling"/>, whose top_k, min_p, repetition penalty and extra body
     /// have no slot in the OpenAI schema and go out as raw fields (<see cref="WithRawFields"/>). Read here and taken off
     /// the options before the adapter sees them; the Anthropic API client ignores it.
     /// </summary>
@@ -568,7 +568,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     /// kwarg (the adapter overlays tools, the effort and the standard sampling fields on it afterwards). <see cref="PreserveThinkingKey"/>
     /// (2026-09-28) adds <c>preserve_thinking=true</c> (Qwen3.6: the template renders the thinking of earlier turns too,
     /// where it drops them by default) and <c>clear_thinking=false</c> (GLM's name for the same switch) to the same object.
-    /// <see cref="SamplingKey"/> (later on 2026-09-28, <c>LLM sampling</c>) adds top_k, min_p, the repetition penalty and
+    /// <see cref="SamplingKey"/> (later on 2026-09-28, <c>Common › Sampling</c>) adds top_k, min_p, the repetition penalty and
     /// the extra body (<see cref="RawFieldsJson"/>). A JSON-schema <see cref="ChatOptions.ResponseFormat"/> (2026-09-28,
     /// <c>/bench</c>'s structured-output tests) goes the same way, written as it came: the adapter's own mapping reshapes the
     /// schema for OpenAI's strict mode (<c>minimum</c> moved into a <c>description</c>, found on the published exe) and sends

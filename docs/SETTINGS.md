@@ -10,7 +10,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
   - [Client](#client): [Chat](#chat), [Model](#model), [Sessions](#sessions), [Web UI](#web-ui), [TTS](#tts), [STT](#stt), [Layout](#layout)
-  - [Local](#local): [Embedded](#embedded), [Self-hosted](#self-hosted), [Docker](#docker)
+  - [Local](#local): [Embedded](#embedded), [Endpoints](#endpoints), [Docker](#docker), [Common](#common)
   - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai), [Gemini](#gemini), [OpenRouter](#openrouter)
   - [Agents](#agents): [Advisors](#advisors), [Plans](#plans), [Botchat](#botchat)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
@@ -67,7 +67,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Setting | What it does | Default |
 |---|---|---|
 | One local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
-| Server | The server in use: a self-hosted URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`. Enter opens the `/server` picker. Empty: the app asks your saved servers, then you pick at startup. | empty |
+| Server | The server in use: an endpoint's URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`. Enter opens the `/server` picker. Empty: the app asks your saved servers, then you pick at startup. | empty |
 | Model ID | The model the server runs. Enter picks from the server's list; *(first listed)* clears it, taking the first the server lists. `/model <id>` sets one by name. | empty (first listed) |
 | Reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). On llama.cpp, a level the model's template refuses goes out as the nearest it takes. | `none` |
 | Offer tools | Whether the model gets any tools; off for chat templates with no tool role. A change starts a new conversation. | on |
@@ -91,14 +91,14 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Setting | What it does | Default |
 |---|---|---|
 | Session logging | Saves every turn to the profile's `sessions.db`, for `/sessions` to list, search and restore; never a [private conversation](INTERFACE.md#private-conversations)'s. Each reply's figures go with it, for `/usage`'s all-time records and a restored conversation's trend and totals. | on |
-| Save thinking | Saves each reply's thinking, so a resumed session can send it back under *LLM preserve thinking*. | off |
+| Save thinking | Saves each reply's thinking, so a resumed session can send it back under *Common › Preserve thinking*. | off |
 | Retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 365 |
 | Naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
 | Show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
 | Tab title | What the terminal tab names: `profile`, `profile-session` (`🤖 neon · HELLO`) or `session` (`🤖 HELLO`). Without a name above the input row, the profile. | `profile` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
 | Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good (favorites stay). After a crash, at the next start ([INTERFACE](INTERFACE.md#private-conversations)). | `ask` |
-| Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. Read when a conversation goes private. | `ask` |
+| Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. A change takes effect at the next private conversation, `/clear` and `/new` included. | `ask` |
 | Private learning | Lets reflection learn skills and the model save memories in a private conversation. | off |
 
 #### Web UI
@@ -234,30 +234,52 @@ The catalog, one row per model; the pane lists each build with its size.
 * **Memory:** a model needs roughly its download size in VRAM, plus the context, less the input embeddings llama.cpp keeps in system memory (large for Gemma 4 E2B and E4B and Qwen4). The 26B A4B and Qwen4 35B A3B (mixture-of-experts) run faster than their size suggests; E2B and E4B call tools less reliably.
 * **Never in system RAM (Windows, NVIDIA):** in NVIDIA Control Panel › *Manage 3D settings* › *Program Settings*, add `llama-server.exe` (under `llama\`) and set *CUDA - Sysmem Fallback Policy* to *Prefer No Sysmem Fallback*.
 
-#### Self-hosted
+#### Endpoints
 
-Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama.cpp, vLLM, SGLang, Ollama), the embedded model and Docker containers. The Anthropic API, OpenAI API and Claude Code server ignore them.
+Servers the app connects to by address and never starts: LM Studio, llama.cpp, vLLM, SGLang, Ollama or any other OpenAI-compatible server, on this computer or your network.
 
 | Setting | What it does | Default |
 |---|---|---|
-| LLM servers | Your saved servers: URL, an optional name shown in `/server`, and an optional key, saved encrypted (Keychain on a Mac). Its scan rows add what answers on localhost, the local network, or both; nothing scans on its own. A server you use joins; a 401 asks for its key once, at the start too. Changing an address to another host drops its key. Removing the server in use clears *Model › Server* and *Model › Model ID*; one a scan finds again rejoins keyless. | none |
-| LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
-| LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (llama.cpp's exact count; other servers fall back to `chars` on their own), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
-| LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
-| LLM sampling cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer) to a local server (embedded, Docker or llama.cpp): thinking or no thinking, by `/reasoning`. Your own values win. | on |
+| Saved servers | Your saved servers: URL, an optional name shown in `/server`, and an optional key, saved encrypted (Keychain on a Mac). Its scan rows add what answers on localhost, the local network, or both; nothing scans on its own. A server you use joins; a 401 asks for its key once, at the start too. Changing an address to another host drops its key. Removing the server in use clears *Model › Server* and *Model › Model ID*; one a scan finds again rejoins keyless. | none |
+
+#### Docker
+
+Your own LLM containers (vLLM, SGLang, anything serving an OpenAI-compatible API) as `/server` choices ([Docker servers](TOOLS.md#docker-servers)). Windows only: on a Mac, Docker Desktop passes no GPU to containers.
+
+| Setting | What it does | Default |
+|---|---|---|
+| Docker servers enabled | Offers the chosen containers in `/server`. Off: this run's containers stop at the reconnect. A plain `/profile reset` keeps it, the list and the pipe while the URL is a chosen container's. | off |
+| Docker server containers | A checklist of the engine's LLM servers: containers matching *Docker server match words* or labeled `neonsidekick.llm=true`. | empty |
+| Docker server match words | Words in an image or command that mark an LLM server. `r` restores the defaults; empty lists every container. | `aphrodite`, `koboldcpp`, `llama-server`, `llama.cpp`, `lmdeploy`, `localai`, `nvcr.io/nim`, `ollama`, `sglang`, `text-generation`, `trtllm`, `vllm` |
+| Docker container stop timeout (s) | How long a stopping container gets before the engine kills it (0–120). | 30 |
+| Docker container post-stop delay (s) | The wait after a stop (a container or the embedded model) before the next model loads, so GPU memory frees (0–60). | 2 |
+| Docker container ready timeout (s) | How long a started container may take to answer on its OpenAI-compatible API (30–3600). | 900 |
+| Docker containers one at a time | Starting a chosen container stops the other chosen ones first. Off: they run side by side, even through a profile switch, each needing its own host port and GPU share. | on |
+| Docker containers stop on exit | Once the app has started one, stops the running chosen containers when it exits, the window's close button included. | off |
+
+#### Common
+
+What every local server reads: the embedded model, your endpoints and Docker containers. The Anthropic, OpenAI and Gemini APIs and Claude Code ignore them; OpenRouter takes only a model's own *Sampling* tab.
+
+| Setting | What it does | Default |
+|---|---|---|
+| Preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
+| Thinking estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (llama.cpp's exact count; other servers fall back to `chars` on their own), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
+| Sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
+| Sampling cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer) to a local server (embedded, Docker or llama.cpp): thinking or no thinking, by `/reasoning`. Your own values win. | on |
 
 #### Sampling per model
 
 Until you set something, sampling is left to the server and the model.
 
-* `/sampling` (or *LLM sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
+* `/sampling` (or *Common › Sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
 * **Both · Thinking · No thinking:** each tab's sub-tabs. Thinking is used while `/reasoning` is low to xhigh, No thinking under `none`, and Both in either. The mode in use wears the reasoning glyph.
 * **Each field** comes from the first of these that sets it, else isn't sent:
   1. the model's set for the mode in use
   2. the model's Both
   3. `*`'s set for the mode
   4. `*`'s Both
-  5. the model card's values for the mode, while *LLM sampling cards* is on and the server is local (embedded, Docker or llama.cpp)
+  5. the model card's values for the mode, while *Common › Sampling cards* is on and the server is local (embedded, Docker or llama.cpp)
 * A blank row shows dim what would be sent and where from (`(from Both)`, `(from *)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
 * **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Qwen4, Gemma 4 and Muse Glimmer are known. *apply card values* copies the card into Thinking and No thinking, asking first when it replaces yours.
 * **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off `*` lends nothing, and your values are kept.
@@ -277,21 +299,6 @@ Until you set something, sampling is left to the server and the model.
 * **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
 * **Without the pane:** `/sampling temperature 0.6`, `/sampling thinking top_k 20`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling card`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
 * The Anthropic API, OpenAI API and Claude Code server are not affected.
-
-#### Docker
-
-Your own LLM containers (vLLM, SGLang, anything serving an OpenAI-compatible API) as `/server` choices ([Docker servers](TOOLS.md#docker-servers)). Windows only: on a Mac, Docker Desktop passes no GPU to containers.
-
-| Setting | What it does | Default |
-|---|---|---|
-| Docker servers enabled | Offers the chosen containers in `/server`. Off: this run's containers stop at the reconnect. A plain `/profile reset` keeps it, the list and the pipe while the URL is a chosen container's. | off |
-| Docker server containers | A checklist of the engine's LLM servers: containers matching *Docker server match words* or labeled `neonsidekick.llm=true`. | empty |
-| Docker server match words | Words in an image or command that mark an LLM server. `r` restores the defaults; empty lists every container. | `aphrodite`, `koboldcpp`, `llama-server`, `llama.cpp`, `lmdeploy`, `localai`, `nvcr.io/nim`, `ollama`, `sglang`, `text-generation`, `trtllm`, `vllm` |
-| Docker container stop timeout (s) | How long a stopping container gets before the engine kills it (0–120). | 30 |
-| Docker container post-stop delay (s) | The wait after a stop (a container or the embedded model) before the next model loads, so GPU memory frees (0–60). | 2 |
-| Docker container ready timeout (s) | How long a started container may take to answer on its OpenAI-compatible API (30–3600). | 900 |
-| Docker containers one at a time | Starting a chosen container stops the other chosen ones first. Off: they run side by side, even through a profile switch, each needing its own host port and GPU share. | on |
-| Docker containers stop on exit | Once the app has started one, stops the running chosen containers when it exits, the window's close button included. | off |
 
 ### Frontier
 
@@ -318,7 +325,7 @@ The Anthropic API, then Claude Code (for `/claude` and as a `/server` choice).
 * *Model › Reasoning* `low` to `xhigh` turns on thinking at that effort; `none` turns it off where the model allows.
 * `/usage` adds *Cache* and *Cost* rows (an estimate at list price).
 
-**Claude Code** is last in `/server` (or `/server claude-code`), with `fable`, `opus`, `sonnet` and `haiku`.
+**Claude Code** is first under Frontier in `/server` (or `/server claude-code`), with `fable`, `opus`, `sonnet` and `haiku`.
 * One `claude` process runs per session; `/clear`, `/new` and a profile switch start a new one. Messages count against your Claude Code plan.
 * Its own tools are off; it gets the app's tools, so approvals and `ask_user` apply as for any model.
 * Esc interrupts the reply. Claude Code compacts its own conversation (the window it reports for the model, 200,000 until the first reply), so *LLM auto compact* does nothing.
@@ -333,14 +340,14 @@ The OpenAI API as a `/server` choice, over the Responses API (nothing is stored 
 |---|---|---|
 | OpenAI API enabled | Offers the OpenAI API on `/server` while a key is set. | off |
 | OpenAI API key | Your OpenAI key (`sk-…`), saved encrypted; an empty entry clears it. | empty |
-| OpenAI API max tokens | The output cap per request, reasoning included: 0 for the model's own limit, else 1,024–128,000. | 0 (the model's own) |
+| OpenAI API max tokens | The output cap per request, thinking included: 0 for the model's own limit, else 1,024–128,000. | 0 (the model's own) |
 | OpenAI API organization | The `OpenAI-Organization` header, for an account in several organizations; empty sends none. | empty |
 | OpenAI API project | The `OpenAI-Project` header; empty sends none. | empty |
 
 **The OpenAI API** is the **OpenAI API** row in `/server`, with the account's chat models, newest first.
 * Every message is billed to the key's account; the key goes only to api.openai.com.
 * *Model › Reasoning* is sent as the reasoning effort; the thinking shows as OpenAI's summary.
-* *LLM sampling* is not sent; *Model › Context length* sets the window the app counts.
+* *Common › Sampling* is not sent; *Model › Context length* sets the window the app counts.
 * `/usage` adds *Cache* and *Cost* rows (an estimate at list price).
 
 #### Gemini
@@ -355,7 +362,7 @@ Google's Gemini API as a `/server` choice, over its Interactions API (nothing is
 **Gemini** is the **Google Gemini** row in `/server`, the newest Flash model first.
 * Every message is billed to the key's project; the key goes only to generativelanguage.googleapis.com.
 * With an unpaid key Google may use prompts and replies to improve its products, and reviewers may read them. Paid or not, Google keeps them 55 days to check for abuse.
-* *Model › Reasoning* is sent as the thinking level, and the thinking shows as Google's summary. *LLM sampling* is not sent.
+* *Model › Reasoning* is sent as the thinking level, and the thinking shows as Google's summary. *Common › Sampling* is not sent.
 * Type `https://generativelanguage.googleapis.com/v1beta` in `/server` for the preview models. Google advises 10 to 20 tools; `/tools` turns families off.
 
 #### OpenRouter
@@ -370,7 +377,7 @@ OpenRouter as a `/server` choice: one key for many providers' models.
 **OpenRouter** is the **OpenRouter** row in `/server`, with the models that take tools; `openrouter/auto` first. `/model` shows each model's price and window, with buttons to narrow the list.
 * Every message is billed to the key's account; the key goes only to openrouter.ai. OpenRouter keeps no prompt or reply unless your account turns logging on; the model's provider gets the messages.
 * While private, only providers that keep no data are used. *Model › Reasoning* is sent as the reasoning effort.
-* *LLM sampling* sends only the model's own `/sampling` tab, never the all-models one. `/usage`'s *Cost* row is the account's own figure.
+* *Common › Sampling* sends only the model's own `/sampling` tab, never the all-models one. `/usage`'s *Cost* row is the account's own figure.
 
 ### Agents
 
@@ -1072,7 +1079,7 @@ The Prompt, Tools and Skills tabs of `/usage` (`/usage prompt`, `tools`, `skills
 
 The system prompt section by section, each with its status:
 
-* **Persona** (built in, or `persona.md`)
+* **Persona** (built in, under the profile's name, or `persona.md`)
 * **Operata** (built in, or `operata.md`)
 * **Project notes** (`NEON.md`, else `AGENTS.md`, else `CLAUDE.md`; see *Project file*)
 * **Memory**

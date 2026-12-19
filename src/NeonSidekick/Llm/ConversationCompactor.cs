@@ -383,7 +383,7 @@ public static partial class ConversationCompactor
 
     /// <summary>
     /// The first message whose thinking the wire sends back (2026-11-01): every one with <paramref name="preserveAll"/>
-    /// (<c>LLM preserve thinking</c>), else the turn in flight's, from <see cref="ConversationHistory.InFlightStart"/> — the
+    /// (<c>Common › Preserve thinking</c>), else the turn in flight's, from <see cref="ConversationHistory.InFlightStart"/> — the
     /// rule <see cref="OpenAICompatibleChatClient.WithReasoningBack"/> applies.
     /// </summary>
     public static int ThinkingFrom(IReadOnlyList<ChatMessage> messages, bool preserveAll)
@@ -631,7 +631,7 @@ public static partial class ConversationCompactor
     /// (<see cref="ConversationHistory.IsImageCarrier"/>) go the same way — a new tagged message with
     /// <see cref="PrunedImageStub"/> for its text and no image parts, each picture counted as one
     /// result — since a picture is the bulkiest result there is, and an older turn's own pictures too (2026-10-03). The older turns'
-    /// replies lose their thinking (2026-09-28, with thinking sent back): the cheapest thing to drop, and what <c>LLM preserve thinking</c>
+    /// replies lose their thinking (2026-09-28, with thinking sent back): the cheapest thing to drop, and what <c>Common › Preserve thinking</c>
     /// would otherwise carry to the window's end; not counted. Long call arguments are stubbed too (2026-10-17). Returns the results' and the
     /// arguments' counts and one <see cref="PrunedEntry"/> per stub.
     /// <c>/compact</c> prune (<see cref="RunAsync"/>) and the mid-turn guard (<c>Assistant.ShrinkAsync</c>, over <c>Split(messages, 1)</c>:
@@ -1503,7 +1503,7 @@ public static partial class ConversationCompactor
 
     /// <summary>
     /// The turn in flight lightened after a too-long answer, on a wire whose thinking isn't signed (2026-11-10, review P11-1/P16-1/P22-1):
-    /// the thinking of this turn's earlier iterations dropped (on those wires the turn in flight's goes back whatever <c>LLM preserve
+    /// the thinking of this turn's earlier iterations dropped (on those wires the turn in flight's goes back whatever <c>Common › Preserve
     /// thinking</c> says, so it costs real tokens), and the newest round's calls' long arguments stubbed as a prune stubs them
     /// (<see cref="StubArguments"/>: the same stub, which <see cref="IsPrunedStub"/> refuses as a copy and the counts name). A written file
     /// is on disk, so <c>read_file</c> shows it again. The changed messages are clones with no raw representation; the rest is copied as it

@@ -58,14 +58,16 @@ internal sealed partial class SettingsMenu
             ],
             [SettingsTab.SelfHosted] =
             [
-                (SettingsField.LlmServers, "Connection"),   // the scan setting first until 2026-12-11, when it was retired
-                (SettingsField.LlmPreserveThinking, "Thinking"),
-                (SettingsField.LlmSampling, "Sampling"),
+                (SettingsField.LlmServers, "OpenAI-compatible servers"),   // 2026-12-18, the user's pick; "Connection" until then, the scan setting first until 2026-12-11
             ],
             [SettingsTab.Docker] =
             [
                 (SettingsField.DockerServers, "Containers"),
                 (SettingsField.DockerServerStopTimeoutSeconds, "Starting and stopping"),
+            ],
+            [SettingsTab.LocalCommon] =
+            [
+                (SettingsField.LlmPreserveThinking, "All local servers"),   // 2026-12-18: one heading (the user's ask) for Self-hosted's Thinking and Sampling
             ],
             [SettingsTab.Anthropic] =
             [
@@ -374,6 +376,8 @@ internal sealed partial class SettingsMenu
         SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails,
         SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls,
         SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls,
+        // /settings › Local › Common (2026-12-18)
+        SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards,
         // /settings › Frontier › Anthropic, Agents › Advisors, Plans
         SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
         SettingsField.AdvisorContext, SettingsField.AdvisorCallsPerTurn, SettingsField.AdvisorMaxToolIterations, SettingsField.AdvisorConfirm, SettingsField.AdvisorThreadPairs,

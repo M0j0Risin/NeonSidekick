@@ -516,7 +516,7 @@ internal sealed partial class ChatScreen
                 sink.Notice(UsageText.NotASwitchNotice(group.Label));
                 return false;
             case UsageText.ContextSpace.Thinking:
-                // Thinking's Space (2026-11-28, Item #3 of the /usage cleanup): LLM preserve thinking flips in place, read at the next turn.
+                // Thinking's Space (2026-11-28, Item #3 of the /usage cleanup): Common › Preserve thinking flips in place, read at the next turn.
                 if (UsageOverridden(SettingsField.LlmPreserveThinking, sink))
                 {
                     return false;
@@ -863,7 +863,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Enter's place for a row (2026-11-27), the pane closed: the Tools tab, /compact after a yes (deferred to the idle line under a reply),
-    /// /settings' search on <c>LLM preserve thinking</c> (never <c>open:</c>, which would flip it). The tab to open again, or null when a
+    /// /settings' search on <c>Common › Preserve thinking</c> (never <c>open:</c>, which would flip it). The tab to open again, or null when a
     /// profile switch ended the visit. A group's Enter (its switch in /tools, /mcp) and the System prompt's (the Prompt tab) left on
     /// 2026-11-28 (Item #1 of the /usage cleanup, the user's call): both open in place now.
     /// </summary>

@@ -59,6 +59,10 @@ Built on Windows, unproven on the Mac. What differs there: the keys a terminal s
   plain notice, and its `/webui` pane says the same. With `python3 -m http.server 8765` on the port instead: in use by another program.
 - [ ] The `/webui` pane's buttons read `● enabled │ ⌂ local │ ↺ reset │ ⧉  copy` with nothing overlapping, and a click on each glyph works.
 - [ ] A double-click on each bar's blank space opens that bar's own page, and Esc there shows the Layout tab on its row.
+- [ ] With the `/webui` pane open and no key pressed on the Mac, send two messages from the phone: both are answered, and the pane comes back on
+  its tab after each. Esc then closes it for good, and Esc under a reply leaves the reply running.
+- [ ] With `/help` open instead, a message from the phone waits, and the page says to close Help.
+- [ ] `/settings` › Local reads Embedded · Endpoints · Docker · Common. A key typed on an *Endpoints › Saved servers* entry is said to be in the Keychain.
 - [ ] `/vault init` on a folder Obsidian has opened: View, then Write, makes the README, the templates, and the two folders.
 
 ## Browser window: the title and visit after the review of 2026-12-18 (324ceb36, on shell-sandboxing)

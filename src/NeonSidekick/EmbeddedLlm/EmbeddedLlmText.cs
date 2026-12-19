@@ -93,7 +93,7 @@ public static class EmbeddedLlmText
     public const string YoursLegend = YoursGlyph + " " + HfWord;
 
     /// <summary>
-    /// <c>/server</c>'s row ending the Embedded section (2026-12-10, the user's ask, as <c>⚙️ Manage servers…</c> ends Self-hosted): the catalog's way in,
+    /// <c>/server</c>'s row ending the Embedded section (2026-12-10, the user's ask, as <c>⚙️ Manage servers…</c> ends Endpoints): the catalog's way in,
     /// the filter row's <c>📦 catalog</c> before. Pinned.
     /// </summary>
     public const string ManageCatalogRow = "📦 Manage catalog…";

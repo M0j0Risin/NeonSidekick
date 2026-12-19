@@ -569,7 +569,7 @@ public sealed class SettingsArchiveTests : IDisposable
         Assert.Equal("", (string?)json["WebUiToken"]);
         Assert.Equal(7, (int)json["FutureSetting"]!);
         var reset = outcome.Lines.Single(l => l.Warn);
-        Assert.Contains("LLM servers", reset.Text);   // an older profile's key reads as the row it moved to (2026-12-09)
+        Assert.Contains("Saved servers", reset.Text);   // an older profile's key reads as the row it moved to (2026-12-09)
         Assert.Contains("Web UI token", reset.Text);
         Assert.DoesNotContain("dpapi", reset.Text);
     }

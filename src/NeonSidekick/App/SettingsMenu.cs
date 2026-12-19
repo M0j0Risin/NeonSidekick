@@ -36,7 +36,7 @@ public enum SettingsField
     /// <summary>
     /// A manager row: the saved LLM servers (<see cref="Settings.AppSettingsData.LlmServers"/>, 2026-12-09, the twinkling-stream plan's Item #6, the
     /// user's ask), in place of the single <c>LLM API key</c> row, and in its place in the enum (the flat menu's rows follow the enum; no code
-    /// persists a field's number). Local › Self-hosted › Connection, first since 2026-12-11 (the scan setting above it retired); Enter opens the list
+    /// persists a field's number). Local › Endpoints, its one row since 2026-12-18 (Self-hosted's first from 2026-12-11); Enter opens the list
     /// (<see cref="SettingsMenu.EditLlmServersAsync"/>). A reconnect row (a key changed for the server in use).
     /// </summary>
     LlmServers,
@@ -528,8 +528,8 @@ public enum SettingsField
 
     /// <summary>
     /// A picker: how a reasoning count the server did not report is estimated — <c>off</c>, <c>chars</c>, <c>tokenize</c>
-    /// (<see cref="Settings.AppSettingsData.LlmReasoningEstimate"/>, 2026-09-29). The Http tab, under <c>LLM preserve
-    /// thinking</c> (the Model tab until 2026-10-10); no reconnect (read at each request).
+    /// (<see cref="Settings.AppSettingsData.LlmReasoningEstimate"/>, 2026-09-29). The Common tab, under <c>Preserve
+    /// thinking</c> (Self-hosted until 2026-12-18, the Model tab until 2026-10-10); no reconnect (read at each request).
     /// </summary>
     LlmReasoningEstimate,
 
@@ -1438,7 +1438,7 @@ public enum SettingsField
 
     /// <summary>
     /// A toggle: whether a model the card table knows gets its card's sampling for the mode in force
-    /// (<see cref="Settings.AppSettingsData.LlmSamplingCards"/>, 2026-12-07, the user's pick). Local › Self-hosted under Sampling, after
+    /// (<see cref="Settings.AppSettingsData.LlmSamplingCards"/>, 2026-12-07, the user's pick). Local › Common, after
     /// <see cref="LlmSampling"/> (the Hugging Face sampling switch between them was retired 2026-12-11); no reconnect (the settings pass resolves the sampling again). Last in the enum, as every newcomer.
     /// </summary>
     LlmSamplingCards,
@@ -1487,7 +1487,7 @@ public enum SettingsField
     CodeEditor,
 }
 
-/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
+/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-18 — Self-hosted renamed Endpoints, Common after Docker, the user's asks; the same with Self-hosted and no Common since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
 public enum SettingsTab
 {
     /// <summary>
@@ -1535,15 +1535,15 @@ public enum SettingsTab
     /// context size, the GPU layers, the vision switch and the MTP switch — after <see cref="SelfHosted"/> (Http until 2026-12-04; ahead of it
     /// for part of that day, then back, the user's change of mind); third since 2026-10-04 (LLM before it, the user's order),
     /// second from later on 2026-09-29 (the user's order: General, Embedded, LLM, TTS, STT, Sessions, Botchat); after STT until then,
-    /// where the Anthropic API's tab had stood. The first of Local (Embedded · Self-hosted · Docker) since 2026-12-06 (the user's ask).
+    /// where the Anthropic API's tab had stood. The first of Local (Embedded · Endpoints · Docker · Common) since 2026-12-06 (the user's ask).
     /// </summary>
     Embedded,
 
     /// <summary>
-    /// The LLM rows only an OpenAI-compatible HTTP server reads (2026-10-10, the user's call, out of the Model tab): the saved servers (the
-    /// scan setting first until 2026-12-11) and their keys, the thinking sent back and the reasoning estimate, the <c>/sampling</c> door and the cards' switch. A local or LAN
-    /// server reads them, and the embedded LLM and Docker's containers, which are such servers too; the Anthropic API, the OpenAI API
-    /// and the Claude Code server have clients of their own that never do. "Http", not "Local" (the user's pick) until 2026-12-04, then
+    /// The saved OpenAI-compatible servers the app connects to by address and never starts, on this PC or another, with their names and keys
+    /// (2026-10-10, the user's call, out of the Model tab; the scan setting first until 2026-12-11). What every local server reads (the thinking sent
+    /// back, the estimate, the sampling) sat here until 2026-12-18 (<see cref="LocalCommon"/>). Titled "Endpoints" since that day (the user's pick: embedded
+    /// models and Docker containers are self-hosted too). "Http", not "Local" (the user's pick) until 2026-12-04, then
     /// "Self-hosted" (the user's pick: the servers you run). Right after <see cref="Llm"/>, ahead of <see cref="Embedded"/> (later on
     /// 2026-12-04, the user's change of mind: <c>Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI</c>); after Embedded for part of that day. Local's second, after Embedded, since 2026-12-06 (the user's ask: Embedded first again).
     /// </summary>
@@ -1551,6 +1551,13 @@ public enum SettingsTab
 
     /// <summary>The Docker servers' rows (2026-10-02, the user's ask: a Docker tab next to Embedded): the switch, the containers, the three waits and the exit stop.</summary>
     Docker,
+
+    /// <summary>
+    /// What every local server reads, embedded, endpoint or Docker (2026-12-18, the user's ask): the thinking sent back, the thinking estimate, the
+    /// <c>/sampling</c> door and the cards' switch, off <see cref="SelfHosted"/>, whose name said they were its own. Local's last. The Anthropic API, the
+    /// OpenAI API and the Claude Code server have clients of their own that never read them.
+    /// </summary>
+    LocalCommon,
 
     /// <summary>
     /// The Claude servers' rows (2026-10-03, the user's ask: off <c>/tools</c>' ClaudeCode tab, which kept <c>/claude</c>'s and the
@@ -1979,7 +1986,7 @@ internal sealed partial class SettingsMenu
     private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>().Where(f => !ShownOnly(f)).ToArray();   // the no-pane list: no shown-only row (2026-12-04)
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, "TTS", "STT", LayoutTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, GeminiTabTitle, OpenRouterTabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
+    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, "TTS", "STT", LayoutTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, LocalCommonTabTitle, AnthropicTabTitle, OpenAITabTitle, GeminiTabTitle, OpenRouterTabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
 
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps (2026-10-10, the user's pick; "General" until then). Pinned.</summary>
     public const string ChatTabTitle = "Chat";
@@ -1996,8 +2003,14 @@ internal sealed partial class SettingsMenu
     /// <summary>The title of the screen's tab, last (2026-11-21, the user's name Toolbars; Layout since 2026-12-05, the user's pick, with Chat's Layout rows). Pinned.</summary>
     public const string LayoutTabTitle = "Layout";
 
-    /// <summary>The title of the tab of LLM rows only an OpenAI-compatible HTTP server reads (2026-12-04, the user's pick; "Http" from 2026-10-10). Pinned.</summary>
-    public const string SelfHostedTabTitle = "Self-hosted";
+    /// <summary>
+    /// The title of the saved servers' tab, and of their section in <c>/server</c> (2026-12-18, the user's pick; "Self-hosted" from 2026-12-04, "Http" from
+    /// 2026-10-10). Pinned.
+    /// </summary>
+    public const string SelfHostedTabTitle = "Endpoints";
+
+    /// <summary>The title of the tab of what every local server reads, Local's last (2026-12-18, the user's ask). Pinned.</summary>
+    public const string LocalCommonTabTitle = "Common";
 
     /// <summary>The embedded model tab's strip title (2026-09-29). Pinned.</summary>
     public const string EmbeddedTabTitle = "Embedded";
@@ -2091,10 +2104,11 @@ internal sealed partial class SettingsMenu
          SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers,
          SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
         // Self-hosted, back ahead of Embedded (later on 2026-12-04, the user's change of mind); after it again since 2026-12-06 (the user's ask: Local's Embedded first).
-        [SettingsField.LlmServers,
-         SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
-         SettingsField.LlmSampling, SettingsField.LlmSamplingCards],
+        // Endpoints since 2026-12-18 (the user's pick), the saved servers alone: the other four are Common's, after Docker.
+        [SettingsField.LlmServers],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
+        // Common (2026-12-18, the user's ask): what every local server reads, off Endpoints.
+        [SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards],
         // Anthropic: the Anthropic API first since 2026-12-12 (the user's ask), then Claude Code (the executable and the server) and /claude command.
         [SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching,
          SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort],
@@ -2354,7 +2368,7 @@ internal sealed partial class SettingsMenu
     public string Root { get; set; } = Title;
 
     /// <summary>
-    /// What Enter on the <c>LLM sampling</c> row opens (2026-09-28): the screen's <see cref="SamplingMenu.ShowAsync"/>, set
+    /// What Enter on the <c>Common › Sampling</c> row opens (2026-09-28): the screen's <see cref="SamplingMenu.ShowAsync"/>, set
     /// once the screen has built it; null (a test's menu) opens nothing.
     /// </summary>
     public Func<CancellationToken, Task>? SamplingPane { get; set; }
@@ -2687,17 +2701,17 @@ internal sealed partial class SettingsMenu
         NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(server.BaseUrl) && EmbeddedRowModel(server) is { Yours: true };
 
     /// <summary>
-    /// <c>/server</c>'s <see cref="LlmServerText.ManageRow"/>: a sentinel compared by reference, returned when picked. The Self-hosted section's one
+    /// <c>/server</c>'s <see cref="LlmServerText.ManageRow"/>: a sentinel compared by reference, returned when picked. The Endpoints section's one
     /// action row since 2026-12-10 (the user's ask: <c>+ Type a URL…</c> went; the manager's Add reads a URL).
     /// </summary>
     public static readonly LlmServer ManageServersRow = new(new Uri("http://manage-servers.invalid/v1"), "", new ProbeResult(false, [], "", null, null));
 
-    /// <summary>Whether a row is the Self-hosted action row, <see cref="ManageServersRow"/>.</summary>
+    /// <summary>Whether a row is the Endpoints action row, <see cref="ManageServersRow"/>.</summary>
     public static bool IsServerActionRow(LlmServer server) => ReferenceEquals(server, ManageServersRow);
 
     /// <summary>
     /// <c>/server</c>'s <see cref="NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ManageCatalogRow"/> ending the Embedded section (2026-12-10, the user's ask): a
-    /// sentinel compared by reference, never returned; picked, it opens the catalog. Its URL names no place (and would read as Self-hosted).
+    /// sentinel compared by reference, never returned; picked, it opens the catalog. Its URL names no place (and would read as Endpoints).
     /// </summary>
     public static readonly LlmServer ManageCatalogRow = new(new Uri("http://manage-catalog.invalid/v1"), "", new ProbeResult(false, [], "", null, null));
 
@@ -2760,7 +2774,7 @@ internal sealed partial class SettingsMenu
     /// row led by <paramref name="fit"/>'s mark for it when given (2026-11-16, #43). Since 2026-12-06 (the user's asks) the embedded rows' columns
     /// are measured among themselves and the others' among theirs when headed (each sits in its own section; unheaded, one list, one width over all
     /// rows, 2026-12-07, review #69); since 2026-12-09 (Item #3) each section's among its own rows (<see cref="ServerSection"/>: Docker's no longer
-    /// as wide as a Self-hosted or Frontier URL), <paramref name="headed"/> leaves the embedded and Docker
+    /// as wide as an Endpoints or Frontier URL), <paramref name="headed"/> leaves the embedded and Docker
     /// rows' name out (<see cref="ServerLabel(LlmServer, int, int, NeonSidekick.EmbeddedLlm.FitMark?, bool, bool, string?, int)"/>), and
     /// <paramref name="context"/> gives an embedded row's context cell, as wide as the widest (no column when none has one).
     /// Since 2026-12-10: the Manage rows (<see cref="ManageServersRow"/>, <see cref="ManageCatalogRow"/>) are labelled by reference wherever they sit and
@@ -2988,10 +3002,10 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmOneLocalModel => "One local model",   // "LLM one local model" until 2026-12-12 (the user's ask)
         SettingsField.TranscriptCommandOutput => "Show command output",   // 2026-12-06, the user's ask and name; "Transcript command output" until 2026-12-12 (the user's ask)
         SettingsField.LlmShowThinking => "Show thinking",   // off Servers › Common to Chat › Replies (2026-12-04, the user's ask; the key LlmShowThinking stays); "Transcript thinking" until 2026-12-12 (the user's ask)
-        SettingsField.LlmPreserveThinking => "LLM preserve thinking",
-        SettingsField.LlmReasoningEstimate => "LLM reasoning estimate",
-        SettingsField.LlmSampling => "LLM sampling",
-        SettingsField.LlmSamplingCards => "LLM sampling cards",
+        SettingsField.LlmPreserveThinking => "Preserve thinking",   // "LLM preserve thinking" until 2026-12-18, with the three below (the user's ask: the Common tab says whose they are)
+        SettingsField.LlmReasoningEstimate => "Thinking estimate",   // "LLM reasoning estimate": reasoning is the level you set, thinking the text the model writes
+        SettingsField.LlmSampling => "Sampling",
+        SettingsField.LlmSamplingCards => "Sampling cards",
         SettingsField.SessionSaveThinking => "Save thinking",   // "Session save thinking" until 2026-12-12 (the user's ask)
         SettingsField.ClaudeCodeExecutable => "Claude Code executable",
         SettingsField.ClaudeCodePermissions => "Permissions",   // "Claude Code command permissions" until 2026-12-12 (the user's ask)
@@ -5026,8 +5040,8 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The status line after a row is saved: <c>Server: http://…</c>. A row of the Model tab, or one named <c>LLM …</c>, wears
     /// the LLM's glyph ahead of it (2026-09-22, the user's ask: <c>/server</c>'s URL, model and
-    /// reasoning lines beside the <c>🖥️ LLM:</c> connected line; the Model tab's rows since 2026-12-12, when they lost their "LLM "); every
-    /// other row goes bare. Pinned.
+    /// reasoning lines beside the <c>🖥️ LLM:</c> connected line; the Model tab's rows since 2026-12-12, when they lost their "LLM ", and the Endpoints
+    /// and Common tabs' since 2026-12-18, the same); every other row goes bare. Pinned.
     /// </summary>
     public static string SavedNotice(SettingsField field, AppSettingsData data, string profileDirectory, string? locatedBrowser = null)
     {
@@ -5037,7 +5051,9 @@ internal sealed partial class SettingsMenu
         }
 
         string name = FieldName(field);
-        string glyph = name.StartsWith("LLM ", StringComparison.Ordinal) || TabFields[(int)SettingsTab.Llm].Contains(field) ? NoticeGlyphs.Llm : "";
+        bool llm = name.StartsWith("LLM ", StringComparison.Ordinal) || TabFields[(int)SettingsTab.Llm].Contains(field)
+            || TabFields[(int)SettingsTab.SelfHosted].Contains(field) || TabFields[(int)SettingsTab.LocalCommon].Contains(field);
+        string glyph = llm ? NoticeGlyphs.Llm : "";
         return $"{glyph}{name}: {FieldValue(field, data, profileDirectory, locatedBrowser)}";
     }
 
@@ -6037,7 +6053,7 @@ internal sealed partial class SettingsMenu
         // above, so the two never disagree; none when no row stands for the address (and the startup picker, with no current).
         int inUse = cursor;
         bool found = cursor >= 0;
-        // /server itself: the settings row, the catalog's way in (Items #2, #19), and the Self-hosted action row (Item #6); since 2026-12-10
+        // /server itself: the settings row, the catalog's way in (Items #2, #19), and the Endpoints action row (Item #6); since 2026-12-10
         // (review #46) by the list's kind: /server embedded keeps the embedded rows' extras, /server docker none of them.
         bool full = title == ServerTitle && lead is null && kind != ServerListKind.Docker;
         bool actions = full && kind == ServerListKind.All;
@@ -6057,7 +6073,7 @@ internal sealed partial class SettingsMenu
 
         if (actions)
         {
-            // The Self-hosted section's action row (2026-12-09, Item #6, the user's mockup; Manage servers alone since 2026-12-10): after a blank row
+            // The Endpoints section's action row (2026-12-09, Item #6, the user's mockup; Manage servers alone since 2026-12-10): after a blank row
             // at the section's end. Last, as above.
             servers = [.. servers, ManageServersRow];
         }
@@ -6074,7 +6090,7 @@ internal sealed partial class SettingsMenu
         if (cursor < 0)
         {
             // No row stands for the address, or none is in use (2026-12-06, with the sections: Embedded's models are listed first now, and a
-            // reflex Enter on one loads gigabytes): the first Self-hosted or Frontier row, else the first server row; never the lead row (2026-11-23,
+            // reflex Enter on one loads gigabytes): the first Endpoints or Frontier row, else the first server row; never the lead row (2026-11-23,
             // hand check 4: a reflex Enter there clears the advisor's server) and never an embedded model while another kind is listed.
             cursor = OpeningServerRow(servers);
         }
@@ -6120,7 +6136,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The <c>/server</c> picker's section of <paramref name="server"/> (2026-12-06, the user's ask: a heading per kind, Embedded first): 0 Embedded,
-    /// 1 Self-hosted (any OpenAI-compatible URL), 2 Docker, 3 Frontier (the Anthropic and OpenAI APIs and Claude Code). Pure.
+    /// 1 Endpoints (any OpenAI-compatible URL; Self-hosted until 2026-12-18), 2 Docker, 3 Frontier (the Anthropic and OpenAI APIs and Claude Code). Pure.
     /// </summary>
     public static int ServerSection(LlmServer server)
     {
@@ -6154,7 +6170,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The row the picker opens on when no row is in use (2026-12-06): the first Self-hosted or Frontier row in <see cref="SectionOrder"/>, else
+    /// The row the picker opens on when no row is in use (2026-12-06): the first Endpoints or Frontier row in <see cref="SectionOrder"/>, else
     /// the first Docker row, else its first server row (an embedded model only when nothing else is listed); never <see cref="LeadServerRow"/>
     /// while a server is listed. An index into <paramref name="servers"/>; 0 with none. Pure.
     /// </summary>
@@ -6210,7 +6226,7 @@ internal sealed partial class SettingsMenu
     /// thins the embedded rows alone — a server on the network and the Anthropic API always stay (the user's call) — and keeps
     /// the cursor on its row while it is still shown. Every visit starts with none lit. The pane closes as the pick lands.
     /// Sort size (2026-09-30, the user's ask) orders the embedded rows by size among themselves, the others in their places.
-    /// Since 2026-12-06 (the user's asks) the rows sit under headed sections, Embedded, Self-hosted, Docker and Frontier (<see cref="ServerSection"/>), a
+    /// Since 2026-12-06 (the user's asks) the rows sit under headed sections, Embedded, Endpoints, Docker and Frontier (<see cref="ServerSection"/>), a
     /// blank row between them, and the filter buttons are a row of their own under the Embedded heading (<see cref="MenuPage.ButtonsAt"/>,
     /// <see cref="MenuPage.Notes"/>), a blank row around it; the title keeps the title alone.
     /// Since 2026-12-09 (Items #2, #6, #11 and #15, the user's asks) the settings row (<paramref name="settings"/>: set right here through
@@ -6219,7 +6235,7 @@ internal sealed partial class SettingsMenu
     /// their widest titles don't fit the window, <see cref="ControlRowJoins"/>); the legend of the marks and glyphs the shown rows carry sits under the
     /// models after a blank row (a tail of <c>RuledRows.Of</c>);
     /// the GPU size is on the Embedded heading (at the legend's end when no heading is drawn); and <see cref="ManageCatalogRow"/> ends the section,
-    /// after a blank row, as <see cref="ManageServersRow"/> ends Self-hosted: Enter there or Alt+C (a hidden button) opens the catalog.
+    /// after a blank row, as <see cref="ManageServersRow"/> ends Endpoints: Enter there or Alt+C (a hidden button) opens the catalog.
     /// A save sets <see cref="TakeEmbeddedChangedOnServer"/>, so the screen reloads a running model when the pane closes.
     /// </summary>
     private async Task<LlmServer?> PickFilteredServerAsync(IReadOnlyList<LlmServer> initial, string title, string keys, int cursor, CancellationToken cancellationToken,
@@ -6296,7 +6312,7 @@ internal sealed partial class SettingsMenu
                 }
 
                 bool headed = Enumerable.Range(1, 4).Count(g => g == 1 ? embeddedShown || groups[1].Count > 0 : g == 3 ? dockerShown : groups[g].Count > 0) >= 2;
-                // The Self-hosted action row (2026-12-09, Item #6) a group of its own after the servers, a blank row before it; with no
+                // The Endpoints action row (2026-12-09, Item #6) a group of its own after the servers, a blank row before it; with no
                 // self-hosted server shown it is the section's row itself, under its heading.
                 var actions = groups[2].Where(i => IsServerActionRow(servers[i])).ToList();
                 groups[2].RemoveAll(i => IsServerActionRow(servers[i]));

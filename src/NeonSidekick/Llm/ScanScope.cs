@@ -2,7 +2,7 @@ namespace NeonSidekick.Llm;
 
 /// <summary>
 /// Where discovery looks for an LLM server (<see cref="LlmEndpointProbe.DiscoverAllAsync"/>). Since 2026-12-11 (the user's call: no automatic
-/// scanning) only <c>Settings › Local › LLM servers</c>' scan rows scan; every connect and <c>/server</c> pass <see cref="Disabled"/>, asking the
+/// scanning) only <c>Settings › Local › Saved servers</c>' scan rows scan; every connect and <c>/server</c> pass <see cref="Disabled"/>, asking the
 /// saved servers alone. The scan setting that picked one (<c>local</c>/<c>lan</c>/<c>both</c>/<c>off</c>) is retired.
 /// </summary>
 public enum ScanScope

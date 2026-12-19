@@ -7,7 +7,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// What the Assistant says it sent (2026-11-02, the review: the <c>/usage</c> Context tab mid-reply and the mid-turn guard): the history's
 /// estimate published before each request, the new message in it and none of the last turn's before the first; an earlier turn's thinking
-/// counted only where the wire sends it back (<c>LLM preserve thinking</c> on the OpenAI-compatible wire, never on the Anthropic or OpenAI API).
+/// counted only where the wire sends it back (<c>Common › Preserve thinking</c> on the OpenAI-compatible wire, never on the Anthropic or OpenAI API).
 /// </summary>
 public class SentEstimateTests
 {

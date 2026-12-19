@@ -996,6 +996,7 @@ public sealed class InfoPane
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(tabs);
         Pressed = null;
+        CutShort = false;
         ChosenLine = null;
         ChosenStop = null;
         _stop = initialStop;
@@ -1071,6 +1072,7 @@ public sealed class InfoPane
 
                 if (input is null)
                 {
+                    CutShort = true;
                     return;
                 }
 
@@ -1518,6 +1520,12 @@ public sealed class InfoPane
             _mouse?.Invoke(false);
         }
     }
+
+    /// <summary>Whether the last visit ended with its read canceled (2026-12-18), not by the user (Esc, the ×, a click off it, a chord, a button).</summary>
+    public bool CutShort { get; private set; }
+
+    /// <summary>The open visit's label, for the Web UI's "close Help there" (2026-12-18, read off a request's thread); null with none open.</summary>
+    public string? OpenTitle => Volatile.Read(ref _visitLabel);
 
     /// <summary>Whether the shown tab has a row cursor now: stops, a key handler, and not toggled to other content.</summary>
     private bool StopsShown(IReadOnlyList<InfoTab> tabs, int active) =>

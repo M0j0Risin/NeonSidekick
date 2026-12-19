@@ -27,7 +27,7 @@ public static partial class UsageText
         /// <summary>A skill under the open Skills section (2026-11-29): it turns off or on, as <c>/skills</c>' disable row does.</summary>
         SkillFlip,
 
-        /// <summary>Thinking: <c>LLM preserve thinking</c> flips.</summary>
+        /// <summary>Thinking: <c>Common › Preserve thinking</c> flips.</summary>
         Thinking,
 
         /// <summary>A row Space has nothing to do on (the System prompt, a section, Tools, the Off row).</summary>

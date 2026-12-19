@@ -189,6 +189,30 @@ public partial class SettingsMenuTests
     }
 
     [Fact]
+    public async Task OnThePane_EditThePersona_OfAnAdvisorWithNone_SeedsItsOwnName()
+    {
+        Profiles.Create(_dir, "dba", new AppSettingsData());
+        _settings.Update(d => d.AdvisorList = [new AdvisorEntry("dba", "architect")]);
+        var opened = new List<string>();
+        var (menu, pane) = PaneMenu(openFile: opened.Add);
+        OpenAdvisorList();
+        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // dba, Change the persona
+        for (int i = 0; i < AdvisorTemplates.BuiltIn.Templates.Count; i++)
+        {
+            Push(Keys.Down);
+        }
+
+        Push(Keys.Enter);                       // Edit in your editor
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Single(opened);
+        Assert.StartsWith("You are Dba, ", PersonaOf("dba"), StringComparison.Ordinal);
+        pane.Dispose();
+    }
+
+    [Fact]
     public async Task OnThePane_EditDefaultAndSave_ThenDeleteYours_BringsTheBuiltInBack_AndDeleteOnABuiltInDoesNothing()
     {
         Profiles.Create(_dir, "dba", new AppSettingsData { ModelAvatar = "🦉" });

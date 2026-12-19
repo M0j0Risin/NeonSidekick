@@ -971,8 +971,9 @@ function applyState(s) {
   holdWake();
   releaseWake();
   drawStatus();   // a busy PC with no label to show still spins
-  waitingEl.textContent = s.waitingAtPc ? '⏸ Waiting for an answer at the PC: ' + s.waitingAtPc : '';
-  waitingEl.classList.toggle('hidden', !s.waitingAtPc);
+  // Or a message waits behind a pane that only shows something there (2026-12-18): the app's sentence names the one to close.
+  waitingEl.textContent = s.waitingAtPc ? '⏸ Waiting for an answer at the PC: ' + s.waitingAtPc : s.closePane || '';
+  waitingEl.classList.toggle('hidden', !s.waitingAtPc && !s.closePane);
   // The held queue (2026-10-17): the banner while a cancel holds the waiting lines, its Resume sending them.
   heldEl.querySelector('.queue-held-text').textContent = s.queueHeld || '';
   resumeBtn.textContent = words.resume || 'Resume';

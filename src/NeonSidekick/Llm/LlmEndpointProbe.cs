@@ -23,8 +23,8 @@ public readonly record struct ProbeResult(bool Exists, IReadOnlyList<string> Mod
 }
 
 /// <summary>
-/// Finds the OpenAI-compatible server: the configured URL if there is one, otherwise the saved servers (<c>LLM servers</c>); and, for
-/// <c>LLM servers</c>' scan rows alone (2026-12-11, the user's call: no automatic scanning, the scan setting
+/// Finds the OpenAI-compatible server: the configured URL if there is one, otherwise the saved servers (<c>Saved servers</c>); and, for
+/// <c>Saved servers</c>' scan rows alone (2026-12-11, the user's call: no automatic scanning, the scan setting
 /// retired), the usual ports on this machine, on every other machine of the local network, or both (<see cref="ScanScope"/>,
 /// <see cref="LanHosts"/>) — each asked for its model list.
 ///
@@ -398,12 +398,12 @@ public sealed class LlmEndpointProbe
     /// <c>remote</c> means this machine's servers stay out even when one of them is in use.
     /// Empty when nothing answered.
     ///
-    /// <para>The saved servers (<paramref name="saved"/>, 2026-12-09, Item #6: <c>LLM servers</c>, Docker entries left out) are asked under any
+    /// <para>The saved servers (<paramref name="saved"/>, 2026-12-09, Item #6: <c>Saved servers</c>, Docker entries left out) are asked under any
     /// scope, <c>disabled</c> too (servers the user named, not a scan), and come first, in the list's order, answering or not: a silent one is a
     /// <see cref="ProbeResult.Missing"/> row with the probe's reason. The scan's finds and the extra merge with them by normalized URL
     /// (<see cref="SelfHostedServers.Normalize"/>), and a scanned loopback row on a saved loopback entry's port and path (<c>localhost</c> beside
     /// the scan's <c>127.0.0.1</c>, <see cref="SelfHostedServers.LoopbackTwin"/>) is dropped for the saved one. Since 2026-12-11 a connect passes
-    /// the saved list and never scans, and <c>LLM servers</c>' scan passes none (it merges its finds itself). Each server is asked with its own key (<paramref name="keyFor"/>): a saved
+    /// the saved list and never scans, and <c>Saved servers</c>' scan passes none (it merges its finds itself). Each server is asked with its own key (<paramref name="keyFor"/>): a saved
     /// server's, else the <c>empty</c> placeholder, never another server's.</para>
     ///
     /// <para>A network scan is one wave: a /24 is 253 hosts × six ports, every request in flight at

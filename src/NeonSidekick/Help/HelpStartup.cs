@@ -152,7 +152,7 @@ internal static partial class HelpStartup
         _ => null,
     };
 
-    /// <summary>The key variable's heading (2026-12-09, Item #6): it sets the key of the server in use, not the <c>LLM servers</c> list. Pinned.</summary>
+    /// <summary>The key variable's heading (2026-12-09, Item #6): it sets the key of the server in use, not the <c>Saved servers</c> list. Pinned.</summary>
     public const string LlmApiKeyHeading = "sets the key of the LLM server in use for this launch, in place of its saved one; never logged.";
 
     /// <summary>The setting a hand-written variable sets, for its place.</summary>

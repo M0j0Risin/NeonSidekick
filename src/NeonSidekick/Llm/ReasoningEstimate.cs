@@ -17,7 +17,7 @@ public enum ReasoningEstimate
 }
 
 /// <summary>
-/// The setting <c>LLM reasoning estimate</c> (2026-09-29, the user's ask: llama.cpp streams a model's thinking but
+/// The setting <c>Common › Thinking estimate</c> (2026-09-29, the user's ask: llama.cpp streams a model's thinking but
 /// reports no reasoning count, so <c>/usage</c> read <c>—</c> for Gemma 4 on the embedded LLM; "make it a setting to choose
 /// between" the heuristic and the tokenizer). <c>tokenize</c> (the default since 2026-12-07, the user's ask; <c>chars</c> until then) asks the
 /// server's <c>/tokenize</c> for the exact count and falls back to <c>chars</c> on a server that doesn't answer it, <c>chars</c> divides the

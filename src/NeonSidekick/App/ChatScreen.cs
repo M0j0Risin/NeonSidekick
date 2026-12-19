@@ -1938,6 +1938,7 @@ internal sealed partial class ChatScreen
         _keys.HomeBarClick = HomeBarClick;
         // Whatever the watcher does is the PC's hand (later on 2026-10-14), even under a turn the page started: its lines, clicks and posts.
         _keys.OnWatch = static () => s_origin.Value = CommandOrigin.Pc;
+        _keys.PaneAsked = () => StepWebUiPaneAside();   // 2026-12-18: a question under a reply is asked ahead of /webui's pane
         _transcript = new TranscriptRenderer(_pane)
         {
             // Tool collapse count (2026-09-22): read when a tool run opens, clamped as the menu saves it.
@@ -2159,7 +2160,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The connected assistant's sampling resolved again from the effective settings (2026-09-28): after a <c>/sampling</c>
     /// save, so a summary or a title asked before the next turn carries it too; the turn resolves it again anyway. Since 2026-12-07 also
-    /// on every settings pass (<see cref="ApplySettingsChangesAsync"/>: <c>LLM sampling cards</c> is no reconnect), cheap and idempotent,
+    /// on every settings pass (<see cref="ApplySettingsChangesAsync"/>: <c>Common › Sampling cards</c> is no reconnect), cheap and idempotent,
     /// and the log says the new sampling when it reads differently (<see cref="LlmSession.LogSamplingChange"/>).
     /// </summary>
     private void RefreshSampling()
@@ -5809,7 +5810,8 @@ internal sealed partial class ChatScreen
             // As the turn's own set has it (2026-11-26, the review's #43): withheld while private, or switched off in /tools.
             SkillEditor: Composed().Tools.Any(t => t.Name == SkillEditorTool.ToolName),
             ShellPoliceDatabases: effective.ShellPoliceDatabases,
-            ObsidianReadme: Composed().Rules.ObsidianReadme);   // the vault's README.md (2026-12-18), as the turn's own set found it
+            ObsidianReadme: Composed().Rules.ObsidianReadme,   // the vault's README.md (2026-12-18), as the turn's own set found it
+            DefaultPersona: _persona.DefaultText);
     }
 
     /// <summary>
@@ -8026,7 +8028,7 @@ internal sealed partial class ChatScreen
             fitEmbedded.FitMemory = NeonSidekick.EmbeddedLlm.EmbeddedFitMemory.Load(_settings.ProfileDirectory);
         }
 
-        _persona = new PersonaFile(_settings.ProfileDirectory);
+        _persona = new PersonaFile(_settings.ProfileDirectory, _settings.ProfileName);
         _operata = new OperataFile(_settings.ProfileDirectory);
         _vocalia = new VocaliaFile(_settings.ProfileDirectory);
         _memoryTools = MemoryTools(_memory, () => _files.Root);
@@ -9440,7 +9442,7 @@ internal sealed partial class ChatScreen
     /// headless passes the clock alone (nothing could ring the alert), and the pane loses the three on <c>/tools</c>. With the shell offered,
     /// <c>run_command</c> is told the turn's tool names (<see cref="RunCommandTool.BeginTurn"/>, 2026-09-26) and, with <paramref name="shellNative"/>
     /// (the setting <c>Shell › Prefer native tools</c>), the rules gain <see cref="Assistant.ShellNativeRule"/> after the shell sentence. <paramref name="sampling"/>
-    /// (2026-09-28, the setting <c>LLM sampling</c>, resolved for the connected model) replaces the assistant's when given. Shared with headless.
+    /// (2026-09-28, the setting <c>Common › Sampling</c>, resolved for the connected model) replaces the assistant's when given. Shared with headless.
     /// </summary>
     public static void PrepareTurn(Assistant assistant, MemoryStore memory, IReadOnlyList<AIFunction> memoryTools, IReadOnlyList<AIFunction> standingTools, PersonaFile persona, OperataFile operata, VocaliaFile vocalia, bool memoryEnabled, bool speechOutput, int maxToolIterations = Assistant.DefaultMaxToolIterations, bool toolsEnabled = true, IReadOnlyList<AIFunction>? webTools = null, bool webEnabled = false, Assistant.TurnContextGuard? contextGuard = null, IReadOnlyList<AIFunction>? fileTools = null, bool filesEnabled = false, IReadOnlyList<AIFunction>? askTools = null, SkillsForTurn? skills = null, bool markdown = false, IReadOnlyList<AIFunction>? sessionTools = null, bool sessionsEnabled = false, IReadOnlySet<string>? disabledTools = null, IReadOnlyList<AIFunction>? mcpTools = null, bool mcpEnabled = false, IReadOnlyList<AIFunction>? gitTools = null, bool gitEnabled = false, IReadOnlyList<AIFunction>? shellTools = null, bool shellEnabled = false, ProcessRegistry? processes = null, bool shellPolice = true, IReadOnlyList<AIFunction>? obsidianTools = null, bool obsidianEnabled = false, IReadOnlyList<AIFunction>? sqlTools = null, bool sqlEnabled = false, IReadOnlyList<AIFunction>? comfyTools = null, bool comfyEnabled = false, bool shellNative = false, PlanTurn? plan = null, bool preserveThinking = false, LlmSampling? sampling = null, IReadOnlyList<AIFunction>? homeTools = null, bool homeEnabled = false, IReadOnlyList<AIFunction>? printTools = null, bool printEnabled = false, IReadOnlyList<AIFunction>? oracleTools = null, bool oracleEnabled = false, IReadOnlyList<AIFunction>? mysqlTools = null, bool mysqlEnabled = false, IReadOnlyList<AIFunction>? uncTools = null, bool uncEnabled = false, IReadOnlyList<AIFunction>? dockerTools = null, bool dockerEnabled = false, IReadOnlyList<AIFunction>? cameraTools = null, bool cameraEnabled = false, IReadOnlyList<AIFunction>? screenTools = null, bool screenEnabled = false, IReadOnlyList<AIFunction>? sqliteTools = null, bool sqliteEnabled = false, IReadOnlyList<AIFunction>? postgresTools = null, bool postgresEnabled = false, bool memorySave = true, IReadOnlyList<AIFunction>? youTubeTools = null, bool youTubeEnabled = false, IReadOnlyList<AIFunction>? imageTools = null, bool imagesEnabled = false, IReadOnlyList<AIFunction>? neonAdvisorTools = null, bool neonAdvisorEnabled = false, Action<TurnToolInputs>? composed = null, IReadOnlyList<AIFunction>? shoppingTools = null, bool shoppingEnabled = false, IReadOnlyList<AIFunction>? eventLogTools = null, bool eventLogEnabled = false, IReadOnlyList<AIFunction>? networkTools = null, bool networkEnabled = false, IReadOnlyList<AIFunction>? serviceTools = null, bool serviceEnabled = false, IReadOnlyList<AIFunction>? taskTools = null, bool taskEnabled = false, IReadOnlyList<AIFunction>? directoryTools = null, bool directoryEnabled = false, IReadOnlySet<string>? onlyTools = null, PlanTurn? pass = null, bool eventLogRemote = false, IReadOnlyList<AIFunction>? duckDbTools = null, bool duckDbEnabled = false, bool shellPoliceDatabases = true)
     {
@@ -9586,7 +9588,7 @@ internal sealed partial class ChatScreen
             assistant.OpeningCalls = [];
             // The folder the memory tools were built with (2026-11-21): no tool carries the list here, so the prompt holds this folder's.
             string? memoryFolder = inputs.Memory.OfType<RecallMemoryTool>().FirstOrDefault()?.Folder;
-            assistant.History.SystemPrompt = Assistant.SystemPrompt(speechOutput, memoryEnabled ? memory.Snapshot(memoryFolder) : null, persona.Read(), operata.Read(), vocalia.Read(), tools: false, project: project, markdown: markdown);
+            assistant.History.SystemPrompt = Assistant.SystemPrompt(speechOutput, memoryEnabled ? memory.Snapshot(memoryFolder) : null, persona.Read(), operata.Read(), vocalia.Read(), tools: false, project: project, markdown: markdown, defaultPersona: persona.DefaultText);
             return;
         }
 
@@ -9636,7 +9638,7 @@ internal sealed partial class ChatScreen
         // The folder from the memory tools when recall_memory isn't offered (2026-11-22, the review's #2): the prompt keeps this folder's memories.
         string? promptFolder = recall?.Folder ?? inputs.Memory.OfType<RecallMemoryTool>().FirstOrDefault()?.Folder;
         bool memoryHere = inputs.MemorySave && set.Tools.OfType<SaveMemoryTool>().FirstOrDefault()?.OffersHere == true;   // #33
-        assistant.History.SystemPrompt = Assistant.SystemPrompt(speechOutput, memoryEnabled ? memory.Snapshot(promptFolder) : null, persona.Read(), operata.Read(), vocalia.Read(), web: r.Web, files: r.Files, ask: r.Ask, project: project, skills: catalog, skillEditor: set.Tools.Any(t => string.Equals(t.Name, SkillEditorTool.ToolName, StringComparison.Ordinal)), markdown: markdown, sessions: r.Sessions, download: r.Download, recall: recall is not null, delete: r.Delete, mcp: r.Mcp, timers: r.Timers, git: r.Git, shell: r.Shell, police: r.Police, obsidian: r.Obsidian, obsidianDelete: r.ObsidianDelete, sql: r.Sql, native: r.Native, plan: inputs.Plan?.DirectiveFor(r.Advisors ? set.Advisors?.Advisors : null, r.Web ? PlanTurn.ResearchOf(set.Tools) : null) ?? inputs.Pass?.Directive, homeAssistant: r.HomeAssistant, oracle: r.Oracle, mysql: r.MySql, unc: r.Unc, uncFetch: r.UncFetch, uncWrite: r.UncWrite, docker: r.Docker, dockerWrite: r.DockerWrite, help: r.Help, sqlite: r.Sqlite, postgres: r.Postgres, save: inputs.MemorySave, sqliteWrite: r.Sqlite && r.SqliteWrite, serverWrites: r.ServerWrites, images: r.Images, advisors: r.Advisors, shopping: r.Shopping, globalSkills: globalSkills, eventLog: r.EventLog, clock: r.Clock, duckDb: r.DuckDb, duckDbWrite: r.DuckDb && r.DuckDbWrite, mcpNotes: set.McpNotes, memoryHere: memoryHere, databasesPoliced: r.DatabasesPoliced, obsidianReadme: r.ObsidianReadme);
+        assistant.History.SystemPrompt = Assistant.SystemPrompt(speechOutput, memoryEnabled ? memory.Snapshot(promptFolder) : null, persona.Read(), operata.Read(), vocalia.Read(), web: r.Web, files: r.Files, ask: r.Ask, project: project, skills: catalog, skillEditor: set.Tools.Any(t => string.Equals(t.Name, SkillEditorTool.ToolName, StringComparison.Ordinal)), markdown: markdown, sessions: r.Sessions, download: r.Download, recall: recall is not null, delete: r.Delete, mcp: r.Mcp, timers: r.Timers, git: r.Git, shell: r.Shell, police: r.Police, obsidian: r.Obsidian, obsidianDelete: r.ObsidianDelete, sql: r.Sql, native: r.Native, plan: inputs.Plan?.DirectiveFor(r.Advisors ? set.Advisors?.Advisors : null, r.Web ? PlanTurn.ResearchOf(set.Tools) : null) ?? inputs.Pass?.Directive, homeAssistant: r.HomeAssistant, oracle: r.Oracle, mysql: r.MySql, unc: r.Unc, uncFetch: r.UncFetch, uncWrite: r.UncWrite, docker: r.Docker, dockerWrite: r.DockerWrite, help: r.Help, sqlite: r.Sqlite, postgres: r.Postgres, save: inputs.MemorySave, sqliteWrite: r.Sqlite && r.SqliteWrite, serverWrites: r.ServerWrites, images: r.Images, advisors: r.Advisors, shopping: r.Shopping, globalSkills: globalSkills, eventLog: r.EventLog, clock: r.Clock, duckDb: r.DuckDb, duckDbWrite: r.DuckDb && r.DuckDbWrite, mcpNotes: set.McpNotes, memoryHere: memoryHere, databasesPoliced: r.DatabasesPoliced, obsidianReadme: r.ObsidianReadme, defaultPersona: persona.DefaultText);
     }
 
     /// <summary>
@@ -11059,8 +11061,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>The question before a <c>servers</c> copy (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open).</summary>
     public static string ProfileServersPrompt(string profile, bool pull = false) => pull
-        ? $"Copy \"{profile}\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced."
-        : $"Copy this profile's server settings into \"{profile}\"? Its Model › Server, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.";
+        ? $"Copy \"{profile}\"'s server settings into this profile? This profile's Model › Server, Saved servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced."
+        : $"Copy this profile's server settings into \"{profile}\"? Its Model › Server, Saved servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.";
 
     /// <summary>
     /// A <c>servers</c> copy done: <c>(copied the server settings into "work": Model › Server http://…, Model › Model ID qwen3)</c> — what the target now
@@ -13773,7 +13775,7 @@ internal sealed partial class ChatScreen
     public static readonly IReadOnlyList<(string Word, ProfileSection Section, string Note)> ProfileSectionWords =
     [
         ("keys", ProfileSection.Keys, "the API keys, mirrored"),   // no count since 2026-12-11 (the hosted-providers plan), so a new provider never changes it
-        ("servers", ProfileSection.Servers, "the server settings: LLM, Embedded, Self-hosted, Docker, Anthropic and OpenAI"),
+        ("servers", ProfileSection.Servers, "the server settings: Model, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini and OpenRouter"),
         // 2026-10-26 (the user's ask): the home and the bars, mirrored.
         ("homeassistant", ProfileSection.HomeAssistant, "the Home Assistant settings, API key included, and the home bar"),
         ("toolbar", ProfileSection.Toolbar, "the toolbar's items, order and sides"),
@@ -14154,7 +14156,7 @@ internal sealed partial class ChatScreen
             ShowStartNotices();   // --import-settings' report (2026-11-13), after the first screen so its clear can't wipe it
             if (_private.IsPrivate)
             {
-                SayPrivateStart(fresh: true);   // beside it, not through it: it logs an import's report
+                SayPrivateStart();   // beside it, not through it: it logs an import's report
             }
             // The watch pictures a double-click left behind (2026-10-02): cleared as the profile loads, in case watch mode never stopped cleanly.
             ClearWatchFolder();
@@ -14361,6 +14363,18 @@ internal sealed partial class ChatScreen
                     _sentFromWebPage = send.WebPage is { } linePage ? new WebPageRef(linePage, send.Speak) : null;
                     _sentWebProfile = send.WebProfile;
                     _sentWebAttachments = send.WebAttachments;
+                }
+                else if (replay is null && Volatile.Read(ref _webUiPaneBack) is not null)
+                {
+                    // /webui's pane stepped aside for the work above (2026-12-18, the user's ask: the page works while it is open): back on its tab, no reader
+                    // between, so a key typed meanwhile is the pane's. The user's own pane, whatever the last line's origin was.
+                    s_origin.Value = CommandOrigin.Pc;
+                    if (await HandleAsync(SlashCommands.WebUiWord, [], cancellationToken).ConfigureAwait(false))
+                    {
+                        return 0;
+                    }
+
+                    continue;
                 }
                 else
                 {
@@ -14792,6 +14806,18 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// Whether work waits for the idle line (<see cref="ReadLineAsync"/>'s condition, its own until 2026-12-18): read as a read is armed, so nothing queued
+    /// between the loop's drain and the arm is lost; <c>/webui</c>'s pane reads it too and steps aside.
+    /// </summary>
+    private bool IdleWorkWaits =>
+        _timers.HasAlerts || _processes.HasAlerts || LearnPending || _session.UnloadPending || _jobs.HasCompletions || ImagineReady || WindowWorkReady || ReadSeekReady
+            || _webUi.LinesReady || !_pendingLines.IsEmpty || _webUi.NoticesReady || _settings.OutsideChangesReady || !_homeCameraShows.IsEmpty || !_updateLines.IsEmpty || Volatile.Read(ref _updateFinalLine) is not null
+            || !_monitorNotices.IsEmpty   // the profile monitor setup's line (2026-11-30): its run can end before this arm, its nudge then lost
+            || !_downloadActs.IsEmpty   // the downloads pane's acts left for the idle line (2026-12-08)
+            || Volatile.Read(ref _profileSetupReading) is not null   // its reads' result (2026-12-02), the same way
+            || !_shellNotices.IsEmpty;   // the shell's admin drop and isolation lines (2026-11-30), raised on a tool's thread
+
+    /// <summary>
     /// One input line, with the microphone armed around it and the timer alert source published
     /// for the board's signal. With nothing playing, the wake word is armed when it is ready. Over
     /// a tail (the last reply still playing under the line) the turn's interrupt is armed again —
@@ -14842,12 +14868,7 @@ internal sealed partial class ChatScreen
         }
 
         Volatile.Write(ref _alertSignal, alert);
-        if (_timers.HasAlerts || _processes.HasAlerts || LearnPending || _session.UnloadPending || _jobs.HasCompletions || ImagineReady || WindowWorkReady || ReadSeekReady
-            || _webUi.LinesReady || !_pendingLines.IsEmpty || _webUi.NoticesReady || _settings.OutsideChangesReady || !_homeCameraShows.IsEmpty || !_updateLines.IsEmpty || Volatile.Read(ref _updateFinalLine) is not null
-            || !_monitorNotices.IsEmpty   // the profile monitor setup's line (2026-11-30): its run can end before this arm, its nudge then lost
-            || !_downloadActs.IsEmpty   // the downloads pane's acts left for the idle line (2026-12-08)
-            || Volatile.Read(ref _profileSetupReading) is not null   // its reads' result (2026-12-02), the same way
-            || !_shellNotices.IsEmpty)   // the shell's admin drop and isolation lines (2026-11-30), raised on a tool's thread
+        if (IdleWorkWaits)
         {
             // Queued between the loop's drain and this arm: the read returns at once.
             alert.Cancel();
@@ -16502,7 +16523,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Whether <c>LLM servers</c> holds a self-hosted server to look through (2026-12-11): any entry but a Docker container's key-only one. What a
+    /// Whether <c>Saved servers</c> holds a self-hosted server to look through (2026-12-11): any entry but a Docker container's key-only one. What a
     /// blank URL's connect and a bare <c>/server</c> ask, as the scan setting decided until it was retired.
     /// </summary>
     internal static bool HasSavedServers(AppSettingsData effective)
@@ -17158,7 +17179,7 @@ internal sealed partial class ChatScreen
         // changes only on a real flip, which the input rules redraw for on the pane's tick.
         Theme.UseRuleGradient(_effective().GradientRules);
         Theme.UseThemedBackground(_effective().ThemedBackground);   // the same for Themed background (2026-11-17, #101)
-        RefreshSampling();   // and the sampling (2026-12-07): LLM sampling cards is no reconnect, and /settings import or /profile reload may change it
+        RefreshSampling();   // and the sampling (2026-12-07): Common › Sampling cards is no reconnect, and /settings import or /profile reload may change it
 
         if (changes.HasFlag(SettingsChanges.WebUi))
         {
@@ -18602,7 +18623,7 @@ internal sealed partial class ChatScreen
 
             if (privateStart)
             {
-                foreach (string line in PrivateStartLines(fresh: true))
+                foreach (string line in PrivateStartLines())
                 {
                     _transcript.Notice(line);
                 }
@@ -20487,7 +20508,7 @@ internal sealed partial class ChatScreen
             return true;
         }
 
-        var watcher = StartReplyWatch(waitCts, stop.Token, cancellationToken, SkipSpeech, spend: BotTalkKey);
+        var watcher = StartReplyWatch(waitCts, stop.Token, cancellationToken, SkipSpeech, spend: BotTalkKey, webUiBack: true);
         var cancelled = Task.Delay(Timeout.Infinite, waitCts.Token);
         try
         {
@@ -21313,8 +21334,9 @@ internal sealed partial class ChatScreen
         _queuedClicks.Reset();
         // A /botchat turn (2026-10-02): the push-to-talk key (and the chat's wake phrase) cut it short to listen (ChatScreen.BotVoice).
         using var botTurn = ladder is not null ? EnterBotTurn(ladder, ladderTurn, turnCts) : null;
+        _webUiPaneReturns = (turnCts, paneToken);
         var watcher = _keys.WatchAsync(turnCts, stop.Token, null, null, _pane.Enabled ? text => OnMidTurnLineAsync(text, turnCts, paneToken) : null, ladder is not null ? LadderPress : speaker is null ? null : StopSpeechFirst,
-            ladder is not null ? e => SpendScroll(e) || BotTalkKey(e) : SpendScroll, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor);
+            ladder is not null ? e => SpendScroll(e) || BotTalkKey(e) : SpendScroll, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor, firstPane: WebUiPaneReturn());
         bool markdown = MarkdownTurn(effective.TranscriptMarkdown, _pane.Enabled, speaker is not null);
         bool styled = StyledReply(effective.TranscriptMarkdown, _pane.Enabled);
         // The reply's glyph (2026-10-10): the profile's avatar, or the dot for a /botchat bot, whose speaker line says who it is.

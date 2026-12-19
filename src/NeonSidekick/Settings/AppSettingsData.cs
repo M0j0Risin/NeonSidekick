@@ -808,8 +808,8 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// The saved LLM servers (2026-12-09, Item #6, the user's ask): self-hosted URLs, each with an optional name and key, and Docker containers' key-only
-    /// <c>docker:&lt;name&gt;</c> entries. A server joins once used (never one from <c>--url</c> or the variable); <c>/settings</c> › Local › Self-hosted ›
-    /// <c>LLM servers</c> adds, changes and removes them. The keys are encrypted at rest (<see cref="SettingsSecrets.ProtectAtRest"/>) and the list is
+    /// <c>docker:&lt;name&gt;</c> entries. A server joins once used (never one from <c>--url</c> or the variable); <c>/settings</c> › Local › Endpoints ›
+    /// <c>Saved servers</c> adds, changes and removes them. The keys are encrypted at rest (<see cref="SettingsSecrets.ProtectAtRest"/>) and the list is
     /// redacted whole in diffs. <c>/profile reset</c> keeps it. Null or empty: none. No variable (<c>NEONSIDEKICK_LLM_API_KEY</c> overrides the key of
     /// the server in use).
     /// </summary>
@@ -1243,7 +1243,7 @@ public sealed class AppSettingsData
     /// <see cref="Llm.ReasoningEstimates.Names"/> — <c>tokenize</c> (the default since 2026-12-07, the user's ask: llama.cpp's <c>/tokenize</c>
     /// counts it exactly, one short request after each reply; <c>chars</c>, its fallback, where it does not answer), <c>chars</c> (the thinking's
     /// characters over four; the default until then) or <c>off</c>. A <c>chars</c> guess shows as <c>~</c>; an answered <c>/tokenize</c> count shows
-    /// plain; a server's own count always wins. The Claude API is not affected. Read at each request, no reconnect. The Self-hosted tab, under
+    /// plain; a server's own count always wins. The Claude API is not affected. Read at each request, no reconnect. The Common tab, under
     /// <see cref="LlmPreserveThinking"/>. No variable.
     /// </summary>
     public string LlmReasoningEstimate { get; set; } = Llm.ReasoningEstimates.Default;

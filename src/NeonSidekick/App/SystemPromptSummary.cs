@@ -76,6 +76,7 @@ namespace NeonSidekick.App;
 /// <param name="ProjectNotOffered">The repo's skills listed but not offered (2026-11-23, <see cref="SkillCatalog.ProjectPending"/>): the skills status counts them; 0 while <c>Project skills</c> is off.</param>
 /// <param name="GlobalSkills">The profile's <c>Global skills</c> switch as the catalog's last scan read it (2026-10-13, <see cref="SkillCatalog.GlobalEnabled"/>): off, the skills block names no global scope and its status says <see cref="SystemPromptSummary.GlobalOffSuffix"/>.</param>
 /// <param name="Admin">The admin families' sentences the turn would carry (2026-10-15, the admin-tools plan): <see cref="AdminRules"/> as <c>ComposeTurnTools</c> works it out.</param>
+/// <param name="DefaultPersona">The built-in persona under the profile's name (2026-12-18, <see cref="PromptFile.DefaultText"/>); null is <see cref="Assistant.DefaultPersona"/>.</param>
 /// <param name="PlanDirective">Plan mode's directive while planning (2026-09-26, <see cref="Plans.PlanText.Directive"/>), else null: its own section, after the skills.</param>
 public sealed record SystemPromptFacts(
     string? Persona,
@@ -155,7 +156,8 @@ public sealed record SystemPromptFacts(
     int ProjectNotOffered = 0,
     bool SkillEditor = true,
     bool ShellPoliceDatabases = true,
-    bool ObsidianReadme = false)
+    bool ObsidianReadme = false,
+    string? DefaultPersona = null)
 {
     /// <summary>
     /// These facts with the group <paramref name="group"/> switches turned off (2026-11-02, the review: the <c>/usage</c> Context tab's
@@ -557,7 +559,7 @@ public static partial class SystemPromptSummary
         var sections = new List<SystemPromptSection>(6);
 
         bool custom = !string.IsNullOrWhiteSpace(facts.Persona);
-        string persona = custom ? facts.Persona!.Trim() : Assistant.DefaultPersona;
+        string persona = custom ? facts.Persona!.Trim() : facts.DefaultPersona ?? Assistant.DefaultPersona;
         sections.Add(new(
             "Persona",
             custom ? $"{PersonaFile.FileName} ({persona.Length.ToString(CultureInfo.InvariantCulture)} chars)" : "default",
@@ -712,6 +714,7 @@ public static partial class SystemPromptSummary
             obsidian: facts.Obsidian,
             obsidianDelete: facts.ObsidianDelete,
             obsidianReadme: facts.VaultReadme,
+            defaultPersona: facts.DefaultPersona,
             sql: facts.Sql,
             native: facts.Native,
             plan: facts.ToolsEnabled ? facts.PlanDirective : null,

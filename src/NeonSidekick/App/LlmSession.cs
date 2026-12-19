@@ -27,7 +27,7 @@ internal sealed partial class LlmSession : IDisposable
     /// same thing twice, and named an environment variable a TUI user never sets). Headless has its own (<see cref="HeadlessNoServerLine"/>).
     /// Pinned by tests.
     /// </summary>
-    public const string NoServerLine = "LLM: no server set. Set Model › Server in /settings (or /server <url>), or add or scan for one in LLM servers.";
+    public const string NoServerLine = "LLM: no server set. Set Model › Server in /settings (or /server <url>), or add or scan for one in Saved servers.";
 
     /// <summary>
     /// <see cref="NoServerLine"/> for a headless run (2026-09-30): the same shape, the ways out a scripted run has — <c>--url</c>
@@ -41,14 +41,14 @@ internal sealed partial class LlmSession : IDisposable
     /// neither the cause nor the models on offer, and a hint under it said the same again). One line, no hint. Pinned.
     /// </summary>
     public const string NoServerPickedLine =
-        "LLM: no server picked; /server lists the installed embedded models again, or set Model › Server in /settings or add one in LLM servers.";
+        "LLM: no server picked; /server lists the installed embedded models again, or set Model › Server in /settings or add one in Saved servers.";
 
     /// <summary>
     /// <see cref="NoServerLine"/> when the embedded models are offered and none is downloaded (2026-09-30): the embedded catalog is the third way
     /// out. The screen's alone; headless keeps its own line. One line, no hint (later that day, the user's call). Pinned.
     /// </summary>
     public const string NoEmbeddedLine =
-        "LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set Model › Server, or add one in LLM servers.";
+        "LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set Model › Server, or add one in Saved servers.";
 
     private readonly LlmEndpointProbe _probe;
     private readonly ContextLengthProbe _contextProbe;
@@ -1270,7 +1270,7 @@ internal sealed partial class LlmSession : IDisposable
     }
 
     /// <summary>
-    /// <c>LLM servers</c>' scan rows (2026-12-11, the user's ask: scanning is something you do there, never on its own): the usual ports under
+    /// <c>Saved servers</c>' scan rows (2026-12-11, the user's ask: scanning is something you do there, never on its own): the usual ports under
     /// <paramref name="scope"/>, every server that answered (a 401 or 403 one too), in scan order, less the ports a running chosen Docker container
     /// answers on (<see cref="WithoutDockerPorts"/>: its own row is the one to use). No saved list goes in (the pane merges the finds itself), and
     /// the session is untouched.
@@ -1288,11 +1288,12 @@ internal sealed partial class LlmSession : IDisposable
     }
 
     /// <summary>
-    /// The scan's servers, then the embedded model's rows (<see cref="EmbeddedRows"/>, 2026-09-29), then — while the Claude
-    /// API is offered (<see cref="ClaudeApi.Offered"/>, 2026-09-27) — its row: asked for its model list with its own
+    /// The scan's servers, then the embedded model's rows (<see cref="EmbeddedRows"/>, 2026-09-29), then the Claude CLI's
+    /// (<see cref="ClaudeCliRows"/>, 2026-09-30; last until 2026-12-18, the user's ask: first under Frontier, and so the one Esc at the startup
+    /// picker lands on ahead of the APIs), then — while the Claude API is offered (<see cref="ClaudeApi.Offered"/>, 2026-09-27) — its row: asked for its model list with its own
     /// key alongside the scan, never scanned for, and listed whatever it answered (the row's detail then says why), so
     /// the switch and the key are all it takes to see it; then the OpenAI API's the same way (<see cref="OpenAIApi.Offered"/>,
-    /// 2026-10-03); then the Claude CLI's (<see cref="ClaudeCliRows"/>, 2026-09-30) last.
+    /// 2026-10-03), then Gemini's and OpenRouter's.
     /// </summary>
     private async Task<IReadOnlyList<LlmServer>> WithExtraRowsAsync(AppSettingsData effective, Task<IReadOnlyList<LlmServer>> scan, CancellationToken cancellationToken)
     {
@@ -1330,6 +1331,7 @@ internal sealed partial class LlmSession : IDisposable
         var servers = new List<LlmServer>(scanned);
         servers.AddRange(dockerRows);
         servers.AddRange(EmbeddedRows(effective));
+        servers.AddRange(ClaudeCliRows(effective));
         if (claude is not null)
         {
             var result = await claude.ConfigureAwait(false);
@@ -1351,7 +1353,6 @@ internal sealed partial class LlmSession : IDisposable
             servers.Add(LlmServer.From(url, result));
         }
 
-        servers.AddRange(ClaudeCliRows(effective));
         return servers;
     }
 

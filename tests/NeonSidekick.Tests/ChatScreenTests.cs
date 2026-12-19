@@ -1768,7 +1768,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SettingsMenu.StartupServerTitle, output);
         Assert.Contains("LM Studio      http://127.0.0.1:1234/v1   1 chat model", output);   // the URLs padded to one column (2026-09-29)
         Assert.Contains("Ollama         http://127.0.0.1:11434/v1  1 chat model", output);
-        Assert.Contains("  · 🖥️ Server: self-hosted (http://127.0.0.1:11434/v1)", output);
+        Assert.Contains("  · 🖥️ Server: endpoint (http://127.0.0.1:11434/v1)", output);
         Assert.Contains(SettingsMenu.ModelTitle, output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);
         Assert.Equal("http://127.0.0.1:11434/v1", _settings.Current.LlmUrl);
@@ -1910,7 +1910,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SettingsMenu.ServerTitle, output);
         Assert.Contains(SettingsMenu.ModelTitle, output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);
-        Assert.Contains("  · 🖥️ Server: self-hosted (http://127.0.0.1:11434/v1)", output);
+        Assert.Contains("  · 🖥️ Server: endpoint (http://127.0.0.1:11434/v1)", output);
         Assert.Contains("  · 🖥️ Model ID: gemma", output);
         Assert.Contains("  · 🖥️ Reasoning: low", output);
         Assert.Equal("http://127.0.0.1:11434/v1", _settings.Current.LlmUrl);
@@ -1978,7 +1978,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.DoesNotContain(SettingsMenu.PromptTitle(SettingsMenu.ServerTitle, SettingsMenu.KeepKeys), output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);
-        Assert.Contains("  · 🖥️ Server: self-hosted (http://127.0.0.1:5000/v1)", output);
+        Assert.Contains("  · 🖥️ Server: endpoint (http://127.0.0.1:5000/v1)", output);
         Assert.Contains("  · 🖥️ Model ID: odd-b", output);
         Assert.Contains("LLM: http://127.0.0.1:5000/v1 model=odd-b (configured)", output);
         Assert.Equal(3, ModelProbes);            // startup, the one probe, the reconnect
@@ -1995,7 +1995,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains("  ! http://127.0.0.1:9/v1 did not answer /v1/models (", output);
         Assert.Contains("); using it anyway because you asked.", output);
-        Assert.Contains("  · 🖥️ Server: self-hosted (http://127.0.0.1:9/v1)", output);
+        Assert.Contains("  · 🖥️ Server: endpoint (http://127.0.0.1:9/v1)", output);
         Assert.DoesNotContain(SettingsMenu.ModelTitle, output);                             // nothing listed and no current id: the error line instead
         Assert.Contains("The server did not answer (", output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);                               // the effort is not the server's to know
@@ -2085,7 +2085,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("✗ " + LlmSession.NoServerLine, output);          // the launch
-        Assert.Contains("  · 🖥️ Server: self-hosted (http://127.0.0.1:1234/v1)", output);
+        Assert.Contains("  · 🖥️ Server: endpoint (http://127.0.0.1:1234/v1)", output);
         Assert.Contains("LLM: http://127.0.0.1:1234/v1 model=llama (configured)", output);
         Assert.Equal(2, ModelProbes);                                                          // the one probe, the reconnect — no startup scan
         Assert.NotNull(_session.Endpoint);
@@ -2279,7 +2279,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · 🖥️ Server: self-hosted (http://127.0.0.1:11434/v1)", output);
+        Assert.Contains("  · 🖥️ Server: endpoint (http://127.0.0.1:11434/v1)", output);
         Assert.Contains("  ! " + SettingsMenu.OverrideNotice(EnvironmentOverrides.LlmUrlVariable), output);
         Assert.DoesNotContain(SettingsMenu.ModelTitle, output);
         Assert.DoesNotContain(SettingsMenu.ReasoningTitle, output);
@@ -5909,6 +5909,31 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(Assistant.DefaultPersona.ReplaceLineEndings() + Environment.NewLine, File.ReadAllText(path));
         Assert.Contains("  · " + ChatScreen.PersonaCreatedNotice, output);
         Assert.DoesNotContain(ChatScreen.PersonaOpenedNotice, output);
+    }
+
+    /// <summary>The built-in persona goes by the loaded profile's name (2026-12-18, the user's ask): in the prompt, after a switch, on /usage and in the seeded file.</summary>
+    [Fact]
+    public async Task Persona_OfAnotherProfile_GoesByItsName_InThePromptAndTheFile()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        Profiles.Create(_dir, "zack", AppSettings.Copy(_settings.Current));
+        _chat.EnqueueText("One.");
+        _chat.EnqueueText("Two.");
+        PushLine("hi");
+        PushLine("/profile zack");
+        PushLine("hi again");
+        PushLine("/usage persona");
+        PushLine("/exit");
+
+        await RunAsync();
+
+        string zack = Assistant.DefaultPersonaFor("zack");
+        Assert.StartsWith(Assistant.DefaultPersona + "\n\n", _chat.Requests[0][0].Text!, StringComparison.Ordinal);
+        Assert.StartsWith("You are Zack, ", zack, StringComparison.Ordinal);
+        Assert.StartsWith(zack + "\n\n", _chat.Requests[1][0].Text!, StringComparison.Ordinal);
+        string path = Path.Combine(Profiles.Directory(_dir, "zack"), PersonaFile.FileName);
+        Assert.Equal(new[] { path }, _openedFiles);
+        Assert.Equal(zack, new PersonaFile(Profiles.Directory(_dir, "zack")).Read());
     }
 
     [Fact]
@@ -10436,8 +10461,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.NotSame(from.LlmSampling["qwen3"], to.LlmSampling!["qwen3"]);
         Assert.Equal(0.6, to.LlmSampling["*"].Temperature);
         Assert.Equal(20, to.LlmSampling["qwen3"].TopK);
-        Assert.Equal("Copy this profile's server settings into \"work\"? Its Model › Server, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work"));
-        Assert.Equal("Copy \"work\"'s server settings into this profile? This profile's LLM URL, LLM servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work", pull: true));
+        Assert.Equal("Copy this profile's server settings into \"work\"? Its Model › Server, Saved servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work"));
+        Assert.Equal("Copy \"work\"'s server settings into this profile? This profile's Model › Server, Saved servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.", ChatScreen.ProfileServersPrompt("work", pull: true));
         Assert.Equal("(copied the server settings into \"work\": Model › Server http://x/v1, Model › Model ID qwen3)", ChatScreen.ProfileServersCopiedNotice("work", "http://x/v1", "qwen3"));
         Assert.Equal("(copied the server settings from \"work\": Model › Server http://x/v1, Model › Model ID qwen3)", ChatScreen.ProfileServersCopiedNotice("work", "http://x/v1", "qwen3", pull: true));
     }
@@ -14426,11 +14451,11 @@ public partial class ChatScreenTests : IDisposable
         output = string.Join("\n", output.Split('\n').Select(l => l.TrimEnd()));
         // The merged Context tab (2026-11-27): no window from the stub's server, so the headline alone on the first line, no meter; nothing
         // counted yet under the Tokens rule.
-        Assert.Matches(Regex.Escape(strip) + "\n  \\S+ · self-hosted\n  ~[\\d,]+ tokens; window unknown\n", output);   // the model line first (2026-12-05), a blank above it
+        Assert.Matches(Regex.Escape(strip) + "\n  \\S+ · endpoint\n  ~[\\d,]+ tokens; window unknown\n", output);   // the model line first (2026-12-05), a blank above it
         Assert.Contains("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n  " + UsageText.NothingCounted + "\n", output);
         // After the reply the upper rule names the session (2026-09-18), the pane's title row under it; the scopes as one table.
         strip = TitledRule("hi") + "\n" + Titled(UsagePaneTitle) + "\n\n";
-        Assert.Matches(Regex.Escape(strip) + "\n  \\S+ · self-hosted\n  ~", output);
+        Assert.Matches(Regex.Escape(strip) + "\n  \\S+ · endpoint\n  ~", output);
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
         string[] rows = output[table..].Split('\n');
         // One reply: the three columns under their own headings, dots where a column repeats the next (2026-11-30, Item #3).

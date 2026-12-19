@@ -20,7 +20,7 @@ public static class SamplingText
     /// <summary>A field no layer sets: the server's own default stands. Pinned.</summary>
     public const string ServerDefault = "(server default)";
 
-    /// <summary>The <c>LLM sampling</c> settings row with no entry at all. Pinned.</summary>
+    /// <summary>The <c>Common › Sampling</c> settings row with no entry at all. Pinned.</summary>
     public const string ServerDefaults = "(server defaults)";
 
     /// <summary>The extra body's row name. Pinned.</summary>
@@ -157,7 +157,7 @@ public static class SamplingText
 
     /// <summary>
     /// The card part of a model tab's caption (2026-12-07), ahead of <see cref="SourceCaption"/>: <c>Card: Qwen3.8, thinking in use.</c>,
-    /// or <c>Card: Qwen3.8, off in Settings.</c> while <c>LLM sampling cards</c> is off, or (2026-12-08, review fix #13) <c>Card: Qwen3.8, not
+    /// or <c>Card: Qwen3.8, off in Settings.</c> while <c>Common › Sampling cards</c> is off, or (2026-12-08, review fix #13) <c>Card: Qwen3.8, not
     /// sent: local servers only.</c> on a server the cards aren't for (<paramref name="local"/> false). Pinned.
     /// </summary>
     public static string CardCaption(SamplingCard card, SamplingMode inForce, bool on, bool local = true)
@@ -278,7 +278,7 @@ public static class SamplingText
     }
 
     /// <summary>
-    /// The <c>LLM sampling</c> settings row: the keys that have an entry (<c>*</c> first), an off one marked <see cref="OffMark"/>
+    /// The <c>Common › Sampling</c> settings row: the keys that have an entry (<c>*</c> first), an off one marked <see cref="OffMark"/>
     /// (2026-11-27), or <see cref="ServerDefaults"/>. Pinned.
     /// </summary>
     public static string Summary(Dictionary<string, LlmSamplingEntry>? map)

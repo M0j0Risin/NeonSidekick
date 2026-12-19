@@ -455,14 +455,32 @@ public class NeonHelpTests
         Assert.Equal("Unknown kind 'color'; use any, command, setting, pane, keys, tool, interface, startup or files.", Invoke("x", "color"));
     }
 
-    /// <summary>Self-hosted (Http until 2026-12-04) answers to its spaced name and its old one, as Home Assistant does to its README name.</summary>
+    /// <summary>Endpoints (Self-hosted until 2026-12-18, Http until 2026-12-04) answers to its spaced name and its old one, as Home Assistant does to its README name.</summary>
     [Fact]
     public void TheSelfHostedTab_AnswersToItsOldName_AndSpaced()
     {
         string expected = "Tab /settings › " + SettingsMenu.LocalTabTitle + " › " + SettingsMenu.SelfHostedTabTitle + ":";
-        foreach (string asked in new[] { "/settings self-hosted", "/settings self hosted", "/settings selfhosted", "/settings http" })
+        foreach (string asked in new[] { "/settings endpoints", "/settings self-hosted", "/settings self hosted", "/settings selfhosted", "/settings http" })
         {
             Assert.StartsWith(expected, Invoke(asked), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>The Common tab (2026-12-18) answers with its four rows, and every row of the two tabs to the name it wore before.</summary>
+    [Fact]
+    public void TheCommonTab_AnswersWithItsRows_AndTheOldNamesStillFindThem()
+    {
+        string tab = Invoke("/settings common");
+        Assert.StartsWith("Tab /settings › " + SettingsMenu.LocalTabTitle + " › " + SettingsMenu.LocalCommonTabTitle + ":", tab, StringComparison.Ordinal);
+        Assert.All(new[] { "Preserve thinking", "Thinking estimate", "Sampling", "Sampling cards" }, row => Assert.Contains(row, tab, StringComparison.Ordinal));
+        foreach (var (old, field) in new[]
+        {
+            ("LLM servers", SettingsField.LlmServers), ("LLM preserve thinking", SettingsField.LlmPreserveThinking), ("LLM reasoning estimate", SettingsField.LlmReasoningEstimate),
+            ("LLM sampling", SettingsField.LlmSampling), ("LLM sampling cards", SettingsField.LlmSamplingCards),
+        })
+        {
+            Assert.StartsWith("Setting " + SettingsMenu.FieldName(field) + "\n", Invoke(old), StringComparison.Ordinal);
+            Assert.Contains(NeonHelp.FindSettings(old), r => r.Field == field);
         }
     }
 

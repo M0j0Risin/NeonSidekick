@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>LLM servers</c> (2026-12-09, the twinkling-stream plan's Item #6, the user's ask and mockups): the saved self-hosted servers, each with an
+/// <c>Saved servers</c> (2026-12-09, the twinkling-stream plan's Item #6, the user's ask and mockups): the saved self-hosted servers, each with an
 /// optional name and key, managed as the Advisor list is. <see cref="LlmServerText.AddRow"/> over a rule and a row per server (name or derived
 /// name, URL, 🔑 or a dim <c>no key</c>, the server in use in the accent); the Docker containers' key-only entries under their own heading.
 /// Enter opens a server's page, Del removes (after a yes), <c>u</c> makes it the server in use. The list types no filter, so these are plain
@@ -48,7 +48,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The use key's hidden button (no filter on this list, so a plain key).</summary>
     private static readonly IReadOnlyList<MenuButton> LlmServerButtons = [new MenuButton("use", 'u') { Hidden = true }];
 
-    /// <summary>The value of <c>LLM servers</c>: <c>none</c>, or how many and their names (or <c>host:port</c>), cut short. Pinned.</summary>
+    /// <summary>The value of <c>Saved servers</c>: <c>none</c>, or how many and their names (or <c>host:port</c>), cut short. Pinned.</summary>
     public static string LlmServersValue(IReadOnlyList<SelfHostedServer>? list)
     {
         var names = (list ?? []).Select(EntryLabel).ToList();
@@ -67,8 +67,8 @@ internal sealed partial class SettingsMenu
         : SelfHostedServers.DisplayName(entry, SelfHostedServers.TryNormalize(entry.Url) is { } url ? LlmServer.NameFor(url, null) : entry.Url);
 
     /// <summary>
-    /// <c>Model › Server</c>'s value for a self-hosted server (2026-12-09, the user's ask): <c>self-hosted (http://…/v1)</c>, with a saved name
-    /// <c>self-hosted: gaming PC (http://…/v1)</c>; the URL in the list's form (a URL typed before may lack <c>/v1</c>). Null for any other URL.
+    /// <c>Model › Server</c>'s value for a self-hosted server (2026-12-09, the user's ask): <c>endpoint (http://…/v1)</c>, with a saved name
+    /// <c>endpoint: gaming PC (http://…/v1)</c>; the URL in the list's form (a URL typed before may lack <c>/v1</c>). Null for any other URL.
     /// </summary>
     public static string? SelfHostedUrlValue(AppSettingsData data)
     {
@@ -113,7 +113,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The list (<c>LLM servers</c>, and <c>/server</c>'s <see cref="LlmServerText.ManageRow"/>): until Esc. True when anything changed (a reconnect:
+    /// The list (<c>Saved servers</c>, and <c>/server</c>'s <see cref="LlmServerText.ManageRow"/>): until Esc. True when anything changed (a reconnect:
     /// the key of the server in use may have).
     /// </summary>
     internal async Task<bool> EditLlmServersAsync(CancellationToken cancellationToken, string? crumb = null)
@@ -468,7 +468,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// A server's page (<c>… › LLM servers › &lt;name&gt;</c>): <c>URL</c>, <c>Name</c>, <c>API key</c>, then a rule and <c>Use this server</c>,
+    /// A server's page (<c>… › Saved servers › &lt;name&gt;</c>): <c>URL</c>, <c>Name</c>, <c>API key</c>, then a rule and <c>Use this server</c>,
     /// <c>Remove</c> (a Docker entry: its key and Remove only). A change is held until leaving, which asks Keep editing / Save / Discard. True
     /// when anything was saved or the entry removed or used.
     /// </summary>

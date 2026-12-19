@@ -368,7 +368,7 @@ internal static class NeonHelp
         string.Equals(tab, words, StringComparison.OrdinalIgnoreCase)
         || (words.Length >= 3 && tab.StartsWith(words, StringComparison.OrdinalIgnoreCase))
         || (string.Equals(tab, ToolsText.HomeAssistantTabTitle, StringComparison.Ordinal) && words is "home assistant")   // "homeassistant" is the title itself since 2026-10-10
-        || (string.Equals(tab, SettingsMenu.SelfHostedTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "self hosted" or "selfhosted" or "http")   // Http until 2026-12-04
+        || (string.Equals(tab, SettingsMenu.SelfHostedTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "self-hosted" or "self hosted" or "selfhosted" or "http")   // Self-hosted until 2026-12-18, Http until 2026-12-04
         || (string.Equals(tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "llm");   // LLM until 2026-12-12
 
     private static bool IsKeysWord(string q) => q.ToLowerInvariant() is "keys" or "key" or "keyboard" or "shortcuts" or "keyboard shortcuts" or "hotkeys" or "key bindings";
@@ -382,6 +382,12 @@ internal static class NeonHelp
     private static List<SettingsField> SettingsNamedExactly(string q)
     {
         string wanted = Squash(q);
+        // A name a row wore before, word for word, is that row alone (2026-12-18): "LLM servers" is Saved servers, never Model › Server by its old "LLM " and the s let go.
+        if (HelpLocation.Rows.Where(r => HelpLocation.OldName(r.Field) is { } worn && Squash(worn) == wanted).Select(r => r.Field).ToList() is { Count: > 0 } byOldName)
+        {
+            return byOldName;
+        }
+
         // A trailing s let go too (2026-12-12): a bare "checkpoint" names File › Checkpoints and Plans › Checkpoint alike, as it did while neither label was one word.
         static string Singular(string s) => s.Length > 3 && s.EndsWith('s') ? s[..^1] : s;
         bool Is(string name) => Squash(name) == wanted || Squash(WithoutUnit(name)) == wanted || Singular(Squash(name)) == Singular(wanted);

@@ -6,8 +6,8 @@ namespace NeonSidekick.App;
 /// </summary>
 public static class ConnectText
 {
-    /// <summary>The self-hosted row (2026-12-11, the user's pick: the scan row and the URL row in one, opening <c>LLM servers</c>).</summary>
-    public const string SelfHostedLabel = "Add a self-hosted server";
+    /// <summary>The self-hosted row (2026-12-11, the user's pick: the scan row and the URL row in one, opening <c>Saved servers</c>).</summary>
+    public const string SelfHostedLabel = "Add an endpoint";
 
     /// <summary>Its note (the user's wording, 2026-12-11: llama.cpp is the embedded row's).</summary>
     public const string SelfHostedNote = "LM Studio, Ollama, SGLang, vLLM… by URL, or scan for one";

@@ -60,7 +60,7 @@ public partial class SettingsMenuTests
 
         Assert.Equal(1, reads);
         Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.EmbeddedModelsKeys, ""), Output);
-        string first = Output[..Output.IndexOf("── Self-hosted", StringComparison.Ordinal)];
+        string first = Output[..Output.IndexOf("── Endpoints", StringComparison.Ordinal)];
         int model = first.LastIndexOf("Gemma 4 E2B", StringComparison.Ordinal);
         int row = first.LastIndexOf(EmbeddedLlmText.ManageCatalogRow, StringComparison.Ordinal);
         Assert.True(model >= 0 && row > model, "the row after the models");

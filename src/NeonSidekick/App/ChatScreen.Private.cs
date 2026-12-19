@@ -101,29 +101,11 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The lines a fresh private conversation prints: the notice, what deliberate saves still do (<see cref="PrivateText.SavesNote"/>, 2026-11-26), and the
-    /// pictures note under <c>ask</c> or <c>delete</c>, and the deletes note under <c>Private deletes</c> <c>delete</c> (2026-12-03).
+    /// The lines a private conversation opens with (2026-12-18, the user's ask: the notice alone, whichever way it went private), and the deletes note
+    /// under <c>Private deletes</c> <c>delete</c> (2026-12-03).
     /// </summary>
-    private IReadOnlyList<string> PrivateStartLines(bool fresh)
-    {
-        var lines = new List<string> { fresh ? PrivateText.NewNotice : PrivateText.EnteredNotice, PrivateText.SavesNote };
-        switch (_private.Pictures)
-        {
-            case PrivatePicturesMode.Ask:
-                lines.Add(PrivateText.AskNote);
-                break;
-            case PrivatePicturesMode.Delete:
-                lines.Add(PrivateText.DeleteNote);
-                break;
-        }
-
-        if (_private.Deletes == PrivateDeletesMode.Delete)
-        {
-            lines.Add(PrivateText.DeletesForGoodNote);
-        }
-
-        return lines;
-    }
+    private IReadOnlyList<string> PrivateStartLines() =>
+        _private.Deletes == PrivateDeletesMode.Delete ? [PrivateText.StartNotice, PrivateText.DeletesForGoodNote] : [PrivateText.StartNotice];
 
     /// <summary>
     /// <c>delete</c>'s and <c>vault_delete</c>'s view of a private conversation (2026-12-03, <c>Private deletes</c>): its mode while private, and the
@@ -187,9 +169,9 @@ internal sealed partial class ChatScreen
         _transcript.Notice(Llm.Gemini.GeminiApiText.PrivateNotice);
     }
 
-    private void SayPrivateStart(bool fresh)
+    private void SayPrivateStart()
     {
-        foreach (string line in PrivateStartLines(fresh))
+        foreach (string line in PrivateStartLines())
         {
             _transcript.Notice(line);
         }
@@ -337,15 +319,9 @@ internal sealed partial class ChatScreen
         if (summary is not null)
         {
             _transcript.Notice(PrivateText.DeletedNotice(summary.Id));
-            foreach (string line in PrivateStartLines(fresh: false).Skip(1))
-            {
-                _transcript.Notice(line);
-            }
         }
-        else
-        {
-            SayPrivateStart(fresh: false);
-        }
+
+        SayPrivateStart();
     }
 
     /// <summary>
@@ -452,11 +428,11 @@ internal sealed partial class ChatScreen
                 Interlocked.CompareExchange(ref _lastBotChat, chat with { Private = _private.StretchId }, chat);
             }
 
-            SayPrivateStart(fresh: true);
+            SayPrivateStart();
         }
         else if (StartPrivateIfSet())
         {
-            SayPrivateStart(fresh: true);
+            SayPrivateStart();
         }
 
         return true;

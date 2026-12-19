@@ -20,8 +20,10 @@ public sealed class PersonaFile : PromptFile
     public const string Category = "Persona";
 
     /// <param name="directory">The profile directory; the file is <see cref="FileName"/> under it.</param>
-    public PersonaFile(string directory)
-        : base(directory, FileName, Assistant.DefaultPersona, Category, "Persona", MaxLength)
+    /// <param name="profileName">The profile whose name the built-in text goes by (<see cref="Assistant.DefaultPersonaFor"/>, 2026-12-18); null is Neon,
+    /// for a caller that only reads the file.</param>
+    public PersonaFile(string directory, string? profileName = null)
+        : base(directory, FileName, Assistant.DefaultPersonaFor(profileName), Category, "Persona", MaxLength)
     {
     }
 

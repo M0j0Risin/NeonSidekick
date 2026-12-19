@@ -366,7 +366,7 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        var persona = new PersonaFile(Profiles.Directory(home, entry.Profile));
+        var persona = new PersonaFile(Profiles.Directory(home, entry.Profile), entry.Profile);
         string? own = persona.Read();
         List<(string Row, string Band)> tail = [];
         if (_openFile is not null)

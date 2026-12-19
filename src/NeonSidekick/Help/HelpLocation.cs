@@ -95,6 +95,12 @@ internal static class HelpLocation
         [SettingsField.WebUiConnectionDetails] = "Connection details",
         [SettingsField.WebUiSignInMode] = "Sign in mode",
         [SettingsField.WebBrowserBotcheckWindow] = "Browser botcheck window",
+        // Local › Endpoints and Common (2026-12-18, the user's asks)
+        [SettingsField.LlmServers] = "LLM servers",
+        [SettingsField.LlmPreserveThinking] = "LLM preserve thinking",
+        [SettingsField.LlmReasoningEstimate] = "LLM reasoning estimate",
+        [SettingsField.LlmSampling] = "LLM sampling",
+        [SettingsField.LlmSamplingCards] = "LLM sampling cards",
     };
 
     /// <summary>The name <paramref name="field"/> wore before it was shortened; null for a row that kept its own.</summary>

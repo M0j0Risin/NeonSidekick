@@ -928,6 +928,19 @@ public class ClaudeCliServerTests
         Assert.Empty(rig.Session.ClaudeCliRows(new AppSettingsData()));
     }
 
+    /// <summary>Claude Code first under Frontier (2026-12-18, the user's ask), ahead of the APIs, which keep their order with it off.</summary>
+    [Fact]
+    public async Task Session_ClaudeCode_IsListedAheadOfTheApis()
+    {
+        await using var rig = new SessionRig();
+        var settings = new AppSettingsData { AnthropicApi = true, AnthropicApiKey = "sk-ant-test", OpenAIApi = true, OpenAIApiKey = "sk-openai-test", HostedApis = new() { ["gemini"] = new(true, "gemini-key"), ["openrouter"] = new(true, "openrouter-key") } };
+        string[] apis = [Llm.Anthropic.ClaudeApi.ServerName, Llm.OpenAIPlatform.OpenAIApi.ServerName, .. Llm.Hosted.HostedProviders.All.Select(row => row.ServerName)];
+        Assert.Equal(["Claude Code", .. apis], (await rig.Session.ProbeServersAsync(settings, null, CancellationToken.None)).Select(s => s.Name));
+
+        rig.Offered = false;
+        Assert.Equal(apis, (await rig.Session.ProbeServersAsync(settings, null, CancellationToken.None)).Select(s => s.Name));
+    }
+
     [Fact]
     public async Task Session_ASavedUrlNotOffered_IsABlankOne()
     {

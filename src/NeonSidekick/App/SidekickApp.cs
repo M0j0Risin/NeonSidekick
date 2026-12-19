@@ -494,7 +494,7 @@ public sealed partial class SidekickApp
         return favorites;
     }
 
-    private PersonaFile BuildPersonaFile() => new(_settings.ProfileDirectory);
+    private PersonaFile BuildPersonaFile() => new(_settings.ProfileDirectory, _settings.ProfileName);
 
     private OperataFile BuildOperataFile() => new(_settings.ProfileDirectory);
 
@@ -4250,7 +4250,7 @@ public sealed partial class SidekickApp
     /// <summary>
     /// The chosen Docker containers' switcher for a run (2026-10-02): the session's own <see cref="Docker.DockerSession"/> over the
     /// engine pipe the settings name (the <c>/docker</c> tools keep theirs), its readiness asked through the endpoint probe with
-    /// the container's own key (its <c>LLM servers</c> entry's, or the variable's when it is the server in use, 2026-12-09). A test's own when it hands one in.
+    /// the container's own key (its <c>Saved servers</c> entry's, or the variable's when it is the server in use, 2026-12-09). A test's own when it hands one in.
     /// </summary>
     private Docker.IDockerServers BuildDockerServers() =>
         _dockerServers?.Invoke() ?? new Docker.DockerServerHost(

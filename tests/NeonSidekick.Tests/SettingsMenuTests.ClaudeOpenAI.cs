@@ -61,7 +61,7 @@ public partial class SettingsMenuTests
         // Advisors before TTS and STT (the Voice group) later still on 2026-10-10 (the user's order).
         // Chat (General until then), Sessions and Botchat first, the Client group, since later on 2026-10-10 (the user's call); Common and Http in its place since 2026-10-10
         // (the user's call: the Model tab split); LLM second since 2026-10-04 (the user's order); after OpenAI from 2026-10-03 until then.
-        Assert.Equal(["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Embedded", "Self-hosted", "Docker", "Anthropic", "OpenAI", "Gemini", "OpenRouter", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Gemini and OpenRouter after OpenAI since 2026-12-11 (the hosted-providers plan)   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Embedded before Http, renamed Self-hosted, since 2026-12-04 (the user's asks); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Automation between Advisors and Voice since 2026-10-21 (the user's ask); Toolbars after Web UI since 2026-11-21
+        Assert.Equal(["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Embedded", "Endpoints", "Docker", "Common", "Anthropic", "OpenAI", "Gemini", "OpenRouter", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Gemini and OpenRouter after OpenAI since 2026-12-11 (the hosted-providers plan)   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Embedded before Http, renamed Self-hosted, since 2026-12-04 (the user's asks); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Automation between Advisors and Voice since 2026-10-21 (the user's ask); Toolbars after Web UI since 2026-11-21
         Assert.Equal(SettingsMenu.AnthropicTabTitle, SettingsMenu.TabTitles[(int)SettingsTab.Anthropic]);
         Assert.Equal(SettingsMenu.OpenAITabTitle, SettingsMenu.TabTitles[(int)SettingsTab.OpenAI]);
         Assert.Equal(30, SettingsMenu.LabelWidthOf(SettingsMenu.TabFields[(int)SettingsTab.Anthropic]));   // "Anthropic API prompt caching" since 2026-12-12 (the /claude command rows lost their prefix); "Anthropic › /claude command › Permissions" since later on 2026-10-10 ("slash command", 39, from 2026-10-10, /claude's rows here); "Anthropic API prompt caching" (30) from 2026-10-04, "Claude API prompt caching" (27) before
@@ -74,7 +74,7 @@ public partial class SettingsMenuTests
         Assert.Equal("Model", SettingsMenu.LlmTabTitle);
         Assert.True(SettingsMenu.KeepsWholeNames(SettingsMenu.LlmTabTitle));
         Assert.Equal("ID", SettingsMenu.RowName(SettingsField.LlmModel, SettingsMenu.LlmTabTitle));   // the short form KeepsWholeNames spares: the pane draws "Model ID" (the Groups test)
-        Assert.Equal("LLM servers", SettingsMenu.RowName(SettingsField.LlmServers, SettingsMenu.SelfHostedTabTitle));
+        Assert.Equal("Saved servers", SettingsMenu.RowName(SettingsField.LlmServers, SettingsMenu.SelfHostedTabTitle));
     }
 
     [Fact]

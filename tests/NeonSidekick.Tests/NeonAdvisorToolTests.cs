@@ -103,6 +103,16 @@ public partial class NeonAdvisorToolTests
     }
 
     [Fact]
+    public async Task AnAdvisor_WithNoPersona_GoesByItsProfilesName()
+    {
+        _host.Add("dba").EnqueueText("Index it.");
+
+        await Ask(Tool(), "architect", "Which index?", "orders table");
+
+        Assert.StartsWith("You are Dba, a friendly and concise terminal sidekick.\n", Assert.Single(_host.SystemPrompts), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AnAdvisor_AnswersOnItsOwnLink_UnderItsPersonaAndRole_OverTheReadOnlyTools()
     {
         var client = _host.Add("dba", persona: "You are Dee, a careful DBA.");

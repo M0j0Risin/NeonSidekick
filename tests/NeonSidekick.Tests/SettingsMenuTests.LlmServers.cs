@@ -7,7 +7,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>Settings › Local › LLM servers</c> driven as the user drives it (2026-12-11): a server's page, its key slot (an empty line clears the key,
+/// <c>Settings › Local › Saved servers</c> driven as the user drives it (2026-12-11): a server's page, its key slot (an empty line clears the key,
 /// the user's report), and the list's scan rows.
 /// </summary>
 public partial class SettingsMenuTests
@@ -143,7 +143,7 @@ public partial class SettingsMenuTests
 
         Assert.Single(_settings.Current.LlmServers!);
         Assert.Contains(LlmServerText.ScanNothingNew(ScanScope.Local), Output, StringComparison.Ordinal);
-        Assert.Equal("LLM servers: nothing new on localhost (ports 1234, 8000, 30000, 8080, 11434, 8888)", LlmServerText.ScanNothingNew(ScanScope.Local));
+        Assert.Equal("Saved servers: nothing new on localhost (ports 1234, 8000, 30000, 8080, 11434, 8888)", LlmServerText.ScanNothingNew(ScanScope.Local));
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public partial class SettingsMenuTests
         Assert.Equal([ScanScope.Remote, ScanScope.Both], asked);
         Assert.Contains(LlmServerText.Scanning(ScanScope.Remote), Output, StringComparison.Ordinal);
         Assert.Equal(["🔍 Scan localhost", "🔍 Scan local network", "🔍 Scan both"], [LlmServerText.ScanLocalRow, LlmServerText.ScanNetworkRow, LlmServerText.ScanBothRow]);
-        Assert.Equal("LLM servers: 2 added from localhost (LM Studio, vLLM); 1 already saved", LlmServerText.ScanAdded(ScanScope.Local, ["LM Studio", "vLLM"], 1));
+        Assert.Equal("Saved servers: 2 added from localhost (LM Studio, vLLM); 1 already saved", LlmServerText.ScanAdded(ScanScope.Local, ["LM Studio", "vLLM"], 1));
         Assert.Equal("Scanning localhost and the local network for LLM servers…", LlmServerText.Scanning(ScanScope.Both));
     }
 

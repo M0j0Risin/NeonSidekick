@@ -632,7 +632,7 @@ public class ClaudeApiTests
         // 2026-09-30; /settings' own Claude tab since 2026-10-03 (the user's call), after Docker. The Claude Code server first since 2026-10-10,
         // /claude's four rows under it later that day (the user's call), the executable above the server's switch after that (both read it).
         Assert.Equal(SettingsMenu.AnthropicTabTitle, SettingsMenu.TabTitles[(int)SettingsTab.Anthropic]);
-        Assert.Equal((int)SettingsTab.Docker + 1, (int)SettingsTab.Anthropic);
+        Assert.Equal((int)SettingsTab.LocalCommon + 1, (int)SettingsTab.Anthropic);   // Local's last before it (2026-12-18; Docker until then)
         var claude = SettingsMenu.TabFields[(int)SettingsTab.Anthropic];
         Assert.Equal([SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching,   // the API first since 2026-12-12 (the user's ask)
                       SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort], claude);

@@ -532,7 +532,7 @@ public class UsageContextTests
     public void TheModelLine_ServerWords_ArePinned()
     {
         Assert.Equal("embedded", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Embedded));
-        Assert.Equal("self-hosted", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Http));
+        Assert.Equal("endpoint", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Http));
         Assert.Equal("Docker", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Docker));
         Assert.Equal("Anthropic", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Anthropic));
         Assert.Equal("OpenAI", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.OpenAI));
@@ -549,11 +549,11 @@ public class UsageContextTests
     [Fact]
     public void TheModelLine_ServerWordFor_NamesARemoteHost_AndTheDockerEngine()
     {
-        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://127.0.0.1:8080/v1"), null));
-        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://192.168.1.20:8000/v1"), null));
-        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://gpu-box:8000/v1"), null));
-        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://gpu-box.local:8000/v1"), null));
-        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("https://gpu.tail1234.ts.net/v1"), null));
+        Assert.Equal("endpoint", UsageText.ServerWordFor(new Uri("http://127.0.0.1:8080/v1"), null));
+        Assert.Equal("endpoint", UsageText.ServerWordFor(new Uri("http://192.168.1.20:8000/v1"), null));
+        Assert.Equal("endpoint", UsageText.ServerWordFor(new Uri("http://gpu-box:8000/v1"), null));
+        Assert.Equal("endpoint", UsageText.ServerWordFor(new Uri("http://gpu-box.local:8000/v1"), null));
+        Assert.Equal("endpoint", UsageText.ServerWordFor(new Uri("https://gpu.tail1234.ts.net/v1"), null));
         Assert.Equal("api.example.com", UsageText.ServerWordFor(new Uri("https://API.example.com/v1"), null));
         Assert.Equal("OpenRouter", UsageText.ServerWordFor(new Uri("https://OpenRouter.ai/api/v1"), null));   // a Frontier provider by its name (2026-12-11)
         Assert.Equal("Gemini", UsageText.ServerWordFor(new Uri("https://generativelanguage.googleapis.com/v1beta"), null));

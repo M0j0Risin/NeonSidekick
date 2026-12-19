@@ -217,7 +217,7 @@ public static class SelfHostedServers
 
     /// <summary>
     /// Whether <paramref name="url"/>, a loopback server a scan found, is a saved loopback entry under another loopback name (<c>localhost</c> saved,
-    /// the scan's <c>127.0.0.1</c> found): the same port and path (2026-12-11, one rule for the probe's merge and <c>LLM servers</c>' scan rows,
+    /// the scan's <c>127.0.0.1</c> found): the same port and path (2026-12-11, one rule for the probe's merge and <c>Saved servers</c>' scan rows,
     /// <see cref="Find(IReadOnlyList{SelfHostedServer}?, Uri?)"/> matching only the same host). False for any other.
     /// </summary>
     public static bool LoopbackTwin(IReadOnlyList<SelfHostedServer>? list, Uri url)
@@ -246,7 +246,7 @@ public static class SelfHostedServers
     /// <summary>A typed name trimmed (rule 1, silent); null for empty or spaces only (no name: the derived one shows).</summary>
     public static string? TrimName(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 
-    /// <summary>The names a self-hosted server can't take (rule 5): the built-in servers' own, and the display word "self-hosted".</summary>
+    /// <summary>The names a self-hosted server can't take (rule 5): the built-in servers' own, and the display words "endpoint" and "self-hosted".</summary>
     public static readonly IReadOnlyList<string> ReservedNames =
     [
         Anthropic.ClaudeApi.ServerName,
@@ -256,6 +256,7 @@ public static class SelfHostedServers
         Docker.DockerEndpoint.ServerName,
         EmbeddedLlm.EmbeddedEndpoint.ServerName,
         LlmServerText.SelfHostedWord,
+        LlmServerText.OldSelfHostedWord,   // 2026-12-18: a name saved by an older build never reads as the kind
     ];
 
     /// <summary>

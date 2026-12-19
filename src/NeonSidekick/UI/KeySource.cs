@@ -129,6 +129,9 @@ public sealed class KeySource : IAnsiConsoleInput
     // read the AsyncLocal s_inPhase).
     private bool _watchEscCancels;
     private bool _pressed;
+
+    // The press was made through a pane that steps aside for it (2026-12-18): its phase's end keeps it, and the pane's return waits behind it.
+    private bool _pressKept;
     private TaskCompletionSource _pressSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _phases;
 
@@ -703,8 +706,11 @@ public sealed class KeySource : IAnsiConsoleInput
     /// <see cref="CancelPress.InPhase"/> while a phase holds the keys (a pane). The press is one-shot: cleared as a watch or a phase starts and
     /// ends, so it never lands on a later wait, behind a pane or on the idle line; presses made before the watch takes one are one press, so a
     /// double tap never skips two rungs. A press made as a pane opens may be dropped. Never blocks.
+    ///
+    /// <para><paramref name="stepAside"/> (2026-12-18): asked while a phase holds the keys, to have its pane step aside for the press (the user's own
+    /// <c>/webui</c>, which comes back after it). False, or null, is <see cref="CancelPress.InPhase"/> as before.</para>
     /// </summary>
-    public CancelPress PressCancel()
+    public CancelPress PressCancel(Func<bool>? stepAside = null)
     {
         lock (_requestGate)
         {
@@ -713,14 +719,30 @@ public sealed class KeySource : IAnsiConsoleInput
                 return CancelPress.NoWatch;
             }
 
-            if (_phases > 0)
+            if (_phases > 0 && stepAside is null)
             {
                 return CancelPress.InPhase;
             }
 
             _pressed = true;
+            _pressKept = _phases > 0;
             _pressSignal.TrySetResult();
+            if (!_pressKept)
+            {
+                return CancelPress.Taken;
+            }
+        }
+
+        // Outside the gate: the pane's read ends on this call.
+        if (stepAside!())
+        {
             return CancelPress.Taken;
+        }
+
+        lock (_requestGate)
+        {
+            _pressed = _pressKept = false;
+            return CancelPress.InPhase;
         }
     }
 
@@ -735,7 +757,7 @@ public sealed class KeySource : IAnsiConsoleInput
             }
 
             bool pressed = _pressed;
-            _pressed = false;
+            _pressed = _pressKept = false;
             return pressed;
         }
     }
@@ -754,7 +776,10 @@ public sealed class KeySource : IAnsiConsoleInput
         lock (_requestGate)
         {
             _phases += delta;
-            _pressed = false;
+            if (delta > 0 || !_pressKept)
+            {
+                _pressed = _pressKept = false;
+            }
         }
     }
 
@@ -1007,8 +1032,12 @@ public sealed class KeySource : IAnsiConsoleInput
     /// kept, the draft stays. A cancel key is spent first on the row where it means something there: Ctrl+C over a selection
     /// copies it, and ESC — after <paramref name="softCancel"/> — closes an open list; the draft itself is never cleared
     /// under a reply. A bare ESC the row declines (under a watch whose cancel key is Ctrl+C alone) is type-ahead as ever.</para>
+    ///
+    /// <para><paramref name="firstPane"/> (2026-12-18) is a pane of the user's own that stepped aside and comes back: run ahead of the first key read, so a
+    /// key typed for it meanwhile (an ESC) reaches it and never the live row, where it would cancel the reply.</para>
     /// </summary>
-    public async Task<Interrupt> WatchAsync(CancellationTokenSource turnCts, CancellationToken stop, Func<ConsoleKeyInfo, bool>? accept, CancellationTokenSource? acceptCts, Func<WatchedLine, Task<bool>>? onLine = null, Func<bool>? softCancel = null, Func<InputEvent, bool>? spend = null, Func<ConsoleKeyInfo, bool>? cancel = null, Func<InputEvent.Click, string?>? onClick = null, InputLine.Editor? editor = null)
+    public async Task<Interrupt> WatchAsync(CancellationTokenSource turnCts, CancellationToken stop, Func<ConsoleKeyInfo, bool>? accept, CancellationTokenSource? acceptCts, Func<WatchedLine, Task<bool>>? onLine = null, Func<bool>? softCancel = null, Func<InputEvent, bool>? spend = null, Func<ConsoleKeyInfo, bool>? cancel = null, Func<InputEvent.Click, string?>? onClick = null, InputLine.Editor? editor = null,
+        Func<Task>? firstPane = null)
     {
         ArgumentNullException.ThrowIfNull(turnCts);
         OnWatch?.Invoke();
@@ -1024,7 +1053,7 @@ public sealed class KeySource : IAnsiConsoleInput
             outerEscCancels = _watchEscCancels;
             _watching = true;
             _watchEscCancels = cancel(s_escape);
-            _pressed = false;
+            _pressed = _pressKept = false;
         }
 
         var previous = _editor;
@@ -1034,6 +1063,14 @@ public sealed class KeySource : IAnsiConsoleInput
             Volatile.Write(ref _editor, editor);
             editor?.BeginLive();
             Mirror?.RefreshInputButtons();   // the ☺ and the ✕ come with the live row (2026-12-05)
+            if (firstPane is not null && !stop.IsCancellationRequested)
+            {
+                var first = new PaneRequest(firstPane, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), OwnPane: true);
+                if (!await ServiceAsync(RequestPhase(first), stop, first.Done).ConfigureAwait(false))
+                {
+                    return Interrupt.None;
+                }
+            }
 
             while (!stop.IsCancellationRequested)
             {
@@ -1313,7 +1350,7 @@ public sealed class KeySource : IAnsiConsoleInput
                 // watch (review #10) both stay for it, and its state comes back.
                 _watching = outerWatching;
                 _watchEscCancels = outerEscCancels;
-                _pressed = false;
+                _pressed = _pressKept = false;
                 while (!outerWatching && _requests.TryDequeue(out var request))
                 {
                     request.Done.TrySetCanceled();
@@ -1351,11 +1388,13 @@ public sealed class KeySource : IAnsiConsoleInput
     /// is restored; a phase that throws is swallowed like a hook that does. It is <em>cancelled</em>
     /// when no watcher is running or the watcher ends before reaching it: the phase never ran.
     /// A request posted while a line's hook holds the keys (a pane the user opened) runs after it.
+    /// <paramref name="ownPane"/> (2026-12-18): the phase is a pane of the user's own coming back, not a question: the command chords work in it, and
+    /// neither <see cref="PaneAsked"/> nor <see cref="PaneAskWaits"/> tells of it.
     /// </summary>
-    public Task RequestPaneAsync(Func<Task> phase)
+    public Task RequestPaneAsync(Func<Task> phase, bool ownPane = false)
     {
         ArgumentNullException.ThrowIfNull(phase);
-        var request = new PaneRequest(phase, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        var request = new PaneRequest(phase, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), ownPane);
         lock (_requestGate)
         {
             if (!_watching)
@@ -1368,10 +1407,30 @@ public sealed class KeySource : IAnsiConsoleInput
             _requestSignal.TrySetResult();
         }
 
+        if (!ownPane)
+        {
+            PaneAsked?.Invoke();
+        }
+
         return request.Done.Task;
     }
 
-    private sealed record PaneRequest(Func<Task> Phase, TaskCompletionSource Done);
+    /// <summary>A question was queued for the watcher (2026-12-18): an open pane that can step aside lets it run. On the asking task; never throws.</summary>
+    public Action? PaneAsked { get; set; }
+
+    /// <summary>Whether a question waits for the keys now: one queued before the pane that could step aside was listening.</summary>
+    public bool PaneAskWaits
+    {
+        get
+        {
+            lock (_requestGate)
+            {
+                return _requests.Any(r => !r.OwnPane);
+            }
+        }
+    }
+
+    private sealed record PaneRequest(Func<Task> Phase, TaskCompletionSource Done, bool OwnPane = false);
 
     /// <summary>
     /// <paramref name="work"/> on the live row (2026-12-07): events fed through the watch's own per-event path (<see cref="FeedAsync"/>, a declined
@@ -1411,6 +1470,13 @@ public sealed class KeySource : IAnsiConsoleInput
     {
         lock (_requestGate)
         {
+            if (_pressed && _requests.TryPeek(out var next) && next.OwnPane)
+            {
+                // The press the pane stepped aside for goes first (2026-12-18); the pane's return is served on the next pass.
+                request = null!;
+                return false;
+            }
+
             if (_requests.TryDequeue(out request!))
             {
                 return true;
@@ -1438,7 +1504,8 @@ public sealed class KeySource : IAnsiConsoleInput
     {
         // A tool's question ignores the command chords while it is open (2026-10-01, the user's call): a chord must never
         // answer it — deny a command, skip a question — by accident (ScreenPane.SuppressChords).
-        using var chords = Mirror?.SuppressChords();
+        // Not a pane of the user's own that came back (2026-12-18): its chords work as they did before it stepped aside.
+        using var chords = request.OwnPane ? null : Mirror?.SuppressChords();
         try
         {
             await request.Phase().ConfigureAwait(false);

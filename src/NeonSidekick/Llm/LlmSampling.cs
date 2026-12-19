@@ -85,7 +85,7 @@ public sealed record LlmSampling
     public const string DescribeSeparator = " · ";
 
     /// <summary>
-    /// The set fields in wire names, for the log and the <c>LLM sampling</c> row: <c>temperature 0.6 · top_k 20 · typical_p</c>
+    /// The set fields in wire names, for the log and the <c>Common › Sampling</c> row: <c>temperature 0.6 · top_k 20 · typical_p</c>
     /// — an extra field by its name alone. Empty when nothing is set.
     /// </summary>
     public string Describe()
@@ -107,7 +107,7 @@ public sealed record LlmSampling
     /// The sampling for <paramref name="modelId"/> under <paramref name="effective"/>, in the mode in force (2026-12-07,
     /// <see cref="SamplingModes.For"/>: <c>/reasoning</c> none is No thinking, the rest Thinking): field by field, the first with a value of
     /// the model's mode set, the model's Both (its entry's own fields; its key compared ignoring case), <see cref="AnyModel"/>'s mode set,
-    /// <see cref="AnyModel"/>'s Both, then the card's set for the mode (<see cref="SamplingCards.For"/>, only while <c>LLM sampling cards</c>
+    /// <see cref="AnyModel"/>'s Both, then the card's set for the mode (<see cref="SamplingCards.For"/>, only while <c>Common › Sampling cards</c>
     /// is on, and only on a local server: <paramref name="local"/>), else nothing (the server's own). The extra body merges <c>*</c> Both, <c>*</c> mode, model Both, model mode, the later
     /// winning a key. A saved value out of its field's range, or an extra key <see cref="ExtraProblem"/> refuses — only a hand-edited
     /// profile holds one — warns and is skipped (the next layer's value, or none, stands); never clamped. An off model entry is

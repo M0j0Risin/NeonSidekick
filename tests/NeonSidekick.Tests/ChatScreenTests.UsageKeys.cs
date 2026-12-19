@@ -583,7 +583,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        string crumb = SettingsMenu.Title + " › " + SettingsMenu.FieldName(SettingsField.LlmPreserveThinking);
+        string crumb = SettingsMenu.Title + " › " + SettingsMenu.QualifiedName(SettingsField.LlmPreserveThinking);
         int page = output.IndexOf(crumb, StringComparison.Ordinal);
         Assert.True(page > 0, "the setting's own page");
         Assert.DoesNotContain(SettingsMenu.SearchEmptyLine, output, StringComparison.Ordinal);
