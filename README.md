@@ -79,7 +79,7 @@ The file tools are restricted to the working directory by design, so they police
 
 - 🚫 **off** (default): no shell or script tool is offered.
 - 🔒 **ask**: you approve each command not on the allowed list.
-- 🚀 **yolo**: commands run unasked; the shell police still check for infractions if it is on.
+- 🚀 **yolo**: commands run unasked; the shell police still check for infractions when enabled.
 
 **Tier 2 - Police:** the shell police monitor for infractions with varying attention.
 
@@ -98,7 +98,7 @@ The file tools are restricted to the working directory by design, so they police
 **Tier 3 - Isolation:** isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([on a Mac](docs/MAC.md#shell-isolation)).
 
 - 🫧 **isolated**: the operating system holds the boundary, so even a command that slips past the police can't reach outside the working directory.
-- 🦋 **unisolated** (default): shell commands run normally, as your own identity and rights.
+- 🦋 **unisolated** (default): shell commands run normally, with your own identity and rights.
 
 **Network:** under isolation, the container's network can be cut off or opened as needed.
 
