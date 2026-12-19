@@ -2,13 +2,13 @@
 
 ## The prompt for Claude on the Mac
 
-Paste this into a Claude Code session in the repo on the Mac. `.aot/` is tracked: this file comes with the branch, and the results go
+Paste this into a Claude Code session in the repo on the Mac. `.aot/` is tracked: this file comes with `main`, and the results go
 back the same way (commit `.aot/` only when I say).
 
 ```
-Prove everything still open in .aot/mac_todo.md on this Mac. It is all on the shell-sandboxing branch, pushed, through 324ceb36 (main is behind it). Read CLAUDE.md, then every section of .aot/mac_todo.md, newest first.
+Prove everything still open in .aot/mac_todo.md on this Mac. It is all on main, pushed, through 93d4d756. Read CLAUDE.md, then every section of .aot/mac_todo.md, newest first.
 
-Setup: git fetch, check out shell-sandboxing at origin/shell-sandboxing, and tell me the commit you're on. Stop and tell me if 324ceb36 isn't in its history.
+Setup: git fetch, check out main at origin/main, and tell me the commit you're on. Stop and tell me if 93d4d756 isn't in its history.
 
 Before running anything, sort every open checkbox into these batches (a list in your reply, each box named by its section), then work batch by batch, never section by section:
 
@@ -24,12 +24,12 @@ Rules: write the results to .aot/mac_results.md, one line per checkbox (its sect
 ## The prompt for Claude on the PC (the pull after a Mac pass)
 
 Paste this into a Claude Code session in the repo on the PC once the Mac's work is pushed. It runs the PC's own suite over what the Mac
-changed, before the branch goes to `main`.
+changed.
 
 ```
-The Mac passes of 2026-12-18 are pushed on the shell-sandboxing branch, through 86013622 (main is behind it). Pull it and run the PC's suite over it. Read CLAUDE.md, then .aot/mac_results.md for what the Mac proved and changed.
+The Mac passes of 2026-12-18 are pushed on main, through 86013622. Pull it and run the PC's suite over it. Read CLAUDE.md, then .aot/mac_results.md for what the Mac proved and changed.
 
-Setup: git fetch, check out shell-sandboxing at origin/shell-sandboxing, and tell me the commit you're on. Stop and tell me if 86013622 isn't in its history, or if the working tree isn't clean.
+Setup: git fetch, check out main at origin/main, and tell me the commit you're on. Stop and tell me if 86013622 isn't in its history, or if the working tree isn't clean.
 
 What the Mac changed since the PC last ran the suite (36147311 and before were the last pass's):
 - d3573769: the Mac's Browser window (MacBrowserWindow, MacBrowserRules.PageTitle); its rule tests in MacBrowserTests run on every OS.
@@ -41,14 +41,14 @@ Run: .\build.ps1 -TestOnly from PowerShell (not Git Bash), all output to a file,
 
 If you start the app at all (this run doesn't need it), start it from a shell that carries my own PATH, never a launcher that passes a bare one, and check with /shell doctor that dotnet, node and npm are found before trusting a "not found". On the Mac on 2026-12-18 an iTerm2 window started with a command got launchd's bare PATH, and the doctor reported all three missing; started from a login shell they were found and ran. CLAUDE.md is local, so the PC's copy lacks the Mac's note on this.
 
-Report: the totals, coverage, the 0-warning build line, and every failure with its message. If something fails, say whether it touches the Mac's changes above, and propose a fix without committing it. Don't commit, push or merge into main: tell me it's green and I'll decide.
+Report: the totals, coverage, the 0-warning build line, and every failure with its message. If something fails, say whether it touches the Mac's changes above, and propose a fix without committing it. Don't commit or push: tell me it's green and I'll decide.
 ```
 
 Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on shell-sandboxing through 36147311; results in
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
-## The ideas batch of 2026-12-18 (on ideas-batch-2026-12-18)
+## The ideas batch of 2026-12-18 (95a32e21 and 93d4d756, on main)
 
 Built on Windows, unproven on the Mac. What differs there: the keys a terminal sends, the port's error, and the glyphs' widths.
 - [ ] Passes on the Mac (in the suite run): `KeysTests`, `VtInputParserTests`, `StarterVaultTests`, `WebUiTests.APort*` and
