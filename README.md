@@ -5,7 +5,7 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple&logoColor=white)
 
-Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, your smart home and creative projects. Voice and MIDI-device support add unique options for accessibility. 
+Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects. Voice and MIDI-device support add unique options for accessibility. 
 
 A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more.
 
@@ -20,12 +20,13 @@ For developers, modes are included for planning, building and auditing code proj
 ## Privacy first, No black box
 
 - With an embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
-- With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the conversation can also remain on your computer.
-- Frontier models all have their own policies for what they store, but every attempt is made to honor privacy within their frameworks.
+- With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the conversation can also remain on your computer or network.
+- Frontier models all have their own policies for what they store, but every attempt is made to maintain privacy within their frameworks.
 - Robust session management allows rewind, restore, export, search and purge operations.
-- `/usage` shows **everything** the model is sent: the prompt, every tool and every skill.
+- `/usage` shows **everything** the model is sent: the entire system prompt, every tool and every skill.
 - `/bench` provides benchmark tests to quickly validate model responses and reasoning levels.
 - `/private` allows unlogged sessions with deletes handled discreetly.
+- `/shell doctor` checks your shell configuration and offers solutions for common isolation problems.
 
 ## Local first, Frontier flexible, Secure
 
@@ -72,32 +73,32 @@ Connect a frontier model as your main model, an advisor or both; an advisor gets
 
 ## Shell safety
 
-The file tools are restricted to the working directory by design, so they police themselves. Every other tool has safety built in for the job it does, but the shell can do almost anything. So the shell is held by three tiers, set to fit your needs from completely locked down, to the wild west!
+The file tools are restricted to the working directory by design, so they police themselves. Every other tool has safety built in relative to the  job it does, but the shell can do almost **anything**. So the shell must be held by three tiers which you can set to fit your needs from completely locked down, to the **wild west!**
 
-**Tier one:** the outer policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
+**Tier 1 - Policy:** the outer policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
 
 - 🚫 **off** (default): no shell or script tool is offered.
 - 🔒 **ask**: you approve each command not on the allowed list.
 - 🚀 **yolo**: commands run unasked; the shell police still check for infractions if it is on.
 
-**Tier two:** the shell police monitor for infractions with varying attention.
+**Tier 2 - Police:** the shell police monitor for infractions with varying attention.
 
 - 🥷 **off**: all commands run unchecked by the police.
 - 👮 **patrol** (default): checks each command's text before it runs.
 - 🕵️ **detective**: as patrol, and watches any other programs a command starts (Windows only).
 
-**Jurisdictions:** areas the shell police may monitor for infractions, all on by default.
+**Jurisdictions:** areas the shell police may monitor for infractions when enabled, all on by default. 
 
 - 🚧 **Outside and trusted paths (required for police)**: the model can't name a path outside the working directory or the app's own files in a shell command.
 - 🤐 **Forbidden strings**: the model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
-- 📜 **Project file**: the model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) without asking.
+- 📜 **Project file**: the model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) in the working directory.
 - 🛢️ **Database commands**: the model can't use the shell to get around the database tools, which keep databases read-only unless you allow writes.
-- 🏛️ **Admin commands**: the model can't use the shell to get around the admin tools, which ask before changing services, tasks or the directory.
+- 🏛️ **Admin commands**: the model can't use the shell to get around the admin tools, which ask before making any changes.
 
-**Tier three:** isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([on a Mac](docs/MAC.md#shell-isolation)).
+**Tier 3 - Isolation:** isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([on a Mac](docs/MAC.md#shell-isolation)).
 
-- 🫧 **isolated**: the operating system holds the boundary, so even a command that slips past the police can't change anything outside the working directory.
-- 🦋 **unisolated** (default): shell commands run normally, with your own rights.
+- 🫧 **isolated**: the operating system holds the boundary, so even a command that slips past the police can't reach outside the working directory.
+- 🦋 **unisolated** (default): shell commands run normally, as your own identity and rights.
 
 **Network:** under isolation, the container's network can be cut off or opened as needed.
 
