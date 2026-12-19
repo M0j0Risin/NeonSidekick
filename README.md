@@ -5,13 +5,13 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple&logoColor=white)
 
-Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, your smart home and creative projects. 
+Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, your smart home and creative projects. Voice and MIDI-device support add unique options for accessibility. 
 
 A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more.
 
 Special tools are provided to help edit skills and commands for personalization. Automatic reflection writes and improves skills from your work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
 
-For developers, modes are included for planning, building and auditing code projects. Plan mode builds Ralph-loop-friendly plans. Gap review finds and closes gaps in plans. Then, execute plans with or without a Ralph loop. Frontier models can run the whole plan, simply advise during planning or confirm at key points. Code audit finds issues in branches or commits and feeds its findings back into Plan mode for continuous integration.
+For developers, modes are included for planning, building and auditing code projects. Plan mode builds Ralph-loop-friendly plans. Gap review finds and closes gaps in plans. Then, execute plans with or without a Ralph loop. Frontier models can run the whole plan, simply advise during planning or confirm at key points. Code audit finds issues in commits (or branches) and feeds its findings back into Plan mode for continuous integration.
 
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
