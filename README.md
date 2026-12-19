@@ -26,7 +26,6 @@ For developers, modes are included for planning, building and auditing code proj
 - `/usage` shows **everything** the model is sent: the entire system prompt, every tool and every skill.
 - `/bench` provides benchmark tests to quickly validate model responses and reasoning levels.
 - `/private` allows unlogged sessions with deletes handled discreetly.
-- `/shell doctor` checks your shell configuration and offers solutions for common isolation problems.
 
 ## Local first, Frontier flexible, Secure
 
@@ -35,8 +34,9 @@ For developers, modes are included for planning, building and auditing code proj
 - Purpose-built tools recover when a small local model fumbles a call.
 - Flexible auto-compaction for local and frontier models alike.
 - Profiles and advisors allow local and frontier models to be freely mixed for any workflow.
-- Shell policy, police and isolation modes to secure the processes and builds run by models.
 - Keys, passwords and sign-ins are saved encrypted and never put in the conversation.
+- Shell policy, police and isolation modes to secure the processes and builds run by models.
+- `/shell doctor` checks your shell configuration and offers solutions for common isolation problems.
 
 ## Embedded models
 
