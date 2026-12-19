@@ -5,9 +5,11 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple&logoColor=white)
 
-Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, your smart home and creative projects. Search the web, search databases, examine your computer's event logs, control smart home devices and generate images using ComfyUI with the model's help or with handy slash commands. A diverse set of tools and commands are included for most common tasks.  Pick and choose them easily with the dedicated `/tools`, `/commands`, `/skills` and `/usage` panes.
+Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, your smart home and creative projects. 
 
-Tools are provided to manage skills and commands to extend functionality. Automatic reflection writes and improves skills from your work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
+A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more.
+
+Special tools are provided to help edit skills and commands to personalize functionality. Automatic reflection writes and improves skills from your work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
 
 For developers, modes are included for planning, building and auditing code projects. Plan mode builds Ralph-loop-friendly plans. Gap review finds and closes gaps in the plans. Execute plans with or without a Ralph loop. Frontier advisors can review or confirm findings from a local model, or vice versa. Code audit finds issues and feeds its findings back into Plan mode.
 
