@@ -943,6 +943,8 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
     /// A load's end: the visit recorded and a saved link named at once, with the title as held (2026-12-18, the review of d3573769:
     /// recorded only in the title answer, a visit was lost when the page changed its own address, moved on, closed or never answered).
     /// Then the page's own <c>document.title</c> is asked for (finding 24), and its answer only corrects the title, for this load alone.
+    /// <para>The answer names the address the view is at as it comes (2026-12-19), not the one it was asked at: a page that moved on inside its document
+    /// (a chat's, a mail's) answers with its new title, which the old address's visit and saved link took.</para>
     /// </summary>
     public void Finished()
     {
@@ -956,7 +958,6 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         RecordVisit();
         FillLinkName();
 
-        string? at = Source;
         long load = _loads;
         string? before = _titleBefore;
         MacBrowserKit.EvaluateText(_web, MacBrowserRules.DocumentTitleScript, answer =>
@@ -966,21 +967,20 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
                 return;   // no answer (the title stays as it is), or another document since
             }
 
-            TakeTitle(MacBrowserRules.PageTitle(answer, MacBrowserKit.Title(_web), before), at);
-            FillLinkName(at);
+            TakeTitle(MacBrowserRules.PageTitle(answer, MacBrowserKit.Title(_web), before));
+            FillLinkName();
         });
     }
 
     /// <summary>
-    /// The page's title taken (blank is none): the newest visit retitled when it is <paramref name="url"/>'s page (the view's address
-    /// when none is given), and the window's title shown.
+    /// The page's title taken (blank is none): the newest visit retitled when it is the view's page, and the window's title shown.
     /// </summary>
-    private void TakeTitle(string? title, string? url = null)
+    private void TakeTitle(string? title)
     {
         _pageTitle = string.IsNullOrWhiteSpace(title) ? null : title;
         if (_errorShownFor is null && _pageTitle is not null)
         {
-            RetitleVisit(_pageTitle, url ?? Source);
+            RetitleVisit(_pageTitle, Source);
         }
 
         ShowTitle();

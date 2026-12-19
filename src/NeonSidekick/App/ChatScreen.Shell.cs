@@ -79,7 +79,24 @@ internal sealed partial class ChatScreen
             return _info.LastTab == UsageText.SessionsTabIndex;
         }
 
-        return nextCommand == command && string.Equals(nextArgs.Trim(), args.Trim(), StringComparison.OrdinalIgnoreCase);
+        return SameLine(nextCommand, nextArgs, command, args);
+    }
+
+    /// <summary>
+    /// The same command with the same words. A bare <c>/settings</c> is the same over settings a bar's double-click opened on a tab of its own (2026-12-19):
+    /// ⚙️ or Ctrl+Alt+, there closes them, where it opened them again on another tab.
+    /// </summary>
+    internal static bool SameLine(SlashCommand nextCommand, string nextArgs, SlashCommand command, string args)
+    {
+        if (nextCommand != command)
+        {
+            return false;
+        }
+
+        string next = nextArgs.Trim();
+        string current = args.Trim();
+        return string.Equals(next, current, StringComparison.OrdinalIgnoreCase)
+            || (command == SlashCommand.Settings && next.Length == 0 && current.StartsWith(SettingsBarPrefix, StringComparison.Ordinal));
     }
 
     /// <summary>

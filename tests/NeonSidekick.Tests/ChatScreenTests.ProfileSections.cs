@@ -1,4 +1,5 @@
 using NeonSidekick.App;
+using NeonSidekick.Llm;
 using NeonSidekick.Files;
 using NeonSidekick.Mcp;
 using NeonSidekick.Settings;
@@ -604,4 +605,38 @@ public sealed partial class ChatScreenTests
         Assert.Contains(ChatScreen.ProfileSkillsNothingNotice("work", pull: false), output);
         Assert.Contains(ChatScreen.ProfileSkillsNothingNewNotice(["notes"], "work", pull: true), output);
     }
+
+    /// <summary>A persona copied to another profile, or kept through a rename, goes by the new name (2026-12-19): the built-in first line alone.</summary>
+    [Fact]
+    public async Task Persona_PushedPulledAndRenamed_GoesByItsProfilesName()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        Profiles.Create(_dir, "work", PreFlipDefaults.Data());
+        MyPromptFile(PersonaFile.FileName, Assistant.DefaultPersona);
+        string Persona(string profile) => File.ReadAllText(Path.Combine(ProfileDir(profile), PersonaFile.FileName));
+        string pushed = "";
+        string renamed = "";
+        StepsWhenIdle(
+            Line("/profile push persona work"),
+            _ => PickYes(),
+            input => { pushed = Persona("work"); PushLine(input, "/profile rename work office"); },
+            input => { renamed = Persona("office"); PushLine(input, "/profile pull persona office overwrite"); },
+            _ => PickYes(),
+            Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal(Assistant.DefaultPersonaFor("work"), pushed);
+        Assert.Equal(Assistant.DefaultPersonaFor("office"), renamed);
+        Assert.Equal(Assistant.DefaultPersona, File.ReadAllText(Path.Combine(_settings.ProfileDirectory, PersonaFile.FileName)));
+    }
+
+    /// <summary>A bare /settings over the page a bar's double-click opened is that pane again, so it closes (2026-12-19); a bar's line over plain settings still lands on its page.</summary>
+    [Theory]
+    [InlineData("", "bar:perf", true)]
+    [InlineData("bar:perf", "", false)]
+    [InlineData("bar:home", "bar:perf", false)]
+    [InlineData("", "", true)]
+    public void SameLine_ABareSettingsIsTheBarsPage(string next, string current, bool same) =>
+        Assert.Equal(same, ChatScreen.SameLine(SlashCommand.Settings, next, SlashCommand.Settings, current));
 }

@@ -1508,6 +1508,11 @@ public sealed partial class WebUiTests : IDisposable
 
         public Exception? Fail { get; init; }
 
+        /// <summary>Whether something already listens on the port (2026-12-19).</summary>
+        public bool Listener { get; init; }
+
+        public bool PortHasListener(int port) => Listener;
+
         public int Port => Started?.Port ?? 0;
 
         public Task StartAsync(WebUiBinding binding, CancellationToken cancellationToken)
@@ -1606,6 +1611,73 @@ public sealed partial class WebUiTests : IDisposable
         Assert.True(notice.Error);
         Assert.Equal("Web UI: port 8765 could not be opened (Failed to bind); pick another in /settings › Client › Web UI.", notice.Text);
         Assert.Equal(WebUiPortProblem.Other, controller.Problem);
+    }
+
+    /// <summary>Asked to try again (2026-12-19, /webui's own forms), a start that failed is; one that serves, or was never asked to retry, is left alone.</summary>
+    [Fact]
+    public async Task AFailedStart_IsTriedAgainWhenAsked()
+    {
+        var made = new List<FakeHost>();
+        bool taken = true;
+        await using var controller = new WebUiController(_ =>
+        {
+            var host = new FakeHost { Fail = taken ? new IOException("Failed to bind") : null };
+            made.Add(host);
+            return host;
+        }, _session);
+        var wanted = new WebUiWanted(true, 8765, WebUiAudience.LocalAreaNetwork, "t");
+        await controller.ReconcileAsync(wanted);
+        Assert.Single(_session.TakeNotices());
+
+        await controller.ReconcileAsync(wanted, retry: true, quiet: true);
+        Assert.Equal((2, WebUiPortProblem.Other), (made.Count, controller.Problem));
+        Assert.Empty(_session.TakeNotices());
+        await controller.ReconcileAsync(wanted, retry: true);
+        Assert.Single(_session.TakeNotices());
+
+        taken = false;
+        await controller.ReconcileAsync(wanted, retry: true);
+        await controller.ReconcileAsync(wanted, retry: true);   // it serves: nothing
+        Assert.Equal(4, made.Count);
+        Assert.True(controller.Serving);
+        Assert.Equal(WebUiPortProblem.None, controller.Problem);
+    }
+
+    /// <summary>Something listening already (2026-12-19) is asked who it is before the start: another copy stops it, another program is the start's to find out.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APortSomethingListensOn_IsAskedFirst(bool copy)
+    {
+        var host = new FakeHost { Listener = true };
+        int asked = 0;
+        await using var controller = new WebUiController(_ => host, _session, _ => { asked++; return Task.FromResult(copy); });
+
+        await controller.ReconcileAsync(new WebUiWanted(true, 8765, WebUiAudience.LocalAreaNetwork, "t"));
+
+        Assert.Equal(1, asked);
+        Assert.Equal(copy, host.Started is null);
+        Assert.Equal(copy ? WebUiPortProblem.AnotherCopy : WebUiPortProblem.None, controller.Problem);
+        Assert.Equal(copy ? 1 : 0, _session.TakeNotices().Count);
+    }
+
+    /// <summary>
+    /// The case the bind alone misses (2026-12-19): one copy on localhost, one that wants every address, both of which Windows lets open the port. The second
+    /// is told before it binds, so this never listens beyond loopback.
+    /// </summary>
+    [Fact]
+    public async Task ACopyOnLocalhost_StopsOneThatWantsEveryAddress()
+    {
+        await using var first = new WebUiHost(new FakeWebUiBackend(), Path.GetTempPath());
+        await first.StartAsync(new WebUiBinding(WebUiAudience.Local, FreePort(), "t"), CancellationToken.None);
+        Assert.True(first.PortHasListener(first.Port));
+        Assert.False(first.PortHasListener(0));
+        await using var controller = new WebUiController(b => new WebUiHost(b, Path.GetTempPath()), _session);
+
+        await controller.ReconcileAsync(new WebUiWanted(true, first.Port, WebUiAudience.LocalAreaNetwork, "t"));
+
+        Assert.False(controller.Serving);
+        Assert.Equal(WebUiPortProblem.AnotherCopy, controller.Problem);
     }
 
     /// <summary>

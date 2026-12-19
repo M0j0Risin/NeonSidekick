@@ -28,6 +28,48 @@ public sealed class PersonaFile : PromptFile
     }
 
     /// <summary>
+    /// A persona's text moved from one profile to another (2026-12-19: a renamed or copied profile went on introducing itself by the old name): when its
+    /// first line is exactly the built-in identity of <paramref name="from"/>, that of <paramref name="to"/> in its place, the rest as it is; null when
+    /// there is nothing to change. A line the user wrote, a name they chose included, never matches. Pure.
+    /// </summary>
+    public static string? Renamed(string text, string from, string to)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        string old = Assistant.IdentityFor(from);
+        string now = Assistant.IdentityFor(to);
+        int end = text.IndexOfAny(['\r', '\n']);
+        return old != now && string.Equals(end < 0 ? text : text[..end], old, StringComparison.Ordinal) ? now + text[old.Length..] : null;
+    }
+
+    /// <summary>
+    /// <see cref="Renamed"/> over the <c>persona.md</c> in <paramref name="directory"/>, its encoding and line ends kept. Never throws: the move or the copy
+    /// it follows has been done, so a failure is a log line.
+    /// </summary>
+    public static void Rename(string directory, string from, string to)
+    {
+        string path = Path.Combine(directory, FileName);
+        try
+        {
+            if (!File.Exists(path) || Renamed(Files.TextFile.Decode(File.ReadAllBytes(path), out var codec), from, to) is not { } text)
+            {
+                return;
+            }
+
+            if (codec.Encode(text) is not { } bytes)
+            {
+                DiagnosticLog.Info(Category, $"{FileName} still goes by its old name: its encoding can't hold the new one.");
+                return;
+            }
+
+            Files.WorkingDirectory.WriteAtomically(path, bytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Info(Category, $"{FileName} still goes by its old name: {ex.Message}");
+        }
+    }
+
+    /// <summary>
     /// The variable that tells an Electron editor (VS Code, Obsidian, Typora, …) not to attach to
     /// its parent's console. A GUI process started by the shell has no stdout of its own, so
     /// Electron calls <c>AttachConsole(ATTACH_PARENT_PROCESS)</c> at startup and logs into ours for

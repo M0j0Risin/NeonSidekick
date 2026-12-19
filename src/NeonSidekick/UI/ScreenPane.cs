@@ -731,6 +731,20 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// </summary>
     public bool Dismissed { get; private set; }
 
+    /// <summary>
+    /// Whether a command chord raised <see cref="Dismissed"/> (2026-12-19): a pane opened over another then closes both, so the chord runs at once
+    /// (<see cref="RestoreOverlay"/>), where a dismissing double-click closes the nested pane alone. Its own flag, since <see cref="_dismissChord"/>
+    /// outlives the pane it was pressed in, and a later double-click off an approval's details would deny the approval too.
+    /// </summary>
+    public bool DismissedByChord { get; private set; }
+
+    /// <summary>Under the lock: <see cref="Dismissed"/> raised, by a chord or not, or (neither) cleared.</summary>
+    private void SetDismissed(bool dismissed, bool byChord = false)
+    {
+        Dismissed = dismissed;
+        DismissedByChord = dismissed && byChord;
+    }
+
     /// <summary>Raises <see cref="Dismissed"/>; nothing without an overlay to dismiss.</summary>
     public void Dismiss()
     {
@@ -743,7 +757,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         {
             if (_overlay is not null)
             {
-                Dismissed = true;
+                SetDismissed(true);
             }
         }
     }
@@ -767,7 +781,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         {
             if (_overlay is not null)
             {
-                Dismissed = true;
+                SetDismissed(true);
                 _dismissHit = hit;
             }
         }
@@ -873,7 +887,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 return true;
             }
 
-            Dismissed = true;
+            SetDismissed(true, byChord: true);
             _dismissChord = line;
             return false;
         }
@@ -4758,7 +4772,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         lock (_gate)
         {
-            Dismissed = false;
+            SetDismissed(false);
             if (_visitHolds > 0)
             {
                 // A held visit (2026-11-29, the user's ask): the height, the Hints bar's row and the drawn rows stay for the pane
@@ -4861,7 +4875,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// mark held (the user's pick: a taller details pane gives the height back, the opener's title on its own row again),
     /// unless the window's height changed meanwhile, when the page sets it afresh. A dismissing double-click is cleared as
     /// <see cref="CloseOverlay"/> clears it, so it closes the nested pane alone — never answering the pane under it (the
-    /// approval's ESC is Deny). The Hints bar's row and the dismissing click's place are left as they are. Disabled: nothing.
+    /// approval's ESC is Deny); a chord's dismissal stands (2026-12-19), so the pane under it closes too and the chord runs. The Hints bar's row and the dismissing click's place are left as they are. Disabled: nothing.
     /// </summary>
     public void RestoreOverlay(OverlayMark mark)
     {
@@ -4878,7 +4892,11 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         lock (_gate)
         {
-            Dismissed = false;
+            if (!DismissedByChord)
+            {
+                SetDismissed(false);
+            }
+
             _overlay = (Overlay)mark.Shown!;
             HideHoverLocked();
             bool same = mark.Height == Height;
@@ -5426,7 +5444,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                     _drawnOverlay = false;
                     _drawnInput = false;
                     _drawnClose = false;
-                    Dismissed = false;
+                    SetDismissed(false);
                     _dismissHit = null;
                     _dismissChord = null;
                 }

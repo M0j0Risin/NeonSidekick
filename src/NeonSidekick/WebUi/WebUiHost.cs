@@ -30,6 +30,13 @@ public interface IWebUiHost : IAsyncDisposable
     /// <summary>The port it listens on once started (the real one when the binding asked for 0).</summary>
     int Port { get; }
 
+    /// <summary>
+    /// Whether something on this machine already listens on <paramref name="port"/>, at any address (2026-12-19): asked before a start, since one copy on
+    /// <c>localhost</c> and one on every address both open the port, and the browser then reaches whichever the system picks. A host that can't tell
+    /// (a test's) says no, and the start finds out.
+    /// </summary>
+    bool PortHasListener(int port) => false;
+
     /// <summary>Starts serving; throws <see cref="IOException"/> or <see cref="SocketException"/> when the port cannot be bound.</summary>
     Task StartAsync(WebUiBinding binding, CancellationToken cancellationToken);
 
@@ -129,6 +136,20 @@ public sealed class WebUiHost : IWebUiHost
     private WebApplication? _app;
     private WebUiBinding? _binding;
     private CancellationTokenSource _stopping = new();
+
+    /// <inheritdoc/>
+    public bool PortHasListener(int port)
+    {
+        try
+        {
+            return port > 0 && System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == port);
+        }
+        catch (Exception e) when (e is System.Net.NetworkInformation.NetworkInformationException or PlatformNotSupportedException or IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Debug(Category, "Web UI: the listening ports could not be read: " + e.Message);
+            return false;
+        }
+    }
 
     /// <param name="backend">The app's side of every request.</param>
     /// <param name="contentRoot">An existing folder the host may call its content root (the app's home); nothing is read from it.</param>

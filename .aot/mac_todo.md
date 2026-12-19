@@ -48,6 +48,17 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
+## The review fixes of 2026-12-19 (on main)
+
+Built on Windows, unproven on the Mac: the port check reads the system's listener list, and the Browser window's title changes are the Mac's alone.
+- [ ] Passes on the Mac (in the suite run): `WebUiTests.ACopyOnLocalhost_*`, `APortSomethingListensOn_*`, `AFailedStart_*`, `MacBrowserTests`,
+  `BrowserHistoryTests` and `StarterVaultTests`.
+- [ ] Two copies on one port, one with *Reach* `local` and one `lan`, started in either order: the second says another NeonSidekick is already serving
+  it. Close the first, then `/webui on` in the second: it serves, with no restart and no port change.
+- [ ] Browser window: a page that changes its own address and title as it loads (a script's `history.pushState`, then `document.title`), its first
+  address saved as a link with no name: the link and the history keep the first address without the new page's title.
+- [ ] Browser window: a titled page reloaded and closed at once still has its title in the history menu.
+
 ## The ideas batch of 2026-12-18 (95a32e21 and 93d4d756, on main)
 
 Built on Windows, unproven on the Mac. What differs there: the keys a terminal sends, the port's error, and the glyphs' widths.

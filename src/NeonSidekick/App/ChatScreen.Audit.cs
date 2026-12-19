@@ -112,12 +112,14 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false))
+        // /loop end and /loop kill reach the load and the listing too (2026-12-19), until pass 1 begins.
+        using var start = BeginLoopStart();
+        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false) || LoopStartEnded(start))
         {
             return false;
         }
 
-        if (await ResolveAuditScopeAsync(parsed.Scope!, cancellationToken).ConfigureAwait(false) is not { } scope)
+        if (await ResolveAuditScopeAsync(parsed.Scope!, cancellationToken).ConfigureAwait(false) is not { } scope || LoopStartEnded(start))
         {
             return false;
         }
@@ -174,7 +176,9 @@ internal sealed partial class ChatScreen
             _transcript.Notice(commits);
         }
         DiagnosticLog.Info(AppCategory, $"code audit: started {path}, {scope.Files.Count} files, focus {AuditFocus.Label(focus)}, reviewer {PlanText.ReviewerWord(reviewer)}");
-        return await SendPassAsync(BeginAuditPass(loop), images, cancellationToken).ConfigureAwait(false);
+        string pass1 = BeginAuditPass(loop);
+        CloseLoopStart();
+        return await SendPassAsync(pass1, images, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The scope resolved off the screen's thread under a spinner and the watch; null (said) when it was refused or stopped.</summary>
@@ -244,7 +248,8 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false))
+        using var start = BeginLoopStart();   // 2026-12-19, as StartAuditAsync's
+        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false) || LoopStartEnded(start))
         {
             return false;
         }
@@ -267,7 +272,7 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        if (await ResolveAuditScopeAsync(request!, cancellationToken).ConfigureAwait(false) is not { } scope)
+        if (await ResolveAuditScopeAsync(request!, cancellationToken).ConfigureAwait(false) is not { } scope || LoopStartEnded(start))
         {
             return false;
         }
@@ -333,7 +338,9 @@ internal sealed partial class ChatScreen
         }
 
         DiagnosticLog.Info(AppCategory, $"code audit: resumed {path}, {scope.Files.Count} files, reviewer {PlanText.ReviewerWord(who)}");
-        return await SendPassAsync(BeginAuditPass(loop), images, cancellationToken).ConfigureAwait(false);
+        string pass1 = BeginAuditPass(loop);
+        CloseLoopStart();
+        return await SendPassAsync(pass1, images, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary><c>/code audit open [name]</c>: the reports' list, or one report's text, as lines (the info pane; a card on the page).</summary>
@@ -497,6 +504,7 @@ internal sealed partial class ChatScreen
             _passMessage = message;
             _nextPass = null;
             _retryPass = false;
+            _sendStopped = false;
             var loop = _audit.Running;
             // An audit's views as the turn is sent (2026-11-17): a turn dropped for a retry forgets what it read.
             _passViewedMark = loop is not null ? _audit.ViewedMark() : null;
@@ -507,21 +515,31 @@ internal sealed partial class ChatScreen
             long gapJudged = _gapJudged;
             bool exit = await RunMessageAsync(message, images, cancellationToken).ConfigureAwait(false);
             bool closing = cancellationToken.IsCancellationRequested;
+            // Stopped by the user before it was sent (2026-12-19: /loop kill in the compaction ahead of it, Esc in its reload): no failure to report.
+            bool stoppedByUser = _sendStopped;
             if (loop is not null && ReferenceEquals(_audit.Running, loop) && loop.Pass == pass && _auditJudged == judged)
             {
-                _transcript.Notice(AuditText.PassNotSentNotice(_audit.Name));
+                if (!stoppedByUser)
+                {
+                    _transcript.Notice(AuditText.PassNotSentNotice(_audit.Name));
+                }
+
                 loop.Next(false, false, null, PlanMeter());
-                EndAudit(loop, PlanGapStop.Stopped, passFailed: !closing);   // nobody stopped it: the stop tone rings (2026-10-21)
+                EndAudit(loop, PlanGapStop.Stopped, passFailed: !closing && !stoppedByUser);   // nobody stopped it: the stop tone rings (2026-10-21)
             }
 
             if (gap is not null && ReferenceEquals(_plan.Closing, gap) && gap.Pass == gapPass && _gapJudged == gapJudged)
             {
-                _transcript.Notice(PlanText.GapPassNotSentNotice);
+                if (!stoppedByUser)
+                {
+                    _transcript.Notice(PlanText.GapPassNotSentNotice);
+                }
+
                 string? path = _plan.Path;
                 string? body = path is null ? null : ReadPlanBody(path);
                 gap.Next(false, false, body, PlanMeter());
                 _plan.StopClosing();
-                EndGapReview(gap, PlanGapStop.Stopped, path, body, failed: !closing);
+                EndGapReview(gap, PlanGapStop.Stopped, path, body, failed: !closing && !stoppedByUser);
             }
 
             if (!exit && _retryPass)
@@ -561,6 +579,12 @@ internal sealed partial class ChatScreen
             images = [];
         }
     }
+
+    /// <summary>
+    /// The user stopped the message being sent before its turn (2026-12-19): a load canceled, or the compaction ahead of it by <c>/loop kill</c>. Not
+    /// <see cref="_lastTurnCancelled"/>, which a pass whose reload failed sets too. Cleared as each pass is sent, read if it never reached a turn.
+    /// </summary>
+    private bool _sendStopped;
 
     /// <summary>A pass's turn handed back a retry (2026-11-17): <see cref="SendPassAsync"/> sends its message again; cleared as each turn is sent.</summary>
     private bool _retryPass;
@@ -655,7 +679,7 @@ internal sealed partial class ChatScreen
         _auditBaseline = LinesNow();
         // 🔎's double-click asked afresh each run (2026-11-23).
         var old = _auditEnd;
-        _auditEnd = new PassEnd();
+        _auditEnd = AdoptLoopStart();
         old?.Dispose();
     }
 
@@ -690,7 +714,7 @@ internal sealed partial class ChatScreen
     /// plan: the review read only an automatic queue's count, so a held line or the page's never paused it).
     /// </summary>
     /// <remarks>Or <c>/loop kill</c> landed between its turns (2026-12-18, <see cref="_gapKilled"/>).</remarks>
-    private bool GapUserSpoke() => LinesNow() != _gapBaseline || _gapKilled;
+    private bool GapUserSpoke() => LinesNow() != _gapBaseline || (_gapKilled is { } killed && ReferenceEquals(killed, _plan.Closing));
 
     /// <summary>The line's pictures, less those the model cannot see (said): a picture it cannot see would stop the pass before it began.</summary>
     private IReadOnlyList<ImageAttachment> AuditPictures(IReadOnlyList<ImageAttachment> images)

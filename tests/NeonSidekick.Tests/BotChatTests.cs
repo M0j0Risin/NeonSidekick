@@ -282,9 +282,12 @@ public class BotChatTests
 
         Assert.Equal("Talk like a sailor.\nKeep it short.", BotChat.BotPersona(seeded));
         Assert.Equal("You are Ada, a pirate.", BotChat.BotPersona("You are Ada, a pirate."));
-        // Under any profile's name (2026-12-18), but a line of the user's own stays.
-        Assert.Equal(BotChat.BotPersona(null), BotChat.BotPersona(Assistant.DefaultPersonaFor("zack")));
-        Assert.Equal("Talk.", BotChat.BotPersona("You are Mary-ann" + Assistant.IdentityTail + "\r\n\r\nTalk."));
+        // Under the bot's own profile's name too (2026-12-18), and no other (2026-12-19): a name the user chose, or any line of their own, stays.
+        Assert.Equal(BotChat.BotPersona(null), BotChat.BotPersona(Assistant.DefaultPersonaFor("zack"), "zack"));
+        Assert.Equal("Talk.", BotChat.BotPersona("You are Mary-ann" + Assistant.IdentityTail + "\r\n\r\nTalk.", "mary-ann"));
+        string chosen = "You are Jarvis" + Assistant.IdentityTail + "\n\nTalk.";
+        Assert.Equal(chosen, BotChat.BotPersona(chosen, "zack"));
+        Assert.StartsWith(chosen, BotChat.SystemPrompt(chosen, "zack", ["ada"], "", speechOutput: false, voiceDirective: null, markdown: false), StringComparison.Ordinal);
         string own = "You are Bob, the grumpy" + Assistant.IdentityTail;
         Assert.Equal(own, BotChat.BotPersona(own));
         Assert.Equal(BotChat.BotPersona(null), BotChat.BotPersona(Assistant.DefaultIdentity));

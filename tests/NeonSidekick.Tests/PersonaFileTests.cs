@@ -364,4 +364,34 @@ public class PersonaFileTests : IDisposable
         stop = () => DiagnosticLog.Emitted -= capture;
         return warnings;
     }
+
+    /// <summary>The built-in first line follows the file to another profile's name (2026-12-19); every other byte, and every other line, stays.</summary>
+    [Fact]
+    public void Renamed_SwapsTheBuiltInIdentityAlone()
+    {
+        string zack = Assistant.IdentityFor("zack");
+        Assert.Equal("You are Zack" + Assistant.IdentityTail, zack);
+
+        Assert.Equal(Assistant.IdentityFor("bob") + "\r\n\r\nTalk.\n", PersonaFile.Renamed(zack + "\r\n\r\nTalk.\n", "zack", "bob"));
+        Assert.Equal(Assistant.DefaultIdentity, PersonaFile.Renamed(zack, "Zack", "neon"));
+        Assert.Null(PersonaFile.Renamed(zack, "ada", "bob"));                                    // another profile's
+        Assert.Null(PersonaFile.Renamed("You are Jarvis" + Assistant.IdentityTail, "zack", "bob"));   // the user's name for it
+        Assert.Null(PersonaFile.Renamed(zack + " Also a poet.", "zack", "bob"));
+        Assert.Null(PersonaFile.Renamed("\n" + zack, "zack", "bob"));
+        Assert.Null(PersonaFile.Renamed(zack, "zack", "Zack"));                                  // the same name
+    }
+
+    [Fact]
+    public void Rename_KeepsTheEncoding_AndLeavesAMissingFileAlone()
+    {
+        PersonaFile.Rename(_dir, "zack", "bob");
+        Assert.False(File.Exists(FilePath));
+
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, Assistant.DefaultPersonaFor("zack").ReplaceLineEndings("\r\n"), System.Text.Encoding.Unicode);
+        PersonaFile.Rename(_dir, "zack", "bob");
+
+        Assert.Equal([0xFF, 0xFE], File.ReadAllBytes(FilePath)[..2]);
+        Assert.Equal(Assistant.DefaultPersonaFor("bob").ReplaceLineEndings("\r\n"), File.ReadAllText(FilePath));
+    }
 }

@@ -250,7 +250,7 @@ public static partial class BotChat
     /// persona goes through <see cref="BotPersona"/> first (2026-10-13), so a bot on the default persona is not "Neon". Pure.
     /// </summary>
     public static string SystemPrompt(string? persona, string speaker, IReadOnlyList<string> others, string topic, bool speechOutput, string? voiceDirective, bool markdown, string? pronouns = null, bool images = false, IReadOnlyList<Skills.Skill>? skills = null, bool camera = false, TurnRules? tools = null, IReadOnlyList<string>? memories = null, bool memorySave = true, IReadOnlyList<string>? recent = null) =>
-        Assistant.BotSystemPrompt(speechOutput, BotPersona(persona), voiceDirective, markdown, tools, memories, memorySave)
+        Assistant.BotSystemPrompt(speechOutput, BotPersona(persona, speaker), voiceDirective, markdown, tools, memories, memorySave)
         + (skills is { Count: > 0 } ? "\n\n" + Skills.SkillsPrompt.LoadOnlySection(skills) : "")
         + "\n\n" + Rules(speaker, others, topic, pronouns, images, camera, memory: memories is not null)
         + (recent is { Count: > 0 } ? "\n\n" + RecentSection(recent) : "");
@@ -258,27 +258,21 @@ public static partial class BotChat
     /// <summary>
     /// A bot's persona without the default identity line (2026-10-13, the user's call: a bot on the default persona was told
     /// "You are Neon" and then <see cref="Rules"/>' "You are ada", two identities). Blank is <see cref="Assistant.DefaultPersona"/>;
-    /// a persona opening with <see cref="Assistant.DefaultIdentity"/>, under any profile's name (2026-12-18: <see cref="Assistant.DefaultPersonaFor"/>),
+    /// a persona opening with <see cref="Assistant.DefaultIdentity"/>, or the same line under <paramref name="speaker"/>'s own name
+    /// (<see cref="Assistant.IdentityFor"/>; any name at all until 2026-12-19, which took a name the user had chosen),
     /// on a line of its own (the default, or a <c>persona.md</c> seeded from it by <c>/usage persona</c>) loses that line and the blank lines after it, and one that is nothing else is the
     /// default less its first line. Any other persona is untouched. The text arrives LF-folded and trimmed (<see cref="PromptFile.Read"/>). Pure.
     /// </summary>
-    public static string BotPersona(string? persona)
+    public static string BotPersona(string? persona, string? speaker = null)
     {
         string text = string.IsNullOrWhiteSpace(persona) ? Assistant.DefaultPersona : persona.Trim();
         int end = text.IndexOfAny(['\r', '\n']);
         string first = end < 0 ? text : text[..end];
-        if (!IsDefaultIdentity(first))
+        if (first != Assistant.DefaultIdentity && first != Assistant.IdentityFor(speaker))
             return text;
         string rest = text[first.Length..].TrimStart('\r', '\n');
         return rest.Length > 0 ? rest : Assistant.DefaultPersona[Assistant.DefaultIdentity.Length..].TrimStart('\n');
     }
-
-    /// <summary>Whether a line is the default persona's identity sentence, whichever profile it names: one word for the name, so a line of the user's own stays.</summary>
-    private static bool IsDefaultIdentity(string line) =>
-        line.Length > Assistant.IdentityOpening.Length + Assistant.IdentityTail.Length
-        && line.StartsWith(Assistant.IdentityOpening, StringComparison.Ordinal)
-        && line.EndsWith(Assistant.IdentityTail, StringComparison.Ordinal)
-        && line[Assistant.IdentityOpening.Length..^Assistant.IdentityTail.Length].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>
     /// The main chat's last messages in a bot's system prompt (2026-10-10, <c>Botchat recent context</c>): what the user and their assistant

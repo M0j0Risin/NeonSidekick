@@ -270,4 +270,9 @@ public sealed class PrivateDeletesTests : IDisposable
         Assert.StartsWith("d / v / n = pick", PrivateText.DeleteHint(PrivateDeleteKeeper.VaultTrash), StringComparison.Ordinal);
         Assert.Contains(FileText.RecycleBinName, PrivateText.DeletesForGoodNote, StringComparison.Ordinal);
     }
+
+    /// <summary>The warning says when a change counts (2026-12-19): the mode is fixed as a conversation goes private.</summary>
+    [Fact]
+    public void TheWarning_SaysAChangeIsTheNextConversations() =>
+        Assert.Contains("from the next private conversation on", PrivateText.DeletesForGoodNote, StringComparison.Ordinal);
 }

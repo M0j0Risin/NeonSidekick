@@ -66,7 +66,8 @@ public static class BrowserHistory
 
     /// <summary>
     /// <paramref name="list"/> with a visit to <paramref name="url"/> on top: the same page (by <see cref="Key"/>) moved up with the new
-    /// address and title, a new one added, the oldest past <see cref="Cap"/> dropped. Anything but a web address leaves the list as it is.
+    /// address and title, a new one added, the oldest past <see cref="Cap"/> dropped. Anything but a web address leaves the list as it is. A visit with no
+    /// title yet keeps the page's last one (2026-12-19): the title often comes after the visit, and a page closed first lost its name.
     /// </summary>
     public static IReadOnlyList<BrowserHistoryEntry> Record(IReadOnlyList<BrowserHistoryEntry> list, string? url, string? title, DateTimeOffset at)
     {
@@ -77,7 +78,13 @@ public static class BrowserHistory
         }
 
         string key = Key(url!);
-        var entry = new BrowserHistoryEntry(url!, (title ?? "").Trim(), at);
+        string name = (title ?? "").Trim();
+        if (name.Length == 0)
+        {
+            name = list.FirstOrDefault(e => string.Equals(Key(e.Url), key, StringComparison.Ordinal))?.Title ?? "";
+        }
+
+        var entry = new BrowserHistoryEntry(url!, name, at);
         return [entry, .. list.Where(e => !string.Equals(Key(e.Url), key, StringComparison.Ordinal)).Take(Cap - 1)];
     }
 

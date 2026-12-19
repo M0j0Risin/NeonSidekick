@@ -88,7 +88,10 @@ public sealed class WebUiController : IAsyncDisposable
     public WebUiAudience Audience => _settled.Audience;
 
     /// <summary>Moves to <paramref name="wanted"/>: a stop, a start, a restart, or nothing.</summary>
-    public async Task ReconcileAsync(WebUiWanted wanted)
+    /// <param name="retry">Start again when the last start failed for this same state (2026-12-19, <c>/webui</c>: the port may be free now); off for the idle
+    /// line's backstop, which asks at every loop.</param>
+    /// <param name="quiet">A start that fails queues no notice: the caller shows why itself.</param>
+    public async Task ReconcileAsync(WebUiWanted wanted, bool retry = false, bool quiet = false)
     {
         ArgumentNullException.ThrowIfNull(wanted);
         if (_factory is null)
@@ -99,7 +102,7 @@ public sealed class WebUiController : IAsyncDisposable
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_disposed || wanted == _settled)
+            if (_disposed || (wanted == _settled && !(retry && wanted.On && _host is null && _problem != WebUiPortProblem.None)))
             {
                 return;
             }
@@ -122,6 +125,18 @@ public sealed class WebUiController : IAsyncDisposable
             }
 
             var host = _factory(_session);
+            bool? anotherCopy = null;
+            if (host.PortHasListener(wanted.Port))
+            {
+                // Asked first (2026-12-19): beside a copy that serves localhost alone, every address still binds, and the other way round.
+                anotherCopy = await _anotherCopy(wanted.Port).ConfigureAwait(false);
+                if (anotherCopy == true)
+                {
+                    await FailedAsync(WebUiPortProblem.AnotherCopy, "another copy answers on it").ConfigureAwait(false);
+                    return;
+                }
+            }
+
             try
             {
                 await host.StartAsync(new WebUiBinding(wanted.Audience, wanted.Port, wanted.Token), CancellationToken.None).ConfigureAwait(false);
@@ -129,16 +144,12 @@ public sealed class WebUiController : IAsyncDisposable
             catch (Exception e) when (e is IOException or SocketException or InvalidOperationException)
             {
                 var problem = WebUiPortCheck.KindOf(e);
-                if (problem == WebUiPortProblem.InUse && await _anotherCopy(wanted.Port).ConfigureAwait(false))
+                if (problem == WebUiPortProblem.InUse && (anotherCopy ?? await _anotherCopy(wanted.Port).ConfigureAwait(false)))
                 {
                     problem = WebUiPortProblem.AnotherCopy;
                 }
 
-                // Info, not a warning (2026-12-18): the screen prints warnings, and the notice says it already; the log keeps the whole reason.
-                DiagnosticLog.Info(Category, "Web UI: port " + wanted.Port + " could not be opened (" + problem + "): " + e.Message);
-                _problem = problem;
-                _session.Notice(WebUiText.PortFailed(wanted.Port, problem, e.Message, OperatingSystem.IsWindows()), error: problem != WebUiPortProblem.AnotherCopy);
-                await StopQuietlyAsync(host).ConfigureAwait(false);
+                await FailedAsync(problem, e.Message).ConfigureAwait(false);
                 return;
             }
 
@@ -147,6 +158,19 @@ public sealed class WebUiController : IAsyncDisposable
             // every start); the log keeps the address, and /webui shows it with the sign-in link.
             string address = wanted.Audience == WebUiAudience.Local ? "localhost" : PrivateAddresses().FirstOrDefault()?.Host ?? "localhost";
             DiagnosticLog.Info(Category, "Web UI serving " + wanted + " at " + WebUiAuth.Address(address, host.Port) + ".");
+
+            async Task FailedAsync(WebUiPortProblem problem, string reason)
+            {
+                // Info, not a warning (2026-12-18): the screen prints warnings, and the notice says it already; the log keeps the whole reason.
+                DiagnosticLog.Info(Category, "Web UI: port " + wanted.Port + " could not be opened (" + problem + "): " + reason);
+                _problem = problem;
+                if (!quiet)
+                {
+                    _session.Notice(WebUiText.PortFailed(wanted.Port, problem, reason, OperatingSystem.IsWindows()), error: problem != WebUiPortProblem.AnotherCopy);
+                }
+
+                await StopQuietlyAsync(host).ConfigureAwait(false);
+            }
         }
         finally
         {

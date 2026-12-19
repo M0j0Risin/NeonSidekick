@@ -1051,6 +1051,11 @@ public sealed class InfoPane
             Show(label, tabs, active);
             while (true)
             {
+                if (_pane.DismissedByChord)
+                {
+                    return;   // pressed in a pane opened over this one (2026-12-19): this one closes too, and the chord runs
+                }
+
                 // A command chord (2026-10-01, the user's ask: as everywhere else) is done in place, or the pane backs out as
                 // on ESC and the screen runs it (KeySource.ReadPaneInputAsync).
                 var input = await _keys.ReadPaneInputAsync(_pane, live?.Token ?? cancellationToken).ConfigureAwait(false);

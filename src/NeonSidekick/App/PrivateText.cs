@@ -124,9 +124,10 @@ public static class PrivateText
 
     /// <summary>
     /// Under <see cref="StartNotice"/> when <c>Private deletes</c> is <c>delete</c> (2026-12-03; with the way to the setting 2026-12-18): the model's deletes skip
-    /// the bin. Pinned.
+    /// the bin. The setting is read as a conversation goes private, so a change is the next one's (said since 2026-12-19). Pinned.
     /// </summary>
-    public static string DeletesForGoodNote => "⚠️ Deletes skip the " + Files.FileText.RecycleBinName + ". Change it in /settings › Client › Sessions › Private deletes.";
+    public static string DeletesForGoodNote => "⚠️ Deletes skip the " + Files.FileText.RecycleBinName
+        + ". To change it from the next private conversation on: /settings › Client › Sessions › Private deletes.";
 
     /// <summary>The delete card's question (2026-12-03, <c>Private deletes</c> <c>ask</c>). Pinned.</summary>
     public static string DeleteQuestion(string name) => $"Delete {name}?";

@@ -131,7 +131,7 @@ internal sealed partial class ChatScreen
         bool cancelled;
         try
         {
-            (generation, cancelled) = await UnderWatchAsync(ComfyText.GeneratingLabelFor(request.ImageCount), token => _comfy.GenerateAsync(request, token), cancellationToken).ConfigureAwait(false);
+            (generation, cancelled) = await UnderWatchAsync(ComfyText.GeneratingLabelFor(request.ImageCount), token => _comfy.GenerateAsync(request, token), cancellationToken, webUiBack: true).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -248,14 +248,15 @@ internal sealed partial class ChatScreen
     /// — a pane opens, a message is queued for after the loop, a quick command runs at the wait's end, a cancelling one
     /// (<c>/clear</c>, <c>/new</c>) stops the loop and then runs. ESC, Ctrl+C and Ctrl+Alt+X stop it. True when it was cancelled
     /// that way, not by <paramref name="cancellationToken"/>. ⟳'s double-click (<paramref name="ended"/>, 2026-11-23) ends the wait too, and
-    /// answers false: the loop says its own ended notice.
+    /// answers false: the loop says its own ended notice. <paramref name="webUiBack"/> (2026-12-19): a <c>/webui</c> pane that stepped aside is back for the
+    /// wait, for a delay the user named; not in the unnamed moment between two passes, where it would only flash.
     /// </summary>
-    private async Task<bool> LoopWaitAsync(TimeSpan wait, PassEnd? ended, CancellationToken cancellationToken)
+    private async Task<bool> LoopWaitAsync(TimeSpan wait, PassEnd? ended, CancellationToken cancellationToken, bool webUiBack = false)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stop = new CancellationTokenSource();
         using var killScope = BeginKillScope(cts);
-        var watcher = StartReplyWatch(cts, stop.Token, cancellationToken);
+        var watcher = StartReplyWatch(cts, stop.Token, cancellationToken, webUiBack: webUiBack);
         try
         {
             await DelayOrEndedAsync(wait, ended, cts.Token).ConfigureAwait(false);

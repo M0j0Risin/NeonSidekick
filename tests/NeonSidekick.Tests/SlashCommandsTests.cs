@@ -160,7 +160,7 @@ public class SlashCommandsTests
         Assert.Equal((SlashCommand.ProjectInit, ""), SlashCommands.Parse("/code init"));
         Assert.Equal((SlashCommand.VaultInit, ""), SlashCommands.Parse("/vault Init"));   // 2026-12-18
         Assert.Equal((SlashCommand.Vault, "./init"), SlashCommands.Parse("/vault ./init"));   // a folder so named
-        Assert.Equal(SlashCommand.Overloaded, SlashCommands.Parse("/vault init now").Command);
+        Assert.Equal((SlashCommand.Vault, "Init ideas"), SlashCommands.Parse("/vault Init ideas"));   // the word alone since 2026-12-19: a folder's name may start with it
         Assert.Equal((SlashCommand.ProjectInit, "tests build"), SlashCommands.Parse("/code Init tests build"));
         Assert.Equal((SlashCommand.Code, "./init"), SlashCommands.Parse("/code ./init"));
         Assert.Equal((SlashCommand.Code, "initial"), SlashCommands.Parse("/code initial"));

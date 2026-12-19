@@ -150,4 +150,26 @@ public partial class KeySourceTests
         Assert.Equal(1, asked);
         Assert.False(turn.IsCancellationRequested);
     }
+
+    /// <summary>A second tap while the first one's pane is still closing (2026-12-19): the same press, where it took the first back and neither did anything.</summary>
+    [Fact]
+    public async Task PressCancel_AgainWhileThePaneIsStillClosing_IsTheSamePress()
+    {
+        var keys = new KeySource(new ScriptedInput(), FastPoll);
+        int presses = 0;
+        var aside = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var turn = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        var watch = keys.WatchAsync(turn, stop.Token, null, null, softCancel: () => { Interlocked.Increment(ref presses); return true; }, firstPane: () => aside.Task);
+        await WaitUntilAsync(() => !keys.PendingLine.IsCompleted);
+
+        Assert.Equal(CancelPress.Taken, keys.PressCancel(() => true));    // told to step aside, not closed yet
+        Assert.Equal(CancelPress.Taken, keys.PressCancel(() => false));   // nothing left to step aside
+        aside.SetResult();
+        await WaitUntilAsync(() => Volatile.Read(ref presses) == 1);
+        stop.Cancel();
+
+        Assert.Equal(Interrupt.None, await watch);
+        Assert.Equal(1, presses);
+    }
 }

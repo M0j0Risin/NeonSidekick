@@ -689,7 +689,7 @@ Reflection, installing and trust are on [`/skills`](#skills-settings-skills).
 | Timer tools | Offers `start_timer`, `stop_timer` and `list_timers`. Off, the prompt drops the timer sentence; `/timer` and running timers keep working. `/tools timers` opens its on/off page. | off |
 | Timer tone | What a timer rings at each repeat until silenced or stopped, mid-reply too: `silent`, `chime`, `bell`, `beep` or `alarm`. For `/timer`'s and the model's timers, even with *Timer tools* off; never a stopwatch or on the Web UI. The picker plays each. | silent |
 | Command priority | How a timer's prompt (`/timer … -- <prompt>`) goes when it ends. `queue-bypass`: at the idle line, whatever *Queue mode* says. `queue-honor`: queued as a typed message, so `manual` holds it and *Queue cancel mode* applies. | queue-bypass |
-| Loop priority | A timer's prompt that ends during a Ralph loop, gap review, code audit or `/loop`. `loop-wait`: sent when the run ends. `loop-pause`: sent at once, pausing the run; a `/loop` ends after its pass. | loop-wait |
+| Loop priority | A timer's prompt that ends during a Ralph loop, gap review, code audit or `/loop`. `loop-wait`: sent when the run ends. `loop-pause`: sent at once, pausing the run; a `/loop` ends after its pass. A `/loop end` or `/loop kill` prompt acts at once either way. | loop-wait |
 
 #### Options
 

@@ -1,6 +1,7 @@
 using NeonSidekick.Audits;
 using NeonSidekick.Camera;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Plans;
 using NeonSidekick.Timers;
 using NeonSidekick.UI;
 using NeonSidekick.Viewer;
@@ -394,50 +395,158 @@ internal sealed partial class ChatScreen
         return asked;
     }
 
-    /// <summary>The end of the loop the lower rule shows (<see cref="LoopItemText"/>'s order), null with none. Any thread.</summary>
+    /// <summary>
+    /// The end of the loop under way (<see cref="LoopItemText"/>'s order), else of one still starting (2026-12-19), null with none. Any thread. By the
+    /// ends themselves, not the rule's item: a loop's first pass may load a model before the rule has anything to show.
+    /// </summary>
     private PassEnd? LiveLoopEnd() =>
-        _ralphStrip is not null && _ralphEnd is { } ralph ? ralph
+        _ralphEnd is { } ralph ? ralph
             : _audit.StripPass is not null && _auditEnd is { } audit ? audit
-            : _loopRule is not null && _loopEnd is { } loop ? loop
-            : null;
+            : _loopEnd is { } loop ? loop
+            : _loopStarting?.End;
+
+    /// <summary>
+    /// A loop that has not begun (2026-12-19): asked for, while its model loads, its files are listed, its checks run or its question waits. Its end
+    /// is the loop's own once it begins (<see cref="AdoptLoopStart"/>), so an end asked at the changeover is never lost.
+    /// </summary>
+    private sealed class LoopStart
+    {
+        public PassEnd End { get; } = new();
+
+        /// <summary>The loop took the end over, and disposes it.</summary>
+        public bool Adopted { get; set; }
+    }
+
+    /// <summary>The loop still starting, null with none. Written on the screen's task, read on any.</summary>
+    private volatile LoopStart? _loopStarting;
+
+    /// <summary>
+    /// A start's span, opened before its first wait: the one already open is reused (<c>/plan ralph &lt;name&gt;</c> of a paused plan goes on to the
+    /// resume), and only the one that opened it lets it go.
+    /// </summary>
+    private readonly struct LoopStartScope(ChatScreen screen, LoopStart start, bool owns) : IDisposable
+    {
+        /// <summary>The start is to be given up: an end asked, or a kill that has only been noted yet.</summary>
+        public bool Asked => start.End.Asked || ReferenceEquals(Volatile.Read(ref screen._loopKilled), start.End);
+
+        public void Dispose()
+        {
+            if (!owns)
+            {
+                return;
+            }
+
+            if (ReferenceEquals(screen._loopStarting, start))
+            {
+                screen._loopStarting = null;
+            }
+
+            if (!start.Adopted)
+            {
+                start.End.Dispose();
+            }
+        }
+    }
+
+    private LoopStartScope BeginLoopStart()
+    {
+        if (_loopStarting is { } open)
+        {
+            return new LoopStartScope(this, open, owns: false);
+        }
+
+        var start = new LoopStart();
+        _loopStarting = start;
+        return new LoopStartScope(this, start, owns: true);
+    }
+
+    /// <summary><paramref name="start"/> given up after a wait, said once; false to go on.</summary>
+    private bool LoopStartEnded(LoopStartScope start)
+    {
+        if (!start.Asked)
+        {
+            return false;
+        }
+
+        _transcript.Notice(LoopText.NotStartedNotice);
+        return true;
+    }
+
+    /// <summary>
+    /// The end a loop runs under: its start's, else a new one. The caller puts it where <see cref="LiveLoopEnd"/> finds it, then calls
+    /// <see cref="CloseLoopStart"/>, so no moment is left with neither.
+    /// </summary>
+    private PassEnd AdoptLoopStart()
+    {
+        if (_loopStarting is not { } start)
+        {
+            return new PassEnd();
+        }
+
+        start.Adopted = true;
+        return start.End;
+    }
+
+    /// <summary>The loop has begun: from here its own end answers. Never at the command's end, as an audit's done pane runs inside the same call.</summary>
+    private void CloseLoopStart() => _loopStarting = null;
 
     /// <summary>A wait between two passes is on (<see cref="DelayOrEndedAsync"/>): an end asked there ends the loop on the spot, and its own notice says so.</summary>
     private volatile bool _passWaiting;
 
     /// <summary>
     /// <c>/loop kill</c> landed between two turns of a <c>/plan gaps</c> review (2026-12-18): a review has no <see cref="PassEnd"/>, so
-    /// <see cref="GapUserSpoke"/> reads this beside its line count and the next pass never starts. Cleared where <see cref="_gapBaseline"/> is set,
-    /// and after any turn with no review.
+    /// <see cref="GapUserSpoke"/> reads this beside its line count and the next pass never starts. The review it was asked of since 2026-12-19, so it
+    /// never stops a later one; a resume goes on with the same review, and clears it.
     /// </summary>
-    private volatile bool _gapKilled;
+    private volatile PlanGapLoop? _gapKilled;
+
+    /// <summary>
+    /// The loop the last <c>/loop kill</c> was asked of (2026-12-19): its <see cref="PassEnd"/>, or the gap review. Noted before the kill reads the
+    /// scopes, so work the loop opens between two waits (a check, a review or a question after Ralph's tree read) is canceled as it opens
+    /// (<see cref="BeginKillScope"/>). By reference, so a later loop is never touched; a resumed gap review clears it.
+    /// </summary>
+    private object? _loopKilled;
+
+    /// <summary>Whether the loop <see cref="_loopKilled"/> names is still the one under way. Any thread.</summary>
+    private bool LoopKilledNow() =>
+        Volatile.Read(ref _loopKilled) is { } killed && (ReferenceEquals(killed, LiveLoopEnd()) || ReferenceEquals(killed, _plan.Closing));
+
+    /// <summary>The gap review a loop word means, null with none. Never a converged one: its passes are over, the plan's pane is next.</summary>
+    private PlanGapLoop? LiveGapReview() => _plan.Closing is { Converged: false } gaps ? gaps : null;
+
+    /// <summary>Whether a loop word has a loop to act on, running or starting. Any thread.</summary>
+    private bool LoopToEnd() => LiveLoopEnd() is not null || LiveGapReview() is not null;
 
     /// <summary>
     /// <c>/loop end</c> or <c>/loop kill</c> done now, on whatever thread took it (2026-12-18, the user's ask): never queued, posted or counted as a
     /// line, since a counted line ends an audit by itself and a posted act waits for the turn the kill is to stop. Returns the line to say, if any:
-    /// a wait ended, and a kill, are said by the loop's own notice.
+    /// a wait ended, and a kill, are said by the loop's own notice. <paramref name="takesBack"/> false (2026-12-19, a timer's) only ever asks an end:
+    /// nobody is there to mean the second one as a take-back.
     /// </summary>
-    private string? LoopWordNow(LoopWord word)
+    private string? LoopWordNow(LoopWord word, bool takesBack = true)
     {
-        // Never Closing's converged review: its passes are over, the plan's pane is next.
-        bool gaps = _plan.Closing is { Converged: false };
+        var gaps = LiveGapReview();
         if (word == LoopWord.End)
         {
             bool waiting = _passWaiting;
-            return ToggleLoopEnd() switch
+            bool starting = _loopStarting is { } start && ReferenceEquals(LiveLoopEnd(), start.End);
+            return (takesBack ? ToggleLoopEnd() : AskLoopEnd()) switch
             {
-                true => waiting ? null : LoopText.EndAskedNotice,
-                false => LoopText.EndTakenBackNotice,
-                null => gaps ? LoopText.GapEndNotice : LoopText.NoLoopNotice,
+                true => waiting ? null : starting ? LoopText.StartEndAskedNotice : LoopText.EndAskedNotice,
+                false => starting ? LoopText.StartEndTakenBackNotice : LoopText.EndTakenBackNotice,
+                null => gaps is not null ? LoopText.GapEndNotice : LoopText.NoLoopNotice,
             };
         }
 
         var end = LiveLoopEnd();
-        if (end is null && !gaps)
+        if (end is null && gaps is null)
         {
             return LoopText.NoLoopNotice;
         }
 
         DiagnosticLog.Debug(LoopText.Category, LoopText.KillLogLine);
+        // Noted before the scopes are read, with a full fence: BeginKillScope writes its scope and then reads this, so one of the two sees the other.
+        Interlocked.Exchange(ref _loopKilled, (object?)end ?? gaps);
         var scopes = LoopScopesNow();
         if (scopes.Count == 0)
         {
@@ -462,17 +571,134 @@ internal sealed partial class ChatScreen
         void Ended()
         {
             end?.Ask();
-            if (gaps)
+            if (gaps is not null)
             {
-                _gapKilled = true;
+                _gapKilled = gaps;
             }
         }
     }
 
+    /// <summary>The loop under way asked to end after its pass, never taken back (2026-12-19, a timer's <c>/loop end</c>): true, or null with no loop.</summary>
+    private bool? AskLoopEnd()
+    {
+        if (LiveLoopEnd() is not { } end)
+        {
+            return null;
+        }
+
+        end.Ask();
+        DiagnosticLog.Debug(LoopText.Category, LoopText.EndToggledLogLine(true));
+        _webUi.StatusNudge();
+        return true;
+    }
+
+    /// <summary>Guards the three fields below: a notice queued as its wait ends is printed by that wait or sent the other way, never stranded.</summary>
+    private readonly Lock _loopWordGate = new();
+
+    private readonly Queue<string> _loopWordNotices = new();
+
+    private TaskCompletionSource _loopWordSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>The waits on now that print loop words (<see cref="WithLoopWordsAsync"/>).</summary>
+    private int _loopWordWaits;
+
     /// <summary>
-    /// A line that is <c>/loop end</c> or <c>/loop kill</c>, taken ahead of every hook's own rule (2026-12-18). What it says is posted to the turn
-    /// under a reply; in a watch that is no turn (a compaction, a loop's wait) it goes through <see cref="_learnNotices"/>, as the camera's
-    /// click does: the watcher never writes the transcript beside its one writer.
+    /// What a loop word said, shown as soon as the screen may (2026-12-19): posted to a running turn, printed by a wait that takes loop words, else
+    /// left for the idle line (<see cref="_learnNotices"/>, as the camera's click: the watcher never writes the transcript beside its one writer).
+    /// </summary>
+    private void SayLoopWord(string notice)
+    {
+        if (_turnRunning)
+        {
+            Post(() => _transcript.Notice(notice));
+        }
+        else if (!QueueLoopWord(notice))
+        {
+            _learnNotices.Enqueue(notice);
+            SignalAlert();
+        }
+    }
+
+    /// <summary>The notice left for the wait on now, false with none on. Any thread.</summary>
+    private bool QueueLoopWord(string notice)
+    {
+        lock (_loopWordGate)
+        {
+            if (_loopWordWaits == 0)
+            {
+                return false;
+            }
+
+            _loopWordNotices.Enqueue(notice);
+            _loopWordSignal.TrySetResult();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="work"/> awaited while loop words are answered (2026-12-19: during a looped <c>/read</c> or a compaction <c>/loop end</c> said
+    /// nothing until the loop was over). On the screen's task, so it stays the transcript's one writer; a signal of its own, since the acts' belongs to
+    /// the turn and re-arming it here would strand an act. Loop words alone: no other act runs in these waits.
+    /// </summary>
+    private async Task WithLoopWordsAsync(Task work)
+    {
+        lock (_loopWordGate)
+        {
+            _loopWordWaits++;
+        }
+
+        try
+        {
+            while (!work.IsCompleted)
+            {
+                Task signal;
+                lock (_loopWordGate)
+                {
+                    if (_loopWordSignal.Task.IsCompleted)
+                    {
+                        _loopWordSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    }
+
+                    signal = _loopWordSignal.Task;
+                }
+
+                PrintLoopWords();
+                await Task.WhenAny(work, signal).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            lock (_loopWordGate)
+            {
+                _loopWordWaits--;
+            }
+
+            PrintLoopWords();
+        }
+
+        await work.ConfigureAwait(false);
+    }
+
+    private void PrintLoopWords()
+    {
+        while (true)
+        {
+            string? notice;
+            lock (_loopWordGate)
+            {
+                if (!_loopWordNotices.TryDequeue(out notice))
+                {
+                    return;
+                }
+            }
+
+            _transcript.Notice(notice);
+        }
+    }
+
+    /// <summary>
+    /// A line that is <c>/loop end</c> or <c>/loop kill</c>, taken ahead of every hook's own rule (2026-12-18). What it says goes by
+    /// <see cref="SayLoopWord"/>.
     /// </summary>
     private bool TakeLoopWord(KeySource.WatchedLine line)
     {
@@ -483,15 +709,7 @@ internal sealed partial class ChatScreen
 
         if (LoopWordNow(word) is { } notice)
         {
-            if (_turnRunning)
-            {
-                Post(() => _transcript.Notice(notice));
-            }
-            else
-            {
-                _learnNotices.Enqueue(notice);
-                SignalAlert();
-            }
+            SayLoopWord(notice);
         }
 
         return true;

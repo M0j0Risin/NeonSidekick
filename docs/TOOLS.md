@@ -632,7 +632,7 @@ Under *Obsidian tools*, on the files of the vault *Obsidian › Vault* names (Ob
 | `vault_delete` | `note` | Moves a note or attachment (never a folder) to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says; never for good outside a private conversation's *Private deletes*. Only under *Obsidian › Allow delete (.trash)*. |
 
 * **The vault's own rules:** a `README.md` at the vault's root is read before other vault work, so it can set the layout, naming and rules.
-* **A starter vault:** `/vault init` adds such a README, a daily note and a recipe template, the Obsidian settings that use them, and the `Daily Notes` and `Recipes` folders. Only what is missing is written, after you say yes; `/undo` doesn't cover it.
+* **A starter vault:** `/vault init` adds such a README, a daily note and a recipe template, the Obsidian settings that use them, and the `Daily Notes` and `Recipes` folders. Only what is missing is written, after you say yes; `/undo` doesn't cover it. Daily notes already at the vault's top keep their place.
 * **Changes find their note strictly:** a write, move, delete or property change takes a path or a name, never an alias, and asks for the path when several notes share the name. A link never resolves by an alias, as in Obsidian.
 * **Limits:** 200,000 characters a write, 2 MB a note; a link or value shows 200 characters, a result 32,000.
 

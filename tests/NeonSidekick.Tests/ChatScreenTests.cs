@@ -9054,7 +9054,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>A command loop's last line: its done or stopped notice.</summary>
-    private static readonly Regex LoopCommandEnd = new(@"\(loop (done:|stopped after) \d+ runs?\)", RegexOptions.CultureInvariant);
+    private static readonly Regex LoopCommandEnd = new(@"\(loop (done:|stopped after|ended after) \d+ runs?(, as asked)?\)", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// A command loop's script over a <see cref="Scripted"/> input (2026-09-25): <paramref name="loop"/> at the first idle line, then

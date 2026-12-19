@@ -233,4 +233,30 @@ public partial class ScreenPaneTests
         Assert.True(pane.OverlayOpen);
         Assert.EndsWith("line 3\n" + Rule(40) + "\napproval", Output);
     }
+
+    /// <summary>A chord in a nested pane closes the one under it too (2026-12-19), so it runs at once; a double-click after it closes its own pane alone.</summary>
+    [Fact]
+    public void RestoreOverlay_AChordsDismissalStands_AndALaterClicksDoesNot()
+    {
+        using var pane = HeldPane();
+        pane.ShowOverlay(Lines(6), "under", close: true);
+        var under = pane.CurrentOverlay;
+        pane.ShowOverlay(Lines(3), "nested", close: true);
+        Assert.False(pane.Chord("/skills"));
+
+        pane.RestoreOverlay(under);
+        Assert.True(pane.Dismissed);
+        Assert.True(pane.DismissedByChord);
+        pane.CloseOverlay();
+        Assert.False(pane.Dismissed || pane.DismissedByChord);
+
+        // The chord not taken yet, another pane open: a click's dismissal is the nested pane's alone.
+        pane.ShowOverlay(Lines(6), "an approval", close: true);
+        under = pane.CurrentOverlay;
+        pane.ShowOverlay(Lines(3), "its details", close: true);
+        pane.Dismiss();
+        pane.RestoreOverlay(under);
+        Assert.False(pane.Dismissed);
+        Assert.Equal("/skills", pane.TakeDismissChord());
+    }
 }

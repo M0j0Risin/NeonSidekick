@@ -645,17 +645,21 @@ internal sealed partial class ChatScreen
     /// backstop: started, stopped, restarted or left. A token is minted here, on the screen's task, when the profile has none it can
     /// read. The start itself runs behind the line (it is not awaited), its notices queued for the line.
     /// </summary>
-    private void ReconcileWebUi()
+    /// <param name="retry">A failed start is tried again (2026-12-19, <c>/webui</c>'s own forms: the port may have been freed since), never by the backstop.</param>
+    /// <param name="quiet">A retry that fails again says nothing: the pane and <c>/webui browser</c> show why.</param>
+    /// <returns>Whether a start, a stop or a restart was begun.</returns>
+    private bool ReconcileWebUi(bool retry = false, bool quiet = false)
     {
         if (!_webUiController.Available)
         {
-            return;
+            return false;
         }
 
         var wanted = WebUiWantedNow();
-        if (wanted == _webUiAsked)
+        bool again = retry && wanted.On && !_webUiController.Serving && _webUiController.Problem != WebUiPortProblem.None && _webUiReconciling is not { IsCompleted: false };
+        if (wanted == _webUiAsked && !again)
         {
-            return;
+            return false;
         }
 
         _webUiAsked = wanted;
@@ -671,15 +675,41 @@ internal sealed partial class ChatScreen
         _webUiReconciling = Task.Run(async () =>
         {
             await before.ConfigureAwait(false);   // never throws: its own catch logs
-            await ReconcileWebUiQuietlyAsync(wanted).ConfigureAwait(false);
+            await ReconcileWebUiQuietlyAsync(wanted, again, quiet).ConfigureAwait(false);
         });
+        return true;
     }
 
-    private async Task ReconcileWebUiQuietlyAsync(WebUiWanted wanted)
+    /// <summary>A failed start tried again for a form that shows the outcome itself, waited for no longer than <see cref="BrowserServerWait"/> (2026-12-19).</summary>
+    private async Task RetryWebUiAsync(CancellationToken cancellationToken)
+    {
+        if (_webUiController.Problem != WebUiPortProblem.None && ReconcileWebUi(retry: true, quiet: true))
+        {
+            await WaitForWebUiAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The server's start or stop in flight waited for, at most <see cref="BrowserServerWait"/>; one that takes longer is shown as it stands.</summary>
+    private async Task WaitForWebUiAsync(CancellationToken cancellationToken)
+    {
+        if (_webUiReconciling is { IsCompleted: false } pending)
+        {
+            try
+            {
+                await pending.WaitAsync(BrowserServerWait, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // Still starting.
+            }
+        }
+    }
+
+    private async Task ReconcileWebUiQuietlyAsync(WebUiWanted wanted, bool retry = false, bool quiet = false)
     {
         try
         {
-            await _webUiController.ReconcileAsync(wanted).ConfigureAwait(false);
+            await _webUiController.ReconcileAsync(wanted, retry, quiet).ConfigureAwait(false);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -910,12 +940,13 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The page's line for a message held behind a pane that only shows something (2026-12-18, the user's pick: the page says which to close): <c>/help</c>,
-    /// <c>/about</c>… at the idle line. Null under a reply, where such a pane holds nothing up, with an ask open on the page, with nothing waiting (lines
+    /// <c>/about</c>… at the idle line, or over a reply that has ended (2026-12-19: the turn waits for the pane to close, so the page's next message does too).
+    /// Null while a reply runs, where such a pane holds nothing up, with an ask open on the page, with nothing waiting (lines
     /// held after a cancel have a banner of their own), and for a <c>/webui</c> pane, which steps aside by itself.
     /// </summary>
     private string? ClosePaneAtPc()
     {
-        if (_turnRunning || !(_webUi.LinesReady || _webDispatching) || _webUi.Asks.OpenAsks().Count > 0
+        if ((_turnRunning && !Volatile.Read(ref _replyEnded).IsCancellationRequested) || !(_webUi.LinesReady || _webDispatching) || _webUi.Asks.OpenAsks().Count > 0
             || Volatile.Read(ref _webUiPaneAside) is not null || _menuPane.OpenTitle is { Length: > 0 })
         {
             return null;
@@ -960,10 +991,13 @@ internal sealed partial class ChatScreen
         return WebReply.Ok;
     }
 
-    /// <summary><c>/loop end</c> or <c>/loop kill</c> from the page (2026-12-18, a Kestrel thread): what it says goes through the session's notices.</summary>
+    /// <summary>
+    /// <c>/loop end</c> or <c>/loop kill</c> from the page (2026-12-18, a Kestrel thread): what it says goes through the session's notices, or the wait
+    /// that answers loop words (2026-12-19).
+    /// </summary>
     private void WebLoopWord(LoopWord word)
     {
-        if (LoopWordNow(word) is { } notice)
+        if (LoopWordNow(word) is { } notice && !QueueLoopWord(notice))
         {
             _webUi.Notice(notice);
         }
@@ -1199,7 +1233,7 @@ internal sealed partial class ChatScreen
                 bool voiceBefore = WebVoiceMode.Wanted(_effective());
                 _settings.Update(d => d.WebUi = on);
                 _transcript.Notice(SettingsMenu.SavedNotice(SettingsField.WebUi, _settings.Current, _settings.ProfileDirectory));
-                ReconcileWebUi();
+                ReconcileWebUi(retry: on);
                 await WebVoiceWantedChangedAsync(voiceBefore, cancellationToken).ConfigureAwait(false);
                 return;
             case "copy":
@@ -1313,16 +1347,10 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (!_webUiController.Serving && _webUiReconciling is { IsCompleted: false } pending)
+        if (!_webUiController.Serving)
         {
-            try
-            {
-                await pending.WaitAsync(BrowserServerWait).ConfigureAwait(false);
-            }
-            catch (TimeoutException)
-            {
-                // Still starting: said below.
-            }
+            await WaitForWebUiAsync(CancellationToken.None).ConfigureAwait(false);
+            await RetryWebUiAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
         if (!_webUiController.Serving)
@@ -1423,18 +1451,7 @@ internal sealed partial class ChatScreen
     private async Task ShowWebUiOverSettingsAsync(CancellationToken cancellationToken)
     {
         ReconcileWebUi();
-        if (_webUiReconciling is { IsCompleted: false } pending)
-        {
-            try
-            {
-                await pending.WaitAsync(BrowserServerWait, cancellationToken).ConfigureAwait(false);
-            }
-            catch (TimeoutException)
-            {
-                // Still starting: the pane says what is serving now.
-            }
-        }
-
+        await WaitForWebUiAsync(cancellationToken).ConfigureAwait(false);
         await ShowWebUiAsync(_flow, onWatcher: _turnRunning, cancellationToken).ConfigureAwait(false);
     }
 
@@ -1455,6 +1472,11 @@ internal sealed partial class ChatScreen
     {
         var stay = stepsAside ? Interlocked.Exchange(ref _webUiPaneBack, null) : null;
         _webUiPaneReturned = stay is not null;
+        if (stay is null)
+        {
+            await RetryWebUiAsync(cancellationToken).ConfigureAwait(false);   // opened by the user, never as it comes back by itself
+        }
+
         try
         {
             await ShowWebUiPassesAsync(sink, onWatcher, stepsAside, stay, cancellationToken).ConfigureAwait(false);
@@ -1474,6 +1496,10 @@ internal sealed partial class ChatScreen
         {
             var effective = _effective();
             var audience = WebUiReach.Resolve(effective);
+            // What the address rests on, read before the ask (2026-12-19: read as the pane stepped aside, a server that came up meanwhile passed for the one
+            // the ask was made under, and the pane came back on an address of the old port).
+            bool askedServing = _webUiController.Serving;
+            int askedPort = _webUiController.Port;
             // A pane coming back keeps the HTTPS address it had (2026-12-18), sparing Tailscale's ask at every message, while what it rests on stands.
             var state = stay is not null && stay.Holds(effective, _webUiController) ? stay.Https : await WebUiHttpsAsync(effective, cancellationToken).ConfigureAwait(false);
             stay = null;
@@ -1560,7 +1586,7 @@ internal sealed partial class ChatScreen
                     if (aside.IsCancellationRequested && (!shown || _info.CutShort))
                     {
                         int at = shown ? _info.LastTab : shownTab;
-                        Volatile.Write(ref _webUiPaneBack, new WebUiStay(at < tabs.Count ? tabs[at].Title : null, state, _webUiController.Port, effective.WebUiHttpsAddress, _webUiController.Serving));
+                        Volatile.Write(ref _webUiPaneBack, new WebUiStay(at < tabs.Count ? tabs[at].Title : null, state, askedPort, effective.WebUiHttpsAddress, askedServing));
                         return;
                     }
                 }
@@ -1568,6 +1594,11 @@ internal sealed partial class ChatScreen
                 {
                     DisarmWebUiPane(onWatcher);
                 }
+            }
+
+            if (!_info.CutShort)
+            {
+                _timers.Acknowledge();   // a key of the user's (2026-12-19): opened again by the app, the pane has no typed line of its own to silence a timer
             }
 
             shownTab = _info.LastTab;
@@ -1691,7 +1722,7 @@ internal sealed partial class ChatScreen
     private Func<Task>? WebUiPaneReturn() => _pane.Enabled && Volatile.Read(ref _webUiPaneBack) is not null ? ReturnWebUiPaneAsync : null;
 
     /// <summary>
-    /// The pane again, on the watcher, through <see cref="RunPaneAsync"/> as a typed <c>/webui</c> is: another pane a chord or a double-click off it names opens
+    /// The pane again, on the watcher, through <see cref="PanePhaseAsync"/> as a typed <c>/webui</c> is: another pane a chord or a double-click off it names opens
     /// in its place, and a chord that names none is offered as the live row's is.
     /// </summary>
     private async Task ReturnWebUiPaneAsync()
@@ -1702,7 +1733,7 @@ internal sealed partial class ChatScreen
         }
 
         var (cts, paneToken) = _webUiPaneReturns;
-        if (await RunPaneAsync(SlashCommand.WebUi, "", paneToken).ConfigureAwait(false) is { } chord)
+        if ((await PanePhaseAsync(SlashCommand.WebUi, "", typed: false, paneToken).ConfigureAwait(false)).Chord is { } chord)
         {
             await OnMidTurnLineAsync(KeySource.ChordLine(chord), cts, paneToken).ConfigureAwait(false);
         }

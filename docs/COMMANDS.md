@@ -619,7 +619,8 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 * A delay waits after each reply (`/loop infinite 1m check the build`): one word (`30s`, `5m`, `1h30m`, never a bare number), up to 24 hours.
 * Esc, Ctrl+C or `/loop kill` stops the loop at once; a canceled or failed turn ends it.
 * `/loop end`, or a double-click on ⟳ on the [lower rule](INTERFACE.md#the-screen), ends it after the message or run in progress. The same again before then keeps it going.
-* Both words work on a [Ralph loop](#ralph-loop) and a code audit too, and `/loop kill` on a `/plan gaps` review. They act at once, under a reply or in a wait.
+* Both words work on a [Ralph loop](#ralph-loop) and a code audit too, and `/loop kill` on a `/plan gaps` review. They act at once, under a reply or in a wait, and while a loop is still starting or a Ralph loop runs a check or asks you something.
+* As a timer's prompt (`/timer 20m -- /loop end`) or a saved one they act at once too.
 * `/comfy imagine …` and `/read …` run with no model in between (`/loop infinite 5s /comfy imagine score_9, 1girl`); a [custom command](#custom-commands) sends its prompt each time (`/loop 3 /review src`). Nothing else can be looped.
 * From the Web UI's page (with *Web UI › Commands* on), its Stop ends a loop; `/read` can't be looped there.
 

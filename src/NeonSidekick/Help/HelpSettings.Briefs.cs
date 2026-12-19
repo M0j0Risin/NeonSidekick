@@ -274,7 +274,7 @@ public static partial class HelpSettings
         SettingsField.TimerTools => "Gives the model tools to start, stop and list timers. /timer and running timers work either way.",
         SettingsField.TimerTone => "The tone a timer rings with: silent, chime, bell, beep or alarm. It rings again until you silence or stop the timer. This PC only.",
         SettingsField.TimerCommandPriority => "queue-bypass: a timer's prompt goes at the idle line, never held. queue-honor: it joins the queue as a typed message.",
-        SettingsField.TimerLoopPriority => "loop-wait: a timer's prompt during a loop or review waits for its end. loop-pause: it pauses the run (a /loop ends after its pass).",
+        SettingsField.TimerLoopPriority => "loop-wait: a timer's prompt during a loop or review waits for its end. loop-pause: it pauses the run (a /loop ends after its pass). /loop end and /loop kill always act at once.",
         SettingsField.SessionTool => "Offers the model session_manager, to search, list and read this profile's earlier sessions. It can never restore or delete them.",
         SettingsField.SessionSearchMaxResults => "The most sessions one session_manager search or list returns (1–20).",
         SettingsField.AskUser => "Lets the model ask you questions, by choice or in your own words (ask_user). /ask switches it, even during a reply.",

@@ -245,13 +245,10 @@ internal sealed partial class MacBrowserWindow
         }
     }
 
-    // A saved page that loaded names its link when it had no name yet: the view's page, or url's (2026-12-18, a load's title answer
-    // names the link of the page it was asked of). The bar's ☆ knows only the view's page; for another, FillName finds none unsaved.
-    private void FillLinkName(string? url = null)
+    // A saved page that loaded names its link when it had no name yet: the view's page, which the bar's ☆ follows.
+    private void FillLinkName()
     {
-        string? page = url ?? Source;
-        bool current = string.Equals(page, Source, StringComparison.Ordinal);
-        if ((!current || _barState.Saved) && _links.FillName(page, _pageTitle))
+        if (_barState.Saved && _links.FillName(Source, _pageTitle))
         {
             DiagnosticLog.Debug("Browser", "A link took its page's title as its name.");
         }

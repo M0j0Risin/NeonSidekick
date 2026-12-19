@@ -307,8 +307,8 @@ public static class HelpCommands
         [
             new("/loop <count>|infinite [<delay>] <message>", "Send the message that many times, or until Esc or Ctrl+C, waiting for each reply; `/loop end` (or a double-click on ⟳ on the lower rule) ends it after the message in progress, and again before then takes that back. A delay is one word such as `30s`, `5m` or `1h30m` (never a bare number), up to 24 hours."),
             new("/loop <count>|infinite [<delay>] /comfy imagine|/read <arguments>", "Run `/comfy imagine` or `/read` itself on each pass, with no model in between; no other command can be looped."),
-            new("/loop end", "End the running loop after the pass in progress, as a double-click on its item on the lower rule does: a Ralph loop, a code audit or a `/loop`. The same again before then keeps it going; in a wait between passes the loop ends there."),
-            new("/loop kill", "Stop the running loop at once, as Esc does, a `/plan gaps` review too. A Ralph loop or an audit can be resumed."),
+            new("/loop end", "End the running loop after the pass in progress, as a double-click on its item on the lower rule does: a Ralph loop, a code audit or a `/loop`. The same again before then keeps it going; in a wait between passes the loop ends there, and while a loop is still starting it doesn't begin."),
+            new("/loop kill", "Stop the running loop at once, as Esc does, a `/plan gaps` review too, also while it is starting, runs a check or waits on a question. A Ralph loop or an audit can be resumed."),
         ]),
         new("/mark",
         [
@@ -671,7 +671,7 @@ public static class HelpCommands
         new("/vault",
         [
             new("/vault [<path>]", "Browse the *Obsidian › Vault*, or a folder in it, on the 💎 Vault pane, like `/tree`: dot-folders left out, Enter opening a note in its default app, Del moving one note or attachment where the vault sends deleted files after a yes (its links stay). It fails if *Obsidian tools* is off, no vault is set, or the folder cannot be reached or has no `.obsidian`. From the Web UI, or without the pane, a text tree."),
-            new("/vault init", "Set up the *Obsidian › Vault* with the starter files it lacks: a `README.md` with rules the model reads first, a daily note template, a recipe template, the Obsidian settings that use them, and the `Daily Notes` and `Recipes` folders. It lists them and asks first (Write, View or Cancel), and never changes a file that is there. Open the folder in Obsidian once before. A folder named `init` is `/vault ./init`."),
+            new("/vault init", "Set up the *Obsidian › Vault* with the starter files it lacks: a `README.md` with rules the model reads first, a daily note template, a recipe template, the Obsidian settings that use them, and the `Daily Notes` and `Recipes` folders. It lists them and asks first (Write, View or Cancel), and never changes a file that is there; daily notes already at the vault's top keep their place. Open the folder in Obsidian once before. A folder named `init` is `/vault ./init`."),
         ]),
         new("/video",
         [

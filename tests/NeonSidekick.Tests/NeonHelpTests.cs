@@ -656,4 +656,16 @@ public class NeonHelpTests
         Assert.Empty(NeonHelp.FindSettings("   "));
         Assert.True(NeonHelp.FindSettings("a", max: 3).Count <= 3);
     }
+
+    /// <summary>The rows that left the Self-hosted tab (2026-12-18) are still found by its name (2026-12-19).</summary>
+    [Fact]
+    public void TheOldLocalTab_FindsTheRowsItHeld()
+    {
+        foreach (var field in new[] { SettingsField.LlmServers, SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards })
+        {
+            Assert.EndsWith(" Self-hosted", HelpLocation.SearchName(HelpLocation.Rows.Single(r => r.Field == field)), StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain(HelpLocation.Rows.Where(r => r.Field == SettingsField.WebUi), r => HelpLocation.SearchName(r).Contains("Self-hosted", StringComparison.Ordinal));
+    }
 }

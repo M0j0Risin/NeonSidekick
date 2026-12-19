@@ -52,7 +52,7 @@ public sealed class Assistant
 
     /// <summary>
     /// <see cref="DefaultPersona"/>'s first line, the identity sentence (2026-10-13, the user's call): <c>/botchat</c> cuts it from
-    /// a bot's persona (<see cref="App.BotChat.BotPersona(string?)"/>), since <see cref="App.BotChat.Rules"/> names the bot itself and
+    /// a bot's persona (<see cref="App.BotChat.BotPersona(string?, string?)"/>), since <see cref="App.BotChat.Rules"/> names the bot itself and
     /// a bot told "You are Neon" and then "You are ada" had two identities. Main chat and <c>neon_advisor</c> keep it.
     /// </summary>
     public static readonly string DefaultIdentity = DefaultPersona.Split('\n', 2)[0];
@@ -78,6 +78,9 @@ public sealed class Assistant
         string shown = PersonaName(profileName);
         return shown == DefaultPersonaName ? DefaultPersona : IdentityOpening + shown + DefaultPersona[(IdentityOpening.Length + DefaultPersonaName.Length)..];
     }
+
+    /// <summary>The built-in persona's first line under a profile's name (<see cref="DefaultPersonaFor"/>). Pure.</summary>
+    public static string IdentityFor(string? profileName) => IdentityOpening + PersonaName(profileName) + IdentityTail;
 
     /// <summary>A profile's name as its persona says it: the first letter capitalized, the rest as typed, a temporary profile's leading <c>_</c> dropped. Pure.</summary>
     public static string PersonaName(string? profileName)

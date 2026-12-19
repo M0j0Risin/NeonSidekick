@@ -472,30 +472,7 @@ internal sealed partial class ChatScreen
                 Post(() => closes && CloseByChord(command, args) ? Task.CompletedTask : ByChord(line.Chord, () => HandleQuickAsync(command, args, text, paneToken)));   // a chord's window opens behind the terminal's focus (2026-10-13)
                 return true;
             default:
-                string? chord;
-                _promptPick = null;
-                _promptsRowIsCommand = typed;
-                try
-                {
-                    chord = await RunPaneAsync(command, args, paneToken).ConfigureAwait(false);
-                }
-                finally
-                {
-                    _promptsRowIsCommand = false;
-                }
-
-                // A prompt picked on /prompts' pane (2026-10-13), reached by its own line or by a switch from another pane: queued now
-                // (2026-10-16, the user's ask), or with to draft on the draft, the hook answering "kept" for a typed line so the live row
-                // does not empty itself over it.
-                bool taken = TakePromptPick(typed);
-                // An event's ask on /eventlog's pane (2026-10-15): the draft after the pane phase, as a prompt's.
-                taken = TakeEventLogDraft(typed) && taken;
-                // A repo's ask on /hf's pane (2026-12-05): the same.
-                taken = TakeHfDraft(typed) && taken;
-                // An admin pane's ask (2026-10-15, the admin-tools plan): the same.
-                taken = TakeAdminDraft(typed) && taken;
-                // A use on /commands' pane (2026-10-30): the word on the draft, the same.
-                taken = TakeCommandsDraft(typed) && taken;
+                var (chord, taken) = await PanePhaseAsync(command, args, typed, paneToken).ConfigureAwait(false);
                 if (chord is not null)
                 {
                     // A chord pressed in the pane that names no pane (2026-10-01): offered as the live row's chord is.
@@ -504,6 +481,40 @@ internal sealed partial class ChatScreen
 
                 return taken;
         }
+    }
+
+    /// <summary>
+    /// A pane under a reply and what it leaves behind: <c>Chord</c> one pressed in it that names no pane, <c>Taken</c> whether a <paramref name="typed"/>
+    /// line is done with. One body since 2026-12-19: <c>/webui</c>'s pane coming back had no hand-overs, so a prompt picked on a pane switched to from it
+    /// was held until another pane closed.
+    /// </summary>
+    private async Task<(string? Chord, bool Taken)> PanePhaseAsync(SlashCommand command, string args, bool typed, CancellationToken paneToken)
+    {
+        string? chord;
+        _promptPick = null;
+        _promptsRowIsCommand = typed;
+        try
+        {
+            chord = await RunPaneAsync(command, args, paneToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _promptsRowIsCommand = false;
+        }
+
+        // A prompt picked on /prompts' pane (2026-10-13), reached by its own line or by a switch from another pane: queued now
+        // (2026-10-16, the user's ask), or with to draft on the draft, the hook answering "kept" for a typed line so the live row
+        // does not empty itself over it.
+        bool taken = TakePromptPick(typed);
+        // An event's ask on /eventlog's pane (2026-10-15): the draft after the pane phase, as a prompt's.
+        taken = TakeEventLogDraft(typed) && taken;
+        // A repo's ask on /hf's pane (2026-12-05): the same.
+        taken = TakeHfDraft(typed) && taken;
+        // An admin pane's ask (2026-10-15, the admin-tools plan): the same.
+        taken = TakeAdminDraft(typed) && taken;
+        // A use on /commands' pane (2026-10-30): the word on the draft, the same.
+        taken = TakeCommandsDraft(typed) && taken;
+        return (chord, taken);
     }
 
     /// <summary>
@@ -1226,7 +1237,7 @@ internal sealed partial class ChatScreen
     /// <paramref name="cts"/>. <paramref name="softCancel"/> and <paramref name="cancel"/> are the watch's own;
     /// <paramref name="spend"/> is asked after the scroll, which every key passes (it ends a click pair). The caller stops <paramref name="stop"/>, awaits the watcher and
     /// ends the wait (<see cref="EndTurnAsync"/>, or <see cref="EndWatchAsync"/>). <paramref name="webUiBack"/> (2026-12-18): a <c>/webui</c> pane that
-    /// stepped aside comes back under this watch (a botchat's speech); the other waits run with it off.
+    /// stepped aside comes back under this watch (a botchat's speech, a looped picture and a loop's named delay); the other waits run with it off.
     /// </summary>
     private Task<Interrupt> StartReplyWatch(CancellationTokenSource cts, CancellationToken stop, CancellationToken cancellationToken, Func<bool>? softCancel = null, Func<ConsoleKeyInfo, bool>? cancel = null, Func<InputEvent, bool>? spend = null, bool webUiBack = false)
     {

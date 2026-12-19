@@ -42,6 +42,17 @@ public static partial class ObsidianText
         $"Daily Notes/ isn't made: Obsidian's {source} settings use {(folder.Length == 0 ? "the vault's top folder" : folder + "/")}."
         + (newReadme ? " The new README.md says Daily Notes, so change one of the two." : "");
 
+    /// <summary>The daily notes are at the vault's top and no settings say otherwise (2026-12-19): the file that would move the next one isn't made.</summary>
+    public static string StarterDailyAtTop(bool newReadme) =>
+        $"Daily Notes/ and {StarterVault.DailyConfig} aren't made: the vault's daily notes are in its top folder."
+        + (newReadme ? " The new README.md says Daily Notes, so change one of the two." : "");
+
+    public static string StarterOtherFormat(string source, string format) =>
+        $"Obsidian's {source} settings name daily notes {format}; the new README.md says {DailyNotes.DefaultFormat}, so change one of the two.";
+
+    public static string StarterOtherTemplate(string source, string template) =>
+        $"Obsidian's {source} settings use the template {template}: the new {StarterVault.DailyTemplate} isn't used until they point to it.";
+
     public static string StarterTemplateUnused(string source) =>
         $"Obsidian's {source} settings name no template: the new {StarterVault.DailyTemplate} isn't used until they point to it.";
 

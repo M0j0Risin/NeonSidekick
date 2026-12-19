@@ -168,7 +168,9 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false))
+        // /loop end and /loop kill reach the load, the questions and the baseline (2026-12-19), until the driver takes over.
+        using var start = BeginLoopStart();
+        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false) || LoopStartEnded(start))
         {
             return false;
         }
@@ -198,7 +200,7 @@ internal sealed partial class ChatScreen
         string checks = RalphText.PaneCheckLine(header is null ? null : new PlanChecks(header.Verify, header.Final), RalphReviewerMode.Resolve(effective), effective.RalphLoopTokenBudget, CommandPolicy.Resolve(effective) == CommandPolicyMode.Ask,
             byHand: byHand);
         string question = header is null or { Status: PlanStatus.Draft } ? RalphText.ConfirmDraftQuestion(path, checks, problems) : RalphText.ConfirmQuestion(path, checks, problems);
-        if (!await RalphConfirmAsync(question, cancellationToken).ConfigureAwait(false))
+        if (await RalphConfirmAsync(question, cancellationToken).ConfigureAwait(false) is not true)
         {
             _transcript.Notice(KeptNotice);
             return false;
@@ -217,7 +219,9 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false))
+        // /loop end and /loop kill reach the load, the questions and the baseline (2026-12-19), until the driver takes over.
+        using var start = BeginLoopStart();
+        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false) || LoopStartEnded(start))
         {
             return false;
         }
@@ -293,19 +297,47 @@ internal sealed partial class ChatScreen
         : _audit.Active ? RalphText.UnderAuditError
         : null;
 
-    /// <summary>A yes asked on the PC and the page at once (the idle line's race), the PC alone without the Web UI; true for a yes.</summary>
-    private async Task<bool> RalphConfirmAsync(string question, CancellationToken cancellationToken)
+    /// <summary>
+    /// A yes asked on the PC and the page at once (the idle line's race), the PC alone without the Web UI; true for a yes. Null when <c>/loop kill</c>
+    /// closed it (2026-12-19): no answer, so inside a pass it stops the loop, where a no goes on another way.
+    /// </summary>
+    private async Task<bool?> RalphConfirmAsync(string question, CancellationToken cancellationToken)
     {
-        if (!_menu.CanShowMenus() && !_effective().WebUi)
+        bool yes = false;
+        bool killed = await UnderLoopAskAsync(async token =>
         {
-            _transcript.Notice(TypedConfirm(question));
-            var answer = await _input.ReadAsync(remember: false, allowEmpty: true, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return answer is InputResult.Submitted submitted && IsYes(submitted.Text);
+            if (!_menu.CanShowMenus() && !_effective().WebUi)
+            {
+                _transcript.Notice(TypedConfirm(question));
+                var answer = await _input.ReadAsync(remember: false, allowEmpty: true, cancellationToken: token).ConfigureAwait(false);
+                yes = answer is InputResult.Submitted submitted && IsYes(submitted.Text);
+                return;
+            }
+
+            var outcome = await RaceAsync<bool>(ConfirmSpec(question), async inner => await _menu.ConfirmAsync(question, inner).ConfigureAwait(false), a => a.Choice == "yes",
+                RalphText.ConfirmPaneFailed, token, bothSides: true).ConfigureAwait(false);
+            yes = outcome.Value;
+        }, cancellationToken).ConfigureAwait(false);
+        return killed ? null : yes;
+    }
+
+    /// <summary>
+    /// A loop's question under a scope only <c>/loop kill</c> cancels (2026-12-19, <see cref="KillScopeKind.Ask"/>); true when it did. Read from the
+    /// question's own token, since a canceled pane still answers (a checkpoint's says Keep) and the typed and the page-only forms throw.
+    /// </summary>
+    private async Task<bool> UnderLoopAskAsync(Func<CancellationToken, Task> ask, CancellationToken cancellationToken)
+    {
+        using var askCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var killScope = BeginKillScope(askCts, KillScopeKind.Ask);
+        try
+        {
+            await ask(askCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (askCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
         }
 
-        var outcome = await RaceAsync<bool>(ConfirmSpec(question), async token => await _menu.ConfirmAsync(question, token).ConfigureAwait(false), a => a.Choice == "yes",
-            RalphText.ConfirmPaneFailed, cancellationToken, bothSides: true).ConfigureAwait(false);
-        return outcome.Value;
+        return askCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested;
     }
 
     /// <summary>
@@ -330,9 +362,16 @@ internal sealed partial class ChatScreen
             return false;
         }
 
+        using var start = BeginLoopStart();   // 2026-12-19, as RalphNamedAsync's
         if (!await EnsureLlmAsync(cancellationToken).ConfigureAwait(false))
         {
             return false;   // a reload cancelled or failed: the approval kept for the next try
+        }
+
+        if (LoopStartEnded(start))
+        {
+            _plan.ClearApproval();
+            return false;
         }
 
         if (_session.Assistant is null)
@@ -365,7 +404,7 @@ internal sealed partial class ChatScreen
             var problems = PlanFit.Shape(body, RalphInlineLimit(), out int byHand, Audits.AuditTicks.OpenIds(_files, header.Requirement));
             string checks = RalphText.PaneCheckLine(new PlanChecks(header.Verify, header.Final), RalphReviewerMode.Resolve(effective), effective.RalphLoopTokenBudget, CommandPolicy.Resolve(effective) == CommandPolicyMode.Ask,
                 byHand: byHand);
-            if (!await RalphConfirmAsync(RalphText.ConfirmQuestion(path, checks, problems), cancellationToken).ConfigureAwait(false))
+            if (await RalphConfirmAsync(RalphText.ConfirmQuestion(path, checks, problems), cancellationToken).ConfigureAwait(false) is not true)
             {
                 _plan.ClearApproval();
                 _transcript.Notice(KeptNotice);
@@ -400,7 +439,7 @@ internal sealed partial class ChatScreen
             var problems = fit.Problems;
             if (problems.Count > (fit.Unclosed is null ? 0 : 1))
             {
-                if (!await RalphConfirmAsync(RalphText.FitQuestion(problems), cancellationToken).ConfigureAwait(false))
+                if (await RalphConfirmAsync(RalphText.FitQuestion(problems), cancellationToken).ConfigureAwait(false) is not true)
                 {
                     // The plan stays presented, as on the other refusals: /plan gaps tightens it, /plan approve --ralph asks again.
                     _plan.ClearApproval();
@@ -412,6 +451,13 @@ internal sealed partial class ChatScreen
             {
                 _transcript.Notice(RalphText.FitNotice([unclosed]));
             }
+        }
+
+        using var start = BeginLoopStart();
+        if (LoopStartEnded(start))
+        {
+            _plan.ClearApproval();   // asked while a question waited (2026-12-19)
+            return false;
         }
 
         // The folder from the lock on (2026-10-19, the second review): everything the loop writes and checks is this one's, whatever the settings say later.
@@ -500,6 +546,12 @@ internal sealed partial class ChatScreen
             }
         }
 
+        using var start = BeginLoopStart();
+        if (LoopStartEnded(start))
+        {
+            return false;   // the caller lets the lock go and clears the approval, as on every refusal here
+        }
+
         var shell = stored?.Shell is { } storedShell && ShellKinds.TryParse(storedShell, out var kind) ? kind : ShellKinds.Resolve(effective);
         // The police and the policy, then the baseline (RalphStart: the policy off runs nothing, a failing verify asks, a failing final asks too).
         var baseline = await RalphStart.BaselineAsync(host, verify, final, stored?.FinalOnly ?? false, shell, cancellationToken).ConfigureAwait(false);
@@ -510,6 +562,11 @@ internal sealed partial class ChatScreen
                 return false;
             case RalphBaselineOutcome.Refused or RalphBaselineOutcome.Declined:
                 return false;
+        }
+
+        if (LoopStartEnded(start))
+        {
+            return false;
         }
 
         if (fromPlanning)
@@ -585,8 +642,9 @@ internal sealed partial class ChatScreen
         long pended = PendedCount;
         long sent = _webUi.LinesAdded;
         // 🔁's double-click on the lower rule (2026-11-23, the user's ask): the loop pauses after the pass in progress, as a typed line pauses it.
-        using var end = new PassEnd();
+        using var end = AdoptLoopStart();
         _ralphEnd = end;
+        CloseLoopStart();
         try
         {
             while (stop is null)
@@ -919,7 +977,7 @@ internal sealed partial class ChatScreen
 
         public async Task<bool> StartAnywayAsync(string command, CancellationToken cancellationToken)
         {
-            if (await screen.RalphConfirmAsync(RalphText.FinalBaselineQuestion(command), cancellationToken).ConfigureAwait(false))
+            if (await screen.RalphConfirmAsync(RalphText.FinalBaselineQuestion(command), cancellationToken).ConfigureAwait(false) is true)
             {
                 return true;
             }
@@ -1295,7 +1353,8 @@ internal sealed partial class ChatScreen
     /// The checkpoint's question or the by-hand one (<paramref name="kind"/>), on the PC and the page at once (2026-10-22, a review: each built its own
     /// ask, and they drifted: an empty note from the page was "" at one and null at the other): the kind's title and rows, <paramref name="caption"/> as
     /// the page's body, <paramref name="diff"/> to view. An empty note reads as none. A page choice the ask does not know is the kind's safe answer — Keep
-    /// at the checkpoint, Stop at the by-hand question, where nothing must read as "it works" —; null when nobody answered.
+    /// at the checkpoint, Stop at the by-hand question, where nothing must read as "it works" —; null when nobody answered. Stop when <c>/loop kill</c>
+    /// closed it (2026-12-19).
     /// </summary>
     private async Task<RalphCheckpointAnswer?> AskRalphAsync(RalphAskKind kind, string caption, string diff, CancellationToken cancellationToken)
     {
@@ -1306,14 +1365,19 @@ internal sealed partial class ChatScreen
             Body: caption, Detail: diff.Length == 0 ? RalphText.NoChangesLine : diff, DetailLabel: rows[2], TextChoice: "redo");
         var unknown = new RalphCheckpointAnswer(byHand ? RalphCheckpointChoice.Stop : RalphCheckpointChoice.Keep, null);
         var menu = new RalphCheckpointMenu(_menuPane, _input, kind);
-        var outcome = await RaceAsync<RalphCheckpointAnswer?>(spec, token => menu.AskAsync(caption, diff, token), a => a.Choice switch
+        RalphCheckpointAnswer? answered = null;
+        bool killed = await UnderLoopAskAsync(async askToken =>
         {
-            "keep" => new RalphCheckpointAnswer(RalphCheckpointChoice.Keep, null),
-            "redo" => new RalphCheckpointAnswer(RalphCheckpointChoice.Redo, (a.Text ?? "").Trim() is { Length: > 0 } note ? note : null),
-            "stop" => new RalphCheckpointAnswer(RalphCheckpointChoice.Stop, null),
-            _ => unknown,
-        }, byHand ? RalphText.ByHandPaneFailed : RalphText.CheckpointPaneFailed, cancellationToken, bothSides: true).ConfigureAwait(false);
-        return outcome.Value;
+            var outcome = await RaceAsync<RalphCheckpointAnswer?>(spec, token => menu.AskAsync(caption, diff, token), a => a.Choice switch
+            {
+                "keep" => new RalphCheckpointAnswer(RalphCheckpointChoice.Keep, null),
+                "redo" => new RalphCheckpointAnswer(RalphCheckpointChoice.Redo, (a.Text ?? "").Trim() is { Length: > 0 } note ? note : null),
+                "stop" => new RalphCheckpointAnswer(RalphCheckpointChoice.Stop, null),
+                _ => unknown,
+            }, byHand ? RalphText.ByHandPaneFailed : RalphText.CheckpointPaneFailed, askToken, bothSides: true).ConfigureAwait(false);
+            answered = outcome.Value;
+        }, cancellationToken).ConfigureAwait(false);
+        return killed ? new RalphCheckpointAnswer(RalphCheckpointChoice.Stop, null) : answered;
     }
 
     /// <summary>

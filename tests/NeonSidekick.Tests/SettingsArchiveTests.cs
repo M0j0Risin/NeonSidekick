@@ -1223,4 +1223,17 @@ public sealed class SettingsArchiveTests : IDisposable
         var back = System.Text.Json.JsonSerializer.Deserialize("""{ "format": 1, "app": "x", "unknown": true }""", SettingsJsonContext.Default.SettingsArchiveManifest)!;
         Assert.Equal("x", back.App);
     }
+
+    /// <summary>A profile that lands under another name goes by it (2026-12-19): its persona's built-in first line alone.</summary>
+    [Fact]
+    public void Import_UnderAnotherName_ThePersonaGoesByIt()
+    {
+        Directory.CreateDirectory(Path.Combine(To, "profiles", "work"));
+        string zip = Zip([("profiles/work/persona.md", Llm.Assistant.DefaultPersonaFor("work")), ("profiles/chef/persona.md", Llm.Assistant.DefaultPersonaFor("chef"))]);
+
+        Import(zip);
+
+        Assert.Equal(Llm.Assistant.DefaultPersonaFor("work-imported"), Read(To, "profiles/work-imported/persona.md"));
+        Assert.Equal(Llm.Assistant.DefaultPersonaFor("chef"), Read(To, "profiles/chef/persona.md"));
+    }
 }

@@ -60,7 +60,8 @@ public static class StarterVault
 
     /// <summary>
     /// What <paramref name="root"/> lacks, reading only. <paramref name="daily"/> is the daily-note settings in force
-    /// (<see cref="ObsidianVault.DailySettings"/>): where they name another folder, <c>Daily Notes/</c> isn't made. A path that is there as
+    /// (<see cref="ObsidianVault.DailySettings"/>): where they name another folder, <c>Daily Notes/</c> isn't made; with no settings file and daily notes at the
+    /// vault's top already (2026-12-19), neither is the file, which would send the next one elsewhere. A path that is there as
     /// anything, a file where a folder belongs included, counts as there; one a link leads out of the vault is refused, as the vault tools refuse it.
     /// </summary>
     public static StarterPlan Plan(string root, DailyNoteSettings daily)
@@ -91,15 +92,37 @@ public static class StarterVault
         var notes = new List<string>();
         // With no settings file yet the new one decides, unless Periodic Notes makes the daily notes.
         bool ours = daily.Source == DailyNotes.CoreSource && missing.Any(i => i.Path == DailyConfig);
-        if (!ours && !string.Equals(daily.Folder, DailyFolder, StringComparison.OrdinalIgnoreCase))
+        bool newReadme = missing.Any(i => i.Path == ObsidianVault.ReadmeName);
+        bool atTop = ours && HasDailyAtTop(root);
+        if (atTop)
         {
-            missing.RemoveAll(i => i.Path == DailyFolder);
-            notes.Add(ObsidianText.StarterOtherDailyFolder(daily.Source, daily.Folder, newReadme: missing.Any(i => i.Path == ObsidianVault.ReadmeName)));
+            ours = false;
+            missing.RemoveAll(i => i.Path is DailyConfig or DailyFolder);
+            notes.Add(ObsidianText.StarterDailyAtTop(newReadme));
         }
 
-        if (!ours && daily.Template.Length == 0 && missing.Any(i => i.Path == DailyTemplate))
+        if (!ours && !atTop && !string.Equals(daily.Folder, DailyFolder, StringComparison.OrdinalIgnoreCase))
         {
-            notes.Add(ObsidianText.StarterTemplateUnused(daily.Source));
+            missing.RemoveAll(i => i.Path == DailyFolder);
+            notes.Add(ObsidianText.StarterOtherDailyFolder(daily.Source, daily.Folder, newReadme));
+        }
+
+        // What the new README and template say, against the settings that stay (2026-12-19): the date format and the template, as the folder above.
+        if (!ours && newReadme && !string.Equals(daily.Format, DailyNotes.DefaultFormat, StringComparison.Ordinal))
+        {
+            notes.Add(ObsidianText.StarterOtherFormat(daily.Source, daily.Format));
+        }
+
+        if (!ours && missing.Any(i => i.Path == DailyTemplate))
+        {
+            if (daily.Template.Length == 0)
+            {
+                notes.Add(ObsidianText.StarterTemplateUnused(daily.Source));
+            }
+            else if (!string.Equals(NoteName(daily.Template), NoteName(DailyTemplate), StringComparison.OrdinalIgnoreCase))
+            {
+                notes.Add(ObsidianText.StarterOtherTemplate(daily.Source, daily.Template));
+            }
         }
 
         if (kept.Any(i => i.Path == ObsidianVault.ReadmeName) && missing.Any(i => !i.Path.StartsWith('.')))
@@ -109,6 +132,23 @@ public static class StarterVault
 
         notes.AddRange(outside.Select(ObsidianText.StarterOutside));
         return new StarterPlan(root, missing, kept, notes);
+    }
+
+    /// <summary>A template's path as Obsidian may spell it: without its <c>.md</c>.</summary>
+    private static string NoteName(string path) => path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? path[..^3] : path;
+
+    /// <summary>Whether the vault's top folder holds a note named for a day, where Obsidian puts them with no settings; false when it can't be read.</summary>
+    private static bool HasDailyAtTop(string root)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(root, "????-??-??.md").Any(f =>
+                DateOnly.TryParseExact(Path.GetFileNameWithoutExtension(f), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

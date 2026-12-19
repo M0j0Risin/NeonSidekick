@@ -118,4 +118,23 @@ public partial class ChatScreenTests
         Assert.Contains("── _Templates/Recipe.md ──", card.Detail);
         Assert.True(Directory.Exists(Path.Combine(vault, "Recipes")));
     }
+
+    /// <summary>A chord in the View closes the question under it too (2026-12-19): it ran only once the question had been answered.</summary>
+    [Fact]
+    public async Task VaultInit_AChordInTheView_RunsAtOnce_AndNothingIsWritten()
+    {
+        string vault = StarterFixture();
+        StepsWhenIdle(
+            Line("/vault init"),
+            Key(Keys.Enter),                              // View
+            Key(Keys.CtrlAlt(ConsoleKey.S)),              // /skills, from the View
+            Key(Keys.Escape),                             // closes Skills, no question left under it
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(ObsidianText.StarterCanceled, output);
+        Assert.True(output.IndexOf("Skills", output.IndexOf("── README.md ──", StringComparison.Ordinal), StringComparison.Ordinal) > 0);
+        Assert.Equal([Path.Combine(vault, ".obsidian")], Directory.EnumerateFileSystemEntries(vault));
+    }
 }

@@ -1634,7 +1634,7 @@ internal sealed partial class ChatScreen
         _imageTools = ImageTools(_files, _effective, _images, () => _settings.ProfileSplashDirectory, _rendering, _time, FavoritesNow,
             new FavoriteToolHooks((question, token) => ConfirmBothAsync(question, "The favorites copy pane failed: ", token), () => _private.IsPrivate,
                 (line, turnedOn) => PictureReported(turnedOn && _private.IsPrivate ? line + " " + FavoritesText.PrivateMarkNote : line, error: false)));   // review #67
-        _timers = new TimerBoard(time, SignalAlert);
+        _timers = new TimerBoard(time, SignalAlert, LoopWordOfTimer);
         // The timer tone (2026-10-18, the user's ask): a device of its own from the app's playback factory; none in tests by default.
         _tones = new TimerTonePlayer(tonePlayback, time);
         _jobs = new BackgroundJobs(SignalAlert, time);
@@ -2888,7 +2888,8 @@ internal sealed partial class ChatScreen
     /// bar as Ctrl+F did (2026-10-12; Ctrl+Alt+W until later that day). On 2026-10-18 (the user's picks) the bar chords went (Ctrl+F,
     /// Ctrl+T, Ctrl+W, Ctrl+Alt+H; the commands stay, typed), and Ctrl+B <c>/browser</c> (the Browser window on its home page, or closed
     /// again, <see cref="CloseByChord(SlashCommand, string)"/>) and Ctrl+W <c>/webui browser</c> (the Web UI opened on this PC, as the
-    /// <c>/webui</c> pane's link double-click does, its errors through the flow sink) act here too. False for every other chord:
+    /// <c>/webui</c> pane's link double-click does, its errors through the flow sink) act here too. Since 2026-12-19 a MIDI button's <c>/loop end</c> or
+    /// <c>/loop kill</c> too, while there is a loop. False for every other chord:
     /// the pane closes and the screen runs it (<see cref="ScreenPane.Chord"/>, <see cref="OffPaneLine"/>).
     /// </summary>
     private bool ChordInPlace(string line) => WithOrigin(CommandOrigin.Pc, () => ChordInPlaceOnce(line));
@@ -2932,6 +2933,15 @@ internal sealed partial class ChatScreen
                         _ = OpenWebUiQuietlyAsync(baseAddress: null, _flow);
                     }
                 });
+                return true;
+            case SlashCommand.Loop when LoopText.WordOf(args) is { } word && LoopToEnd():
+                // A MIDI button's (2026-12-19): run by closing the pane, it closed a loop's own question first, read there as Keep, and the word then
+                // found no loop.
+                if (LoopWordNow(word) is { } said)
+                {
+                    RunOrPost(() => _transcript.Notice(said));
+                }
+
                 return true;
             default:
                 return false;
@@ -3203,7 +3213,7 @@ internal sealed partial class ChatScreen
             return true;
         }
 
-        return nextCommand == command && string.Equals(nextArgs.Trim(), args.Trim(), StringComparison.OrdinalIgnoreCase);
+        return SameLine(nextCommand, nextArgs, command, args);
     }
 
     /// <summary>
@@ -9980,7 +9990,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/profile push|pull persona|operata|vocalia &lt;name&gt; [overwrite]</c> (2026-10-10, the user's ask; <c>/usage persona copy &lt;profile&gt; [force]</c>
-    /// and its siblings from 2026-09-21 until then, push alone): the file byte for byte, the loaded profile's into <paramref name="other"/>'s
+    /// and its siblings from 2026-09-21 until then, push alone): the file byte for byte (a persona's built-in first line by the new profile's name,
+    /// 2026-12-19), the loaded profile's into <paramref name="other"/>'s
     /// folder (<see cref="PromptFile.CopyTo"/>) or <paramref name="other"/>'s over the loaded one's (<see cref="PromptFile.CopyFrom"/>, read
     /// again at the next turn). <see cref="CopyProfileSectionAsync"/> has already resolved the name and refused the loaded one. No file in
     /// the source is a notice (nothing to copy); a file already in the target is an error unless <see cref="OverwriteWord"/> (the user's
@@ -10016,10 +10027,18 @@ internal sealed partial class ChatScreen
             if (pull)
             {
                 file.CopyFrom(directory);
+                if (file is PersonaFile)
+                {
+                    PersonaFile.Rename(Path.GetDirectoryName(file.FilePath)!, other, _settings.ProfileName);
+                }
             }
             else
             {
                 file.CopyTo(directory);
+                if (file is PersonaFile)
+                {
+                    PersonaFile.Rename(directory, _settings.ProfileName, other);
+                }
             }
 
             _flow.Notice(PromptFileCopiedNotice(fileName, other, replacing, pull));
@@ -14340,6 +14359,12 @@ internal sealed partial class ChatScreen
                     send = webLine;
                 }
 
+                if (replay is not null)
+                {
+                    // The user's own pick for the line (2026-12-19, an attach or a draft while /webui was open): the pane doesn't come back over it.
+                    Volatile.Write(ref _webUiPaneBack, null);
+                }
+
                 InputResult result;
                 WakeHit? hit = null;
                 bool tailArmed = false;
@@ -15158,11 +15183,12 @@ internal sealed partial class ChatScreen
     /// </summary>
     /// <param name="mode">The way to compact (2026-11-29, Item #31: <c>/usage</c>' prune rows pass <see cref="CompactMode.Prune"/>); null
     /// reads *Model › Compact end-turn*.</param>
-    private async Task CompactAsync(string? focus, int? autoPercent, CancellationToken cancellationToken, CompactMode? mode = null, PruneScope? scope = null)
+    /// <returns>Whether <c>/loop kill</c> stopped it (2026-12-19): the message it was making room for is then not sent.</returns>
+    private async Task<bool> CompactAsync(string? focus, int? autoPercent, CancellationToken cancellationToken, CompactMode? mode = null, PruneScope? scope = null)
     {
         if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false) || _session.Assistant is not { } assistant)
         {
-            return;
+            return false;
         }
 
         var effective = _effective();
@@ -15179,8 +15205,10 @@ internal sealed partial class ChatScreen
         bool cancelled = false;
         try
         {
-            result = await _transcript.WithSpinnerAsync(CompactionText.CompactingLabel,
-                () => ConversationCompactor.RunAsync(assistant, _session.Usage, compactMode, effective.LlmCompactKeepRecent, focus, compactCts.Token, pruneRecent: autoPercent is not null, protectSkills: SkillCompactMode.Resolve(effective), scope: scope)).ConfigureAwait(false);
+            var compacting = _transcript.WithSpinnerAsync(CompactionText.CompactingLabel,
+                () => ConversationCompactor.RunAsync(assistant, _session.Usage, compactMode, effective.LlmCompactKeepRecent, focus, compactCts.Token, pruneRecent: autoPercent is not null, protectSkills: SkillCompactMode.Resolve(effective), scope: scope));
+            await WithLoopWordsAsync(compacting).ConfigureAwait(false);
+            result = await compacting.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (compactCts.IsCancellationRequested)
         {
@@ -15246,6 +15274,7 @@ internal sealed partial class ChatScreen
         }
 
         DrainDiagnostics();
+        return killScope.LoopKilled;
     }
 
     /// <summary>
@@ -16436,7 +16465,8 @@ internal sealed partial class ChatScreen
                 }
             }
 
-            await working.ConfigureAwait(false);
+            // The form with a live row takes a typed line, so it answers /loop end and /loop kill too (2026-12-19).
+            await (pointer ? WithLoopWordsAsync(working) : working).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (workCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
@@ -16480,7 +16510,9 @@ internal sealed partial class ChatScreen
     {
         if (_turnRunning)
         {
-            return await WaitUnderWatchAsync(load, KeySource.IsTurnCancel, cancellationToken, kind: KillScopeKind.Load, ownsDownloads: true).ConfigureAwait(false);
+            bool stopped = await WaitUnderWatchAsync(load, KeySource.IsTurnCancel, cancellationToken, kind: KillScopeKind.Load, ownsDownloads: true).ConfigureAwait(false);
+            _sendStopped |= stopped;
+            return stopped;
         }
 
         using var workCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -16519,7 +16551,9 @@ internal sealed partial class ChatScreen
             DrainDiagnostics();
         }
 
-        return workCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested;
+        bool cancelled = workCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested;
+        _sendStopped |= cancelled;
+        return cancelled;
     }
 
     /// <summary>
@@ -18411,6 +18445,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        PersonaFile.Rename(Profiles.Directory(home, newName), target, newName);   // and the name its persona goes by (2026-12-19)
         _skillRecords.RenameProfile(target, newName);   // its skill records follow it (2026-09-30)
         // Its file checkpoints' stores for its own files and images folders follow the folders (2026-10-28, the checkpoints plan).
         _checkpoints?.RenameProfile(Profiles.Directory(home, target), Profiles.Directory(home, newName));
@@ -18894,7 +18929,9 @@ internal sealed partial class ChatScreen
 
         // A message loop with no model refused once, up front (2026-10-31, review P3-2): each pass said NoAssistantError and set neither stop
         // flag, so /loop 3 hello said it three times and an endless loop never stopped. A looped built-in (above) needs no model.
-        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false))
+        // /loop end and /loop kill reach this load too (2026-12-19): before, they found no loop and it began once the model was there.
+        using var start = BeginLoopStart();
+        if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false) || LoopStartEnded(start))
         {
             return false;
         }
@@ -18925,10 +18962,17 @@ internal sealed partial class ChatScreen
         // One network budget for the whole loop (2026-10-23, the admin review's L6, decision DA8).
         using var budgetRun = BudgetRun();
         // ⟳ on the lower rule and its end after this pass (2026-11-23, the user's ask), gone however the loop ends.
-        using var end = new PassEnd();
+        using var end = AdoptLoopStart();
         _loopEnd = end;
+        CloseLoopStart();
         try
         {
+            if (end.Asked)
+            {
+                _transcript.Notice(LoopText.NotStartedNotice);   // asked as the loop took over
+                return false;
+            }
+
             for (int n = 1; count is null || n <= count; n++)
             {
                 if (n > 1 && delay is { } wait)
@@ -19017,7 +19061,7 @@ internal sealed partial class ChatScreen
                         _transcript.Notice(LoopWaitNotice(wait));
                     }
 
-                    if (await LoopWaitAsync(wait, end, cancellationToken).ConfigureAwait(false) || cancellationToken.IsCancellationRequested)
+                    if (await LoopWaitAsync(wait, end, cancellationToken, webUiBack: delay is not null).ConfigureAwait(false) || cancellationToken.IsCancellationRequested)
                     {
                         _transcript.Notice(LoopCommandStoppedNotice(n - 1));
                         return;
@@ -20381,14 +20425,16 @@ internal sealed partial class ChatScreen
     /// YouTube wait did nothing until it ended), as <see cref="LoadUnderWatchAsync"/> runs them; and under a <c>/botchat</c> the
     /// push-to-talk key is the chat's here as under its reply (<see cref="BotTalkKey"/>, false outside a chat).</para>
     /// </summary>
-    private async Task<(T? Result, bool Cancelled)> UnderWatchAsync<T>(string label, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken, Func<bool>? softCancel = null)
+    /// <param name="webUiBack">A <c>/webui</c> pane that stepped aside comes back under this watch (2026-12-19: a looped picture's, which may never reach the
+    /// idle line).</param>
+    private async Task<(T? Result, bool Cancelled)> UnderWatchAsync<T>(string label, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken, Func<bool>? softCancel = null, bool webUiBack = false)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stop = new CancellationTokenSource();
         using var killScope = BeginKillScope(cts);
         // A line typed under the spinner is the chat's, as under a reply (2026-09-25): an interjection queued, a command run
         // by the mid-turn policy — its pane here, its act at the wait's end.
-        var watcher = StartReplyWatch(cts, stop.Token, cancellationToken, softCancel, spend: BotTalkKey);
+        var watcher = StartReplyWatch(cts, stop.Token, cancellationToken, softCancel, spend: BotTalkKey, webUiBack: webUiBack);
         // A picture waited on here (2026-11-27: a /loop pass's /comfy imagine, a held Botchat picture) is on the lower rule's timer; only its kind
         // is shown, so 🎨's label stands for one input picture.
         using var picture = ComfyText.IsGeneratingLabel(label) ? _pendingPictures.Begin(label == ComfyText.GeneratingLabel ? 1 : 0) : null;
@@ -20778,10 +20824,20 @@ internal sealed partial class ChatScreen
         if (!ClaudeCliEndpoint.IsClaudeCli(_session.Endpoint?.BaseUrl) && ConversationCompactor.ShouldAutoCompact(_session.Usage.LastRequest, _session.ContextLength, share, Math.Max(assistant.History.LargestReplyTokens, TurnReplyFloor())))
         {
             int percent = UsageText.Percent(_session.Usage.LastRequest.Total, _session.ContextLength) ?? share;
-            await CompactAsync(focus: null, autoPercent: percent, cancellationToken).ConfigureAwait(false);
+            bool killed = await CompactAsync(focus: null, autoPercent: percent, cancellationToken).ConfigureAwait(false);
             if (cancellationToken.IsCancellationRequested)
             {
                 return true;
+            }
+
+            if (killed)
+            {
+                // /loop kill (2026-12-19): the pass goes back as a canceled reload's does, and whatever loop sent it reads a canceled turn. Esc here
+                // stops the compaction alone, as ever.
+                PutBackWithdrawn(text, keep);
+                _lastTurnCancelled = true;
+                _sendStopped = true;
+                return false;
             }
         }
 

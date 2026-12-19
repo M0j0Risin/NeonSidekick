@@ -18,6 +18,9 @@ internal enum KillScopeKind
 
     /// <summary>Work beside the model's (later on 2026-10-14: a <c>/claude</c> run): the Web UI's Stop ends it, the kill switch leaves it.</summary>
     Aside,
+
+    /// <summary>A loop's question waiting for the user (2026-12-19, Ralph's): <c>/loop kill</c> alone closes it; no model works under it.</summary>
+    Ask,
 }
 
 internal sealed partial class ChatScreen
@@ -121,6 +124,11 @@ internal sealed partial class ChatScreen
         // The work first, then the servers: a load in progress ends on its token, as Ctrl+C under its spinner ends it, rather
         // than reading the kill as a crash. The scope's notice is read only once its owner has joined the watcher this runs on.
         var scope = Volatile.Read(ref _killScopes);
+        while (scope is { Kind: KillScopeKind.Ask })
+        {
+            scope = scope.Outer;   // a question isn't canceled (2026-12-19), so it would hold the notice until it was answered
+        }
+
         CancelScopes(all: true);
 
         var ids = _session.KillEmbedded();
@@ -181,7 +189,7 @@ internal sealed partial class ChatScreen
 
         for (var outer = Volatile.Read(ref _killScopes); outer is not null; outer = outer.Outer)
         {
-            if (all ? outer.Kind != KillScopeKind.Aside : outer.Kind is KillScopeKind.Work or KillScopeKind.Aside)
+            if (all ? outer.Kind is not (KillScopeKind.Aside or KillScopeKind.Ask) : outer.Kind is KillScopeKind.Work or KillScopeKind.Aside)
             {
                 VoiceSession.SafeCancel(outer.Cts);
                 any = true;
@@ -212,23 +220,27 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// What <c>/loop kill</c> cancels, read now (2026-12-18): every <see cref="KillScopeKind.Work"/> and <see cref="KillScopeKind.Load"/> scope (Esc
-    /// cancels a load too, the Web UI's Stop doesn't), never the user's editor or a <c>/claude</c> run, and never a botchat's ladder. Each is marked
-    /// as Stop's are, so the turn that owns one ends as Esc ends it.
+    /// cancels a load too, the Web UI's Stop doesn't) and a loop's question (<see cref="KillScopeKind.Ask"/>, 2026-12-19), never the user's editor or a
+    /// <c>/claude</c> run, and never a botchat's ladder. Each is marked as Stop's are, so the turn that owns one ends as Esc ends it, and as the loop's
+    /// (<see cref="KillScope.LoopKilled"/>), so a compaction before a pass doesn't go on to send it.
     /// </summary>
     private List<KillScope> LoopScopesNow()
     {
         var scopes = new List<KillScope>();
         for (var outer = Volatile.Read(ref _killScopes); outer is not null; outer = outer.Outer)
         {
-            if (outer.Kind is KillScopeKind.Work or KillScopeKind.Load)
+            if (LoopKills(outer.Kind))
             {
                 outer.WebStopped = true;
+                outer.LoopKilled = true;
                 scopes.Add(outer);
             }
         }
 
         return scopes;
     }
+
+    private static bool LoopKills(KillScopeKind kind) => kind is KillScopeKind.Work or KillScopeKind.Load or KillScopeKind.Ask;
 
     /// <summary>Cancels what <see cref="StopTargetsNow"/> took: a scope already disposed (its token source too) is passed over.</summary>
     private static void CancelTargets((BotEscLadder? Ladder, List<KillScope> Scopes) targets)
@@ -255,10 +267,18 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>Marks <paramref name="cts"/> as the model's work until the scope is disposed: the kill switch cancels it, and the Web UI's Stop as well when it is <see cref="KillScopeKind.Work"/>.</summary>
+    /// <remarks>Canceled at once when a <c>/loop kill</c> was asked of the loop still under way (2026-12-19, <see cref="_loopKilled"/>).</remarks>
     private KillScope BeginKillScope(CancellationTokenSource cts, KillScopeKind kind = KillScopeKind.Work)
     {
         var scope = new KillScope(this, cts, Volatile.Read(ref _killScopes), kind);
-        Volatile.Write(ref _killScopes, scope);
+        Interlocked.Exchange(ref _killScopes, scope);   // the fence LoopWordNow's note pairs with
+        if (LoopKills(kind) && LoopKilledNow())
+        {
+            scope.WebStopped = true;
+            scope.LoopKilled = true;
+            VoiceSession.SafeCancel(cts);
+        }
+
         return scope;
     }
 
@@ -272,6 +292,8 @@ internal sealed partial class ChatScreen
         private string? _notice;
 
         private bool _webStopped;
+
+        private bool _loopKilled;
 
         public CancellationTokenSource Cts { get; } = cts;
 
@@ -288,6 +310,13 @@ internal sealed partial class ChatScreen
         {
             get => Volatile.Read(ref _webStopped);
             set => Volatile.Write(ref _webStopped, value);
+        }
+
+        /// <summary><c>/loop kill</c> cancelled this scope (2026-12-19): set before the cancel, read on the owning task.</summary>
+        public bool LoopKilled
+        {
+            get => Volatile.Read(ref _loopKilled);
+            set => Volatile.Write(ref _loopKilled, value);
         }
 
         /// <summary>The kill's notice, set on the key's task when the kill landed under this scope.</summary>

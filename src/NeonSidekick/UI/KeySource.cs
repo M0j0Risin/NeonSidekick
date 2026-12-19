@@ -708,10 +708,12 @@ public sealed class KeySource : IAnsiConsoleInput
     /// double tap never skips two rungs. A press made as a pane opens may be dropped. Never blocks.
     ///
     /// <para><paramref name="stepAside"/> (2026-12-18): asked while a phase holds the keys, to have its pane step aside for the press (the user's own
-    /// <c>/webui</c>, which comes back after it). False, or null, is <see cref="CancelPress.InPhase"/> as before.</para>
+    /// <c>/webui</c>, which comes back after it). False, or null, is <see cref="CancelPress.InPhase"/> as before. A second press while the first one's pane is
+    /// still closing is that same press (2026-12-19): it took the first one back, and neither did anything.</para>
     /// </summary>
     public CancelPress PressCancel(Func<bool>? stepAside = null)
     {
+        bool waiting;
         lock (_requestGate)
         {
             if (!_watching || !_watchEscCancels)
@@ -724,6 +726,7 @@ public sealed class KeySource : IAnsiConsoleInput
                 return CancelPress.InPhase;
             }
 
+            waiting = _pressed && _pressKept;
             _pressed = true;
             _pressKept = _phases > 0;
             _pressSignal.TrySetResult();
@@ -734,7 +737,7 @@ public sealed class KeySource : IAnsiConsoleInput
         }
 
         // Outside the gate: the pane's read ends on this call.
-        if (stepAside!())
+        if (stepAside!() || waiting)
         {
             return CancelPress.Taken;
         }

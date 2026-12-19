@@ -499,13 +499,16 @@ public sealed class NoteIndex
         }
     }
 
+    /// <summary>The files and folders that are no notes: hidden ones, the system's, and links, which could lead out of the vault.</summary>
+    internal const FileAttributes Skipped = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint;
+
     private static IEnumerable<string> Walk(string root, CancellationToken cancellationToken)
     {
         var options = new EnumerationOptions
         {
             RecurseSubdirectories = false,
             IgnoreInaccessible = true,
-            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+            AttributesToSkip = Skipped,
         };
         var pending = new Stack<string>();
         pending.Push(root);

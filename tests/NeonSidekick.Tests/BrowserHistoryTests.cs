@@ -194,4 +194,16 @@ public sealed class BrowserHistoryTests : IDisposable
         var today = new DateOnly(2026, 10, 13);
         Assert.Equal(["Earlier today", "Yesterday", "Sun 11 Oct"], new[] { today, today.AddDays(-1), today.AddDays(-2) }.Select(d => BrowserHistory.DayLabel(d, today)));
     }
+
+    /// <summary>A visit whose title hasn't come yet keeps the page's last one (2026-12-19), until a title does.</summary>
+    [Fact]
+    public void Record_WithNoTitle_KeepsThePagesLastOne()
+    {
+        var list = BrowserHistory.Record([], "https://a.example/", "A", Now);
+        list = BrowserHistory.Record(list, "https://b.example/", " ", Now);
+        list = BrowserHistory.Record(list, "https://a.example/", null, Now.AddMinutes(1));
+
+        Assert.Equal([("https://a.example/", "A"), ("https://b.example/", "")], list.Select(e => (e.Url, e.Title)));
+        Assert.Equal("A again", BrowserHistory.Record(list, "https://a.example/", "A again", Now)[0].Title);
+    }
 }

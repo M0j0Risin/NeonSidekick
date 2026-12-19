@@ -908,7 +908,8 @@ public static class SlashCommands
     /// words unknown commands now) <c>/code audit</c> (<c>/code audit</c> until then), <c>/code init</c> (<c>/code init</c>), <c>/comfy imagine</c>
     /// (<c>/comfy imagine</c>), <c>/clear history</c> (<c>/clear history</c>) and <c>/clear pictures</c> (<c>/clear pictures</c>). The rest of the line is the
     /// command's argument, judged by <see cref="TakesArgument"/> as its own word's was: <c>/clear history now</c> is <see cref="SlashCommand.Overloaded"/>.
-    /// A folder named <c>audit</c> or <c>init</c> opens as <c>/code ./audit</c>.
+    /// A folder named <c>audit</c> or <c>init</c> opens as <c>/code ./audit</c>. <c>/vault init</c> takes nothing after it, so there the word counts only alone
+    /// (2026-12-19): <c>/vault Init ideas</c> is the folder of that name.
     /// </summary>
     public static readonly IReadOnlyList<(SlashCommand Parent, string Word, SlashCommand Command)> SubCommands =
     [
@@ -927,7 +928,7 @@ public static class SlashCommands
         string word = FirstWord(args, out rest);
         foreach (var (parent, subWord, target) in SubCommands)
         {
-            if (command == parent && string.Equals(word, subWord, StringComparison.OrdinalIgnoreCase))
+            if (command == parent && string.Equals(word, subWord, StringComparison.OrdinalIgnoreCase) && (target != SlashCommand.VaultInit || rest.Trim().Length == 0))
             {
                 return target;
             }

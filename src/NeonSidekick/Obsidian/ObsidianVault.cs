@@ -102,7 +102,8 @@ public sealed class ObsidianVault
 
     /// <summary>
     /// Whether <paramref name="root"/> holds a <see cref="ReadmeName"/> (2026-12-18): the default rules then send the model to it first
-    /// (<see cref="Llm.Assistant.ObsidianReadmeRule"/>). The root's own alone: one in a subfolder is a note like any other.
+    /// (<see cref="Llm.Assistant.ObsidianReadmeRule"/>). The root's own alone: one in a subfolder is a note like any other. One the notes leave out
+    /// (<see cref="NoteIndex.Skipped"/>: hidden, or a link) counts as none (2026-12-19), since the vault tools can't read it.
     /// </summary>
     public static bool HasReadme(string? root)
     {
@@ -113,7 +114,8 @@ public sealed class ObsidianVault
 
         try
         {
-            return File.Exists(Path.Combine(root.Trim(), ReadmeName));
+            var readme = new FileInfo(Path.Combine(root.Trim(), ReadmeName));
+            return readme.Exists && (readme.Attributes & NoteIndex.Skipped) == 0;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {

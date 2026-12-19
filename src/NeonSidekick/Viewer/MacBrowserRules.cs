@@ -365,8 +365,8 @@ public static class MacBrowserRules
     /// trimmed, when it has one. WebKit kept the last page's title on a page with no <c>&lt;title&gt;</c> (httpbingo's <c>/html</c> after
     /// a redirect), saying nothing changed, so the window, the history and the model's page state all read the wrong one.
     /// <para>A blank answer is no title, except that the view's own <paramref name="viewTitle"/> stands when it is not
-    /// <paramref name="before"/>, the title the last document had (2026-12-18, the review of d3573769's #5): WebKit names a PDF,
-    /// picture or video document itself, and their <c>document.title</c> is empty. A failed read never comes here: the window keeps
+    /// <paramref name="before"/>, the title the last document had (2026-12-18, the review of d3573769's #5). A picture's name comes through
+    /// its document and WebKit gave a PDF none (the Mac pass of 2026-12-18), so the view's is a fallback. A failed read never comes here: the window keeps
     /// what it has, the view's title being the stale one.</para>
     /// </summary>
     public static string? PageTitle(string documentAnswer, string? viewTitle, string? before)

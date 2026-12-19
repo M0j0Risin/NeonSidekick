@@ -113,11 +113,17 @@ internal static class HelpLocation
     public static bool IsPlainWord(SettingsField field) => field is SettingsField.WebUiChatControls or SettingsField.WebUiVoice or SettingsField.WebUiHomeControls
         or SettingsField.WebUiShoppingControls or SettingsField.WebUiYouTubeControls or SettingsField.WebUiBotCheckControl or SettingsField.WebUiProfileTheme;
 
-    /// <summary>What a search reads as the row's name: its label, its place and its old name.</summary>
+    /// <summary>The tab the rows of Local › Endpoints and Common were on until 2026-12-18, still found by its name (2026-12-19).</summary>
+    private const string OldLocalTab = "Self-hosted";
+
+    private static string? OldTab(SettingsField field) => field is SettingsField.LlmServers or SettingsField.LlmPreserveThinking or SettingsField.LlmReasoningEstimate
+        or SettingsField.LlmSampling or SettingsField.LlmSamplingCards ? OldLocalTab : null;
+
+    /// <summary>What a search reads as the row's name: its label, its place, its old name and its old tab's.</summary>
     public static string SearchName(HelpRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Label + " " + row.Place + (OldName(row.Field) is { } old ? " " + old : "");
+        return row.Label + " " + row.Place + (OldName(row.Field) is { } old ? " " + old : "") + (OldTab(row.Field) is { } tab ? " " + tab : "");
     }
 
     /// <summary>The length a tie between rows goes by, the shorter first: the old name's where there is one, so a plain word doesn't jump ahead of the rows it is in.</summary>

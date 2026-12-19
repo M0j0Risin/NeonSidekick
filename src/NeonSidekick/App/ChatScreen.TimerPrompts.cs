@@ -113,6 +113,37 @@ internal sealed partial class ChatScreen
         DeliverTimerPrompt(alert, midReply);
     }
 
+    /// <summary>
+    /// A timer's <c>/loop end</c> or <c>/loop kill</c> (2026-12-19), <see cref="TimerBoard"/>'s hook as it rings: what to do at once, null for every
+    /// other prompt and with no loop. Read as an alert it came too late: a run held it under <c>loop-wait</c>, and a looped <c>/comfy imagine</c> or
+    /// <c>/read</c> drains no alert until it is over. Its <c>end</c> only asks. A page's is checked as it stands now, since this skips the dispatch's own
+    /// check; refused, it goes on as an ordinary prompt and is refused there. The clock's thread, under the board's lock: it only reads.
+    /// </summary>
+    private Action? LoopWordOfTimer(TimerAlert alert)
+    {
+        if (alert.Prompt is not { } prompt || !PromptWillSend(alert)
+            || LoopWordToTake(prompt.Text, (prompt.Origin as TimerOrigin)?.Web == true) is not { } word)
+        {
+            return null;
+        }
+
+        return () =>
+        {
+            DiagnosticLog.Info(TimerBoard.Category, TimerPromptSentLogLine(alert.Name, honor: false));
+            if (LoopWordNow(word, takesBack: false) is { } notice)
+            {
+                SayLoopWord(notice);
+            }
+        };
+    }
+
+    /// <summary>The loop word <paramref name="text"/> is, when there is a loop for it and, from the page, the page may run it; else null. Any thread.</summary>
+    private LoopWord? LoopWordToTake(string text, bool web) =>
+        ParseLine(text) is (SlashCommand.Loop, var args) && LoopText.WordOf(args) is { } word && LoopToEnd()
+        && (!web || WebCommands.Check(text, WebCommandSettingsNow()).Allowed)
+            ? word
+            : null;
+
     /// <summary>The held prompts sent, oldest first, once no run is active (the idle loop top, after the alerts).</summary>
     private void ReleaseHeldTimerPrompts()
     {

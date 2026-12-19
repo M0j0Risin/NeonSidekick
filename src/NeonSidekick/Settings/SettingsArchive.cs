@@ -1456,6 +1456,7 @@ public static class SettingsArchive
     private static string? MoveProfile(string staged, string profilesRoot, string zipName, string name, HashSet<string> taken, out string? failure)
     {
         failure = null;
+        string called = zipName;
         for (int attempt = 0; attempt < 100; attempt++)
         {
             string target = Path.Combine(profilesRoot, name);
@@ -1463,6 +1464,8 @@ public static class SettingsArchive
             {
                 try
                 {
+                    Llm.PersonaFile.Rename(staged, called, name);   // the name it lands under (2026-12-19), while it is still the staged copy
+                    called = name;
                     Directory.Move(staged, target);
                     return name;
                 }

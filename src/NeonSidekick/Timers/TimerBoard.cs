@@ -75,11 +75,17 @@ public sealed class TimerBoard : IDisposable
     private readonly ConcurrentQueue<TimerAlert> _alerts = new();
     private bool _disposed;
 
+    private readonly Func<TimerAlert, Action?>? _onPrompt;
+
     /// <param name="signal">Runs after alerts were queued, on the clock's thread (a pool thread under the real clock, the caller's under a manual one). Must not block or write.</param>
-    public TimerBoard(TimeProvider time, Action signal)
+    /// <param name="onPrompt">Asked as a prompt timer rings (2026-12-19), under the board's lock, so it only reads and never calls the board: null to
+    /// send the prompt as ever, or what to do at once. With one the alert is queued without its prompt, and it runs once the lock is let go: for a line
+    /// that must act now (<c>/loop kill</c>), where an alert may wait a whole loop to be read.</param>
+    public TimerBoard(TimeProvider time, Action signal, Func<TimerAlert, Action?>? onPrompt = null)
     {
         _time = time ?? throw new ArgumentNullException(nameof(time));
         _signal = signal ?? throw new ArgumentNullException(nameof(signal));
+        _onPrompt = onPrompt;
         _timer = time.CreateTimer(OnTick, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
@@ -460,6 +466,7 @@ public sealed class TimerBoard : IDisposable
     private void OnTick(object? state)
     {
         bool queued = false;
+        List<Action>? acts = null;
         lock (_lock)
         {
             if (_disposed)
@@ -488,7 +495,14 @@ public sealed class TimerBoard : IDisposable
                     entry.Due = entry.Started + (long)(entry.Duration.TotalSeconds * _time.TimestampFrequency);
                     entry.LastAlert = now;
                     entry.Repeats = 0;
-                    _alerts.Enqueue(new(entry.Name, entry.Duration, RoundDown(_time.GetElapsedTime(entry.Due, now)), 0, entry.Prompt));
+                    var alert = new TimerAlert(entry.Name, entry.Duration, RoundDown(_time.GetElapsedTime(entry.Due, now)), 0, entry.Prompt);
+                    if (entry.Prompt is not null && _onPrompt?.Invoke(alert) is { } act)
+                    {
+                        (acts ??= []).Add(act);
+                        alert = alert with { Prompt = null };
+                    }
+
+                    _alerts.Enqueue(alert);
                     // A prompt timer (2026-11-29) is removed as it ends, below: the send is its acknowledgement, so no repeats.
                     sent |= entry.Prompt is not null;
                     DiagnosticLog.Info(Category, RangLogLine(entry.Name));
@@ -510,6 +524,14 @@ public sealed class TimerBoard : IDisposable
             }
 
             Reschedule(now);
+        }
+
+        if (acts is not null)
+        {
+            foreach (var act in acts)
+            {
+                act();
+            }
         }
 
         if (queued)

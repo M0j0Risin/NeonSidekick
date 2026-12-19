@@ -191,7 +191,61 @@ public sealed class StarterVaultTests : IDisposable
         Put(".obsidian/plugins/periodic-notes/data.json", """{"daily":{"enabled":true,"folder":"","template":"T"}}""");
         plan = Plan();
         Assert.DoesNotContain(plan.Missing, i => i.Label == "Daily Notes/");
-        Assert.Equal(["Daily Notes/ isn't made: Obsidian's Periodic Notes settings use the vault's top folder. The new README.md says Daily Notes, so change one of the two."], plan.Notes);
+        Assert.Equal(["Daily Notes/ isn't made: Obsidian's Periodic Notes settings use the vault's top folder. The new README.md says Daily Notes, so change one of the two.", ObsidianText.StarterOtherTemplate("Periodic Notes", "T")], plan.Notes);
+    }
+
+    /// <summary>Daily notes already at the vault's top, and no settings file (2026-12-19): the file that would send the next one to Daily Notes isn't made.</summary>
+    [Fact]
+    public void DailyNotesAtTheTop_KeepTheirPlace()
+    {
+        Put("2026-12-17.md", "Yesterday.");
+
+        var plan = Plan();
+
+        Assert.Equal(All.Except([StarterVault.DailyConfig, "Daily Notes/"]), plan.Missing.Select(i => i.Label));
+        Assert.Equal([ObsidianText.StarterDailyAtTop(newReadme: true), ObsidianText.StarterTemplateUnused(DailyNotes.CoreSource)], plan.Notes);
+        StarterVault.Write(plan, Today);
+        Vault.Daily("2026-12-18", "Called the plumber.");
+        Assert.True(File.Exists(At("2026-12-18.md")));
+        Assert.DoesNotContain(Plan().Missing, i => i.Path is StarterVault.DailyConfig or StarterVault.DailyFolder);   // asked again, still not made
+    }
+
+    [Fact]
+    public void ANoteThatOnlyLooksLikeADay_IsNoDailyNote()
+    {
+        Put("2026-99-99.md", "A part number.");
+        Put("Notes/2026-12-17.md", "Not at the top.");
+
+        Assert.Equal(All, Plan().Missing.Select(i => i.Label));
+    }
+
+    /// <summary>The vault's own format and template against what the new README and template say (2026-12-19), each only when that file is new.</summary>
+    [Fact]
+    public void OtherDailySettings_AreNamed_OnlyBesideTheFileTheyContradict()
+    {
+        Put(StarterVault.DailyConfig, """{"folder":"Daily Notes","format":"DD.MM.YYYY","template":"_Templates/Daily Note"}""");
+        Assert.Equal([ObsidianText.StarterOtherFormat(DailyNotes.CoreSource, "DD.MM.YYYY")], Plan().Notes);   // the template is the same note without its .md
+
+        Put(StarterVault.DailyConfig, """{"folder":"Daily Notes","template":"Mine/Day.md"}""");
+        Assert.Equal([ObsidianText.StarterOtherTemplate(DailyNotes.CoreSource, "Mine/Day.md")], Plan().Notes);
+
+        Put(StarterVault.DailyConfig, """{"folder":"Daily Notes","format":"DD.MM.YYYY","template":"Mine/Day.md"}""");
+        Put("README.md", "# Mine");
+        Put(StarterVault.DailyTemplate, "mine");
+        Assert.Equal([ObsidianText.StarterReadmeKept], Plan().Notes);
+    }
+
+    /// <summary>A README the notes leave out is no README (2026-12-19): the model was sent to a note it can't read.</summary>
+    [Fact]
+    public void AReadmeTheNotesSkip_IsNone()
+    {
+        Put("README.md", "# Mine");
+        Assert.True(ObsidianVault.HasReadme(_root));
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(At("README.md"), FileAttributes.Hidden);
+            Assert.False(ObsidianVault.HasReadme(_root));
+        }
     }
 
     private static void LinkFolder(string link, string target)

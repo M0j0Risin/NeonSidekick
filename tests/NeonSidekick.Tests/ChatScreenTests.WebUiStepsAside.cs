@@ -4,6 +4,7 @@ using NeonSidekick.App;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
+using NeonSidekick.Timers;
 using NeonSidekick.UI;
 using NeonSidekick.WebUi;
 
@@ -482,4 +483,227 @@ public partial class ChatScreenTests
     [InlineData("Update", "⏸ Waiting for the PC: close Update there.")]
     [InlineData("Key check", "⏸ Waiting for the PC: close Key check there.")]
     public void ClosePaneAtPc_DropsTheGlyph(string title, string expected) => Assert.Equal(expected, WebUiText.ClosePaneAtPc(title));
+
+    // ── 2026-12-19 ──────────────────────────────────────────────────────────
+
+    /// <summary>A help pane still open once its reply has ended holds the page's next message: named then, where a pane over a running reply is not.</summary>
+    [Fact]
+    public async Task HelpLeftOpenAfterTheReply_IsNamedOnThePage()
+    {
+        StepsAsideReady();
+        _chat.EnqueueText("One ", "two.").EnqueueText("Later.");
+        string? named = null;
+        Task reading = Task.CompletedTask;
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (i == 1 && _chat.Requests.Count == 1)
+            {
+                PushLine("/help");
+                await UntilAsync(() => PaneTitle is not null, ct);
+            }
+        };
+
+        await RunAsync(PaneScript(null,
+            new(() => AtTheLine && _chat.Requests.Count == 0, i => PushLine(i, "count")),
+            new(() => PaneTitle is not null, i =>
+            {
+                // Read from a task of its own: a step that waits here holds the watcher's thread, and the reply can't end.
+                SendFromPage("later");
+                reading = Task.Run(async () =>
+                {
+                    await WaitUntilAsync(() => (named = Web.Snapshot().State.ClosePane) is not null);
+                    i.Push(Keys.Escape);
+                });
+            }),
+            new(() => AtTheLine && _session.History.TurnCount == 2, i => PushLine(i, "/exit"))));
+        await reading;
+
+        Assert.Equal("⏸ Waiting for the PC: close Help there.", named);
+    }
+
+    /// <summary>A timer that rings while the pane is open is silenced by the user's own close of it, as by any line.</summary>
+    [Fact]
+    public async Task WebUiPane_ClosedByTheUser_SilencesARingingTimer()
+    {
+        StepsAsideReady();
+
+        string output = await RunAsync(PaneScript(null,
+            new(() => AtTheLine, i => PushLine(i, "/timer 1m tea")),
+            OpenThePane,
+            new(PaneAfter(0), _ => _time.Advance(TimeSpan.FromMinutes(1))),
+            new(() => PaneAfter(0)() && Output.Contains("tea timer done", StringComparison.Ordinal), Esc),
+            new(() => AtTheLine, i =>
+            {
+                _time.Advance(TimerBoard.RepeatInterval);   // before any other key, which would silence it too
+                PushLine(i, "/timer");                      // a line, so the read ends and a ring that came is printed
+            }),
+            Leave));
+
+        Assert.Contains("tea timer done", output);
+        Assert.DoesNotContain("tea timer still ringing", output);
+    }
+
+    /// <summary>A looped picture started from the page: the pane is back in the named wait between two passes, where it stayed away until the loop was over.</summary>
+    [Fact]
+    public async Task WebUiPane_ALoopedPictureFromThePage_ThePaneIsBackInTheWait()
+    {
+        var comfy = ComfyServer();
+        StepsAsideReady();
+        bool inTheWait = false;
+        string waiting = ChatScreen.LoopWaitNotice(TimeSpan.FromMinutes(1));
+        using var done = new CancellationTokenSource();
+        Task clock = Task.CompletedTask;
+
+        // The clock moves on until the second picture is asked for: the pane can be back a moment before the wait reads its start, and one
+        // move made then was lost, leaving the loop waiting for good.
+        async Task MoveTheClockAsync()
+        {
+            while (!done.IsCancellationRequested && comfy.Requests.Count(r => r.Uri.AbsolutePath == "/prompt") < 2)
+            {
+                _time.Advance(TimeSpan.FromMinutes(1));
+                await Task.Delay(10, CancellationToken.None);
+            }
+        }
+
+        string output = await RunAsync(PaneScript(null,
+            new(() => AtTheLine, i => PushLine(i, "/webui")),
+            new(() => WebPaneUp, _ => SendFromPage("/loop 2 1m /comfy imagine a cat --seed 5")),
+            new(() => WebPaneUp && Output.Contains(waiting, StringComparison.Ordinal), _ => { inTheWait = true; clock = Task.Run(MoveTheClockAsync); }),
+            new(() => WebPaneUp && Output.Contains(ChatScreen.LoopCommandDoneNotice(2), StringComparison.Ordinal) && _keys is not { PendingLine.IsCompleted: false }, Esc),
+            Leave));
+        await done.CancelAsync();
+        await clock;
+
+        Assert.True(inTheWait);
+        Assert.Contains(ChatScreen.LoopCommandDoneNotice(2), output);
+    }
+
+    /// <summary>A prompt picked on a pane switched to from the returned one is sent after the reply, where it waited for another pane's close.</summary>
+    [Fact]
+    public async Task WebUiPane_ComeBackUnderAReply_APromptPickedFromIt_IsSent()
+    {
+        StepsAsideReady();
+        _chat.EnqueueText("One ", "two ", "three.").EnqueueText("Picked.");
+        bool picked = false;
+        _chat.BeforeUpdate = async (i, _) =>
+        {
+            for (int wait = 0; i == 1 && _chat.Requests.Count == 1 && wait < 1000 && (!picked || PaneTitle is not null); wait++)
+            {
+                await Task.Delay(5, CancellationToken.None);
+            }
+        };
+
+        await RunAsync(PaneScript(null,
+            new(() => AtTheLine, i => PushLine(i, "/prompts save Review the diff")),
+            OpenThePane,
+            new(() => WebPaneUp, _ => SendFromPage("count")),
+            new(() => WebPaneUp && _keys is { PendingLine.IsCompleted: false }, i => i.Push(Keys.CtrlAlt(ConsoleKey.P))),
+            new(() => !WebPaneUp && PaneTitle is not null, i => { picked = true; i.Push(Keys.Enter); }),
+            new(() => AtTheLine && _session.History.TurnCount == 2, i => PushLine(i, "/exit"))));
+
+        Assert.Equal(["count", "Review the diff"], _chat.Requests.Select(LastUserText));
+        lock (_pcOnlyPanes)
+        {
+            _pcOnlyPanes.Clear();   // /prompts, opened on purpose at the PC
+        }
+    }
+
+    /// <summary>A picture attached from its window while the pane is open is the user's pick for the line: the pane doesn't come back over it.</summary>
+    [Fact]
+    public async Task WebUiPane_AttachWhileOpen_TheLineHasThePicture_AndThePaneStaysAway()
+    {
+        StepsAsideReady();
+        _chat.EnqueueText("A dot.");
+        string picture = Path.Combine(_dir, "dot.png");
+        File.WriteAllBytes(picture, FakeHeadlessBrowser.TinyPng);
+        bool attached = false;
+        bool back = false;
+
+        await RunAsync(PaneScript(() => back |= attached && WebPaneUp && Output.Contains("[Image #1]", StringComparison.Ordinal),
+            OpenThePane,
+            new(PaneAfter(0), _ => { attached = true; _running!.AttachPicture(picture); }),
+            new(() => AtTheLine, i => PushLine(i, "what is it?")),   // the line shows the picture as one token; its label comes with the sent message
+            new(() => AtTheLine && _session.History.TurnCount == 1, i => PushLine(i, "/exit"))));
+
+        Assert.False(back);
+        Assert.StartsWith(PasteBlocks.FileLabel(1, picture) + " what is it?", LastUserText(Assert.Single(_chat.Requests)));
+    }
+
+    /// <summary>A start that fails while another program has the port.</summary>
+    private sealed class TakenPortHost(Func<bool> taken, List<WebUiBinding> starts) : IWebUiHost
+    {
+        public int Port { get; private set; }
+
+        public Task StartAsync(WebUiBinding binding, CancellationToken cancellationToken)
+        {
+            if (taken())
+            {
+                throw new IOException("Failed to bind");
+            }
+
+            Port = binding.Port;
+            starts.Add(binding);
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync() => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    /// <summary>The port freed since the failed start: <c>/webui on</c>, and the pane as it opens, try it again, where only another port or a restart did.</summary>
+    [Theory]
+    [InlineData("/webui on")]
+    [InlineData("/webui")]
+    [InlineData("/webui browser")]
+    public async Task AFailedPort_IsTriedAgainByTheCommand(string line)
+    {
+        StepsAsideReady();
+        bool taken = true;
+        var starts = new List<WebUiBinding>();
+        _webUiHost = _ => new TakenPortHost(() => taken, starts);
+        int before = -1;
+        var steps = new List<PaneStep>
+        {
+            new(() => AtTheLine && Output.Contains("could not be opened", StringComparison.Ordinal), i => { before = starts.Count; taken = false; PushLine(i, line); }),
+        };
+        if (line == "/webui")
+        {
+            steps.Add(new(() => WebPaneUp, Esc));
+        }
+
+        steps.Add(new(() => AtTheLine && starts.Count == 1, i => PushLine(i, "/exit")));
+        await RunAsync(PaneScript(null, [.. steps]));
+
+        Assert.Equal(0, before);
+        Assert.Single(starts);
+    }
+
+    /// <summary>The pane opened before the server was up, so with no HTTPS address: once it serves, the pane that comes back asks for one, where it kept having none.</summary>
+    [Fact]
+    public async Task WebUiPane_OpenedBeforeTheServerWasUp_AsksForTheHttpsAddressAsItComesBack()
+    {
+        StepsAsideReady();
+        _settings.Update(d => d.WebUiHttpsAddress = WebUiHttpsSetting.Auto);
+        var host = new RecordingHost { StartDelay = TimeSpan.FromMilliseconds(300) };
+        _webUiHost = _ => host;
+        var asked = ServeAnswers(_ => new TailscaleServeResult(ServeAddress, false, []));
+        int askedAtTheOpen = -1;
+        _chat.EnqueueText("Hello.");
+
+        await RunAsync(PaneScript(null,
+            OpenThePane,
+            new(PaneAfter(0), _ =>
+            {
+                askedAtTheOpen = asked();
+                Until(() => host.Started is not null && Web.Snapshot() is not null);
+                Thread.Sleep(100);   // the controller's own step after the host's start
+                SendFromPage("hi");
+            }),
+            new(PaneAfter(1), Esc),
+            Leave));
+
+        Assert.Equal(0, askedAtTheOpen);
+        Assert.Equal(1, asked());
+    }
 }

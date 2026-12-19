@@ -41,18 +41,22 @@ internal sealed partial class ChatScreen
 
             byAdvisor = false;
         }
-        else if (byAdvisor && effective.AdvisorConfirm && _neonAdvisor.Advisors.FirstOrDefault() is { } advisor
-            && !await RalphConfirmAsync(AdvisorText.ConfirmQuestion(advisor, RalphText.ReviewConfirmQuestion(step.Text)), cancellationToken).ConfigureAwait(false))
+        else if (byAdvisor && effective.AdvisorConfirm && _neonAdvisor.Advisors.FirstOrDefault() is { } advisor)
         {
             // Advisors › Confirm holds for the loop's review too (2026-10-20, a review: it called the advisor directly, past the yes the setting asks
-            // for, and every step's diff went out unasked): a no has the model review instead, as headless always does under the setting.
-            if (cancellationToken.IsCancellationRequested)
+            // for, and every step's diff went out unasked): a no has the model review instead, as headless always does under the setting. /loop kill
+            // in the question (2026-12-19) is no answer: the loop stops.
+            bool? yes = await RalphConfirmAsync(AdvisorText.ConfirmQuestion(advisor, RalphText.ReviewConfirmQuestion(step.Text)), cancellationToken).ConfigureAwait(false);
+            if (yes is null || cancellationToken.IsCancellationRequested)
             {
                 return null;
             }
 
-            DiagnosticLog.Info(AppCategory, $"ralph: the advisor's review of pass {loop.Pass} was declined; the model reviews");
-            byAdvisor = false;
+            if (yes is false)
+            {
+                DiagnosticLog.Info(AppCategory, $"ralph: the advisor's review of pass {loop.Pass} was declined; the model reviews");
+                byAdvisor = false;
+            }
         }
 
         string request = RalphReviewers.Request(step, report, delta, _session.ContextLength?.Tokens ?? 0, appCheck);

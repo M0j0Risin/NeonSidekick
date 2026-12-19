@@ -254,7 +254,22 @@ internal sealed partial class ChatScreen
     /// next; under a reply (<paramref name="onWatcher"/>) it is queued as a typed line is (<see cref="QueueLine(SubmittedLine)"/>), so a slash
     /// prompt waits for the reply's end as a deferred command does.
     /// </summary>
-    private void SendPrompt(string text, bool onWatcher) => SendLine(text, FromWebNow, s_originPage.Value, onWatcher);
+    /// <remarks>A saved <c>/loop end</c> or <c>/loop kill</c> acts at once while there is a loop (2026-12-19), as the line typed does.</remarks>
+    private void SendPrompt(string text, bool onWatcher)
+    {
+        if (LoopWordToTake(text, FromWebNow) is { } word)
+        {
+            _input.Remember(text);
+            if (LoopWordNow(word) is { } notice)
+            {
+                SayLoopWord(notice);
+            }
+
+            return;
+        }
+
+        SendLine(text, FromWebNow, s_originPage.Value, onWatcher);
+    }
 
     /// <summary>
     /// <see cref="SendPrompt"/>'s body (2026-11-29, split out for a timer's prompt, whose origin was stored when it was set: the

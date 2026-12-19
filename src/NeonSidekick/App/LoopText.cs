@@ -52,6 +52,11 @@ public static class LoopText
     public const string EndAskedNotice = "(loop ends after this pass; /loop end again keeps it going)";
     public const string EndTakenBackNotice = "(loop goes on)";
     public const string NoLoopNotice = "(no loop is running)";
+    /// <summary><c>/loop end</c> while a loop is still starting (2026-12-19: its model loads, its checks run, its question waits), and its take-back.</summary>
+    public const string StartEndAskedNotice = "(the loop won't begin; /loop end again lets it)";
+    public const string StartEndTakenBackNotice = "(the loop will begin)";
+    /// <summary>A start given up for <c>/loop end</c> or <c>/loop kill</c>.</summary>
+    public const string NotStartedNotice = "(loop not started, as asked)";
     /// <summary><c>/loop end</c> during a <c>/plan gaps</c> review, which has no item on the lower rule and no end after its pass.</summary>
     public const string GapEndNotice = "(a gap review has no end after this pass; /loop kill or Esc stops it)";
     /// <summary>The kill's Debug line.</summary>

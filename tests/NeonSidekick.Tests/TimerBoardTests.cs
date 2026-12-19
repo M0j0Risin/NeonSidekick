@@ -347,4 +347,35 @@ public class TimerBoardTests : IDisposable
         Assert.Equal("rang", alert.Name);
         Assert.Null(alert.Prompt);
     }
+
+    /// <summary>The hook for a prompt that acts at once (2026-12-19): its alert rings without the prompt, the act runs with the board let go, and any other prompt is sent as ever.</summary>
+    [Fact]
+    public void APromptTheHookTakes_ActsAtOnce_AndItsAlertRingsPlain()
+    {
+        var order = new List<string>();
+        TimerBoard? board = null;
+        using var made = new TimerBoard(_time, () => order.Add("signal"), alert => alert.Prompt!.Text != "now" ? null : () =>
+        {
+            order.Add("act");
+            Assert.Equal(1, Task.Run(() => board!.Count).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult());   // the lock is free
+        });
+        board = made;
+        made.Start("plain", TenMinutes);
+        made.Start("act", TenMinutes, new TimerPrompt("now", "neon", ""));
+        made.Start("send", TenMinutes, new TimerPrompt("later", "neon", ""));
+
+        _time.Advance(TenMinutes);
+
+        Assert.Equal(["act", "signal"], order);
+        var alerts = new Dictionary<string, TimerAlert>();
+        while (made.TryTakeAlert(out var alert))
+        {
+            alerts[alert.Name] = alert;
+        }
+
+        Assert.Equal(3, alerts.Count);
+        Assert.Null(alerts["act"].Prompt);
+        Assert.Equal("later", alerts["send"].Prompt!.Text);
+        Assert.Equal(["plain"], made.Snapshot().Select(t => t.Name));
+    }
 }
