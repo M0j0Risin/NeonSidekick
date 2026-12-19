@@ -7,11 +7,11 @@
 
 Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, your smart home and creative projects. 
 
-A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more.
+A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more.
 
-Special tools are provided to help edit skills and commands to personalize functionality. Automatic reflection writes and improves skills from your work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
+Special tools are provided to help edit skills and commands for personalization. Automatic reflection writes and improves skills from your work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
 
-For developers, modes are included for planning, building and auditing code projects. Plan mode builds Ralph-loop-friendly plans. Gap review finds and closes gaps in the plans. Execute plans with or without a Ralph loop. Frontier advisors can review or confirm findings from a local model, or vice versa. Code audit finds issues and feeds its findings back into Plan mode.
+For developers, modes are included for planning, building and auditing code projects. Plan mode builds Ralph-loop-friendly plans. Gap review finds and closes gaps in plans. Then, execute plans with or without a Ralph loop. Frontier models can run the whole plan, simply advise during planning or confirm at key points. Code audit finds issues in branches or commits and feeds its findings back into Plan mode for continuous integration.
 
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
@@ -19,13 +19,15 @@ For developers, modes are included for planning, building and auditing code proj
 
 ## Privacy first, No black box
 
-- With a local embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
-- Beyond the safety rules for the shell and other tools, **all** other content filtering is left to the model.
-- `/private` mode allows unlogged sessions with nothing saved.
+- With an embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
+- With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the converstation can also remain on your computer.
+- Frontier models all have their own policies for what they store, but every attempt is made to honor privacy within their frameworks.
+- Robust session logging and file checkpoints allow rewind, restore, export and purge operations.
+- `/private` mode allows unlogged sessions with nothing saved and deletes handled discretely.
 - `/usage` shows **everything** the model is sent: the prompt, every tool and every skill.
 - The persona and operating rules are files you can edit.
 
-## Local first, frontier flexible, secure
+## Local first, Frontier flexible, Secure
 
 - One self-contained app: it installs no services or background daemons and requires no .Net runtime.
 - Optimized for local, single-GPU workflows.
@@ -80,13 +82,13 @@ The file tools are restricted to the working directory by design, so they police
 
 **Tier two:** the shell police monitor for infractions with varying attention.
 
-- 🥷 **off**: no checks at all; switching to it asks first.
+- 🥷 **off**: all commands run unchecked by the police.
 - 👮 **patrol** (default): checks each command's text before it runs.
-- 🕵️ **detective**: as patrol, and watches the programs a command starts (Windows only).
+- 🕵️ **detective**: as patrol, and watches any other programs a command starts (Windows only).
 
-**Jurisdictions:** areas the shell police may monitor for infractions, all on by default; each but the first can be turned off.
+**Jurisdictions:** areas the shell police may monitor for infractions, all on by default.
 
-- 🚧 **Outside and trusted paths (always)**: the model can't name a path outside the working directory or the app's own files in a shell command.
+- 🚧 **Outside and trusted paths (required for police)**: the model can't name a path outside the working directory or the app's own files in a shell command.
 - 🤐 **Forbidden strings**: the model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
 - 📜 **Project file**: the model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) without asking.
 - 🛢️ **Database commands**: the model can't use the shell to get around the database tools, which keep databases read-only unless you allow writes.
