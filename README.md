@@ -5,9 +5,9 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple&logoColor=white)
 
-Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects. Voice and MIDI-device support add unique options for accessibility. 
+Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects.  
 
-A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more.
+A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more. Voice and MIDI-device support add unique options for accessibility.
 
 Special tools are provided to help edit skills and commands for personalization. Automatic reflection writes and improves skills from your work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
 
