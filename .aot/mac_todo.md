@@ -6,9 +6,9 @@ Paste this into a Claude Code session in the repo on the Mac. `.aot/` is tracked
 back the same way (commit `.aot/` only when I say).
 
 ```
-Prove everything still open in .aot/mac_todo.md on this Mac. It is all on main, pushed, through 93d4d756. Read CLAUDE.md, then every section of .aot/mac_todo.md, newest first.
+Prove everything still open in .aot/mac_todo.md on this Mac. It is all on main, pushed, through 55a01dc3. Read CLAUDE.md, then every section of .aot/mac_todo.md, newest first.
 
-Setup: git fetch, check out main at origin/main, and tell me the commit you're on. Stop and tell me if 93d4d756 isn't in its history.
+Setup: git fetch, check out main at origin/main, and tell me the commit you're on. Stop and tell me if 55a01dc3 isn't in its history.
 
 Before running anything, sort every open checkbox into these batches (a list in your reply, each box named by its section), then work batch by batch, never section by section:
 
@@ -48,7 +48,7 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
-## The review fixes of 2026-12-19 (on main)
+## The review fixes of 2026-12-19 (55a01dc3, on main)
 
 Built on Windows, unproven on the Mac: the port check reads the system's listener list, and the Browser window's title changes are the Mac's alone.
 - [ ] Passes on the Mac (in the suite run): `WebUiTests.ACopyOnLocalhost_*`, `APortSomethingListensOn_*`, `AFailedStart_*`, `MacBrowserTests`,
