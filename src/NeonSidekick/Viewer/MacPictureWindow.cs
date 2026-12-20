@@ -87,41 +87,31 @@ internal static class MacPictureWindows
         return true;
     }
 
-    /// <summary>A set in the viewer quietly (review #35, <see cref="PictureWindow.ShowSetQuietly"/>).</summary>
-    public static void ShowSetQuietly(FavoriteSetOpen set)
+    /// <summary>The open viewer moved to a set's picture quietly (review #35, <see cref="PictureWindow.MoveOpenSet"/>); nothing without one.</summary>
+    public static void MoveOpenSet(FavoriteSetOpen set)
     {
-        RegisterEnd();
-        if (s_open is { Alive: true } && AppKitHost.Post(() => ShowSetQuietlyOnMain(set)))
+        if (s_open is { Alive: true })
+        {
+            AppKitHost.Post(() => MoveOpenSetOnMain(set));
+        }
+    }
+
+    // It may have closed since the post: nothing then, as without one.
+    private static void MoveOpenSetOnMain(FavoriteSetOpen set)
+    {
+        if (s_open is not { Alive: true } open)
         {
             return;
         }
 
-        if (!AppKitHost.Invoke(() => ShowSetQuietlyOnMain(set), out _))
+        if (open.ShowsSetOf(set.Category) && set.Select is { } within && open.ShowsInSet(within))
         {
-            throw new InvalidOperationException("the window did not start");
+            open.FollowTo(within);
         }
-    }
-
-    private static bool ShowSetQuietlyOnMain(FavoriteSetOpen set)
-    {
-        if (s_open is { Alive: true } open)
+        else
         {
-            if (open.ShowsSetOf(set.Category) && set.Select is { } within && open.ShowsInSet(within))
-            {
-                open.FollowTo(within);
-            }
-            else
-            {
-                open.RetargetSet(set, activate: false, raise: false);
-            }
-
-            return true;
+            open.RetargetSet(set, activate: false, raise: false);
         }
-
-        var window = new MacPictureWindow();
-        window.StartSet(set, activate: false);
-        s_open = window;
-        return true;
     }
 
     /// <summary>A category renamed or deleted (review #41, <see cref="PictureWindow.SetRenamed"/>), on the main thread.</summary>
@@ -157,19 +147,39 @@ internal static class MacPictureWindows
         }
     }
 
+    /// <summary>The open viewer moved to <paramref name="picture"/> quietly (2026-12-20, <see cref="PictureWindow.MoveOpen"/>); nothing without one.</summary>
+    public static void MoveOpen(string picture, string folder)
+    {
+        if (s_open is { Alive: true })
+        {
+            AppKitHost.Post(() => MoveOpenOnMain(picture, folder));
+        }
+    }
+
+    // False without a window, or with one that closed since the post.
+    private static bool MoveOpenOnMain(string picture, string folder)
+    {
+        if (s_open is not { Alive: true } open)
+        {
+            return false;
+        }
+
+        if (string.Equals(open.Folder, folder, StringComparison.OrdinalIgnoreCase) || open.ShowsInSet(picture))
+        {
+            open.FollowTo(picture);   // a set shown (2026-11-29): a thumbnail click on the same set moves within it
+        }
+        else
+        {
+            open.Retarget(folder, picture, activate: false, raise: false);
+        }
+
+        return true;
+    }
+
     private static bool ShowQuietlyOnMain(string picture, string folder)
     {
-        if (s_open is { Alive: true } open)
+        if (MoveOpenOnMain(picture, folder))
         {
-            if (string.Equals(open.Folder, folder, StringComparison.OrdinalIgnoreCase) || open.ShowsInSet(picture))
-            {
-                open.FollowTo(picture);   // a set shown (2026-11-29): a thumbnail click on the same set moves within it
-            }
-            else
-            {
-                open.Retarget(folder, picture, activate: false, raise: false);
-            }
-
             return true;
         }
 

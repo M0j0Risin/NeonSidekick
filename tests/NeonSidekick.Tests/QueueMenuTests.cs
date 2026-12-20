@@ -444,7 +444,7 @@ public class QueueMenuTests : IDisposable
     }
 
     /// <summary>The title row with the send button (2026-10-05): the label, then send and clear all as dim tabs.</summary>
-    private const string SendStrip = QueueMenu.Title + " │ ➤ send · ⊠ clear all ";
+    private const string SendStrip = QueueMenu.Title + " │ ➤ send │ ⊠ clear all ";
 
     /// <summary>
     /// The send button (2026-10-05, the user's ask): over a held queue at the idle line, <c>s</c> takes the front message off the

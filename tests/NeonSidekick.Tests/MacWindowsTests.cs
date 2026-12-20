@@ -124,7 +124,7 @@ public sealed class MacWindowsTests
     [Fact]
     public void TheThumbsMacWords_AreTheirOwn()
     {
-        Assert.Equal("(click shows a picture in the viewer · double-click or Enter opens it · arrows move · right-click for the picture menu · + − ⌘+wheel or pinch size · F favorite · ⌫ twice deletes · F5 refresh · ⌃⌘F full screen · Tab terminal · Esc or ⌘W close)", ThumbsText.KeysMac);
+        Assert.Equal("(click selects, an open viewer follows · double-click or Enter opens the viewer · arrows move · right-click for the picture menu · + − ⌘+wheel or pinch size · F favorite · ⌫ twice deletes · F5 refresh · ⌃⌘F full screen · Tab terminal · Esc or ⌘W close)", ThumbsText.KeysMac);
         Assert.Equal("The thumbnail browser needs the Mac's desktop: there is no window server here (over SSH, say).", ThumbsText.UnavailableMac);
         Assert.Equal(OperatingSystem.IsMacOS() ? ThumbsText.KeysMac : ThumbsText.Keys, ThumbsText.KeysHere);
         Assert.Equal("Show in Finder", PictureMenuText.ShowInFinder);

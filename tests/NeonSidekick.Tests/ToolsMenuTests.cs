@@ -1883,7 +1883,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(1, opened);
         Assert.Equal("auto", _settings.Current.WebBrowserMode);
         Assert.True(_settings.Current.WebTools);
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › Web tools │ ⇄ auto · ↗ Open browser ") + "\n", Output);
+        Assert.Contains("\n" + Titled(ToolsText.Label + " › Web tools │ ⇄ auto │ ↗ Open browser ") + "\n", Output);
         Assert.Contains("Enter = choose · m = browser mode · o = open browser · Esc = back", Output);
         Assert.Contains("  · " + SettingsMenu.OpenedBrowserNotice + "\n", Output);
         Assert.DoesNotContain("Web › Browser mode:", Output);
@@ -1951,7 +1951,7 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["node"], _settings.Current.ShellCodeLanguages);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Code languages │ " + SettingsMenu.SelectAllButton + " · " + SettingsMenu.SelectNoneButton + " ") + "\n \n▸ [x] powershell a .ps1 through pwsh or Windows PowerShell\n  [x] python     a .py through python.exe\n  [x] node       a .js through node.exe\n", Output);
+        Assert.Contains("\n" + Titled(TabStrips.Row(CoreCrumb + " › Shell › Code languages", SettingsMenu.SelectAllButton, SettingsMenu.SelectNoneButton)) + "\n \n▸ [x] powershell a .ps1 through pwsh or Windows PowerShell\n  [x] python     a .py through python.exe\n  [x] node       a .js through node.exe\n", Output);
         Assert.Contains("  · Code languages: python, node\n", Output);
         Assert.Contains("  · Code languages: node\n", Output);
         Assert.Contains("At least one language stays on.", Output);
@@ -1974,7 +1974,7 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["node"], _settings.Current.ShellCodeLanguages);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Code languages │ " + SettingsMenu.SelectAllButton + " · " + SettingsMenu.SelectNoneButton + " ") + "\n \n▸ [x] powershell a .ps1 through pwsh\n  [x] python     a .py through python3\n  [x] node       a .js through node\n", Output);
+        Assert.Contains("\n" + Titled(TabStrips.Row(CoreCrumb + " › Shell › Code languages", SettingsMenu.SelectAllButton, SettingsMenu.SelectNoneButton)) + "\n \n▸ [x] powershell a .ps1 through pwsh\n  [x] python     a .py through python3\n  [x] node       a .js through node\n", Output);
         Assert.Contains("  · Code languages: python, node\n", Output);
         Assert.Contains("  · Code languages: node\n", Output);
         Assert.Contains("At least one language stays on.", Output);

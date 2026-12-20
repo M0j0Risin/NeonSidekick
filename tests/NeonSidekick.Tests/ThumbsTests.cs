@@ -172,6 +172,37 @@ public sealed class ThumbsTests
         Assert.Equal(2 * tall.Columns, tall.HitTest(x2, y2));
     }
 
+    /// <summary>
+    /// What a double-click opens (2026-12-20): the first press selects, which scrolls a tile cut by the window's foot into view, so the
+    /// second press at the same spot is over another tile; the pressed one is kept. One removed meanwhile is no longer listed, which is not
+    /// the same as a press between the tiles (the double-click's full screen).
+    /// </summary>
+    [Fact]
+    public void Press_KeepsTheTileItHit_ThoughSelectingItScrolledAnotherUnderThePointer()
+    {
+        var state = Grid(400);
+        state.ScrollTo(state.PitchY / 2);
+        int cut = state.Visible().Last;
+        var (x, y, _) = state.TileRect(cut);
+        Assert.True(y < state.ClientHeight && y + state.PitchY > state.ClientHeight, "the last row in view is cut by the window's foot");
+        int spotX = x + 1, spotY = state.ClientHeight - 1;
+        string pressed = state.Entries[cut].Path;
+
+        Assert.Equal(cut, state.Press(spotX, spotY));
+        Assert.True(state.SelectIndex(cut));
+
+        Assert.NotEqual(cut, state.HitTest(spotX, spotY));   // the scroll moved it from under the pointer
+        Assert.Equal(pressed, state.PressedPath);
+        Assert.Equal(cut, state.IndexOf(state.PressedPath!));
+
+        Assert.True(state.Remove(pressed));
+        Assert.Equal(pressed, state.PressedPath);            // still a press on a tile, its picture gone
+        Assert.Equal(-1, state.IndexOf(state.PressedPath!));
+
+        Assert.Null(state.Press(0, 0));                      // the margin
+        Assert.Null(state.PressedPath);
+    }
+
     [Fact]
     public void Keys_MoveTheSelection_ByTilesRowsAndPages()
     {

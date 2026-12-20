@@ -180,8 +180,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
 | `/hf` | type to search, ←/→ move in it · Alt+O sort (or click `sorted by …`) · Tab completes while a word is offered · Alt+R refresh · Esc or the search row's ✕ clears the search, Esc then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
-| `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · opening a picture or a set leaves the pane open, with the keyboard in it · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · Alt+M **⋯ more**: the rest of the set's actions, each with its own Alt+letter · Shift+Del clears the set (asks) · type to filter. The sets are All's and the categories'. Beside the list, the highlighted picture, in a window about 80 columns wide or more |
-| `/view`, `browse` after `/comfy`, `/render`, `/screen`, `/camera`, `/pasted`, `/splash` or `/ha stills` (the picture pane) | Enter: the picture's actions (open, attach, copy, ComfyUI input, favorite, delete) · Alt+A, Alt+V, Alt+T: attach, view, thumbs · Alt+M **⋯ more**: slide show, copy, pin, collage, album · Del deletes (asks; never a favorite) · type to filter. Attach, copy, pin, collage and album take the rows listed; the windows open the whole folder over the pane. No copy for the working directory's own pictures |
+| `/favorites` | Enter: the picture's actions (open, show in Explorer or Finder, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · opening a picture or a set leaves the pane open, with the keyboard in it · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · Alt+M **⋯ more**: the rest of the set's actions, each with its own Alt+letter · Shift+Del clears the set (asks) · type to filter. The sets are All's and the categories'. Alt+E shows the highlighted picture in Explorer (Finder on a Mac). Beside the list, that picture, in a window about 80 columns wide or more: a double-click opens it in the viewer |
+| `/view`, `browse` after `/comfy`, `/render`, `/screen`, `/camera`, `/pasted`, `/splash` or `/ha stills` (the picture pane) | Enter: the picture's actions (open, show in Explorer or Finder, attach, copy, ComfyUI input, favorite, delete) · Alt+A, Alt+V, Alt+T: attach, view, thumbs · Alt+M **⋯ more**: slide show, copy, pin, collage, album · Alt+E shows the picture in Explorer (Finder on a Mac) · a double-click on the picture beside the list opens it in the viewer · Del deletes (asks; never a favorite) · type to filter. Attach, copy, pin, collage and album take the rows listed; the windows open the whole folder over the pane. No copy for the working directory's own pictures |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · Alt+A add · Alt+E edit (a long one in the draft editor) · Alt+R or Del removes, Alt+C or Shift+Del clears all (both ask) · Alt+F adds the draft · Alt+T to the draft line · Alt+M save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | `/browser links` | Enter opens in the [Browser window](#the-browser-window) · Alt+A add · Alt+N name · Alt+E address |
@@ -551,7 +551,7 @@ What every window shares:
 
 ### The picture viewer
 
-* **Opened by** a double-click on a picture in the transcript (*Image viewer* can name another program), `/view <image or folder> --window` (following new pictures), the picture pane, and `/comfy view`, `/camera view`, `/screen view`, `/splash view`, `/pasted view`, `/render view`, `/ha stills view` or [`/ha camera`](COMMANDS.md#integrations).
+* **Opened by** a double-click on a picture in the transcript (*Image viewer* can name another program), `/view <image or folder> --window` (following new pictures), the picture pane and `/favorites` (a double-click on the picture beside the list too), and `/comfy view`, `/camera view`, `/screen view`, `/splash view`, `/pasted view`, `/render view`, `/ha stills view` or [`/ha camera`](COMMANDS.md#integrations).
 * With no window, `/view --window` draws in the transcript; a PDF goes to [the Browser window](#the-browser-window).
 
 | Key | Action |
@@ -584,7 +584,7 @@ A right-click in the viewer or the thumbnail browser.
 
 | Key | Action |
 |---|---|
-| Click / double-click or Enter | Select (the viewer follows) / open in the viewer |
+| Click / double-click or Enter | Select (an open viewer follows) / open in the viewer |
 | Arrows, PgUp / PgDn, Home / End, the wheel | Move, scroll |
 | + / − or Ctrl+wheel | Bigger / smaller thumbnails |
 | F5 | Re-read the folder and fit the thumbnails |

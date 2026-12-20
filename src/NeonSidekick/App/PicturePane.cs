@@ -22,6 +22,9 @@ internal sealed class PicturePane : IDisposable
     private int _changed;
     private Action? _stale;
 
+    // What the last draw showed beside the list: what a click there is on.
+    private PicturePreview _drawn = PicturePreview.Reading;
+
     public PicturePane(MenuPane pane, TimeProvider time)
     {
         _pane = pane ?? throw new ArgumentNullException(nameof(pane));
@@ -97,11 +100,12 @@ internal sealed class PicturePane : IDisposable
         if (path is null)
         {
             _previews.Leave();
+            _drawn = PicturePreview.Reading;
             return [];
         }
 
         // A box of PreviewRows at most: a status line coming and going under a long list must not ask for another size each time.
-        var preview = _previews.Get(path, width, Math.Clamp(rows, 1, PreviewRows));
+        var preview = _drawn = _previews.Get(path, width, Math.Clamp(rows, 1, PreviewRows));
         return preview.State switch
         {
             PreviewState.Missing => [new Markup(Theme.DimMarkup(FavoritesText.PreviewMissing))],
@@ -110,6 +114,12 @@ internal sealed class PicturePane : IDisposable
             _ => preview.Lines,
         };
     }
+
+    /// <summary>
+    /// Whether the cell at column <paramref name="x"/>, row <paramref name="y"/> of the preview column is on the picture as last drawn
+    /// (<see cref="MenuPage.SideHit"/>, 2026-12-20): never the blank beside or under it, nor a line said in its place.
+    /// </summary>
+    public bool OnPicture(int x, int y) => _drawn.State == PreviewState.Picture && x >= 0 && x < _drawn.Width && y >= 0 && y < _drawn.Lines.Count;
 
     // ── The more page ──
 

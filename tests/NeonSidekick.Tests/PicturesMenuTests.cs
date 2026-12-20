@@ -27,6 +27,8 @@ public sealed class PicturesMenuTests : IDisposable
     private readonly (Func<bool>? ToBin, IRecycleBin? Bin, Func<string, FavoriteGuard>? Protected) _deletes = (PictureDeletes.ToRecycleBin, PictureDeletes.Bin, PictureDeletes.Protected);
     private readonly List<FavoritesPick> _opened = [];
     private Func<FavoritesPick, string?>? _open;
+    private readonly List<string> _revealed = [];   // each path handed to the file browser; what it answers (null: shown)
+    private string? _revealError;
     private ScreenPane? _pane;
     private int _made;
 
@@ -72,7 +74,7 @@ public sealed class PicturesMenuTests : IDisposable
         File.WriteAllBytes(path, Camera.CameraJpeg.Encode(64, 64, pixels));
     }
 
-    private PicturesMenu Menu(bool copies = true, bool comfy = false, bool windows = true, string? emptyNote = null, bool isPrivate = false)
+    private PicturesMenu Menu(bool copies = true, bool comfy = false, bool windows = true, string? emptyNote = null, bool isPrivate = false, bool reveal = false)
     {
         _pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
         _pane.Show();
@@ -90,6 +92,11 @@ public sealed class PicturesMenuTests : IDisposable
             {
                 _opened.Add(pick);
                 return _open?.Invoke(pick);
+            },
+            Reveal = !reveal ? null : path =>
+            {
+                _revealed.Add(path);
+                return Task.FromResult(_revealError);
             },
         };
     }
@@ -116,8 +123,8 @@ public sealed class PicturesMenuTests : IDisposable
     // The last drawn list: from its title on.
     private string Last => Output[Output.LastIndexOf(PicturesText.PaneGlyph + " Pictures", StringComparison.Ordinal)..];
 
-    // Its words on one line: a status line beside the preview wraps to the list's width.
-    private string LastWords => string.Join(' ', Last.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    // Its words on one line: a status line beside the preview wraps to the list's width, the picture's cells between its rows.
+    private string LastWords => string.Join(' ', Last.Replace('▀', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static string[] Names(FavoritesPick? pick) => [.. pick!.Set!.Items.Select(i => i.Name)];
 
@@ -142,7 +149,7 @@ public sealed class PicturesMenuTests : IDisposable
         {
             string page = Last;
             Assert.StartsWith("🌄 Pictures › comfy (3)", page);
-            Assert.Contains("│ " + FavoritesText.AttachButton + " · " + FavoritesText.ViewButton + " · " + FavoritesText.ThumbsButton + " · " + FavoritesText.MoreButton, page);
+            Assert.Contains(TabStrips.Row("", FavoritesText.AttachButton, FavoritesText.ViewButton, FavoritesText.ThumbsButton, FavoritesText.MoreButton), page);
             int newest = page.IndexOf("▸ new.jpg", StringComparison.Ordinal), middle = page.IndexOf("  ★ mid.jpg", StringComparison.Ordinal), oldest = page.IndexOf("  old.jpg", StringComparison.Ordinal);
             Assert.True(newest >= 0 && newest < middle && middle < oldest, page);
             Assert.DoesNotContain("notes.txt", page);
@@ -350,6 +357,127 @@ public sealed class PicturesMenuTests : IDisposable
             });
 
         Assert.Null(await ShowAsync(Menu(windows: windows)));
+    }
+
+    // ── The preview's double-click (2026-12-20, the user's ask) ──
+
+    /// <summary>
+    /// Two clicks on the drawn picture open it in the viewer, as its row's action does, and the pane stays on it. One click, two beside the picture and
+    /// two before it is read open nothing; a viewer that can't open is said in the pane.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADoubleClickOnThePreview_OpensItInTheViewer_AndThePaneStays(bool windows)
+    {
+        string old = Picture("old.jpg");
+        Picture("new.jpg");
+        (int X, int Y, int Width) at = default;
+        void Twice(int x, int y) => _input.PushClick(x, y).PushClick(x, y);
+        Steps(
+            () => _input.Push(Keys.Down),
+            () => Twice(_console.Profile.Width - 1 - MenuPane.SideWidth(_console.Profile.Width) + 2, 100 + 3),   // not read yet
+            () => _time.Advance(PicturePreviews.Rest),
+            () =>
+            {
+                at = StripChecks.Preview(Last);
+                Assert.True(at.Width > 4, Last);
+                _time.Advance(TimeSpan.FromSeconds(1));
+                Twice(at.X + at.Width + 1, 100 + at.Y);   // beside it
+            },
+            () => _input.PushClick(at.X + 1, 100 + at.Y),
+            () =>
+            {
+                Assert.Empty(_opened);
+                _time.Advance(TimeSpan.FromSeconds(1));   // the one click is no half of the next pair
+                Twice(at.X + 1, 100 + at.Y);
+            },
+            () =>
+            {
+                Assert.Contains("▸ old.jpg", Last);
+                Assert.Equal(!windows, LastWords.Contains(ViewerText.UnavailableHere, StringComparison.Ordinal));
+                _input.Push(Keys.Escape);
+            });
+
+        Assert.Null(await ShowAsync(Menu(windows: windows)));
+
+        Assert.Equal(windows ? [(FavoritesAct.OpenViewer, old)] : [], _opened.Select(p => (p.Act, p.Item!.FullPath)));
+    }
+
+    // ── The file browser (2026-12-20, the user's ask) ──
+
+    /// <summary>Show in Explorer (Finder on a Mac): the key, the more page's row and the picture's action each hand over the highlighted one, and the pane stays.</summary>
+    [Fact]
+    public async Task ShowInTheFileBrowser_HandsOverTheHighlightedPicture_AndThePaneStays()
+    {
+        string old = Picture("old.jpg");
+        Picture("new.jpg");
+        var menu = Menu(reveal: true);
+        Steps(
+            () => _input.Push(Keys.Down, Keys.Alt('e')),
+            () => _input.Push(Keys.Alt('m')),
+            () =>
+            {
+                int labels = TextCells.Width(FavoritesText.RevealButton) + 4, notes = TextCells.Width(FavoritesText.RevealNote) + 4;
+                Assert.Contains("\n▸ " + FavoritesText.ShowButton.PadRight(labels) + FavoritesText.ShowNote.PadRight(notes) + "Alt+S", Output);
+                Assert.Contains("\n  " + FavoritesText.RevealButton + "    " + FavoritesText.RevealNote + "    Alt+E", Output);
+                _input.Push(Keys.Down, Keys.Enter);
+            },
+            () => _input.Push(Keys.Enter),
+            () =>
+            {
+                string page = Output[Output.LastIndexOf(PicturesText.RowTitle("old.jpg"), StringComparison.Ordinal)..];
+                int thumbs = page.IndexOf(FavoritesText.OpenInThumbsRow, StringComparison.Ordinal), shown = page.IndexOf(PictureMenuText.ShowInFolderHere, StringComparison.Ordinal);
+                Assert.True(thumbs >= 0 && thumbs < shown && shown < page.IndexOf(FavoritesText.AttachOneRow, StringComparison.Ordinal), page);
+                _revealError = "old.jpg: no desktop";
+                _input.Push(Keys.Down, Keys.Down, Keys.Enter);
+            },
+            () =>
+            {
+                Assert.Contains("▸ old.jpg", Last);
+                Assert.Contains("old.jpg: no desktop", LastWords);
+                _input.Push(Keys.Escape);
+            });
+
+        Assert.Null(await ShowAsync(menu));
+
+        Assert.Equal([old, old, old], _revealed);
+        Assert.Empty(_opened);
+    }
+
+    /// <summary>In an empty folder its key says there is nothing to act on; with no desktop to show a file on, the key, the more row and the action are gone.</summary>
+    [Fact]
+    public async Task ShowInTheFileBrowser_NeedsAPicture_AndADesktop()
+    {
+        Steps(
+            () => _input.Push(Keys.Alt('e')),
+            () =>
+            {
+                Assert.Contains(FavoritesText.NothingInSet, Last);
+                _input.Push(Keys.Escape);
+            });
+        Assert.Null(await ShowAsync(Menu(reveal: true)));
+
+        Picture("a.jpg");
+        Assert.DoesNotContain(Menu().Buttons, b => b.Key == 'e');
+        Steps(
+            () => _input.Push(Keys.Alt('e'), Keys.Alt('m'), Keys.Escape, Keys.Enter),
+            () => _input.Push(Keys.Escape, Keys.Escape));
+        Assert.Null(await ShowAsync(Menu()));
+
+        Assert.Contains(FavoritesText.OpenInThumbsRow, Output);
+        Assert.DoesNotContain(PictureMenuText.ShowInFolderHere, Output, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(_revealed);
+    }
+
+    /// <summary>The more page's notes still fit a window 80 cells wide, every row in it.</summary>
+    [Fact]
+    public void TheMorePage_KeepsItsNotes_At80Columns()
+    {
+        var groups = Menu(reveal: true).MoreGroups();
+
+        Assert.Equal([FavoritesText.ShowButton, FavoritesText.RevealButton], groups[0].Select(r => r.Label));
+        Assert.Equal(PicturePane.MoreRows(groups, 200).SelectMany(g => g), PicturePane.MoreRows(groups, 77).SelectMany(g => g));
     }
 
     // ── A row's actions ──

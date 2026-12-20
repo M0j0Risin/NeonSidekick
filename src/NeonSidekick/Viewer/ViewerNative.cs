@@ -456,6 +456,13 @@ internal static unsafe partial class ViewerNative
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool AttachThreadInput(uint idAttach, uint idAttachTo, [MarshalAs(UnmanagedType.Bool)] bool fAttach);
 
+    /// <summary><c>ASFW_ANY</c>: any process may take the foreground next.</summary>
+    public const uint AsfwAny = 0xFFFFFFFF;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool AllowSetForegroundWindow(uint dwProcessId);
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool BringWindowToTop(IntPtr hWnd);

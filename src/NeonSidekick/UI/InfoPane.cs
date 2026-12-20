@@ -517,13 +517,9 @@ public sealed class InfoPane
     public static string TabStripMarkup(string label, IReadOnlyList<string> titles, int active, IReadOnlyList<string?>? badges = null) =>
         TabStripRows(label, titles, Set(active), Theme.TabActive, int.MaxValue, badges)[0];
 
-    /// <summary>
-    /// <see cref="TabStripMarkup(string, IReadOnlyList{string}, int)"/> with any number of titles lit (later on
-    /// 2026-09-29: a button strip whose buttons are switches, the embedded model filters), each <see cref="Theme.TabLit"/>:
-    /// a switch is on, not the tab one is on, so no underline. Pinned.
-    /// </summary>
-    public static string TabStripMarkup(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active) =>
-        TabStripRows(label, titles, active, Theme.TabLit, int.MaxValue, null)[0];
+    /// <summary>The strip of a page's tabs and its buttons (<see cref="TabStripRows(string, IReadOnlyList{string}, int, IReadOnlyList{string}, IReadOnlySet{int}, int, IReadOnlySet{int}?)"/>) on one row.</summary>
+    public static string TabStripMarkup(string label, IReadOnlyList<string> tabs, int active, IReadOnlyList<string> buttons, IReadOnlySet<int> lit) =>
+        TabStripRows(label, tabs, active, buttons, lit, int.MaxValue)[0];
 
     /// <summary>
     /// Where each title of the strip sits at <paramref name="width"/> columns: its row and the column
@@ -691,9 +687,21 @@ public sealed class InfoPane
         return TabStripRows(label, all, Set(active), Theme.TabActive, width, null, toggle: toggle?.On, actions: actions);
     }
 
-    /// <summary><see cref="TabStripRows(string, IReadOnlyList{string}, int, int)"/> with any number of titles lit (later on 2026-09-29).</summary>
-    public static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, int width, IReadOnlySet<int>? rowStarts = null) =>
-        TabStripRows(label, titles, active, Theme.TabLit, width, null, rowStarts: rowStarts);
+    /// <summary>
+    /// The strip of a page's <paramref name="tabs"/>, then its <paramref name="buttons"/> (2026-12-20, the user's ask: <c>/memory</c>'s title row as
+    /// <c>/webui</c>'s, its buttons apart from its tabs): a dot between two tabs, a dim <see cref="ToggleSeparator"/> before each button, the tab on
+    /// show (<paramref name="active"/>; −1 for none) underlined, and a button in <paramref name="lit"/> (a switch that is on, later on 2026-09-29)
+    /// <see cref="Theme.TabLit"/>, with no underline: the underline always means the tab one is on. The bar is the dot's one cell, so the
+    /// layout and its clicks are those of the titles in a row, tabs first. <paramref name="rowStarts"/> counts them so too. Pinned.
+    /// </summary>
+    public static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> tabs, int active, IReadOnlyList<string> buttons, IReadOnlySet<int> lit, int width, IReadOnlySet<int>? rowStarts = null)
+    {
+        ArgumentNullException.ThrowIfNull(tabs);
+        ArgumentNullException.ThrowIfNull(buttons);
+        ArgumentNullException.ThrowIfNull(lit);
+        return TabStripRows(label, [.. tabs, .. buttons], Set(active), Theme.TabActive, width, null,
+            buttons: buttons.Count, litButtons: [.. Enumerable.Range(0, buttons.Count).Select(lit.Contains)], rowStarts: rowStarts);
+    }
 
     /// <summary>
     /// The second strip (2026-10-10, <see cref="SubStripLayout"/>): every row the label's width of blanks and the bar carried down, the

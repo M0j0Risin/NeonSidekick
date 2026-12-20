@@ -48,6 +48,22 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
+## Clicks in the thumbnails and the previews, Show in Finder (2026-12-20)
+
+Built on Windows, unproven on the Mac: `MacPictureWindows.MoveOpen` and `MoveOpenSet` (an open viewer moved, none opened), `MacThumbsWindow`'s
+press kept for the double-click, the panes' preview double-click, and `PictureMenu.ShowInFolderAsync` (Finder asked through `AppKitHost.Invoke`).
+- [ ] Passes on the Mac: `ThumbsTests`, `MacWindowsTests`, `PicturesMenuTests`, `FavoritesMenuTests`, and `ChatScreenTests`' `ThePicturesStayInStep_*`,
+  `APickOnAFavoritesSet_*` and `ShowInTheFileBrowser_*`.
+- [ ] `/comfy thumbs`, the viewer closed: a click, the arrows, a right-click and ⌫ twice open nothing; a double-click and Enter open the viewer.
+- [ ] A double-click on a tile half cut off at the bottom opens that picture, not the one that scrolls under the pointer.
+- [ ] The viewer open on another folder: a click on a tile, the one already selected too, brings it to that picture and the thumbnails keep the
+  keyboard. Close the viewer and click again: it stays closed. The same on `/favorites thumbs <category>`.
+- [ ] iTerm2, then Terminal.app: in `/comfy browse` and `/favorites` a double-click on the picture beside the list opens the viewer in front, the
+  arrows still move the list, and another picture's preview moves the open viewer to it. Over a running reply too.
+- [ ] Both panes: *Show in Finder* in a picture's actions, under ⋯ more and on ⌥E opens Finder in front with the picture selected, the pane still up.
+- [ ] The picture menu's own *Show in Finder* still works in the viewer and the thumbnails.
+- [ ] Over SSH both panes have no *Show in Finder* row and ⌥E does nothing.
+
 ## Pictures opened over the /favorites pane (2026-12-19, on main)
 
 Built on Windows, unproven on the Mac: the pane stays open when it opens a window, and the window comes up without the keyboard

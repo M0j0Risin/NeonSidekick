@@ -258,7 +258,7 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         Assert.Contains(CustomCommandText.ArgumentsSavedNotice("/review", "<\"subject\"> [#style]"), _console.Output);
         Assert.Contains("arguments".PadRight(CustomCommandText.WordColumn) + "<\"subject\"> [#style]: set them and their order", _console.Output);
         Assert.Contains(CustomCommandText.NumericBand("/review"), _console.Output);
-        Assert.Contains(CustomCommandText.RequiredButton + " · " + CustomCommandText.TypeButton + " · ", _console.Output);   // ✱ required · ◈ type
+        Assert.Contains(TabStrips.Row("", CustomCommandText.RequiredButton, CustomCommandText.TypeButton) + "│ ", _console.Output);   // ✱ required · ◈ type
         Assert.Contains("$subject gets the 1st word typed · used 1× in the body", _console.Output);
         pane.Dispose();
     }

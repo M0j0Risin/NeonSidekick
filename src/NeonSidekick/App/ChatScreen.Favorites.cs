@@ -31,11 +31,17 @@ internal sealed partial class ChatScreen
     /// </summary>
     internal static Action<string, string?>? FavoritesThumbsQuietly { get; set; }
 
+    /// <summary>
+    /// A picture shown in Explorer or Finder from the <c>/favorites</c> and picture panes (2026-12-20, <see cref="PictureMenu.ShowInFolderAsync"/>): why it
+    /// could not, or null. Null where there is no desktop to show it on (a Mac over SSH).
+    /// </summary>
+    internal static Func<string, Task<string?>>? FavoritesReveal { get; set; }
+
     /// <summary>The windows' set closers (G30, <see cref="PictureWindow.CloseSet"/>); <c>Program</c> sets them, null where there are none.</summary>
     internal static Func<bool>? FavoritesCloseSets { get; set; }
 
-    /// <summary>A set in the viewer quietly (review #35, <see cref="PictureWindow.ShowSetQuietly"/>): a pick in the thumbnails on a set; null where there is none.</summary>
-    internal static Action<FavoriteSetOpen>? FavoritesShowSetQuietly { get; set; }
+    /// <summary>An open viewer moved to a set's picture quietly (review #35, <see cref="PictureWindow.MoveOpenSet"/>): a pick in the thumbnails on a set; null where there is none.</summary>
+    internal static Action<FavoriteSetOpen>? FavoritesMoveSet { get; set; }
 
     /// <summary>
     /// The windows told a category was renamed (to the new name) or deleted (null) in the pane (review #41, <see cref="PictureWindow.SetRenamed"/>):
@@ -134,7 +140,7 @@ internal sealed partial class ChatScreen
         {
             case FavoritesVerb.Pane or FavoritesVerb.Categories when _pane.Enabled:
             {
-                var menu = new FavoritesMenu(FavoritesNow, _menuPane, _input, findMissing: FindMissingFavoritesAsync, comfyOffered: ComfyInputOffered(), zone: _time.LocalTimeZone) { Renamed = FavoritesRenamed, Deleted = name => TellSetRenamed(name, null), Suggest = SuggestCategoriesAsync, WorkingFolder = () => _files.Root, Home = UserProfileFolder, Time = _time, Open = OpenFromFavoritesPane };
+                var menu = new FavoritesMenu(FavoritesNow, _menuPane, _input, findMissing: FindMissingFavoritesAsync, comfyOffered: ComfyInputOffered(), zone: _time.LocalTimeZone) { Renamed = FavoritesRenamed, Deleted = name => TellSetRenamed(name, null), Suggest = SuggestCategoriesAsync, WorkingFolder = () => _files.Root, Home = UserProfileFolder, Time = _time, Open = OpenFromFavoritesPane, Reveal = FavoritesReveal };
                 if (await menu.ShowAsync(line.Category, line.Verb == FavoritesVerb.Categories, cancellationToken).ConfigureAwait(false) is { } pick)
                 {
                     if (onWatcher)

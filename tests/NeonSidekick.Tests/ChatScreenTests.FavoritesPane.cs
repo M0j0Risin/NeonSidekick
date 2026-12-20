@@ -215,6 +215,58 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
     }
 
+    // The file browser's seam caught for a test, and put back (2026-12-20).
+    private sealed class FileBrowser : IDisposable
+    {
+        private readonly Func<string, Task<string?>>? _before = ChatScreen.FavoritesReveal;
+
+        public System.Collections.Concurrent.ConcurrentQueue<string> Shown { get; } = new();
+
+        public FileBrowser() => ChatScreen.FavoritesReveal = path =>
+        {
+            Shown.Enqueue(path);
+            return Task.FromResult<string?>(null);
+        };
+
+        public void Dispose() => ChatScreen.FavoritesReveal = _before;
+    }
+
+    /// <summary>Alt+E in both panes shows the highlighted picture in the system's file browser (2026-12-20), at once over a reply too, with nothing left for its end.</summary>
+    [Theory]
+    [InlineData("/favorites", false)]
+    [InlineData("/favorites", true)]
+    [InlineData("/comfy browse", false)]
+    [InlineData("/comfy browse", true)]
+    public async Task ShowInTheFileBrowser_FromEachPane_OverAReplyToo(string command, bool underAReply)
+    {
+        PicturesFixture();
+        bool favorites = command == "/favorites";
+        string picture = favorites ? TwoPets().A : Pictures(Path.Combine(_settings.ProfileImagesDirectory, "comfy"), "one.png")[0];
+        new PictureFavorites(_settings.ProfileDirectory).FillFingerprints(CancellationToken.None);
+        using var browser = new FileBrowser();
+        if (underAReply)
+        {
+            MidTurnHeldFixture(async ct =>
+            {
+                PushLine(command);
+                await UntilAsync(() => Output.Contains(FavoritesText.AttachButton, StringComparison.Ordinal), ct);
+                Scripted().Push(Keys.Alt('e'));
+                await UntilAsync(() => !browser.Shown.IsEmpty, ct);
+                Scripted().Push(Keys.Escape);
+            });
+        }
+        else
+        {
+            StepsWhenIdle(Line(command), input => input.Push(Keys.Alt('e')), Key(Keys.Escape), Line("/exit"));
+        }
+
+        string output = await RunAsync();
+
+        Assert.Equal([picture], browser.Shown);
+        Assert.DoesNotContain(FavoritesText.AfterTheReply, output);
+        Assert.DoesNotContain(PicturesText.AfterTheReply, output);
+    }
+
     /// <summary>The pane's set copy asks, and a yes copies into the working folder it named; a typed <c>/favorites copy</c> never asks (2026-12-19).</summary>
     [Theory]
     [InlineData(true)]

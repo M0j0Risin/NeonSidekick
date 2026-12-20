@@ -521,6 +521,20 @@ public sealed class ThumbsState
         return index < _entries.Count ? index : null;
     }
 
+    /// <summary>
+    /// The path of the tile the last press hit (<see cref="Press"/>); null when it hit none. What a double-click opens (2026-12-20): the
+    /// press selects, which can scroll a tile cut by the window's edge into view, so the second press may land on another tile, or on none.
+    /// </summary>
+    public string? PressedPath { get; private set; }
+
+    /// <summary>A button's press at a client point: the tile under it (<see cref="HitTest"/>), its path kept as <see cref="PressedPath"/>.</summary>
+    public int? Press(int x, int y)
+    {
+        int? index = HitTest(x, y);
+        PressedPath = index is int hit ? _entries[hit].Path : null;
+        return index;
+    }
+
     /// <summary>The tile at <paramref name="index"/>'s picture square in client coordinates (its caption is under it, <see cref="CaptionHeight"/> tall).</summary>
     public (int X, int Y, int Side) TileRect(int index)
     {

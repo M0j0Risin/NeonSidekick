@@ -352,7 +352,7 @@ public partial class ChatScreenTests : IDisposable
     private async Task<string> RunAsync(IAnsiConsoleInput input, CancellationToken cancellationToken = default)
     {
         _keys = new KeySource(input, TimeSpan.FromMilliseconds(1));
-        var screen = new ChatScreen(_console, _settings, _effectiveSettings ?? (() => _settings.Current), _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, openCode: _openCode ?? ((path, command) => _openedCode.Add((path, command))), screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, tailscaleServe: _tailscaleServe, updater: _updater, midiSystem: _midiSystem, ghostStart: _ => 0);
+        var screen = new ChatScreen(_console, _settings, _effectiveSettings ?? (() => _settings.Current), _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, openCode: _openCode ?? ((path, command) => _openedCode.Add((path, command))), screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, moveViewer: _moveViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, tailscaleServe: _tailscaleServe, updater: _updater, midiSystem: _midiSystem, ghostStart: _ => 0);
         screen.UserProfileFolder = _userProfile;
         screen.ToolbarItemHere = _toolbarHere;
         screen.SessionLoadForTests = _sessionLoad;
@@ -3183,7 +3183,7 @@ public partial class ChatScreenTests : IDisposable
     /// <summary>The Memory mode row's saved notice for <paramref name="mode"/> (2026-10-04).</summary>
     private string Saved(string mode) => SettingsMenu.SavedNotice(SettingsField.MemoryMode, new AppSettingsData { MemoryMode = mode }, _settings.ProfileDirectory);
 
-    private static string MemoryPaneTitle(MemoryAccess mode, bool tabs = true) => MemoryMenu.Title + " │ " + string.Join(" · ", (tabs ? MemoryText.TabTitles : []).Concat(MemoryMenu.Buttons(mode, remember: true).Select(b => b.Title))) + " ";   // the tabs since 2026-12-19, none over an empty store   // the add button after them since 2026-10-13   // Memory mode's buttons on the title row (2026-10-03; three since 2026-10-04)
+    private static string MemoryPaneTitle(MemoryAccess mode, bool tabs = true) => TabStrips.Row(MemoryMenu.Title, tabs ? MemoryText.TabTitles : [], MemoryMenu.Buttons(mode, remember: true).Select(b => b.Title));   // the tabs since 2026-12-19, none over an empty store   // the add button after them since 2026-10-13   // Memory mode's buttons on the title row (2026-10-03; three since 2026-10-04)
     /// <summary>The Shell tab's policy row under the cursor, as a landing on it draws it (2026-12-01): the label padded to the tab's column, then <paramref name="value"/>.</summary>
     private static string PolicyRowLanded(string value) => "\n▸ Shell policy              " + SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, value) + " " + value + "\n";   // the toolbar's glyph since 2026-12-02
 
@@ -3271,7 +3271,7 @@ public partial class ChatScreenTests : IDisposable
     {
         var mode = QueueMode.TryParse(_settings.Current.QueueMode, out var m) ? m : Queueing.Automatic;
         var cancel = QueueCancelMode.TryParse(_settings.Current.QueueCancelMode, out var c) ? c : QueueCancel.Empty;
-        return QueueMenu.Title + " │ " + string.Join(" · ", QueueMenu.Buttons(send, (mode, cancel)).Select(b => b.Title)) + " ";
+        return TabStrips.Row(QueueMenu.Title, QueueMenu.Buttons(send, (mode, cancel)));
     }
 
     /// <summary>The rule above the input row with the session's name at its right edge (2026-09-18), at the console's width.</summary>
@@ -17945,7 +17945,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string strip = FolderText.TreeTitle + " │ " + FolderText.CollapseAllButton + " · " + FolderText.ExpandAllButton + " · " + FolderText.MentionButton + " ";
+        string strip = TabStrips.Row(FolderText.TreeTitle, FolderText.CollapseAllButton, FolderText.ExpandAllButton, FolderText.MentionButton);
         Assert.Contains(Titled(strip), output);
         Assert.Equal(new[] { Path.Combine(files, "docs", "a.md"), Path.Combine(files, "notes.txt") }, _openedFiles);
         Assert.Contains(TreeText.TreeOpenedLine(Path.Combine("docs", "a.md")), output);
@@ -26322,7 +26322,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains(Titled(SkillsMenu.VersionsTitle("clock-check") + " │ " + string.Join(" · ", SkillsMenu.VersionButtons.Select(b => b.Title)) + " "), output);   // the buttons since 2026-10-07
+        Assert.Contains(Titled(TabStrips.Row(SkillsMenu.VersionsTitle("clock-check"), SkillsMenu.VersionButtons)), output);   // the buttons since 2026-10-07
         Assert.Contains(SkillRecordText.VersionsCaption, output);
         Assert.Contains("(↩️ clock-check: SKILL.md is back as it was before the model's change at ", output);
         Assert.Contains("before a revert at ", output);

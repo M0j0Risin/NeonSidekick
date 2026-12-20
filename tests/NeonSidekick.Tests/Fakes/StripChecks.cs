@@ -36,6 +36,20 @@ internal static class StripChecks
         }
     }
 
+    /// <summary>
+    /// Where a drawn page's preview picture stands (2026-12-20, the double-click on it): its first cell's column, its first row counted from the page's
+    /// title, and its width in cells. Fails without one.
+    /// </summary>
+    public static (int X, int Y, int Width) Preview(string page)
+    {
+        const string Cell = "▀";
+        string[] lines = page.Split('\n');
+        int row = Array.FindIndex(lines, l => l.Contains(Cell, StringComparison.Ordinal));
+        Assert.True(row >= 1, page);
+        int first = lines[row].IndexOf(Cell, StringComparison.Ordinal);
+        return (TextCells.Width(lines[row][..first]), row, lines[row].Count(c => c == Cell[0]));
+    }
+
     /// <summary>What <paramref name="text"/> draws from cell <paramref name="column"/> on.</summary>
     private static string FromColumn(string text, int column)
     {

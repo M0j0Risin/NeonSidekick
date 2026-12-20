@@ -145,7 +145,7 @@ public static class PictureMenu
         rows.Add(new ContextMenuItem(PictureMenuText.StripMetadata, (int)PictureCommand.StripMetadata, Enabled: MetadataStripper.ContainerOfPath(path) is not null));
         rows.Add(ContextMenuItem.Separator);
         rows.Add(Row(PictureMenuText.CopyPath, PictureCommand.CopyPath));
-        rows.Add(Row(OperatingSystem.IsMacOS() ? PictureMenuText.ShowInFinder : PictureMenuText.ShowInExplorer, PictureCommand.ShowInExplorer));
+        rows.Add(Row(PictureMenuText.ShowInFolderHere, PictureCommand.ShowInExplorer));
         rows.Add(Row(PictureMenuText.Attach, PictureCommand.Attach));
         if (comfyOffered)
         {
@@ -577,9 +577,9 @@ public static class PictureMenu
                 {
                     MacPictureMenu.ShowInFinder(path);   // Finder on the picture (2026-10-07), on the main thread the menu ran on
                 }
-                else
+                else if (ShowInExplorer(path) is { } error)
                 {
-                    ShowInExplorer(path);
+                    Report(PictureMenuText.Failed(Path.GetFileName(path), error), true);
                 }
 
                 return true;
@@ -732,8 +732,106 @@ public static class PictureMenu
         }
     }
 
-    // Explorer on the picture's folder with it selected: the shell's own call (an open folder window is reused), no process of ours.
-    private static unsafe void ShowInExplorer(string path)
+    /// <summary>How long <see cref="ShowInFolderAsync"/> waits for the file browser: past it the pane goes on, and a failure that comes later is only logged.</summary>
+    private static readonly TimeSpan ShowInFolderCap = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// The picture shown in Explorer or Finder for a caller that is on no window's thread (2026-12-20, the user's ask: the <c>/favorites</c> and
+    /// picture panes, which run on the pool); why it could not, or null. Never longer than <see cref="ShowInFolderCap"/>: a file on a share that has
+    /// gone holds the thread it is asked on, not the pane.
+    /// </summary>
+    public static async Task<string?> ShowInFolderAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var shown = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            string? error;
+            try
+            {
+                error = !File.Exists(path) ? PicturesText.AllGone(1)
+                    : (OperatingSystem.IsMacOS() ? InFinder(path) : InExplorer(path)) is { } detail ? PictureMenuText.Failed(Path.GetFileName(path), detail)
+                    : null;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                error = PictureMenuText.Failed(Path.GetFileName(path), ex.Message);
+            }
+
+            if (error is not null)
+            {
+                DiagnosticLog.Warn("Viewer", $"Not shown in the file browser: {error}");   // the pane may have gone on without the answer
+            }
+
+            shown.TrySetResult(error);
+        })
+        {
+            IsBackground = true,
+            Name = "NeonSidekick show in folder",
+        };
+        if (OperatingSystem.IsWindows())
+        {
+            thread.SetApartmentState(ApartmentState.STA);   // the shell's call wants OLE, and OLE an STA (PictureWindowDrag)
+        }
+
+        thread.Start();
+        try
+        {
+            return await shown.Task.WaitAsync(ShowInFolderCap).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            DiagnosticLog.Info("Viewer", $"The file browser has not answered for {Path.GetFileName(path)} yet.");
+            return null;
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    private static string? InFinder(string path) =>
+        AppKitHost.Invoke(() =>
+        {
+            MacPictureMenu.ShowInFinder(path);
+            return true;
+        }, out _) ? null : "Finder could not be asked";
+
+    // Explorer's window may come in front of the terminal only when the process in front lets it: AllowSetForegroundWindow, which is itself the
+    // foreground's to give, so the input is shared with the terminal for that one call (WindowChrome.BringForward's way) and let go before the
+    // shell is asked. Never held across the shell's call: one stuck on a dead share would hold the terminal's keyboard with it.
+    private static string? InExplorer(string path)
+    {
+        int ole = OleInitialize(IntPtr.Zero);
+        try
+        {
+            IntPtr foreground = GetForegroundWindow();
+            uint theirs = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, IntPtr.Zero);
+            uint ours = GetCurrentThreadId();
+            bool attached = theirs != 0 && theirs != ours && AttachThreadInput(ours, theirs, true);
+            try
+            {
+                AllowSetForegroundWindow(AsfwAny);
+            }
+            finally
+            {
+                if (attached)
+                {
+                    AttachThreadInput(ours, theirs, false);
+                }
+            }
+
+            return ShowInExplorer(path);
+        }
+        finally
+        {
+            if (ole >= 0)
+            {
+                OleUninitialize();
+            }
+        }
+    }
+
+    // Explorer on the picture's folder with it selected: the shell's own call (an open folder window is reused), no process of ours. Why it
+    // could not, or null.
+    private static unsafe string? ShowInExplorer(string path)
     {
         IntPtr pidl = IntPtr.Zero;
         uint attributes = 0;
@@ -750,9 +848,6 @@ public static class PictureMenu
             }
         }
 
-        if (hr < 0)
-        {
-            Report(PictureMenuText.Failed(Path.GetFileName(path), $"Explorer could not show it (0x{hr:X8})"), true);
-        }
+        return hr < 0 ? $"Explorer could not show it (0x{hr:X8})" : null;
     }
 }

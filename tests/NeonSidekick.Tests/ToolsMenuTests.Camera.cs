@@ -1,6 +1,7 @@
 using NeonSidekick.App;
 using NeonSidekick.Camera;
 using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
@@ -232,7 +233,7 @@ public partial class ToolsMenuTests
 
         Assert.Equal(["/camera live", "/camera snap"], ran);
         Assert.True(live);
-        string strip = " │ " + SettingsMenu.CameraWatchButtonTitle + " · " + SettingsMenu.CameraLiveButtonTitle + " · " + SettingsMenu.CameraSnapButtonTitle + " · " + SettingsMenu.CameraScreenButtonTitle + " ";
+        string strip = TabStrips.Row("", SettingsMenu.CameraWatchButtonTitle, SettingsMenu.CameraLiveButtonTitle, SettingsMenu.CameraSnapButtonTitle, SettingsMenu.CameraScreenButtonTitle);
         Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.CameraTools) + strip) + "\n", Output);
         Assert.Contains("Enter = choose · w = watch · l = live · s = snap · c = screen · Esc = back", Output);
         Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);

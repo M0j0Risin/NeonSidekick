@@ -315,6 +315,8 @@ internal sealed class MacThumbsWindow : AppKitWindow
     {
         DisarmDelete();
         var (x, y) = PointOf(e);
+        bool again = SendLong(e, Sel("clickCount")) >= 2;
+        var tile = again ? null : _state.Press((int)x, (int)y);   // kept for the double-click (2026-12-20); none on the bar
         if (ControlClick(e))
         {
             MenuAt(e, x, y);
@@ -327,25 +329,27 @@ internal sealed class MacThumbsWindow : AppKitWindow
             return;
         }
 
-        var index = _state.HitTest((int)x, (int)y);
-        if (SendLong(e, Sel("clickCount")) >= 2)
+        if (again)
         {
-            if (index is int tile)
-            {
-                _state.SelectIndex(tile);
-                Refresh();
-                OpenInViewer();
-            }
-            else
+            // The tile the first press hit (2026-12-20), not the one a scroll since brought under the pointer; one gone meanwhile opens nothing.
+            if (_state.PressedPath is not { } pressed)
             {
                 Do(ThumbsAction.ToggleFullScreen);
+            }
+            else if (_state.IndexOf(pressed) is >= 0 and int at)
+            {
+                _state.SelectIndex(at);
+                Refresh();
+                OpenInViewer();
             }
 
             return;
         }
 
-        if (index is int i && _state.SelectIndex(i))
+        // Told and drawn for the tile already selected too (2026-12-20), as on Windows.
+        if (tile is int index)
         {
+            _state.SelectIndex(index);
             Refresh();
             NotifyPicked();
         }

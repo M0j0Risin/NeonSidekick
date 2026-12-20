@@ -263,9 +263,9 @@ public static class PictureWindow
     }
 
     /// <summary>
-    /// The viewer moved to <paramref name="picture"/> (a full path) without taking the keyboard (2026-10-04, a click in the thumbnail
-    /// browser): <see cref="Follow"/> when it shows that folder, pointed at the folder quietly — not raised over the window the click came
-    /// from — when it shows another, opened quietly when there is none.
+    /// The viewer moved to <paramref name="picture"/> (a full path) without taking the keyboard (2026-10-04): an open one as
+    /// <see cref="MoveOpen"/> does, one opened quietly when there is none. The model's <c>open</c> (2026-10-11); a click in the thumbnail
+    /// browser was the first user of it, and only moves an open one since 2026-12-20.
     /// </summary>
     public static void ShowQuietly(string picture)
     {
@@ -284,15 +284,9 @@ public static class PictureWindow
 
         lock (s_gate)
         {
-            if (s_open is { Alive: true } open)
+            if (MoveOpenLocked(picture, folder))
             {
-                bool done = string.Equals(open.ShownFolder, folder, StringComparison.OrdinalIgnoreCase)
-                    ? open.Follow(picture)
-                    : open.Retarget(folder, picture, activate: false, raise: false);
-                if (done)
-                {
-                    return;
-                }
+                return;
             }
 
             var window = new PictureWindowThread(folder, picture, activate: false);
@@ -302,33 +296,53 @@ public static class PictureWindow
     }
 
     /// <summary>
-    /// A favorites set in the viewer without taking the keyboard (review #35, 2026-11-29: a click in the thumbnails on a set): moved within it when
-    /// the viewer shows that set, else pointed at the set quietly, opened quietly when there is none.
+    /// An open viewer moved to <paramref name="picture"/> (a full path) without taking the keyboard (2026-12-20, the user's ask: a single
+    /// click in the thumbnail browser only selects, a double-click opens the viewer): <see cref="Follow"/> when it shows that folder, pointed
+    /// at the folder quietly — not raised over the window the click came from — when it shows another. Nothing without one.
     /// </summary>
-    public static void ShowSetQuietly(FavoriteSetOpen set)
+    public static void MoveOpen(string picture)
     {
-        ArgumentNullException.ThrowIfNull(set);
-        if (!IsAvailable)
-        {
-            throw new PlatformNotSupportedException(ViewerText.UnavailableHere);
-        }
-
+        ArgumentException.ThrowIfNullOrWhiteSpace(picture);
+        string folder = Path.GetDirectoryName(picture) ?? throw new ArgumentException($"{picture} has no folder", nameof(picture));
         if (OperatingSystem.IsMacOS())
         {
-            MacPictureWindows.ShowSetQuietly(set);
+            MacPictureWindows.MoveOpen(picture, folder);
             return;
         }
 
         lock (s_gate)
         {
-            if (s_open is { Alive: true } open && open.RetargetSet(set, activate: false, raise: false))
-            {
-                return;
-            }
+            MoveOpenLocked(picture, folder);
+        }
+    }
 
-            var window = new PictureWindowThread(null, activate: false, set: set);
-            window.Start();
-            s_open = window;
+    // The open window moved to the picture quietly, under s_gate; false without one, or with one that has just gone.
+    private static bool MoveOpenLocked(string picture, string folder) =>
+        s_open is { Alive: true } open
+        && (string.Equals(open.ShownFolder, folder, StringComparison.OrdinalIgnoreCase)
+            ? open.Follow(picture)
+            : open.Retarget(folder, picture, activate: false, raise: false));
+
+    /// <summary>
+    /// An open viewer moved to a favorites set's picture without taking the keyboard (review #35, 2026-11-29: a click in the thumbnails on a
+    /// set): moved within it when the viewer shows that set, else pointed at the set quietly. Nothing without one (2026-12-20, as
+    /// <see cref="MoveOpen"/>; it opened one until then).
+    /// </summary>
+    public static void MoveOpenSet(FavoriteSetOpen set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        if (OperatingSystem.IsMacOS())
+        {
+            MacPictureWindows.MoveOpenSet(set);
+            return;
+        }
+
+        lock (s_gate)
+        {
+            if (s_open is { Alive: true } open)
+            {
+                open.RetargetSet(set, activate: false, raise: false);
+            }
         }
     }
 
@@ -580,7 +594,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
 
     public bool Alive => _alive;
 
-    /// <summary>The folder the window shows, read from any thread (<see cref="PictureWindow.ShowQuietly"/>); null for the camera's.</summary>
+    /// <summary>The folder the window shows, read from any thread (<see cref="PictureWindow.MoveOpen"/>); null for the camera's.</summary>
     public string? ShownFolder => Volatile.Read(ref _shownFolder);
 
     private string? _shownFolder;
@@ -635,7 +649,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     }
 
     /// <summary>
-    /// Points the window at a favorites set (<see cref="PictureWindow.OpenSet"/>): brought forward, or shown quietly (<see cref="PictureWindow.ShowSetQuietly"/>,
+    /// Points the window at a favorites set (<see cref="PictureWindow.OpenSet"/>): brought forward, or shown quietly (<see cref="PictureWindow.MoveOpenSet"/>,
     /// moved within the set when it is the one shown); false when the window is gone.
     /// </summary>
     public bool RetargetSet(FavoriteSetOpen set, bool activate = true, bool raise = true)

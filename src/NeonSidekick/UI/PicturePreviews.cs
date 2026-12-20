@@ -17,8 +17,8 @@ internal enum PreviewState
     Missing,
 }
 
-/// <summary>A preview as it can be drawn: a <see cref="PreviewState.Picture"/>'s lines, one per row; none in any other state.</summary>
-internal sealed record PicturePreview(PreviewState State, IReadOnlyList<IRenderable> Lines)
+/// <summary>A preview as it can be drawn: a <see cref="PreviewState.Picture"/>'s lines, one per row, and its width in cells; none and 0 in any other state.</summary>
+internal sealed record PicturePreview(PreviewState State, IReadOnlyList<IRenderable> Lines, int Width = 0)
 {
     public static readonly PicturePreview Reading = new(PreviewState.Reading, []);
 }
@@ -220,7 +220,7 @@ internal sealed class PicturePreviews : IDisposable
         }
 
         return new Entry(key, stamp, _read(key.Path, key.Columns, key.Rows) is { } picture
-            ? new PicturePreview(PreviewState.Picture, _lines(picture))
+            ? new PicturePreview(PreviewState.Picture, _lines(picture), picture.Width)
             : new PicturePreview(PreviewState.Unreadable, []));
     }
 

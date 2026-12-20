@@ -140,10 +140,10 @@ public sealed record MenuFooter(string Text, string? Last = null)
 
 /// <summary>
 /// A button on a one-list page's title row (2026-09-21, the queue pane's <c>clear all</c>): drawn
-/// as a dim tab nobody is on, the <see cref="FolderPane"/>'s shape; a click on it, or
+/// dim after a bar (2026-12-20; as a tab nobody is on, after a dot, until then), the <see cref="FolderPane"/>'s shape; a click on it, or
 /// <see cref="Key"/> typed (null for none), returns a <see cref="MenuPick"/> with
 /// <see cref="MenuPick.Button"/> set. <paramref name="On"/> (later on 2026-09-29, the embedded model lists' filters) draws
-/// it highlighted as the tab one is on, so a button that is a switch shows its state; any number may be.
+/// it lit, with no tab's underline, so a button that is a switch shows its state; any number may be.
 /// </summary>
 public sealed record MenuButton(string Title, char? Key, bool On = false)
 {
@@ -233,7 +233,7 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
 
     /// <summary>
     /// <see cref="Buttons"/> drawn and pressed on a tabbed page too (2026-10-15, <c>/eventlog</c>'s list: its log tabs and ⟳ refresh, more,
-    /// computer on one title row): after the tabs on the strip, lit as a switch is, their keys pressing them while no filter is typed,
+    /// computer on one title row): after the tabs on the strip, each behind a bar (2026-12-20), lit as a switch is, their keys pressing them while no filter is typed,
     /// a click on one a <see cref="MenuPick.Button"/>. Off (every other page): a tabbed page's buttons are ignored, as ever.
     /// </summary>
     public bool TabButtons { get; init; }
@@ -387,9 +387,17 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     /// asked for afresh at every draw as (the cursor's row, the column's width, its rows): one renderable per row, each drawn one
     /// row high at that width, from the row under the title down. The pane draws it only while the window leaves the list
     /// <see cref="MenuPane.SideMinListWidth"/> cells and the column <see cref="MenuPane.SideMinWidth"/> (<see cref="MenuPane.SideWidth"/>);
-    /// narrower, the page is drawn as one without. A click on it does nothing. Null for none (every page but the themes').
+    /// narrower, the page is drawn as one without. A click on it does nothing but where <see cref="SideHit"/> says. Null for none (every page
+    /// but the themes' and the pictures').
     /// </summary>
     public Func<int, int, int, IReadOnlyList<IRenderable>>? Side { get; init; }
+
+    /// <summary>
+    /// Whether a cell of the <see cref="Side"/> column, as (its column, its row under the strip), takes a double-click (2026-12-20, the user's ask: the
+    /// picture beside <c>/favorites</c>' list opens in the viewer): two clicks on such cells are a <see cref="MenuPick.OnSide"/>. Null (the theme
+    /// pages): the column takes no click.
+    /// </summary>
+    public Func<int, int, bool>? SideHit { get; init; }
 
     /// <summary>
     /// The rows of <see cref="Rows"/> that are section headings (2026-10-03, the user's call: <c>/tools</c>' Offered
@@ -644,7 +652,8 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
 /// cursor's row left, +1 right, 0 for anything else.
 /// </summary>
 /// <see cref="Complete"/> (2026-12-05): Tab on a page with a <see cref="MenuPage.CaptionGhost"/>, for the host to take the ghost in.
-public readonly record struct MenuPick(int Tab, int Row, bool Toggle = false, int Button = -1, string? Filter = null, int Sub = -1, int Move = 0, bool Remove = false, bool Refresh = false, int Side = 0, int Nudge = 0, bool Complete = false, int? FilterCaret = null);
+/// <see cref="OnSide"/> (2026-12-20, <see cref="MenuPage.SideHit"/>): a double-click on what the side column shows, the row still the cursor's.
+public readonly record struct MenuPick(int Tab, int Row, bool Toggle = false, int Button = -1, string? Filter = null, int Sub = -1, int Move = 0, bool Remove = false, bool Refresh = false, int Side = 0, int Nudge = 0, bool Complete = false, int? FilterCaret = null, bool OnSide = false);
 
 /// <summary>
 /// A menu in the bottom pane: the <see cref="InfoPane"/> shape for a list — a title, a status line
@@ -842,6 +851,9 @@ public sealed class MenuPane : INoticeSink
 
     /// <summary>The blank cells between the list and a <see cref="MenuPage.Side"/> column.</summary>
     public const int SideGap = 2;
+
+    /// <summary>The double-click's key for the side column (2026-12-20): clear of the rows (from 0) and of <see cref="ScreenPane.OutsideKey"/>'s.</summary>
+    private const int SideRow = int.MinValue;
 
     /// <summary>The narrowest <see cref="MenuPage.Side"/> column drawn; a window that leaves less draws the page without it.</summary>
     public const int SideMinWidth = 40;
@@ -1654,8 +1666,23 @@ public sealed class MenuPane : INoticeSink
                     }
                     else if (_sideWidth > 0 && click.X >= _listWidth)
                     {
-                        // The side column (2026-10-02): it shows, it picks nothing.
-                        _clicks.Reset();
+                        // The side column (2026-10-02): it shows, and picks nothing but by a double-click where the page says (2026-12-20, SideHit).
+                        if (page.SideHit?.Invoke(click.X - _listWidth - SideGap, at - _stripRows) != true)
+                        {
+                            _clicks.Reset();
+                            continue;
+                        }
+
+                        if (_pane.DropsStaleClick(click, at, _clicks))   // aimed at another row's picture: dropped, and the pair with it
+                        {
+                            continue;
+                        }
+
+                        if (_clicks.Second(SideRow, click.At))
+                        {
+                            _status.Clear();
+                            return new MenuPick(page.Tab, _cursor, Sub: page.Sub, OnSide: true);
+                        }
                     }
                     else if (_moreShown && count > 0 && at - Header == _shown)
                     {
@@ -2247,20 +2274,8 @@ public sealed class MenuPane : INoticeSink
         return starts.Count > 0 ? starts : null;
     }
 
-    /// <summary>
-    /// What a <see cref="MenuPage.TabButtons"/> strip lights: the tab on show and the lit buttons, these counted after the tabs; with the lone
-    /// tab left off (<see cref="MenuPage.HideLoneTab"/>) the lit buttons alone, counted from the first.
-    /// </summary>
-    private static HashSet<int> StripLit(MenuPage page, IReadOnlyList<MenuTab> tabs, IReadOnlyList<MenuButton> buttons) =>
-        page.HideLoneTab && tabs.Count == 1 ? Lit(buttons) : TabAndLit(page.Tab, tabs.Count, buttons);
-
-    /// <summary>A tabbed page's strip with buttons (2026-10-15, <see cref="MenuPage.TabButtons"/>): the tab on show and the lit buttons, these counted after the tabs.</summary>
-    private static HashSet<int> TabAndLit(int tab, int tabs, IReadOnlyList<MenuButton> buttons)
-    {
-        var lit = Lit(buttons).Select(i => tabs + i).ToHashSet();
-        lit.Add(tab);
-        return lit;
-    }
+    /// <summary>The tab a <see cref="MenuPage.TabButtons"/> strip underlines: the one on show, or −1 with a lone one left off (<see cref="MenuPage.HideLoneTab"/>).</summary>
+    private static int StripTab(MenuPage page, IReadOnlyList<MenuTab> tabs) => page.HideLoneTab && tabs.Count == 1 ? -1 : page.Tab;
 
     /// <summary>
     /// The button <paramref name="key"/> presses on <paramref name="page"/>: on a one-list page or one with <see cref="MenuPage.TabButtons"/>
@@ -2425,14 +2440,14 @@ public sealed class MenuPane : INoticeSink
     /// </summary>
     private int Header => _stripRows + _captionRows + _statusRows;
 
-    /// <summary>The title row of <paramref name="page"/>: the tab strip on a tabbed page, the title with its buttons as a strip nobody is on (2026-09-21), else the title alone. Pinned.</summary>
+    /// <summary>The title row of <paramref name="page"/>: the tab strip on a tabbed page, the title with its buttons, a bar before each (2026-09-21; the bars 2026-12-20), else the title alone. Pinned.</summary>
     public static string TopMarkup(MenuPage page)
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.Tabs is { } withButtons && page.TabButtons && page.Buttons is { Count: > 0 } tabButtons
-                ? InfoPane.TabStripMarkup(page.Title, [.. StripTabTitles(page, withButtons), .. Titles(tabButtons)], StripLit(page, withButtons, tabButtons))
+                ? InfoPane.TabStripMarkup(page.Title, StripTabTitles(page, withButtons), StripTab(page, withButtons), Titles(tabButtons), Lit(tabButtons))
             : page.Tabs is { } tabs ? InfoPane.TabStripMarkup(page.Title, Titles(tabs), page.Tab, Badges(tabs))
-            : page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? InfoPane.TabStripMarkup(page.Title, Titles(buttons), Lit(buttons))
+            : page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? InfoPane.TabStripMarkup(page.Title, [], -1, Titles(buttons), Lit(buttons))
             : TitleMarkup(page.Title);
     }
 
@@ -2445,9 +2460,9 @@ public sealed class MenuPane : INoticeSink
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.Tabs is { } withButtons && page.TabButtons && page.Buttons is { Count: > 0 } tabButtons
-                ? InfoPane.TabStripRows(page.Title, [.. StripTabTitles(page, withButtons), .. Titles(tabButtons)], StripLit(page, withButtons, tabButtons), width, StripRowStarts(page, withButtons, tabButtons))
+                ? InfoPane.TabStripRows(page.Title, StripTabTitles(page, withButtons), StripTab(page, withButtons), Titles(tabButtons), Lit(tabButtons), width, StripRowStarts(page, withButtons, tabButtons))
             : page.Tabs is { } tabs ? [.. InfoPane.TabStripRows(page.Title, Titles(tabs), page.Tab, width, Badges(tabs), Offs(tabs)), .. SubStripRows(page, width)]
-            : page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? InfoPane.TabStripRows(page.Title, Titles(buttons), Lit(buttons), width)
+            : page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? InfoPane.TabStripRows(page.Title, [], -1, Titles(buttons), Lit(buttons), width)
             : [TitleMarkup(page.Title)];
     }
 

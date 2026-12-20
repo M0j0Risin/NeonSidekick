@@ -189,6 +189,9 @@ public static class FavoritesText
 
     // The more page's rows (2026-12-19; buttons on the strip until then), grouped under its three headings, the slide show over them.
     public const string ShowButton = "slide show";
+
+    /// <summary>The highlighted picture in the file browser (2026-12-20, the user's ask): <c>show in Explorer</c>, or Finder, the picture menu's row in the page's lower case.</summary>
+    public static readonly string RevealButton = char.ToLowerInvariant(Viewer.PictureMenuText.ShowInFolderHere[0]) + Viewer.PictureMenuText.ShowInFolderHere[1..];
     public const string PinButton = "pin";
     public const string CollageButton = "collage";
     public const string CopyButton = "copy";
@@ -207,6 +210,7 @@ public static class FavoritesText
 
     // What each does, dim after it.
     public const string ShowNote = "play them in the viewer";
+    public const string RevealNote = "the highlighted picture, in its folder";
     public const string PinRowNote = "keep them in front of the model";
     public const string CollageNote = "one picture made of all of them";
     public const string CopyRowNote = "to the working folder (asks first)";
@@ -215,7 +219,7 @@ public static class FavoritesText
     public const string SuggestNote = "let the model suggest categories";
     public const string FindMissingNote = "look for files that moved";
     public const string RemoveMissingNote = "unmark the ones that are gone (asks first)";
-    public const string ClearNote = "unmark every picture in this set (asks first)";
+    public const string ClearNote = "unmark all in this set (asks first)";   // "every picture" until 2026-12-20: beside the file browser's label the notes no longer fit 80 columns
 
     /// <summary>The more page's title: <c>💖 Favorites › astronomy (10)</c>, the tab it acts on.</summary>
     public static string MoreTitle(string tab) => PaneTitle + " › " + tab;

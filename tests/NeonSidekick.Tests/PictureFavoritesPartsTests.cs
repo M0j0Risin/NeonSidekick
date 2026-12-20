@@ -297,9 +297,10 @@ public sealed class PictureFavoritesPartsTests : IDisposable
         Assert.All(drawn, b => Assert.True(b.Title[(b.Title.IndexOf(' ', StringComparison.Ordinal) + 1)..].StartsWith(b.Key!.Value), b.Title));
         Assert.True(drawn[0].RowStart);
         Assert.All(FavoritesMenu.Buttons.Skip(drawn.Count), b => Assert.True(b.Hidden));
-        Assert.Equal("avtmspoybcgfx", string.Concat(FavoritesMenu.Buttons.Select(b => b.Key)));
+        Assert.Equal("avtmspoybcgfxe", string.Concat(FavoritesMenu.Buttons.Select(b => b.Key)));
 
-        var clear = FavoritesMenu.Buttons[^1];
+        Assert.Equal((FavoritesText.RevealButton, (char?)'e'), (FavoritesMenu.Buttons[^1].Title, FavoritesMenu.Buttons[^1].Key));   // last, so leaving it out moves no other (2026-12-20)
+        var clear = FavoritesMenu.Buttons[^2];
         Assert.Equal((FavoritesText.ClearButton, (char?)null, (ConsoleKey?)ConsoleKey.Delete, ConsoleModifiers.Shift), (clear.Title, clear.Key, clear.NamedKey, clear.NamedModifiers));
         Assert.Contains("Shift+Del = clear", FavoritesText.PaneKeys);
         Assert.Equal(FavoritesText.ClearPicturesRow, FavoritesMenu.CategoryActionLabels[4]);

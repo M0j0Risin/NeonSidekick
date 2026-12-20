@@ -332,8 +332,8 @@ public partial class ChatScreenTests
         var lighter = HslColor.From(ShippedThemes.Synthwave.Dim).WithLightness(SettingsMenu.EditLightnessStep).ToColor();
         Assert.Equal(Theme.ToHex(lighter), ColorIn(MineTheme(), "dim"));
         Assert.DoesNotContain(SettingsMenu.LeaveQuestion("mine"), output);
-        Assert.Contains(ThemeText.SaveButton + " · " + ThemeText.ResetButton, output);
-        Assert.DoesNotContain(ThemeText.ResetButton + " · discard", output);
+        Assert.Contains(TabStrips.Row("", ThemeText.SaveButton, ThemeText.ResetButton).TrimEnd(), output);
+        Assert.DoesNotContain(ThemeText.ResetButton + " │ discard", output);
     }
 
     /// <summary>A name not found is the one tried: the theme in force when none is given (#93).</summary>
@@ -406,7 +406,7 @@ public partial class ChatScreenTests
         Assert.Contains("  · " + BeforePath(ThemeText.EditSaved("mine", MineTheme()), MineTheme()), output);
         Assert.Equal(lighter, Theme.Current.Dim);
         Assert.Contains(SettingsMenu.ThemeKeepKeys, output);
-        Assert.Contains(ThemeText.EditWord + " · " + ThemeText.DeleteWord, output);   // the title row's buttons
+        Assert.Contains(TabStrips.Row("", ThemeText.EditWord, ThemeText.DeleteWord).TrimEnd(), output);   // the title row's buttons
         Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
     }
 

@@ -1490,6 +1490,7 @@ internal sealed partial class ChatScreen
         Action<string, string?>? openThumbs = null,
         Action<string>? followThumbs = null,
         Action<string>? showInViewer = null,
+        Action<string>? moveViewer = null,
         Func<bool>? closeThumbs = null,
         Action<ProcessSession, Viewer.ProcessWindowActs>? openProcessWindow = null,
         Action<Docker.DockerLogSource>? openDockerLogWindow = null,
@@ -1583,11 +1584,13 @@ internal sealed partial class ChatScreen
         _viewPicture = viewPicture;
         // The strip's arrows moving an open viewer (2026-09-28): PictureWindow.Follow in the app on Windows; null = the strip keeps to itself.
         _followViewer = followViewer;
-        // The thumbnail browser (2026-10-04): ThumbsWindow.Open and Follow, and the viewer moved without the keyboard
-        // (PictureWindow.ShowQuietly), in the app on Windows; null = /view --thumbs refused, the hub's moves skipped.
+        // The thumbnail browser (2026-10-04): ThumbsWindow.Open and Follow, and the viewer shown without the keyboard, opened if need be
+        // (PictureWindow.ShowQuietly, the model's open) or only moved when one is open (PictureWindow.MoveOpen, a click there, 2026-12-20),
+        // in the app; null = /view --thumbs refused, the hub's moves skipped.
         _openThumbs = openThumbs;
         _followThumbs = followThumbs;
         _showInViewer = showInViewer;
+        _moveViewer = moveViewer;
         _closeThumbs = closeThumbs;
         _ownsMcp = mcp is null;
         _mcp = mcp ?? new McpSession(settings, (config, name, oauth) => McpSession.DefaultTransport(config, name, oauth), time);   // the sign-in's options reach the wire (2026-11-21)

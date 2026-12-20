@@ -367,7 +367,8 @@ public class FolderPaneTests : IDisposable
         var none = new FolderPane(plain, new KeySource(new ScriptedInput(), TimeSpan.FromMilliseconds(1)));
         Assert.False(none.Enabled);
         await Assert.ThrowsAsync<InvalidOperationException>(() => none.PickAsync(new FolderTree(Disks()), 0, CancellationToken.None));
-        Assert.Equal(InfoPane.TabStripMarkup(FolderText.Title, [FolderText.CollapseAllButton], -1), FolderPane.StripMarkup());
+        Assert.Equal(TabStrips.Row(FolderText.Title, FolderText.CollapseAllButton), Markup.Remove(FolderPane.StripMarkup()));
+        Assert.Equal("X │ a │ b ", Markup.Remove(FolderPane.StripMarkup("X", ["a", "b"])));   // a bar before each (2026-12-20)
     }
 
     // ── 🌳 Tree and 💎 Vault (2026-12-05) ──
@@ -393,7 +394,7 @@ public class FolderPaneTests : IDisposable
         var vault = Browse(mention: false) with { };
         Assert.Equal([FolderText.CollapseAllButton, FolderText.ExpandAllButton, FolderText.MentionButton], tree.Buttons);
         Assert.Equal([FolderText.CollapseAllButton, FolderText.ExpandAllButton], vault.Buttons);
-        Assert.Equal(FolderText.TreeTitle + " │ " + FolderText.CollapseAllButton + " · " + FolderText.ExpandAllButton + " · " + FolderText.MentionButton + " ",
+        Assert.Equal(TabStrips.Row(FolderText.TreeTitle, FolderText.CollapseAllButton, FolderText.ExpandAllButton, FolderText.MentionButton),
             Markup.Remove(FolderPane.StripMarkup(tree.Title, tree.Buttons)));
         Assert.True(ButtonColumn(tree, 0) < ButtonColumn(tree, 1));
         Assert.True(ButtonColumn(tree, 1) < ButtonColumn(tree, 2));

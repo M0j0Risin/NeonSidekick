@@ -92,7 +92,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 * **No Dock icon or menu bar.** A window opened by a command takes the focus; the video and camera windows, and background ones, leave it with the terminal.
 * **Tab** returns the focus to the terminal (not in the Browser window, whose pages keep Tab), as does closing the last window.
 * **Shared keys.** ⌘W closes, ⌃⌘F is full screen (F11 too, once macOS's Show Desktop shortcut is off), ⌫ stands in for Del. Each window's keys: [The app's windows](INTERFACE.md#the-apps-windows).
-* **The [picture menu](INTERFACE.md#the-picture-menu)** opens with a Control-click too, and has *Show in Finder*.
+* **The [picture menu](INTERFACE.md#the-picture-menu)** opens with a Control-click too, and has *Show in Finder*. The `/favorites` and picture panes have it too (Alt+E), except over SSH.
 * **The [video window](INTERFACE.md#the-video-window)** sends a link clicked in the player where *YouTube › Open links in* says (anything but a video or playlist to your default browser). Delete `~/Library/WebKit/NeonSidekick/WebsiteDataStore/` to clear its cookies and cache.
 
 ### Files & printing

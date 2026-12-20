@@ -44,6 +44,25 @@ internal sealed class PicturesMenu
     /// <summary>A window opened over the pane, the keyboard left in it (<see cref="FavoritesMenu.Open"/>'s shape); null: no window here.</summary>
     public Func<FavoritesPick, string?>? Open { get; init; }
 
+    private readonly Func<string, Task<string?>>? _reveal;
+
+    /// <summary>
+    /// The highlighted picture shown in the system's file browser (2026-12-20, the user's ask), by its path; returns why it could not, or null. Null
+    /// here: no desktop to show it on, and its button, key and rows are left out.
+    /// </summary>
+    public Func<string, Task<string?>>? Reveal
+    {
+        get => _reveal;
+        init
+        {
+            _reveal = value;
+            if (value is not null)
+            {
+                _buttons.Add((FavoritesAct.Reveal, new(FavoritesText.RevealButton, 'e') { Hidden = true }));   // last, so no other button's index moves
+            }
+        }
+    }
+
     /// <summary>Whether a row offers Use as ComfyUI input.</summary>
     public bool ComfyOffered { get; init; }
 
@@ -143,7 +162,8 @@ internal sealed class PicturesMenu
                     continue;   // a preview came in, the folder or the marks changed, or the window changed size: built again where it stood
                 }
 
-                var result = pick.Button >= 0 ? await ActAsync(pick.Button, title, pictures, picture, cancellationToken).ConfigureAwait(false)
+                var result = pick.OnSide ? picture is null ? null : OpenHere(FavoritesAct.OpenViewer, picture)   // a double-click on the preview (2026-12-20)
+                    : pick.Button >= 0 ? await ActAsync(pick.Button, title, pictures, picture, cancellationToken).ConfigureAwait(false)
                     : picture is null ? null
                     : pick.Remove ? await DeleteAsync(picture, cancellationToken).ConfigureAwait(false)
                     : await RowAsync(picture, cancellationToken).ConfigureAwait(false);
@@ -189,6 +209,7 @@ internal sealed class PicturesMenu
         {
             Footer = (_, row) => At(row) is { } picture ? Footer(picture, width) : null,
             Side = (row, columns, lines) => _shown?.Preview(At(row)?.Path, columns, lines) ?? [],
+            SideHit = (x, y) => _shown?.OnPicture(x, y) == true,
             SideRows = PicturePane.PreviewRows,
         };
     }
@@ -227,6 +248,8 @@ internal sealed class PicturesMenu
                     ? await ActAsync(chosen, title, pictures, picture, cancellationToken).ConfigureAwait(false) : null;
             case FavoritesAct.OpenViewer or FavoritesAct.OpenThumbs or FavoritesAct.ShowSet:
                 return OpenHere(_buttons[button].Act!.Value, picture ?? pictures[0]);   // the whole folder, held on the picture under the cursor
+            case FavoritesAct.Reveal:
+                return await RevealAsync(picture ?? pictures[0]).ConfigureAwait(false);
             case FavoritesAct.CopySet:
                 return await PicturePane.AskCopyAsync(_pane, Set(FavoritesAct.CopySet, pictures), WorkingFolder?.Invoke(), Home,
                     folder => PicturesText.CopySetQuestion(_label, pictures.Count, folder), cancellationToken).ConfigureAwait(false);
@@ -257,10 +280,21 @@ internal sealed class PicturesMenu
         return null;
     }
 
+    // The picture in the file browser, or why not said; null always, so the pane stays where it stood.
+    private async Task<FavoritesPick?> RevealAsync(FolderPicture picture)
+    {
+        if (Reveal is { } reveal && await reveal(picture.Path).ConfigureAwait(false) is { } error)
+        {
+            _pane.Error(error);
+        }
+
+        return null;
+    }
+
     private Task<int?> MoreAsync(string title, CancellationToken cancellationToken) =>
         PicturePane.MoreAsync(_pane, PicturesText.MoreTitle(title), MoreGroups(), [null, FavoritesText.MoreUseHeading], Buttons, MoreButton, cancellationToken);
 
-    /// <summary>The more page's rows: the slide show, then what uses the pictures; every hidden button, in their order.</summary>
+    /// <summary>The more page's rows: the slide show and the file browser (2026-12-20), then what uses the pictures; every hidden button, in their order.</summary>
     internal IReadOnlyList<IReadOnlyList<PicturePane.MoreRow>> MoreGroups()
     {
         List<PicturePane.MoreRow> show = [], use = [];
@@ -269,7 +303,7 @@ internal sealed class PicturesMenu
             var (act, button) = _buttons[i];
             if (button.Hidden)
             {
-                (act == FavoritesAct.ShowSet ? show : use).Add(new(i, button.Title, NoteOf(act), "Alt+" + char.ToUpperInvariant(button.Key!.Value)));
+                (act is FavoritesAct.ShowSet or FavoritesAct.Reveal ? show : use).Add(new(i, button.Title, NoteOf(act), "Alt+" + char.ToUpperInvariant(button.Key!.Value)));
             }
         }
 
@@ -279,6 +313,7 @@ internal sealed class PicturesMenu
     private static string NoteOf(FavoritesAct? act) => act switch
     {
         FavoritesAct.ShowSet => FavoritesText.ShowNote,
+        FavoritesAct.Reveal => FavoritesText.RevealNote,
         FavoritesAct.CopySet => FavoritesText.CopyRowNote,
         FavoritesAct.PinSet => FavoritesText.PinRowNote,
         FavoritesAct.CollageSet => FavoritesText.CollageNote,
@@ -294,8 +329,13 @@ internal sealed class PicturesMenu
         {
             (FavoritesText.OpenInViewerRow, () => Task.FromResult(OpenHere(FavoritesAct.OpenViewer, picture))),
             (FavoritesText.OpenInThumbsRow, () => Task.FromResult(OpenHere(FavoritesAct.OpenThumbs, picture))),
-            (FavoritesText.AttachOneRow, () => Task.FromResult<FavoritesPick?>(One(FavoritesAct.AttachOne, picture))),
         };
+        if (Reveal is not null)
+        {
+            actions.Add((PictureMenuText.ShowInFolderHere, () => RevealAsync(picture)));
+        }
+
+        actions.Add((FavoritesText.AttachOneRow, () => Task.FromResult<FavoritesPick?>(One(FavoritesAct.AttachOne, picture))));
         if (Copies)
         {
             actions.Add((FavoritesText.CopyOneRow, () => Task.FromResult<FavoritesPick?>(One(FavoritesAct.CopyOne, picture))));

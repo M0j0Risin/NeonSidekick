@@ -31,6 +31,9 @@ internal sealed partial class ChatScreen
     /// <summary>The viewer moved to a picture without the keyboard, opened when there is none (<see cref="PictureWindow.ShowQuietly"/>); null where there is none.</summary>
     private readonly Action<string>? _showInViewer;
 
+    /// <summary>An open viewer moved to a picture without the keyboard, none opened (<see cref="PictureWindow.MoveOpen"/>, 2026-12-20); null where there is none.</summary>
+    private readonly Action<string>? _moveViewer;
+
     // The attaches the windows' menus and /favorites asked for, for the idle line: each one replay (a picture's path pastes, a favorite's
     // notes between them, 2026-11-29); and the prints (full paths).
     private readonly ConcurrentQueue<IReadOnlyList<InputEvent>> _windowAttaches = new();
@@ -144,28 +147,29 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The picture the browser's user picked (a click, the keys, an edit's result; <see cref="ThumbsWindow.Picked"/>): the viewer moved
-    /// to it without the keyboard (opened quietly when there is none), and the strip's tile for it highlighted. Any thread (the browser's).
+    /// The picture the browser's user picked (a click, the keys, an edit's result; <see cref="ThumbsWindow.Picked"/>): an open viewer moved
+    /// to it without the keyboard, and the strip's tile for it highlighted. None is opened (2026-12-20, the user's ask: a click only selects,
+    /// a double-click or Enter opens the viewer, which the browser does itself); until then it was opened quietly. Any thread (the browser's).
     /// </summary>
     public void ThumbsPicked(string path, FavoriteSetOpen? set = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        if (set is not null && FavoritesShowSetQuietly is { } showSet)
+        if (set is not null && FavoritesMoveSet is { } moveSet)
         {
             try
             {
-                showSet(set);   // review #35: a pick in a set keeps the viewer on that set
+                moveSet(set);   // review #35: a pick in a set keeps the viewer on that set
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or PlatformNotSupportedException or ArgumentException)
             {
                 DiagnosticLog.Warn("Viewer", $"Could not move the viewer to {Path.GetFileName(path)}: {ex.Message}");
             }
         }
-        else if (_showInViewer is { } show)
+        else if (_moveViewer is { } move)
         {
             try
             {
-                show(path);
+                move(path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or PlatformNotSupportedException or ArgumentException)
             {

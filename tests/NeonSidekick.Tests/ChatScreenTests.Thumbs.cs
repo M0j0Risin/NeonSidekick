@@ -19,6 +19,7 @@ public partial class ChatScreenTests
     private Action<string, string?>? _openThumbs;   // ThumbsWindow.Open: null = none, as off Windows
     private Action<string>? _followThumbs;          // ThumbsWindow.Follow: null = none
     private Action<string>? _showInViewer;          // PictureWindow.ShowQuietly: null = none
+    private Action<string>? _moveViewer;            // PictureWindow.MoveOpen: null = none
     private Func<bool>? _closeThumbs;               // ThumbsWindow.Close: null = none
 
     [Fact]
@@ -199,7 +200,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// A pick in the browser moves the viewer without the keyboard and highlights the strip's tile; the viewer's keys and the strip's
+    /// A pick in the browser moves an open viewer (never asks for one to be opened, 2026-12-20) without the keyboard and highlights the strip's tile; the viewer's keys and the strip's
     /// arrows move the browser — with the strip off too — and nothing answers back.
     /// </summary>
     [Fact]
@@ -208,8 +209,10 @@ public partial class ChatScreenTests
         ComfyServer();
         PaneOf40Rows();
         var shown = new List<string>();
+        var moved = new List<string>();
         var followed = new List<string>();
         _showInViewer = shown.Add;
+        _moveViewer = moved.Add;
         _followThumbs = followed.Add;
         StepsWhenIdle(
             Line("/comfy imagine a cat --seed 5"),
@@ -225,9 +228,41 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal([ComfyPicture("pony-5.png")], shown);
+        Assert.Equal([ComfyPicture("pony-5.png")], moved);
+        Assert.Empty(shown);
         Assert.Equal([ComfyPicture("pony-6.png"), ComfyPicture("pony-5.png")], followed);
         Assert.Contains(NeonSidekick.Comfy.ComfyText.StripSelectedHint(2, 2), output);
+    }
+
+    /// <summary>A pick on a favorites set moves the viewer on the set (review #35), through the set's own seam, which opens none either (2026-12-20).</summary>
+    [Fact]
+    public async Task APickOnAFavoritesSet_MovesTheViewerOnThatSet()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        var single = new List<string>();
+        var sets = new List<FavoriteSetOpen>();
+        _showInViewer = single.Add;
+        _moveViewer = single.Add;
+        var before = ChatScreen.FavoritesMoveSet;
+        ChatScreen.FavoritesMoveSet = sets.Add;
+        try
+        {
+            StepsWhenIdle(input =>
+            {
+                _running!.ThumbsPicked(@"D:\pics\a.png", new FavoriteSetOpen("Cats", Select: @"D:\pics\a.png"));
+                PushLine(input, "/exit");
+            });
+
+            await RunAsync();
+        }
+        finally
+        {
+            ChatScreen.FavoritesMoveSet = before;
+        }
+
+        var set = Assert.Single(sets);
+        Assert.Equal(("Cats", @"D:\pics\a.png"), (set.Category, set.Select));
+        Assert.Empty(single);
     }
 
     [Fact]

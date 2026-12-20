@@ -82,6 +82,8 @@ public sealed class PicturePreviewsTests : IDisposable
         Assert.Equal(1, _ready);
         var shown = _previews.Get(files[^1], 40, 10);
         Assert.Equal((PreviewState.Picture, 10), (shown.State, shown.Lines.Count));
+        Assert.InRange(shown.Width, 1, 40);   // the picture's own cells, what a click on it is held to (2026-12-20)
+        Assert.Equal(0, PicturePreview.Reading.Width);
     }
 
     [Fact]

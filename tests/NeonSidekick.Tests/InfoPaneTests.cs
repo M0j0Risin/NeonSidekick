@@ -218,23 +218,29 @@ public class InfoPaneTests : IDisposable
         Assert.NotEqual(Theme.MenuHighlight.Background, Theme.TabActive.Background);
     }
 
+    /// <summary>
+    /// A page's tabs, then its buttons (2026-12-20, the user's ask: <c>/memory</c>'s title row as <c>/webui</c>'s): a dot between two tabs, a bar
+    /// before each button, the tab on show underlined, and any number of buttons lit (switches that are on, later on 2026-09-29), never underlined.
+    /// </summary>
     [Fact]
-    public void TabStrip_HighlightsEveryLitTitle()
+    public void TabStrip_DotsBetweenTabs_ABarBeforeEachButton_AndEveryLitOne()
     {
-        // A strip of switches (later on 2026-09-29, the embedded model filters): any number lit, the rest dim.
-        string strip = InfoPane.TabStripMarkup("M", ["8GB", "16GB", "uncensored"], new HashSet<int> { 0, 2 });
+        string strip = InfoPane.TabStripMarkup("M", ["all", "mine"], 1, ["8GB", "16GB", "uncensored"], new HashSet<int> { 0, 2 });
         // A lit switch is the accent without the underline: the underline is the tab one is on (2026-10-07).
         string lit = Theme.TabLit.ToMarkup();
         string idle = Theme.TabIdle.ToMarkup();
         string sep = Theme.TabSeparator.ToMarkup();
         Assert.False(Theme.TabLit.Decoration.HasFlag(Decoration.Underline));
-        Assert.Equal($"[{Theme.Label.ToMarkup()}]M[/][{sep}] │[/] [{lit}]8GB[/] [{sep}]·[/] [{idle}]16GB[/] [{sep}]·[/] [{lit}]uncensored[/] ", strip);
-        Assert.Equal(strip, InfoPane.TabStripRows("M", ["8GB", "16GB", "uncensored"], new HashSet<int> { 0, 2 }, 200).Single());
-        Assert.Equal(InfoPane.TabStripMarkup("M", ["a", "b"], -1), InfoPane.TabStripMarkup("M", ["a", "b"], new HashSet<int>()));
+        Assert.Equal($"[{Theme.Label.ToMarkup()}]M[/][{sep}] │[/] [{idle}]all[/] [{sep}]·[/] [{Theme.TabActive.ToMarkup()}]mine[/] "
+            + $"[{sep}]│[/] [{lit}]8GB[/] [{sep}]│[/] [{idle}]16GB[/] [{sep}]│[/] [{lit}]uncensored[/] ", strip);
+        Assert.Equal(strip, InfoPane.TabStripRows("M", ["all", "mine"], 1, ["8GB", "16GB", "uncensored"], new HashSet<int> { 0, 2 }, 200).Single());
+        Assert.Equal(TabStrips.Row("M", ["all", "mine"], ["8GB", "16GB", "uncensored"]), Markup.Remove(strip));
+        Assert.Equal("M │ a │ b ", Markup.Remove(InfoPane.TabStripMarkup("M", [], -1, ["a", "b"], new HashSet<int>())));   // buttons alone: no bar doubled at the start
+        Assert.Equal(InfoPane.TabStripMarkup("M", ["a", "b"], 0), InfoPane.TabStripMarkup("M", ["a", "b"], 0, [], new HashSet<int>()));   // no buttons: the tabs' own strip
 
         // A menu page's buttons light as they are On.
         var page = new MenuPage("M", ["x"], "keys") { Buttons = [new MenuButton("8GB", '1', On: true), new MenuButton("16GB", '2')] };
-        Assert.Equal($"[{Theme.Label.ToMarkup()}]M[/][{sep}] │[/] [{lit}]8GB[/] [{sep}]·[/] [{idle}]16GB[/] ", MenuPane.TopMarkup(page));
+        Assert.Equal($"[{Theme.Label.ToMarkup()}]M[/][{sep}] │[/] [{lit}]8GB[/] [{sep}]│[/] [{idle}]16GB[/] ", MenuPane.TopMarkup(page));
     }
 
     /// <summary>The label's ❓ is two cells, as Windows Terminal draws it (2026-09-28): the strip's indent and its click columns count from it.</summary>

@@ -69,7 +69,11 @@ public sealed class FavoritesMenuTests : IDisposable
     private readonly List<FavoritesPick> _opened = [];
     private Func<FavoritesPick, string?>? _open;
 
-    private FavoritesMenu Menu(Func<IReadOnlyList<FavoriteItem>, CancellationToken, Task<FavoriteSuggestions>>? suggest = null, bool windows = true)
+    // Each path handed to the file browser; what it answers (null: shown).
+    private readonly List<string> _revealed = [];
+    private string? _revealError;
+
+    private FavoritesMenu Menu(Func<IReadOnlyList<FavoriteItem>, CancellationToken, Task<FavoriteSuggestions>>? suggest = null, bool windows = true, bool reveal = false)
     {
         _store.FillFingerprints(CancellationToken.None);   // filled before the pane does it: its save would draw the pane once more, out of step
         _pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
@@ -86,6 +90,11 @@ public sealed class FavoritesMenuTests : IDisposable
             {
                 _opened.Add(pick);
                 return _open?.Invoke(pick);
+            },
+            Reveal = !reveal ? null : path =>
+            {
+                _revealed.Add(path);
+                return Task.FromResult(_revealError);
             },
         };
     }
@@ -133,7 +142,7 @@ public sealed class FavoritesMenuTests : IDisposable
             Assert.True(row >= 1);
             Assert.DoesNotContain("All (", lines[row]);
             Assert.DoesNotContain("pets", lines[row]);
-            Assert.Contains("│ " + FavoritesText.AttachButton + " · " + FavoritesText.ViewButton + " · " + FavoritesText.ThumbsButton + " · " + FavoritesText.MoreButton, lines[row]);
+            Assert.Contains(TabStrips.Row("", FavoritesText.AttachButton, FavoritesText.ViewButton, FavoritesText.ThumbsButton, FavoritesText.MoreButton), lines[row]);
             _input.PushClick(TextCells.Width(lines[row][..lines[row].IndexOf(title, StringComparison.Ordinal)]) + 2, 100 + row);
         },
         () => _input.Push(Keys.Escape));
@@ -156,9 +165,9 @@ public sealed class FavoritesMenuTests : IDisposable
             () =>
             {
                 Assert.Contains("\n" + FavoritesText.MoreTitle("pets (2)") + " ", Output);
-                Assert.Contains("\n▸ slide show      play them in the viewer                          Alt+S", Output);
-                Assert.Contains("\n  copy            to the working folder (asks first)               Alt+Y", Output);
-                Assert.Contains("\n  clear           unmark every picture in this set (asks first)    Shift+Del", Output);
+                Assert.Contains("\n▸ slide show      play them in the viewer                      Alt+S", Output);
+                Assert.Contains("\n  copy            to the working folder (asks first)           Alt+Y", Output);
+                Assert.Contains("\n  clear           unmark all in this set (asks first)          Shift+Del", Output);
                 foreach (string heading in new[] { FavoritesText.MoreUseHeading, FavoritesText.MoreOrganizeHeading, FavoritesText.MoreCleanUpHeading })
                 {
                     Assert.Contains("\n  " + SectionRule.Lead + " " + heading + " ──", Output.Replace("\n" + SectionRule.Lead, "\n  " + SectionRule.Lead, StringComparison.Ordinal));
@@ -184,20 +193,24 @@ public sealed class FavoritesMenuTests : IDisposable
     [Fact]
     public void MoreGroups_AndRows()
     {
-        static string[][] Labels(bool set, bool suggest, bool missing) =>
-            FavoritesMenu.MoreGroups(set, suggest, missing).Select(g => g.Select(r => r.Label).ToArray()).ToArray();
+        static string[][] Labels(bool set, bool suggest, bool missing, bool reveal = false) =>
+            FavoritesMenu.MoreGroups(set, suggest, missing, reveal).Select(g => g.Select(r => r.Label).ToArray()).ToArray();
 
         Assert.Equal([["slide show"], ["copy", "pin", "collage", "album"], ["categories", "suggest"], ["find missing", "remove missing", "clear"]], Labels(true, true, true));
         Assert.Equal([["slide show"], ["copy", "pin", "collage", "album"], ["categories", "suggest"], ["find missing", "clear"]], Labels(true, true, false));
         Assert.Equal([[], [], ["categories"], ["find missing", "remove missing"]], Labels(false, false, true));
+        Assert.Equal(["slide show", FavoritesText.RevealButton], Labels(true, true, true, reveal: true)[0]);   // the file browser (2026-12-20)
+        Assert.Equal([FavoritesText.RevealButton], Labels(false, true, false, reveal: true)[0]);                // a duplicate's, with no set to play
 
-        var all = FavoritesMenu.MoreGroups(true, true, true);
+        var all = FavoritesMenu.MoreGroups(true, true, true, reveal: true);
         var wide = FavoritesMenu.MoreRows(all, 200).SelectMany(g => g).ToList();
         int full = wide.Max(r => TextCells.Width(r.Label + r.Dim));
         Assert.Equal(wide, FavoritesMenu.MoreRows(all, full).SelectMany(g => g));
         var keys = FavoritesMenu.MoreRows(all, full - 1).SelectMany(g => g).ToList();
-        Assert.Equal(("copy              ", "Alt+Y"), keys[1]);   // first under Use (2026-12-19, the user's ask)
-        Assert.Equal(("copy", ""), FavoritesMenu.MoreRows(all, 20).SelectMany(g => g).ElementAt(1));
+        int labels = Math.Max(TextCells.Width(FavoritesText.RevealButton), TextCells.Width(FavoritesText.RemoveMissingButton)) + 4;   // Explorer's is the widest, Finder's a tie
+        Assert.Equal(("copy".PadRight(labels), "Alt+Y"), keys[2]);   // first under Use (2026-12-19, the user's ask)
+        Assert.Equal(("copy", ""), FavoritesMenu.MoreRows(all, 20).SelectMany(g => g).ElementAt(2));
+        Assert.Equal(wide, FavoritesMenu.MoreRows(all, 77).SelectMany(g => g));   // the notes still fit a window 80 cells wide
         // Every button that isn't drawn is on the page, with the key that presses it.
         Assert.Equal(FavoritesMenu.Buttons.Where(b => b.Hidden).Select(b => b.Title).Order(), all.SelectMany(g => g).Select(r => r.Label).Order());
         Assert.All(all.SelectMany(g => g), r => Assert.Equal(FavoritesMenu.Buttons[r.Button].Key is { } k ? "Alt+" + char.ToUpperInvariant(k) : "Shift+Del", r.Key));
@@ -316,6 +329,151 @@ public sealed class FavoritesMenuTests : IDisposable
 
         Assert.Equal([a, b], _opened.Select(p => p.Item!.FullPath));
         Assert.All(_opened, p => Assert.Equal(FavoritesAct.OpenViewer, p.Act));
+    }
+
+    // The last drawn page's text from its title on, a folded category's too.
+    private string LastPage => Output[Output.LastIndexOf("\n" + FavoritesText.PaneGlyph + " ", StringComparison.Ordinal)..][1..];
+
+    /// <summary>
+    /// Two clicks on the preview open that picture in the viewer and the pane stays on it (2026-12-20, the user's ask): on a tab, on a folded
+    /// category's page, and on Duplicates, where nothing is asked or unmarked. A missing favorite has no picture there to click.
+    /// </summary>
+    [Theory]
+    [InlineData("all")]
+    [InlineData("folded")]
+    [InlineData("duplicates")]
+    [InlineData("missing")]
+    public async Task ADoubleClickOnThePreview_OpensItsPicture_AndThePaneStays(string place)
+    {
+        Picture("a.png", 200, "pets");
+        string b = Picture("b.png", (byte)(place == "duplicates" ? 200 : 100), "pets");
+        if (place == "folded")
+        {
+            for (int i = 0; i < FavoritesMenu.MaxCategoryTabs; i++)
+            {
+                Assert.Equal(FavoriteOutcome.Done, _store.AddCategory("c" + i));
+            }
+
+            Assert.Equal(FavoriteOutcome.Done, _store.MoveCategory("pets", int.MaxValue));
+        }
+
+        var menu = Menu();
+        if (place == "missing")
+        {
+            File.Delete(b);
+        }
+
+        Steps(
+            () => _input.Push(place == "duplicates" ? [Keys.Left, Keys.Down] : [Keys.Down]),
+            () => _time.Advance(PicturePreviews.Rest),
+            () =>
+            {
+                Assert.Equal(place != "missing", LastPage.Contains('▀'));
+                var at = place == "missing"
+                    ? (X: _console.Profile.Width - 1 - MenuPane.SideWidth(_console.Profile.Width), Y: 3, Width: 0)   // where its line is said
+                    : StripChecks.Preview(LastPage);
+                _time.Advance(TimeSpan.FromSeconds(1));
+                _input.PushClick(at.X + 1, 100 + at.Y).PushClick(at.X + 1, 100 + at.Y);
+            },
+            () =>
+            {
+                Assert.Contains("▸ b.png", LastPage);
+                _input.Push(place == "folded" ? [Keys.Escape, Keys.Escape] : [Keys.Escape]);
+            });
+
+        Assert.Null(await ShowAsync(menu, place == "folded" ? "pets" : null));
+
+        Assert.Equal(place == "missing" ? [] : [new FavoritesPick(FavoritesAct.OpenViewer, null, _store.Snapshot().Items.Single(i => i.Name == "b.png"))], _opened);
+        Assert.Equal(2, _store.Snapshot().Count);
+    }
+
+    // ── The file browser (2026-12-20, the user's ask) ──
+
+    /// <summary>Show in Explorer (Finder on a Mac): the key, the more page's row and the picture's action each hand over the highlighted one, and the pane stays; a failure is said.</summary>
+    [Fact]
+    public async Task ShowInTheFileBrowser_HandsOverTheHighlightedPicture_AndThePaneStays()
+    {
+        Picture("a.png", 200, "pets");
+        string b = Picture("b.png", 100, "pets");
+        var menu = Menu(reveal: true);
+        Steps(
+            () => _input.Push(Keys.Right, Keys.Down, Keys.Alt('e')),   // pets, b
+            () => _input.Push(Keys.Alt('m'), Keys.Down, Keys.Enter),
+            () =>
+            {
+                Assert.Contains("\n  " + FavoritesText.RevealButton + "    " + FavoritesText.RevealNote + " ", Output);
+                _revealError = "b.png: no desktop";
+                _input.Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);
+            },
+            () =>
+            {
+                Assert.Contains("  " + PictureMenuText.ShowInFolderHere + "\n", Output);
+                Assert.Contains("▸ b.png", Last(Output));
+                Assert.Contains("b.png: no desktop", Last(Output));
+                _input.Push(Keys.Escape);
+            });
+
+        Assert.Null(await ShowAsync(menu));
+
+        Assert.Equal([b, b, b], _revealed);
+        Assert.Empty(_opened);
+    }
+
+    /// <summary>On Duplicates it shows the copy under the cursor and unmarks nothing; a missing one has no row, and its key says why.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ShowInTheFileBrowser_OnADuplicate_AndOnAMissingOne(bool duplicate)
+    {
+        Picture("a.png", 200);
+        string b = Picture("b.png", (byte)(duplicate ? 200 : 100));
+        var menu = Menu(reveal: true);
+        if (!duplicate)
+        {
+            File.Delete(b);
+        }
+
+        Steps(
+            () => _input.Push(duplicate ? [Keys.Left, Keys.Down, Keys.Alt('e')] : [Keys.Left, Keys.Alt('e')]),   // the last tab: Duplicates, or Missing
+            () =>
+            {
+                Assert.Equal(!duplicate, string.Join(' ', Last(Output).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Contains(FavoritesText.AllMissing(1), StringComparison.Ordinal));
+                _input.Push(duplicate ? [Keys.Escape] : [Keys.Alt('m'), Keys.Escape, Keys.Enter, Keys.Escape, Keys.Escape]);
+            });
+
+        Assert.Null(await ShowAsync(menu));
+
+        Assert.Equal(duplicate ? [b] : [], _revealed);
+        Assert.Equal(2, _store.Snapshot().Count);
+        Assert.DoesNotContain(PictureMenuText.ShowInFolderHere, Output, StringComparison.OrdinalIgnoreCase);   // no row on either page for the missing one
+    }
+
+    /// <summary>With no desktop to show a file on, the key, the more row and the action are gone; on the More tab there is no picture, and the key says so.</summary>
+    [Fact]
+    public async Task ShowInTheFileBrowser_NeedsADesktop_AndAPicture()
+    {
+        Picture("a.png", 200);
+        var none = Menu();
+        Steps(
+            () => _input.Push(Keys.Alt('e'), Keys.Alt('m'), Keys.Escape, Keys.Enter, Keys.Escape, Keys.Escape));
+        Assert.Null(await ShowAsync(none));
+        Assert.Contains(FavoritesText.OpenInThumbsRow, Output);
+        Assert.DoesNotContain(PictureMenuText.ShowInFolderHere, Output, StringComparison.OrdinalIgnoreCase);
+
+        for (int i = 0; i <= FavoritesMenu.MaxCategoryTabs; i++)
+        {
+            Assert.Equal(FavoriteOutcome.Done, _store.AddCategory("c" + i));
+        }
+
+        Steps(
+            () => _input.Push(Keys.Left, Keys.Alt('e')),   // the last tab: More
+            () =>
+            {
+                Assert.Contains(FavoritesText.NothingInSet, Last(Output));
+                _input.Push(Keys.Escape);
+            });
+        Assert.Null(await ShowAsync(Menu(reveal: true)));
+        Assert.Empty(_revealed);
     }
 
     /// <summary>What stops a window is said in the pane, which stays: an open that failed, and a machine with no windows.</summary>

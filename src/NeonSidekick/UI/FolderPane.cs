@@ -86,14 +86,14 @@ public sealed class FolderPane
     /// <summary>The pane can host the picker: the screen has the bottom pane.</summary>
     public bool Enabled => _pane.Enabled;
 
-    /// <summary>The strip: the label and the one button, drawn as a dim tab nobody is on. Pinned.</summary>
+    /// <summary>The strip: the label and the one button, a dim bar before it. Pinned.</summary>
     public static string StripMarkup() => StripMarkup(FolderText.Title);
 
     /// <summary>The strip under <paramref name="title"/> with the picker's one button.</summary>
     public static string StripMarkup(string title) => StripMarkup(title, [FolderText.CollapseAllButton]);
 
     /// <summary>The strip under <paramref name="title"/> with <paramref name="buttons"/> (2026-12-05: 🌳's three, 💎's two). Pinned.</summary>
-    public static string StripMarkup(string title, IReadOnlyList<string> buttons) => InfoPane.TabStripMarkup(title, buttons, -1);
+    public static string StripMarkup(string title, IReadOnlyList<string> buttons) => InfoPane.TabStripMarkup(title, [], -1, buttons, new HashSet<int>());
 
     /// <summary>Whether column <paramref name="x"/> of the strip is the button (<see cref="InfoPane.TabAt"/>'s layout). Pure.</summary>
     public static bool ButtonAt(int x) => ButtonAt(FolderText.Title, x);

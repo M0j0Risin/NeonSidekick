@@ -795,6 +795,7 @@ internal sealed unsafe class ThumbsWindowThread
                 _menu?.Close();
                 DisarmDelete();
                 var (x, y) = PointOf(lParam);
+                var tile = _state.Press(x, y);   // kept for the double-click (2026-12-20); none on the bar
                 if (x >= BarLeft())
                 {
                     PressBar(y);
@@ -802,8 +803,11 @@ internal sealed unsafe class ThumbsWindowThread
                     return IntPtr.Zero;
                 }
 
-                if (_state.HitTest(x, y) is int index && _state.SelectIndex(index))
+                // Told and drawn for the tile already selected too (2026-12-20): an open viewer on another picture comes to it, and
+                // selecting it can scroll it into view with no change to report.
+                if (tile is int index)
                 {
+                    _state.SelectIndex(index);
                     Refresh();
                     NotifyPicked();
                 }
@@ -820,15 +824,16 @@ internal sealed unsafe class ThumbsWindowThread
                     return IntPtr.Zero;
                 }
 
-                if (_state.HitTest(x, y) is int index)
+                // The tile the first press hit (2026-12-20), not the one a scroll since brought under the pointer; one gone meanwhile opens nothing.
+                if (_state.PressedPath is not { } pressed)
+                {
+                    Do(ThumbsAction.ToggleFullScreen);
+                }
+                else if (_state.IndexOf(pressed) is >= 0 and int index)
                 {
                     _state.SelectIndex(index);
                     Refresh();
                     OpenInViewer();
-                }
-                else
-                {
-                    Do(ThumbsAction.ToggleFullScreen);
                 }
 
                 return IntPtr.Zero;

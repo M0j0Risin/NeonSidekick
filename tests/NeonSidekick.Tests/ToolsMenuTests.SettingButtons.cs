@@ -1,5 +1,6 @@
 using NeonSidekick.App;
 using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
@@ -68,8 +69,8 @@ public partial class ToolsMenuTests
         await SwitchPageAsync(settings, toolSwitch, CancellationToken.None);
 
         var buttons = SettingsMenu.SettingButtonsFor(toolSwitch)!;
-        string titles = string.Join(" · ", SettingsMenu.SettingButtons(buttons, _settings.Current, _settings.ProfileDirectory).Select(b => b.Title));
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(toolSwitch) + " │ " + titles + " ") + "\n", Output);
+        string strip = TabStrips.Row(ToolsText.Label + " › " + SettingsMenu.FieldName(toolSwitch), SettingsMenu.SettingButtons(buttons, _settings.Current, _settings.ProfileDirectory));
+        Assert.Contains("\n" + Titled(strip) + "\n", Output);
         Assert.Contains(SettingsMenu.SettingButtonKeys(buttons), Output);
         Assert.Equal(was, SettingsMenu.IsOn(toolSwitch, _settings.Current));
         Assert.False(pane.OverlayOpen);

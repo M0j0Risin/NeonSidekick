@@ -109,7 +109,7 @@ public class MenuPaneTests : IDisposable
             TabButtons = true,
         };
 
-        Assert.Equal(["Pets │ All · Cats ", "     │ one · two "], MenuPane.TopRows(page, width).Select(r => Markup.Remove(r)));
+        Assert.Equal(["Pets │ All · Cats ", "     │ one │ two "], MenuPane.TopRows(page, width).Select(r => Markup.Remove(r)));
         HashSet<int> starts = [2];
         string[] titles = ["All", "Cats", "one", "two"];
         Assert.Equal(2, InfoPane.TabStripLayout("Pets", titles, width, rowStarts: starts).Rows);
@@ -1067,8 +1067,8 @@ public class MenuPaneTests : IDisposable
     }
 
     /// <summary>
-    /// A one-list page's buttons (2026-09-21): drawn after the title as a strip nobody is on
-    /// ("Settings │ ⊠ clear · ✎ edit "; ⊠ clear is columns 11–17, the dot 19, ✎ edit 21–26); a click on one
+    /// A one-list page's buttons (2026-09-21): drawn after the title, a bar before each (2026-12-20)
+    /// ("Settings │ ⊠ clear │ ✎ edit "; ⊠ clear is columns 11–17, the second bar 19, ✎ edit 21–26); a click on one
     /// returns the pick with Button set and the cursor's row, its key (either case) the same, the
     /// status cleared; the label, a gap and a keyless button's letter are nothing. A tabbed page
     /// ignores them.
@@ -1077,7 +1077,7 @@ public class MenuPaneTests : IDisposable
     public async Task AClickOnAButton_OrItsKey_ReturnsTheButton_TheLabelAndTheGapsDoNothing()
     {
         var page = Page("one", "two") with { Buttons = [new MenuButton("⊠ clear", 'c'), new MenuButton("✎ edit", null)] };
-        Assert.Equal(InfoPane.TabStripMarkup("Settings", ["⊠ clear", "✎ edit"], -1), MenuPane.TopMarkup(page));
+        Assert.Equal(TabStrips.Row("Settings", "⊠ clear", "✎ edit"), Markup.Remove(MenuPane.TopMarkup(page)));
         Assert.Equal(MenuPane.TitleMarkup("Settings"), MenuPane.TopMarkup(Page("one")));
         Assert.Equal(MenuPane.TitleMarkup("Settings"), MenuPane.TopMarkup(Page("one") with { Buttons = [] }));
         Assert.Equal(0, MenuPane.ButtonFor(page.Buttons!, 'c'));
@@ -1091,13 +1091,13 @@ public class MenuPaneTests : IDisposable
         menu.Notice("a status");
         input.Push(Keys.Down);                           // the cursor on "two"
         input.PushClick(3, 100);                         // the label
-        input.PushClick(19, 100);                        // the dot between
+        input.PushClick(19, 100);                        // the bar between
         input.Push(Keys.Char('e'));                      // a keyless button's letter: swallowed
         input.PushClick(25, 100);                        // ✎ edit
 
         int mark = Output.Length;
         Assert.Equal(new MenuPick(0, 1, Button: 1), await menu.PickAsync(page, 0, CancellationToken.None));
-        Assert.Contains("\n" + Titled("Settings │ ⊠ clear · ✎ edit ") + "\n  · a status\n  one\n▸ two\n", Output[mark..]);
+        Assert.Contains("\n" + Titled("Settings │ ⊠ clear │ ✎ edit ") + "\n  · a status\n  one\n▸ two\n", Output[mark..]);
         Assert.Empty(menu.Status);
 
         input.PushClick(12, 100);                        // ⊠ clear
@@ -1395,6 +1395,87 @@ public class MenuPaneTests : IDisposable
         // Three rows and the spacer, padded to SideMinRows for the side.
         Assert.Contains("side 1:" + (MenuPane.SideMinRows - 1) + " w61", Output);
         Assert.DoesNotContain("side 1:" + MenuPane.SideMinRows + " ", Output);
+        menu.Close();
+    }
+
+    /// <summary>
+    /// A double-click on what the side column shows (2026-12-20, <see cref="MenuPage.SideHit"/>, the user's ask) is a pick of its own, the row still the
+    /// cursor's. One click, a second too late, one on the list first, a cell the page doesn't say and a page that says none are nothing: the Enter
+    /// after them is what comes back. At 100 columns the list is 36 cells, so the column starts at 38; the strip is buffer row 100.
+    /// </summary>
+    [Theory]
+    [InlineData("twice", true)]
+    [InlineData("once", false)]
+    [InlineData("late", false)]
+    [InlineData("list first", false)]
+    [InlineData("miss", false)]
+    [InlineData("a miss between", false)]
+    [InlineData("the gap", false)]
+    [InlineData("no hit test", false)]
+    public async Task ADoubleClick_OnTheSideColumn_IsAPick_WhereThePageSaysSo(string clicks, bool picked)
+    {
+        _console.Profile.Width = 100;
+        _console.Profile.Height = 30;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var menu = new MenuPane(pane, keys);
+        var asked = new List<(int X, int Y)>();
+        var page = Sided("one", "two", "three") with
+        {
+            SideHit = clicks == "no hit test" ? null : (x, y) =>
+            {
+                asked.Add((x, y));
+                return x is >= 0 and < 10 && y == 3;
+            },
+        };
+        const int x = 38 + 4, y = 100 + 1 + 3;   // the column's fifth cell, its fourth row under the strip
+        bool waited = false;
+        input.OnWait = () =>
+        {
+            if (clicks == "late" && !waited)
+            {
+                waited = true;
+                _time.Advance(DoubleClick.Interval + TimeSpan.FromMilliseconds(1));
+                input.PushClick(x, y);
+                input.Push(Keys.Enter);
+            }
+        };
+        input.Push(Keys.Down);
+        switch (clicks)
+        {
+            case "twice" or "no hit test":
+                input.PushClick(x, y).PushClick(x + 1, y);
+                break;
+            case "once" or "late":
+                input.PushClick(x, y);
+                break;
+            case "list first":
+                input.PushClick(2, 103).PushClick(x, y);   // "two", the cursor's own row
+                break;
+            case "miss":
+                input.PushClick(x + 10, y).PushClick(x + 10, y).PushClick(x, y + 1).PushClick(x, y + 1);
+                break;
+            case "the gap":
+                input.PushClick(37, y).PushClick(37, y);
+                break;
+            default:
+                input.PushClick(x, y).PushClick(x, y + 1).PushClick(x, y);
+                break;
+        }
+
+        if (clicks != "late")
+        {
+            input.Push(Keys.Enter);
+        }
+
+        Assert.Equal(new MenuPick(0, 1, OnSide: picked), await menu.PickAsync(page, 0, CancellationToken.None));
+
+        if (clicks == "twice")
+        {
+            Assert.Equal([(4, 3), (5, 3)], asked);
+        }
+
         menu.Close();
     }
 
@@ -2611,6 +2692,25 @@ public class MenuPaneTests : IDisposable
         await menu.PickAsync(page with { Filter = "", FilterCaret = 0, Caption = "\nSearch: " + MenuPane.GhostCaret + "\n\n2 found" }, 0, CancellationToken.None);
         Assert.DoesNotContain(ScreenPane.ClearGlyph, _console.Output[before..]);   // nothing typed: no ✕
         menu.Close();
+    }
+
+    /// <summary>The tab on show is underlined on a strip with buttons too (2026-12-20; the accent alone until then), and a lit button never is.</summary>
+    [Fact]
+    public void ATabButtonsPage_UnderlinesItsTab_AndNeverALitButton()
+    {
+        var page = MenuPage.Tabbed("Pets", [new MenuTab("All", ["a"]), new MenuTab("Cats", ["b"])], 1, "h") with
+        {
+            Buttons = [new MenuButton("lit", '1', On: true), new MenuButton("plain", '2')],
+            TabButtons = true,
+        };
+
+        string top = MenuPane.TopMarkup(page);
+
+        Assert.Equal(TabStrips.Row("Pets", ["All", "Cats"], ["lit", "plain"]), Markup.Remove(top));
+        Assert.Contains($"[{Theme.TabActive.ToMarkup()}]Cats[/]", top);
+        Assert.Contains($"[{Theme.TabLit.ToMarkup()}]lit[/]", top);
+        Assert.Contains($"[{Theme.TabIdle.ToMarkup()}]plain[/]", top);
+        Assert.Equal([top], MenuPane.TopRows(page, 200));
     }
 
     [Fact]

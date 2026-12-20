@@ -100,8 +100,8 @@ public static class CameraText
 
     // ── The panes ───────────────────────────────────────────────────────────
 
-    /// <summary>The shutter pane's title for <c>/camera</c>, and for the model's request.</summary>
-    public const string PaneTitle = "Camera";
+    /// <summary>The shutter pane's title for <c>/camera</c>, the camera's glyph before it (2026-12-20, the user's ask), and for the model's request, a question with none.</summary>
+    public const string PaneTitle = Glyph + " Camera";
     public const string ModelPaneTitle = "The model asks for a photo";
 
     public const string TakeRow = "Take the photo";

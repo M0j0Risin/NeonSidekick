@@ -133,6 +133,7 @@ internal sealed partial class ChatScreen
             Home = UserProfileFolder,
             Time = _time,
             Open = OpenFromPicturesPane,
+            Reveal = FavoritesReveal,
             ComfyOffered = ComfyInputOffered(),
             IsPrivate = () => _private.IsPrivate,
             EmptyNote = emptyNote,

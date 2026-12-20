@@ -14,6 +14,22 @@ public static class TabStrips
     private const string Superscripts = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 
     /// <summary>
+    /// A title row as it is drawn (2026-12-20, <see cref="InfoPane.TabStripRows(string, IReadOnlyList{string}, int, IReadOnlyList{string}, IReadOnlySet{int}, int, IReadOnlySet{int}?)"/>):
+    /// the title and its bar, a dot between two tabs, a bar before each button. The one place the tests spell the rule.
+    /// </summary>
+    public static string Row(string title, IEnumerable<string> tabs, IEnumerable<string> buttons)
+    {
+        string shown = string.Join(" · ", tabs);
+        return title + string.Concat((shown.Length == 0 ? [] : new[] { shown }).Concat(buttons).Select(part => " │ " + part)) + " ";
+    }
+
+    /// <summary><see cref="Row(string, IEnumerable{string}, IEnumerable{string})"/> for a page of buttons alone.</summary>
+    public static string Row(string title, params string[] buttons) => Row(title, [], buttons);
+
+    /// <summary><see cref="Row(string, string[])"/> for a menu page's drawn buttons.</summary>
+    internal static string Row(string title, IEnumerable<MenuButton> buttons) => Row(title, [], buttons.Where(b => !b.Hidden).Select(b => b.Title));
+
+    /// <summary>
     /// <paramref name="output"/> with the badges taken off every strip row (a row holding the label's bar), each one's cells put
     /// back as spaces before the row's × so the row keeps its width and the × its column, as an unbadged strip draws it.
     /// </summary>

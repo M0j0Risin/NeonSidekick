@@ -26,6 +26,9 @@ public enum FavoritesAct
     AttachOne,
     CopyOne,
     ComfyInput,
+
+    /// <summary>The picture in the system's file browser (2026-12-20): done in the pane, never handed back.</summary>
+    Reveal,
 }
 
 /// <summary>One picture's suggested categories (gap review #6 Y1).</summary>
@@ -79,6 +82,8 @@ internal sealed class FavoritesMenu
         new(FavoritesText.RemoveMissingButton, 'x') { Hidden = true },
         // 2026-11-29 (/favorites clear, the user's pick): Shift+Del, no letter.
         new(FavoritesText.ClearButton, null) { Hidden = true, NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift },
+        // 2026-12-20 (the user's ask): last, left out where there is no desktop to show the file on (ButtonsHere).
+        new(FavoritesText.RevealButton, 'e') { Hidden = true },
     ];
 
     private const int AttachButton = 0;
@@ -95,6 +100,10 @@ internal sealed class FavoritesMenu
     private const int FindMissingButton = 11;
     private const int RemoveMissingButton = 12;
     private const int ClearButton = 13;
+    private const int RevealButton = 14;
+
+    // The buttons this pane has: every one, less the file browser's where there is none.
+    private IReadOnlyList<MenuButton> ButtonsHere => Reveal is null ? [.. Buttons.Take(RevealButton)] : Buttons;
 
     /// <summary><see cref="PicturePane.PreviewRows"/>.</summary>
     public const int PreviewRows = PicturePane.PreviewRows;
@@ -139,6 +148,9 @@ internal sealed class FavoritesMenu
     /// view, thumbs and slide show, or one picture. Returns why it could not, or null. Null: no window here (<see cref="UnavailableFor"/>).
     /// </summary>
     public Func<FavoritesPick, string?>? Open { get; init; }
+
+    /// <summary>The highlighted favorite shown in the system's file browser (2026-12-20, <see cref="PicturesMenu.Reveal"/>'s twin); null: left out.</summary>
+    public Func<string, Task<string?>>? Reveal { get; init; }
 
     /// <summary>The vision suggestions' request (the screen's, gap review #6 Y1); null: the Suggest button says it can't.</summary>
     public Func<IReadOnlyList<FavoriteItem>, CancellationToken, Task<FavoriteSuggestions>>? Suggest { get; init; }
@@ -232,12 +244,13 @@ internal sealed class FavoritesMenu
                 // presses them, so the strip and its letters never worked here.
                 var page = MenuPage.Tabbed(FavoritesText.PaneTitle, menuTabs, tab, FavoritesText.PaneKeys) with
                 {
-                    Buttons = Buttons,
+                    Buttons = ButtonsHere,
                     TabButtons = true,
                     SizedRows = true,
                     Footer = (t, row) => Footer(tabs[Math.Clamp(t, 0, tabs.Count - 1)], snapshot, filter, row),
                     // The column is asked by row alone: the tab on show is the pane's, set before every draw (TabShown comes after it).
                     Side = (row, width, rows) => Preview(ItemAt(tabs[Math.Clamp(_pane.CursorPlace?.Tab ?? tab, 0, tabs.Count - 1)], filter, row), width, rows),
+                    SideHit = OnPicture,
                     SideRows = PreviewRows,
                 };
                 if (await PickAsync(page, at >= 0 ? at : Math.Min(onRow, Math.Max(0, menuTabs[tab].Rows.Count - 1)), cancellationToken).ConfigureAwait(false) is not { } pick)
@@ -266,9 +279,21 @@ internal sealed class FavoritesMenu
                     continue;
                 }
 
+                if (pick.OnSide)
+                {
+                    // A double-click on the preview (2026-12-20, the user's ask): its picture in the viewer, on Duplicates too, where Enter keeps it.
+                    onRow = Math.Max(0, pick.Row);
+                    if (item is not null)
+                    {
+                        OpenHere(new(FavoritesAct.OpenViewer, null, item));
+                    }
+
+                    continue;
+                }
+
                 if (pick.Button >= 0)
                 {
-                    if (await ActAsync(pick.Button, view, shownItems, cancellationToken).ConfigureAwait(false) is { } acted)
+                    if (await ActAsync(pick.Button, view, shownItems, item, cancellationToken).ConfigureAwait(false) is { } acted)
                     {
                         return acted;
                     }
@@ -368,13 +393,14 @@ internal sealed class FavoritesMenu
             int at = onId is null ? -1 : shown.FindIndex(i => i.Id == onId);
             var page = new MenuPage(FavoritesText.CategoryTitle(category), tab.Rows, MenuFilter.Hint(FavoritesText.FoldedKeys, filter))
             {
-                Buttons = Buttons,
+                Buttons = ButtonsHere,
                 Filter = tab.Filter,
                 Placeholder = tab.Placeholder,
                 Caption = tab.Caption,
                 SizedRows = true,
                 Footer = (_, row) => Footer(view, snapshot, typedFilter, row),
                 Side = (row, width, rows) => Preview(ItemAt(view, typedFilter, row), width, rows),
+                SideHit = OnPicture,
                 SideRows = PreviewRows,
             };
             if (await PickAsync(page, at >= 0 ? at : Math.Min(cursor, Math.Max(0, tab.Rows.Count - 1)), cancellationToken).ConfigureAwait(false) is not { } pick)
@@ -398,7 +424,8 @@ internal sealed class FavoritesMenu
                 continue;
             }
 
-            var result = pick.Button >= 0 ? await ActAsync(pick.Button, view, shown, cancellationToken).ConfigureAwait(false)
+            var result = pick.OnSide ? item is null ? null : OpenHere(new(FavoritesAct.OpenViewer, null, item))   // a double-click on the preview (2026-12-20)
+                : pick.Button >= 0 ? await ActAsync(pick.Button, view, shown, item, cancellationToken).ConfigureAwait(false)
                 : item is null ? null
                 : await RowAsync(item, _missing.Contains(item.Id), cancellationToken).ConfigureAwait(false);
             if (result is not null || _onKind != TabKind.More)
@@ -410,17 +437,17 @@ internal sealed class FavoritesMenu
 
     /// <summary>
     /// What button <paramref name="button"/> (<see cref="Buttons"/>) does on <paramref name="view"/>: the one way for a click, its key and a row of the
-    /// more page (2026-12-19). A pick closes the pane; null stays in it, a window opened over it or whatever was refused said (review #22), never
-    /// closed as an Esc would.
+    /// more page (2026-12-19), <paramref name="item"/> the favorite under the cursor. A pick closes the pane; null stays in it, a window opened over
+    /// it or whatever was refused said (review #22), never closed as an Esc would.
     /// </summary>
-    private async Task<FavoritesPick?> ActAsync(int button, TabView view, IReadOnlyList<FavoriteItem> shown, CancellationToken cancellationToken)
+    private async Task<FavoritesPick?> ActAsync(int button, TabView view, IReadOnlyList<FavoriteItem> shown, FavoriteItem? item, CancellationToken cancellationToken)
     {
         bool ofASet = view.Kind is TabKind.All or TabKind.Category;
         switch (button)
         {
             case MoreButton:
-                return await MoreAsync(view, cancellationToken).ConfigureAwait(false) is { } chosen
-                    ? await ActAsync(chosen, view, shown, cancellationToken).ConfigureAwait(false) : null;
+                return await MoreAsync(view, item, cancellationToken).ConfigureAwait(false) is { } chosen
+                    ? await ActAsync(chosen, view, shown, item, cancellationToken).ConfigureAwait(false) : null;
             case AttachButton:
                 return Set(FavoritesAct.AttachSet, view, shown);
             case ViewButton:
@@ -429,6 +456,8 @@ internal sealed class FavoritesMenu
                 return OpenSet(Set(FavoritesAct.ThumbsSet, view, shown), view.Items);
             case ShowButton:
                 return OpenSet(Set(FavoritesAct.ShowSet, view, shown), view.Items);
+            case RevealButton:
+                return await RevealAsync(item).ConfigureAwait(false);
             case CollageButton:
                 return Set(FavoritesAct.CollageSet, view, shown);
             case PinButton when ofASet:
@@ -497,6 +526,20 @@ internal sealed class FavoritesMenu
         return null;
     }
 
+    // The favorite in the file browser (2026-12-20), or why not said; null always, so the pane stays where it stood.
+    private async Task<FavoritesPick?> RevealAsync(FavoriteItem? item)
+    {
+        string? error = item is null ? FavoritesText.NothingInSet
+            : _missing.Contains(item.Id) ? FavoritesText.AllMissing(1)
+            : Reveal is { } reveal ? await reveal(item.FullPath).ConfigureAwait(false) : null;
+        if (error is not null)
+        {
+            _pane.Error(error);
+        }
+
+        return null;
+    }
+
     // A set's window (null: Set refused it, said). A set whose every file was missing as the pane opened says so instead of opening an empty window.
     private FavoritesPick? OpenSet(FavoritesPick? pick, IReadOnlyList<FavoriteItem> set)
     {
@@ -540,9 +583,10 @@ internal sealed class FavoritesMenu
 
     /// <summary>
     /// The more page's rows in their groups: without a set to act on (<paramref name="set"/>: Missing, Duplicates, More, an empty one) its actions are
-    /// left out, the suggestions where nothing is there to look at, and Remove missing where nothing is missing. Pure.
+    /// left out, the suggestions where nothing is there to look at, Remove missing where nothing is missing, and the file browser's row without a
+    /// favorite under the cursor to show (<paramref name="reveal"/>, 2026-12-20). Pure.
     /// </summary>
-    internal static IReadOnlyList<IReadOnlyList<MoreRow>> MoreGroups(bool set, bool suggest, bool missing)
+    internal static IReadOnlyList<IReadOnlyList<MoreRow>> MoreGroups(bool set, bool suggest, bool missing, bool reveal = false)
     {
         List<MoreRow> use = set
             ? [new(CopyButton, FavoritesText.CopyRowNote), new(PinButton, FavoritesText.PinRowNote), new(CollageButton, FavoritesText.CollageNote), new(AlbumButton, FavoritesText.AlbumNote)]   // copy first (2026-12-19, the user's ask)
@@ -565,6 +609,11 @@ internal sealed class FavoritesMenu
         }
 
         List<MoreRow> show = set ? [new(ShowButton, FavoritesText.ShowNote)] : [];
+        if (reveal)
+        {
+            show.Add(new(RevealButton, FavoritesText.RevealNote));
+        }
+
         return [show, use, organize, cleanUp];
     }
 
@@ -576,12 +625,13 @@ internal sealed class FavoritesMenu
         [.. groups.Select(g => (IReadOnlyList<PicturePane.MoreRow>)[.. g.Select(r => new PicturePane.MoreRow(r.Button, r.Label, r.Note, r.Key))])];
 
     // The more page for the tab on show: the button picked by its row or its key, or null for Esc. Its keys press here too, from the same buttons.
-    private Task<int?> MoreAsync(TabView view, CancellationToken cancellationToken)
+    private Task<int?> MoreAsync(TabView view, FavoriteItem? item, CancellationToken cancellationToken)
     {
         bool set = view.Kind is TabKind.All or TabKind.Category && view.Items.Count > 0;
-        var groups = MoreGroups(set, set || view.Kind == TabKind.Duplicates, _missing.Count > 0);
+        var groups = MoreGroups(set, set || view.Kind == TabKind.Duplicates, _missing.Count > 0,
+            reveal: Reveal is not null && item is not null && !_missing.Contains(item.Id));
         string?[] headings = [null, FavoritesText.MoreUseHeading, FavoritesText.MoreOrganizeHeading, FavoritesText.MoreCleanUpHeading];
-        return PicturePane.MoreAsync(_pane, FavoritesText.MoreTitle(view.Title), Shared(groups), headings, Buttons, MoreButton, cancellationToken);
+        return PicturePane.MoreAsync(_pane, FavoritesText.MoreTitle(view.Title), Shared(groups), headings, ButtonsHere, MoreButton, cancellationToken);
     }
 
     // ── The preview (2026-12-19, the user's ask) ──
@@ -590,6 +640,8 @@ internal sealed class FavoritesMenu
         _shown is { } shown ? shown.PickAsync(page, cursor, cancellationToken) : _pane.PickAsync(page, cursor, cancellationToken);
 
     private IReadOnlyList<IRenderable> Preview(FavoriteItem? item, int width, int rows) => _shown?.Preview(item?.FullPath, width, rows) ?? [];
+
+    private bool OnPicture(int x, int y) => _shown?.OnPicture(x, y) == true;
 
     private static FavoriteItem? ItemAt(TabView view, string filter, int row)
     {
@@ -765,6 +817,11 @@ internal sealed class FavoritesMenu
             {
                 actions.Add((FavoritesText.OpenInViewerRow, () => Task.FromResult(OpenHere(new(FavoritesAct.OpenViewer, null, item))), true));
                 actions.Add((FavoritesText.OpenInThumbsRow, () => Task.FromResult(OpenHere(new(FavoritesAct.OpenThumbs, null, item))), true));
+                if (Reveal is not null)
+                {
+                    actions.Add((PictureMenuText.ShowInFolderHere, () => RevealAsync(item), true));
+                }
+
                 actions.Add((FavoritesText.AttachOneRow, () => Task.FromResult<FavoritesPick?>(new(FavoritesAct.AttachOne, null, item)), true));
                 actions.Add((FavoritesText.CopyOneRow, () => Task.FromResult<FavoritesPick?>(new(FavoritesAct.CopyOne, null, item)), true));
                 if (_comfyOffered)

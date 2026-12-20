@@ -33,6 +33,10 @@ public static class PictureMenuText
 
     /// <summary>The same row on a Mac (2026-10-07): Finder opened on the picture.</summary>
     public const string ShowInFinder = "Show in Finder";
+
+    /// <summary>The row for this system (2026-12-20: the panes' too): <see cref="ShowInFinder"/> on a Mac, <see cref="ShowInExplorer"/> elsewhere.</summary>
+    public static string ShowInFolderHere => OperatingSystem.IsMacOS() ? ShowInFinder : ShowInExplorer;
+
     public const string Attach = "Attach to the chat";
 
     /// <summary>The row under Attach (2026-12-05, the user's ask): <c>/favorites</c>' own words for it.</summary>

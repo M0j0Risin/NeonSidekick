@@ -287,7 +287,7 @@ public class MemoryMenuTests : IDisposable
         return (menu, pane, switched);
     }
 
-    private static string SwitchTitle(MemoryAccess mode) => MemoryMenu.Title + " │ " + string.Join(" · ", MemoryMenu.Buttons(mode).Select(b => b.Title)) + " ";
+    private static string SwitchTitle(MemoryAccess mode) => TabStrips.Row(MemoryMenu.Title, MemoryMenu.Buttons(mode));
 
     /// <summary>
     /// Memory mode's button on the title row (2026-10-03, the user's ask: ask/yolo's shape; three buttons from 2026-10-04, one cycling
@@ -603,7 +603,18 @@ public class MemoryMenuTests : IDisposable
         _store.Add("the other one", folder: Path.Combine(_dir, "Other"));
     }
 
-    private static string TabbedTitle => MemoryMenu.Title + " │ " + string.Join(" · ", MemoryText.TabTitles.Concat(MemoryMenu.Buttons(MemoryAccess.ReadWrite, remember: true).Select(b => b.Title))) + " ";
+    /// <summary>
+    /// The title row (2026-12-20, the user's ask: as <c>/webui</c>'s, the buttons apart from the tabs), spelled out once: every other test builds it
+    /// with <see cref="TabStrips.Row(string, IEnumerable{string}, IEnumerable{string})"/>.
+    /// </summary>
+    [Fact]
+    public void TheTitleRow_SetsItsButtonsApartFromItsTabs()
+    {
+        Assert.Equal("💾 Memory │ All · Profile · This folder │ mode: read-write │ + remember ", TabbedTitle);
+        Assert.Equal("💾 Memory │ mode: read-write ", SwitchTitle(MemoryAccess.ReadWrite));
+    }
+
+    private static string TabbedTitle => TabStrips.Row(MemoryMenu.Title, MemoryText.TabTitles, MemoryMenu.Buttons(MemoryAccess.ReadWrite, remember: true).Select(b => b.Title));
 
     [Fact]
     public void TheFilterReadsTheTextTheDateAndTheFolder_AndTheTabsTheScope()
@@ -842,7 +853,7 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        string empty = "\n" + Titled(MemoryMenu.Title + " │ " + string.Join(" · ", MemoryMenu.Buttons(MemoryAccess.ReadWrite, remember: true).Select(b => b.Title)) + " ") + "\n";
+        string empty = "\n" + Titled(TabStrips.Row(MemoryMenu.Title, MemoryMenu.Buttons(MemoryAccess.ReadWrite, remember: true))) + "\n";
         Assert.Contains(empty, _console.Output);
         Assert.Contains("\n" + MemoryMenu.EmptyPaneKeys + "\n", _console.Output);
         Assert.True(_console.Output.IndexOf(empty, StringComparison.Ordinal) < _console.Output.IndexOf(TabbedTitle, StringComparison.Ordinal), _console.Output);
